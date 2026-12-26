@@ -501,6 +501,10 @@
   "chatConfirmRegenerate": "応答を再生成しますか?",
   "chatDeleteMessageTitle": "メッセージを削除する",
   "chatDeleteMessageConfirm": "このメッセージを削除しますか?これを元に戻すことはできません。",
+  "chatSelectText": "テキストを選択",
+  "chatTurnToolCalls": "ツール呼び出し {count} 回",
+  "chatTurnMessages": "メッセージ {count} 件",
+  "chatTurnThoughts": "思考 {count} 件",
   "chatThinking": "考え",
   "chatThinkingComplete": "考え",
   "conversationDeleteOne": "この会話を削除しますか?これを元に戻すことはできません。",
@@ -636,7 +640,6 @@
   "chatPreviewClose": "プレビューを閉じる",
   "actionBack": "戻る",
   "chatCannotLoadFile": "ファイルをロードできません",
-  "chatThinkingNumbered": "思考 {index}",
   "taskFlowUiDiscardTitle": "保存されていない変更を破棄しますか?",
   "taskFlowUiDiscardBody": "戻ると、保存されていない変更はすべて失われます。",
   "taskFlowUiContinueEditing": "編集を続ける",
@@ -3535,14 +3538,6 @@
     "placeholders": {
       "error": {
         "type": "String"
-      }
-    }
-  },
-  "@chatThinkingNumbered": {
-    "description": "Label for a numbered reasoning section",
-    "placeholders": {
-      "index": {
-        "type": "int"
       }
     }
   },

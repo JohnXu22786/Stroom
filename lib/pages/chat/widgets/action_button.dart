@@ -16,14 +16,17 @@ class ActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return IconButton(
-      icon: Icon(icon, size: 16),
+      icon: Icon(icon, size: 17),
       tooltip: tooltip,
       style: IconButton.styleFrom(
-        foregroundColor: Colors.grey[500],
+        foregroundColor: Theme.of(context)
+            .colorScheme
+            .onSurfaceVariant
+            .withValues(alpha: .78),
         padding: const EdgeInsets.all(4),
-        minimumSize: const Size(28, 28),
+        minimumSize: const Size(36, 36),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        visualDensity: VisualDensity.compact,
+        visualDensity: VisualDensity.standard,
       ),
       onPressed: onPressed,
     );

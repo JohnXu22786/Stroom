@@ -544,6 +544,10 @@
   "chatConfirmRegenerate": "هل تريد إنشاء الاستجابة من جديد؟",
   "chatDeleteMessageTitle": "حذف الرسالة",
   "chatDeleteMessageConfirm": "هل تريد حذف هذه الرسالة؟ لا يمكن التراجع عن هذا الإجراء.",
+  "chatSelectText": "تحديد النص",
+  "chatTurnToolCalls": "استدعاءات الأدوات {count}",
+  "chatTurnMessages": "الرسائل {count}",
+  "chatTurnThoughts": "الأفكار {count}",
   "chatThinking": "جارٍ التفكير",
   "chatThinkingComplete": "اكتمل التفكير",
   "conversationDeleteOne": "هل تريد حذف هذه المحادثة؟ لا يمكن التراجع عن هذا الإجراء.",
@@ -847,15 +851,6 @@
   "chatPreviewClose": "إغلاق المعاينة",
   "actionBack": "رجوع",
   "chatCannotLoadFile": "تعذّر تحميل الملف",
-  "chatThinkingNumbered": "التفكير {index}",
-  "@chatThinkingNumbered": {
-    "description": "Label for a numbered reasoning section",
-    "placeholders": {
-      "index": {
-        "type": "int"
-      }
-    }
-  },
   "taskFlowUiDiscardTitle": "تجاهل التغييرات غير المحفوظة؟",
   "taskFlowUiDiscardBody": "ستُفقد جميع التغييرات غير المحفوظة إذا رجعت.",
   "taskFlowUiContinueEditing": "متابعة التعديل",

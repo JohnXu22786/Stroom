@@ -1716,6 +1716,42 @@ class AppLocalizationsPt extends AppLocalizations {
       'Excluir esta mensagem? Esta ação não pode ser desfeita.';
 
   @override
+  String get chatSelectText => 'Selecionar texto';
+
+  @override
+  String chatTurnToolCalls(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count chamadas de ferramentas',
+      one: '1 chamada de ferramenta',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count mensagens',
+      one: '1 mensagem',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reflexões',
+      one: '1 reflexão',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get chatThinking => 'Pensando';
 
   @override
@@ -2191,11 +2227,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get chatCannotLoadFile => 'Não foi possível carregar o arquivo';
-
-  @override
-  String chatThinkingNumbered(int index) {
-    return 'Pensando $index';
-  }
 
   @override
   String get taskFlowUiDiscardTitle => 'Descartar as alterações não salvas?';
@@ -14116,6 +14147,42 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Excluir esta mensagem? Esta ação não pode ser desfeita.';
 
   @override
+  String get chatSelectText => 'Selecionar texto';
+
+  @override
+  String chatTurnToolCalls(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count chamadas de ferramentas',
+      one: '1 chamada de ferramenta',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count mensagens',
+      one: '1 mensagem',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reflexões',
+      one: '1 reflexão',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get chatThinking => 'Pensando';
 
   @override
@@ -14591,11 +14658,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get chatCannotLoadFile => 'Não foi possível carregar o arquivo';
-
-  @override
-  String chatThinkingNumbered(int index) {
-    return 'Pensando $index';
-  }
 
   @override
   String get taskFlowUiDiscardTitle => 'Descartar as alterações não salvas?';

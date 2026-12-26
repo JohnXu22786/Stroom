@@ -452,7 +452,7 @@ extension _ChatPageSearchExt on _ChatPageState {
     Color? textColor,
   }) {
     if (_searchQuery.isEmpty) {
-      return SelectableText(
+      return Text(
         text,
         style: textColor != null ? TextStyle(color: textColor) : null,
       );
@@ -460,7 +460,7 @@ extension _ChatPageSearchExt on _ChatPageState {
     final matches =
         _searchMatches.where((m) => m.messageId == messageId).toList();
     if (matches.isEmpty) {
-      return SelectableText(
+      return Text(
         text,
         style: textColor != null ? TextStyle(color: textColor) : null,
       );
@@ -489,8 +489,8 @@ extension _ChatPageSearchExt on _ChatPageState {
     if (lastEnd < text.length) {
       spans.add(TextSpan(text: text.substring(lastEnd)));
     }
-    return SelectableText.rich(
-      TextSpan(style: DefaultTextStyle.of(context).style, children: spans),
+    return Text.rich(
+      TextSpan(style: Theme.of(context).textTheme.bodyLarge, children: spans),
     );
   }
 

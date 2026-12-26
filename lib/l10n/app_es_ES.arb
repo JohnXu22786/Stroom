@@ -501,6 +501,10 @@
   "chatConfirmRegenerate": "¿Regenerar la respuesta?",
   "chatDeleteMessageTitle": "Eliminar mensaje",
   "chatDeleteMessageConfirm": "¿Eliminar este mensaje? Esto no se puede deshacer.",
+  "chatSelectText": "Seleccionar texto",
+  "chatTurnToolCalls": "{count, plural, =1{1 llamada a herramienta} other{{count} llamadas a herramientas}}",
+  "chatTurnMessages": "{count, plural, =1{1 mensaje} other{{count} mensajes}}",
+  "chatTurnThoughts": "{count, plural, =1{1 reflexión} other{{count} reflexiones}}",
   "chatThinking": "Pensamiento",
   "chatThinkingComplete": "Pensamiento",
   "conversationDeleteOne": "¿Eliminar esta conversación? Esto no se puede deshacer.",
@@ -636,7 +640,6 @@
   "chatPreviewClose": "Cerrar vista previa",
   "actionBack": "Atrás",
   "chatCannotLoadFile": "No se puede cargar el archivo",
-  "chatThinkingNumbered": "Pensando {index}",
   "taskFlowUiDiscardTitle": "¿Descartar los cambios no guardados?",
   "taskFlowUiDiscardBody": "Todos los cambios no guardados se perderán si regresa.",
   "taskFlowUiContinueEditing": "Continuar editando",
@@ -3535,14 +3538,6 @@
     "placeholders": {
       "error": {
         "type": "String"
-      }
-    }
-  },
-  "@chatThinkingNumbered": {
-    "description": "Label for a numbered reasoning section",
-    "placeholders": {
-      "index": {
-        "type": "int"
       }
     }
   },

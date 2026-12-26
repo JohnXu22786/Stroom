@@ -544,6 +544,10 @@
   "chatConfirmRegenerate": "Regenerate the response?",
   "chatDeleteMessageTitle": "Delete message",
   "chatDeleteMessageConfirm": "Delete this message? This cannot be undone.",
+  "chatSelectText": "Select text",
+  "chatTurnToolCalls": "{count, plural, =1{1 tool call} other{{count} tool calls}}",
+  "chatTurnMessages": "{count, plural, =1{1 message} other{{count} messages}}",
+  "chatTurnThoughts": "{count, plural, =1{1 thought} other{{count} thoughts}}",
   "chatThinking": "Thinking",
   "chatThinkingComplete": "Thought",
   "conversationDeleteOne": "Delete this conversation? This cannot be undone.",
@@ -847,15 +851,6 @@
   "chatPreviewClose": "Close preview",
   "actionBack": "Back",
   "chatCannotLoadFile": "Unable to load file",
-  "chatThinkingNumbered": "Thinking {index}",
-  "@chatThinkingNumbered": {
-    "description": "Label for a numbered reasoning section",
-    "placeholders": {
-      "index": {
-        "type": "int"
-      }
-    }
-  },
   "taskFlowUiDiscardTitle": "Discard unsaved changes?",
   "taskFlowUiDiscardBody": "All unsaved changes will be lost if you go back.",
   "taskFlowUiContinueEditing": "Continue editing",

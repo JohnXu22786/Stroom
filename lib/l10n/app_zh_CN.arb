@@ -544,8 +544,12 @@
   "chatConfirmRegenerate": "确定要重新生成回复吗？",
   "chatDeleteMessageTitle": "删除消息",
   "chatDeleteMessageConfirm": "确定要删除这条消息吗？此操作无法撤销。",
+  "chatSelectText": "选择文字",
+  "chatTurnToolCalls": "{count} 次工具调用",
+  "chatTurnMessages": "{count} 条消息",
+  "chatTurnThoughts": "{count} 段思考",
   "chatThinking": "思考中",
-  "chatThinkingComplete": "思考完成",
+  "chatThinkingComplete": "思考",
   "conversationDeleteOne": "确定要删除这个对话吗？此操作无法撤销。",
   "mediaSelectionCount": "{total, plural, other{已选 {selected}/{total} 个资源}}",
   "mediaSelectionTitle": "选择要下载的资源",
@@ -847,15 +851,6 @@
   "chatPreviewClose": "关闭预览",
   "actionBack": "返回",
   "chatCannotLoadFile": "无法加载文件",
-  "chatThinkingNumbered": "思考 {index}",
-  "@chatThinkingNumbered": {
-    "description": "Label for a numbered reasoning section",
-    "placeholders": {
-      "index": {
-        "type": "int"
-      }
-    }
-  },
   "taskFlowUiDiscardTitle": "放弃未保存的更改？",
   "taskFlowUiDiscardBody": "返回后，所有未保存的更改将会丢失。",
   "taskFlowUiContinueEditing": "继续编辑",

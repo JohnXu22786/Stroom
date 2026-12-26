@@ -95,10 +95,11 @@ Line links below are source locations at this inventory baseline. Refresh them a
 
 ## Reviewed exclusions and boundaries
 
+- [Sent message actions](../lib/pages/chat/widgets/message_action_row.dart) added a `MenuAnchor` and `MenuItemButton` commands after the baseline census. The menu uses the shared dropdown style and opens on long press, secondary click or keyboard activation.
 - [Chat sidebar](../lib/pages/chat_page_sidebar.dart) uses an additional non-interactive overlay for the assistant name and emoji preview on hover or long press. The toolbar popup and this preview were added after the census above.
 
 - [`lib/pages/llm_model_config_shared.dart`](../lib/pages/llm_model_config_shared.dart) owns a suggestion-list `OverlayEntry`; it is selection UI and shares the menu surface/shape treatment.
 - [`lib/widgets/drag_sort_area.dart`](../lib/widgets/drag_sort_area.dart) owns an `OverlayEntry` for drag-release feedback, not a menu or selectable list.
 - `showDialog` and `showModalBottomSheet` are separate confirmation-dialog, structured-picker, and contextual-sheet families. The [UI guidelines](ui-guidelines.md) describe their usage; these APIs are not included in popup/dropdown counts.
-- No `DropdownMenu`, `MenuAnchor`, `MenuItemButton`, `Autocomplete`, or `RawAutocomplete` call sites were found in production roots.
+- At the census baseline, no `DropdownMenu`, `MenuAnchor`, `MenuItemButton`, `Autocomplete`, or `RawAutocomplete` call sites were found in production roots.
 - The first-party Markdown package is included in the tracked source count, but it currently owns none of the listed menu APIs. The external math component/package is excluded from this inventory and all related code changes.

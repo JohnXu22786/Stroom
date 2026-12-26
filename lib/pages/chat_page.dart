@@ -36,8 +36,9 @@ import '../utils/text_manifest.dart';
 
 import '../models/chat_event.dart';
 import '../models/chat_message.dart';
-import '../models/message_block.dart' show ErrorBlock, ToolCallBlock;
-import '../models/tool_call.dart' show ToolCallData;
+import '../models/message_block.dart'
+    show ErrorBlock, ReasoningBlock, ToolCallBlock;
+import '../models/tool_call.dart' show ToolCallData, ToolCallStatus;
 import '../models/assistant.dart' show Assistant;
 import '../services/app_log_service.dart';
 import '../services/chat_adapter.dart';
@@ -56,6 +57,7 @@ import '../providers/assistant_provider.dart'
         selectedAssistantProvider;
 import '../providers/text_provider.dart';
 import '../widgets/llm/jumping_dots.dart';
+import '../widgets/llm/process_row.dart';
 import '../widgets/llm/tool_call_card.dart';
 import '../widgets/file_manager_utils.dart' show sanitizeFileName;
 import '../widgets/folder_picker_dialog.dart';
@@ -81,6 +83,7 @@ export 'chat/utils/format_chat_error.dart' show formatChatErrorMessage;
 import 'chat/utils/format_chat_error.dart' show formatErrorValueForDisplay;
 import 'chat/widgets/message_action_row.dart';
 import 'chat/widgets/reasoning_section.dart';
+import 'chat/widgets/turn_process.dart';
 import 'chat/dialogs/error_detail_dialog.dart' show showDataDetailDialog;
 import 'chat/dialogs/confirm_dialog.dart';
 import 'chat/dialogs/image_preview_dialog.dart';
@@ -351,6 +354,11 @@ class _ChatPageState extends ConsumerState<ChatPage>
   /// Whether auto-scrolling is enabled. Initially false — user must click
   /// the scroll-to-bottom button to enable it. Disabled when user scrolls up.
   bool _autoScrollEnabled = false;
+
+  // As in dsh-Go, leave the current turn open until the next send when
+  // someone is reading it during completion.
+  String? _keptOpenTurnId;
+  String? _settlingTurnId;
 
   /// Scroll controller for the chat message list.
   late _KeyboardAwareScrollController _chatScrollController;

@@ -1652,6 +1652,24 @@ class AppLocalizationsKo extends AppLocalizations {
   String get chatDeleteMessageConfirm => '이 메시지를 삭제할까요? 이 작업은 되돌릴 수 없습니다.';
 
   @override
+  String get chatSelectText => '텍스트 선택';
+
+  @override
+  String chatTurnToolCalls(int count) {
+    return '도구 호출 $count회';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    return '메시지 $count개';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    return '생각 $count개';
+  }
+
+  @override
   String get chatThinking => '생각 중';
 
   @override
@@ -2108,11 +2126,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get chatCannotLoadFile => '파일을 불러올 수 없습니다';
-
-  @override
-  String chatThinkingNumbered(int index) {
-    return '생각 중 $index';
-  }
 
   @override
   String get taskFlowUiDiscardTitle => '저장하지 않은 변경 사항을 버릴까요?';
@@ -13561,6 +13574,24 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get chatDeleteMessageConfirm => '이 메시지를 삭제할까요? 이 작업은 되돌릴 수 없습니다.';
 
   @override
+  String get chatSelectText => '텍스트 선택';
+
+  @override
+  String chatTurnToolCalls(int count) {
+    return '도구 호출 $count회';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    return '메시지 $count개';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    return '생각 $count개';
+  }
+
+  @override
   String get chatThinking => '생각 중';
 
   @override
@@ -14017,11 +14048,6 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get chatCannotLoadFile => '파일을 불러올 수 없습니다';
-
-  @override
-  String chatThinkingNumbered(int index) {
-    return '생각 중 $index';
-  }
 
   @override
   String get taskFlowUiDiscardTitle => '저장하지 않은 변경 사항을 버릴까요?';

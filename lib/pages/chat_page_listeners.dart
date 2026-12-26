@@ -6,6 +6,23 @@ part of 'chat_page.dart';
 // ignore_for_file: invalid_use_of_protected_member
 
 extension _ChatPageListenersExt on _ChatPageState {
+  /// A first answer delta can arrive before the final reasoning snapshot.
+  /// The active section may contain a marker or a partial re-entry snapshot.
+  /// Materialize it only at this transition, never on each streamed token.
+  void _sealReasoning(String msgId, String convId) {
+    if (_isReasoningCompletedForMsg[msgId] == true) return;
+    _isReasoningCompletedForMsg[msgId] = true;
+    final sections = _reasoningContents[msgId];
+    if (sections == null || sections.isEmpty) return;
+    final snapshots =
+        ref.read(chatStreamManagerProvider).reasoningSectionsFor(convId);
+    final index = sections.length - 1;
+    if (index < snapshots.length && snapshots[index].isNotEmpty) {
+      _reasoningContents[msgId] = List<String>.of(sections)
+        ..[index] = snapshots[index];
+    }
+  }
+
   /// Registers per-conversation streaming listeners (family providers).
   /// Each listener watches its conversation's family instance. When the
   /// user switches conversations, build() re-executes and the listeners
@@ -64,7 +81,7 @@ extension _ChatPageListenersExt on _ChatPageState {
       }
       _chatSegments[msgId] = updated;
       if (!(_isReasoningCompletedForMsg[msgId] ?? false)) {
-        _isReasoningCompletedForMsg[msgId] = true;
+        _sealReasoning(msgId, convId);
         _convertStreamingPlaceholderToTextMessage(msgId);
         _rebuildLiveSegments(msgId);
         final rebuilt =
@@ -113,9 +130,8 @@ extension _ChatPageListenersExt on _ChatPageState {
         updated.add('');
       }
       if (updated[next.sectionIndex].isEmpty) {
-        // A marker is enough for the inline reasoning button. Keep active text
-        // in the stream manager and fetch one full snapshot only when the user
-        // opens the reasoning panel.
+        // A marker mounts the row. It consumes deltas for its live preview.
+        // The manager supplies the completed snapshot when the answer starts.
         updated[next.sectionIndex] = ' ';
         _reasoningContents[msgId] = updated;
         shouldRebuild = true;
@@ -161,7 +177,8 @@ extension _ChatPageListenersExt on _ChatPageState {
       final msgId = _streamingMsgId ?? ref.read(streamingMsgIdProvider(convId));
       if (msgId == null) return;
       if ((_reasoningContents[msgId]?.length ?? 0) > 0) {
-        _isReasoningCompletedForMsg[msgId] = true;
+        _sealReasoning(msgId, convId);
+        _rebuildLiveSegments(msgId);
         _refreshStreamingBubble(msgId);
       }
     });
@@ -190,16 +207,25 @@ extension _ChatPageListenersExt on _ChatPageState {
         // erase its retained cards and reasoning sections.
         return;
       }
+      // Re-entry publishes the live thought before replaying all text
+      // chunks. Text from an earlier tool round cannot seal this thought.
+      final sections = _reasoningContents[msgId];
+      if (sections != null && !_restoredThoughtComplete(convId, sections)) {
+        _isReasoningCompletedForMsg[msgId] = false;
+        _rebuildLiveSegments(msgId);
+        _refreshStreamingBubble(msgId);
+        return;
+      }
       if (!next.any((section) => section.isNotEmpty)) {
         // Empty text chunks are published at tool-round boundaries. Keep the
         // TextStream placeholder so tool-only rounds render through their
         // live segments without prematurely switching bubble builders.
-        _isReasoningCompletedForMsg[msgId] = true;
+        _sealReasoning(msgId, convId);
         _rebuildLiveSegments(msgId);
         return;
       }
       final reasoningWasCompleted = _isReasoningCompletedForMsg[msgId] ?? false;
-      _isReasoningCompletedForMsg[msgId] = true;
+      _sealReasoning(msgId, convId);
       // Switch the placeholder to the normal assistant bubble without
       // copying the growing reply into the chat controller. Text is rendered
       // from the live segments below.
@@ -455,7 +481,7 @@ extension _ChatPageListenersExt on _ChatPageState {
     _livePlainTextFragments.remove('$msgId:${next.chunkIndex}');
 
     if (!(_isReasoningCompletedForMsg[msgId] ?? false)) {
-      _isReasoningCompletedForMsg[msgId] = true;
+      _sealReasoning(msgId, convId);
       _convertStreamingPlaceholderToTextMessage(msgId);
       _rebuildLiveSegments(msgId);
     }

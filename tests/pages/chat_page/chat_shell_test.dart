@@ -1,3 +1,6 @@
+import 'package:flutter/services.dart';
+import 'package:stroom/pages/chat/widgets/message_action_row.dart'
+    show UserMessageMenu;
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -10,6 +13,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/models/assistant.dart';
 import 'package:stroom/models/chat_message.dart';
+import 'package:stroom/models/message_block.dart';
+import 'package:stroom/models/tool_call.dart' show ToolCallStatus;
+import 'package:stroom/pages/chat/widgets/turn_process.dart';
+import 'package:markdown_widget/markdown_widget.dart';
 import 'package:stroom/pages/message_search_page.dart';
 import 'package:stroom/pages/assistant_selection_page.dart'
     show ChatTabVisibility;
@@ -144,7 +151,7 @@ void main() {
             .singleWhere((c) => c.id == added)
             .assistantId,
         'b');
-    await tester.tap(find.byIcon(CupertinoIcons.person_2));
+    await tester.tap(find.byTooltip('Assistant names'));
     await tester.pumpAndSettle();
     expect(find.text(title), findsOneWidget);
     await tester.tap(find.text('Research'));
@@ -187,7 +194,7 @@ void main() {
       scope.read(conversationsProvider.notifier).createConversation(
           id: 'background', assistantId: 'b', activate: false);
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(CupertinoIcons.person_2));
+      await tester.tap(find.byTooltip('Assistant names'));
       await tester.pumpAndSettle();
       expect(find.text('No conversations yet'), findsNothing);
       await tester.tap(find.byIcon(Icons.expand_less));
@@ -257,6 +264,68 @@ void main() {
     });
   }
 
+  testWidgets('block-only history keeps its thought and one trailing answer',
+      (tester) async {
+    await tester.pumpWidget(shell(initialMessages: [
+      ChatMessage(
+          id: 'history',
+          role: 'assistant',
+          content: 'introanswer',
+          blocks: const [
+            ReasoningBlock(text: '**First step**', isComplete: true),
+            TextBlock(text: 'intro'),
+            ToolCallBlock(
+                id: 'lookup', name: 'search', status: ToolCallStatus.completed),
+            TextBlock(text: 'answer'),
+          ])
+    ]));
+    await tester.pumpAndSettle();
+    expect(tester.widget<MarkdownWidget>(find.byType(MarkdownWidget)).data,
+        'answer');
+    await tester.tap(find.byType(TurnProcess));
+    await tester.pumpAndSettle();
+    expect(find.text('First step'), findsOneWidget);
+    expect(
+        tester
+            .widgetList<MarkdownWidget>(find.byType(MarkdownWidget))
+            .map((m) => m.data),
+        ['intro', 'answer']);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 2));
+  });
+  testWidgets('revealing a long process keeps its header in view when pinned',
+      (tester) async {
+    await tester.pumpWidget(shell(initialMessages: [
+      for (var i = 0; i < 12; i++)
+        ChatMessage(id: 'q$i', role: 'user', content: 'Earlier question $i'),
+      ChatMessage(id: 'final', role: 'assistant', content: 'answer', blocks: [
+        TextBlock(text: 'intermediate ' * 500),
+        const ToolCallBlock(
+            id: 'a', name: 'lookup', status: ToolCallStatus.completed),
+        const TextBlock(text: 'answer'),
+      ])
+    ]));
+    await tester.pumpAndSettle();
+    final header = find.byType(TurnProcess);
+    final position = Scrollable.of(tester.element(header)).position;
+    expect(position.maxScrollExtent, greaterThan(0));
+    position.jumpTo(position.maxScrollExtent - 10);
+    position.jumpTo(position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    final y = tester.getTopLeft(header).dy;
+    await tester.tap(header);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(header).dy, closeTo(y, 2));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
+  });
+  testWidgets('rail shortcut opens the assistant market', (tester) async {
+    await tester.pumpWidget(shell());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.storefront));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsOneWidget);
+  });
   testWidgets('assistant names stay searchable with topics collapsed',
       (tester) async {
     await tester.pumpWidget(shell());
@@ -265,7 +334,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Old notes'), findsNothing);
     for (final select in [false, true]) {
-      await tester.tap(find.byIcon(CupertinoIcons.person_2));
+      await tester.tap(find.byTooltip('Assistant names'));
       await tester.pumpAndSettle();
       expect(find.byIcon(Icons.search_rounded), findsOneWidget);
       await tester.tap(find.byIcon(Icons.search_rounded));
@@ -279,7 +348,7 @@ void main() {
         await tester.tap(find.byIcon(Icons.close_rounded).first);
       }
       await tester.pumpAndSettle();
-      expect(find.byIcon(CupertinoIcons.person_2), findsOneWidget);
+      expect(find.byTooltip('Assistant names'), findsOneWidget);
       expect(find.byIcon(Icons.search_rounded), findsNothing);
     }
   });
@@ -304,7 +373,7 @@ void main() {
             find.ancestor(of: icon, matching: find.byType(Semantics)))
         .any((s) => s.properties.expanded == true);
     expect(expanded(find.byIcon(CupertinoIcons.sidebar_left)), isTrue);
-    await tester.tap(find.byIcon(CupertinoIcons.person_2));
+    await tester.tap(find.byTooltip('Assistant names'));
     await tester.pumpAndSettle();
     expect(expanded(find.byIcon(Icons.expand_less)), isTrue);
   });
@@ -672,6 +741,36 @@ void main() {
         closeTo(tester.getRect(composer).top, 1));
   });
 
+  testWidgets('sent messages expose a keyboard and secondary-click menu',
+      (tester) async {
+    await tester.pumpWidget(shell(initialMessages: [
+      ChatMessage(
+          id: 'u',
+          role: 'user',
+          content: 'Context actions',
+          createdAt: DateTime(2026, 1, 5, 12, 30))
+    ]));
+    await tester.pumpAndSettle();
+    final target = find.byType(UserMessageMenu);
+    expect(find.byIcon(Icons.edit_outlined), findsNothing);
+    expect(find.text('2026-01-05 12:30'), findsNothing);
+    await tester.tap(target,
+        buttons: kSecondaryMouseButton, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(find.text('2026-01-05 12:30'), findsOneWidget);
+    expect(find.byIcon(Icons.copy), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.copy), findsNothing);
+    final anchor = find.byKey(const ValueKey('message-actions-focus'));
+    Focus.of(tester.element(anchor)).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+  });
+
   testWidgets('short editor leaves a scrollable effort slider', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -683,7 +782,11 @@ void main() {
           createdAt: DateTime(2026)),
     ]));
     await tester.pumpAndSettle();
+    await tester.longPress(find.byType(UserMessageMenu).first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byIcon(Icons.edit_outlined).first);
+    await tester.pump();
     await tester.pumpAndSettle();
     await tester.binding.setSurfaceSize(const Size(390, 160));
     await tester.pumpAndSettle();
@@ -881,8 +984,18 @@ void main() {
     expect(scope.read(activeConversationIdProvider), 'archive');
     expect(find.text('Assistant unavailable'), findsOneWidget);
     expect(find.byKey(const ValueKey('chat-model')), findsNothing);
+    await tester.longPress(find.byType(UserMessageMenu));
+    await tester.pumpAndSettle();
     expect(find.byIcon(Icons.delete_outline), findsOneWidget);
     expect(find.byIcon(Icons.edit_outlined), findsNothing);
+    await tester.tap(find.text('Select text'));
+    await tester.pumpAndSettle();
+    expect(
+        find.byWidgetPredicate(
+            (w) => w is SelectableText && w.data == 'archive text'),
+        findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close).last);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('rail-a')));
     await tester.pumpAndSettle();
     expect(scope.read(activeConversationIdProvider), 'current');
@@ -1249,7 +1362,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.menu));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(CupertinoIcons.person_2));
+    await tester.tap(find.byTooltip('Assistant names').first);
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.search_rounded));
     await tester.pumpAndSettle();

@@ -118,6 +118,8 @@ Apply these Stroom width rules only to modal bottom sheets (panels that originat
 
 Chat page code is split across [`lib/pages/chat_page.dart`](../lib/pages/chat_page.dart) and adjacent `chat_page_*` files. Keep messages, assistant/topic controls, search/history, attachments, and composer actions aligned with their existing component boundaries. Distinguish user and assistant content without relying on color alone. Keep the composer usable with the software keyboard open, preserve draft text across supported navigation, and make send/stop/attachment states explicit. Verify long responses, streaming updates, and narrow layouts.
 
+Chat timeline previews use one static line. On overflow, fade the last 40 logical pixels at the reading end. Expanding a thought or tool hides its preview and reveals the content inline. Live thoughts show the first complete line of the latest paragraph, retaining the previous line while the next one is incomplete. Completed thoughts show the opening line. Strip bold markers from these previews and omit round numbers.
+
 The conversation toolbar is an intentional exception to the compact-label marquee rule. Reading the conversation takes priority over continuous title motion. Keep the title centered on one static line with an ellipsis. Tap, click, or keyboard activation opens the full title and rename action. Desktop hover also reveals it. Sidebar topics and other bounded labels retain the shared measured reveal behavior.
 
 ### First-party Markdown

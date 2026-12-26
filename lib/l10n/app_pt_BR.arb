@@ -544,6 +544,10 @@
   "chatConfirmRegenerate": "Gerar a resposta novamente?",
   "chatDeleteMessageTitle": "Excluir mensagem",
   "chatDeleteMessageConfirm": "Excluir esta mensagem? Esta ação não pode ser desfeita.",
+  "chatSelectText": "Selecionar texto",
+  "chatTurnToolCalls": "{count, plural, =1{1 chamada de ferramenta} other{{count} chamadas de ferramentas}}",
+  "chatTurnMessages": "{count, plural, =1{1 mensagem} other{{count} mensagens}}",
+  "chatTurnThoughts": "{count, plural, =1{1 reflexão} other{{count} reflexões}}",
   "chatThinking": "Pensando",
   "chatThinkingComplete": "Pensou",
   "conversationDeleteOne": "Excluir esta conversa? Esta ação não pode ser desfeita.",
@@ -847,15 +851,6 @@
   "chatPreviewClose": "Fechar pré-visualização",
   "actionBack": "Voltar",
   "chatCannotLoadFile": "Não foi possível carregar o arquivo",
-  "chatThinkingNumbered": "Pensando {index}",
-  "@chatThinkingNumbered": {
-    "description": "Label for a numbered reasoning section",
-    "placeholders": {
-      "index": {
-        "type": "int"
-      }
-    }
-  },
   "taskFlowUiDiscardTitle": "Descartar as alterações não salvas?",
   "taskFlowUiDiscardBody": "Todas as alterações não salvas serão perdidas se você voltar.",
   "taskFlowUiContinueEditing": "Continuar editando",

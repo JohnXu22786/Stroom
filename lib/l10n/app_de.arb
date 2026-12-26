@@ -542,6 +542,10 @@
   "chatConfirmRegenerate": "Antwort neu erstellen?",
   "chatDeleteMessageTitle": "Nachricht löschen",
   "chatDeleteMessageConfirm": "Diese Nachricht löschen? Dies kann nicht rückgängig gemacht werden.",
+  "chatSelectText": "Text auswählen",
+  "chatTurnToolCalls": "{count, plural, =1{1 Werkzeugaufruf} other{{count} Werkzeugaufrufe}}",
+  "chatTurnMessages": "{count, plural, =1{1 Nachricht} other{{count} Nachrichten}}",
+  "chatTurnThoughts": "{count, plural, =1{1 Gedankengang} other{{count} Gedankengänge}}",
   "chatThinking": "Denkt nach",
   "chatThinkingComplete": "Gedanke",
   "conversationDeleteOne": "Dieses Gespräch löschen? Dies kann nicht rückgängig gemacht werden.",
@@ -845,15 +849,6 @@
   "chatPreviewClose": "Vorschau schließen",
   "actionBack": "Zurück",
   "chatCannotLoadFile": "Datei kann nicht geladen werden",
-  "chatThinkingNumbered": "Gedanke {index}",
-  "@chatThinkingNumbered": {
-    "description": "Label for a numbered reasoning section",
-    "placeholders": {
-      "index": {
-        "type": "int"
-      }
-    }
-  },
   "taskFlowUiDiscardTitle": "Nicht gespeicherte Änderungen verwerfen?",
   "taskFlowUiDiscardBody": "Wenn du zurückgehst, gehen alle nicht gespeicherten Änderungen verloren.",
   "taskFlowUiContinueEditing": "Weiter bearbeiten",

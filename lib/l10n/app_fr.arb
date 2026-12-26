@@ -544,6 +544,10 @@
   "chatConfirmRegenerate": "Régénérer la réponse ?",
   "chatDeleteMessageTitle": "Supprimer le message",
   "chatDeleteMessageConfirm": "Supprimer ce message ? Cette action est irréversible.",
+  "chatSelectText": "Sélectionner du texte",
+  "chatTurnToolCalls": "{count, plural, =1{1 appel d’outil} other{{count} appels d’outil}}",
+  "chatTurnMessages": "{count, plural, =1{1 message} other{{count} messages}}",
+  "chatTurnThoughts": "{count, plural, =1{1 réflexion} other{{count} réflexions}}",
   "chatThinking": "Réflexion",
   "chatThinkingComplete": "Réflexion terminée",
   "conversationDeleteOne": "Supprimer cette conversation ? Cette action est irréversible.",
@@ -847,15 +851,6 @@
   "chatPreviewClose": "Fermer l’aperçu",
   "actionBack": "Retour",
   "chatCannotLoadFile": "Impossible de charger le fichier",
-  "chatThinkingNumbered": "Réflexion {index}",
-  "@chatThinkingNumbered": {
-    "description": "Label for a numbered reasoning section",
-    "placeholders": {
-      "index": {
-        "type": "int"
-      }
-    }
-  },
   "taskFlowUiDiscardTitle": "Abandonner les modifications non enregistrées ?",
   "taskFlowUiDiscardBody": "Toutes les modifications non enregistrées seront perdues si vous revenez en arrière.",
   "taskFlowUiContinueEditing": "Continuer la modification",

@@ -5,6 +5,8 @@
 // the edit capsule's row, replacing the capsule while visible. Fades in on
 // entry, auto-dismisses after 2 seconds or via close; both fade the pill
 // out before the edit capsule fades back in.
+import 'package:stroom/pages/chat/widgets/message_action_row.dart'
+    show UserMessageMenu;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
@@ -134,10 +136,17 @@ Future<void> _pumpLoadedChatPage(
   tester.takeException();
 }
 
-/// The edit (pencil) button under a user message bubble.
-Finder _editButton({required bool last}) {
-  final matches = find.byIcon(Icons.edit_outlined);
-  return last ? matches.last : matches.first;
+Future<void> _edit(WidgetTester tester, {required bool last}) async {
+  final messages = find.byType(UserMessageMenu);
+  final bubble = last ? messages.last : messages.first;
+  await tester.ensureVisible(bubble);
+  await tester.pump();
+  await tester.longPress(bubble);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.tap(find.byIcon(Icons.edit_outlined));
+  // MenuItemButton restores focus before dispatching its action post-frame.
+  await tester.pump();
 }
 
 /// The close (X) button of the composer's edit capsule (only present when
@@ -171,7 +180,7 @@ void main() {
         // user_0 has assistant_1 and user_2 below it.
         await _pumpLoadedChatPage(tester, _alternatingMessages(3));
 
-        await tester.tap(_editButton(last: false));
+        await _edit(tester, last: false);
         await tester.pump();
 
         // Revealed immediately — no keyboard/fallback wait.
@@ -211,8 +220,7 @@ void main() {
       await _pumpLoadedChatPage(tester, _alternatingMessages(3));
       await tester.tap(find.byIcon(Icons.search));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(_editButton(last: false));
-      await tester.tap(_editButton(last: false));
+      await _edit(tester, last: false);
       await tester.pump();
       await tester.binding.setSurfaceSize(const Size(350, 160));
       await tester.pump();
@@ -252,9 +260,7 @@ void main() {
         expect(find.text('Fixture model'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
-        final editButton = _editButton(last: false);
-        await tester.ensureVisible(editButton);
-        await tester.tap(editButton);
+        await _edit(tester, last: false);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
         final warning = AppLocalizations.of(
@@ -312,7 +318,7 @@ void main() {
     testWidgets('warning auto-dismisses after 2 seconds', (tester) async {
       await _pumpLoadedChatPage(tester, _alternatingMessages(3));
 
-      await tester.tap(_editButton(last: false));
+      await _edit(tester, last: false);
       await tester.pump();
       expect(find.text(_warningText), findsOneWidget);
       expect(find.text(_capsuleText), findsNothing);
@@ -333,7 +339,7 @@ void main() {
     ) async {
       await _pumpLoadedChatPage(tester, _alternatingMessages(3));
 
-      await tester.tap(_editButton(last: false));
+      await _edit(tester, last: false);
       await tester.pump();
       expect(find.text(_warningText), findsOneWidget);
 
@@ -355,7 +361,7 @@ void main() {
 
         expect(find.text(_warningText), findsNothing);
 
-        await tester.tap(_editButton(last: true));
+        await _edit(tester, last: true);
         await tester.pump();
 
         expect(find.text(_warningText), findsNothing);
@@ -369,7 +375,7 @@ void main() {
       (tester) async {
         await _pumpLoadedChatPage(tester, _alternatingMessages(3));
 
-        await tester.tap(_editButton(last: false));
+        await _edit(tester, last: false);
         await tester.pump();
         expect(find.text(_warningText), findsOneWidget);
 

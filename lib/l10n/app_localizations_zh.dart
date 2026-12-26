@@ -1596,10 +1596,28 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatDeleteMessageConfirm => '确定要删除这条消息吗？此操作无法撤销。';
 
   @override
+  String get chatSelectText => '选择文字';
+
+  @override
+  String chatTurnToolCalls(int count) {
+    return '$count 次工具调用';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    return '$count 条消息';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    return '$count 段思考';
+  }
+
+  @override
   String get chatThinking => '思考中';
 
   @override
-  String get chatThinkingComplete => '思考完成';
+  String get chatThinkingComplete => '思考';
 
   @override
   String get conversationDeleteOne => '确定要删除这个对话吗？此操作无法撤销。';
@@ -2040,11 +2058,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get chatCannotLoadFile => '无法加载文件';
-
-  @override
-  String chatThinkingNumbered(int index) {
-    return '思考 $index';
-  }
 
   @override
   String get taskFlowUiDiscardTitle => '放弃未保存的更改？';
@@ -13186,10 +13199,28 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get chatDeleteMessageConfirm => '确定要删除这条消息吗？此操作无法撤销。';
 
   @override
+  String get chatSelectText => '选择文字';
+
+  @override
+  String chatTurnToolCalls(int count) {
+    return '$count 次工具调用';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    return '$count 条消息';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    return '$count 段思考';
+  }
+
+  @override
   String get chatThinking => '思考中';
 
   @override
-  String get chatThinkingComplete => '思考完成';
+  String get chatThinkingComplete => '思考';
 
   @override
   String get conversationDeleteOne => '确定要删除这个对话吗？此操作无法撤销。';
@@ -13630,11 +13661,6 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get chatCannotLoadFile => '无法加载文件';
-
-  @override
-  String chatThinkingNumbered(int index) {
-    return '思考 $index';
-  }
 
   @override
   String get taskFlowUiDiscardTitle => '放弃未保存的更改？';

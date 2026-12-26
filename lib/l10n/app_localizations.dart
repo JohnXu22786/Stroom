@@ -2941,6 +2941,30 @@ abstract class AppLocalizations {
   /// **'Delete this message? This cannot be undone.'**
   String get chatDeleteMessageConfirm;
 
+  /// No description provided for @chatSelectText.
+  ///
+  /// In en, this message translates to:
+  /// **'Select text'**
+  String get chatSelectText;
+
+  /// No description provided for @chatTurnToolCalls.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 tool call} other{{count} tool calls}}'**
+  String chatTurnToolCalls(int count);
+
+  /// No description provided for @chatTurnMessages.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 message} other{{count} messages}}'**
+  String chatTurnMessages(int count);
+
+  /// No description provided for @chatTurnThoughts.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 thought} other{{count} thoughts}}'**
+  String chatTurnThoughts(int count);
+
   /// No description provided for @chatThinking.
   ///
   /// In en, this message translates to:
@@ -3709,12 +3733,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unable to load file'**
   String get chatCannotLoadFile;
-
-  /// Label for a numbered reasoning section
-  ///
-  /// In en, this message translates to:
-  /// **'Thinking {index}'**
-  String chatThinkingNumbered(int index);
 
   /// No description provided for @taskFlowUiDiscardTitle.
   ///

@@ -1,5 +1,5 @@
 // Regression test for: "model thinks then calls a tool directly (no text
-// output first) — a pile of '思考完成' buttons stacks up and the tool call
+// output first) — a pile of '思考' buttons stacks up and the tool call
 // is not displayed until the first text token arrives".
 //
 // Root cause: while the streaming message is still a TextStreamMessage
@@ -8,7 +8,10 @@
 // a group of buttons — including the empty '' placeholders appended by
 // each ReasoningSectionEndEvent — and never rendered the live segments
 // (which carry the tool call cards).
+import 'package:stroom/pages/chat/widgets/message_action_row.dart'
+    show UserMessageMenu;
 import 'dart:async';
+import 'package:markdown_widget/markdown_widget.dart' show MarkdownWidget;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,6 +27,7 @@ import 'package:stroom/models/assistant.dart';
 import 'package:stroom/models/tool_call.dart'
     show ToolCallData, ToolCallStatus, ToolDefinition;
 import 'package:stroom/pages/chat_page.dart';
+import 'package:stroom/pages/chat/chat_types.dart' show isStreamingProvider;
 import 'package:stroom/providers/chat_stream_provider.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
@@ -39,6 +43,9 @@ import 'package:visibility_detector/visibility_detector.dart';
 /// textStream-phase rendering (the exact phase where the bug occurred).
 class _HangingStreamManager extends ChatStreamManager {
   final pending = <Completer<StreamResult>>[];
+  List<String> liveReasoning = [];
+  @override
+  List<String> reasoningSectionsFor(String convId) => liveReasoning;
 
   _HangingStreamManager() : super(null);
 
@@ -147,7 +154,219 @@ void main() {
   });
 
   group('textStream phase: think → tool call without text', () {
-    testWidgets('shows the assistant gray bubble before the first token',
+    testWidgets('third completed tool keeps an open result visible',
+        (tester) async {
+      final manager = _HangingStreamManager();
+      await tester.pumpWidget(_buildTestApp(manager));
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await _sendMessage(tester, 'question');
+      final c =
+          ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+      c.read(isStreamingProvider('test-conv').notifier).state = true;
+      final tools = c.read(streamingToolCallsProvider('test-conv').notifier);
+      final calls = [
+        for (var i = 0; i < 3; i++)
+          ToolCallData(
+            id: 'tc-$i',
+            name: 'tool-$i',
+            arguments: {'query': 'q$i'},
+            status: ToolCallStatus.completed,
+          ),
+      ];
+      tools.state = calls.take(2).toList();
+      await tester.pump();
+      await tester.tap(find.text('tool-0'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('query: q0'), findsOneWidget);
+
+      tools.state = calls;
+      await tester.pump();
+      expect(find.text('query: q0'), findsOneWidget);
+      expect(find.text('tool-2'), findsOneWidget);
+      await _flushPendingTimers(tester);
+    });
+    testWidgets('opening live thinking includes the full seed and new deltas',
+        (tester) async {
+      final manager = _HangingStreamManager();
+      await tester.pumpWidget(_buildTestApp(manager));
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await _sendMessage(tester, 'question');
+      final c =
+          ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+      c.read(isStreamingProvider('test-conv').notifier).state = true;
+      manager.liveReasoning = ['heading\n\nfirst line'];
+      final append =
+          c.read(streamingReasoningAppendProvider('test-conv').notifier);
+      append.state = StreamingReasoningAppend(
+          sequence: 0, sectionIndex: 0, text: manager.liveReasoning.single);
+      await tester.pump();
+      expect(find.text('heading'), findsOneWidget);
+      append.state = const StreamingReasoningAppend(
+          sequence: 1, sectionIndex: 0, text: '\n');
+      manager.liveReasoning = ['heading\n\nfirst line\n'];
+      await tester.pump();
+      expect(find.text('first line'), findsOneWidget);
+      await tester.tap(find.text('思考中'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.textContaining('heading', findRichText: true), findsWidgets);
+      append.state = const StreamingReasoningAppend(
+          sequence: 2, sectionIndex: 0, text: '\nsecond line');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(
+          find.textContaining('second line', findRichText: true), findsWidgets);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 1));
+    });
+    for (final (restored, stop) in [
+      (false, false),
+      (true, false),
+      (true, true)
+    ]) {
+      testWidgets(
+          'live answer preserves full reasoning, restored=$restored stop=$stop',
+          (tester) async {
+        final manager = _HangingStreamManager();
+        await tester.pumpWidget(_buildTestApp(manager));
+        for (var i = 0; i < 30; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        await _sendMessage(tester, 'question');
+        final c =
+            ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+        c.read(isStreamingProvider('test-conv').notifier).state = true;
+        if (stop)
+          c.read(streamingConversationsProvider.notifier).state = {'test-conv'};
+        if (restored) {
+          manager.liveReasoning = ['heading\n'];
+          c
+              .read(streamingReasoningSectionsProvider('test-conv').notifier)
+              .state = manager.liveReasoning;
+          await tester.pump();
+        }
+        manager.liveReasoning = ['heading\n\nfull reasoning'];
+        c.read(streamingReasoningAppendProvider('test-conv').notifier).state =
+            StreamingReasoningAppend(
+                sequence: 0,
+                sectionIndex: 0,
+                text: restored
+                    ? '\nfull reasoning'
+                    : manager.liveReasoning.single);
+        await tester.pump();
+        if (stop) {
+          await tester.tap(find.byIcon(Icons.stop_circle_outlined));
+        } else {
+          c.read(streamingTextAppendProvider('test-conv').notifier).state =
+              const StreamingTextAppend(
+                  sequence: 0,
+                  chunkIndex: 0,
+                  text: 'reply',
+                  hasMarkdownSyntax: false);
+        }
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('heading'), findsOneWidget);
+        await tester.tap(find.text('思考'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.textContaining('full reasoning', findRichText: true),
+            findsWidgets);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(seconds: 1));
+      });
+    }
+    testWidgets('historical thought never subscribes to the next answer',
+        (tester) async {
+      final manager = _HangingStreamManager();
+      await tester.pumpWidget(_buildTestApp(manager, history: [
+        ChatMessage(
+            id: 'old',
+            role: 'assistant',
+            content: 'old answer',
+            blocks: const [
+              ReasoningBlock(text: 'old thought'),
+              TextBlock(text: 'old answer')
+            ])
+      ]));
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await _sendMessage(tester, 'new question');
+      final c =
+          ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+      manager.liveReasoning = ['new thought\n'];
+      c.read(streamingReasoningAppendProvider('test-conv').notifier).state =
+          StreamingReasoningAppend(
+              sequence: 0, sectionIndex: 0, text: manager.liveReasoning.single);
+      await tester.pump();
+      expect(find.text('old thought'), findsOneWidget);
+      expect(find.text('new thought'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 1));
+    });
+    testWidgets('second thought stays live after an earlier reply and tool',
+        (tester) async {
+      final manager = _HangingStreamManager();
+      await tester.pumpWidget(_buildTestApp(manager));
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await _sendMessage(tester, 'question');
+      final c =
+          ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+      const id = 'test-conv';
+      c.read(isStreamingProvider(id).notifier).state = true;
+      c.read(streamingHasFirstTokenProvider(id).notifier).state = true;
+      // activateConversation republishes reasoning before text and tools.
+      // The prior round's answer cannot seal the new thought on re-entry.
+      manager.liveReasoning = ['first', 'second\n'];
+      c.read(streamingReasoningSectionsProvider(id).notifier).state =
+          manager.liveReasoning;
+      c.read(streamingTextSectionsProvider(id).notifier).state = ['intro', ''];
+      c.read(streamingToolCallRoundStartsProvider(id).notifier).state = [0];
+      c.read(streamingToolCallsProvider(id).notifier).state = const [
+        ToolCallData(
+            id: 'tool',
+            name: 'read',
+            arguments: {},
+            status: ToolCallStatus.completed),
+      ];
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('思考中'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      final inline = find.byWidgetPredicate((w) =>
+          w is MarkdownWidget &&
+          w.key.toString().contains('reasoning-markdown:'));
+      expect(tester.widget<MarkdownWidget>(inline).incremental, isTrue);
+      await tester.tap(find.byIcon(Icons.open_in_full));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(
+          find.descendant(of: find.byType(Dialog), matching: find.text('思考中')),
+          findsOneWidget);
+      c.read(streamingTextAppendProvider(id).notifier).state =
+          const StreamingTextAppend(
+              sequence: 2,
+              chunkIndex: 1,
+              text: 'final',
+              hasMarkdownSyntax: false);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(
+          find.descendant(of: find.byType(Dialog), matching: find.text('思考')),
+          findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 1));
+    });
+    testWidgets('keeps the assistant placeholder on the chat canvas',
         (tester) async {
       final manager = _HangingStreamManager();
       await tester.pumpWidget(_buildTestApp(manager));
@@ -169,9 +388,9 @@ void main() {
           return decoration is BoxDecoration &&
               decoration.color == Colors.grey[100];
         }),
-        isTrue,
-        reason: 'the initial assistant placeholder should use the same gray '
-            'surface as a completed assistant bubble',
+        isFalse,
+        reason:
+            'the assistant uses the chat surface even before the first token',
       );
 
       await _flushPendingTimers(tester);
@@ -192,7 +411,11 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       }
 
+      await tester.longPress(find.byType(UserMessageMenu).first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(find.byIcon(Icons.edit_outlined).first);
+      await tester.pump();
       await tester.pump();
       await _sendMessage(tester, 'Edited question');
 
@@ -317,7 +540,7 @@ void main() {
 
     testWidgets(
         'shows the tool call card and a single reasoning button (no '
-        'phantom "思考完成" pile, no hidden tool call)', (tester) async {
+        'phantom "思考" pile, no hidden tool call)', (tester) async {
       final manager = _HangingStreamManager();
       await tester.pumpWidget(_buildTestApp(manager));
       // Wait for _initialize → _loadConversationMessages to complete.
@@ -365,9 +588,8 @@ void main() {
           reason: 'textStream 阶段也应显示工具调用卡片');
 
       // Exactly ONE reasoning button for the real section — the trailing
-      // '' placeholder must not add a phantom "思考完成" button.
-      expect(find.text('思考完成'), findsOneWidget,
-          reason: '空占位段落不应叠加出多余的"思考完成"按钮');
+      // '' placeholder must not add a phantom "思考" button.
+      expect(find.text('思考'), findsOneWidget, reason: '空占位段落不应叠加出多余的"思考"按钮');
       expect(find.textContaining('思考 2'), findsNothing);
       expect(find.text('思考中'), findsNothing);
 
@@ -376,8 +598,8 @@ void main() {
 
     testWidgets(
         'first reasoning section shows "思考中" immediately — no stale '
-        '"思考完成" flash at stream start', (tester) async {
-      // Regression for: "对话页面还没开始思考就先显示思考完成大约1秒，然后才
+        '"思考" flash at stream start', (tester) async {
+      // Regression for: "对话页面还没开始思考就先显示思考大约1秒，然后才
       // 恢复思考中状态" and the dead chevron animation.
       //
       // Root cause: ChatStreamManager.startStreaming → _pushStateToProviders
@@ -385,7 +607,7 @@ void main() {
       // listener marks reasoning as completed for the new message id. When
       // the first reasoning push then arrives, the reasoningSections
       // listener rebuilt the live segments BEFORE resetting that flag, so
-      // the button rendered "思考完成" until the next (throttled) push —
+      // the button rendered "思考" until the next (throttled) push —
       // and the button created in the sealed state never started its
       // chevron timer, leaving a single static "›".
       final manager = _HangingStreamManager();
@@ -407,36 +629,28 @@ void main() {
       await tester.pump();
 
       // The first reasoning content arrives (throttled push). The button
-      // must render as "思考中" right away, never "思考完成".
+      // must render as "思考中" right away, never "思考".
       container
           .read(streamingReasoningSectionsProvider('test-conv').notifier)
           .state = ['模型思考内容'];
       await tester.pump();
 
       expect(find.text('思考中'), findsOneWidget,
-          reason: '首个推理段落应立即显示"思考中"，而不是闪烁"思考完成"');
-      expect(find.text('思考完成'), findsNothing, reason: '推理仍在进行时不应显示"思考完成"');
+          reason: '首个推理段落应立即显示"思考中"，而不是闪烁"思考"');
+      expect(find.text('思考'), findsNothing, reason: '推理仍在进行时不应显示"思考"');
 
-      // The chevron animation must actually run: › → ›› → ›››.
-      expect(find.text('›'), findsOneWidget);
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('››'), findsOneWidget, reason: '333ms 后滚动动画应推进到两个 "›"');
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('›››'), findsOneWidget, reason: '666ms 后滚动动画应推进到三个 "›"');
-
-      // Unmount to dispose the periodic chevron timer, then flush pending
-      // one-shot timers (visibility_detector, chat UI internals).
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 600));
     });
 
     testWidgets(
         'a round-end placeholder append keeps the sealed section at '
-        '"思考完成"', (tester) async {
+        '"思考"', (tester) async {
       // Regression for the counterpart of the flash bug: the
       // reasoningSections flag reset must be scoped to content updates.
       // A ReasoningSectionEndEvent appends a trailing '' placeholder —
-      // the round ENDED, so the sealed section must keep "思考完成".
+      // the round ENDED, so the sealed section must keep "思考".
       // Resetting the flag here would flip it to "思考中" (with running
       // chevrons) until the next round's first reasoning push.
       final manager = _HangingStreamManager();
@@ -460,13 +674,13 @@ void main() {
 
       // Round 1's reasoning section ends (ReasoningSectionEndEvent appends
       // the '' placeholder for the next round). The sealed button must stay
-      // "思考完成" — it must not flip to "思考中".
+      // "思考" — it must not flip to "思考中".
       container
           .read(streamingReasoningSectionsProvider('test-conv').notifier)
           .state = ['模型思考内容', ''];
       await tester.pump();
 
-      expect(find.text('思考完成'), findsOneWidget, reason: '已结束的推理段落应保持"思考完成"');
+      expect(find.text('思考'), findsOneWidget, reason: '已结束的推理段落应保持"思考"');
       expect(find.text('思考中'), findsNothing, reason: '推理段已结束（占位追加）时不应翻转回"思考中"');
 
       await _flushPendingTimers(tester);
@@ -517,8 +731,7 @@ void main() {
       // button (inline segments render single-section buttons without
       // the numbered prefix), no phantom third button.
       expect(find.byType(ToolCallCard), findsNWidgets(2));
-      expect(find.text('思考完成'), findsNWidgets(2),
-          reason: '两个真实推理段落各一个按钮，空占位不渲染');
+      expect(find.text('思考'), findsNWidgets(2), reason: '两个真实推理段落各一个按钮，空占位不渲染');
       expect(find.textContaining('思考 3'), findsNothing);
 
       await _flushPendingTimers(tester);
@@ -587,7 +800,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       }
 
-      expect(find.text('思考完成'), findsOneWidget);
+      expect(find.text('思考'), findsOneWidget);
       expect(find.text(errorText), findsOneWidget);
       expect(find.text('发送失败'), findsNothing);
 
@@ -704,10 +917,12 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       }
 
+      await tester.tap(find.textContaining('已完成 · '));
+      await tester.pumpAndSettle();
       // BOTH real reasoning sections render their button after reload —
       // with the stale (misaligned) blocks trusted, think3's button
       // would be missing entirely.
-      expect(find.text('思考完成'), findsNWidgets(2),
+      expect(find.text('思考'), findsNWidgets(2),
           reason: 'think1 与 think3 的按钮都应在重载后渲染（旧 blocks 需重建）');
       expect(find.byType(ToolCallCard), findsNWidgets(3));
       expect(find.textContaining('思考 2'), findsNothing,

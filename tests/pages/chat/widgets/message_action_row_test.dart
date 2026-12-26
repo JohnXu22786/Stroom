@@ -68,6 +68,50 @@ Future<void> pumpRow(WidgetTester tester, Widget app) async {
 }
 
 void main() {
+  for (final short in [false, true]) {
+    testWidgets('text selection respects panel limits, short=$short',
+        (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(600, 1000);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+          locale: Locale(short ? 'fr' : 'en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(
+              body: UserMessageMenu(
+                  timestamp: 'today',
+                  actions: MessageActionRow(
+                      isAi: false,
+                      messageText: 'message ' * 1000,
+                      showRawData: false,
+                      showJsonInspection: false,
+                      onCopy: () {},
+                      onDelete: () {},
+                      onRetryOrEdit: null),
+                  child: const Text('message')))));
+      await tester.longPress(find.text('message'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.text_fields));
+      await tester.pumpAndSettle();
+      if (short) {
+        tester.view.physicalSize = const Size(320, 160);
+        tester.platformDispatcher.textScaleFactorTestValue = 4;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(tester.takeException(), isNull);
+        expect(
+            tester.getSize(find.byType(SelectableText)).height, greaterThan(0));
+        return;
+      }
+      final rect = tester.getRect(find.byType(SelectableText));
+      expect(rect.left, greaterThanOrEqualTo(40));
+      expect(rect.right, lessThanOrEqualTo(560));
+      expect(tester.getSize(find.byType(BottomSheet)).height,
+          lessThanOrEqualTo(640));
+    });
+  }
   group('MessageActionRow button spacing', () {
     // ------------------------------------------------------------------------
     // 3-button scenarios: Copy + Edit/Retry + Delete
@@ -376,7 +420,7 @@ void main() {
         expect(countButtons(row!), 4); // copy + save + retry + delete
         expect(countSpacers(row), 3);
 
-        expect(find.byIcon(Icons.save), findsOneWidget);
+        expect(find.byIcon(Icons.save_outlined), findsOneWidget);
         expect(find.byIcon(Icons.copy), findsOneWidget);
         expect(find.byIcon(Icons.refresh), findsOneWidget);
         expect(find.byIcon(Icons.delete_outline), findsOneWidget);
@@ -385,10 +429,10 @@ void main() {
         expect(row.children[0], isA<ActionButton>());
         expect((row.children[0] as ActionButton).icon, Icons.copy);
         expect(row.children[2], isA<ActionButton>());
-        expect((row.children[2] as ActionButton).icon, Icons.save);
+        expect((row.children[2] as ActionButton).icon, Icons.save_outlined);
 
         // Tapping the save button invokes the callback.
-        await tester.tap(find.byIcon(Icons.save));
+        await tester.tap(find.byIcon(Icons.save_outlined));
         expect(savePressed, isTrue);
       },
     );
@@ -410,7 +454,7 @@ void main() {
         final row = findButtonRow(tester);
         expect(row, isNotNull);
         expect(countButtons(row!), 3); // copy + edit + delete
-        expect(find.byIcon(Icons.save), findsNothing);
+        expect(find.byIcon(Icons.save_outlined), findsNothing);
       },
     );
 
@@ -432,7 +476,7 @@ void main() {
         expect(row, isNotNull);
         expect(countButtons(row!), 6); // copy+save+retry+data+json+delete
         expect(countSpacers(row), 5); // (buttons - 1)
-        expect(find.byIcon(Icons.save), findsOneWidget);
+        expect(find.byIcon(Icons.save_outlined), findsOneWidget);
       },
     );
   });

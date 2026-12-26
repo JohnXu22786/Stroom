@@ -34,6 +34,15 @@ extension _ChatPageUiExt on _ChatPageState {
     return view.viewInsets.bottom / view.devicePixelRatio;
   }
 
+  bool _onProcessExpansion(String messageId) {
+    if (messageId == _streamingMsgId) _keptOpenTurnId = _streamingMsgId;
+    // Following each expansion frame would scroll the tapped header
+    // and the start of the revealed content out of view.
+    _pendingContentGrowthFollow = false;
+    if (_autoScrollEnabled) setState(() => _autoScrollEnabled = false);
+    return true;
+  }
+
   /// Tracks user drags on the chat list via scroll notifications. Only the
   /// drag-initiating [ScrollStartNotification] carries [dragDetails]; a
   /// fling's ballistic phase and every programmatic scroll (animateTo /
@@ -54,6 +63,11 @@ extension _ChatPageUiExt on _ChatPageState {
     } else if (notification is ScrollEndNotification) {
       _userIsDragging = false;
     } else if (notification is UserScrollNotification) {
+      if (notification.depth == 0 &&
+          notification.direction == ScrollDirection.forward &&
+          _streamingMsgId != null) {
+        _keptOpenTurnId = _streamingMsgId;
+      }
       if (notification.direction != ScrollDirection.idle) {
         // Wheel and other user scrolls do not carry dragDetails on the
         // ScrollStartNotification. They still take control from a pending
@@ -1012,7 +1026,7 @@ extension _ChatPageUiExt on _ChatPageState {
 
   /// Action buttons beneath a message bubble (copy / save / retry or edit /
   /// raw data / JSON / delete), rendered by the shared [MessageActionRow].
-  Widget _buildMessageActionButtons({
+  MessageActionRow _buildMessageActionButtons({
     required BuildContext context,
     required TextMessage message,
     required bool isAi,

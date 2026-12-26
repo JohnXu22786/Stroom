@@ -115,7 +115,7 @@ extension _ChatPageBuildersExt on _ChatPageState {
     required String? activeId,
     required InMemoryChatController controller,
   }) {
-    Widget buildMessage(Message message) {
+    Widget buildContents(Message message) {
       if (message is TextMessage) {
         return _buildTextMessage(
           context,
@@ -142,6 +142,17 @@ extension _ChatPageBuildersExt on _ChatPageState {
         );
       }
       return const SizedBox.shrink();
+    }
+
+    // The same turn can expose process rows before and after the first
+    // text token replaces TextStreamMessage with TextMessage.
+    Widget buildMessage(Message message) {
+      final bubble = buildContents(message);
+      if (isSentByMe) return bubble;
+      return NotificationListener<ProcessExpansionNotification>(
+        onNotification: (_) => _onProcessExpansion(message.id),
+        child: bubble,
+      );
     }
 
     // The provider-backed ID can lag the local ID when the placeholder is
@@ -309,52 +320,32 @@ extension _ChatPageBuildersExt on _ChatPageState {
       );
     }
 
-    return Column(
-      crossAxisAlignment:
-          isSentByMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          key: _messageKeys.putIfAbsent(
-            message.id,
-            () => GlobalKey(),
-          ),
-          child: messageBubble,
-        ),
-        // Timestamp below bubble (user messages only),
-        // above action buttons, with theme-adaptive color.
-        if (!isAi)
-          Padding(
-            padding: const EdgeInsets.only(
-              left: 4,
-              top: 2,
-              bottom: 2,
-            ),
-            child: Text(
-              DateFormat('yyyy-MM-dd HH:mm').format(
-                (message.createdAt ?? message.resolvedTime ?? DateTime.now())
-                    .toLocal(),
-              ),
-              style: TextStyle(
-                fontSize: 11,
-                color: isDark ? Colors.grey[400] : Colors.grey[600],
+    final actions = _buildMessageActionButtons(
+        context: context, message: message, isAi: isAi, isDark: isDark);
+    return Container(
+      key: _messageKeys.putIfAbsent(message.id, () => GlobalKey()),
+      child: isAi
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                messageBubble,
+                Padding(
+                    padding: const EdgeInsets.only(left: 4, top: 2, bottom: 4),
+                    child: actions),
+              ],
+            )
+          : Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: UserMessageMenu(
+                timestamp: DateFormat('yyyy-MM-dd HH:mm').format(
+                  (message.createdAt ?? message.resolvedTime ?? DateTime.now())
+                      .toLocal(),
+                ),
+                actions: actions,
+                child: messageBubble,
               ),
             ),
-          ),
-        Padding(
-          padding: const EdgeInsets.only(
-            left: 4,
-            top: 2,
-            bottom: 4,
-          ),
-          child: _buildMessageActionButtons(
-            context: context,
-            message: message,
-            isAi: isAi,
-            isDark: isDark,
-          ),
-        ),
-      ],
     );
   }
 
@@ -370,12 +361,8 @@ extension _ChatPageBuildersExt on _ChatPageState {
     required String? streamingMsgId,
     required bool isDark,
   }) {
-    Widget withAssistantBubbleSurface(Widget child) => Container(
+    Widget withAssistantSpacing(Widget child) => Container(
           margin: const EdgeInsets.symmetric(vertical: 2),
-          decoration: BoxDecoration(
-            color: isDark ? Colors.grey[850] : Colors.grey[100],
-            borderRadius: BorderRadius.circular(8),
-          ),
           child: child,
         );
 
@@ -412,9 +399,9 @@ extension _ChatPageBuildersExt on _ChatPageState {
         streamingText: streamingFullReply,
         streamingFenceInfoCache: streamingFenceInfoCache,
       );
-      return withAssistantBubbleSurface(
+      return withAssistantSpacing(
         Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
           child: MarkdownWidget(
             data: streamingFullReply,
             selectable: true,
@@ -434,9 +421,9 @@ extension _ChatPageBuildersExt on _ChatPageState {
     // text showed a pile of "思考完成" buttons and hid the tool calls
     // until the first text token converted the message to a text message.
     if (segments != null && segments.isNotEmpty) {
-      return withAssistantBubbleSurface(
+      return withAssistantSpacing(
         Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
@@ -458,9 +445,9 @@ extension _ChatPageBuildersExt on _ChatPageState {
     // textStream to text type.
     final reasoningSections = _reasoningContents[message.id];
     if (reasoningSections != null && reasoningSections.isNotEmpty) {
-      return withAssistantBubbleSurface(
+      return withAssistantSpacing(
         Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
@@ -486,11 +473,11 @@ extension _ChatPageBuildersExt on _ChatPageState {
         ),
       );
     }
-    return withAssistantBubbleSurface(
+    return withAssistantSpacing(
       TickerMode(
         enabled: TickerMode.of(context) && ChatTabVisibility.of(context),
         child: const Padding(
-          padding: EdgeInsets.all(12),
+          padding: EdgeInsets.symmetric(horizontal: 4, vertical: 6),
           child: SizedBox(
             width: 20,
             height: 20,

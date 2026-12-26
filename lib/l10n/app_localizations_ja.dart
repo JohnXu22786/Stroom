@@ -1638,6 +1638,24 @@ class AppLocalizationsJa extends AppLocalizations {
   String get chatDeleteMessageConfirm => 'このメッセージを削除しますか?これを元に戻すことはできません。';
 
   @override
+  String get chatSelectText => 'テキストを選択';
+
+  @override
+  String chatTurnToolCalls(int count) {
+    return 'ツール呼び出し $count 回';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    return 'メッセージ $count 件';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    return '思考 $count 件';
+  }
+
+  @override
   String get chatThinking => '考え';
 
   @override
@@ -2099,11 +2117,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get chatCannotLoadFile => 'ファイルをロードできません';
-
-  @override
-  String chatThinkingNumbered(int index) {
-    return '思考 $index';
-  }
 
   @override
   String get taskFlowUiDiscardTitle => '保存されていない変更を破棄しますか?';
@@ -13556,6 +13569,24 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get chatDeleteMessageConfirm => 'このメッセージを削除しますか?これを元に戻すことはできません。';
 
   @override
+  String get chatSelectText => 'テキストを選択';
+
+  @override
+  String chatTurnToolCalls(int count) {
+    return 'ツール呼び出し $count 回';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    return 'メッセージ $count 件';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    return '思考 $count 件';
+  }
+
+  @override
   String get chatThinking => '考え';
 
   @override
@@ -14017,11 +14048,6 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get chatCannotLoadFile => 'ファイルをロードできません';
-
-  @override
-  String chatThinkingNumbered(int index) {
-    return '思考 $index';
-  }
 
   @override
   String get taskFlowUiDiscardTitle => '保存されていない変更を破棄しますか?';

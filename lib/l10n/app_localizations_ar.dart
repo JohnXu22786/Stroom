@@ -1726,6 +1726,24 @@ class AppLocalizationsAr extends AppLocalizations {
       'هل تريد حذف هذه الرسالة؟ لا يمكن التراجع عن هذا الإجراء.';
 
   @override
+  String get chatSelectText => 'تحديد النص';
+
+  @override
+  String chatTurnToolCalls(int count) {
+    return 'استدعاءات الأدوات $count';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    return 'الرسائل $count';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    return 'الأفكار $count';
+  }
+
+  @override
   String get chatThinking => 'جارٍ التفكير';
 
   @override
@@ -2212,11 +2230,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get chatCannotLoadFile => 'تعذّر تحميل الملف';
-
-  @override
-  String chatThinkingNumbered(int index) {
-    return 'التفكير $index';
-  }
 
   @override
   String get taskFlowUiDiscardTitle => 'تجاهل التغييرات غير المحفوظة؟';
@@ -14070,6 +14083,24 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
       'هل تريد حذف هذه الرسالة؟ لا يمكن التراجع عن هذا الإجراء.';
 
   @override
+  String get chatSelectText => 'تحديد النص';
+
+  @override
+  String chatTurnToolCalls(int count) {
+    return 'استدعاءات الأدوات $count';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    return 'الرسائل $count';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    return 'الأفكار $count';
+  }
+
+  @override
   String get chatThinking => 'جارٍ التفكير';
 
   @override
@@ -14556,11 +14587,6 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get chatCannotLoadFile => 'تعذّر تحميل الملف';
-
-  @override
-  String chatThinkingNumbered(int index) {
-    return 'التفكير $index';
-  }
 
   @override
   String get taskFlowUiDiscardTitle => 'تجاهل التغييرات غير المحفوظة؟';

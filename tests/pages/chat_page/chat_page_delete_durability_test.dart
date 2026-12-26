@@ -1,5 +1,7 @@
 // ignore_for_file: invalid_use_of_visible_for_testing_member
 
+import 'package:stroom/pages/chat/widgets/message_action_row.dart'
+    show UserMessageMenu;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -100,6 +102,9 @@ void main() {
       return finishDeletion.future;
     };
 
+    await tester.longPress(find.byType(UserMessageMenu).first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byIcon(Icons.delete_outline).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('删除').last);

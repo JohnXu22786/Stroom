@@ -15,6 +15,8 @@
 //
 // The fix: truncation also sweeps controller messages that are not part of
 // the truncated _history, and deleting such an orphan message works too.
+import 'package:stroom/pages/chat/widgets/message_action_row.dart'
+    show UserMessageMenu;
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
@@ -266,6 +268,14 @@ Widget _buildTestApp(_ImmediateStreamManager manager, {Assistant? assistant}) {
 
 /// Pumps until the initial message load has finished and the collapsed tool
 /// card is on screen.
+Future<void> _expandCompletedTurn(WidgetTester tester) async {
+  final summary = find.textContaining('已完成 · ');
+  expect(summary, findsOneWidget);
+  await tester.tap(summary);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
 Future<void> _pumpLoaded(WidgetTester tester) async {
   await tester.binding.setSurfaceSize(const Size(1200, 2000));
   for (int i = 0; i < 30; i++) {
@@ -280,6 +290,8 @@ Future<void> _flushTimers(WidgetTester tester) async {
     await tester.pump(const Duration(milliseconds: 250));
   }
 }
+
+enum _OpenTool { never, beforeText, afterText }
 
 void main() {
   setUp(() {
@@ -448,6 +460,7 @@ void main() {
     await _pumpLoaded(tester);
 
     // Precondition: the old reply's collapsed card is visible.
+    await _expandCompletedTurn(tester);
     expect(find.byType(ToolCallCard), findsOneWidget, reason: '重试前应显示旧的工具调用卡片');
     expect(find.text('web_search'), findsOneWidget);
     // Collapsed: details hidden.
@@ -470,6 +483,7 @@ void main() {
     // The OLD collapsed tool card must be gone — the whole old message was
     // deleted as part of the regenerate. Only the NEW reply's card (a
     // different tool) may remain.
+    await _expandCompletedTurn(tester);
     expect(find.text('web_search'), findsNothing,
         reason: '重新生成后，旧消息的折叠工具卡片应随旧消息一起消失');
     expect(find.text('read_file'), findsOneWidget, reason: '新回复自己的工具卡片应正常显示');
@@ -487,10 +501,15 @@ void main() {
     await tester.pumpWidget(_buildTestApp(manager));
     await _pumpLoaded(tester);
 
+    await _expandCompletedTurn(tester);
     expect(find.byType(ToolCallCard), findsOneWidget);
 
     // Enter edit mode on the user message, change the text, resend.
+    await tester.longPress(find.byType(UserMessageMenu).first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byIcon(Icons.edit_outlined));
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     final editField = find.byType(TextField).last;
     await tester.enterText(editField, '查一下明天的天气');
@@ -508,6 +527,7 @@ void main() {
 
     // The old reply — and its collapsed tool card — must be gone. The new
     // reply (with its own card) is on screen, so the resend did not fail.
+    await _expandCompletedTurn(tester);
     expect(find.text('web_search'), findsNothing,
         reason: '编辑重发后，旧回复的折叠工具卡片应随旧消息一起消失');
     expect(find.text('read_file'), findsOneWidget,
@@ -517,9 +537,8 @@ void main() {
     await _flushTimers(tester);
   });
 
-  testWidgets(
-      'live-streamed reply: regenerating removes the collapsed tool card '
-      'of the old reply', (tester) async {
+  Future<void> checkLiveRetry(WidgetTester tester,
+      {required _OpenTool reading}) async {
     // Same regression, but the OLD reply was streamed LIVE in this page
     // session (tool card created through the real streaming pipeline:
     // running → completed → collapse → finalize) instead of being loaded
@@ -611,14 +630,27 @@ void main() {
         result: '搜索结果',
       ),
     ];
+    await tester.pump();
+    expect(find.text('query: 天气'), findsNothing, reason: '工具完成后卡片应收起为一行');
+
+    Future<void> openTool() async {
+      await tester.tap(find.text('web_search'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('query: 天气'), findsOneWidget);
+    }
+
+    if (reading == _OpenTool.beforeText) await openTool();
     // First text token flows → placeholder converts to a text message.
     container.read(streamingTextSectionsProvider('test-conv').notifier).state =
         ['查到了'];
     container.read(streamingFullReplyProvider('test-conv').notifier).state =
         '查到了';
     await tester.pump();
-    expect(find.text('query: 天气'), findsNothing, reason: '工具完成后卡片应收起为一行');
-
+    if (reading == _OpenTool.beforeText) {
+      expect(find.text('query: 天气'), findsOneWidget);
+    }
+    if (reading == _OpenTool.afterText) await openTool();
     // Stream completes with the final message (same id as placeholder).
     final aiMsgId = manager.lastStreamingMsgId!;
     final oldAssistantMsg = ChatMessage(
@@ -668,13 +700,25 @@ void main() {
             TextBlock(text: '查到了'),
           ],
         ));
+    var sawTransition = false;
     for (int i = 0; i < 40; i++) {
       await tester.pump(const Duration(milliseconds: 50));
+      if (find.textContaining('已完成 · ').evaluate().isNotEmpty &&
+          find.text('web_search').evaluate().isNotEmpty) {
+        sawTransition = true;
+      }
     }
 
-    // Precondition: the live reply's collapsed card is on screen.
+    if (reading != _OpenTool.never) {
+      expect(find.textContaining('已完成 · '), findsNothing);
+      expect(find.text('query: 天气'), findsOneWidget);
+    } else {
+      expect(sawTransition, isTrue);
+      expect(find.text('web_search'), findsNothing);
+      await _expandCompletedTurn(tester);
+      expect(find.text('query: 天气'), findsNothing, reason: '直播完成的回复卡片应收起');
+    }
     expect(find.text('web_search'), findsOneWidget);
-    expect(find.text('query: 天气'), findsNothing, reason: '直播完成的回复卡片应收起');
 
     // Regenerate (retry) the live reply.
     await tester.tap(find.byIcon(Icons.refresh));
@@ -735,12 +779,20 @@ void main() {
 
     // The OLD live reply's collapsed card must be gone; only the new
     // reply's own card remains.
+    await _expandCompletedTurn(tester);
     expect(find.text('web_search'), findsNothing,
         reason: '重新生成后，旧回复（直播生成）的折叠工具卡片应随旧消息消失');
     expect(find.text('read_file'), findsOneWidget, reason: '新回复自己的工具卡片应正常显示');
 
     await _flushTimers(tester);
-  });
+  }
+
+  for (final reading in _OpenTool.values) {
+    testWidgets(
+        'live-streamed reply keeps reader state and retry removes the old card, reading=$reading',
+        (tester) => checkLiveRetry(tester, reading: reading));
+  }
+
   testWidgets(
       'retrying a reply with newer messages below removes its collapsed '
       'tool card along with everything below', (tester) async {
@@ -803,6 +855,7 @@ void main() {
     ));
     await _pumpLoaded(tester);
 
+    await _expandCompletedTurn(tester);
     expect(find.text('web_search'), findsOneWidget, reason: '重试前应显示旧回复的折叠工具卡片');
 
     // Retry a1 (the FIRST refresh icon — the message with the card).
@@ -820,6 +873,7 @@ void main() {
 
     // Old reply and everything below it are gone; only the regenerated
     // reply (with its own card) remains.
+    await _expandCompletedTurn(tester);
     expect(find.text('web_search'), findsNothing,
         reason: '重试后旧回复的折叠工具卡片应随消息一起消失');
     expect(find.text('还有呢'), findsNothing, reason: '旧回复之下的消息也应被删除');
@@ -942,7 +996,11 @@ void main() {
         reason: '停止后部分回复及其折叠卡片应保留在界面上');
 
     // Now edit the user message (the LAST one — u2) and resend.
+    await tester.longPress(find.byType(UserMessageMenu).last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byIcon(Icons.edit_outlined).last);
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     final editField = find.byType(TextField).last;
     await tester.enterText(editField, '改一下再问');
@@ -1014,6 +1072,7 @@ void main() {
     // THE GHOST: the stopped reply's collapsed card must disappear together
     // with everything below the edited message. Only the new reply's own
     // card may remain.
+    await _expandCompletedTurn(tester);
     expect(find.text('web_search'), findsNothing,
         reason: '编辑重发后，被停止的旧回复（含其折叠工具卡片）必须随之下方消息一起消失');
     expect(find.text('read_file'), findsOneWidget, reason: '新回复自己的工具卡片应正常显示');
@@ -1072,6 +1131,7 @@ void main() {
           home: ChatPage()),
     ));
     await _pumpLoaded(tester);
+    await _expandCompletedTurn(tester);
     expect(find.text('web_search'), findsOneWidget, reason: '前置：a1 的折叠工具卡片应可见');
 
     // Send u2 → live stream → tool card + partial text → STOP.
@@ -1187,6 +1247,7 @@ void main() {
     }
 
     // Neither the retried a1's card nor the stopped reply's card may remain.
+    await _expandCompletedTurn(tester);
     expect(find.text('web_search'), findsNothing,
         reason: '重新生成后，被重试的回复与被停止的回复（含折叠工具卡片）都必须消失');
     expect(find.text('read_file'), findsOneWidget);

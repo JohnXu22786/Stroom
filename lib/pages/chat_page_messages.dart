@@ -7,6 +7,53 @@ part of 'chat_page.dart';
 // ignore_for_file: invalid_use_of_protected_member
 
 extension _ChatPageMessagesExt on _ChatPageState {
+  /// Use the same turn boundaries when a stream finishes and after reload.
+  /// Round-aware fields repair older blocks that skipped empty thoughts.
+  /// Block-only history already contains its intermediate and final replies.
+  List<MessageSegment> _restoreSegments(
+      ChatMessage msg, Map<String, List<String>> reasoning) {
+    final persisted = msg.blocks;
+    final useRounds = msg.toolCallRoundStarts != null ||
+        ((msg.toolCalls == null || msg.toolCalls!.isEmpty) &&
+            !(persisted?.any((b) => b is ToolCallBlock) ?? false) &&
+            (msg.reasoningSections != null || msg.textSections != null));
+    final blocks = !useRounds && persisted != null && persisted.isNotEmpty
+        ? persisted
+        : (legacyToBlocks(
+            reasoningSections: msg.reasoningSections ?? [],
+            textChunks: msg.textSections ?? [],
+            toolCalls: msg.toolCalls ?? [],
+            toolCallRoundStarts: msg.toolCallRoundStarts ?? [],
+          )..addAll(persisted?.whereType<ErrorBlock>() ?? const []));
+    final thoughts =
+        blocks.whereType<ReasoningBlock>().map((b) => b.text).toList();
+    final segments = blocksToSegments(blocks);
+    if (thoughts.isNotEmpty) {
+      reasoning[msg.id] = thoughts;
+    } else if (msg.reasoningContent?.isNotEmpty == true) {
+      reasoning[msg.id] = [msg.reasoningContent!];
+      segments.insert(0, ReasoningSegment(sectionIndex: 0));
+    }
+    // Reading content can join all text sections. Only materialize it
+    // when the legacy fallback needs a trailing reply.
+    if ((segments.isEmpty || msg.textSections == null) &&
+        !segments.any((s) => s is ErrorSegment)) {
+      final content = msg.content;
+      if (content.isEmpty) return segments;
+      final existing =
+          segments.whereType<TextSegment>().map((s) => s.text).join();
+      // Some legacy records store the whole answer in content, others
+      // store only its tail. Never append a second copy of a stored reply.
+      final tail = content.startsWith(existing)
+          ? content.substring(existing.length)
+          : existing.endsWith(content)
+              ? ''
+              : content;
+      if (tail.isNotEmpty) segments.add(TextSegment(tail));
+    }
+    return segments;
+  }
+
   Future<void> _initialize() async {
     await AppLogService.info('ChatPage', '开始初始化聊天页面');
     // 先加载拖动排序（model_order）：_configureAdapter → 恢复链的
@@ -211,6 +258,8 @@ extension _ChatPageMessagesExt on _ChatPageState {
     _currentMatchIndex = 0;
     _liveMarkdownSearchPreviews.clear();
     _chatSegments.clear();
+    _keptOpenTurnId = null;
+    _settlingTurnId = null;
     _streamingSearchOccurrenceCache.clear();
     _legacyFullReplySnapshots.clear();
     _legacyFullReplySequences.clear();
@@ -414,55 +463,7 @@ extension _ChatPageMessagesExt on _ChatPageState {
       await AppLogService.info('ChatPage', '开始加载 $msgCount 条消息到 _history');
       for (final msg in messages) {
         loadedHistory.add(msg);
-        // Restore reasoning sections from persisted ChatMessage.
-        // Prefer the new multi-section [reasoningSections] field over the
-        // legacy single-string [reasoningContent] for backward compatibility.
-        if (msg.reasoningSections != null &&
-            msg.reasoningSections!.isNotEmpty) {
-          loadedReasoningContents[msg.id] = List<String>.from(
-            msg.reasoningSections!,
-          );
-        } else if (msg.reasoningContent != null &&
-            msg.reasoningContent!.isNotEmpty) {
-          loadedReasoningContents[msg.id] = [msg.reasoningContent!];
-        }
-
-        // Build unified segments for the full Agent chain.
-        // Build segments from blocks (unified path since v0.4.50).
-        // If blocks are absent (periodic persist or old data), build
-        // them from legacy fields on the fly.
-        // For roundStarts-era messages, REBUILD blocks from the legacy
-        // fields instead of trusting the persisted ones: blocks saved
-        // before the empty-section fix were built by the empty-skipping
-        // legacyToBlocks, whose ordinal ReasoningSegment indices
-        // misalign with the raw reasoningSections indices whenever a
-        // middle tool round had no reasoning (interior '' placeholder) —
-        // the reloaded message then rendered the wrong section (or none).
-        // Rebuilding is idempotent for correctly-aligned blocks
-        // (compactedAt markers are carried by the legacy toolCalls).
-        final rebuiltBlocks = legacyToBlocks(
-          reasoningSections: msg.reasoningSections ?? [],
-          textChunks: msg.textSections ?? [],
-          toolCalls: msg.toolCalls ?? [],
-          toolCallRoundStarts: msg.toolCallRoundStarts ?? [],
-        );
-        rebuiltBlocks.addAll(msg.blocks?.whereType<ErrorBlock>() ?? const []);
-        final hasCanonicalFields = msg.toolCallRoundStarts != null ||
-            ((msg.toolCalls == null || msg.toolCalls!.isEmpty) &&
-                !(msg.blocks?.any((block) => block is ToolCallBlock) ??
-                    false) &&
-                (msg.reasoningSections != null || msg.textSections != null));
-        final blocks =
-            hasCanonicalFields ? rebuiltBlocks : (msg.blocks ?? rebuiltBlocks);
-        final segments = blocksToSegments(blocks);
-        // Fallback: no textSections, use content as single trailing block
-        if (segments.isEmpty && msg.content.isNotEmpty) {
-          segments.add(TextSegment(msg.content));
-        } else if (msg.textSections == null &&
-            msg.content.isNotEmpty &&
-            !blocks.any((block) => block is ErrorBlock)) {
-          segments.add(TextSegment(msg.content));
-        }
+        final segments = _restoreSegments(msg, loadedReasoningContents);
         if (segments.isNotEmpty) {
           loadedChatSegments[msg.id] = segments;
         }
@@ -622,7 +623,8 @@ extension _ChatPageMessagesExt on _ChatPageState {
           _reasoningContents[savedStreamingMsgId] = List<String>.from(
             liveReasoning,
           );
-          _isReasoningCompletedForMsg[savedStreamingMsgId] = true;
+          _isReasoningCompletedForMsg[savedStreamingMsgId] =
+              _restoredThoughtComplete(activeId, liveReasoning);
         }
 
         // Re-insert the streaming placeholder into the new controller.

@@ -418,25 +418,24 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                     cs.onSurface.withValues(alpha: .045), cs.surface),
                 child: Column(children: [
                   Semantics(
-                      expanded: !widget.compact,
+                      expanded: !widget.compact && widget.topics,
                       child: IconButton(
                           icon: const Icon(CupertinoIcons.sidebar_left),
-                          tooltip: widget.compact
+                          tooltip: widget.compact || !widget.topics
                               ? l.chatAssistantNames
                               : l.chatAssistantRail,
-                          onPressed:
-                              widget.compact ? toggleNames : widget.onRail)),
+                          onPressed: widget.compact || !widget.topics
+                              ? toggleNames
+                              : widget.onRail)),
                   Expanded(
                       child: ListView(
                           primary: false,
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           children: [for (final a in assistants) railItem(a)])),
-                  Semantics(
-                      expanded: false,
-                      child: IconButton(
-                          icon: const Icon(CupertinoIcons.person_2),
-                          tooltip: l.chatAssistantNames,
-                          onPressed: toggleNames)),
+                  IconButton(
+                      icon: const Icon(Icons.storefront),
+                      tooltip: l.assistantMarketTooltip,
+                      onPressed: widget.onMarket),
                   IconButton(
                       icon: const Icon(Icons.add),
                       tooltip: l.assistantCreateNew,
@@ -463,25 +462,28 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                         Expanded(
                             child: Semantics(
                                 expanded: showNames,
-                                child: TextButton(
-                                    onPressed: toggleNames,
-                                    child: Row(children: [
-                                      Flexible(
-                                          child: ConstrainedText(
+                                child: Tooltip(
+                                    message: l.chatAssistantNames,
+                                    child: TextButton(
+                                        onPressed: toggleNames,
+                                        child: Row(children: [
+                                          Flexible(
+                                              child: ConstrainedText(
+                                                  showNames
+                                                      ? l.chatAssistants
+                                                      : assistant?.name ??
+                                                          l
+                                                              .assistantSelectionTitle,
+                                                  maxLines: 1,
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .titleSmall)),
+                                          Icon(
                                               showNames
-                                                  ? l.chatAssistants
-                                                  : assistant?.name ??
-                                                      l.assistantSelectionTitle,
-                                              maxLines: 1,
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .titleSmall)),
-                                      Icon(
-                                          showNames
-                                              ? Icons.expand_less
-                                              : Icons.expand_more,
-                                          size: 18)
-                                    ])))),
+                                                  ? Icons.expand_less
+                                                  : Icons.expand_more,
+                                              size: 18)
+                                        ]))))),
                         IconButton(
                             onPressed: showNames ? toggleNames : widget.onClose,
                             tooltip: l.actionClose,
