@@ -120,9 +120,9 @@ void main() {
   testWidgets(
       'dragging on the module grid scrolls the page '
       '(no scroll dead-zone)', (tester) async {
-    // 375x667: the body viewport (below the 80px NavigationBar) shows the
+    // 375x460: the body viewport above the bottom navigation shows the
     // grid's first rows, so a drag starting on a card must scroll the page.
-    tester.view.physicalSize = const Size(375, 667);
+    tester.view.physicalSize = const Size(375, 460);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
@@ -141,9 +141,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Drag upward from a point inside the module grid (starts ≈312px;
-    // the body viewport bottom is ≈587px on this size).
-    await tester.dragFrom(const Offset(50, 500), const Offset(0, -120));
+    await tester.drag(find.byIcon(Icons.text_snippet), const Offset(0, -120));
     await tester.pumpAndSettle();
 
     // The page (SingleChildScrollView) must have scrolled.
@@ -339,12 +337,14 @@ void main() {
     tester.view.physicalSize = const Size(320, 900);
     await tester.pumpWidget(home(englishLocale));
     await tester.pumpAndSettle();
-    final normalCardSize = tester.getSize(find.byType(Card).first);
-    expect(
-      normalCardSize.height,
-      closeTo(normalCardSize.width / 1.2, 1),
-      reason: 'normal text scale keeps the original module card proportion',
-    );
+    final firstTool = find
+        .ancestor(
+          of: find.byIcon(Icons.text_snippet),
+          matching: find.byType(InkWell),
+        )
+        .first;
+    final normalCardSize = tester.getSize(firstTool);
+    expect(normalCardSize.shortestSide, greaterThanOrEqualTo(48));
 
     const portugueseLocale = Locale('pt', 'BR');
     tester.view.physicalSize = const Size(390, 900);
@@ -369,7 +369,7 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = 2.0;
     await tester.pumpWidget(home(locale));
     await tester.pumpAndSettle();
-    final largeCardSize = tester.getSize(find.byType(Card).first);
+    final largeCardSize = tester.getSize(firstTool);
     expect(
       largeCardSize.height,
       greaterThan(normalCardSize.height),

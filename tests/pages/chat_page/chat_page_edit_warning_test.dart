@@ -205,6 +205,28 @@ void main() {
       },
     );
 
+    testWidgets('short search and edit keep the editor reachable',
+        (tester) async {
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await _pumpLoadedChatPage(tester, _alternatingMessages(3));
+      await tester.tap(find.byIcon(Icons.search));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(_editButton(last: false));
+      await tester.tap(_editButton(last: false));
+      await tester.pump();
+      await tester.binding.setSurfaceSize(const Size(350, 160));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(_closeButtonKey).hitTestable(), findsOneWidget);
+      final editor = find.descendant(
+          of: find.byType(ChatComposerWidget),
+          matching: find.byType(TextField));
+      await tester.ensureVisible(editor);
+      await tester.pump();
+      expect(editor.hitTestable(), findsOneWidget);
+    });
+
     testWidgets(
       'short keyboard viewport keeps the localized warning and editor reachable',
       (tester) async {

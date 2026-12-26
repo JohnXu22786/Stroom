@@ -255,7 +255,9 @@ extension _ChatPageMessagesExt on _ChatPageState {
 
   void _scheduleReloadAfterBlockingOperation() {
     if (!_reloadAfterLoading || !mounted || _isLoadingMessages) return;
-    if (_isModifyingHistory) return;
+    // Like direct loads, a queued read belongs to the current view. A
+    // previous view's pending retry still locks writes, not this read.
+    if (_isModifyingCurrentView) return;
     _reloadAfterLoading = false;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _loadConversationMessages();

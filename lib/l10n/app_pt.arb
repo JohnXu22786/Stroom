@@ -348,26 +348,16 @@
   "ocrImageOrientationFailed": "Não foi possível corrigir a orientação da imagem. Converta-a para PNG, JPEG ou WebP e tente novamente.",
   "ocrImagePreparationFailed": "Não foi possível processar a imagem. Selecione-a novamente e tente mais uma vez.",
   "homeTitle": "Início",
-  "homeWelcome": "Boas-vindas ao Stroom",
-  "homeChooseModule": "Escolha um módulo para começar",
-  "homeOcrSubtitle": "Reconhecimento de texto",
-  "homeAsrTitle": "Reconhecimento de fala",
-  "homeAsrSubtitle": "Conversão de fala em texto",
+  "homeAllTools": "Todas as ferramentas",
+  "homeOcrTitle": "Reconhecer texto",
+  "homeAsrTitle": "Fala para texto",
   "homeWebDownloadTitle": "Baixar mídia da web",
-  "homeWebDownloadSubtitle": "Baixar áudio e vídeo de páginas da web",
-  "homeAudioSeparationTitle": "Separação de áudio",
-  "homeAudioSeparationSubtitle": "Extrair o áudio de um vídeo",
+  "homeAudioSeparationTitle": "Extrair áudio",
   "homeTtsTitle": "Texto para fala",
-  "homeTtsSubtitle": "Converter texto em fala",
-  "homeChartsTitle": "Criador de diagramas",
-  "homeChartsSubtitle": "Editor de diagramas Mermaid",
-  "homeMathTitle": "Gráficos matemáticos",
-  "homeMathSubtitle": "Plotar funções",
+  "homeChartsTitle": "Criar diagramas",
+  "homeMathTitle": "Plotar funções",
   "homeAnkiTitle": "Cartões do Anki",
-  "homeAnkiSubtitle": "Sistema de auxílio à memorização",
   "homeTaskFlowTitle": "Fluxos de tarefas",
-  "homeTaskFlowEmpty": "Crie um fluxo automatizado para executar vários módulos em sequência",
-  "homeTaskFlowManage": "{count, plural, one{{count} fluxo de tarefas · Gerenciar} other{{count} fluxos de tarefas · Gerenciar}}",
   "homeRecentTasks": "Tarefas recentes",
   "homeViewAll": "Ver tudo",
   "statusInProgress": "Em andamento",
@@ -493,14 +483,6 @@
     "placeholders": {
       "error": {
         "type": "String"
-      }
-    }
-  },
-  "@homeTaskFlowManage": {
-    "description": "Number of task flows on the home screen",
-    "placeholders": {
-      "count": {
-        "type": "int"
       }
     }
   },
@@ -681,6 +663,7 @@
   "chatTopicsYesterday": "Ontem",
   "chatAssistantRail": "Barra lateral de assistentes",
   "chatAssistantNames": "Nomes dos assistentes",
+  "chatDraftUnavailable": "Conversa indisponível. Copie o texto antes de fechar.",
   "chatSelectModel": "Selecionar um modelo",
   "chatModelFallback": "Modelo",
   "chatNoModelsAvailable": "Nenhum modelo disponível",

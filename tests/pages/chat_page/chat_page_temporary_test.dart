@@ -392,6 +392,8 @@ void main() {
   testWidgets(
       'top bar toggles temporary mode on the current conversation '
       'and shows the countdown capsule', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(_appFor(activeId: 'c-main', convTitle: '主对话'));
     await tester.pumpAndSettle();
     expect(find.text('发送消息以开始对话。'), findsOneWidget);
@@ -438,6 +440,8 @@ void main() {
   testWidgets(
     'top-bar temp toggle is disabled without an active conversation',
     (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
       // activeId 指向列表中不存在的对话 → currentConversation 为 null。
       await tester.pumpWidget(
         _appFor(activeId: 'missing', convTitle: '主对话', convId: 'other'),

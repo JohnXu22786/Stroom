@@ -15,6 +15,7 @@ import '../../../widgets/constrained_text.dart';
 /// Shows a modal bottom sheet for selecting the AI model.
 /// Supports drag-and-drop reordering via [onModelsReordered].
 void showModelPanel({
+  ValueChanged<Widget>? present,
   required BuildContext context,
   required List<String> models,
   List<String>? modelIdentities,
@@ -59,12 +60,9 @@ void showModelPanel({
     }
   }
 
-  showModalBottomSheet(
+  _showSettings(
     context: context,
-    constraints: modalBottomSheetWidthConstraints(context),
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-    ),
+    present: present,
     builder: (ctx) {
       final cs = Theme.of(ctx).colorScheme;
       return StatefulBuilder(
@@ -77,17 +75,18 @@ void showModelPanel({
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Drag handle
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      margin: const EdgeInsets.only(bottom: 16),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.outlineVariant,
-                        borderRadius: BorderRadius.circular(2),
+                  if (present == null)
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        margin: const EdgeInsets.only(bottom: 16),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.outlineVariant,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
                       ),
                     ),
-                  ),
                   // Title
                   Row(
                     children: [
@@ -117,11 +116,18 @@ void showModelPanel({
                           ),
                         ),
                       ),
+                      if (present != null)
+                        IconButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            tooltip: AppLocalizations.of(ctx)!.actionClose,
+                            icon: const Icon(Icons.close)),
                     ],
                   ),
                   const SizedBox(height: 16),
                   if (localModels.isEmpty)
-                    Padding(
+                    Flexible(
+                        child: SingleChildScrollView(
+                            child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       child: Center(
                         child: Text(
@@ -132,7 +138,7 @@ void showModelPanel({
                           ),
                         ),
                       ),
-                    )
+                    )))
                   else
                     Expanded(
                       child: ReorderableListView.builder(
@@ -954,6 +960,8 @@ void showCustomReasoningParamsPanel({
                         itemCount: displayParams.length,
                         itemBuilder: (context, index) {
                           final param = displayParams[index];
+                          final missingOptions =
+                              param.options.isEmpty && param.type != 'boolean';
                           final configuredParam = configuredByRow[param];
                           final canEdit =
                               configuredParam != null || localReasoningEnabled;
@@ -983,29 +991,32 @@ void showCustomReasoningParamsPanel({
                                   child: Row(
                                     children: [
                                       Expanded(
-                                        child: Text(
-                                          param.paramName,
-                                          style: TextStyle(
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.w500,
-                                            color: cs.onSurface,
-                                          ),
-                                        ),
-                                      ),
-                                      if (param.options.isEmpty &&
-                                          param.type != 'boolean')
-                                        // 无选项值的参数（供应商仅声明参数名）：
-                                        // 开关无法产生值，给出引导而非死开关
-                                        Text(
-                                          AppLocalizations.of(context)!
-                                              .chatNoOptionValues,
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            color: cs.onSurfaceVariant
-                                                .withValues(alpha: 0.6),
-                                          ),
-                                        )
-                                      else
+                                          child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                            Text(
+                                              param.paramName,
+                                              style: TextStyle(
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w500,
+                                                color: cs.onSurface,
+                                              ),
+                                            ),
+                                            if (missingOptions)
+                                              // 无选项值的参数（供应商仅声明参数名）：
+                                              // 开关无法产生值，给出引导而非死开关
+                                              Text(
+                                                AppLocalizations.of(context)!
+                                                    .chatNoOptionValues,
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  color: cs.onSurfaceVariant
+                                                      .withValues(alpha: 0.6),
+                                                ),
+                                              )
+                                          ])),
+                                      if (!missingOptions)
                                         Switch(
                                           // 开关状态以已选值是否存在为准（运行时
                                           // 状态存于 reasoningParamSelections）：

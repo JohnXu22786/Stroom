@@ -163,6 +163,13 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   final GlobalKey _composerKey = GlobalKey();
   late VoidCallback _openAddMenu;
   final _panelRoutes = <DialogRoute<void>>{};
+  List<String>? _pendingModelOrder;
+  Completer<void>? _fullscreenInvalidation;
+
+  void _invalidateFullscreenEditor() {
+    _fullscreenInvalidation?.complete();
+    _fullscreenInvalidation = null;
+  }
 
   void _dismissOwnedPanels() {
     // A temporary conversation can expire while a popup covers the chat.
@@ -400,9 +407,20 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   void didUpdateWidget(ChatComposerWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.conversationId != widget.conversationId ||
-        oldWidget.selectedModelIndex != widget.selectedModelIndex ||
-        (_panelRoutes.isNotEmpty &&
-            !listEquals(oldWidget.modelIdentities, widget.modelIdentities))) {
+        oldWidget.editingMessageId != widget.editingMessageId) {
+      _invalidateFullscreenEditor();
+    }
+    // A drag changes both the order and selected index. Keep the sorting
+    // dialog alive for that exact update, but dismiss on external changes.
+    final ownReorder = _pendingModelOrder != null &&
+        listEquals(_pendingModelOrder, widget.modelIdentities);
+    _pendingModelOrder = null;
+    if (oldWidget.conversationId != widget.conversationId ||
+        (!ownReorder &&
+            _panelRoutes.isNotEmpty &&
+            (oldWidget.selectedModelIndex != widget.selectedModelIndex ||
+                !listEquals(
+                    oldWidget.modelIdentities, widget.modelIdentities)))) {
       _dismissOwnedPanels();
     }
 
@@ -624,6 +642,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
 
   @override
   void dispose() {
+    _invalidateFullscreenEditor();
     _dismissOwnedPanels();
     WidgetsBinding.instance.removeObserver(this);
     _draftTimer?.cancel();

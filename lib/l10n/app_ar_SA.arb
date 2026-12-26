@@ -348,26 +348,16 @@
   "ocrImageOrientationFailed": "تعذّر تصحيح اتجاه الصورة. حوّلها إلى PNG أو JPEG أو WebP ثم أعد المحاولة.",
   "ocrImagePreparationFailed": "تعذّرت معالجة الصورة. اخترها مرة أخرى ثم أعد المحاولة.",
   "homeTitle": "الرئيسية",
-  "homeWelcome": "مرحبًا بك في Stroom",
-  "homeChooseModule": "اختر وحدة للبدء",
-  "homeOcrSubtitle": "التعرّف على النص",
-  "homeAsrTitle": "التعرّف على الكلام",
-  "homeAsrSubtitle": "تحويل الكلام إلى نص",
+  "homeAllTools": "كل الأدوات",
+  "homeOcrTitle": "التعرّف على النص",
+  "homeAsrTitle": "تحويل الكلام إلى نص",
   "homeWebDownloadTitle": "تنزيل وسائط من الويب",
-  "homeWebDownloadSubtitle": "تنزيل الصوت والفيديو من صفحات الويب",
-  "homeAudioSeparationTitle": "فصل الصوت",
-  "homeAudioSeparationSubtitle": "استخراج الصوت من الفيديو",
+  "homeAudioSeparationTitle": "استخراج الصوت",
   "homeTtsTitle": "تحويل النص إلى كلام",
-  "homeTtsSubtitle": "تحويل النص إلى كلام مسموع",
   "homeChartsTitle": "إنشاء مخططات",
-  "homeChartsSubtitle": "محرّر مخططات Mermaid",
-  "homeMathTitle": "رسم المعادلات",
-  "homeMathSubtitle": "رسم الدوال",
-  "homeAnkiTitle": "بطاقات Anki التعليمية",
-  "homeAnkiSubtitle": "نظام للمساعدة على التذكر",
+  "homeMathTitle": "رسم الدوال",
+  "homeAnkiTitle": "بطاقات Anki",
   "homeTaskFlowTitle": "مسارات المهام",
-  "homeTaskFlowEmpty": "أنشئ مسارًا آليًا لتشغيل عدة وحدات بالتتابع",
-  "homeTaskFlowManage": "{count, plural, zero{لا مسارات مهام · إدارة} one{{count} مسار مهام · إدارة} two{مسارا مهام · إدارة} few{{count} مسارات مهام · إدارة} many{{count} مسار مهمة · إدارة} other{{count} مسار مهام · إدارة}}",
   "homeRecentTasks": "المهام الأخيرة",
   "homeViewAll": "عرض الكل",
   "statusInProgress": "قيد التنفيذ",
@@ -493,14 +483,6 @@
     "placeholders": {
       "error": {
         "type": "String"
-      }
-    }
-  },
-  "@homeTaskFlowManage": {
-    "description": "Number of task flows on the home screen",
-    "placeholders": {
-      "count": {
-        "type": "int"
       }
     }
   },
@@ -681,6 +663,7 @@
   "chatTopicsYesterday": "أمس",
   "chatAssistantRail": "الشريط الجانبي للمساعدين",
   "chatAssistantNames": "أسماء المساعدين",
+  "chatDraftUnavailable": "المحادثة غير متاحة. انسخ النص قبل الإغلاق.",
   "chatSelectModel": "اختيار نموذج",
   "chatModelFallback": "النموذج",
   "chatNoModelsAvailable": "لا توجد نماذج متاحة",

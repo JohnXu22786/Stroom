@@ -7,10 +7,11 @@ part of 'chat_page.dart';
 Conversation? _assistantTopic(List<Conversation> all, String assistantId,
     SharedPreferences? prefs, String? active) {
   final saved = prefs?.getString('chat_last_topic_$assistantId');
+  // Background tasks can add topics without opening them. Never guess the
+  // last open topic from list order when the saved one is absent or gone.
   final topics = all.where((c) => c.assistantId == assistantId);
   return topics.where((c) => c.id == active).firstOrNull ??
-      topics.where((c) => c.id == saved).firstOrNull ??
-      topics.firstOrNull;
+      topics.where((c) => c.id == saved).firstOrNull;
 }
 
 extension _ChatNavigation on _ChatPageState {
@@ -75,6 +76,19 @@ extension _ChatNavigation on _ChatPageState {
           topicWidth: (constraints.maxWidth * .28).clamp(220.0, 280.0),
           assistant: assistant,
           onAssistant: _switchAssistant,
+          onPreview: (visible) {
+            _assistantPreviewVisible = visible;
+            if (visible || _pendingReplyRead == null) return;
+            // A preview may close while its sidebar is being removed. Retry
+            // the visibility probe after the new layout or topic is ready.
+            scheduleMicrotask(() {
+              if (mounted &&
+                  !_assistantPreviewVisible &&
+                  _pendingReplyRead != null) {
+                setState(() {});
+              }
+            });
+          },
           onCreate: () => AssistantSelectionPage.showCreateAssistantDialog(
               this.context, ref),
           onMarket: () => showBuiltInPromptSelector(this.context, ref),
@@ -170,6 +184,7 @@ class _ChatSidebar extends ConsumerStatefulWidget {
       required this.topicWidth,
       required this.assistant,
       required this.onAssistant,
+      required this.onPreview,
       required this.onCreate,
       required this.onMarket,
       required this.onEdit,
@@ -183,6 +198,7 @@ class _ChatSidebar extends ConsumerStatefulWidget {
   final double topicWidth;
   final Assistant? assistant;
   final ValueChanged<Assistant> onAssistant, onEdit;
+  final ValueChanged<bool> onPreview;
   final VoidCallback onCreate, onMarket;
   final ValueChanged<Conversation> onTopic;
   final VoidCallback onNew, onClose, onRail, manageAssistants, manageTopics;
@@ -223,6 +239,7 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
 
   void _hidePreview() {
     hover?.cancel();
+    if (preview != null) widget.onPreview(false);
     preview?.remove();
     preview?.dispose();
     preview = null;
@@ -282,6 +299,7 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                           ]))))
             ])));
     overlay.insert(preview!);
+    widget.onPreview(true);
   }
 
   Widget _emoji(Assistant a) => SizedBox.square(
@@ -326,6 +344,10 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
       if (names)
         for (final a in assistants)
           a.id: _assistantTopic(all, a.id, _preferences, active)
+    };
+    final withHistory = {
+      if (names)
+        for (final topic in all) topic.assistantId
     };
     final showNames = names;
     final query = _search.text.trim().toLowerCase();
@@ -527,7 +549,9 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                                 title: ConstrainedText(a.name, maxLines: 2),
                                 subtitle: ConstrainedText(
                                     recent[a.id] == null
-                                        ? l.topicSelectionEmptyTitle
+                                        ? withHistory.contains(a.id)
+                                            ? l.topicSelectionNewTopic
+                                            : l.topicSelectionEmptyTitle
                                         : topicName(recent[a.id]!),
                                     maxLines: 1),
                                 selected: assistant?.id == a.id,

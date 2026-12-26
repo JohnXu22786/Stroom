@@ -300,6 +300,34 @@ void main() {
     );
   });
 
+  testWidgets('a blurred reply stays unread until the preview closes',
+      (tester) async {
+    final manager = _ControlledStreamManager();
+    await tester.pumpWidget(_buildTestApp(manager));
+    await _startReply(tester);
+    final scope =
+        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+    final rail = find
+        .byWidgetPredicate((w) =>
+            w is InkWell &&
+            w.key is ValueKey<String> &&
+            (w.key as ValueKey<String>).value.startsWith('rail-'))
+        .first;
+    final press = await tester.startGesture(tester.getCenter(rail));
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pump();
+    expect(find.byType(BackdropFilter), findsOneWidget);
+    await manager.finish();
+    await tester.pumpAndSettle();
+    String? lastRead() =>
+        scope.read(conversationsProvider).single.lastReadMessageId;
+    expect(lastRead(), isNot(manager.completedMessageId));
+    await press.up();
+    await tester.pumpAndSettle();
+    expect(lastRead(), manager.completedMessageId);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   for (final switchTopic in [false, true]) {
     testWidgets(
         'a reply behind the drawer stays unread until revealed (switch: $switchTopic)',

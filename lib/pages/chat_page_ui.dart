@@ -612,7 +612,8 @@ extension _ChatPageUiExt on _ChatPageState {
 
   /// Top bar with title, temporary-conversation toggle and search toggle.
   Widget _buildTopBar(
-      {required String title,
+      {required bool wide,
+      required String title,
       Conversation? conversation,
       required bool showAssistant,
       Assistant? assistant}) {
@@ -691,24 +692,51 @@ extension _ChatPageUiExt on _ChatPageState {
             ])));
     // A drawer adds a local history entry, not another chat route.
     final back = ModalRoute.of(context)?.impliesAppBarDismissal == true;
+    final newTopic = IconButton(
+        icon: const Icon(Icons.edit_square),
+        tooltip: l.topicSelectionNewTopic,
+        onPressed: () => _newTopic(assistant));
+    void toggleTemporary() {
+      if (conversation != null) {
+        ref
+            .read(conversationsProvider.notifier)
+            .toggleTemporary(conversation.id);
+      }
+    }
+
     final left = pill(Row(mainAxisSize: MainAxisSize.min, children: [
       if (back)
         IconButton(
             icon: const Icon(Icons.arrow_back),
             tooltip: l.actionBack,
             onPressed: () => Navigator.pop(context)),
+      if (wide)
+        Semantics(
+          expanded: _railVisible,
+          child: IconButton(
+            key: const ValueKey('chat-toggle-rail'),
+            icon: const Icon(Icons.smart_toy_outlined),
+            isSelected: _railVisible,
+            tooltip: l.chatAssistants,
+            onPressed: () => setState(() => _railVisible = !_railVisible),
+          ),
+        ),
       IconButton(
+          isSelected: wide ? _topicsVisible : null,
           icon: const Icon(Icons.menu),
           tooltip: l.chatTopics,
           onPressed: _toggleNavigation),
-      IconButton(
-          icon: const Icon(Icons.edit_square),
-          tooltip: l.topicSelectionNewTopic,
-          onPressed: () => _newTopic(assistant)),
+      if (!wide) newTopic,
     ]));
     final status =
         conversation == null ? null : _buildContextStatusLine(conversation.id);
     final right = pill(Row(mainAxisSize: MainAxisSize.min, children: [
+      if (wide)
+        IconButton(
+          icon: Icon(isTemporary ? Icons.timer : Icons.timer_outlined),
+          tooltip: isTemporary ? l.conversationKeep : l.conversationTemporary,
+          onPressed: conversation == null ? null : toggleTemporary,
+        ),
       IconButton(
           icon: Icon(_isSearching ? Icons.search_off : Icons.search),
           tooltip: l.chatSearchMessages,
@@ -719,39 +747,29 @@ extension _ChatPageUiExt on _ChatPageState {
                   _liveMarkdownSearchPreviews.clear();
                 }
               })),
+      if (wide) newTopic,
       PopupMenuButton<String>(
         key: const ValueKey('chat-more'),
         tooltip: l.assistantMoreActions,
-        icon: Icon(isTemporary ? Icons.timer : Icons.more_horiz),
+        icon: Icon(!wide && isTemporary ? Icons.timer : Icons.more_horiz),
         onSelected: (value) {
-          if (value == 'rail') {
-            setState(() => _railVisible = true);
-            return;
-          }
           if (conversation == null) return;
           if (value == 'rename') {
             _showRenameConversationDialog(conversation);
           } else if (value == 'temporary') {
-            ref
-                .read(conversationsProvider.notifier)
-                .toggleTemporary(conversation.id);
+            toggleTemporary();
           }
         },
         itemBuilder: (ctx) => [
-          if (!_topicsVisible &&
-              !_railVisible &&
-              _shellKey.currentState?.hasDrawer == false)
-            PopupMenuItem(
-                value: 'rail',
-                child: ConstrainedText(l.chatAssistants, maxLines: 2)),
           if (status != null) PopupMenuItem(enabled: false, child: status),
           for (final (key, icon, text) in [
             ('rename', Icons.edit_outlined, l.chatEditConversationTitle),
-            (
-              'temporary',
-              isTemporary ? Icons.timer : Icons.timer_outlined,
-              isTemporary ? l.conversationKeep : l.conversationTemporary
-            ),
+            if (!wide)
+              (
+                'temporary',
+                isTemporary ? Icons.timer : Icons.timer_outlined,
+                isTemporary ? l.conversationKeep : l.conversationTemporary
+              ),
           ])
             PopupMenuItem(
                 value: key,
@@ -771,7 +789,11 @@ extension _ChatPageUiExt on _ChatPageState {
         child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             child: LayoutBuilder(builder: (context, constraints) {
-              final side = back ? 144.0 : 96.0;
+              final side = wide
+                  ? 192.0
+                  : back
+                      ? 144.0
+                      : 96.0;
               final stacked = constraints.maxWidth < side * 2 + 76;
               return Column(mainAxisSize: MainAxisSize.min, children: [
                 if (stacked) ...[

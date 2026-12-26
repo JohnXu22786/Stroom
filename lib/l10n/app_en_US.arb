@@ -348,26 +348,16 @@
   "ocrImageOrientationFailed": "The image orientation could not be corrected. Convert it to PNG, JPEG, or WebP and try again.",
   "ocrImagePreparationFailed": "The image could not be processed. Select it again and try again.",
   "homeTitle": "Home",
-  "homeWelcome": "Welcome to Stroom",
-  "homeChooseModule": "Choose a module to get started",
-  "homeOcrSubtitle": "Text recognition",
-  "homeAsrTitle": "Speech recognition",
-  "homeAsrSubtitle": "Speech to text",
+  "homeAllTools": "All tools",
+  "homeOcrTitle": "Text recognition",
+  "homeAsrTitle": "Speech to text",
   "homeWebDownloadTitle": "Download web media",
-  "homeWebDownloadSubtitle": "Download audio and video from webpages",
-  "homeAudioSeparationTitle": "Audio separation",
-  "homeAudioSeparationSubtitle": "Extract audio from video",
+  "homeAudioSeparationTitle": "Extract audio",
   "homeTtsTitle": "Text to speech",
-  "homeTtsSubtitle": "Convert text to speech",
   "homeChartsTitle": "Chart maker",
-  "homeChartsSubtitle": "Mermaid chart editor",
   "homeMathTitle": "Math plotting",
-  "homeMathSubtitle": "Plot functions",
   "homeAnkiTitle": "Anki flashcards",
-  "homeAnkiSubtitle": "Memory aid system",
   "homeTaskFlowTitle": "Task flows",
-  "homeTaskFlowEmpty": "Create an automated flow to run multiple modules in sequence",
-  "homeTaskFlowManage": "{count, plural, one{{count} task flow · Manage} other{{count} task flows · Manage}}",
   "homeRecentTasks": "Recent tasks",
   "homeViewAll": "View all",
   "statusInProgress": "In progress",
@@ -493,14 +483,6 @@
     "placeholders": {
       "error": {
         "type": "String"
-      }
-    }
-  },
-  "@homeTaskFlowManage": {
-    "description": "Number of task flows on the home screen",
-    "placeholders": {
-      "count": {
-        "type": "int"
       }
     }
   },
@@ -681,6 +663,7 @@
   "chatTopicsYesterday": "Yesterday",
   "chatAssistantRail": "Assistant sidebar",
   "chatAssistantNames": "Assistant names",
+  "chatDraftUnavailable": "Conversation unavailable. Copy your text before closing.",
   "chatSelectModel": "Select a model",
   "chatModelFallback": "Model",
   "chatNoModelsAvailable": "No models available",

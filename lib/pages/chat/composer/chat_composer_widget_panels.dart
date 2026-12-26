@@ -21,6 +21,34 @@ class _ComposerPanelRoute extends DialogRoute<void> {
       );
 }
 
+// Material paints discrete dots half a track height in from each end,
+// but maps pointer positions using the continuous track rectangle. Match
+// those bounds so tapping an outer dot selects the actual endpoint.
+class _EffortTrack extends RoundedRectSliderTrackShape {
+  const _EffortTrack();
+
+  @override
+  Rect getPreferredRect({
+    required RenderBox parentBox,
+    Offset offset = Offset.zero,
+    required SliderThemeData sliderTheme,
+    bool isEnabled = false,
+    bool isDiscrete = false,
+  }) {
+    final track = super.getPreferredRect(
+        parentBox: parentBox,
+        offset: offset,
+        sliderTheme: sliderTheme,
+        isEnabled: isEnabled,
+        isDiscrete: isDiscrete);
+    if (isDiscrete || track.width <= track.height) return track;
+    return Rect.fromCenter(
+        center: track.center,
+        width: track.width - track.height,
+        height: track.height);
+  }
+}
+
 extension _ChatComposerPanelsExt on ChatComposerWidgetState {
   // ═══════════════════════════════════════════════════════════════
   // Settings panels
@@ -153,38 +181,47 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
                 shape: const StadiumBorder(),
                 color: cs.surfaceContainerHighest),
             padding: const EdgeInsets.all(10),
-            child: SliderTheme(
-                data: SliderTheme.of(ctx).copyWith(
-                  trackHeight: 48,
-                  trackShape: const RoundedRectSliderTrackShape(),
-                  thumbShape: const RoundSliderThumbShape(
-                      enabledThumbRadius: 20, elevation: 1),
-                  activeTrackColor: cs.primary,
-                  inactiveTrackColor: Colors.transparent,
-                  activeTickMarkColor: cs.onPrimary.withValues(alpha: .5),
-                  inactiveTickMarkColor: cs.outline,
-                  tickMarkShape:
-                      const RoundSliderTickMarkShape(tickMarkRadius: 5),
-                  thumbColor: cs.onPrimary,
-                  showValueIndicator: ShowValueIndicator.never,
-                ),
-                child: Slider(
-                  value: index.toDouble(),
-                  max: (values.length - 1).toDouble(),
-                  divisions: values.length - 1,
-                  semanticFormatterCallback: (v) => values[v.round()],
-                  onChanged: (v) {
-                    if (!mounted || !_panelRoutes.contains(ModalRoute.of(ctx)))
-                      return;
-                    setLocal(() => index = v.round());
-                    ref.read(reasoningParamValuesProvider.notifier).state = {
-                      ...ref.read(reasoningParamValuesProvider),
-                      param.paramName: values[index]
-                    };
-                    ref.read(reasoningEffortProvider.notifier).state =
-                        values[index];
-                  },
-                ))),
+            child: LayoutBuilder(builder: (ctx, bounds) {
+              // Flutter suppresses every tick if spacing is below three
+              // diameters. Preserve all stops on narrow, many-option tracks.
+              const height = 48.0;
+              final tickRadius =
+                  ((bounds.maxWidth - height) / (values.length - 1) / 6.1)
+                      .clamp(0.0, 5.0);
+              return SliderTheme(
+                  data: SliderTheme.of(ctx).copyWith(
+                    trackHeight: height,
+                    trackShape: const _EffortTrack(),
+                    thumbShape: const RoundSliderThumbShape(
+                        enabledThumbRadius: 20, elevation: 1),
+                    activeTrackColor: cs.primary,
+                    inactiveTrackColor: Colors.transparent,
+                    activeTickMarkColor: cs.onPrimary.withValues(alpha: .5),
+                    inactiveTickMarkColor: cs.outline,
+                    tickMarkShape:
+                        RoundSliderTickMarkShape(tickMarkRadius: tickRadius),
+                    thumbColor: cs.onPrimary,
+                    showValueIndicator: ShowValueIndicator.never,
+                  ),
+                  child: Slider(
+                    padding: EdgeInsets.zero,
+                    value: index.toDouble(),
+                    max: (values.length - 1).toDouble(),
+                    divisions: values.length - 1,
+                    semanticFormatterCallback: (v) => values[v.round()],
+                    onChanged: (v) {
+                      if (!mounted ||
+                          !_panelRoutes.contains(ModalRoute.of(ctx))) return;
+                      setLocal(() => index = v.round());
+                      ref.read(reasoningParamValuesProvider.notifier).state = {
+                        ...ref.read(reasoningParamValuesProvider),
+                        param.paramName: values[index]
+                      };
+                      ref.read(reasoningEffortProvider.notifier).state =
+                          values[index];
+                    },
+                  ));
+            })),
         const SizedBox(height: 6),
         TextButton.icon(
             icon: const Icon(Icons.chevron_right, size: 16),
@@ -214,6 +251,7 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
 
   void _showModelOrder() {
     showModelPanel(
+      present: (child) => _showFloatingPanel(child),
       context: context,
       models: widget.modelNames,
       modelIdentities: widget.modelIdentities,
@@ -221,7 +259,10 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
       onModelSelected: widget.onModelSelected,
       onModelIdentitySelected: widget.onModelIdentitySelected,
       onModelsReordered: widget.onModelsReordered,
-      onModelIdentitiesReordered: widget.onModelIdentitiesReordered,
+      onModelIdentitiesReordered: (order) {
+        _pendingModelOrder = order;
+        widget.onModelIdentitiesReordered?.call(order);
+      },
     );
   }
 

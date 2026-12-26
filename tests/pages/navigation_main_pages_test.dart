@@ -8,6 +8,7 @@ import 'package:stroom/models/assistant.dart';
 import 'package:stroom/pages/chat_page.dart';
 import 'package:stroom/pages/files_page_shared.dart';
 import 'package:stroom/pages/home_page.dart';
+import 'package:stroom/pages/ocr_page.dart';
 import 'package:stroom/providers/assistant_provider.dart';
 import 'package:stroom/services/manifest_database.dart';
 import 'package:stroom/utils/text_manifest.dart';
@@ -173,7 +174,7 @@ void main() {
       expect(find.byIcon(Icons.add), findsNothing);
 
       // Home page content should be visible by default
-      expect(find.text('欢迎使用 Stroom'), findsOneWidget);
+      expect(find.text('Stroom'), findsOneWidget);
     });
 
     testWidgets('tapping nav bar items switches pages', (tester) async {
@@ -181,7 +182,7 @@ void main() {
       await _pumpPageAnimations(tester);
 
       // Default: home page
-      expect(find.text('欢迎使用 Stroom'), findsOneWidget);
+      expect(find.text('Stroom'), findsOneWidget);
 
       // Tap "文件" in nav bar to go to Files page
       await tester.tap(_mainNavDestination('文件'));
@@ -201,7 +202,7 @@ void main() {
       await tester.tap(_mainNavDestination('主页'));
       await _pumpPageAnimations(tester);
 
-      expect(find.text('欢迎使用 Stroom'), findsOneWidget);
+      expect(find.text('Stroom'), findsOneWidget);
     });
 
     testWidgets('horizontal swipe does NOT change main page', (tester) async {
@@ -209,7 +210,7 @@ void main() {
       await _pumpPageAnimations(tester);
 
       // Verify we start on home page
-      expect(find.text('欢迎使用 Stroom'), findsOneWidget);
+      expect(find.text('Stroom'), findsOneWidget);
 
       // Attempt to swipe left (which would normally go to Chat page with PageView)
       await tester.drag(
@@ -219,7 +220,7 @@ void main() {
       await _pumpPageAnimations(tester);
 
       // Should still be on home page — swipe had no effect
-      expect(find.text('欢迎使用 Stroom'), findsOneWidget);
+      expect(find.text('Stroom'), findsOneWidget);
 
       // Try a fast fling left
       await tester.fling(
@@ -230,7 +231,7 @@ void main() {
       await _pumpPageAnimations(tester);
 
       // Should still be on home page
-      expect(find.text('欢迎使用 Stroom'), findsOneWidget);
+      expect(find.text('Stroom'), findsOneWidget);
 
       // Try swiping right too
       await tester.fling(
@@ -241,7 +242,7 @@ void main() {
       await _pumpPageAnimations(tester);
 
       // Should still be on home page
-      expect(find.text('欢迎使用 Stroom'), findsOneWidget);
+      expect(find.text('Stroom'), findsOneWidget);
     });
 
     testWidgets('back from Files page returns to Home', (tester) async {
@@ -259,7 +260,7 @@ void main() {
       await _simulateBackButton(tester);
 
       // Should return to Home
-      expect(find.text('欢迎使用 Stroom'), findsOneWidget);
+      expect(find.text('Stroom'), findsOneWidget);
     });
 
     testWidgets('back from Settings page returns to Home', (tester) async {
@@ -274,7 +275,7 @@ void main() {
       await _simulateBackButton(tester);
 
       // Should return to Home
-      expect(find.text('欢迎使用 Stroom'), findsOneWidget);
+      expect(find.text('Stroom'), findsOneWidget);
     });
 
     testWidgets('back from Home page does not pop the app (stays on Home)',
@@ -283,13 +284,13 @@ void main() {
       await _pumpPageAnimations(tester);
 
       // We're on home page with empty history
-      expect(find.text('欢迎使用 Stroom'), findsOneWidget);
+      expect(find.text('Stroom'), findsOneWidget);
 
       // Simulate system back — should NOT pop the route
       await _simulateBackButton(tester);
 
       // Should still be on home page (not popped)
-      expect(find.text('欢迎使用 Stroom'), findsOneWidget);
+      expect(find.text('Stroom'), findsOneWidget);
 
       // HomePage should still be displayed (the outer navigator did not pop it)
       expect(find.byType(HomePage), findsOneWidget);
@@ -303,7 +304,7 @@ void main() {
       await _pumpPageAnimations(tester);
 
       // Start on Home
-      expect(find.text('欢迎使用 Stroom'), findsOneWidget);
+      expect(find.text('Stroom'), findsOneWidget);
 
       // Go to Chat
       await tester.tap(_mainNavDestination('对话'));
@@ -317,7 +318,7 @@ void main() {
 
       // Press back — should go to Home (parent), NOT Chat (previous step)
       await _simulateBackButton(tester);
-      expect(find.text('欢迎使用 Stroom'), findsOneWidget);
+      expect(find.text('Stroom'), findsOneWidget);
     });
 
     testWidgets('hierarchical back: Home→Chat→Files→Settings→Back→Home',
@@ -338,7 +339,7 @@ void main() {
 
       // Press back — should go to Home (parent), not Files (previous step)
       await _simulateBackButton(tester);
-      expect(find.text('欢迎使用 Stroom'), findsOneWidget);
+      expect(find.text('Stroom'), findsOneWidget);
     });
 
     testWidgets('reselecting Chat closes the drawer before Back goes Home',
@@ -358,7 +359,7 @@ void main() {
       await _pumpPageAnimations(tester);
       expect(find.byType(Drawer), findsNothing);
       await _simulateBackButton(tester);
-      expect(find.text('欢迎使用 Stroom'), findsOneWidget);
+      expect(find.text('Stroom'), findsOneWidget);
     });
 
     testWidgets('double-tap Chat tab stays on chat shell (already at home)',
@@ -403,7 +404,7 @@ void main() {
       // return to Home — not replay a pop animation on the assistant
       // selection page.
       await _simulateBackButton(tester);
-      expect(find.text('欢迎使用 Stroom'), findsOneWidget);
+      expect(find.text('Stroom'), findsOneWidget);
       expect(find.byType(ChatPage), findsNothing);
     });
 
@@ -435,7 +436,7 @@ void main() {
 
       // Back from chat shell root → Home page
       await _simulateBackButton(tester);
-      expect(find.text('欢迎使用 Stroom'), findsOneWidget);
+      expect(find.text('Stroom'), findsOneWidget);
       expect(find.byType(ChatPage), findsNothing);
     });
 
@@ -478,7 +479,7 @@ void main() {
 
       // The stack is at the single root: system back leaves for Home.
       await _simulateBackButton(tester);
-      expect(find.text('欢迎使用 Stroom'), findsOneWidget);
+      expect(find.text('Stroom'), findsOneWidget);
       expect(find.byType(ChatPage), findsNothing);
     });
 
@@ -626,12 +627,12 @@ void main() {
       await _pumpPageAnimations(tester);
 
       // Verify OCR module card is tappable
-      expect(find.text('OCR'), findsOneWidget);
-      await tester.tap(find.text('OCR'));
+      expect(find.text('文字识别'), findsOneWidget);
+      await tester.tap(find.text('文字识别'));
       await _pumpPageAnimations(tester);
 
       // Should navigate to OCR page
-      expect(find.text('文字识别'), findsOneWidget);
+      expect(find.byType(OcrPage), findsOneWidget);
     });
   });
 

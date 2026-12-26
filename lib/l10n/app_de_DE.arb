@@ -346,26 +346,16 @@
   "ocrImageOrientationFailed": "Die Bildausrichtung konnte nicht korrigiert werden. Konvertiere das Bild in PNG, JPEG oder WebP und versuche es erneut.",
   "ocrImagePreparationFailed": "Das Bild konnte nicht verarbeitet werden. Wähle es erneut aus und versuche es noch einmal.",
   "homeTitle": "Startseite",
-  "homeWelcome": "Willkommen bei Stroom",
-  "homeChooseModule": "Wähle ein Modul aus, um loszulegen",
-  "homeOcrSubtitle": "Texterkennung",
-  "homeAsrTitle": "Spracherkennung",
-  "homeAsrSubtitle": "Sprache in Text umwandeln",
+  "homeAllTools": "Alle Werkzeuge",
+  "homeOcrTitle": "Texterkennung",
+  "homeAsrTitle": "Sprache zu Text",
   "homeWebDownloadTitle": "Webmedien herunterladen",
-  "homeWebDownloadSubtitle": "Audio und Video von Webseiten herunterladen",
-  "homeAudioSeparationTitle": "Audio trennen",
-  "homeAudioSeparationSubtitle": "Audio aus Videos extrahieren",
-  "homeTtsTitle": "Text vorlesen lassen",
-  "homeTtsSubtitle": "Text in Sprache umwandeln",
-  "homeChartsTitle": "Diagrammerstellung",
-  "homeChartsSubtitle": "Mermaid-Diagrammeditor",
-  "homeMathTitle": "Mathematische Funktionen darstellen",
-  "homeMathSubtitle": "Funktionen als Diagramm darstellen",
+  "homeAudioSeparationTitle": "Audio extrahieren",
+  "homeTtsTitle": "Text vorlesen",
+  "homeChartsTitle": "Diagramm erstellen",
+  "homeMathTitle": "Funktionen zeichnen",
   "homeAnkiTitle": "Anki-Karteikarten",
-  "homeAnkiSubtitle": "Lernsystem zur Gedächtnisstütze",
   "homeTaskFlowTitle": "Aufgabenabläufe",
-  "homeTaskFlowEmpty": "Erstelle einen automatisierten Ablauf, der mehrere Module nacheinander ausführt",
-  "homeTaskFlowManage": "{count, plural, one{{count} Aufgabenablauf · Verwalten} other{{count} Aufgabenabläufe · Verwalten}}",
   "homeRecentTasks": "Letzte Aufgaben",
   "homeViewAll": "Alle anzeigen",
   "statusInProgress": "In Bearbeitung",
@@ -491,14 +481,6 @@
     "placeholders": {
       "error": {
         "type": "String"
-      }
-    }
-  },
-  "@homeTaskFlowManage": {
-    "description": "Number of task flows on the home screen",
-    "placeholders": {
-      "count": {
-        "type": "int"
       }
     }
   },
@@ -679,6 +661,7 @@
   "chatTopicsYesterday": "Gestern",
   "chatAssistantRail": "Assistenten-Seitenleiste",
   "chatAssistantNames": "Assistentennamen",
+  "chatDraftUnavailable": "Unterhaltung nicht verfügbar. Kopiere den Text vor dem Schließen.",
   "chatSelectModel": "Modell auswählen",
   "chatModelFallback": "Modell",
   "chatNoModelsAvailable": "Keine Modelle verfügbar",

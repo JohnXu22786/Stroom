@@ -1238,72 +1238,34 @@ class AppLocalizationsKo extends AppLocalizations {
   String get homeTitle => '홈';
 
   @override
-  String get homeWelcome => 'Stroom에 오신 것을 환영합니다';
+  String get homeAllTools => '모든 도구';
 
   @override
-  String get homeChooseModule => '시작하려면 모듈을 선택하세요';
+  String get homeOcrTitle => '문자 인식';
 
   @override
-  String get homeOcrSubtitle => '텍스트 인식';
-
-  @override
-  String get homeAsrTitle => '음성 인식';
-
-  @override
-  String get homeAsrSubtitle => '음성을 텍스트로 변환';
+  String get homeAsrTitle => '음성을 텍스트로';
 
   @override
   String get homeWebDownloadTitle => '웹 미디어 다운로드';
 
   @override
-  String get homeWebDownloadSubtitle => '웹페이지에서 오디오와 동영상 다운로드';
-
-  @override
-  String get homeAudioSeparationTitle => '오디오 분리';
-
-  @override
-  String get homeAudioSeparationSubtitle => '동영상에서 오디오 추출';
+  String get homeAudioSeparationTitle => '오디오 추출';
 
   @override
   String get homeTtsTitle => '텍스트 음성 변환';
 
   @override
-  String get homeTtsSubtitle => '텍스트를 음성으로 변환';
-
-  @override
   String get homeChartsTitle => '차트 만들기';
 
   @override
-  String get homeChartsSubtitle => 'Mermaid 차트 편집기';
-
-  @override
-  String get homeMathTitle => '수학 그래프';
-
-  @override
-  String get homeMathSubtitle => '함수 그래프 그리기';
+  String get homeMathTitle => '함수 그래프';
 
   @override
   String get homeAnkiTitle => 'Anki 플래시카드';
 
   @override
-  String get homeAnkiSubtitle => '기억 보조 시스템';
-
-  @override
   String get homeTaskFlowTitle => '작업 흐름';
-
-  @override
-  String get homeTaskFlowEmpty => '여러 모듈을 차례로 실행하는 자동화 흐름을 만드세요';
-
-  @override
-  String homeTaskFlowManage(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count개 · 관리',
-      one: '$count개 · 관리',
-    );
-    return '작업 흐름 $_temp0';
-  }
 
   @override
   String get homeRecentTasks => '최근 작업';
@@ -1889,6 +1851,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get chatAssistantNames => '어시스턴트 이름 목록';
+
+  @override
+  String get chatDraftUnavailable => '대화를 사용할 수 없습니다. 닫기 전에 텍스트를 복사하세요.';
 
   @override
   String get chatSelectModel => '모델 선택';
@@ -13182,72 +13147,34 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get homeTitle => '홈';
 
   @override
-  String get homeWelcome => 'Stroom에 오신 것을 환영합니다';
+  String get homeAllTools => '모든 도구';
 
   @override
-  String get homeChooseModule => '시작하려면 모듈을 선택하세요';
+  String get homeOcrTitle => '문자 인식';
 
   @override
-  String get homeOcrSubtitle => '텍스트 인식';
-
-  @override
-  String get homeAsrTitle => '음성 인식';
-
-  @override
-  String get homeAsrSubtitle => '음성을 텍스트로 변환';
+  String get homeAsrTitle => '음성을 텍스트로';
 
   @override
   String get homeWebDownloadTitle => '웹 미디어 다운로드';
 
   @override
-  String get homeWebDownloadSubtitle => '웹페이지에서 오디오와 동영상 다운로드';
-
-  @override
-  String get homeAudioSeparationTitle => '오디오 분리';
-
-  @override
-  String get homeAudioSeparationSubtitle => '동영상에서 오디오 추출';
+  String get homeAudioSeparationTitle => '오디오 추출';
 
   @override
   String get homeTtsTitle => '텍스트 음성 변환';
 
   @override
-  String get homeTtsSubtitle => '텍스트를 음성으로 변환';
-
-  @override
   String get homeChartsTitle => '차트 만들기';
 
   @override
-  String get homeChartsSubtitle => 'Mermaid 차트 편집기';
-
-  @override
-  String get homeMathTitle => '수학 그래프';
-
-  @override
-  String get homeMathSubtitle => '함수 그래프 그리기';
+  String get homeMathTitle => '함수 그래프';
 
   @override
   String get homeAnkiTitle => 'Anki 플래시카드';
 
   @override
-  String get homeAnkiSubtitle => '기억 보조 시스템';
-
-  @override
   String get homeTaskFlowTitle => '작업 흐름';
-
-  @override
-  String get homeTaskFlowEmpty => '여러 모듈을 차례로 실행하는 자동화 흐름을 만드세요';
-
-  @override
-  String homeTaskFlowManage(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count개 · 관리',
-      one: '$count개 · 관리',
-    );
-    return '작업 흐름 $_temp0';
-  }
 
   @override
   String get homeRecentTasks => '최근 작업';
@@ -13833,6 +13760,9 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get chatAssistantNames => '어시스턴트 이름 목록';
+
+  @override
+  String get chatDraftUnavailable => '대화를 사용할 수 없습니다. 닫기 전에 텍스트를 복사하세요.';
 
   @override
   String get chatSelectModel => '모델 선택';

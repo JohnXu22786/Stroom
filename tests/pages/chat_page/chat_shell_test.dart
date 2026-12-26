@@ -151,9 +151,7 @@ void main() {
     expect(rail, findsNothing);
     await tester.tap(find.byIcon(Icons.menu));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('chat-more')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Assistants'));
+    await tester.tap(find.byKey(const ValueKey('chat-toggle-rail')));
     await tester.pumpAndSettle();
     expect(rail, findsOneWidget);
     await tester.tap(rail);
@@ -162,6 +160,90 @@ void main() {
     expect(find.text('Old notes'), findsNothing);
     expect(find.byIcon(Icons.close_rounded), findsNothing);
   });
+  for (final expired in [false, true]) {
+    testWidgets(
+        'background history is not opened when the saved topic is ${expired ? "gone" : "absent"}',
+        (tester) async {
+      if (expired) {
+        SharedPreferences.setMockInitialValues({'chat_last_topic_b': 'gone'});
+      }
+      await tester.pumpWidget(shell());
+      await tester.pumpAndSettle();
+      final scope =
+          ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+      scope.read(conversationsProvider.notifier).createConversation(
+          id: 'background', assistantId: 'b', activate: false);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.people_outline));
+      await tester.pumpAndSettle();
+      expect(find.text('No conversations yet'), findsNothing);
+      await tester.tap(find.byIcon(Icons.expand_less));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('rail-b')));
+      await tester.pumpAndSettle();
+      final selected = scope.read(activeConversationIdProvider);
+      expect(selected, isNot('background'));
+      expect(
+          scope
+              .read(conversationsProvider)
+              .singleWhere((c) => c.id == selected)
+              .assistantId,
+          'b');
+      expect(scope.read(conversationsProvider).any((c) => c.id == 'background'),
+          isTrue);
+    });
+  }
+
+  testWidgets('expanding a wrapped summary leaves the composer reachable',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(shell());
+    await tester.pumpAndSettle();
+    final scope =
+        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+    final topics = scope.read(conversationsProvider.notifier);
+    final summary = List.filled(20, '字' * 50).join('\n');
+    topics.state.last.contextSummary = summary;
+    topics.state = [...topics.state];
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.compress));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text(summary), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('chat-add')).hitTestable(), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.compress));
+    await tester.pumpAndSettle();
+    expect(find.text(summary), findsNothing);
+  });
+
+  for (final width in [768.0, 1200.0]) {
+    testWidgets('wide toolbar reopens either pane independently at $width',
+        (tester) async {
+      await tester.binding.setSurfaceSize(Size(width, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(shell());
+      await tester.pumpAndSettle();
+      final rail = find.byKey(const ValueKey('chat-toggle-rail'));
+      final topics = find.byIcon(Icons.menu);
+      for (final control in [rail, topics, topics, topics, rail]) {
+        await tester.tap(control);
+        await tester.pumpAndSettle();
+        if (control == topics)
+          expect(find.byKey(const ValueKey('rail-a')), findsNothing);
+      }
+      expect(find.byKey(const ValueKey('rail-a')), findsOneWidget);
+      expect(find.text('Old notes'), findsNothing);
+      await tester.tap(find.byIcon(Icons.timer_outlined));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.timer), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.timer));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.timer_outlined), findsOneWidget);
+    });
+  }
+
   testWidgets('assistant names stay searchable with topics collapsed',
       (tester) async {
     await tester.pumpWidget(shell());
@@ -647,6 +729,51 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 
+  testWidgets('expired fullscreen draft remains available to copy',
+      (tester) async {
+    await tester.pumpWidget(shell(fresh: true));
+    await tester.pumpAndSettle();
+    final scope =
+        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+    await tester.tap(find.byIcon(Icons.fullscreen));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.descendant(
+            of: find.byType(Dialog), matching: find.byType(TextField)),
+        'still editing');
+    scope.read(conversationsProvider.notifier).state = [];
+    scope.read(activeConversationIdProvider.notifier).state = null;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byIcon(Icons.send_rounded), findsNothing);
+    expect(find.text('Copy'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.text('still editing'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+    expect(find.text('still editing'), findsNothing);
+    expect(scope.read(conversationsProvider).single.messages, isEmpty);
+  });
+
+  testWidgets('model sorting closes when its topic expires', (tester) async {
+    await tester.pumpWidget(shell(fresh: true));
+    await tester.pumpAndSettle();
+    final scope =
+        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+    await tester.tap(find.byKey(const ValueKey('chat-model')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.sort));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReorderableListView), findsOneWidget);
+    scope.read(conversationsProvider.notifier).state = [];
+    scope.read(activeConversationIdProvider.notifier).state = null;
+    await tester.pumpAndSettle();
+    expect(find.byType(ReorderableListView), findsNothing);
+    expect(find.byKey(const ValueKey('chat-model')), findsOneWidget);
+  });
+
   testWidgets('clearing the active topic dismisses its floating settings',
       (tester) async {
     await tester.pumpWidget(shell(fresh: true));
@@ -754,6 +881,48 @@ void main() {
     await tester.pumpAndSettle();
     expect(send.hitTestable(), findsOneWidget);
   });
+
+  for (final width in [320.0, 390.0]) {
+    testWidgets('seven effort dots select both endpoints at $width',
+        (tester) async {
+      await tester.binding.setSurfaceSize(Size(width, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(shell());
+      await tester.pumpAndSettle();
+      final scope =
+          ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+      final entries = scope.read(providerEntriesProvider).entries;
+      entries.first.configs.first.models.first.reasoningParams.first.options = [
+        'low',
+        'a',
+        'b',
+        'c',
+        'd',
+        'e',
+        'max'
+      ];
+      scope.read(providerEntriesProvider.notifier).state =
+          ProviderEntriesState(entries: [...entries]);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('low'));
+      await tester.pumpAndSettle();
+      final slider = find.byType(Slider);
+      final rect = tester.getRect(slider);
+      final theme = SliderTheme.of(tester.element(slider));
+      expect(tester.widget<Slider>(slider).padding, EdgeInsets.zero);
+      final inset = theme.trackHeight! / 2;
+      await tester.tapAt(rect.centerRight - Offset(inset, 0));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Slider>(slider).value, 6);
+      await tester.tapAt(rect.centerLeft + Offset(inset, 0));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Slider>(slider).value, 0);
+      final tick = theme.tickMarkShape!
+          .getPreferredSize(sliderTheme: theme, isEnabled: true);
+      expect(
+          (rect.width - 2 * inset) / 6, greaterThanOrEqualTo(3 * tick.width));
+    });
+  }
 
   testWidgets('provider changes dismiss a retained effort slider',
       (tester) async {

@@ -1290,74 +1290,34 @@ class AppLocalizationsDe extends AppLocalizations {
   String get homeTitle => 'Startseite';
 
   @override
-  String get homeWelcome => 'Willkommen bei Stroom';
+  String get homeAllTools => 'Alle Werkzeuge';
 
   @override
-  String get homeChooseModule => 'Wähle ein Modul aus, um loszulegen';
+  String get homeOcrTitle => 'Texterkennung';
 
   @override
-  String get homeOcrSubtitle => 'Texterkennung';
-
-  @override
-  String get homeAsrTitle => 'Spracherkennung';
-
-  @override
-  String get homeAsrSubtitle => 'Sprache in Text umwandeln';
+  String get homeAsrTitle => 'Sprache zu Text';
 
   @override
   String get homeWebDownloadTitle => 'Webmedien herunterladen';
 
   @override
-  String get homeWebDownloadSubtitle =>
-      'Audio und Video von Webseiten herunterladen';
+  String get homeAudioSeparationTitle => 'Audio extrahieren';
 
   @override
-  String get homeAudioSeparationTitle => 'Audio trennen';
+  String get homeTtsTitle => 'Text vorlesen';
 
   @override
-  String get homeAudioSeparationSubtitle => 'Audio aus Videos extrahieren';
+  String get homeChartsTitle => 'Diagramm erstellen';
 
   @override
-  String get homeTtsTitle => 'Text vorlesen lassen';
-
-  @override
-  String get homeTtsSubtitle => 'Text in Sprache umwandeln';
-
-  @override
-  String get homeChartsTitle => 'Diagrammerstellung';
-
-  @override
-  String get homeChartsSubtitle => 'Mermaid-Diagrammeditor';
-
-  @override
-  String get homeMathTitle => 'Mathematische Funktionen darstellen';
-
-  @override
-  String get homeMathSubtitle => 'Funktionen als Diagramm darstellen';
+  String get homeMathTitle => 'Funktionen zeichnen';
 
   @override
   String get homeAnkiTitle => 'Anki-Karteikarten';
 
   @override
-  String get homeAnkiSubtitle => 'Lernsystem zur Gedächtnisstütze';
-
-  @override
   String get homeTaskFlowTitle => 'Aufgabenabläufe';
-
-  @override
-  String get homeTaskFlowEmpty =>
-      'Erstelle einen automatisierten Ablauf, der mehrere Module nacheinander ausführt';
-
-  @override
-  String homeTaskFlowManage(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count Aufgabenabläufe · Verwalten',
-      one: '$count Aufgabenablauf · Verwalten',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get homeRecentTasks => 'Letzte Aufgaben';
@@ -1969,6 +1929,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get chatAssistantNames => 'Assistentennamen';
+
+  @override
+  String get chatDraftUnavailable =>
+      'Unterhaltung nicht verfügbar. Kopiere den Text vor dem Schließen.';
 
   @override
   String get chatSelectModel => 'Modell auswählen';
@@ -13730,74 +13694,34 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   String get homeTitle => 'Startseite';
 
   @override
-  String get homeWelcome => 'Willkommen bei Stroom';
+  String get homeAllTools => 'Alle Werkzeuge';
 
   @override
-  String get homeChooseModule => 'Wähle ein Modul aus, um loszulegen';
+  String get homeOcrTitle => 'Texterkennung';
 
   @override
-  String get homeOcrSubtitle => 'Texterkennung';
-
-  @override
-  String get homeAsrTitle => 'Spracherkennung';
-
-  @override
-  String get homeAsrSubtitle => 'Sprache in Text umwandeln';
+  String get homeAsrTitle => 'Sprache zu Text';
 
   @override
   String get homeWebDownloadTitle => 'Webmedien herunterladen';
 
   @override
-  String get homeWebDownloadSubtitle =>
-      'Audio und Video von Webseiten herunterladen';
+  String get homeAudioSeparationTitle => 'Audio extrahieren';
 
   @override
-  String get homeAudioSeparationTitle => 'Audio trennen';
+  String get homeTtsTitle => 'Text vorlesen';
 
   @override
-  String get homeAudioSeparationSubtitle => 'Audio aus Videos extrahieren';
+  String get homeChartsTitle => 'Diagramm erstellen';
 
   @override
-  String get homeTtsTitle => 'Text vorlesen lassen';
-
-  @override
-  String get homeTtsSubtitle => 'Text in Sprache umwandeln';
-
-  @override
-  String get homeChartsTitle => 'Diagrammerstellung';
-
-  @override
-  String get homeChartsSubtitle => 'Mermaid-Diagrammeditor';
-
-  @override
-  String get homeMathTitle => 'Mathematische Funktionen darstellen';
-
-  @override
-  String get homeMathSubtitle => 'Funktionen als Diagramm darstellen';
+  String get homeMathTitle => 'Funktionen zeichnen';
 
   @override
   String get homeAnkiTitle => 'Anki-Karteikarten';
 
   @override
-  String get homeAnkiSubtitle => 'Lernsystem zur Gedächtnisstütze';
-
-  @override
   String get homeTaskFlowTitle => 'Aufgabenabläufe';
-
-  @override
-  String get homeTaskFlowEmpty =>
-      'Erstelle einen automatisierten Ablauf, der mehrere Module nacheinander ausführt';
-
-  @override
-  String homeTaskFlowManage(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count Aufgabenabläufe · Verwalten',
-      one: '$count Aufgabenablauf · Verwalten',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get homeRecentTasks => 'Letzte Aufgaben';
@@ -14409,6 +14333,10 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
 
   @override
   String get chatAssistantNames => 'Assistentennamen';
+
+  @override
+  String get chatDraftUnavailable =>
+      'Unterhaltung nicht verfügbar. Kopiere den Text vor dem Schließen.';
 
   @override
   String get chatSelectModel => 'Modell auswählen';

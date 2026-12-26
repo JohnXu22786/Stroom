@@ -348,26 +348,16 @@
   "ocrImageOrientationFailed": "L’orientation de l’image n’a pas pu être corrigée. Convertissez-la au format PNG, JPEG ou WebP, puis réessayez.",
   "ocrImagePreparationFailed": "L’image n’a pas pu être traitée. Sélectionnez-la à nouveau, puis réessayez.",
   "homeTitle": "Accueil",
-  "homeWelcome": "Bienvenue dans Stroom",
-  "homeChooseModule": "Choisissez un module pour commencer",
-  "homeOcrSubtitle": "Reconnaissance de texte",
-  "homeAsrTitle": "Reconnaissance vocale",
-  "homeAsrSubtitle": "Transcription audio",
+  "homeAllTools": "Tous les outils",
+  "homeOcrTitle": "Reconnaissance de texte",
+  "homeAsrTitle": "Transcription audio",
   "homeWebDownloadTitle": "Télécharger des médias du Web",
-  "homeWebDownloadSubtitle": "Télécharger l’audio et la vidéo depuis des pages Web",
-  "homeAudioSeparationTitle": "Séparation audio",
-  "homeAudioSeparationSubtitle": "Extraire l’audio d’une vidéo",
+  "homeAudioSeparationTitle": "Extraire l’audio",
   "homeTtsTitle": "Synthèse vocale",
-  "homeTtsSubtitle": "Convertir du texte en parole",
-  "homeChartsTitle": "Création de graphiques",
-  "homeChartsSubtitle": "Éditeur de graphiques Mermaid",
-  "homeMathTitle": "Tracé mathématique",
-  "homeMathSubtitle": "Tracer des fonctions",
-  "homeAnkiTitle": "Cartes mémoire Anki",
-  "homeAnkiSubtitle": "Système de mémorisation",
+  "homeChartsTitle": "Créer des graphiques",
+  "homeMathTitle": "Tracer des fonctions",
+  "homeAnkiTitle": "Cartes Anki",
   "homeTaskFlowTitle": "Flux de tâches",
-  "homeTaskFlowEmpty": "Créez un flux automatisé pour exécuter plusieurs modules à la suite",
-  "homeTaskFlowManage": "{count, plural, one{{count} flux de tâches · Gérer} other{{count} flux de tâches · Gérer}}",
   "homeRecentTasks": "Tâches récentes",
   "homeViewAll": "Tout afficher",
   "statusInProgress": "En cours",
@@ -493,14 +483,6 @@
     "placeholders": {
       "error": {
         "type": "String"
-      }
-    }
-  },
-  "@homeTaskFlowManage": {
-    "description": "Number of task flows on the home screen",
-    "placeholders": {
-      "count": {
-        "type": "int"
       }
     }
   },
@@ -681,6 +663,7 @@
   "chatTopicsYesterday": "Hier",
   "chatAssistantRail": "Barre latérale des assistants",
   "chatAssistantNames": "Noms des assistants",
+  "chatDraftUnavailable": "Conversation indisponible. Copiez le texte avant de fermer.",
   "chatSelectModel": "Sélectionner un modèle",
   "chatModelFallback": "Modèle",
   "chatNoModelsAvailable": "Aucun modèle disponible",

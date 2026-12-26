@@ -29,7 +29,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final mathModule = find.text('数学绘图');
+      final mathModule = find.text('函数绘图');
       await tester.ensureVisible(mathModule);
       await tester.tap(mathModule);
       await tester.pumpAndSettle();

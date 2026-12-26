@@ -207,6 +207,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final shell = _shellKey.currentState;
         if (!context.mounted ||
+            _assistantPreviewVisible ||
             (shell != null && shell.hasDrawer && shell.isDrawerOpen) ||
             _pendingReplyRead != pending ||
             ModalRoute.isCurrentOf(context) != true ||
@@ -463,6 +464,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
   Future<void>? _pendingSearchScroll;
 
   final _shellKey = GlobalKey<ScaffoldState>();
+  bool _assistantPreviewVisible = false;
   bool _railVisible = true;
   bool _topicsVisible = true;
   int _switchRequest = 0;
@@ -822,17 +824,20 @@ class _ChatPageState extends ConsumerState<ChatPage>
     Widget buildPageLayout(
       bool shortKeyboardViewport, {
       required bool scrollConstrainedChrome,
+      double? headerLimit,
     }) {
       final headerChildren = <Widget>[
         // ── Top bar ──
         RepaintBoundary(
           key: const ValueKey('chat-page-topbar'),
-          child: _buildTopBar(
-            title: title,
-            conversation: currentConversation,
-            assistant: assistant,
-            showAssistant: !shortKeyboardViewport && !viewingArchive,
-          ),
+          child: LayoutBuilder(
+              builder: (ctx, _) => _buildTopBar(
+                    wide: !Scaffold.of(ctx).hasDrawer,
+                    title: title,
+                    conversation: currentConversation,
+                    assistant: assistant,
+                    showAssistant: !shortKeyboardViewport && !viewingArchive,
+                  )),
         ),
         // ── Search bar ──
         if (_isSearching) _buildSearchBar(),
@@ -991,7 +996,17 @@ class _ChatPageState extends ConsumerState<ChatPage>
                 )
               : Column(
                   children: [
-                    ...headerChildren,
+                    if (headerLimit != null)
+                      // A wrapped summary, search or temporary timer must
+                      // leave room for the transcript and composer.
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxHeight: headerLimit),
+                        child: SingleChildScrollView(
+                          child: Column(children: headerChildren),
+                        ),
+                      )
+                    else
+                      ...headerChildren,
                     if (shortKeyboardViewport) ...[
                       Flexible(flex: 0, child: chatContent),
                       Expanded(child: composer),
@@ -1031,12 +1046,20 @@ class _ChatPageState extends ConsumerState<ChatPage>
         // Only the visible height can accommodate the header and composer.
         final scrollConstrainedChrome = constraints.maxHeight < 290 ||
             (textScale > 1 && constraints.maxHeight / textScale < 400);
-        if (!shortKeyboardViewport && !scrollConstrainedChrome) {
+        final expandedSummary = _showCompactionSummary &&
+            currentConversation?.contextSummary?.isNotEmpty == true;
+        if (!shortKeyboardViewport &&
+            !scrollConstrainedChrome &&
+            !expandedSummary) {
           return standardLayout;
         }
         return buildPageLayout(
           shortKeyboardViewport,
           scrollConstrainedChrome: scrollConstrainedChrome,
+          headerLimit: expandedSummary ||
+                  (shortKeyboardViewport && scrollConstrainedChrome)
+              ? constraints.maxHeight * (shortKeyboardViewport ? .25 : .4)
+              : null,
         );
       },
     );

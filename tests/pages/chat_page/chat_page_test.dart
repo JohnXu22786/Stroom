@@ -781,7 +781,7 @@ void main() {
         // Move the first same-label entry below the second, then select the
         // moved entry. Its stable identity must follow the row through reorder.
         modelList.onReorderItem?.call(0, 1);
-        await tester.pump();
+        await tester.pumpAndSettle();
         await tester.tap(
           find
               .descendant(

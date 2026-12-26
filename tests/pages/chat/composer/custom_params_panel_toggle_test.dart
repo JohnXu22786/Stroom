@@ -85,6 +85,31 @@ void main() {
       ProviderScope.containerOf(
           tester.element(find.byType(ChatComposerWidget)));
 
+  testWidgets('optionless parameter guidance wraps below the name at 3x',
+      (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpComposer(
+        tester,
+        createComposerTestApp(reasoningParams: [
+          ReasoningParam(paramName: 'budget_tokens', options: [])
+        ]));
+    await tester.tap(find.byKey(const ValueKey('chat-add')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.tap(find.text('自定义参数'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(tester.takeException(), isNull);
+    final hint =
+        AppLocalizations.of(tester.element(find.byType(ChatComposerWidget)))!
+            .chatNoOptionValues;
+    expect(
+        tester.getRect(find.text(hint)).top,
+        greaterThanOrEqualTo(
+            tester.getRect(find.text('budget_tokens')).bottom));
+  });
+
   group('Custom params panel switch syncs the value map', () {
     testWidgets('switch ON writes the default option into the map',
         (tester) async {

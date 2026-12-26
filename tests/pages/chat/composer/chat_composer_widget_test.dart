@@ -45,6 +45,39 @@ Widget createChatTestApp({
 }
 
 void main() {
+  testWidgets('empty model panel scrolls and closes at large text sizes',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 340));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    tester.platformDispatcher.textScaleFactorTestValue = 4;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(ProviderScope(
+        child: MaterialApp(
+            locale: const Locale('fr'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: Scaffold(
+                body: ChatComposerWidget(
+                    onSend: (text, attachments) {},
+                    onStop: () {},
+                    onModelSelected: (_) {},
+                    onEnabledToolsChanged: (_) {})))));
+    await tester.pumpAndSettle();
+    final chip = find.byKey(const ValueKey('chat-model'));
+    await tester.ensureVisible(chip);
+    await tester.pumpAndSettle();
+    await tester.tap(chip);
+    // The panel heading animates continuously at this text scale.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(tester.takeException(), isNull);
+    expect(find.text('Aucun modèle disponible'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+  });
+
   test('edited-image failure localization preserves exception detail', () {
     const details = 'disk write detail';
     final english = lookupAppLocalizations(const Locale('en', 'US'));

@@ -1274,74 +1274,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeTitle => 'Home';
 
   @override
-  String get homeWelcome => 'Welcome to Stroom';
+  String get homeAllTools => 'All tools';
 
   @override
-  String get homeChooseModule => 'Choose a module to get started';
+  String get homeOcrTitle => 'Text recognition';
 
   @override
-  String get homeOcrSubtitle => 'Text recognition';
-
-  @override
-  String get homeAsrTitle => 'Speech recognition';
-
-  @override
-  String get homeAsrSubtitle => 'Speech to text';
+  String get homeAsrTitle => 'Speech to text';
 
   @override
   String get homeWebDownloadTitle => 'Download web media';
 
   @override
-  String get homeWebDownloadSubtitle =>
-      'Download audio and video from webpages';
-
-  @override
-  String get homeAudioSeparationTitle => 'Audio separation';
-
-  @override
-  String get homeAudioSeparationSubtitle => 'Extract audio from video';
+  String get homeAudioSeparationTitle => 'Extract audio';
 
   @override
   String get homeTtsTitle => 'Text to speech';
 
   @override
-  String get homeTtsSubtitle => 'Convert text to speech';
-
-  @override
   String get homeChartsTitle => 'Chart maker';
-
-  @override
-  String get homeChartsSubtitle => 'Mermaid chart editor';
 
   @override
   String get homeMathTitle => 'Math plotting';
 
   @override
-  String get homeMathSubtitle => 'Plot functions';
-
-  @override
   String get homeAnkiTitle => 'Anki flashcards';
 
   @override
-  String get homeAnkiSubtitle => 'Memory aid system';
-
-  @override
   String get homeTaskFlowTitle => 'Task flows';
-
-  @override
-  String get homeTaskFlowEmpty =>
-      'Create an automated flow to run multiple modules in sequence';
-
-  @override
-  String homeTaskFlowManage(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count task flows · Manage',
-      one: '$count task flow · Manage',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get homeRecentTasks => 'Recent tasks';
@@ -1942,6 +1902,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatAssistantNames => 'Assistant names';
+
+  @override
+  String get chatDraftUnavailable =>
+      'Conversation unavailable. Copy your text before closing.';
 
   @override
   String get chatSelectModel => 'Select a model';
@@ -13544,74 +13508,34 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String get homeTitle => 'Home';
 
   @override
-  String get homeWelcome => 'Welcome to Stroom';
+  String get homeAllTools => 'All tools';
 
   @override
-  String get homeChooseModule => 'Choose a module to get started';
+  String get homeOcrTitle => 'Text recognition';
 
   @override
-  String get homeOcrSubtitle => 'Text recognition';
-
-  @override
-  String get homeAsrTitle => 'Speech recognition';
-
-  @override
-  String get homeAsrSubtitle => 'Speech to text';
+  String get homeAsrTitle => 'Speech to text';
 
   @override
   String get homeWebDownloadTitle => 'Download web media';
 
   @override
-  String get homeWebDownloadSubtitle =>
-      'Download audio and video from webpages';
-
-  @override
-  String get homeAudioSeparationTitle => 'Audio separation';
-
-  @override
-  String get homeAudioSeparationSubtitle => 'Extract audio from video';
+  String get homeAudioSeparationTitle => 'Extract audio';
 
   @override
   String get homeTtsTitle => 'Text to speech';
 
   @override
-  String get homeTtsSubtitle => 'Convert text to speech';
-
-  @override
   String get homeChartsTitle => 'Chart maker';
-
-  @override
-  String get homeChartsSubtitle => 'Mermaid chart editor';
 
   @override
   String get homeMathTitle => 'Math plotting';
 
   @override
-  String get homeMathSubtitle => 'Plot functions';
-
-  @override
   String get homeAnkiTitle => 'Anki flashcards';
 
   @override
-  String get homeAnkiSubtitle => 'Memory aid system';
-
-  @override
   String get homeTaskFlowTitle => 'Task flows';
-
-  @override
-  String get homeTaskFlowEmpty =>
-      'Create an automated flow to run multiple modules in sequence';
-
-  @override
-  String homeTaskFlowManage(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count task flows · Manage',
-      one: '$count task flow · Manage',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get homeRecentTasks => 'Recent tasks';
@@ -14212,6 +14136,10 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get chatAssistantNames => 'Assistant names';
+
+  @override
+  String get chatDraftUnavailable =>
+      'Conversation unavailable. Copy your text before closing.';
 
   @override
   String get chatSelectModel => 'Select a model';

@@ -2179,35 +2179,23 @@ abstract class AppLocalizations {
   /// **'Home'**
   String get homeTitle;
 
-  /// No description provided for @homeWelcome.
+  /// No description provided for @homeAllTools.
   ///
   /// In en, this message translates to:
-  /// **'Welcome to Stroom'**
-  String get homeWelcome;
+  /// **'All tools'**
+  String get homeAllTools;
 
-  /// No description provided for @homeChooseModule.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose a module to get started'**
-  String get homeChooseModule;
-
-  /// No description provided for @homeOcrSubtitle.
+  /// No description provided for @homeOcrTitle.
   ///
   /// In en, this message translates to:
   /// **'Text recognition'**
-  String get homeOcrSubtitle;
+  String get homeOcrTitle;
 
   /// No description provided for @homeAsrTitle.
   ///
   /// In en, this message translates to:
-  /// **'Speech recognition'**
-  String get homeAsrTitle;
-
-  /// No description provided for @homeAsrSubtitle.
-  ///
-  /// In en, this message translates to:
   /// **'Speech to text'**
-  String get homeAsrSubtitle;
+  String get homeAsrTitle;
 
   /// No description provided for @homeWebDownloadTitle.
   ///
@@ -2215,23 +2203,11 @@ abstract class AppLocalizations {
   /// **'Download web media'**
   String get homeWebDownloadTitle;
 
-  /// No description provided for @homeWebDownloadSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Download audio and video from webpages'**
-  String get homeWebDownloadSubtitle;
-
   /// No description provided for @homeAudioSeparationTitle.
   ///
   /// In en, this message translates to:
-  /// **'Audio separation'**
+  /// **'Extract audio'**
   String get homeAudioSeparationTitle;
-
-  /// No description provided for @homeAudioSeparationSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Extract audio from video'**
-  String get homeAudioSeparationSubtitle;
 
   /// No description provided for @homeTtsTitle.
   ///
@@ -2239,23 +2215,11 @@ abstract class AppLocalizations {
   /// **'Text to speech'**
   String get homeTtsTitle;
 
-  /// No description provided for @homeTtsSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Convert text to speech'**
-  String get homeTtsSubtitle;
-
   /// No description provided for @homeChartsTitle.
   ///
   /// In en, this message translates to:
   /// **'Chart maker'**
   String get homeChartsTitle;
-
-  /// No description provided for @homeChartsSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Mermaid chart editor'**
-  String get homeChartsSubtitle;
 
   /// No description provided for @homeMathTitle.
   ///
@@ -2263,41 +2227,17 @@ abstract class AppLocalizations {
   /// **'Math plotting'**
   String get homeMathTitle;
 
-  /// No description provided for @homeMathSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Plot functions'**
-  String get homeMathSubtitle;
-
   /// No description provided for @homeAnkiTitle.
   ///
   /// In en, this message translates to:
   /// **'Anki flashcards'**
   String get homeAnkiTitle;
 
-  /// No description provided for @homeAnkiSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Memory aid system'**
-  String get homeAnkiSubtitle;
-
   /// No description provided for @homeTaskFlowTitle.
   ///
   /// In en, this message translates to:
   /// **'Task flows'**
   String get homeTaskFlowTitle;
-
-  /// No description provided for @homeTaskFlowEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'Create an automated flow to run multiple modules in sequence'**
-  String get homeTaskFlowEmpty;
-
-  /// Number of task flows on the home screen
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, one{{count} task flow · Manage} other{{count} task flows · Manage}}'**
-  String homeTaskFlowManage(int count);
 
   /// No description provided for @homeRecentTasks.
   ///
@@ -3310,6 +3250,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Assistant names'**
   String get chatAssistantNames;
+
+  /// No description provided for @chatDraftUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation unavailable. Copy your text before closing.'**
+  String get chatDraftUnavailable;
 
   /// No description provided for @chatSelectModel.
   ///
