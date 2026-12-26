@@ -578,11 +578,9 @@ class _AsrPageState extends ConsumerState<AsrPage> {
 
           // Transcription result
           if (_transcriptionResult != null) _buildResultBanner(cs),
-
-          // Processing indicator or action button
-          _buildBottomBar(cs),
         ],
       ),
+      bottomNavigationBar: _buildBottomBar(cs),
     );
   }
 
@@ -1180,6 +1178,7 @@ class _AsrPageState extends ConsumerState<AsrPage> {
     return SafeArea(
       top: false,
       child: Container(
+        key: const Key('asr_bottom_bar'),
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
         decoration: BoxDecoration(
