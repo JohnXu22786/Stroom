@@ -115,7 +115,8 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('expand:true shows loading state initially without test flag',
+    testWidgets(
+        'expand:true shows native chart and zoom controls on the first frame',
         (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -135,11 +136,9 @@ void main() {
         ),
       );
 
-      // Should show the loading indicator text
-      expect(find.text('正在准备渲染引擎...'), findsOneWidget);
-      // Zoom buttons should NOT be visible yet
-      expect(find.byIcon(Icons.zoom_in), findsNothing);
-      expect(find.byIcon(Icons.zoom_out), findsNothing);
+      expect(find.byType(InteractiveViewer), findsOneWidget);
+      expect(find.byIcon(Icons.zoom_in), findsOneWidget);
+      expect(find.byIcon(Icons.zoom_out), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

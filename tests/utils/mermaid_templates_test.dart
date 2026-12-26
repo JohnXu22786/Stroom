@@ -146,11 +146,11 @@ void main() {
           'sequenceDiagram',
           strings: english,
         ).first.$2,
-        'participant "New participant" as 新参与者',
+        'participant 新参与者 as New participant',
       );
       expect(
         MermaidTemplates.getSnippets('classDiagram', strings: english).first.$2,
-        contains('class "New class" as 新类'),
+        contains('class 新类["New class"]'),
       );
       expect(
         MermaidTemplates.getSnippets('classDiagram', strings: english).first.$2,
@@ -161,14 +161,14 @@ void main() {
           'classDiagram',
           strings: english,
         ).elementAt(2).$2,
-        contains('class "Class A" as 类A'),
+        contains('class 类A["Class A"]'),
       );
       expect(
         MermaidTemplates.getSnippets(
           'classDiagram',
           strings: english,
         ).elementAt(3).$2,
-        contains('class "Whole" as 整体'),
+        contains('class 整体["Whole"]'),
       );
       expect(
         MermaidTemplates.getSnippets(
@@ -182,7 +182,7 @@ void main() {
           'classDiagram',
           strings: english,
         ).elementAt(1).$2,
-        contains('class "Child" as 子类'),
+        contains('class 子类["Child"]'),
       );
       expect(
         MermaidTemplates.getSnippets(

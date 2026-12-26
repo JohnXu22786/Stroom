@@ -15,7 +15,7 @@ Counts below come from tracked Dart files at the documentation baseline (`84f78a
 | `tool/` | 1 | Utility source |
 | **Total** | **1108** | **645 production files in guide scope** |
 
-The production census found **25** `PopupMenuButton`, **1** `showMenu`, **33** legacy `DropdownButton` / `DropdownButtonFormField`, and **2** `OverlayEntry` owners. There are no production call sites for `DropdownMenu`, `MenuAnchor`, `MenuItemButton`, `Autocomplete`, or `RawAutocomplete`. The [UI guidelines](ui-guidelines.md) explain component selection, shared styling, and review expectations.
+The production census found **27** `PopupMenuButton`, **0** `showMenu`, **33** legacy `DropdownButton` / `DropdownButtonFormField`, and **2** `OverlayEntry` owners. There are no production call sites for `DropdownMenu`, `MenuAnchor`, `MenuItemButton`, `Autocomplete`, or `RawAutocomplete`. The [UI guidelines](ui-guidelines.md) explain component selection, shared styling, and review expectations.
 
 ## Shared menu styling
 
@@ -46,12 +46,8 @@ Line links below are source locations at this inventory baseline. Refresh them a
 | batch rename rule editor | [`518`](../lib/widgets/batch_rename_rule_editor.dart#L518) |
 | file manager view | [`578`](../lib/widgets/file_manager_view.dart#L578), [`725`](../lib/widgets/file_manager_view.dart#L725), [`1054`](../lib/widgets/file_manager_view.dart#L1054), [`1160`](../lib/widgets/file_manager_view.dart#L1160), [`1259`](../lib/widgets/file_manager_view.dart#L1259), [`1529`](../lib/widgets/file_manager_view.dart#L1529) |
 | topic item | [`205`](../lib/widgets/topic_item.dart#L205) |
-
-### showMenu
-
-| Screen / component | Source call sites |
-|---|---|
-| mermaid chart page | [`312`](../lib/pages/mermaid_chart_page.dart#L312) |
+| Mermaid editor view and split | [Chart page](../lib/pages/mermaid_chart_page.dart) |
+| Mermaid flow direction | [Visual canvas](../lib/pages/mermaid_visual.dart) |
 
 ### DropdownButton / DropdownButtonFormField
 

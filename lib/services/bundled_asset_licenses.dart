@@ -138,24 +138,5 @@ void registerBundledAssetLicenses() {
         'assets/vendor/native/anki-sync-proto-AGPL-3.0-or-later.txt',
       ),
     );
-
-    yield LicenseEntryWithLineBreaks(
-      const ['Mermaid 11.16.1'],
-      await rootBundle.loadString('assets/vendor/mermaid/LICENSE.txt'),
-    );
-
-    yield LicenseEntryWithLineBreaks(
-      const [
-        'Mermaid 11.16.1 dependencies (59 package/version entries)',
-      ],
-      await rootBundle.loadString(
-        'assets/vendor/mermaid/THIRD-PARTY-LICENSES.txt',
-      ),
-    );
-
-    yield LicenseEntryWithLineBreaks(
-      const ['Mermaid 11.16.1 embedded bundled dependency attributions'],
-      await rootBundle.loadString('assets/vendor/mermaid/EMBEDDED-NOTICES.txt'),
-    );
   });
 }

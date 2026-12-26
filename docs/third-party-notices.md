@@ -300,24 +300,7 @@ Stroom remains licensed under AGPL-3.0.
   The KaTeX copyright and MIT permission notice from `katex@0.16.22` is retained
   at `assets/vendor/mathlive/fonts/LICENSE.txt` and registered as a separate
   entry on Flutter's license page.
-- **Mermaid 11.16.1** is MIT-licensed. The license from its
-  [`mermaid@11.16.1` release](https://github.com/mermaid-js/mermaid/blob/mermaid%4011.16.1/LICENSE)
-  is retained at `assets/vendor/mermaid/LICENSE.txt`. The SHA-256 of the
-  upstream `dist/mermaid.min.js` from the
-  [`mermaid@11.16.1` npm tarball](https://registry.npmjs.org/mermaid/-/mermaid-11.16.1.tgz)
-  is transpiled for Chrome 83 and combined with selected MIT-licensed
-  `core-js` 3.47.0 polyfills using `tool/mermaid-bundle/build.sh`. The
-  core-js license is included in the third-party license file.
-  Its source map identifies 59 bundled package/version entries. Their complete
-  upstream license files are retained in
-  `assets/vendor/mermaid/THIRD-PARTY-LICENSES.txt` and shown on the in-app
-  license page: 22 MIT, 31 ISC, five BSD-3-Clause, and DOMPurify 3.4.0 under
-  `(MPL-2.0 OR Apache-2.0)`. Both full license alternatives for DOMPurify are
-  included. `khroma` 2.1.0 omits license metadata from its package JSON, but its
-  npm tarball contains an MIT license, which is retained and identified in the
-  corpus. The compatible build is fetched from a pinned CDN URL and is not included in the application package. These entries describe that build and do not
-  claim license coverage for future bundle versions. The in-app page also keeps
-  Mermaid's embedded bundled-license comment block as a separate attribution
-  entry; it includes additional MIT attributions for code embedded within
-  Cytoscape (Promises/A+, jQuery event handling, Bezier curves, and Runge-Kutta
-  spring physics).
+- **[mermaid_core](https://pub.dev/packages/mermaid_core) and
+  [mermaid_flutter](https://pub.dev/packages/mermaid_flutter)** 0.8.0
+  render Mermaid diagrams locally. Flutter collects the MIT licenses for
+  both packages for display on the in-app license page.

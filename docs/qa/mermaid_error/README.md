@@ -1,4 +1,6 @@
-# Mermaid render error screenshots
+# Historical Mermaid WebView error screenshots
+
+These screenshots document the retired JavaScript renderer. Current native error and Retry behavior is tested in [the renderer interaction tests](../../../tests/widgets/mermaid_render_widget_interactive_test.dart).
 
 These captures show the production `MermaidRenderWidget` rendered by Flutter's
 CanvasKit renderer in headless Chromium, not a widget-test image or a mock
@@ -16,5 +18,3 @@ Retry button, and toolbar are the production component UI.
 - [`mermaid-error-long-top-320x640.png`](mermaid-error-long-top-320x640.png): initial scroll position with the diagnostic extending below the viewport.
 - [`mermaid-error-long-scrolled-320x640.png`](mermaid-error-long-scrolled-320x640.png): after scrolling the detail; scrolled diagnostic detail and Retry are visible while the toolbar stays at the top.
 - [`mermaid-error-short-top-320x640.png`](mermaid-error-short-top-320x640.png): compact 112 dp error overlay with the toolbar and the existing short-message layout.
-
-Capture method: `flutter build web --release --target=tool/qa/mermaid_error_capture.dart`, serve `build/web`, then open it in Chromium 154 with a 320 × 640 viewport and device scale factor 1. Scroll the long-error page to reveal the remainder of its detail. The compact case is available with `?compact=1`; scrolling the widget reaches Retry. The build reports CanvasKit as its renderer.

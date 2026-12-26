@@ -321,12 +321,16 @@ class CodeEditorField extends StatefulWidget {
     this.hintText,
     this.onChanged,
     this.autofocus = false,
+    this.enabled = true,
+    this.smartInput = true,
+    this.highlightLine = false,
   });
 
   final TextEditingController controller;
   final String? hintText;
   final ValueChanged<String>? onChanged;
   final bool autofocus;
+  final bool enabled, smartInput, highlightLine;
 
   @override
   State<CodeEditorField> createState() => _CodeEditorFieldState();
@@ -437,6 +441,10 @@ class _CodeEditorFieldState extends State<CodeEditorField> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final lineCount = widget.controller.text.split('\n').length;
+    final position = widget.controller.selection.extentOffset;
+    final active = widget.highlightLine && position >= 0
+        ? '\n'.allMatches(widget.controller.text.substring(0, position)).length
+        : -1;
     final digitCount = lineCount.toString().length;
     final textScaler = MediaQuery.textScalerOf(context);
     final textDirection = Directionality.of(context);
@@ -517,7 +525,11 @@ class _CodeEditorFieldState extends State<CodeEditorField> {
                             height: lineHeights[i],
                             child: Text(
                               '${i + 1}',
-                              style: lineNumStyle,
+                              style: i == active
+                                  ? lineNumStyle.copyWith(
+                                      color: colorScheme.primary,
+                                      fontWeight: FontWeight.bold)
+                                  : lineNumStyle,
                             ),
                           );
                         }),
@@ -542,7 +554,10 @@ class _CodeEditorFieldState extends State<CodeEditorField> {
                 textAlignVertical: TextAlignVertical.top,
                 autofocus: widget.autofocus,
                 style: editorTextStyle,
-                inputFormatters: const [CodeSmartInputFormatter()],
+                enabled: widget.enabled,
+                inputFormatters: widget.smartInput
+                    ? const [CodeSmartInputFormatter()]
+                    : null,
                 decoration: InputDecoration(
                   hintText: widget.hintText,
                   hintStyle: TextStyle(
