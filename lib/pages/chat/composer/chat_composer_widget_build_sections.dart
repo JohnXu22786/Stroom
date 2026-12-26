@@ -31,13 +31,10 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     );
   }
 
-  /// ── Settings row (model, tools, reasoning) ──
-  /// Uses Wrap so tags use their natural width and flow to the next
-  /// line when they don't fit side-by-side. ModelNameChip is constrained
-  /// to at most the full row width; SettingsChip bounds its label within
-  /// the chip so model-provided reasoning option values cannot overflow.
   Widget _buildChipsSettingsRow({
     required ColorScheme cs,
+    required bool isStreaming,
+    required bool hasText,
     required bool hasAttachments,
   }) {
     final reasoningEnabled = ref.watch(reasoningEnabledProvider);
@@ -141,64 +138,106 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     final int? customParamsBadgeCountOrNull =
         hasActiveCustomParams ? activeCustomParamsCount : null;
 
-    return Padding(
-      padding: EdgeInsets.only(
-        left: 12,
-        right: 12,
-        top: hasAttachments ? 0 : 6,
-        bottom: 0,
+    final l = AppLocalizations.of(context)!;
+    final index = widget.selectedModelIndex;
+    final selected = index >= 0 && index < widget.modelNames.length
+        ? widget.modelNames[index]
+        : '';
+    final model = widget.availableModels.elementAtOrNull(index);
+    final label = model == null ? selected : _modelLabel(model);
+    // Rebuild the menu from the current provider values after Back so the
+    // tools count and reasoning status reflect changes made in subpanels.
+    _openAddMenu = () => _showAttachmentPicker((ctx) {
+          void open(VoidCallback panel) {
+            Navigator.pop(ctx);
+            panel();
+          }
+
+          return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _SettingsChip(
+                    icon: Icons.psychology_outlined,
+                    label: l.chatReasoningSettings,
+                    status: hasActiveReasoningToggle
+                        ? l.providerEnabled
+                        : l.providerDisabled,
+                    color:
+                        hasActiveReasoningToggle ? Colors.purple : Colors.grey,
+                    onTap: () => open(
+                        () => _showReasoningPanel(back: () => _openAddMenu()))),
+                const SizedBox(height: 8),
+                _SettingsChip(
+                    icon: Icons.tune,
+                    label: l.chatCustomParameters,
+                    color: customParamsColor,
+                    onTap: () => open(() =>
+                        _showCustomParamsPanel(back: () => _openAddMenu())),
+                    badgeCount: customParamsBadgeCountOrNull),
+                const SizedBox(height: 8),
+                _SettingsChip(
+                    icon: Icons.build_outlined,
+                    label: l.chatTools,
+                    color: toolColor,
+                    onTap: () =>
+                        open(() => _showToolsPanel(back: () => _openAddMenu())),
+                    badgeCount: toolBadgeCount),
+              ]);
+        });
+    return Row(children: [
+      IconButton.filledTonal(
+        style: IconButton.styleFrom(
+            backgroundColor: cs.onSurface.withValues(alpha: .055),
+            foregroundColor: cs.primary),
+        key: const ValueKey('chat-add'),
+        tooltip: l.chatAddMenu,
+        icon: const Icon(Icons.add),
+        onPressed: _openAddMenu,
       ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          // Leave 4px horizontal margin for "留边" within the settings area.
-          final maxTagWidth = constraints.maxWidth - 4;
-          return Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: maxTagWidth),
-                child: ModelNameChip(
-                  displayName: (widget.modelNames.isNotEmpty &&
-                          widget.selectedModelIndex >= 0 &&
-                          widget.selectedModelIndex < widget.modelNames.length)
-                      ? widget.modelNames[widget.selectedModelIndex]
-                      : '',
-                  color: Colors.teal,
-                  onTap: _showModelPanel,
-                ),
-              ),
-              _SettingsChip(
-                icon: Icons.build_outlined,
-                label: AppLocalizations.of(context)!.chatTools,
-                color: toolColor,
-                onTap: _showToolsPanel,
-                badgeCount: toolBadgeCount,
-              ),
-              _SettingsChip(
-                icon: Icons.psychology_outlined,
-                label: reasoningLabel,
-                color: reasoningColor,
-                onTap: _showReasoningPanel,
-                enabled: true,
-              ),
-              // Custom reasoning params button — always visible regardless
-              // of whether custom params are configured. When no
-              // non-toggle/non-effort params exist, the button opens
-              // a panel that explains "当前模型未配置自定义参数".
-              _SettingsChip(
-                icon: Icons.tune,
-                label: AppLocalizations.of(context)!.chatCustomParameters,
-                color: customParamsColor,
-                onTap: _showCustomParamsPanel,
-                enabled: true,
-                badgeCount: customParamsBadgeCountOrNull,
-              ),
-            ],
-          );
-        },
-      ),
-    );
+      Expanded(
+          child: Row(children: [
+        Flexible(
+            flex: 3,
+            child: ModelNameChip(
+                key: const ValueKey('chat-model'),
+                displayName: label,
+                color: cs.primary,
+                onTap: _showModelPanel)),
+        const SizedBox(width: 4),
+        Flexible(
+            flex: 2,
+            child: _SettingsChip(
+              icon: Icons.expand_more,
+              label: reasoningLabel,
+              color: reasoningColor,
+              dropdown: true,
+              onTap: hasActiveEffort &&
+                      effortParam != null &&
+                      effortParam.options.length > 1
+                  ? () => _showEffortSlider(effortParam, reasoningLabel)
+                  : _showReasoningPanel,
+            )),
+      ])),
+      if (isStreaming)
+        IconButton(
+          icon: Icon(Icons.stop_circle_outlined, color: Colors.red[400]),
+          tooltip: AppLocalizations.of(context)!.chatStopGeneration,
+          onPressed: widget.onStop,
+        )
+      else
+        IconButton.filled(
+          icon: const Icon(Icons.arrow_upward_rounded, size: 21),
+          style: IconButton.styleFrom(
+              disabledBackgroundColor: cs.primary.withValues(alpha: .58),
+              disabledForegroundColor: cs.onPrimary),
+          tooltip: AppLocalizations.of(context)!.actionSend,
+          onPressed: widget.canSubmit?.call() != false &&
+                  _savingImages.isEmpty &&
+                  (hasText || hasAttachments)
+              ? () => _handleSubmitted(_textController.text)
+              : null,
+        ),
+    ]);
   }
 
   /// ── Edit mode capsule ──
@@ -236,7 +275,7 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.edit, size: 16, color: cs.primary),
+                        Icon(Icons.edit_outlined, size: 16, color: cs.primary),
                         const SizedBox(width: 6),
                         Flexible(
                           child: ConstrainedText(
@@ -431,87 +470,45 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
   }
 
   /// ── Input row ──
-  Widget _buildInputRow({
-    required ColorScheme cs,
-    required bool isStreaming,
-    required bool hasText,
-    required bool hasAttachments,
-  }) {
-    return Padding(
-      padding: EdgeInsets.only(
-        left: 4,
-        right: 4,
-        top: 4,
-        bottom: 8 + MediaQuery.of(context).padding.bottom,
-      ),
-      child: Row(
-        children: [
-          IconButton(
-            icon: Icon(Icons.attach_file_outlined, color: cs.onSurfaceVariant),
-            tooltip: AppLocalizations.of(context)!.chatAttachment,
-            onPressed: _showAttachmentPicker,
+  Widget _buildInputRow({required ColorScheme cs}) {
+    return TextField(
+      controller: _textController,
+      focusNode: _focusNode,
+      // Part of the chat-composer tap region group: taps on the
+      // message list (grouped via [TextFieldTapRegion] on the page)
+      // are treated as inside the input, so they do not blur the
+      // composer while the user reads/scrolls the list.
+      groupId: chatComposerTapRegionGroupId,
+      textInputAction:
+          _isMobile(context) ? TextInputAction.newline : TextInputAction.send,
+      onSubmitted: null,
+      onChanged: _onTextChanged,
+      minLines: 1,
+      maxLines: 4,
+      decoration: InputDecoration(
+        hintText: AppLocalizations.of(context)!.chatMessageHint,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(24),
+          borderSide: BorderSide.none,
+        ),
+        filled: false,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 10,
+        ),
+        suffixIcon: IconButton(
+          icon: Icon(
+            Icons.fullscreen,
+            size: 20,
+            color: cs.primary,
           ),
-          const SizedBox(width: 4),
-          Expanded(
-            child: TextField(
-              controller: _textController,
-              focusNode: _focusNode,
-              // Part of the chat-composer tap region group: taps on the
-              // message list (grouped via [TextFieldTapRegion] on the page)
-              // are treated as inside the input, so they do not blur the
-              // composer while the user reads/scrolls the list.
-              groupId: chatComposerTapRegionGroupId,
-              textInputAction: _isMobile(context)
-                  ? TextInputAction.newline
-                  : TextInputAction.send,
-              onSubmitted: null,
-              onChanged: _onTextChanged,
-              minLines: 1,
-              maxLines: 4,
-              decoration: InputDecoration(
-                hintText: AppLocalizations.of(context)!.chatMessageHint,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(24),
-                  borderSide: BorderSide.none,
-                ),
-                filled: true,
-                fillColor: cs.surfaceContainerHigh.withValues(alpha: 0.8),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 10,
-                ),
-                suffixIcon: IconButton(
-                  icon: Icon(
-                    Icons.fullscreen,
-                    size: 20,
-                    color: cs.onSurfaceVariant,
-                  ),
-                  tooltip: AppLocalizations.of(context)!.chatFullscreenEdit,
-                  onPressed: _showComposerFullscreenEditor,
-                ),
-                suffixIconConstraints: const BoxConstraints(
-                  minWidth: 36,
-                  minHeight: 0,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 4),
-          if (isStreaming)
-            IconButton(
-              icon: Icon(Icons.stop_circle_outlined, color: Colors.red[400]),
-              tooltip: AppLocalizations.of(context)!.chatStopGeneration,
-              onPressed: widget.onStop,
-            )
-          else
-            IconButton(
-              icon: Icon(Icons.send_rounded, color: cs.primary),
-              tooltip: AppLocalizations.of(context)!.actionSend,
-              onPressed: _savingImages.isEmpty && (hasText || hasAttachments)
-                  ? () => _handleSubmitted(_textController.text)
-                  : null,
-            ),
-        ],
+          tooltip: AppLocalizations.of(context)!.chatFullscreenEdit,
+          onPressed: _showComposerFullscreenEditor,
+        ),
+        suffixIconConstraints: const BoxConstraints(
+          minWidth: 36,
+          minHeight: 0,
+        ),
       ),
     );
   }

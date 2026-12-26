@@ -1652,6 +1652,24 @@ class AppLocalizationsKo extends AppLocalizations {
   String get chatDeleteMessageConfirm => '이 메시지를 삭제할까요? 이 작업은 되돌릴 수 없습니다.';
 
   @override
+  String get chatSelectText => '텍스트 선택';
+
+  @override
+  String chatTurnToolCalls(int count) {
+    return '도구 호출 $count회';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    return '메시지 $count개';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    return '생각 $count개';
+  }
+
+  @override
   String get chatThinking => '생각 중';
 
   @override
@@ -1818,6 +1836,42 @@ class AppLocalizationsKo extends AppLocalizations {
   String chatSavedToAppFiles(String path) {
     return '앱 파일에 저장됨: $path';
   }
+
+  @override
+  String get chatFavorites => '즐겨찾기';
+
+  @override
+  String get chatNoFavorites => '즐겨찾기가 없습니다. 모델에 별표를 표시하여 추가하세요.';
+
+  @override
+  String get chatAllProviders => '모든 제공업체';
+
+  @override
+  String get chatAssistants => '어시스턴트';
+
+  @override
+  String get chatTopics => '주제';
+
+  @override
+  String get chatAddMenu => '첨부 파일 및 설정';
+
+  @override
+  String get chatTopicsPinned => '고정됨';
+
+  @override
+  String get chatTopicsToday => '오늘';
+
+  @override
+  String get chatTopicsYesterday => '어제';
+
+  @override
+  String get chatAssistantRail => '어시스턴트 사이드바';
+
+  @override
+  String get chatAssistantNames => '어시스턴트 이름 목록';
+
+  @override
+  String get chatDraftUnavailable => '대화를 사용할 수 없습니다. 닫기 전에 텍스트를 복사하세요.';
 
   @override
   String get chatSelectModel => '모델 선택';
@@ -2072,11 +2126,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get chatCannotLoadFile => '파일을 불러올 수 없습니다';
-
-  @override
-  String chatThinkingNumbered(int index) {
-    return '생각 중 $index';
-  }
 
   @override
   String get taskFlowUiDiscardTitle => '저장하지 않은 변경 사항을 버릴까요?';
@@ -13525,6 +13574,24 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get chatDeleteMessageConfirm => '이 메시지를 삭제할까요? 이 작업은 되돌릴 수 없습니다.';
 
   @override
+  String get chatSelectText => '텍스트 선택';
+
+  @override
+  String chatTurnToolCalls(int count) {
+    return '도구 호출 $count회';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    return '메시지 $count개';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    return '생각 $count개';
+  }
+
+  @override
   String get chatThinking => '생각 중';
 
   @override
@@ -13691,6 +13758,42 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String chatSavedToAppFiles(String path) {
     return '앱 파일에 저장됨: $path';
   }
+
+  @override
+  String get chatFavorites => '즐겨찾기';
+
+  @override
+  String get chatNoFavorites => '즐겨찾기가 없습니다. 모델에 별표를 표시하여 추가하세요.';
+
+  @override
+  String get chatAllProviders => '모든 제공업체';
+
+  @override
+  String get chatAssistants => '어시스턴트';
+
+  @override
+  String get chatTopics => '주제';
+
+  @override
+  String get chatAddMenu => '첨부 파일 및 설정';
+
+  @override
+  String get chatTopicsPinned => '고정됨';
+
+  @override
+  String get chatTopicsToday => '오늘';
+
+  @override
+  String get chatTopicsYesterday => '어제';
+
+  @override
+  String get chatAssistantRail => '어시스턴트 사이드바';
+
+  @override
+  String get chatAssistantNames => '어시스턴트 이름 목록';
+
+  @override
+  String get chatDraftUnavailable => '대화를 사용할 수 없습니다. 닫기 전에 텍스트를 복사하세요.';
 
   @override
   String get chatSelectModel => '모델 선택';
@@ -13945,11 +14048,6 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get chatCannotLoadFile => '파일을 불러올 수 없습니다';
-
-  @override
-  String chatThinkingNumbered(int index) {
-    return '생각 중 $index';
-  }
 
   @override
   String get taskFlowUiDiscardTitle => '저장하지 않은 변경 사항을 버릴까요?';

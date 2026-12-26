@@ -1638,6 +1638,24 @@ class AppLocalizationsJa extends AppLocalizations {
   String get chatDeleteMessageConfirm => 'このメッセージを削除しますか?これを元に戻すことはできません。';
 
   @override
+  String get chatSelectText => 'テキストを選択';
+
+  @override
+  String chatTurnToolCalls(int count) {
+    return 'ツール呼び出し $count 回';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    return 'メッセージ $count 件';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    return '思考 $count 件';
+  }
+
+  @override
   String get chatThinking => '考え';
 
   @override
@@ -1807,6 +1825,42 @@ class AppLocalizationsJa extends AppLocalizations {
   String chatSavedToAppFiles(String path) {
     return 'アプリファイルに保存: $path';
   }
+
+  @override
+  String get chatFavorites => 'お気に入り';
+
+  @override
+  String get chatNoFavorites => 'お気に入りはありません。モデルにスターを付けるとここに追加されます。';
+
+  @override
+  String get chatAllProviders => 'すべてのプロバイダー';
+
+  @override
+  String get chatAssistants => 'アシスタント';
+
+  @override
+  String get chatTopics => 'トピック';
+
+  @override
+  String get chatAddMenu => '添付と設定';
+
+  @override
+  String get chatTopicsPinned => 'ピン留め';
+
+  @override
+  String get chatTopicsToday => '今日';
+
+  @override
+  String get chatTopicsYesterday => '昨日';
+
+  @override
+  String get chatAssistantRail => 'アシスタントのサイドバー';
+
+  @override
+  String get chatAssistantNames => 'アシスタント名一覧';
+
+  @override
+  String get chatDraftUnavailable => '会話を利用できません。閉じる前にテキストをコピーしてください。';
 
   @override
   String get chatSelectModel => 'モデルを選択してください';
@@ -2063,11 +2117,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get chatCannotLoadFile => 'ファイルをロードできません';
-
-  @override
-  String chatThinkingNumbered(int index) {
-    return '思考 $index';
-  }
 
   @override
   String get taskFlowUiDiscardTitle => '保存されていない変更を破棄しますか?';
@@ -13520,6 +13569,24 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get chatDeleteMessageConfirm => 'このメッセージを削除しますか?これを元に戻すことはできません。';
 
   @override
+  String get chatSelectText => 'テキストを選択';
+
+  @override
+  String chatTurnToolCalls(int count) {
+    return 'ツール呼び出し $count 回';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    return 'メッセージ $count 件';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    return '思考 $count 件';
+  }
+
+  @override
   String get chatThinking => '考え';
 
   @override
@@ -13689,6 +13756,42 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String chatSavedToAppFiles(String path) {
     return 'アプリファイルに保存: $path';
   }
+
+  @override
+  String get chatFavorites => 'お気に入り';
+
+  @override
+  String get chatNoFavorites => 'お気に入りはありません。モデルにスターを付けるとここに追加されます。';
+
+  @override
+  String get chatAllProviders => 'すべてのプロバイダー';
+
+  @override
+  String get chatAssistants => 'アシスタント';
+
+  @override
+  String get chatTopics => 'トピック';
+
+  @override
+  String get chatAddMenu => '添付と設定';
+
+  @override
+  String get chatTopicsPinned => 'ピン留め';
+
+  @override
+  String get chatTopicsToday => '今日';
+
+  @override
+  String get chatTopicsYesterday => '昨日';
+
+  @override
+  String get chatAssistantRail => 'アシスタントのサイドバー';
+
+  @override
+  String get chatAssistantNames => 'アシスタント名一覧';
+
+  @override
+  String get chatDraftUnavailable => '会話を利用できません。閉じる前にテキストをコピーしてください。';
 
   @override
   String get chatSelectModel => 'モデルを選択してください';
@@ -13945,11 +14048,6 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get chatCannotLoadFile => 'ファイルをロードできません';
-
-  @override
-  String chatThinkingNumbered(int index) {
-    return '思考 $index';
-  }
 
   @override
   String get taskFlowUiDiscardTitle => '保存されていない変更を破棄しますか?';

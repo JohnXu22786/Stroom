@@ -300,6 +300,54 @@ void main() {
     });
 
     testWidgets(
+        'a large keyboard leaves both scaled search and composer reachable',
+        (tester) async {
+      tester.view.physicalSize = const Size(960, 2400);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+      await pumpChat(tester, textScale: 2, messageCount: 0);
+      await tester.tap(find.byIcon(Icons.search));
+      await settle(tester);
+      await setKeyboardInset(tester, 500);
+      await settle(tester);
+      expect(find.byKey(const ValueKey('chat-page-header-scroll')),
+          findsOneWidget);
+      final model = find.byKey(const ValueKey('chat-model'));
+      await tester.ensureVisible(model);
+      await settle(tester);
+      expect(model.hitTestable(), findsOneWidget);
+      await closeKeyboard(tester);
+      await settle(tester);
+    });
+
+    testWidgets(
+        'switching to the constrained layout preserves reading position',
+        (tester) async {
+      tester.view.physicalSize = const Size(960, 2400);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+      await pumpChat(tester, textScale: 2);
+      expect(
+          find.byKey(const ValueKey('chat-page-header-scroll')), findsNothing);
+      await scrollToBottom(tester);
+      await scrollUp(tester, amount: 400);
+      final savedPosition = _scrollPosition(tester).pixels;
+      expect(savedPosition, greaterThan(0));
+      await setKeyboardInset(tester, 500);
+      await settle(tester);
+      expect(find.byKey(const ValueKey('chat-page-header-scroll')),
+          findsOneWidget);
+      expect(_scrollPosition(tester).pixels, closeTo(savedPosition, 1));
+      await closeKeyboard(tester);
+      await settle(tester);
+      expect(_scrollPosition(tester).pixels, closeTo(savedPosition, 1));
+    });
+
+    testWidgets(
         'the constrained large-text page layout keeps its chat position across keyboard insets',
         (tester) async {
       // Keep a 800x600 logical viewport as the test simulates a 300px keyboard.

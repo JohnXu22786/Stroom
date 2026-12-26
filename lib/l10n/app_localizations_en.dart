@@ -1696,6 +1696,42 @@ class AppLocalizationsEn extends AppLocalizations {
       'Delete this message? This cannot be undone.';
 
   @override
+  String get chatSelectText => 'Select text';
+
+  @override
+  String chatTurnToolCalls(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tool calls',
+      one: '1 tool call',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count messages',
+      one: '1 message',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count thoughts',
+      one: '1 thought',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get chatThinking => 'Thinking';
 
   @override
@@ -1868,6 +1904,44 @@ class AppLocalizationsEn extends AppLocalizations {
   String chatSavedToAppFiles(String path) {
     return 'Saved to app files: $path';
   }
+
+  @override
+  String get chatFavorites => 'Favorites';
+
+  @override
+  String get chatNoFavorites =>
+      'No favorites yet. Star a model to add it here.';
+
+  @override
+  String get chatAllProviders => 'All providers';
+
+  @override
+  String get chatAssistants => 'Assistants';
+
+  @override
+  String get chatTopics => 'Topics';
+
+  @override
+  String get chatAddMenu => 'Attachments and settings';
+
+  @override
+  String get chatTopicsPinned => 'Pinned';
+
+  @override
+  String get chatTopicsToday => 'Today';
+
+  @override
+  String get chatTopicsYesterday => 'Yesterday';
+
+  @override
+  String get chatAssistantRail => 'Assistant sidebar';
+
+  @override
+  String get chatAssistantNames => 'Assistant names';
+
+  @override
+  String get chatDraftUnavailable =>
+      'Conversation unavailable. Copy your text before closing.';
 
   @override
   String get chatSelectModel => 'Select a model';
@@ -2130,11 +2204,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatCannotLoadFile => 'Unable to load file';
-
-  @override
-  String chatThinkingNumbered(int index) {
-    return 'Thinking $index';
-  }
 
   @override
   String get taskFlowUiDiscardTitle => 'Discard unsaved changes?';
@@ -13892,6 +13961,42 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
       'Delete this message? This cannot be undone.';
 
   @override
+  String get chatSelectText => 'Select text';
+
+  @override
+  String chatTurnToolCalls(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tool calls',
+      one: '1 tool call',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count messages',
+      one: '1 message',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count thoughts',
+      one: '1 thought',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get chatThinking => 'Thinking';
 
   @override
@@ -14064,6 +14169,44 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String chatSavedToAppFiles(String path) {
     return 'Saved to app files: $path';
   }
+
+  @override
+  String get chatFavorites => 'Favorites';
+
+  @override
+  String get chatNoFavorites =>
+      'No favorites yet. Star a model to add it here.';
+
+  @override
+  String get chatAllProviders => 'All providers';
+
+  @override
+  String get chatAssistants => 'Assistants';
+
+  @override
+  String get chatTopics => 'Topics';
+
+  @override
+  String get chatAddMenu => 'Attachments and settings';
+
+  @override
+  String get chatTopicsPinned => 'Pinned';
+
+  @override
+  String get chatTopicsToday => 'Today';
+
+  @override
+  String get chatTopicsYesterday => 'Yesterday';
+
+  @override
+  String get chatAssistantRail => 'Assistant sidebar';
+
+  @override
+  String get chatAssistantNames => 'Assistant names';
+
+  @override
+  String get chatDraftUnavailable =>
+      'Conversation unavailable. Copy your text before closing.';
 
   @override
   String get chatSelectModel => 'Select a model';
@@ -14326,11 +14469,6 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get chatCannotLoadFile => 'Unable to load file';
-
-  @override
-  String chatThinkingNumbered(int index) {
-    return 'Thinking $index';
-  }
 
   @override
   String get taskFlowUiDiscardTitle => 'Discard unsaved changes?';

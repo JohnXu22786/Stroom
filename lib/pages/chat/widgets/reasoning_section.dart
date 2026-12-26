@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,7 +8,19 @@ import 'package:stroom/providers/chat_manager_provider.dart';
 import 'package:stroom/widgets/markdown_extensions.dart';
 import 'package:stroom/widgets/constrained_text.dart';
 
+import 'package:stroom/widgets/llm/process_row.dart';
+
 import '../chat_types.dart';
+import 'turn_process.dart';
+
+// A full-screen view can outlive the original turn. Never attach it to a
+// different reply just because its reasoning section has the same index.
+String? _reasoningConversation(WidgetRef ref, String messageId) {
+  final conversation = ref.watch(activeConversationIdProvider);
+  if (conversation == null) return null;
+  final streaming = ref.watch(streamingMsgIdProvider(conversation));
+  return streaming == null || streaming == messageId ? conversation : null;
+}
 
 /// Data model for the reasoning sections to display.
 /// [texts] is a list of reasoning chain texts, one per reasoning round.
@@ -29,14 +39,7 @@ class ReasoningSectionData {
   });
 }
 
-/// Reasoning section that shows clickable text line(s).
-///
-/// Each reasoning chain gets its own line like "思考中 ›" or "思考完成 ›".
-/// When tapped, opens a panel dialog that renders the specific reasoning
-/// section's content using MarkdownWidget (same rendering as assistant replies).
-///
-/// During streaming, the last section shows "思考中" (thinking in progress).
-/// Completed sections show "思考完成" (thinking complete).
+/// Unnumbered timeline rows keep the raw section identity for streaming.
 class ReasoningSection extends ConsumerWidget {
   final ReasoningSectionData sections;
   final String messageId;
@@ -51,7 +54,7 @@ class ReasoningSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Skip empty placeholder texts: ReasoningSectionEndEvent appends an
     // empty '' section for the next round. Rendering it produced phantom
-    // "思考完成" buttons whenever a round ended without any visible text
+    // "思考" buttons whenever a round ended without any visible text
     // (the standard think → tool call pattern), piling them up until the
     // first text token triggered a full re-render.
     final texts = <String>[];
@@ -72,17 +75,18 @@ class ReasoningSection extends ConsumerWidget {
       children.add(
         Padding(
           padding: EdgeInsets.only(bottom: i < texts.length - 1 ? 4 : 0),
+          key: ValueKey('$messageId:${indices[i]}'),
           child: _ReasoningButton(
+            key: ProcessKey('reasoning:$messageId:${indices[i]}'),
             reasoningText: texts[i],
             // Only mark the last section as streaming when the section
             // actually being streamed is visible: if the trailing raw text
             // is the empty '' placeholder (a round ended, the next one has
             // no content yet), no visible button is streaming — the last
-            // sealed section must keep showing "思考完成".
+            // sealed section must keep showing "思考".
             isStreaming: sections.streaming &&
                 i == texts.length - 1 &&
                 sections.texts.last.isNotEmpty,
-            isMulti: texts.length > 1,
             index: indices[i],
             messageId: messageId,
           ),
@@ -99,20 +103,16 @@ class ReasoningSection extends ConsumerWidget {
   }
 }
 
-/// A single clickable reasoning text line like "思考中 ›" or "思考完成 ›".
-///
-/// When streaming, the chevron animates through › ›› ››› at ~333ms intervals.
 class _ReasoningButton extends ConsumerStatefulWidget {
   final String reasoningText;
   final bool isStreaming;
-  final bool isMulti;
   final int index;
   final String messageId;
 
   const _ReasoningButton({
+    super.key,
     required this.reasoningText,
     required this.isStreaming,
-    required this.isMulti,
     required this.index,
     required this.messageId,
   });
@@ -121,136 +121,100 @@ class _ReasoningButton extends ConsumerStatefulWidget {
   ConsumerState<_ReasoningButton> createState() => _ReasoningButtonState();
 }
 
-class _ReasoningButtonState extends ConsumerState<_ReasoningButton> {
-  Timer? _chevronTimer;
-  int _chevronCount = 1;
-
-  /// Starts (or restarts) the chevron animation timer. The chevrons cycle
-  /// › → ›› → ››› every 333ms while the section is streaming.
-  void _startChevronAnimation() {
-    _chevronTimer?.cancel();
-    _chevronCount = 1;
-    _chevronTimer = Timer.periodic(const Duration(milliseconds: 333), (_) {
-      if (mounted) {
-        setState(() {
-          _chevronCount = _chevronCount >= 3 ? 1 : _chevronCount + 1;
-        });
-      }
-    });
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.isStreaming) {
-      _startChevronAnimation();
-    }
-  }
+class _ReasoningButtonState extends ConsumerState<_ReasoningButton>
+    with ProcessExpansion<_ReasoningButton> {
+  ThinkingPreview? _preview;
+  int _pendingLength = 0;
+  String? _conversation;
 
   @override
   void didUpdateWidget(_ReasoningButton oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.isStreaming != oldWidget.isStreaming) {
-      if (widget.isStreaming) {
-        // Streaming started (a button that rendered as "思考完成" now
-        // streams again): start the chevron animation. Previously only
-        // the true→false transition was handled, so a button created as
-        // sealed and later flipped to streaming kept a single static "›"
-        // forever — the periodic timer was never started.
-        _startChevronAnimation();
-      } else {
-        // Streaming completes: cancel the chevron animation timer so the
-        // "›››" animation stops.
-        _chevronTimer?.cancel();
-        _chevronTimer = null;
-        _chevronCount = 0;
-      }
+    if (!widget.isStreaming ||
+        widget.reasoningText != oldWidget.reasoningText) {
+      _preview = null;
     }
   }
 
-  @override
-  void dispose() {
-    _chevronTimer?.cancel();
-    super.dispose();
+  String _livePreview() {
+    final id = _reasoningConversation(ref, widget.messageId);
+    if (id == null) return thinkingPreview(widget.reasoningText, active: true);
+    if (_preview == null || _conversation != id) {
+      _conversation = id;
+      final manager = ref.read(chatStreamManagerProvider);
+      final sections = manager.reasoningSectionsFor(id);
+      final seeded = widget.index < sections.length;
+      _preview = ThinkingPreview()
+        ..append(seeded ? sections[widget.index] : widget.reasoningText);
+      _pendingLength = seeded ? manager.pendingReasoningDeltaLengthFor(id) : 0;
+    }
+    ref.listen(streamingReasoningAppendProvider(id), (prev, next) {
+      if (next == null || next.sectionIndex != widget.index) return;
+      final offset = _pendingLength;
+      _pendingLength = 0;
+      if (next.text.length <= offset) return;
+      final before = _preview!.value;
+      _preview!.append(next.text.substring(offset));
+      if (before != _preview!.value) setState(() {});
+    });
+    return _preview!.value;
   }
 
   @override
   Widget build(BuildContext context) {
-    final label = widget.isStreaming
-        ? AppLocalizations.of(context)!.chatThinking
-        : AppLocalizations.of(context)!.chatThinkingComplete;
-    final prefix = widget.isMulti
-        ? '${AppLocalizations.of(context)!.chatThinkingNumbered(widget.index + 1)} '
-        : '';
-    final accentColor = Colors.orange[700]!;
-
-    return GestureDetector(
-      onTap: () => _openReasoningPanel(context, ref),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(
-              child: ConstrainedText(
-                '$prefix$label',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: accentColor,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            // Only show animated chevrons (› ›› ›››) when the reasoning
-            // section is still being streamed. Completed sections show
-            // "思考完成" without any trailing chevrons.
-            if (widget.isStreaming) ...[
-              const SizedBox(width: 2),
-              Text(
-                '›' * _chevronCount,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: accentColor,
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _openReasoningPanel(BuildContext context, WidgetRef ref) {
-    final convId = ref.read(activeConversationIdProvider);
-    showDialog(
-      context: context,
-      builder: (ctx) => _ReasoningPanelDialog(
-        messageId: widget.messageId,
-        sectionIndex: widget.index,
-        initialReasoningText: widget.reasoningText,
-        isStreaming: widget.isStreaming,
-      ),
+    final l = AppLocalizations.of(context)!;
+    final active = widget.isStreaming;
+    final preview = active
+        ? _livePreview()
+        : thinkingPreview(widget.reasoningText, active: false);
+    Widget content({required bool inline}) => _ReasoningContent(
+          key: ValueKey((active, inline)),
+          inline: inline,
+          messageId: widget.messageId,
+          sectionIndex: widget.index,
+          initialReasoningText: widget.reasoningText,
+          isStreaming: active,
+        );
+    return ProcessRow(
+      label: active ? l.chatThinking : l.chatThinkingComplete,
+      icon: active && !MediaQuery.disableAnimationsOf(context)
+          ? const SizedBox.square(
+              dimension: 14, child: CircularProgressIndicator(strokeWidth: 2))
+          : const Icon(Icons.psychology_outlined),
+      expanded: expanded,
+      onToggle: toggleExpansion,
+      preview: preview,
+      badge: expanded
+          ? IconButton(
+              icon: const Icon(Icons.open_in_full, size: 16),
+              tooltip: l.htmlFullscreen,
+              visualDensity: VisualDensity.compact,
+              onPressed: () => showDialog(
+                  context: context, builder: (_) => content(inline: false)),
+            )
+          : null,
+      child: content(inline: true),
     );
   }
 }
 
-/// Dialog panel that displays reasoning content using MarkdownWidget.
+/// Shared incremental Markdown renderer for inline and dialog views.
 ///
 /// Watches [streamingReasoningSectionsProvider] for live updates — during
 /// streaming it shows incremental content for the active section.
 /// Also watches [streamingHasFirstTokenProvider] and [isStreamingProvider]
-/// to reactively update the header from "思考中" to "思考完成" when
+/// to reactively update the header from "思考中" to "思考" when
 /// reasoning completes (text content starts arriving or stream ends).
-class _ReasoningPanelDialog extends ConsumerStatefulWidget {
+class _ReasoningContent extends ConsumerStatefulWidget {
   final String messageId;
   final int sectionIndex;
   final String initialReasoningText;
   final bool isStreaming;
 
-  const _ReasoningPanelDialog({
+  final bool inline;
+  const _ReasoningContent({
+    super.key,
+    required this.inline,
     required this.messageId,
     required this.sectionIndex,
     required this.initialReasoningText,
@@ -258,11 +222,10 @@ class _ReasoningPanelDialog extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<_ReasoningPanelDialog> createState() =>
-      _ReasoningPanelDialogState();
+  ConsumerState<_ReasoningContent> createState() => _ReasoningContentState();
 }
 
-class _ReasoningPanelDialogState extends ConsumerState<_ReasoningPanelDialog>
+class _ReasoningContentState extends ConsumerState<_ReasoningContent>
     with SingleTickerProviderStateMixin {
   late ScrollController _scrollController;
   bool _userScrolledUp = false;
@@ -420,7 +383,9 @@ class _ReasoningPanelDialogState extends ConsumerState<_ReasoningPanelDialog>
     // Watch all sections from provider and extract the one for this dialog.
     // If the section index is within range, use the provider's version
     // (which may have been updated since the dialog opened).
-    final convId = ref.watch(activeConversationIdProvider);
+    final convId = widget.isStreaming
+        ? _reasoningConversation(ref, widget.messageId)
+        : null;
     final allSections = convId != null
         ? ref.watch(streamingReasoningSectionsProvider(convId))
         : const <String>[];
@@ -462,7 +427,7 @@ class _ReasoningPanelDialogState extends ConsumerState<_ReasoningPanelDialog>
 
     // Auto-scroll to bottom when new content arrives, unless the user
     // has manually scrolled up (interrupted auto-scroll).
-    if (displayLength > _previousTextLength) {
+    if (!widget.inline && displayLength > _previousTextLength) {
       _previousTextLength = displayLength;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!_userScrolledUp && _scrollController.hasClients) {
@@ -471,26 +436,27 @@ class _ReasoningPanelDialogState extends ConsumerState<_ReasoningPanelDialog>
       });
     }
 
-    // Determine reasoning completion state reactively.
-    // Reasoning is "complete" when either:
-    // 1. A TextEvent has arrived (first token received) while reasoning
-    //    content exists, or
-    // 2. The stream has ended.
-    final hasFirstToken = convId != null
-        ? ref.watch(streamingHasFirstTokenProvider(convId))
-        : false;
-    final isStreamActive =
-        convId != null ? ref.watch(isStreamingProvider(convId)) : false;
-    final hasReasoningContent = displayLength > 0;
-    final isReasoningComplete =
-        hasReasoningContent && (hasFirstToken || !isStreamActive);
-
-    // The panel is "streaming" while the thinking is still in progress.
-    // The jump-to-bottom button only exists in this phase; once the
-    // thinking completes it is replaced by the draggable scrollbar.
-    // (Named isPanelStreaming to avoid shadowing widget.isStreaming, the
-    // open-time snapshot passed from the section.)
-    final isPanelStreaming = !isReasoningComplete;
+    // The inline row owns the current section flag. A dialog can outlive
+    // that row, so follow its own round's answer or a later section. The
+    // whole reply's first-token flag only describes the initial thought.
+    final index = widget.sectionIndex;
+    final isPanelStreaming = widget.inline
+        ? widget.isStreaming
+        : convId != null &&
+            ref.watch(isStreamingProvider(convId)) &&
+            allSections.length <= index + 1 &&
+            !(index == 0 &&
+                ref.watch(streamingHasFirstTokenProvider(convId))) &&
+            !ref.watch(streamingTextSectionsProvider(convId).select(
+              (chunks) => index < chunks.length && chunks[index].isNotEmpty,
+            )) &&
+            !ref.watch(streamingTextAppendProvider(convId).select(
+              (delta) =>
+                  delta != null &&
+                  delta.chunkIndex >= index &&
+                  delta.text.isNotEmpty,
+            ));
+    final isReasoningComplete = !isPanelStreaming;
 
     final showEmpty = displayLength == 0 && !isReasoningComplete;
 
@@ -501,9 +467,9 @@ class _ReasoningPanelDialogState extends ConsumerState<_ReasoningPanelDialog>
     // e.g. the next message — resets hasFirstToken and restarts streaming)
     // the animation resets so the next completion can replay it. Note that
     // additional reasoning rounds within one stream keep the completion
-    // state sticky (like the pre-existing "思考完成" header) and do not
+    // state sticky (like the pre-existing "思考" header) and do not
     // replay the animation.
-    if (!_completionTracked) {
+    if (widget.inline || !_completionTracked) {
       _completionTracked = true;
       _prevComplete = isReasoningComplete;
     } else if (isReasoningComplete != _prevComplete) {
@@ -521,6 +487,28 @@ class _ReasoningPanelDialogState extends ConsumerState<_ReasoningPanelDialog>
       }
     }
 
+    final markdown = MarkdownWidget(
+      key: ValueKey(
+        'reasoning-markdown:$convId:${widget.messageId}:${widget.sectionIndex}',
+      ),
+      data: isPanelStreaming ? widget.initialReasoningText : _displayText,
+      selectable: true,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      incremental: isPanelStreaming,
+      incrementalKey: isPanelStreaming
+          ? '$convId:${widget.messageId}:${widget.sectionIndex}:$isDark:$_markdownSessionGeneration'
+          : null,
+      incrementalAppend: isPanelStreaming ? _markdownAppend : null,
+      incrementalSequence: isPanelStreaming && _markdownAppend != null
+          ? _markdownAppendSequence
+          : null,
+      incrementalInitialUpdateCount: _markdownAppendCount,
+      fullTextOnInvalidation: isPanelStreaming ? () => _displayText : null,
+      config: markdownConfig,
+      markdownGenerator: markdownGenerator,
+    );
+    if (widget.inline) return markdown;
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       child: Column(
@@ -545,60 +533,15 @@ class _ReasoningPanelDialogState extends ConsumerState<_ReasoningPanelDialog>
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final title = isReasoningComplete
-                          ? AppLocalizations.of(context)!.chatThinkingComplete
-                          : AppLocalizations.of(context)!.chatThinking;
-                      final titleStyle = TextStyle(
+                  child: ConstrainedText(
+                    isReasoningComplete
+                        ? AppLocalizations.of(context)!.chatThinkingComplete
+                        : AppLocalizations.of(context)!.chatThinking,
+                    style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
-                        color: Colors.orange[700],
-                      );
-                      final indexText = ' (${widget.sectionIndex + 1})';
-                      final indexStyle = TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w400,
-                        color: Colors.orange[500],
-                      );
-                      var indexWidth = 0.0;
-                      if (widget.sectionIndex > 0) {
-                        final painter = TextPainter(
-                          text: TextSpan(text: indexText, style: indexStyle),
-                          textDirection: Directionality.of(context),
-                          textScaler: MediaQuery.textScalerOf(context),
-                          locale: Localizations.maybeLocaleOf(context),
-                        );
-                        painter.layout();
-                        indexWidth = painter.width < constraints.maxWidth * 0.4
-                            ? painter.width
-                            : constraints.maxWidth * 0.4;
-                      }
-                      return Row(
-                        children: [
-                          Flexible(
-                            child: ConstrainedText(
-                              title,
-                              style: titleStyle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          if (widget.sectionIndex > 0) ...[
-                            const SizedBox(width: 4),
-                            SizedBox(
-                              width: indexWidth,
-                              child: ConstrainedText(
-                                indexText,
-                                style: indexStyle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ],
-                      );
-                    },
+                        color: Colors.orange[700]),
+                    maxLines: 1,
                   ),
                 ),
                 // Corner status icon: the spinner while streaming, then on
@@ -712,32 +655,7 @@ class _ReasoningPanelDialogState extends ConsumerState<_ReasoningPanelDialog>
                         child: SingleChildScrollView(
                           controller: _scrollController,
                           padding: const EdgeInsets.all(16),
-                          child: MarkdownWidget(
-                            key: ValueKey(
-                              'reasoning-markdown:$convId:${widget.messageId}:${widget.sectionIndex}',
-                            ),
-                            data: isPanelStreaming
-                                ? widget.initialReasoningText
-                                : _displayText,
-                            selectable: true,
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            incremental: isPanelStreaming,
-                            incrementalKey: isPanelStreaming
-                                ? '$convId:${widget.messageId}:${widget.sectionIndex}:${isDark}:$_markdownSessionGeneration'
-                                : null,
-                            incrementalAppend:
-                                isPanelStreaming ? _markdownAppend : null,
-                            incrementalSequence:
-                                isPanelStreaming && _markdownAppend != null
-                                    ? _markdownAppendSequence
-                                    : null,
-                            incrementalInitialUpdateCount: _markdownAppendCount,
-                            fullTextOnInvalidation:
-                                isPanelStreaming ? () => _displayText : null,
-                            config: markdownConfig,
-                            markdownGenerator: markdownGenerator,
-                          ),
+                          child: markdown,
                         ),
                       ),
                       // "Jump to bottom" button — only while the reasoning

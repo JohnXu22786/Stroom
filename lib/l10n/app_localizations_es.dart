@@ -1725,6 +1725,42 @@ class AppLocalizationsEs extends AppLocalizations {
       '¿Eliminar este mensaje? Esto no se puede deshacer.';
 
   @override
+  String get chatSelectText => 'Seleccionar texto';
+
+  @override
+  String chatTurnToolCalls(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count llamadas a herramientas',
+      one: '1 llamada a herramienta',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count mensajes',
+      one: '1 mensaje',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reflexiones',
+      one: '1 reflexión',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get chatThinking => 'Pensamiento';
 
   @override
@@ -1900,6 +1936,44 @@ class AppLocalizationsEs extends AppLocalizations {
   String chatSavedToAppFiles(String path) {
     return 'Guardado en archivos de aplicación: $path';
   }
+
+  @override
+  String get chatFavorites => 'Favoritos';
+
+  @override
+  String get chatNoFavorites =>
+      'Aún no hay favoritos. Marca un modelo con una estrella para añadirlo.';
+
+  @override
+  String get chatAllProviders => 'Todos los proveedores';
+
+  @override
+  String get chatAssistants => 'Asistentes';
+
+  @override
+  String get chatTopics => 'Temas';
+
+  @override
+  String get chatAddMenu => 'Archivos adjuntos y ajustes';
+
+  @override
+  String get chatTopicsPinned => 'Fijados';
+
+  @override
+  String get chatTopicsToday => 'Hoy';
+
+  @override
+  String get chatTopicsYesterday => 'Ayer';
+
+  @override
+  String get chatAssistantRail => 'Barra lateral de asistentes';
+
+  @override
+  String get chatAssistantNames => 'Nombres de asistentes';
+
+  @override
+  String get chatDraftUnavailable =>
+      'Conversación no disponible. Copia el texto antes de cerrar.';
 
   @override
   String get chatSelectModel => 'Selecciona un modelo';
@@ -2163,11 +2237,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get chatCannotLoadFile => 'No se puede cargar el archivo';
-
-  @override
-  String chatThinkingNumbered(int index) {
-    return 'Pensando $index';
-  }
 
   @override
   String get taskFlowUiDiscardTitle => '¿Descartar los cambios no guardados?';
@@ -14120,6 +14189,42 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
       '¿Eliminar este mensaje? Esto no se puede deshacer.';
 
   @override
+  String get chatSelectText => 'Seleccionar texto';
+
+  @override
+  String chatTurnToolCalls(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count llamadas a herramientas',
+      one: '1 llamada a herramienta',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count mensajes',
+      one: '1 mensaje',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reflexiones',
+      one: '1 reflexión',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get chatThinking => 'Pensamiento';
 
   @override
@@ -14295,6 +14400,44 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   String chatSavedToAppFiles(String path) {
     return 'Guardado en archivos de aplicación: $path';
   }
+
+  @override
+  String get chatFavorites => 'Favoritos';
+
+  @override
+  String get chatNoFavorites =>
+      'Aún no hay favoritos. Marca un modelo con una estrella para añadirlo.';
+
+  @override
+  String get chatAllProviders => 'Todos los proveedores';
+
+  @override
+  String get chatAssistants => 'Asistentes';
+
+  @override
+  String get chatTopics => 'Temas';
+
+  @override
+  String get chatAddMenu => 'Archivos adjuntos y ajustes';
+
+  @override
+  String get chatTopicsPinned => 'Fijados';
+
+  @override
+  String get chatTopicsToday => 'Hoy';
+
+  @override
+  String get chatTopicsYesterday => 'Ayer';
+
+  @override
+  String get chatAssistantRail => 'Barra lateral de asistentes';
+
+  @override
+  String get chatAssistantNames => 'Nombres de asistentes';
+
+  @override
+  String get chatDraftUnavailable =>
+      'Conversación no disponible. Copia el texto antes de cerrar.';
 
   @override
   String get chatSelectModel => 'Selecciona un modelo';
@@ -14558,11 +14701,6 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
 
   @override
   String get chatCannotLoadFile => 'No se puede cargar el archivo';
-
-  @override
-  String chatThinkingNumbered(int index) {
-    return 'Pensando $index';
-  }
 
   @override
   String get taskFlowUiDiscardTitle => '¿Descartar los cambios no guardados?';

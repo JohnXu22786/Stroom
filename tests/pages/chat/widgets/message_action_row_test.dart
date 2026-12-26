@@ -25,9 +25,9 @@ int countSpacers(Row row, {double width = 2}) {
       .length;
 }
 
-/// Counts [ActionButton] widgets in [row].
+/// Counts visible commands including the overflow trigger.
 int countButtons(Row row) {
-  return row.children.whereType<ActionButton>().length;
+  return row.children.where((c) => c is! SizedBox).length;
 }
 
 Widget buildApp({
@@ -68,6 +68,66 @@ Future<void> pumpRow(WidgetTester tester, Widget app) async {
 }
 
 void main() {
+  for (final short in [false, true]) {
+    testWidgets('text selection respects panel limits, short=$short',
+        (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize =
+          short ? const Size(320, 1000) : const Size(600, 1000);
+      if (short) {
+        tester.platformDispatcher.textScaleFactorTestValue = 4;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      } else {
+        tester.view.padding = const FakeViewPadding(bottom: 34);
+        tester.view.viewPadding = const FakeViewPadding(bottom: 34);
+      }
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+          locale: Locale(short ? 'fr' : 'en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(
+              body: UserMessageMenu(
+                  timestamp: '2026-10-01 10:55',
+                  actions: MessageActionRow(
+                      isAi: false,
+                      messageText: 'message ' * 1000,
+                      showRawData: false,
+                      showJsonInspection: false,
+                      onCopy: () {},
+                      onDelete: () {},
+                      onRetryOrEdit: null),
+                  child: const Text('message')))));
+      await tester.longPress(find.text('message'));
+      await tester.pumpAndSettle();
+      if (short) {
+        for (final item in [
+          find.text('2026-10-01 10:55'),
+          find.byType(MenuItemButton).at(1)
+        ]) {
+          final rect = tester.getRect(item);
+          expect(rect.left, greaterThanOrEqualTo(0));
+          expect(rect.right, lessThanOrEqualTo(320));
+        }
+      }
+      await tester.tap(find.byIcon(Icons.text_fields));
+      await tester.pumpAndSettle();
+      if (short) {
+        tester.view.physicalSize = const Size(320, 160);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(tester.takeException(), isNull);
+        expect(
+            tester.getSize(find.byType(SelectableText)).height, greaterThan(0));
+        return;
+      }
+      final rect = tester.getRect(find.byType(SelectableText));
+      expect(rect.left, greaterThanOrEqualTo(40));
+      expect(rect.right, lessThanOrEqualTo(560));
+      expect(tester.getSize(find.byType(BottomSheet)).height,
+          lessThanOrEqualTo(640));
+    });
+  }
   group('MessageActionRow button spacing', () {
     // ------------------------------------------------------------------------
     // 3-button scenarios: Copy + Edit/Retry + Delete
@@ -103,36 +163,76 @@ void main() {
       },
     );
 
-    testWidgets(
-      'AI message, no raw data, not dev mode: '
-      '3 buttons, 2 spacers, shows retry',
-      (tester) async {
+    for (final (raw, json) in [
+      (false, false),
+      (true, false),
+      (false, true),
+      (true, true)
+    ]) {
+      testWidgets('assistant overflow respects raw=$raw, json=$json',
+          (tester) async {
         await pumpRow(
-          tester,
-          buildApp(
-            messageText: 'AI response',
-            isAi: true,
-            showRawData: false,
-            showJsonInspection: false,
-          ),
-        );
-
-        final row = findButtonRow(tester);
-        expect(row, isNotNull);
-        expect(countButtons(row!), 3);
+            tester,
+            buildApp(
+                messageText: 'AI response',
+                isAi: true,
+                showRawData: raw,
+                showJsonInspection: json));
+        final row = findButtonRow(tester)!;
+        expect(countButtons(row), 3);
         expect(countSpacers(row), 2);
-
-        // AI message uses refresh (retry), not edit_outlined
         expect(find.byIcon(Icons.copy), findsOneWidget);
         expect(find.byIcon(Icons.refresh), findsOneWidget);
-        expect(find.byIcon(Icons.delete_outline), findsOneWidget);
         expect(find.byIcon(Icons.edit_outlined), findsNothing);
-      },
-    );
+        expect(find.byIcon(Icons.data_exploration), findsNothing);
+        expect(find.byIcon(Icons.code), findsNothing);
+        expect(find.byIcon(Icons.delete_outline), findsNothing);
+        expect(find.byTooltip('更多操作'), findsOneWidget);
+        await tester.tap(find.byIcon(Icons.more_horiz));
+        await tester.pumpAndSettle();
+        expect(find.text('选择文字'), findsOneWidget);
+        expect(find.text('查看响应数据'), raw ? findsOneWidget : findsNothing);
+        expect(find.text('JSON 审查'), json ? findsOneWidget : findsNothing);
+        final deletion = find.byIcon(Icons.delete_outline);
+        final deleteContext = tester.element(deletion);
+        expect(IconTheme.of(deleteContext).color,
+            Theme.of(deleteContext).colorScheme.error);
+        expect(
+            find.descendant(
+                of: find.byType(MenuItemButton).last, matching: deletion),
+            findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(deletion, findsNothing);
+        expect(find.byIcon(Icons.more_horiz), findsOneWidget);
+      });
+    }
 
-    // ------------------------------------------------------------------------
-    // 4-button scenarios: Copy + Edit/Retry + Info + Delete
-    // ------------------------------------------------------------------------
+    testWidgets(
+        'narrow archived assistant keeps overflow and selects the reply',
+        (tester) async {
+      await tester.pumpWidget(MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(
+              body: SizedBox(
+                  width: 64,
+                  child: MessageActionRow(
+                    messageText: 'stored answer',
+                    isAi: true,
+                    showRawData: false,
+                    showJsonInspection: false,
+                    onCopy: () {},
+                    onRetryOrEdit: null,
+                    onDelete: () {},
+                  )))));
+      expect(find.byIcon(Icons.refresh), findsNothing);
+      await tester.tap(find.byIcon(Icons.more_horiz));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.text_fields));
+      await tester.pumpAndSettle();
+      expect(tester.widget<SelectableText>(find.byType(SelectableText)).data,
+          'stored answer');
+    });
 
     testWidgets(
       'user message with raw data, not dev mode: '
@@ -160,95 +260,6 @@ void main() {
       },
     );
 
-    testWidgets(
-      'AI message with raw data, not dev mode: '
-      '4 buttons, 3 spacers, tooltip shows 查看响应数据',
-      (tester) async {
-        await pumpRow(
-          tester,
-          buildApp(
-            messageText: 'AI response',
-            isAi: true,
-            showRawData: true,
-            showJsonInspection: false,
-          ),
-        );
-
-        final row = findButtonRow(tester);
-        expect(row, isNotNull);
-        expect(countButtons(row!), 4);
-        expect(countSpacers(row), 3);
-
-        expect(find.byIcon(Icons.copy), findsOneWidget);
-        expect(find.byIcon(Icons.refresh), findsOneWidget);
-        expect(find.byIcon(Icons.data_exploration), findsOneWidget);
-        expect(find.byIcon(Icons.delete_outline), findsOneWidget);
-        expect(find.byTooltip('查看响应数据'), findsOneWidget);
-      },
-    );
-
-    // ------------------------------------------------------------------------
-    // 4-button scenarios: Copy + Edit + JSON + Delete (dev mode, AI, no raw)
-    // ------------------------------------------------------------------------
-
-    testWidgets(
-      'AI message, dev mode, no raw data: '
-      '4 buttons (with JSON), 3 spacers',
-      (tester) async {
-        await pumpRow(
-          tester,
-          buildApp(
-            messageText: 'AI response',
-            isAi: true,
-            showRawData: false,
-            showJsonInspection: true,
-          ),
-        );
-
-        final row = findButtonRow(tester);
-        expect(row, isNotNull);
-        expect(countButtons(row!), 4);
-        expect(countSpacers(row), 3);
-
-        expect(find.byIcon(Icons.copy), findsOneWidget);
-        expect(find.byIcon(Icons.refresh), findsOneWidget);
-        expect(find.byIcon(Icons.code), findsOneWidget);
-        expect(find.byIcon(Icons.delete_outline), findsOneWidget);
-      },
-    );
-
-    // ------------------------------------------------------------------------
-    // 5-button scenarios: Copy + Edit/Retry + Info + JSON + Delete
-    // ------------------------------------------------------------------------
-
-    testWidgets(
-      'AI message, dev mode, with raw data: '
-      '5 buttons, 4 spacers',
-      (tester) async {
-        await pumpRow(
-          tester,
-          buildApp(
-            messageText: 'AI response',
-            isAi: true,
-            showRawData: true,
-            showJsonInspection: true,
-          ),
-        );
-
-        final row = findButtonRow(tester);
-        expect(row, isNotNull);
-        expect(countButtons(row!), 5);
-        expect(countSpacers(row), 4);
-
-        expect(find.byIcon(Icons.copy), findsOneWidget);
-        expect(find.byIcon(Icons.refresh), findsOneWidget);
-        expect(find.byIcon(Icons.data_exploration), findsOneWidget);
-        expect(find.byIcon(Icons.code), findsOneWidget);
-        expect(find.byIcon(Icons.delete_outline), findsOneWidget);
-      },
-    );
-
-    // ------------------------------------------------------------------------
     // User message shows edit_outlined, AI shows refresh
     // ------------------------------------------------------------------------
 
@@ -301,19 +312,19 @@ void main() {
             isAi: true,
             showRawData: true,
             showJsonInspection: false,
-            expectedButtons: 4
+            expectedButtons: 3
           ),
           (
             isAi: true,
             showRawData: false,
             showJsonInspection: true,
-            expectedButtons: 4
+            expectedButtons: 3
           ),
           (
             isAi: true,
             showRawData: true,
             showJsonInspection: true,
-            expectedButtons: 5
+            expectedButtons: 3
           ),
         ];
 
@@ -373,22 +384,23 @@ void main() {
 
         final row = findButtonRow(tester);
         expect(row, isNotNull);
-        expect(countButtons(row!), 4); // copy + save + retry + delete
+        expect(countButtons(row!), 4); // copy + save + retry + more
         expect(countSpacers(row), 3);
 
-        expect(find.byIcon(Icons.save), findsOneWidget);
+        expect(find.byIcon(Icons.save_outlined), findsOneWidget);
         expect(find.byIcon(Icons.copy), findsOneWidget);
         expect(find.byIcon(Icons.refresh), findsOneWidget);
-        expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+        expect(find.byIcon(Icons.more_horiz), findsOneWidget);
+        expect(find.byIcon(Icons.delete_outline), findsNothing);
 
         // Save sits in the second position: copy, spacer, save, spacer, ...
         expect(row.children[0], isA<ActionButton>());
         expect((row.children[0] as ActionButton).icon, Icons.copy);
         expect(row.children[2], isA<ActionButton>());
-        expect((row.children[2] as ActionButton).icon, Icons.save);
+        expect((row.children[2] as ActionButton).icon, Icons.save_outlined);
 
         // Tapping the save button invokes the callback.
-        await tester.tap(find.byIcon(Icons.save));
+        await tester.tap(find.byIcon(Icons.save_outlined));
         expect(savePressed, isTrue);
       },
     );
@@ -410,12 +422,12 @@ void main() {
         final row = findButtonRow(tester);
         expect(row, isNotNull);
         expect(countButtons(row!), 3); // copy + edit + delete
-        expect(find.byIcon(Icons.save), findsNothing);
+        expect(find.byIcon(Icons.save_outlined), findsNothing);
       },
     );
 
     testWidgets(
-      'AI message with onSave and raw data: 6 buttons, no orphaned spacers',
+      'AI message with onSave and raw data: 4 buttons, no orphaned spacers',
       (tester) async {
         await pumpRow(
           tester,
@@ -430,9 +442,9 @@ void main() {
 
         final row = findButtonRow(tester);
         expect(row, isNotNull);
-        expect(countButtons(row!), 6); // copy+save+retry+data+json+delete
-        expect(countSpacers(row), 5); // (buttons - 1)
-        expect(find.byIcon(Icons.save), findsOneWidget);
+        expect(countButtons(row!), 4); // copy+save+retry+more
+        expect(countSpacers(row), 3); // (buttons - 1)
+        expect(find.byIcon(Icons.save_outlined), findsOneWidget);
       },
     );
   });

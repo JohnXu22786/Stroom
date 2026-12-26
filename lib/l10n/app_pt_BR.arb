@@ -544,6 +544,13 @@
   "chatConfirmRegenerate": "Gerar a resposta novamente?",
   "chatDeleteMessageTitle": "Excluir mensagem",
   "chatDeleteMessageConfirm": "Excluir esta mensagem? Esta ação não pode ser desfeita.",
+  "chatSelectText": "Selecionar texto",
+  "chatTurnToolCalls": "{count, plural, =1{1 chamada de ferramenta} other{{count} chamadas de ferramentas}}",
+  "@chatTurnToolCalls": {"placeholders": {"count": {"type": "int"}}},
+  "chatTurnMessages": "{count, plural, =1{1 mensagem} other{{count} mensagens}}",
+  "@chatTurnMessages": {"placeholders": {"count": {"type": "int"}}},
+  "chatTurnThoughts": "{count, plural, =1{1 reflexão} other{{count} reflexões}}",
+  "@chatTurnThoughts": {"placeholders": {"count": {"type": "int"}}},
   "chatThinking": "Pensando",
   "chatThinkingComplete": "Pensou",
   "conversationDeleteOne": "Excluir esta conversa? Esta ação não pode ser desfeita.",
@@ -652,6 +659,18 @@
   "chatSavedToPath": "Salvo em: {path}",
   "chatSaveFailed": "Falha ao salvar: {error}",
   "chatSavedToAppFiles": "Salvo nos arquivos do app: {path}",
+  "chatFavorites": "Favoritos",
+  "chatNoFavorites": "Ainda não há favoritos. Marque um modelo com uma estrela para adicioná-lo aqui.",
+  "chatAllProviders": "Todos os provedores",
+  "chatAssistants": "Assistentes",
+  "chatTopics": "Tópicos",
+  "chatAddMenu": "Anexos e configurações",
+  "chatTopicsPinned": "Fixados",
+  "chatTopicsToday": "Hoje",
+  "chatTopicsYesterday": "Ontem",
+  "chatAssistantRail": "Barra lateral de assistentes",
+  "chatAssistantNames": "Nomes dos assistentes",
+  "chatDraftUnavailable": "Conversa indisponível. Copie o texto antes de fechar.",
   "chatSelectModel": "Selecionar um modelo",
   "chatModelFallback": "Modelo",
   "chatNoModelsAvailable": "Nenhum modelo disponível",
@@ -835,15 +854,6 @@
   "chatPreviewClose": "Fechar pré-visualização",
   "actionBack": "Voltar",
   "chatCannotLoadFile": "Não foi possível carregar o arquivo",
-  "chatThinkingNumbered": "Pensando {index}",
-  "@chatThinkingNumbered": {
-    "description": "Label for a numbered reasoning section",
-    "placeholders": {
-      "index": {
-        "type": "int"
-      }
-    }
-  },
   "taskFlowUiDiscardTitle": "Descartar as alterações não salvas?",
   "taskFlowUiDiscardBody": "Todas as alterações não salvas serão perdidas se você voltar.",
   "taskFlowUiContinueEditing": "Continuar editando",

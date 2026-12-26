@@ -139,15 +139,15 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(find.byIcon(Icons.attach_file_outlined), findsOneWidget);
+      expect(find.byKey(const ValueKey('chat-add')), findsOneWidget);
 
       // Tap the attach button to confirm the panel opens
-      await tester.tap(find.byIcon(Icons.attach_file_outlined));
+      await tester.tap(find.byKey(const ValueKey('chat-add')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
       // Should show the file attachment panel
-      expect(find.text('传文件'), findsOneWidget);
+      expect(find.text('附件与设置'), findsOneWidget);
     });
   });
 
@@ -203,7 +203,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // 发送：顺序必须与重排后的待发状态一致（b 在前）
-        await tester.tap(find.byIcon(Icons.send_rounded));
+        await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
         await tester.pump();
         // 排空 notifier 的防抖持久化计时器（500ms），避免挂起
         await tester.pump(const Duration(milliseconds: 600));
@@ -238,7 +238,7 @@ void main() {
         expect(previewed, ['a'], reason: '快速点击必须走预览回调而非拖拽');
 
         // 顺序未被意外改变
-        await tester.tap(find.byIcon(Icons.send_rounded));
+        await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 600));
         expect(sent, isNotNull);

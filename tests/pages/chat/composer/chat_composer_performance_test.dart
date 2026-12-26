@@ -69,10 +69,10 @@ void main() {
       tester.takeException();
 
       // The send button should exist
-      expect(find.byIcon(Icons.send_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_upward_rounded), findsOneWidget);
 
       // When text is empty and no attachments, send button should be disabled
-      final sendButton = findIconButton(tester, Icons.send_rounded);
+      final sendButton = findIconButton(tester, Icons.arrow_upward_rounded);
       expect(sendButton.onPressed, isNull);
     });
 
@@ -92,8 +92,9 @@ void main() {
       tester.takeException(); // Swallow any cleanup errors
 
       // Send button should now be enabled
-      expect(find.byIcon(Icons.send_rounded), findsOneWidget);
-      expect(findIconButton(tester, Icons.send_rounded).onPressed, isNotNull);
+      expect(find.byIcon(Icons.arrow_upward_rounded), findsOneWidget);
+      expect(findIconButton(tester, Icons.arrow_upward_rounded).onPressed,
+          isNotNull);
     });
 
     testWidgets('send button disables when text is cleared', (tester) async {
@@ -109,13 +110,15 @@ void main() {
       await tester.enterText(textField, 'hello');
       await tester.pump();
       tester.takeException();
-      expect(findIconButton(tester, Icons.send_rounded).onPressed, isNotNull);
+      expect(findIconButton(tester, Icons.arrow_upward_rounded).onPressed,
+          isNotNull);
 
       // Clear → should be disabled
       await tester.enterText(textField, '');
       await tester.pump();
       tester.takeException();
-      expect(findIconButton(tester, Icons.send_rounded).onPressed, isNull);
+      expect(
+          findIconButton(tester, Icons.arrow_upward_rounded).onPressed, isNull);
     });
 
     testWidgets('stop button replaces send button during streaming', (
@@ -155,7 +158,7 @@ void main() {
 
       // During streaming, stop button should be visible, send button hidden
       expect(find.byIcon(Icons.stop_circle_outlined), findsOneWidget);
-      expect(find.byIcon(Icons.send_rounded), findsNothing);
+      expect(find.byIcon(Icons.arrow_upward_rounded), findsNothing);
     });
 
     testWidgets('rapid long input does not crash', (tester) async {
@@ -176,7 +179,8 @@ void main() {
       tester.takeException();
 
       // Send button should be enabled
-      expect(findIconButton(tester, Icons.send_rounded).onPressed, isNotNull);
+      expect(findIconButton(tester, Icons.arrow_upward_rounded).onPressed,
+          isNotNull);
     });
 
     testWidgets('disposing the page while composer saves a draft is safe', (
@@ -253,8 +257,9 @@ void main() {
       tester.takeException();
 
       // The send button should still be enabled after typing
-      expect(find.byIcon(Icons.send_rounded), findsOneWidget);
-      expect(findIconButton(tester, Icons.send_rounded).onPressed, isNotNull);
+      expect(find.byIcon(Icons.arrow_upward_rounded), findsOneWidget);
+      expect(findIconButton(tester, Icons.arrow_upward_rounded).onPressed,
+          isNotNull);
 
       // Pump past the debounce timer (800ms) to trigger the draft save
       await tester.pump(const Duration(milliseconds: 900));
@@ -262,8 +267,8 @@ void main() {
       tester.takeException();
 
       // Verify the widget is still functional after draft save
-      expect(find.byIcon(Icons.send_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.attach_file_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_upward_rounded), findsOneWidget);
+      expect(find.byKey(const ValueKey('chat-add')), findsOneWidget);
     });
   });
 }

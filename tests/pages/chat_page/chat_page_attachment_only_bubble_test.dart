@@ -5,6 +5,8 @@
 // attachment previews stay visible regardless. Editing a message to
 // add text re-shows the bubble (same render path, covered by the
 // text+attachment case).
+import 'package:stroom/pages/chat/widgets/message_action_row.dart'
+    show UserMessageMenu;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
@@ -138,6 +140,17 @@ void main() {
   });
 
   group('ChatPage user message bubble visibility', () {
+    testWidgets('attachment-only message can open actions from its preview',
+        (tester) async {
+      await _pumpLoadedChatPage(tester, [
+        _userMessage(id: 'u', content: '', attachments: [_documentAttachment()])
+      ]);
+      expect(find.byType(UserMessageMenu), findsOneWidget);
+      await tester.longPress(find.byType(MessageAttachmentPreview));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+    });
     testWidgets(
       'attachment-only user message (empty text) renders no text bubble '
       'but keeps the attachment preview',
@@ -163,6 +176,12 @@ void main() {
         ]);
 
         expect(find.byType(SimpleTextMessage), findsNothing);
+        await tester.tap(find.descendant(
+            of: find.byType(UserMessageMenu),
+            matching: find.byIcon(Icons.more_horiz)));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
+        expect(find.byIcon(Icons.delete_outline), findsOneWidget);
       },
     );
 
@@ -183,7 +202,7 @@ void main() {
     );
 
     testWidgets(
-      'attachments keep a visible gap below the text bubble instead of '
+      'attachments keep a visible gap above the text bubble instead of '
       'sticking to it',
       (tester) async {
         await _pumpLoadedChatPage(tester, [
@@ -198,16 +217,16 @@ void main() {
         final previewRect = tester.getRect(
           find.byType(MessageAttachmentPreview),
         );
-        // The attachment preview must not hug the bubble bottom edge:
+        // The attachment preview must not hug the bubble top edge:
         // SimpleTextMessage has no margin, so the rendered gap equals the
-        // attachment area's top padding exactly. Pin both to the design
+        // attachment area's bottom padding exactly. Pin both to the design
         // value so a partial regression (e.g. 8px -> 4px) fails too.
-        expect(previewRect.top - bubbleRect.bottom, closeTo(8, 0.5));
+        expect(bubbleRect.top - previewRect.bottom, closeTo(8, 0.5));
         final padding = tester.widget<Padding>(
           find.byKey(const ValueKey('user-message-attachment-area')),
         );
         expect(
-          padding.padding.resolve(TextDirection.ltr).top,
+          padding.padding.resolve(TextDirection.ltr).bottom,
           closeTo(8, 0.001),
         );
       },

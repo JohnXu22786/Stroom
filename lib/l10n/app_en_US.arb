@@ -544,6 +544,13 @@
   "chatConfirmRegenerate": "Regenerate the response?",
   "chatDeleteMessageTitle": "Delete message",
   "chatDeleteMessageConfirm": "Delete this message? This cannot be undone.",
+  "chatSelectText": "Select text",
+  "chatTurnToolCalls": "{count, plural, =1{1 tool call} other{{count} tool calls}}",
+  "@chatTurnToolCalls": {"placeholders": {"count": {"type": "int"}}},
+  "chatTurnMessages": "{count, plural, =1{1 message} other{{count} messages}}",
+  "@chatTurnMessages": {"placeholders": {"count": {"type": "int"}}},
+  "chatTurnThoughts": "{count, plural, =1{1 thought} other{{count} thoughts}}",
+  "@chatTurnThoughts": {"placeholders": {"count": {"type": "int"}}},
   "chatThinking": "Thinking",
   "chatThinkingComplete": "Thought",
   "conversationDeleteOne": "Delete this conversation? This cannot be undone.",
@@ -652,6 +659,18 @@
   "chatSavedToPath": "Saved to: {path}",
   "chatSaveFailed": "Save failed: {error}",
   "chatSavedToAppFiles": "Saved to app files: {path}",
+  "chatFavorites": "Favorites",
+  "chatNoFavorites": "No favorites yet. Star a model to add it here.",
+  "chatAllProviders": "All providers",
+  "chatAssistants": "Assistants",
+  "chatTopics": "Topics",
+  "chatAddMenu": "Attachments and settings",
+  "chatTopicsPinned": "Pinned",
+  "chatTopicsToday": "Today",
+  "chatTopicsYesterday": "Yesterday",
+  "chatAssistantRail": "Assistant sidebar",
+  "chatAssistantNames": "Assistant names",
+  "chatDraftUnavailable": "Conversation unavailable. Copy your text before closing.",
   "chatSelectModel": "Select a model",
   "chatModelFallback": "Model",
   "chatNoModelsAvailable": "No models available",
@@ -835,15 +854,6 @@
   "chatPreviewClose": "Close preview",
   "actionBack": "Back",
   "chatCannotLoadFile": "Unable to load file",
-  "chatThinkingNumbered": "Thinking {index}",
-  "@chatThinkingNumbered": {
-    "description": "Label for a numbered reasoning section",
-    "placeholders": {
-      "index": {
-        "type": "int"
-      }
-    }
-  },
   "taskFlowUiDiscardTitle": "Discard unsaved changes?",
   "taskFlowUiDiscardBody": "All unsaved changes will be lost if you go back.",
   "taskFlowUiContinueEditing": "Continue editing",

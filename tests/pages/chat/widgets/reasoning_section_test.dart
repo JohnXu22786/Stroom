@@ -10,6 +10,33 @@ import 'package:stroom/providers/conversation_provider.dart';
 
 void main() {
   group('ReasoningSection (Single section)', () {
+    testWidgets('expanded status wraps the French label at large scale',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 1000);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 4;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(ProviderScope(
+          child: MaterialApp(
+        locale: const Locale('fr'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: Scaffold(
+            body: ReasoningSection(
+          sections: ReasoningSectionData(texts: ['body'], streaming: false),
+          messageId: 'wide-status',
+        )),
+      )));
+      final label = find.text('Réflexion terminée');
+      final height = tester.getSize(label).height;
+      await tester.tap(label);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(label).height, greaterThan(height));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 1));
+    });
+
     testWidgets('shows reasoning button with label when content exists', (
       tester,
     ) async {
@@ -42,12 +69,11 @@ void main() {
         ),
       );
 
-      // Should show the "思考完成" label without any trailing chevrons
+      // Should show the "思考" label without any trailing chevrons
       // (chevrons are only shown during active streaming)
-      expect(find.text('思考完成'), findsOneWidget);
+      expect(find.text('思考'), findsOneWidget);
       expect(find.text('›'), findsNothing);
-      // The content should NOT be visible inline (it's a panel now)
-      expect(find.text('Test reasoning content'), findsNothing);
+      expect(find.text('Test reasoning content'), findsOneWidget);
     });
 
     testWidgets('shows reasoning in progress label when streaming',
@@ -124,14 +150,7 @@ void main() {
       expect(find.text('思考中'), findsOneWidget);
     });
 
-    testWidgets(
-        'chevron animation starts when an existing button flips from '
-        '"思考完成" to streaming "思考中"', (tester) async {
-      // Regression for the dead chevron animation: only one static "›"
-      // remained because _ReasoningButtonState started its timer only in
-      // initState and didUpdateWidget only handled the true→false
-      // transition — a button rendered as "思考完成" (isStreaming=false)
-      // and then flipped to streaming never started the timer.
+    testWidgets('live indicator follows streaming changes', (tester) async {
       Widget build({required bool streaming}) => ProviderScope(
             child: MaterialApp(
               locale: const Locale('zh', 'CN'),
@@ -154,25 +173,18 @@ void main() {
             ),
           );
 
-      // First render: sealed section ("思考完成", no chevrons).
+      // First render: sealed section ("思考", no chevrons).
       await tester.pumpWidget(build(streaming: false));
-      expect(find.text('思考完成'), findsOneWidget);
+      expect(find.text('思考'), findsOneWidget);
       expect(find.text('›'), findsNothing);
 
       // The same button flips to streaming (didUpdateWidget path).
       await tester.pumpWidget(build(streaming: true));
       await tester.pump();
       expect(find.text('思考中'), findsOneWidget);
-      expect(find.text('›'), findsOneWidget);
-
-      // The chevron timer must have started: it advances every 333ms.
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('››'), findsOneWidget,
-          reason: 'false→true 翻转后滚动动画应启动（而不是只剩单个 "›"）');
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('›››'), findsOneWidget);
-
-      // Unmount to dispose the periodic chevron timer.
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      await tester.pumpWidget(build(streaming: false));
+      expect(find.byType(CircularProgressIndicator), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
     });
   });
@@ -211,15 +223,12 @@ void main() {
         ),
       );
 
-      // Should show "思考 1 思考完成" for the first section (completed)
-      // and "思考 2 思考中" for the second section (still streaming)
-      expect(find.text('思考 1 思考完成'), findsOneWidget,
-          reason: '第一个已完成的推理应显示"思考 1 思考完成"');
-      expect(find.text('思考 2 思考中'), findsOneWidget,
-          reason: '第二个正在进行的推理应显示"思考 2 思考中"');
+      expect(find.text('思考'), findsOneWidget);
+      expect(find.text('思考中'), findsOneWidget);
     });
 
-    testWidgets('multiple reasoning buttons with index labels', (
+    testWidgets(
+        'multiple reasoning buttons use content instead of index labels', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -251,9 +260,9 @@ void main() {
         ),
       );
 
-      // Should show "思考 1 思考完成" and "思考 2 思考完成"
-      expect(find.text('思考 1 思考完成'), findsOneWidget, reason: '多推理时应显示序号');
-      expect(find.text('思考 2 思考完成'), findsOneWidget, reason: '多推理时应显示序号');
+      expect(find.text('思考'), findsNWidgets(2));
+      expect(find.text('第一轮推理'), findsOneWidget);
+      expect(find.text('第二轮推理'), findsOneWidget);
     });
 
     testWidgets(
@@ -308,9 +317,13 @@ void main() {
               ),
             ),
           );
-          await tester.tap(
-            find.text(streaming ? 'Réflexion' : 'Réflexion terminée'),
-          );
+          if (find.byIcon(Icons.open_in_full).evaluate().isEmpty)
+            await tester.tap(
+              find.text(streaming ? 'Réflexion' : 'Réflexion terminée'),
+            );
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+          await tester.tap(find.byIcon(Icons.open_in_full));
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 500));
         }
@@ -321,15 +334,16 @@ void main() {
           find.byKey(const ValueKey('reasoning-corner-spinner')),
           findsOneWidget,
         );
-        expect(find.text(' (1000000000)'), findsOneWidget);
+        expect(find.text(' (1000000000)'), findsNothing);
         expect(find.byIcon(Icons.close), findsOneWidget);
         expect(tester.takeException(), isNull);
         await tester.tap(find.byIcon(Icons.close));
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
 
         await showPanel(streaming: false);
         expect(find.byType(Dialog), findsOneWidget);
-        expect(find.text(' (6)'), findsOneWidget);
+        expect(find.text(' (6)'), findsNothing);
         expect(find.byIcon(Icons.close), findsOneWidget);
         expect(
           find.byKey(const ValueKey('reasoning-corner-spinner')),
@@ -337,7 +351,8 @@ void main() {
         );
         expect(tester.takeException(), isNull);
         await tester.tap(find.byIcon(Icons.close));
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
         await tester.pump(const Duration(milliseconds: 600));
 
         tester.view.physicalSize = const Size(700, 640);
@@ -347,7 +362,9 @@ void main() {
         await tester.pump(const Duration(seconds: 2));
         expect(find.text('Réflexion terminée'), findsWidgets);
         await tester.tap(find.byIcon(Icons.close));
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump(const Duration(milliseconds: 600));
       },
     );
@@ -385,7 +402,10 @@ void main() {
       );
 
       // Tap the reasoning text line
-      await tester.tap(find.text('思考完成'));
+      await tester.tap(find.text('思考'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.byIcon(Icons.open_in_full));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
@@ -398,10 +418,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
       // Verify dialog is dismissed
       expect(find.byType(Dialog), findsNothing, reason: '点击关闭按钮后对话框应关闭');
-      // Pump additional frames to clear pending timers
-      for (int i = 0; i < 10; i++) {
-        await tester.pump(const Duration(milliseconds: 100));
-      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 1));
     });
 
     testWidgets('dialog shows reasoning content for completed messages', (
@@ -438,15 +456,21 @@ void main() {
       );
 
       // Tap the reasoning text line
-      await tester.tap(find.text('思考完成'));
+      await tester.tap(find.text('思考'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.byIcon(Icons.open_in_full));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
       // Dialog should be shown with reasoning content
       expect(find.byType(Dialog), findsOneWidget);
-      // Both the button AND the dialog header show "思考完成", so at least one
-      expect(find.text('思考完成'), findsWidgets);
-      expect(find.text(reasoningText), findsOneWidget);
+      // Both the button AND the dialog header show "思考", so at least one
+      expect(find.text('思考'), findsWidgets);
+      expect(
+          find.descendant(
+              of: find.byType(Dialog), matching: find.text(reasoningText)),
+          findsOneWidget);
 
       // Dismiss the dialog via the close button
       await tester.tap(find.byIcon(Icons.close));
@@ -454,9 +478,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
       // Verify dialog is dismissed
       expect(find.byType(Dialog), findsNothing, reason: '点击关闭按钮后对话框应关闭');
-      for (int i = 0; i < 10; i++) {
-        await tester.pump(const Duration(milliseconds: 100));
-      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 1));
     });
 
     testWidgets('empty sections list should render nothing', (
@@ -489,7 +512,7 @@ void main() {
       await tester.pump();
 
       // Empty sections should render nothing
-      expect(find.text('思考完成'), findsNothing);
+      expect(find.text('思考'), findsNothing);
     });
 
     testWidgets(
@@ -500,7 +523,7 @@ void main() {
       // visible text (think → tool call directly), the textStream fallback
       // passes ALL sections — including the empty placeholder — to the
       // ReasoningSection. Regression: each tool round must NOT add a
-      // phantom "思考完成" button for its empty placeholder.
+      // phantom "思考" button for its empty placeholder.
       await tester.pumpWidget(
         ProviderScope(
           child: MaterialApp(
@@ -528,21 +551,20 @@ void main() {
       await tester.pump();
 
       // Only ONE button for the real section — the empty placeholder must
-      // be skipped entirely (no phantom "思考 2 思考完成" button).
-      expect(find.text('思考完成'), findsOneWidget,
-          reason: '空占位段落不应渲染出多余的"思考完成"按钮');
+      // be skipped entirely (no phantom "思考 2 思考" button).
+      expect(find.text('思考'), findsOneWidget, reason: '空占位段落不应渲染出多余的"思考"按钮');
       expect(find.textContaining('思考 2'), findsNothing,
           reason: '空占位段落不应产生带序号的按钮');
     });
 
     testWidgets(
         'trailing empty placeholder with streaming=true keeps the sealed '
-        'section at "思考完成"', (tester) async {
+        'section at "思考"', (tester) async {
       // While the model is calling tools (think → tool, no text), the
       // reasoningSections carry the '' placeholder for the next round.
       // If the stream is still "active" the streaming flag is true, but
       // the section actually being streamed is the invisible placeholder
-      // — the last sealed section must keep showing "思考完成", not flip
+      // — the last sealed section must keep showing "思考", not flip
       // to "思考中".
       await tester.pumpWidget(
         ProviderScope(
@@ -570,8 +592,7 @@ void main() {
 
       await tester.pump();
 
-      expect(find.text('思考完成'), findsOneWidget,
-          reason: '已结束的段落不应因空占位段而显示"思考中"');
+      expect(find.text('思考'), findsOneWidget, reason: '已结束的段落不应因空占位段而显示"思考中"');
       expect(find.text('思考中'), findsNothing);
     });
 
@@ -607,11 +628,8 @@ void main() {
       await tester.pump();
 
       // Both real sections render, the empty placeholder is skipped.
-      expect(find.text('思考 1 思考完成'), findsOneWidget);
-      expect(find.text('思考 2 思考完成'), findsOneWidget);
-      expect(find.textContaining('思考 3'), findsNothing,
-          reason: '空占位段落不应渲染出第三个按钮');
-      expect(find.text('思考完成'), findsNothing, reason: '多段落时按钮带序号前缀，不应出现无前缀的按钮');
+      expect(find.text('思考'), findsNWidgets(2));
+      expect(find.textContaining('思考 3'), findsNothing);
     });
   });
 
@@ -647,20 +665,24 @@ void main() {
               GlobalCupertinoLocalizations.delegate,
             ],
             home: Scaffold(
-              body: ReasoningSection(
+              body: SingleChildScrollView(
+                  child: ReasoningSection(
                 sections: ReasoningSectionData(
                   texts: [longText],
                   streaming: sectionStreaming,
                 ),
                 messageId: 'scroll-msg-id',
-              ),
+              )),
             ),
           ),
         ),
       );
 
       // Open the reasoning panel dialog.
-      await tester.tap(find.text(sectionStreaming ? '思考中' : '思考完成'));
+      await tester.tap(find.text(sectionStreaming ? '思考中' : '思考'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.byIcon(Icons.open_in_full));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
@@ -712,7 +734,7 @@ void main() {
       expect(scrollbar.interactive, isFalse, reason: '流式期间滚动条不应可拖动');
       expect(scrollbar.thickness, 0, reason: '流式期间滚动条应零厚度（完全不可见）');
 
-      // Unmount to dispose the streaming chevron timer.
+      // Unmount to dispose live animations.
       await unmountAndFlushTimers(tester);
     });
 
@@ -730,12 +752,12 @@ void main() {
       );
 
       expect(find.byIcon(Icons.arrow_downward), findsNothing,
-          reason: '思考完成后即使未在底部也不应显示到底部按钮');
+          reason: '思考后即使未在底部也不应显示到底部按钮');
 
       final scrollbar = scrollbarOf(tester);
-      expect(scrollbar.thumbVisibility, isTrue, reason: '思考完成后滚动条 thumb 应常驻显示');
-      expect(scrollbar.interactive, isTrue, reason: '思考完成后滚动条应可拖动');
-      expect(scrollbar.thickness, isNot(0), reason: '思考完成后滚动条应恢复实际厚度');
+      expect(scrollbar.thumbVisibility, isTrue, reason: '思考后滚动条 thumb 应常驻显示');
+      expect(scrollbar.interactive, isTrue, reason: '思考后滚动条应可拖动');
+      expect(scrollbar.thickness, isNot(0), reason: '思考后滚动条应恢复实际厚度');
 
       await unmountAndFlushTimers(tester);
     });
@@ -763,11 +785,11 @@ void main() {
       await tester.pump();
 
       expect(find.byIcon(Icons.arrow_downward), findsNothing,
-          reason: '思考完成的瞬间到底部按钮应立即消失');
+          reason: '思考的瞬间到底部按钮应立即消失');
       expect(scrollbarOf(tester).thumbVisibility, isTrue,
-          reason: '思考完成的瞬间滚动条应随即接管');
+          reason: '思考的瞬间滚动条应随即接管');
 
-      // Unmount to dispose the streaming chevron timer / animations.
+      // Unmount to dispose live animations / animations.
       await unmountAndFlushTimers(tester);
     });
   });

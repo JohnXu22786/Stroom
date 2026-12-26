@@ -910,12 +910,14 @@ extension _ChatPageBubblesExt on _ChatPageState {
     required bool isDark,
     required bool isStreaming,
     required bool hasSearchMatch,
+    bool canFold = false,
   }) {
     // Merge consecutive TextSegments to avoid visual breaks
     // between arbitrary streaming chunk boundaries (e.g.
     // throttle intervals). Each text block renders in a
     // single MarkdownWidget for continuity.
-    final widgets = <Widget>[];
+    final process = <Widget>[];
+    final answer = <Widget>[];
     // When searching, each text segment renders through a highlight-aware
     // markdown generator. Matches are re-found inside every text node, and
     // [occurrenceOffset] (how many occurrences appeared in earlier text
@@ -931,7 +933,24 @@ extension _ChatPageBubblesExt on _ChatPageState {
     final liveTextChunkCount = streamingConvId == null
         ? 0
         : ref.read(streamingTextSectionsProvider(streamingConvId)).length;
-    final mergedSegments = mergeConsecutiveTextSegments(segments);
+    final reasoning = _reasoningContents[messageId] ?? const <String>[];
+    final mergedSegments = mergeConsecutiveTextSegments(segments)
+        .where((seg) =>
+            seg is! ReasoningSegment ||
+            (seg.sectionIndex < reasoning.length &&
+                // The live marker is a space until the manager supplies
+                // a snapshot. Blank settled thoughts do not count as steps.
+                (seg.isStreaming
+                    ? reasoning[seg.sectionIndex].isNotEmpty
+                    : reasoning[seg.sectionIndex].trim().isNotEmpty)))
+        .toList();
+    var toolIndex = 0;
+    final plan = !canFold ||
+            messageId == _keptOpenTurnId ||
+            hasSearchMatch ||
+            (isStreaming && messageId == _streamingMsgId)
+        ? null
+        : planTurn(mergedSegments);
     final lastTextSegmentIndex = mergedSegments.lastIndexWhere(
       (segment) => segment is TextSegment,
     );
@@ -939,6 +958,7 @@ extension _ChatPageBubblesExt on _ChatPageState {
         segmentIndex < mergedSegments.length;
         segmentIndex++) {
       final seg = mergedSegments[segmentIndex];
+      final widgets = segmentIndex == plan?.answerIndex ? answer : process;
       switch (seg) {
         case TextSegment s:
           if (s.liveMarkdownAppend != null) {
@@ -1418,24 +1438,49 @@ extension _ChatPageBubblesExt on _ChatPageState {
             ),
           );
         case ToolCallSegment s:
-          widgets.add(ToolCallCard(data: s.data));
+          // Only group settled successes. A running or failed call must
+          // always stay visible, including in partially completed turns.
+          final batch = <ToolCallData>[];
+          for (var i = segmentIndex; i < mergedSegments.length; i++) {
+            final item = mergedSegments[i];
+            if (item is! ToolCallSegment ||
+                item.data.status != ToolCallStatus.completed) {
+              break;
+            }
+            batch.add(item.data);
+          }
+          if (batch.isEmpty) batch.add(s.data);
+          ProcessKey toolKey(int i) =>
+              ProcessKey('tool:$messageId:${toolIndex + i}:${batch[i].id}');
+          // A third success must not hide a result opened while there
+          // were still only one or two standalone calls.
+          final storage = PageStorage.maybeOf(context);
+          final reading = batch.length >= 3 &&
+              messageId == _keptOpenTurnId &&
+              batch.asMap().keys.any((i) =>
+                  storage?.readState(context, identifier: toolKey(i)) == true);
+          if (batch.length >= 3 && !reading) {
+            widgets.add(ToolGroup(
+                key: ProcessKey('batch:$messageId:$toolIndex'), tools: batch));
+          } else {
+            for (final (i, tool) in batch.indexed) {
+              widgets.add(ToolCallCard(key: toolKey(i), data: tool));
+            }
+          }
+          segmentIndex += batch.length - 1;
+          toolIndex += batch.length;
         case ReasoningSegment s:
-          // Resolve the section text by RAW index and skip empty
-          // placeholder sections entirely (no widget, no padding) —
-          // otherwise finalized messages with interior '' sections
-          // would show phantom 4px gaps the live view doesn't have.
-          final text =
-              (s.sectionIndex < (_reasoningContents[messageId]?.length ?? 0))
-                  ? _reasoningContents[messageId]![s.sectionIndex]
-                  : '';
-          if (text.isEmpty) continue;
+          final text = reasoning[s.sectionIndex];
           widgets.add(
             Padding(
+              key: ValueKey('thought:$messageId:${s.sectionIndex}'),
               padding: const EdgeInsets.only(bottom: 4),
               child: ReasoningSection(
                 sections: ReasoningSectionData(
                   texts: [text],
-                  streaming: s.isStreaming,
+                  streaming: s.isStreaming &&
+                      _isStreamingActive &&
+                      messageId == _streamingMsgId,
                   sectionIndices: [s.sectionIndex],
                 ),
                 messageId: messageId,
@@ -1444,7 +1489,19 @@ extension _ChatPageBubblesExt on _ChatPageState {
           );
       }
     }
-    return widgets;
+    if (plan == null) return process;
+    // Only the first visible handoff from live rows animates. A history
+    // rebuild or a later scroll back to the turn starts collapsed.
+    final settle = messageId == _settlingTurnId;
+    if (settle) _settlingTurnId = null;
+    return [
+      TurnProcess(
+          key: ValueKey('turn-process:$messageId'),
+          settle: settle,
+          plan: plan,
+          children: process),
+      ...answer,
+    ];
   }
 
   /// Bubble for a normal AI message with reasoning sections and segments.
@@ -1456,11 +1513,9 @@ extension _ChatPageBubblesExt on _ChatPageState {
   }) {
     final reasoningSections = _reasoningContents[message.id];
     final segments = _chatSegments[message.id];
-    final assistantAttachments = _history
-            .where((item) => item.id == message.id)
-            .firstOrNull
-            ?.attachments ??
-        const <Attachment>[];
+    final saved = _history.where((item) => item.id == message.id).firstOrNull;
+    final assistantAttachments = saved?.attachments ?? const <Attachment>[];
+    final canFold = saved?.isStreaming != true && saved?.isError != true;
     final isWaitingForFirstToken = message.id == _streamingMsgId &&
         message.text.isEmpty &&
         isStreaming &&
@@ -1502,11 +1557,7 @@ extension _ChatPageBubblesExt on _ChatPageState {
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 2),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: isDark ? Colors.grey[850] : Colors.grey[100],
-        borderRadius: BorderRadius.circular(8),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -1531,19 +1582,20 @@ extension _ChatPageBubblesExt on _ChatPageState {
               isDark: isDark,
               isStreaming: isStreaming,
               hasSearchMatch: hasSearchMatch,
+              canFold: canFold,
             )
-          // Historical messages: segments may be null (loaded from
-          // persistence), but reasoning sections can still exist
-          // via _reasoningContents (restored from ChatMessage.
-          // reasoningContent). Show the reasoning buttons as a
-          // group at the top, same as the pre-inline layout.
           else if (reasoningSections != null && reasoningSections.isNotEmpty)
-            ReasoningSection(
-              sections: ReasoningSectionData(
-                texts: reasoningSections,
-                streaming: false,
-              ),
+            ..._buildSegmentWidgets(
               messageId: message.id,
+              segments: [
+                for (var i = 0; i < reasoningSections.length; i++)
+                  ReasoningSegment(sectionIndex: i),
+                if (message.text.isNotEmpty) TextSegment(message.text),
+              ],
+              isDark: isDark,
+              isStreaming: isStreaming,
+              hasSearchMatch: hasSearchMatch,
+              canFold: canFold,
             )
           else if (hasSearchMatch)
             MarkdownWidget(
@@ -1604,27 +1656,34 @@ extension _ChatPageBubblesExt on _ChatPageState {
     // otherwise show an empty blue bubble. Whitespace-only content is
     // treated as no text (the composer already trims before sending).
     final hasText = message.text.trim().isNotEmpty;
+    // A legacy empty record has no bubble or attachment to long-press.
+    if (!hasText && !hasAttachments) {
+      return Builder(
+          builder: (context) => IconButton(
+                icon: const Icon(Icons.more_horiz),
+                tooltip: AppLocalizations.of(context)!.assistantMoreActions,
+                onPressed: () => MenuController.maybeOf(context)?.open(),
+              ));
+    }
     final hasSearchMatch = _isSearching &&
         _searchQuery.isNotEmpty &&
         _searchMatchFirstIndexByMessageId.containsKey(message.id);
+    final theme = Theme.of(context);
+    final background = theme.colorScheme.surfaceContainerHigh;
+    final radius = BorderRadius.circular(20);
+    const inset = EdgeInsets.symmetric(horizontal: 16, vertical: 8);
     return Column(
-      crossAxisAlignment: hasAttachments && isSentByMe
-          ? CrossAxisAlignment.end
-          : CrossAxisAlignment.start,
+      crossAxisAlignment:
+          isSentByMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (hasSearchMatch && hasText)
-          _buildHighlightedText(message.text, message.id)
-        else if (hasText)
-          SimpleTextMessage(message: message, index: index, showTime: false),
         if (hasAttachments)
           Padding(
             key: const ValueKey('user-message-attachment-area'),
             padding: EdgeInsets.only(
               left: 4,
               right: 4,
-              top: hasText ? 8 : 0,
-              bottom: 4,
+              bottom: hasText ? 8 : 4,
             ),
             child: SizedBox(
               height: 120,
@@ -1646,6 +1705,27 @@ extension _ChatPageBubblesExt on _ChatPageState {
               ),
             ),
           ),
+        if (hasText)
+          LayoutBuilder(
+              builder: (context, box) => ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: box.maxWidth * .82),
+                    child: hasSearchMatch
+                        ? Container(
+                            padding: inset,
+                            decoration: BoxDecoration(
+                                color: background, borderRadius: radius),
+                            child:
+                                _buildHighlightedText(message.text, message.id))
+                        : SimpleTextMessage(
+                            message: message,
+                            index: index,
+                            showTime: false,
+                            padding: inset,
+                            borderRadius: radius,
+                            sentBackgroundColor: background,
+                            sentTextStyle: theme.textTheme.bodyLarge
+                                ?.copyWith(color: theme.colorScheme.onSurface)),
+                  )),
       ],
     );
   }

@@ -178,6 +178,31 @@ void main() {
     expect(find.textContaining('Updated prompt'), findsOneWidget);
   });
 
+  testWidgets('a pending update cannot overwrite an edit made during review',
+      (tester) async {
+    await tester.pumpWidget(createTestApp(
+      locale: const Locale('en', 'US'),
+      assistants: [
+        Assistant(
+            id: 'edited',
+            name: 'Assistant',
+            prompt: 'Original',
+            pendingOfficialPrompt: 'Replacement',
+            pendingOfficialVersion: '2.0.0')
+      ],
+      selectedAssistantId: 'edited',
+    ));
+    await tester.pumpAndSettle();
+    final scope = ProviderScope.containerOf(
+        tester.element(find.byType(TopicSelectionPage)));
+    scope
+        .read(assistantProvider.notifier)
+        .updateAssistant(id: 'edited', prompt: 'New local edit');
+    await tester.tap(find.text('Update'));
+    await tester.pumpAndSettle();
+    expect(scope.read(assistantProvider).single.prompt, 'New local edit');
+  });
+
   group('Topic selection localization', () {
     for (final locale in [const Locale('en', 'US'), const Locale('zh', 'CN')]) {
       testWidgets('localizes selection controls and empty state for $locale', (

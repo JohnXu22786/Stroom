@@ -180,7 +180,7 @@ Future<void> _sendMessage(WidgetTester tester, String text) async {
   await tester.pump();
   final sendButtons = tester
       .widgetList<IconButton>(
-        find.widgetWithIcon(IconButton, Icons.send_rounded),
+        find.widgetWithIcon(IconButton, Icons.arrow_upward_rounded),
       )
       .where((b) => b.onPressed != null)
       .toList();

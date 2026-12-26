@@ -45,6 +45,39 @@ Widget createChatTestApp({
 }
 
 void main() {
+  testWidgets('empty model panel scrolls and closes at large text sizes',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 340));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    tester.platformDispatcher.textScaleFactorTestValue = 4;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(ProviderScope(
+        child: MaterialApp(
+            locale: const Locale('fr'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: Scaffold(
+                body: ChatComposerWidget(
+                    onSend: (text, attachments) {},
+                    onStop: () {},
+                    onModelSelected: (_) {},
+                    onEnabledToolsChanged: (_) {})))));
+    await tester.pumpAndSettle();
+    final chip = find.byKey(const ValueKey('chat-model'));
+    await tester.ensureVisible(chip);
+    await tester.pumpAndSettle();
+    await tester.tap(chip);
+    // The panel heading animates continuously at this text scale.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(tester.takeException(), isNull);
+    expect(find.text('Aucun modèle disponible'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+  });
+
   test('edited-image failure localization preserves exception detail', () {
     const details = 'disk write detail';
     final english = lookupAppLocalizations(const Locale('en', 'US'));
@@ -253,7 +286,7 @@ void main() {
       tester.takeException();
 
       // The file button should be visible and enabled during streaming
-      final fileButton = find.byIcon(Icons.attach_file_outlined);
+      final fileButton = find.byKey(const ValueKey('chat-add'));
       expect(fileButton, findsOneWidget);
 
       // Tap the file button - should open the attachment panel
@@ -263,7 +296,7 @@ void main() {
 
       // The attachment panel should be open (showing file options)
       // even though streaming is in progress
-      expect(find.text('传文件'), findsOneWidget);
+      expect(find.text('附件与设置'), findsOneWidget);
     });
 
     testWidgets('stop button shows during streaming, not send button', (
@@ -303,7 +336,7 @@ void main() {
       expect(find.byIcon(Icons.stop_circle_outlined), findsOneWidget);
 
       // Send button should NOT be visible during streaming
-      expect(find.byIcon(Icons.send_rounded), findsNothing);
+      expect(find.byIcon(Icons.arrow_upward_rounded), findsNothing);
     });
   });
 
@@ -359,7 +392,7 @@ void main() {
         expect(tester.takeException(), isNull);
 
         // The current conversation is NOT streaming — should show send button
-        expect(find.byIcon(Icons.send_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.arrow_upward_rounded), findsOneWidget);
         // Should NOT show stop button
         expect(find.byIcon(Icons.stop_circle_outlined), findsNothing);
       },

@@ -24,7 +24,7 @@ at 20:00 so the captures remain deterministic.
   `ChatPage` topbar at its initial stationary frame, with the static `20:00`
   timer below its title/actions row. The focused widget test checks that the
   title stays fixed through its first second, checks the header bounds, and
-  captures later reveal frames. On unmodified main, the same temporary fixture
+  captures later frames to check that the title stays still. On unmodified main, the same temporary fixture
   had a 114px capsule-row overflow and a 2681px page-body Column overflow. The
   candidate uses bounded, scrollable header/composer regions and a bounded chat
   viewport; oversized chat state content also scrolls while preserving its
@@ -39,11 +39,12 @@ at 20:00 so the captures remain deterministic.
   reachable without layout exceptions. The page fixture includes a real user
   history message so loading and empty placeholders are not stacked together.
 - `chat-page-fr-320x640-scale1-light.png` shows the complete production page
-  with the existing inline header capsule at normal scale. The capture test
+  with the countdown below the centered title at normal scale. The capture test
   verifies `TextScaler.linear(1)` at the ChatPage context. The shared state
   widget test separately checks its 4× scrolling and normal-scale centering.
-- `chat-header-reveal-preview.gif` shows the existing title reveal across its
-  travel and return cycle; the timer stays static.
+- `chat-header-reveal-preview.gif` records the historical marquee. The current toolbar
+  keeps the title stationary and reveals it on demand. The timestamped PNG
+  captures check the current implementation.
 
 Conversation and topic captures use
 `tests/qa/temporary_countdown_capture_test.dart`. The real chat-header capture

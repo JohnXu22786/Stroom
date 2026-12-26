@@ -544,6 +544,13 @@
   "chatConfirmRegenerate": "Régénérer la réponse ?",
   "chatDeleteMessageTitle": "Supprimer le message",
   "chatDeleteMessageConfirm": "Supprimer ce message ? Cette action est irréversible.",
+  "chatSelectText": "Sélectionner du texte",
+  "chatTurnToolCalls": "{count, plural, =1{1 appel d’outil} other{{count} appels d’outil}}",
+  "@chatTurnToolCalls": {"placeholders": {"count": {"type": "int"}}},
+  "chatTurnMessages": "{count, plural, =1{1 message} other{{count} messages}}",
+  "@chatTurnMessages": {"placeholders": {"count": {"type": "int"}}},
+  "chatTurnThoughts": "{count, plural, =1{1 réflexion} other{{count} réflexions}}",
+  "@chatTurnThoughts": {"placeholders": {"count": {"type": "int"}}},
   "chatThinking": "Réflexion",
   "chatThinkingComplete": "Réflexion terminée",
   "conversationDeleteOne": "Supprimer cette conversation ? Cette action est irréversible.",
@@ -652,6 +659,18 @@
   "chatSavedToPath": "Enregistré dans : {path}",
   "chatSaveFailed": "Échec de l’enregistrement : {error}",
   "chatSavedToAppFiles": "Enregistré dans les fichiers de l’application : {path}",
+  "chatFavorites": "Favoris",
+  "chatNoFavorites": "Aucun favori. Marquez un modèle avec une étoile pour l’ajouter ici.",
+  "chatAllProviders": "Tous les fournisseurs",
+  "chatAssistants": "Assistants",
+  "chatTopics": "Sujets",
+  "chatAddMenu": "Pièces jointes et paramètres",
+  "chatTopicsPinned": "Épinglés",
+  "chatTopicsToday": "Aujourd’hui",
+  "chatTopicsYesterday": "Hier",
+  "chatAssistantRail": "Barre latérale des assistants",
+  "chatAssistantNames": "Noms des assistants",
+  "chatDraftUnavailable": "Conversation indisponible. Copiez le texte avant de fermer.",
   "chatSelectModel": "Sélectionner un modèle",
   "chatModelFallback": "Modèle",
   "chatNoModelsAvailable": "Aucun modèle disponible",
@@ -835,15 +854,6 @@
   "chatPreviewClose": "Fermer l’aperçu",
   "actionBack": "Retour",
   "chatCannotLoadFile": "Impossible de charger le fichier",
-  "chatThinkingNumbered": "Réflexion {index}",
-  "@chatThinkingNumbered": {
-    "description": "Label for a numbered reasoning section",
-    "placeholders": {
-      "index": {
-        "type": "int"
-      }
-    }
-  },
   "taskFlowUiDiscardTitle": "Abandonner les modifications non enregistrées ?",
   "taskFlowUiDiscardBody": "Toutes les modifications non enregistrées seront perdues si vous revenez en arrière.",
   "taskFlowUiContinueEditing": "Continuer la modification",

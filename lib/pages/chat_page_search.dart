@@ -362,9 +362,23 @@ extension _ChatPageSearchExt on _ChatPageState {
       final query = result['query'] as String?;
       if (conversationId == null || query == null || query.isEmpty) return;
 
-      // Step 1: Save current conversation's messages first (before switching)
-      await _saveMessages();
+      // A destination can still be waiting for another topic's edit or
+      // retry to finish. Its empty loading view is not a history snapshot.
+      final admission = _savingUserMessage;
+      if (admission != null) await admission.future;
       if (!mounted) return;
+      final sourceId = ref.read(activeConversationIdProvider);
+      if (sourceId != null &&
+          sourceId == _loadedConversationId &&
+          !_isInitialChatLoadPending &&
+          !_isLoadingMessages &&
+          !_isModifyingHistory &&
+          !_isStreamingActive &&
+          !_initialMessageLoadFailed) {
+        await _saveMessages(capturedConvId: sourceId);
+      }
+      if (!mounted || sourceId != ref.read(activeConversationIdProvider))
+        return;
 
       // Step 2: If switching to a different conversation, select it.
       // The activeConversationIdProvider listener schedules
@@ -373,9 +387,18 @@ extension _ChatPageSearchExt on _ChatPageState {
       // post-frame callback so it runs AFTER that load completes.
       final activeId = ref.read(activeConversationIdProvider);
       if (conversationId != activeId) {
+        final previous = ref
+            .read(conversationsProvider)
+            .where((c) => c.id == activeId)
+            .firstOrNull;
+        final source = resolveAssistantForSend(
+          conversationAssistantId: previous?.assistantId,
+          sessionAssistant: ref.read(selectedAssistantProvider),
+          assistants: ref.read(assistantProvider),
+        );
         ref
             .read(conversationsProvider.notifier)
-            .selectConversation(conversationId);
+            .selectConversation(conversationId, bindIfUnassigned: source?.id);
       }
       // Step 2b: Sync the session assistant selection to the opened
       // conversation's bound assistant. Global search can open ANY
@@ -386,18 +409,23 @@ extension _ChatPageSearchExt on _ChatPageState {
       // binding is the source of truth; the session selection follows it.
       // Guard: only sync when the binding still resolves to an existing
       // assistant. A conversation whose assistant was deleted must NOT
-      // clobber the user's current selection with a dead id (the send path
-      // already falls back gracefully for such bindings).
+      // clobber the user's selection. Keep these results open as archives.
       final openedConv = ref
           .read(conversationsProvider)
           .where((c) => c.id == conversationId)
           .firstOrNull;
-      final openedAssistantId = openedConv?.assistantId;
+      // A cached search result may refer to an expired temporary topic.
+      // Never apply its query to the conversation that stayed open.
+      if (openedConv == null ||
+          ref.read(activeConversationIdProvider) != conversationId) return;
+      final openedAssistantId = openedConv.assistantId;
       if (openedAssistantId != null &&
           openedAssistantId.isNotEmpty &&
           ref.read(assistantProvider).any((a) => a.id == openedAssistantId)) {
         ref.read(selectedAssistantIdProvider.notifier).state =
             openedAssistantId;
+      } else if (openedAssistantId != null && openedAssistantId.isNotEmpty) {
+        _archivedSearchId = conversationId;
       }
 
       // Step 3: Schedule search activation for the next frame, after
@@ -407,7 +435,8 @@ extension _ChatPageSearchExt on _ChatPageState {
       // explicit _performSearch call below is redundant but kept for
       // safety in case the listener doesn't fire as expected.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
+        if (!mounted ||
+            ref.read(activeConversationIdProvider) != conversationId) return;
         setState(() {
           _searchTextController.text = query;
           _isSearching = true;
@@ -423,7 +452,7 @@ extension _ChatPageSearchExt on _ChatPageState {
     Color? textColor,
   }) {
     if (_searchQuery.isEmpty) {
-      return SelectableText(
+      return Text(
         text,
         style: textColor != null ? TextStyle(color: textColor) : null,
       );
@@ -431,7 +460,7 @@ extension _ChatPageSearchExt on _ChatPageState {
     final matches =
         _searchMatches.where((m) => m.messageId == messageId).toList();
     if (matches.isEmpty) {
-      return SelectableText(
+      return Text(
         text,
         style: textColor != null ? TextStyle(color: textColor) : null,
       );
@@ -460,8 +489,8 @@ extension _ChatPageSearchExt on _ChatPageState {
     if (lastEnd < text.length) {
       spans.add(TextSpan(text: text.substring(lastEnd)));
     }
-    return SelectableText.rich(
-      TextSpan(style: DefaultTextStyle.of(context).style, children: spans),
+    return Text.rich(
+      TextSpan(style: Theme.of(context).textTheme.bodyLarge, children: spans),
     );
   }
 

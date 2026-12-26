@@ -1596,10 +1596,28 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatDeleteMessageConfirm => '确定要删除这条消息吗？此操作无法撤销。';
 
   @override
+  String get chatSelectText => '选择文字';
+
+  @override
+  String chatTurnToolCalls(int count) {
+    return '$count 次工具调用';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    return '$count 条消息';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    return '$count 段思考';
+  }
+
+  @override
   String get chatThinking => '思考中';
 
   @override
-  String get chatThinkingComplete => '思考完成';
+  String get chatThinkingComplete => '思考';
 
   @override
   String get conversationDeleteOne => '确定要删除这个对话吗？此操作无法撤销。';
@@ -1758,6 +1776,42 @@ class AppLocalizationsZh extends AppLocalizations {
   String chatSavedToAppFiles(String path) {
     return '已保存到应用文件：$path';
   }
+
+  @override
+  String get chatFavorites => '常用';
+
+  @override
+  String get chatNoFavorites => '还没有常用模型，点击星标即可添加。';
+
+  @override
+  String get chatAllProviders => '全部供应商';
+
+  @override
+  String get chatAssistants => '我的助手';
+
+  @override
+  String get chatTopics => '话题';
+
+  @override
+  String get chatAddMenu => '附件与设置';
+
+  @override
+  String get chatTopicsPinned => '置顶';
+
+  @override
+  String get chatTopicsToday => '今天';
+
+  @override
+  String get chatTopicsYesterday => '昨天';
+
+  @override
+  String get chatAssistantRail => '助手侧栏';
+
+  @override
+  String get chatAssistantNames => '助手名称列表';
+
+  @override
+  String get chatDraftUnavailable => '对话已不可用，请在关闭前复制文本。';
 
   @override
   String get chatSelectModel => '选择模型';
@@ -2004,11 +2058,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get chatCannotLoadFile => '无法加载文件';
-
-  @override
-  String chatThinkingNumbered(int index) {
-    return '思考 $index';
-  }
 
   @override
   String get taskFlowUiDiscardTitle => '放弃未保存的更改？';
@@ -13150,10 +13199,28 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get chatDeleteMessageConfirm => '确定要删除这条消息吗？此操作无法撤销。';
 
   @override
+  String get chatSelectText => '选择文字';
+
+  @override
+  String chatTurnToolCalls(int count) {
+    return '$count 次工具调用';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    return '$count 条消息';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    return '$count 段思考';
+  }
+
+  @override
   String get chatThinking => '思考中';
 
   @override
-  String get chatThinkingComplete => '思考完成';
+  String get chatThinkingComplete => '思考';
 
   @override
   String get conversationDeleteOne => '确定要删除这个对话吗？此操作无法撤销。';
@@ -13312,6 +13379,42 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String chatSavedToAppFiles(String path) {
     return '已保存到应用文件：$path';
   }
+
+  @override
+  String get chatFavorites => '常用';
+
+  @override
+  String get chatNoFavorites => '还没有常用模型，点击星标即可添加。';
+
+  @override
+  String get chatAllProviders => '全部供应商';
+
+  @override
+  String get chatAssistants => '我的助手';
+
+  @override
+  String get chatTopics => '话题';
+
+  @override
+  String get chatAddMenu => '附件与设置';
+
+  @override
+  String get chatTopicsPinned => '置顶';
+
+  @override
+  String get chatTopicsToday => '今天';
+
+  @override
+  String get chatTopicsYesterday => '昨天';
+
+  @override
+  String get chatAssistantRail => '助手侧栏';
+
+  @override
+  String get chatAssistantNames => '助手名称列表';
+
+  @override
+  String get chatDraftUnavailable => '对话已不可用，请在关闭前复制文本。';
 
   @override
   String get chatSelectModel => '选择模型';
@@ -13558,11 +13661,6 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get chatCannotLoadFile => '无法加载文件';
-
-  @override
-  String chatThinkingNumbered(int index) {
-    return '思考 $index';
-  }
 
   @override
   String get taskFlowUiDiscardTitle => '放弃未保存的更改？';

@@ -12,9 +12,40 @@ import '../../../widgets/constrained_text.dart';
 // Model Panel
 // ═══════════════════════════════════════════════════════════════
 
+// A switch and its adjacent label are one screen-reader control.
+Widget _switchRow({required List<Widget> children}) =>
+    MergeSemantics(child: Row(children: children));
+
+Widget _panelHeading(BuildContext context, String title, {bool back = false}) {
+  final cs = Theme.of(context).colorScheme;
+  final l = AppLocalizations.of(context)!;
+  return Row(children: [
+    if (back)
+      IconButton(
+          onPressed: () => Navigator.maybePop(context),
+          tooltip: l.actionBack,
+          icon: Icon(Icons.arrow_back, color: cs.primary, size: 19))
+    else
+      const SizedBox(width: 48),
+    Expanded(
+        child: ConstrainedText(title,
+            maxLines: 1,
+            textAlign: TextAlign.center,
+            style: Theme.of(context)
+                .textTheme
+                .titleMedium
+                ?.copyWith(fontWeight: FontWeight.w600))),
+    IconButton(
+        onPressed: () => Navigator.pop(context),
+        tooltip: l.actionClose,
+        icon: Icon(Icons.close, color: cs.primary, size: 19)),
+  ]);
+}
+
 /// Shows a modal bottom sheet for selecting the AI model.
 /// Supports drag-and-drop reordering via [onModelsReordered].
 void showModelPanel({
+  ValueChanged<Widget>? present,
   required BuildContext context,
   required List<String> models,
   List<String>? modelIdentities,
@@ -59,12 +90,9 @@ void showModelPanel({
     }
   }
 
-  showModalBottomSheet(
+  _showSettings(
     context: context,
-    constraints: modalBottomSheetWidthConstraints(context),
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-    ),
+    present: present,
     builder: (ctx) {
       final cs = Theme.of(ctx).colorScheme;
       return StatefulBuilder(
@@ -77,51 +105,57 @@ void showModelPanel({
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Drag handle
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      margin: const EdgeInsets.only(bottom: 16),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.outlineVariant,
-                        borderRadius: BorderRadius.circular(2),
+                  if (present == null)
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        margin: const EdgeInsets.only(bottom: 16),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.outlineVariant,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
                       ),
                     ),
-                  ),
-                  // Title
-                  Row(
-                    children: [
-                      Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: Colors.teal.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Icon(
-                          Icons.smart_toy_outlined,
-                          size: 18,
-                          color: Colors.teal,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: ConstrainedText(
-                          AppLocalizations.of(context)!.chatSelectModel,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: cs.onSurface,
+                  if (present != null)
+                    _panelHeading(
+                        ctx, AppLocalizations.of(ctx)!.chatSelectModel)
+                  else
+                    Row(
+                      children: [
+                        Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: Colors.teal.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Icon(
+                            Icons.smart_toy_outlined,
+                            size: 18,
+                            color: Colors.teal,
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: ConstrainedText(
+                            AppLocalizations.of(context)!.chatSelectModel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: cs.onSurface,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  SizedBox(height: present == null ? 16 : 8),
                   if (localModels.isEmpty)
-                    Padding(
+                    Flexible(
+                        child: SingleChildScrollView(
+                            child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       child: Center(
                         child: Text(
@@ -132,7 +166,7 @@ void showModelPanel({
                           ),
                         ),
                       ),
-                    )
+                    )))
                   else
                     Expanded(
                       child: ReorderableListView.builder(
@@ -238,77 +272,103 @@ void showModelPanel({
 // Tools Panel
 // ═══════════════════════════════════════════════════════════════
 
+void _showSettings({
+  required BuildContext context,
+  required ValueChanged<Widget>? present,
+  required WidgetBuilder builder,
+}) {
+  if (present != null) {
+    present(Builder(builder: builder));
+    return;
+  }
+  showModalBottomSheet(
+    context: context,
+    constraints: modalBottomSheetWidthConstraints(context),
+    shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+    builder: builder,
+  );
+}
+
 /// Shows a modal bottom sheet for toggling MCP tools.
 void showToolsPanel({
   required BuildContext context,
+  ValueChanged<Widget>? present,
+  bool showBack = false,
   required List<ToolDefinition> tools,
   required Set<String> enabledTools,
   required void Function(String toolName, bool enabled) onToolToggle,
 }) {
   var localEnabledTools = Set<String>.from(enabledTools);
-  showModalBottomSheet(
+  _showSettings(
     context: context,
-    constraints: modalBottomSheetWidthConstraints(context),
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-    ),
+    present: present,
     builder: (ctx) {
       final cs = Theme.of(ctx).colorScheme;
       return StatefulBuilder(
         builder: (context, setState) {
           return SafeArea(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              padding: present == null
+                  ? const EdgeInsets.fromLTRB(16, 12, 16, 24)
+                  : const EdgeInsets.all(4),
               child: Column(
                 mainAxisSize: MainAxisSize.max,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Drag handle
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      margin: const EdgeInsets.only(bottom: 16),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.outlineVariant,
-                        borderRadius: BorderRadius.circular(2),
+                  if (present == null)
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        margin: const EdgeInsets.only(bottom: 16),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.outlineVariant,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
                       ),
                     ),
-                  ),
-                  // Title
-                  Row(
-                    children: [
-                      Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: cs.tertiary.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Icon(
-                          Icons.build_outlined,
-                          size: 18,
-                          color: cs.tertiary,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: ConstrainedText(
-                          AppLocalizations.of(context)!.chatAvailableTools,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: cs.onSurface,
+                  if (present != null)
+                    _panelHeading(
+                        ctx, AppLocalizations.of(ctx)!.chatAvailableTools,
+                        back: showBack)
+                  else
+                    Row(
+                      children: [
+                        Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: cs.tertiary.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Icon(
+                            Icons.build_outlined,
+                            size: 18,
+                            color: cs.tertiary,
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: ConstrainedText(
+                            AppLocalizations.of(context)!.chatAvailableTools,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: cs.onSurface,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  SizedBox(height: present == null ? 16 : 8),
                   if (tools.isEmpty)
-                    Padding(
+                    Flexible(
+                        child: SingleChildScrollView(
+                            child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       child: Center(
                         child: Text(
@@ -319,7 +379,7 @@ void showToolsPanel({
                           ),
                         ),
                       ),
-                    )
+                    )))
                   else
                     Expanded(
                       child: ListView.builder(
@@ -332,9 +392,11 @@ void showToolsPanel({
                           return Padding(
                             padding: const EdgeInsets.only(bottom: 4),
                             child: Material(
-                              color: cs.surfaceContainerHighest.withValues(
-                                alpha: 0.3,
-                              ),
+                              color: present != null
+                                  ? Colors.transparent
+                                  : cs.surfaceContainerHighest.withValues(
+                                      alpha: 0.3,
+                                    ),
                               borderRadius: BorderRadius.circular(8),
                               child: SwitchListTile(
                                 dense: true,
@@ -356,7 +418,10 @@ void showToolsPanel({
                                   });
                                   onToolToggle(tool.name, enabled);
                                 },
-                                activeThumbColor: cs.primary,
+                                activeThumbColor:
+                                    present == null ? cs.primary : cs.onPrimary,
+                                activeTrackColor:
+                                    present == null ? null : cs.primary,
                                 title: ConstrainedText(
                                   tool.name,
                                   maxLines: 1,
@@ -418,7 +483,11 @@ void showToolsPanel({
 /// Additional reasoning params (non-toggle, non-effort) are shown in a
 /// separate panel via [showCustomReasoningParamsPanel].
 void showReasoningPanel({
+  VoidCallback? openCustom,
+  void Function(ReasoningParam param, String value)? openEffort,
   required BuildContext context,
+  ValueChanged<Widget>? present,
+  bool showBack = false,
   required bool reasoningEnabled,
   required bool reasoningEffortEnabled,
   required Map<String, String> reasoningParamSelections,
@@ -449,68 +518,74 @@ void showReasoningPanel({
   // 与自定义参数面板的布尔约定一致）。仅声明参数名且非布尔 → 不可用。
   final effortUsable = hasEffortParam && effortParam.isUsable;
 
-  showModalBottomSheet(
+  _showSettings(
     context: context,
-    constraints: modalBottomSheetWidthConstraints(context),
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-    ),
+    present: present,
     builder: (ctx) {
       final cs = Theme.of(ctx).colorScheme;
       return StatefulBuilder(
         builder: (context, setState) {
           return SafeArea(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              padding: present == null
+                  ? const EdgeInsets.fromLTRB(16, 12, 16, 24)
+                  : const EdgeInsets.all(4),
               child: Column(
-                mainAxisSize: MainAxisSize.max,
+                mainAxisSize:
+                    present == null ? MainAxisSize.max : MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Drag handle
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      margin: const EdgeInsets.only(bottom: 16),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.outlineVariant,
-                        borderRadius: BorderRadius.circular(2),
+                  if (present == null)
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        margin: const EdgeInsets.only(bottom: 16),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.outlineVariant,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
                       ),
                     ),
-                  ),
-                  // Title
-                  Row(
-                    children: [
-                      Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: Colors.purple.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Icon(
-                          Icons.psychology_outlined,
-                          size: 18,
-                          color: Colors.purple,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: ConstrainedText(
-                          AppLocalizations.of(context)!.chatReasoningSettings,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: cs.onSurface,
+                  if (present != null)
+                    _panelHeading(
+                        ctx, AppLocalizations.of(ctx)!.chatReasoningSettings,
+                        back: showBack)
+                  else
+                    Row(
+                      children: [
+                        Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: Colors.purple.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Icon(
+                            Icons.psychology_outlined,
+                            size: 18,
+                            color: Colors.purple,
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Expanded(
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: ConstrainedText(
+                            AppLocalizations.of(context)!.chatReasoningSettings,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: cs.onSurface,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  SizedBox(height: present == null ? 16 : 8),
+                  Flexible(
+                    fit: present == null ? FlexFit.tight : FlexFit.loose,
                     child: SingleChildScrollView(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -518,16 +593,18 @@ void showReasoningPanel({
                           // ── Section 1: Reasoning toggle ──
                           Container(
                             decoration: BoxDecoration(
-                              color: cs.surfaceContainerHighest.withValues(
-                                alpha: 0.5,
-                              ),
+                              color: present != null
+                                  ? Colors.transparent
+                                  : cs.surfaceContainerHighest.withValues(
+                                      alpha: 0.5,
+                                    ),
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
+                            padding: EdgeInsets.symmetric(
+                              horizontal: present == null ? 16 : 6,
                               vertical: 4,
                             ),
-                            child: Row(
+                            child: _switchRow(
                               children: [
                                 Expanded(
                                   child: Text(
@@ -541,7 +618,11 @@ void showReasoningPanel({
                                 ),
                                 Switch(
                                   value: localEnabled && hasReasoningToggle,
-                                  activeThumbColor: cs.primary,
+                                  activeThumbColor: present == null
+                                      ? cs.primary
+                                      : cs.onPrimary,
+                                  activeTrackColor:
+                                      present == null ? null : cs.primary,
                                   onChanged: hasReasoningToggle
                                       ? (value) {
                                           setState(() => localEnabled = value);
@@ -572,19 +653,27 @@ void showReasoningPanel({
                           // of the global reasoning toggle. The effort param
                           // is only SENT when the global toggle is on
                           // (see ChatService._buildExtraParams).
-                          const SizedBox(height: 12),
+                          if (present != null)
+                            Divider(
+                                height: 8,
+                                thickness: .6,
+                                color: cs.outlineVariant.withValues(alpha: .65))
+                          else
+                            const SizedBox(height: 12),
                           Container(
                             decoration: BoxDecoration(
-                              color: cs.surfaceContainerHighest.withValues(
-                                alpha: 0.5,
-                              ),
+                              color: present != null
+                                  ? Colors.transparent
+                                  : cs.surfaceContainerHighest.withValues(
+                                      alpha: 0.5,
+                                    ),
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
+                            padding: EdgeInsets.symmetric(
+                              horizontal: present == null ? 16 : 6,
                               vertical: 4,
                             ),
-                            child: Row(
+                            child: _switchRow(
                               children: [
                                 Expanded(
                                   child: Text(
@@ -599,12 +688,19 @@ void showReasoningPanel({
                                 ),
                                 Switch(
                                   value: localEffortEnabled && effortUsable,
-                                  activeThumbColor: cs.primary,
+                                  activeThumbColor: present == null
+                                      ? cs.primary
+                                      : cs.onPrimary,
+                                  activeTrackColor:
+                                      present == null ? null : cs.primary,
                                   onChanged: effortUsable
                                       ? (value) {
-                                          setState(
-                                            () => localEffortEnabled = value,
-                                          );
+                                          setState(() {
+                                            localEffortEnabled = value;
+                                            if (!value)
+                                              localSelections.remove(
+                                                  effortParam.paramName);
+                                          });
                                           onReasoningEffortToggle(value);
                                         }
                                       : null,
@@ -649,34 +745,83 @@ void showReasoningPanel({
                               localEffortEnabled &&
                               effortParam.options.isNotEmpty) ...[
                             const SizedBox(height: 12),
-                            // Effort param options
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: effortParam.options.map((option) {
-                                final currentValue =
-                                    localSelections[effortParam.paramName] ??
-                                        (effortParam.options.isNotEmpty
-                                            ? effortParam.options.first
-                                            : '');
-                                final isSelected = currentValue == option;
-                                return _OptionChip(
-                                  label: option,
-                                  selected: isSelected,
-                                  onTap: () {
-                                    setState(() {
-                                      localSelections[effortParam.paramName] =
-                                          option;
-                                    });
-                                    onReasoningParamChanged(
-                                      effortParam.paramName,
-                                      option,
-                                    );
+                            if (openEffort != null &&
+                                effortParam.options.length > 1)
+                              Builder(builder: (context) {
+                                final selection =
+                                    localSelections[effortParam.paramName];
+                                final current = selection != null &&
+                                        effortParam.options.contains(selection)
+                                    ? selection
+                                    : effortParam.options.first;
+                                return TextButton.icon(
+                                  iconAlignment: IconAlignment.end,
+                                  icon:
+                                      const Icon(Icons.chevron_right, size: 16),
+                                  label: ConstrainedText(current, maxLines: 1),
+                                  onPressed: () {
+                                    Navigator.pop(ctx);
+                                    openEffort(effortParam, current);
                                   },
                                 );
-                              }).toList(),
-                            ),
+                              })
+                            else
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: effortParam.options.map((option) {
+                                  final currentValue =
+                                      localSelections[effortParam.paramName] ??
+                                          (effortParam.options.isNotEmpty
+                                              ? effortParam.options.first
+                                              : '');
+                                  final isSelected = currentValue == option;
+                                  return _OptionChip(
+                                    label: option,
+                                    selected: isSelected,
+                                    onTap: () {
+                                      setState(() {
+                                        localSelections[effortParam.paramName] =
+                                            option;
+                                      });
+                                      onReasoningParamChanged(
+                                        effortParam.paramName,
+                                        option,
+                                      );
+                                    },
+                                  );
+                                }).toList(),
+                              ),
                           ],
+                          if (openCustom != null && present != null)
+                            Divider(
+                                height: 20,
+                                thickness: .6,
+                                color:
+                                    cs.outlineVariant.withValues(alpha: .65)),
+                          if (openCustom != null)
+                            ListTile(
+                              contentPadding:
+                                  const EdgeInsets.symmetric(horizontal: 6),
+                              leading: Container(
+                                  width: 34,
+                                  height: 34,
+                                  decoration: BoxDecoration(
+                                      color: Colors.blue.withValues(alpha: .1),
+                                      borderRadius: BorderRadius.circular(11)),
+                                  child: const Icon(Icons.tune,
+                                      size: 18, color: Colors.blue)),
+                              title: ConstrainedText(
+                                  AppLocalizations.of(context)!
+                                      .chatCustomParameters,
+                                  maxLines: 1),
+                              trailing: Icon(Icons.chevron_right,
+                                  size: 17, color: cs.primary),
+                              onTap: () {
+                                Navigator.pop(ctx);
+                                openCustom();
+                              },
+                            ),
                           // No non-toggle params state (when reasoning is enabled
                           // but there are no additional params configured)
                           if (localEnabled &&
@@ -721,6 +866,8 @@ void showReasoningPanel({
 /// effort param (see [findEffortParam]).
 void showCustomReasoningParamsPanel({
   required BuildContext context,
+  ValueChanged<Widget>? present,
+  bool showBack = false,
   required bool reasoningEnabled,
   required Map<String, String> reasoningParamSelections,
   required List<ReasoningParam> reasoningParams,
@@ -774,69 +921,76 @@ void showCustomReasoningParamsPanel({
   }
   final displayParams = [...reasoningDisplayParams, ...configuredDisplayParams];
 
-  showModalBottomSheet(
+  _showSettings(
     context: context,
-    constraints: modalBottomSheetWidthConstraints(context),
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-    ),
+    present: present,
     builder: (ctx) {
       final cs = Theme.of(ctx).colorScheme;
       return StatefulBuilder(
         builder: (context, setState) {
           return SafeArea(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              padding: present == null
+                  ? const EdgeInsets.fromLTRB(16, 12, 16, 24)
+                  : const EdgeInsets.all(4),
               child: Column(
-                mainAxisSize: MainAxisSize.max,
+                mainAxisSize:
+                    present == null ? MainAxisSize.max : MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Drag handle
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      margin: const EdgeInsets.only(bottom: 16),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.outlineVariant,
-                        borderRadius: BorderRadius.circular(2),
+                  if (present == null)
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        margin: const EdgeInsets.only(bottom: 16),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.outlineVariant,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
                       ),
                     ),
-                  ),
-                  // Title
-                  Row(
-                    children: [
-                      Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: Colors.blue.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Icon(
-                          Icons.tune,
-                          size: 18,
-                          color: Colors.blue,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: ConstrainedText(
-                          AppLocalizations.of(context)!.chatCustomParameters,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: cs.onSurface,
+                  if (present != null)
+                    _panelHeading(
+                        ctx, AppLocalizations.of(ctx)!.chatCustomParameters,
+                        back: showBack)
+                  else
+                    Row(
+                      children: [
+                        Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: Colors.blue.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Icon(
+                            Icons.tune,
+                            size: 18,
+                            color: Colors.blue,
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: ConstrainedText(
+                            AppLocalizations.of(context)!.chatCustomParameters,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: cs.onSurface,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  SizedBox(height: present == null ? 16 : 8),
                   if (displayParams.isEmpty)
-                    Padding(
+                    Flexible(
+                        child: SingleChildScrollView(
+                            child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       child: Center(
                         child: Text(
@@ -849,19 +1003,35 @@ void showCustomReasoningParamsPanel({
                           ),
                         ),
                       ),
-                    )
+                    )))
                   else
-                    Expanded(
+                    Flexible(
+                      fit: present == null ? FlexFit.tight : FlexFit.loose,
                       child: ListView.builder(
+                        shrinkWrap: present != null,
                         itemCount: displayParams.length,
                         itemBuilder: (context, index) {
                           final param = displayParams[index];
+                          final missingOptions =
+                              param.options.isEmpty && param.type != 'boolean';
                           final configuredParam = configuredByRow[param];
                           final canEdit =
                               configuredParam != null || localReasoningEnabled;
+                          final l = AppLocalizations.of(context)!;
+                          final group = configuredParam != null
+                              ? l.settingsSectionGeneral
+                              : localReasoningEnabled
+                                  ? l.chatReasoningSettings
+                                  : '${l.chatReasoningSettings} · ${l.providerDisabled}';
                           final selections = configuredParam != null
                               ? localConfiguredSelections
                               : localReasoningSelections;
+                          // Disabling reasoning makes the saved options
+                          // read-only. Keep their switches in sync with the
+                          // selections the user will get on re-enabling.
+                          final showSelection = (canEdit || present != null) &&
+                              (selections[param.paramName]?.isNotEmpty ??
+                                  false);
                           final currentValue = selections[param.paramName] ??
                               (param.options.isNotEmpty
                                   ? param.options.first
@@ -871,43 +1041,72 @@ void showCustomReasoningParamsPanel({
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
+                                if (present != null &&
+                                    (index == 0 ||
+                                        index ==
+                                            reasoningDisplayParams.length)) ...[
+                                  if (index > 0)
+                                    Divider(
+                                        color: cs.outlineVariant
+                                            .withValues(alpha: .6),
+                                        thickness: .6,
+                                        height: 24),
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 6, vertical: 4),
+                                    child: Semantics(
+                                      header: true,
+                                      child: Text(group,
+                                          style: Theme.of(ctx)
+                                              .textTheme
+                                              .bodySmall
+                                              ?.copyWith(
+                                                  color: cs.onSurfaceVariant)),
+                                    ),
+                                  ),
+                                ],
                                 // Switch row (like effort section)
                                 Container(
                                   decoration: BoxDecoration(
-                                    color: cs.surfaceContainerHighest
-                                        .withValues(alpha: 0.5),
+                                    color: present != null
+                                        ? Colors.transparent
+                                        : cs.surfaceContainerHighest
+                                            .withValues(alpha: 0.5),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: present == null ? 16 : 6,
                                     vertical: 4,
                                   ),
-                                  child: Row(
+                                  child: _switchRow(
                                     children: [
                                       Expanded(
-                                        child: Text(
-                                          param.paramName,
-                                          style: TextStyle(
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.w500,
-                                            color: cs.onSurface,
-                                          ),
-                                        ),
-                                      ),
-                                      if (param.options.isEmpty &&
-                                          param.type != 'boolean')
-                                        // 无选项值的参数（供应商仅声明参数名）：
-                                        // 开关无法产生值，给出引导而非死开关
-                                        Text(
-                                          AppLocalizations.of(context)!
-                                              .chatNoOptionValues,
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            color: cs.onSurfaceVariant
-                                                .withValues(alpha: 0.6),
-                                          ),
-                                        )
-                                      else
+                                          child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                            Text(
+                                              param.paramName,
+                                              style: TextStyle(
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w500,
+                                                color: cs.onSurface,
+                                              ),
+                                            ),
+                                            if (missingOptions)
+                                              // 无选项值的参数（供应商仅声明参数名）：
+                                              // 开关无法产生值，给出引导而非死开关
+                                              Text(
+                                                AppLocalizations.of(context)!
+                                                    .chatNoOptionValues,
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  color: cs.onSurfaceVariant
+                                                      .withValues(alpha: 0.6),
+                                                ),
+                                              )
+                                          ])),
+                                      if (!missingOptions)
                                         Switch(
                                           // 开关状态以已选值是否存在为准（运行时
                                           // 状态存于 reasoningParamSelections）：
@@ -915,11 +1114,15 @@ void showCustomReasoningParamsPanel({
                                           // 不依赖参数对象上可变的 enabled 标记。
                                           // boolean 类型参数：开 = 'true'，
                                           // 关 = 'false'（无选项也提供开关）。
-                                          value: (selections[param.paramName]
-                                                      ?.isNotEmpty ??
-                                                  false) &&
-                                              canEdit,
-                                          activeThumbColor: cs.primary,
+                                          value: showSelection,
+                                          activeThumbColor:
+                                              present == null || !canEdit
+                                                  ? cs.primary
+                                                  : cs.onPrimary,
+                                          activeTrackColor:
+                                              present == null || !canEdit
+                                                  ? null
+                                                  : cs.primary,
                                           onChanged: canEdit
                                               ? (value) {
                                                   setState(() {
@@ -987,9 +1190,7 @@ void showCustomReasoningParamsPanel({
                                 ),
                                 // Options (only shown when the param is
                                 // active — 与开关同一判定：已选值存在)
-                                if ((selections[param.paramName]?.isNotEmpty ??
-                                        false) &&
-                                    canEdit &&
+                                if (showSelection &&
                                     param.options.isNotEmpty) ...[
                                   const SizedBox(height: 8),
                                   Wrap(
@@ -998,23 +1199,27 @@ void showCustomReasoningParamsPanel({
                                     children: param.options.map((option) {
                                       final isSelected = currentValue == option;
                                       return _OptionChip(
+                                        flat: present != null,
                                         label: option,
                                         selected: isSelected,
-                                        onTap: () {
-                                          setState(() {
-                                            selections[param.paramName] =
-                                                option;
-                                          });
-                                          if (configuredParam != null) {
-                                            onConfiguredCustomParamChanged
-                                                ?.call(param.paramName, option);
-                                          } else {
-                                            onReasoningParamChanged(
-                                              param.paramName,
-                                              option,
-                                            );
-                                          }
-                                        },
+                                        onTap: !canEdit
+                                            ? null
+                                            : () {
+                                                setState(() {
+                                                  selections[param.paramName] =
+                                                      option;
+                                                });
+                                                if (configuredParam != null) {
+                                                  onConfiguredCustomParamChanged
+                                                      ?.call(param.paramName,
+                                                          option);
+                                                } else {
+                                                  onReasoningParamChanged(
+                                                    param.paramName,
+                                                    option,
+                                                  );
+                                                }
+                                              },
                                       );
                                     }).toList(),
                                   ),

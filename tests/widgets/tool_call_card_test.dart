@@ -37,6 +37,16 @@ Widget _wrap(ToolCallData data) => MaterialApp(
 
 void main() {
   group('ToolCallCard - collapsible display', () {
+    testWidgets('short running tool arguments align with the title',
+        (tester) async {
+      await tester.pumpWidget(
+        _wrap(_tc(
+            name: 'web_search', status: ToolCallStatus.running, result: null)),
+      );
+      expect(tester.getTopLeft(find.text('query: 天气')).dx,
+          closeTo(tester.getTopLeft(find.text('web_search')).dx, 2));
+    });
+
     testWidgets('running 状态保持展开：参数与结果可见，且无折叠箭头', (tester) async {
       await tester.pumpWidget(
         _wrap(_tc(name: 'web_search', status: ToolCallStatus.running)),
@@ -127,7 +137,7 @@ void main() {
         _wrap(_tc(name: 'web_search', status: ToolCallStatus.completed)),
       );
       await tester.tap(find.byType(ToolCallCard));
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.text('query: 天气'), findsOneWidget, reason: '先展开');
 
       // 参数行（窄文本）右侧是空白区：取其水平中点、参数行垂直中点，
@@ -139,7 +149,7 @@ void main() {
         argsRect.center.dy,
       );
       await tester.tapAt(blankPoint);
-      await tester.pump();
+      await tester.pumpAndSettle();
 
       expect(find.text('query: 天气'), findsNothing, reason: '点击参数行右侧空白处应触发收起');
     });
@@ -164,6 +174,9 @@ void main() {
       final errorColor =
           Theme.of(tester.element(find.byType(ToolCallCard))).colorScheme.error;
 
+      expect(
+          tester.widget<Icon>(find.byIcon(Icons.error_outline)).semanticLabel,
+          '失败');
       // Collapsed: name uses the theme error color, details hidden.
       final collapsedName = tester.widget<Text>(find.text('web_search'));
       expect(collapsedName.style?.color, errorColor,
@@ -338,7 +351,7 @@ void main() {
       expect(collapsedWidth, expandedWidth, reason: '收起/展开切换时卡片宽度不应跳动');
     });
 
-    testWidgets('长工具名收起时不换行、不溢出（省略号截断）', (tester) async {
+    testWidgets('长工具名收起时不换行、不溢出（渐隐）', (tester) async {
       // Regression: 收起为一行后长名称（如 MCP 工具）在窄屏会撑破
       // 卡片（RenderFlex overflow）或换行成两行。
       tester.view.physicalSize = const Size(360, 800);
@@ -367,7 +380,7 @@ void main() {
       // 布局若溢出会抛出 RenderFlex overflow，测试框架自动判失败。
       await tester.pump();
       final name = tester.widget<Text>(find.text(longName));
-      expect(name.maxLines, 1, reason: '长名称应单行省略显示');
+      expect(name.maxLines, 1, reason: '长名称应单行渐隐显示');
     });
   });
 }

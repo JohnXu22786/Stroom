@@ -40,11 +40,14 @@ extension _ChatStreamManagerEventsExt on ChatStreamManager {
         state.generatedImages.add(e);
 
       case ReasoningEvent e:
+        // Mount each thought before its first answer token or a stop.
+        // Throttle subsequent deltas, including the final buffered tail.
+        final first = state._reasoningBuffer.isEmpty;
         state.appendReasoning(e.text);
-        // 节流
         final now = DateTime.now();
-        if (now.difference(state.lastReasoningUpdate) >=
-            ChatStreamManager._reasoningThrottle) {
+        if (first ||
+            now.difference(state.lastReasoningUpdate) >=
+                ChatStreamManager._reasoningThrottle) {
           state.lastReasoningUpdate = now;
           final append = state.takeReasoningAppend();
           if (append != null) {

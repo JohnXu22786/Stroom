@@ -1726,6 +1726,24 @@ class AppLocalizationsAr extends AppLocalizations {
       'هل تريد حذف هذه الرسالة؟ لا يمكن التراجع عن هذا الإجراء.';
 
   @override
+  String get chatSelectText => 'تحديد النص';
+
+  @override
+  String chatTurnToolCalls(int count) {
+    return 'استدعاءات الأدوات $count';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    return 'الرسائل $count';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    return 'الأفكار $count';
+  }
+
+  @override
   String get chatThinking => 'جارٍ التفكير';
 
   @override
@@ -1913,6 +1931,44 @@ class AppLocalizationsAr extends AppLocalizations {
   String chatSavedToAppFiles(String path) {
     return 'تم الحفظ في ملفات التطبيق: $path';
   }
+
+  @override
+  String get chatFavorites => 'المفضلة';
+
+  @override
+  String get chatNoFavorites =>
+      'لا توجد مفضلات بعد. أضف نجمة بجوار نموذج لإضافته هنا.';
+
+  @override
+  String get chatAllProviders => 'كل المزوّدين';
+
+  @override
+  String get chatAssistants => 'المساعدون';
+
+  @override
+  String get chatTopics => 'المواضيع';
+
+  @override
+  String get chatAddMenu => 'المرفقات والإعدادات';
+
+  @override
+  String get chatTopicsPinned => 'المثبّتة';
+
+  @override
+  String get chatTopicsToday => 'اليوم';
+
+  @override
+  String get chatTopicsYesterday => 'أمس';
+
+  @override
+  String get chatAssistantRail => 'الشريط الجانبي للمساعدين';
+
+  @override
+  String get chatAssistantNames => 'أسماء المساعدين';
+
+  @override
+  String get chatDraftUnavailable =>
+      'المحادثة غير متاحة. انسخ النص قبل الإغلاق.';
 
   @override
   String get chatSelectModel => 'اختيار نموذج';
@@ -2174,11 +2230,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get chatCannotLoadFile => 'تعذّر تحميل الملف';
-
-  @override
-  String chatThinkingNumbered(int index) {
-    return 'التفكير $index';
-  }
 
   @override
   String get taskFlowUiDiscardTitle => 'تجاهل التغييرات غير المحفوظة؟';
@@ -14032,6 +14083,24 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
       'هل تريد حذف هذه الرسالة؟ لا يمكن التراجع عن هذا الإجراء.';
 
   @override
+  String get chatSelectText => 'تحديد النص';
+
+  @override
+  String chatTurnToolCalls(int count) {
+    return 'استدعاءات الأدوات $count';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    return 'الرسائل $count';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    return 'الأفكار $count';
+  }
+
+  @override
   String get chatThinking => 'جارٍ التفكير';
 
   @override
@@ -14219,6 +14288,44 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String chatSavedToAppFiles(String path) {
     return 'تم الحفظ في ملفات التطبيق: $path';
   }
+
+  @override
+  String get chatFavorites => 'المفضلة';
+
+  @override
+  String get chatNoFavorites =>
+      'لا توجد مفضلات بعد. أضف نجمة بجوار نموذج لإضافته هنا.';
+
+  @override
+  String get chatAllProviders => 'كل المزوّدين';
+
+  @override
+  String get chatAssistants => 'المساعدون';
+
+  @override
+  String get chatTopics => 'المواضيع';
+
+  @override
+  String get chatAddMenu => 'المرفقات والإعدادات';
+
+  @override
+  String get chatTopicsPinned => 'المثبّتة';
+
+  @override
+  String get chatTopicsToday => 'اليوم';
+
+  @override
+  String get chatTopicsYesterday => 'أمس';
+
+  @override
+  String get chatAssistantRail => 'الشريط الجانبي للمساعدين';
+
+  @override
+  String get chatAssistantNames => 'أسماء المساعدين';
+
+  @override
+  String get chatDraftUnavailable =>
+      'المحادثة غير متاحة. انسخ النص قبل الإغلاق.';
 
   @override
   String get chatSelectModel => 'اختيار نموذج';
@@ -14480,11 +14587,6 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get chatCannotLoadFile => 'تعذّر تحميل الملف';
-
-  @override
-  String chatThinkingNumbered(int index) {
-    return 'التفكير $index';
-  }
 
   @override
   String get taskFlowUiDiscardTitle => 'تجاهل التغييرات غير المحفوظة؟';

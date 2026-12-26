@@ -1,3 +1,4 @@
+import 'package:visibility_detector/visibility_detector.dart';
 // Chat page tests for the app-wide tap-outside blur ([TapOutsideUnfocus]).
 //
 // The app root overrides `EditableTextTapOutsideIntent` so tapping outside a
@@ -20,6 +21,7 @@ import 'package:flutter/foundation.dart'
     show debugDefaultTargetPlatformOverride, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'chat_icon_font.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -148,6 +150,13 @@ bool composerFocused(WidgetTester tester) {
 }
 
 void main() {
+  setUp(() {
+    final interval = VisibilityDetectorController.instance.updateInterval;
+    VisibilityDetectorController.instance.updateInterval = Duration.zero;
+    addTearDown(
+        () => VisibilityDetectorController.instance.updateInterval = interval);
+  });
+  setUpAll(loadChatIconFont);
   setUpAll(loadRound14QaFonts);
   group('ChatPage tap-outside blur', () {
     testWidgets('rename hint remains native with large localized text', (
@@ -166,7 +175,11 @@ void main() {
           tester.element(find.byType(ChatPage)),
         )!
             .chatEditConversationTitle;
-        await tester.tap(find.byTooltip(titleTooltip));
+        await tester.tap(find.byKey(const ValueKey('chat-title')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.ancestor(
+            of: find.text(titleTooltip), matching: find.byType(TextButton)));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
 
@@ -231,7 +244,7 @@ void main() {
 
         // Tap a top-bar control that does not open another text field. It is
         // outside the composer's tap-region group, so the app-wide blur fires.
-        await tester.tap(find.byTooltip('临时对话'));
+        await tester.tap(find.byKey(const ValueKey('chat-more')));
         await tester.pump();
         expect(composerFocused(tester), isFalse,
             reason: 'tapping the top bar must blur the composer like any '
@@ -240,12 +253,15 @@ void main() {
     });
 
     testWidgets(
-        'tapping the conversation title opens the rename dialog and '
+        'expanding the conversation title exposes rename and '
         'saves edits', (tester) async {
       await withPlatform(tester, TargetPlatform.android, () async {
         await pumpChat(tester);
 
-        await tester.tap(find.text('Test Conversation'));
+        await tester.tap(find.byKey(const ValueKey('chat-title')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.text('编辑对话标题'));
         await tester.pump();
         expect(find.text('重命名对话'), findsOneWidget);
 
@@ -261,7 +277,11 @@ void main() {
         await tester.tap(find.widgetWithText(TextButton, '确定'));
         await tester.pump();
 
-        expect(find.text('Renamed Conversation'), findsOneWidget);
+        expect(
+            find.descendant(
+                of: find.byKey(const ValueKey('chat-title')),
+                matching: find.text('Renamed Conversation')),
+            findsOneWidget);
       });
     });
 

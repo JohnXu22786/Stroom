@@ -171,16 +171,9 @@ extension _ChatPageStreamingExt on _ChatPageState {
     if (reasoningSections.isNotEmpty) {
       _reasoningContents[msgId] = List.of(reasoningSections);
     }
-    // Restore reasoning completion state. During normal streaming, the
-    // streamingTextSectionsProvider listener in build() sets this flag.
-    // But during re-entry (_restoreStreamingState runs before build()),
-    // the listener hasn't fired yet, so we set it here synchronously.
-    // Without this, the reasoning button shows "思考中" (animated chevrons)
-    // instead of "思考完成" when returning to a conversation where
-    // reasoning is done and text is already flowing.
-    if (reasoningSections.isNotEmpty &&
-        ref.read(chatStreamManagerProvider).hasFirstTokenFor(activeConvId)) {
-      _isReasoningCompletedForMsg[msgId] = true;
+    if (reasoningSections.isNotEmpty) {
+      _isReasoningCompletedForMsg[msgId] =
+          _restoredThoughtComplete(activeConvId, reasoningSections);
     }
 
     // ── POST-FRAME: deferred controller + UI work
@@ -282,6 +275,7 @@ extension _ChatPageStreamingExt on _ChatPageState {
         '[STREAM-COMPLETION] _handleStreamCompletion: detected background stream completion for msgId=$msgId');
 
     _isStreamingActive = false;
+    _settlingTurnId = msgId;
     _streamingMsgId = null;
     if (msgId != null) _convertedStreamingPlaceholderIds.remove(msgId);
     _detachStreamPage();
@@ -329,6 +323,7 @@ extension _ChatPageStreamingExt on _ChatPageState {
 
   Future<StreamResult?> _startStreaming(
     String text, {
+    VoidCallback? onRegistered,
     String? capturedConvId,
     List<ChatMessage>? historyOverride,
     List<ChatMessage>? requestHistoryOverride,
@@ -405,6 +400,8 @@ extension _ChatPageStreamingExt on _ChatPageState {
       return null;
     }
     final aiMsgId = 'a${DateTime.now().microsecondsSinceEpoch}';
+    _keptOpenTurnId = null;
+    _settlingTurnId = null;
     _streamingMsgId = aiMsgId;
     _chatSegments[aiMsgId] = [];
     _reasoningContents[aiMsgId] = [];
@@ -468,6 +465,7 @@ extension _ChatPageStreamingExt on _ChatPageState {
         streamingMsgId: aiMsgId,
       );
       _attachStreamPage(manager, effectiveConvId, aiMsgId);
+      onRegistered?.call();
       result = await streamFuture;
     } catch (_) {
       _detachStreamPageFor(effectiveConvId, aiMsgId);
@@ -527,6 +525,7 @@ extension _ChatPageStreamingExt on _ChatPageState {
     // sees false and skips — avoiding a wasteful DB reload + visual flicker
     // in the normal (non-re-entry) completion path.
     if (shouldApplyStreamResult) {
+      _settlingTurnId = _streamingMsgId;
       _streamingMsgId = null;
       _isStreamingActive = false;
       _convertedStreamingPlaceholderIds.remove(aiMsgId);
@@ -600,13 +599,6 @@ extension _ChatPageStreamingExt on _ChatPageState {
         // Reasoning → ToolCall → Reasoning → ... → Text (answer)
         // This preserves reasoning visibility alongside tool calls and text.
         _buildFinalSegments(finalMsg);
-
-        // Also store in _reasoningContents for backward compatibility
-        // with any code paths that read that map directly.
-        if (finalMsg.reasoningSections != null &&
-            finalMsg.reasoningSections!.isNotEmpty) {
-          _reasoningContents[finalMsg.id] = finalMsg.reasoningSections!;
-        }
       } else {
         // 无任何内容产出（如纯思考期取消、空回复）：移除流式占位符，
         // 否则 spinner 气泡会残留到下次重新加载；同时清理本次会话
@@ -649,29 +641,22 @@ extension _ChatPageStreamingExt on _ChatPageState {
         .removeWhere((key, _) => key.endsWith(':${msg.id}'));
     _legacyFullReplyGenerations
         .removeWhere((key, _) => key.endsWith(':${msg.id}'));
-    final rebuiltBlocks = legacyToBlocks(
-      reasoningSections: msg.reasoningSections ?? [],
-      textChunks: msg.textSections ?? [],
-      toolCalls: msg.toolCalls ?? [],
-      toolCallRoundStarts: msg.toolCallRoundStarts ?? [],
-    );
-    rebuiltBlocks.addAll(msg.blocks?.whereType<ErrorBlock>() ?? const []);
-    final hasCanonicalFields = msg.toolCallRoundStarts != null ||
-        ((msg.toolCalls == null || msg.toolCalls!.isEmpty) &&
-            !(msg.blocks?.any((block) => block is ToolCallBlock) ?? false) &&
-            (msg.reasoningSections != null || msg.textSections != null));
-    final blocks =
-        hasCanonicalFields ? rebuiltBlocks : (msg.blocks ?? rebuiltBlocks);
-    final segments = blocksToSegments(blocks);
-
-    // Fallback: no blocks produced anything, use content as single block
-    if (segments.isEmpty && msg.content.isNotEmpty) {
-      segments.add(TextSegment(msg.content));
-    }
-
-    _chatSegments[msg.id] = segments;
+    _chatSegments[msg.id] = _restoreSegments(msg, _reasoningContents);
     _finalizedMessages.add(msg.id);
     _isReasoningCompletedForMsg[msg.id] = true;
+  }
+
+  // An earlier tool round may already have published intermediate text.
+  // Only the active round's own text seals its thought on re-entry.
+  bool _restoredThoughtComplete(String convId, List<String> sections) {
+    if (sections.isEmpty || sections.last.isEmpty) return true;
+    final index = sections.length - 1;
+    if (index == 0 && ref.read(streamingHasFirstTokenProvider(convId)))
+      return true;
+    final chunks = ref.read(streamingTextSectionsProvider(convId));
+    final delta = ref.read(streamingTextAppendProvider(convId));
+    return (index < chunks.length && chunks[index].isNotEmpty) ||
+        (delta != null && delta.chunkIndex >= index && delta.text.isNotEmpty);
   }
 
   /// Rebuilds the live [_chatSegments] for [msgId] by reading current
@@ -740,6 +725,11 @@ extension _ChatPageStreamingExt on _ChatPageState {
   void _stopStreaming() {
     final stoppedMsgId = _streamingMsgId;
     final convId = ref.read(activeConversationIdProvider);
+    // Stop can be the only transition out of a restored live thought.
+    // Capture the manager's pending deltas before cancel detaches it.
+    if (stoppedMsgId != null && convId != null) {
+      _sealReasoning(stoppedMsgId, convId);
+    }
     _isStreamingActive = false;
     _streamingMsgId = null;
     if (stoppedMsgId != null) {

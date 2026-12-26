@@ -89,6 +89,8 @@ Future<void> pumpComposer(WidgetTester tester, Widget app) async {
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 50));
   tester.takeException();
+  await tester.tap(find.byKey(const ValueKey('chat-add')));
+  await tester.pumpAndSettle();
 }
 
 void main() {

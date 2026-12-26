@@ -34,6 +34,15 @@ extension _ChatPageUiExt on _ChatPageState {
     return view.viewInsets.bottom / view.devicePixelRatio;
   }
 
+  bool _onProcessExpansion(String messageId) {
+    if (messageId == _streamingMsgId) _keptOpenTurnId = _streamingMsgId;
+    // Following each expansion frame would scroll the tapped header
+    // and the start of the revealed content out of view.
+    _pendingContentGrowthFollow = false;
+    if (_autoScrollEnabled) setState(() => _autoScrollEnabled = false);
+    return true;
+  }
+
   /// Tracks user drags on the chat list via scroll notifications. Only the
   /// drag-initiating [ScrollStartNotification] carries [dragDetails]; a
   /// fling's ballistic phase and every programmatic scroll (animateTo /
@@ -54,6 +63,11 @@ extension _ChatPageUiExt on _ChatPageState {
     } else if (notification is ScrollEndNotification) {
       _userIsDragging = false;
     } else if (notification is UserScrollNotification) {
+      if (notification.depth == 0 &&
+          notification.direction == ScrollDirection.forward &&
+          _streamingMsgId != null) {
+        _keptOpenTurnId = _streamingMsgId;
+      }
       if (notification.direction != ScrollDirection.idle) {
         // Wheel and other user scrolls do not carry dragDetails on the
         // ScrollStartNotification. They still take control from a pending
@@ -523,18 +537,8 @@ extension _ChatPageUiExt on _ChatPageState {
     }
     parts.add('\$${formatCost(cost)}');
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerLowest.withValues(alpha: 0.6),
-        border: Border(
-          bottom: BorderSide(
-            color: cs.outlineVariant.withValues(alpha: 0.5),
-            width: 0.5,
-          ),
-        ),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Text(
         parts.join(' · '),
         style: TextStyle(
@@ -621,7 +625,12 @@ extension _ChatPageUiExt on _ChatPageState {
   }
 
   /// Top bar with title, temporary-conversation toggle and search toggle.
-  Widget _buildTopBar({required String title, Conversation? conversation}) {
+  Widget _buildTopBar(
+      {required bool wide,
+      required String title,
+      Conversation? conversation,
+      required bool showAssistant,
+      Assistant? assistant}) {
     final cs = Theme.of(context).colorScheme;
     final isTemporary = conversation?.isTemporary ?? false;
     final wasTemporary = conversation == null
@@ -635,162 +644,273 @@ extension _ChatPageUiExt on _ChatPageState {
         isTemporary ? conversation!.temporaryExpiresAt : null;
     final temporaryPausedRemaining =
         isTemporary ? conversation!.temporaryPausedRemainingMilliseconds : null;
-    final countdownText = temporaryPausedRemaining == null
-        ? formatTemporaryCountdown(
-            temporaryExpiresAt?.difference(DateTime.now()) ?? Duration.zero,
-          )
-        : formatTemporaryCountdown(
-            Duration(milliseconds: temporaryPausedRemaining));
-    final topBarInlineWidth = MediaQuery.sizeOf(context).width -
-        24 -
-        (Navigator.of(context).canPop() ? 48 : 0) -
-        96;
-    final stackCountdown = temporaryExpiresAt != null &&
-        TemporaryCountdownCapsule.measuredWidth(context, countdownText) + 64 >
-            topBarInlineWidth;
-    final titleText = ConstrainedText(
-      title,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        fontSize: 16,
-        fontWeight: FontWeight.w700,
-        color: cs.onSurface,
-      ),
-    );
-    final titleWidget = conversation == null
-        ? titleText
-        : Tooltip(
-            message: AppLocalizations.of(context)!.chatEditConversationTitle,
-            child: GestureDetector(
-              onTap: () => _showRenameConversationDialog(conversation),
-              child: titleText,
-            ),
-          );
-    return AnimatedBuilder(
-      animation: _chatScrollController,
-      builder: (context, child) {
-        final scrollProgress = _chatScrollController.hasClients
-            ? (_chatScrollController.offset / 160).clamp(0.0, 1.0).toDouble()
-            : 0.0;
-        return Container(
-          height: stackCountdown ? null : 48,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(
-            color: Color.lerp(
-              cs.surface,
-              cs.surfaceContainerHigh,
-              scrollProgress,
-            ),
-            border: Border(
-              bottom: BorderSide(color: cs.outlineVariant, width: 0.5),
-            ),
+    final l = AppLocalizations.of(context)!;
+    final divider = SizedBox(
+        height: 18,
+        child: VerticalDivider(
+            width: 1,
+            thickness: .7,
+            color: cs.outlineVariant.withValues(alpha: .7)));
+    Widget pill(Widget child) => DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(28),
+          boxShadow: [
+            BoxShadow(
+                color: cs.shadow.withValues(alpha: .09),
+                blurRadius: 10,
+                offset: const Offset(0, 3))
+          ],
+        ),
+        child: Material(
+            color: cs.brightness == Brightness.light
+                ? cs.surfaceContainerLowest
+                : cs.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(28),
+            child: child));
+    void revealTitle(BuildContext anchor) {
+      final box = anchor.findRenderObject() as RenderBox;
+      final overlayOwner =
+          Navigator.of(context, rootNavigator: true).overlay!.context;
+      final overlay = overlayOwner.findRenderObject() as RenderBox;
+      final origin = box.localToGlobal(Offset.zero, ancestor: overlay);
+      final center = origin.dx + box.size.width / 2;
+      final extra = overlay.size.width - 28 - 460;
+      final alignment = extra > 0
+          ? ((2 * center - overlay.size.width) / extra).clamp(-1.0, 1.0)
+          : 0.0;
+      final top = origin.dy +
+          box.size.height -
+          MediaQuery.paddingOf(overlayOwner).top +
+          14;
+      showDialog<void>(
+          context: context,
+          barrierColor: cs.scrim.withValues(alpha: .12),
+          builder: (ctx) => AlertDialog(
+                  scrollable: true,
+                  alignment: Alignment(alignment, -1),
+                  constraints: const BoxConstraints.tightFor(width: 460),
+                  backgroundColor: cs.brightness == Brightness.light
+                      ? cs.surfaceContainerLowest
+                      : cs.surfaceContainerHigh,
+                  surfaceTintColor: Colors.transparent,
+                  insetPadding: EdgeInsets.fromLTRB(
+                      14, top.clamp(0.0, overlay.size.height / 4), 14, 12),
+                  contentPadding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
+                  content: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text(l.searchCurrentConversation,
+                        style: Theme.of(ctx)
+                            .textTheme
+                            .bodySmall
+                            ?.copyWith(color: cs.onSurfaceVariant),
+                        textAlign: TextAlign.center),
+                    const SizedBox(height: 10),
+                    Text(title,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(ctx)
+                            .textTheme
+                            .titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w600)),
+                    if (showAssistant && assistant != null) ...[
+                      const SizedBox(height: 10),
+                      Text('${assistant.emoji} ${assistant.name}',
+                          style: Theme.of(ctx)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: cs.onSurfaceVariant),
+                          textAlign: TextAlign.center),
+                    ]
+                  ]),
+                  actions: [
+                    if (conversation != null)
+                      TextButton.icon(
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _showRenameConversationDialog(conversation);
+                          },
+                          icon: const Icon(Icons.edit_outlined),
+                          label: ConstrainedText(l.chatEditConversationTitle,
+                              maxLines: 1)),
+                    TextButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        child: ConstrainedText(l.actionClose, maxLines: 1))
+                  ]));
+    }
+
+    // A moving title distracts from reading the conversation. Deliberately
+    // exempt this single line from ConstrainedText's marquee. Tap/click
+    // expands the full title; desktop hover also reveals it without a click.
+    final titleWidget = Tooltip(
+        message: title,
+        triggerMode: TooltipTriggerMode.manual,
+        child: Builder(
+            builder: (anchor) => InkWell(
+                key: const ValueKey('chat-title'),
+                onTap: () => revealTitle(anchor),
+                onLongPress: () =>
+                    setState(() => _developerMode = !_developerMode),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w600)),
+                  if (showAssistant && assistant != null)
+                    ConstrainedText('${assistant.emoji} ${assistant.name}',
+                        maxLines: 1,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context)
+                            .textTheme
+                            .labelSmall
+                            ?.copyWith(color: cs.onSurfaceVariant)),
+                  if (_developerMode) const Text('DEV'),
+                ]))));
+    // A drawer adds a local history entry, not another chat route.
+    final back = ModalRoute.of(context)?.impliesAppBarDismissal == true;
+    final newTopic = IconButton(
+        icon: const Icon(CupertinoIcons.square_pencil),
+        tooltip: l.topicSelectionNewTopic,
+        onPressed: () => _newTopic(assistant));
+    void toggleTemporary() {
+      if (conversation != null) {
+        ref
+            .read(conversationsProvider.notifier)
+            .toggleTemporary(conversation.id);
+      }
+    }
+
+    final left = pill(Row(mainAxisSize: MainAxisSize.min, children: [
+      if (back)
+        IconButton(
+            icon: const Icon(Icons.arrow_back),
+            tooltip: l.actionBack,
+            onPressed: () => Navigator.pop(context)),
+      if (wide)
+        Semantics(
+          expanded: _railVisible,
+          child: IconButton(
+            key: const ValueKey('chat-toggle-rail'),
+            icon: const Icon(CupertinoIcons.person_crop_circle),
+            isSelected: _railVisible,
+            tooltip: l.chatAssistants,
+            onPressed: () => setState(() => _railVisible = !_railVisible),
           ),
-          child: temporaryExpiresAt == null
-              ? child
-              : ResponsiveTemporaryCountdownHeader(
-                  row: child ?? const SizedBox.shrink(),
-                  stackCountdown: stackCountdown,
-                  countdown: TemporaryCountdownCapsule(
+        ),
+      IconButton(
+          isSelected: wide ? _topicsVisible : null,
+          icon: const Icon(Icons.menu),
+          tooltip: l.chatTopics,
+          onPressed: _toggleNavigation),
+      if (!wide) ...[divider, newTopic],
+    ]));
+    final status =
+        conversation == null ? null : _buildContextStatusLine(conversation.id);
+    final right = pill(Row(mainAxisSize: MainAxisSize.min, children: [
+      if (wide)
+        IconButton(
+          icon: Icon(isTemporary ? Icons.timer : Icons.timer_outlined),
+          tooltip: isTemporary ? l.conversationKeep : l.conversationTemporary,
+          onPressed: conversation == null ? null : toggleTemporary,
+        ),
+      IconButton(
+          icon: Icon(_isSearching ? Icons.search_off : Icons.search),
+          tooltip: l.chatSearchMessages,
+          onPressed: () => setState(() {
+                _isSearching = !_isSearching;
+                if (!_isSearching) {
+                  _searchMode = SearchMode.current;
+                  _liveMarkdownSearchPreviews.clear();
+                }
+              })),
+      if (wide) newTopic,
+      divider,
+      PopupMenuButton<String>(
+        key: const ValueKey('chat-more'),
+        iconColor: cs.primary,
+        tooltip: l.assistantMoreActions,
+        icon: Icon(!wide && isTemporary ? Icons.timer : Icons.more_horiz),
+        onSelected: (value) {
+          if (conversation == null) return;
+          if (value == 'rename') {
+            _showRenameConversationDialog(conversation);
+          } else if (value == 'temporary') {
+            toggleTemporary();
+          }
+        },
+        itemBuilder: (ctx) => [
+          if (status != null) PopupMenuItem(enabled: false, child: status),
+          for (final (key, icon, text) in [
+            ('rename', Icons.edit_outlined, l.chatEditConversationTitle),
+            if (!wide)
+              (
+                'temporary',
+                isTemporary ? Icons.timer : Icons.timer_outlined,
+                isTemporary ? l.conversationKeep : l.conversationTemporary
+              ),
+          ])
+            PopupMenuItem(
+                value: key,
+                enabled: conversation != null,
+                child: Row(children: [
+                  Icon(icon, size: 18),
+                  const SizedBox(width: 12),
+                  Flexible(child: ConstrainedText(text, maxLines: 2)),
+                ])),
+        ],
+      ),
+    ]));
+    return IconButtonTheme(
+        data: IconButtonThemeData(
+            style: IconButton.styleFrom(
+                foregroundColor: cs.primary,
+                iconSize: 19,
+                minimumSize: const Size(46, 44),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap)),
+        child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            child: LayoutBuilder(builder: (context, constraints) {
+              final side = wide
+                  ? 193.0
+                  : back
+                      ? 145.0
+                      : 97.0;
+              final stacked = constraints.maxWidth < side * 2 + 76;
+              return Column(mainAxisSize: MainAxisSize.min, children: [
+                if (stacked) ...[
+                  Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      children: [left, right]),
+                  titleWidget,
+                ] else
+                  Row(children: [
+                    SizedBox(
+                        width: side,
+                        child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: left)),
+                    Expanded(
+                        child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            child: titleWidget)),
+                    SizedBox(
+                        width: side,
+                        child: Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: right)),
+                  ]),
+                if (temporaryExpiresAt != null)
+                  TemporaryCountdownCapsule(
                     key: ValueKey(conversation!.id),
                     expiresAt: temporaryExpiresAt,
                     pausedRemainingMilliseconds: temporaryPausedRemaining,
-                    animationKey: conversation!.temporaryExpiryRevision,
+                    animationKey: conversation.temporaryExpiryRevision,
                     animateOnMount: activatedTemporary,
                     animateOnChange: true,
                   ),
-                ),
-        );
-      },
-      child: Row(
-        children: [
-          // Back button when inside nested navigator and not first route
-          if (Navigator.of(context).canPop())
-            IconButton(
-              icon: const Icon(Icons.arrow_back),
-              tooltip: AppLocalizations.of(context)!.actionBack,
-              onPressed: () {
-                // Allow navigation back at any time, even during
-                // streaming. The stream continues in the background,
-                // messages are saved when streaming completes.
-                Navigator.of(context).pop();
-              },
-            ),
-          Expanded(
-            child: GestureDetector(
-              onLongPress: () =>
-                  setState(() => _developerMode = !_developerMode),
-              child: Row(
-                children: [
-                  // 临时对话倒计时胶囊（标题前）
-                  if (temporaryExpiresAt != null && !stackCountdown)
-                    TemporaryCountdownCapsule(
-                      key: ValueKey(conversation!.id),
-                      expiresAt: temporaryExpiresAt,
-                      pausedRemainingMilliseconds: temporaryPausedRemaining,
-                      animationKey: conversation.temporaryExpiryRevision,
-                      animateOnMount: activatedTemporary,
-                      animateOnChange: true,
-                    ),
-                  Flexible(child: titleWidget),
-                  if (_developerMode)
-                    Container(
-                      margin: const EdgeInsets.only(left: 6),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 5,
-                        vertical: 1,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.amber,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Text(
-                        'DEV',
-                        style: TextStyle(
-                          fontSize: 9,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.black,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          // Temporary conversation control (left of search).
-          IconButton(
-            icon: Icon(
-              isTemporary ? Icons.timer : Icons.timer_outlined,
-              color: isTemporary ? cs.primary : null,
-            ),
-            tooltip: isTemporary
-                ? AppLocalizations.of(context)!.conversationKeep
-                : AppLocalizations.of(context)!.conversationTemporary,
-            onPressed: conversation == null
-                ? null
-                : () => ref
-                    .read(conversationsProvider.notifier)
-                    .toggleTemporary(conversation.id),
-          ),
-          // ── Search toggle ──
-          IconButton(
-            icon: Icon(
-              _isSearching ? Icons.search_off : Icons.search,
-              color:
-                  _isSearching ? Theme.of(context).colorScheme.primary : null,
-            ),
-            tooltip: AppLocalizations.of(context)!.chatSearchMessages,
-            onPressed: () => setState(() {
-              _isSearching = !_isSearching;
-              if (!_isSearching) {
-                _searchMode = SearchMode.current;
-                _liveMarkdownSearchPreviews.clear();
-              }
-            }),
-          ),
-        ],
-      ),
-    );
+              ]);
+            })));
   }
 
   void _showRenameConversationDialog(Conversation conversation) {
@@ -906,7 +1026,7 @@ extension _ChatPageUiExt on _ChatPageState {
 
   /// Action buttons beneath a message bubble (copy / save / retry or edit /
   /// raw data / JSON / delete), rendered by the shared [MessageActionRow].
-  Widget _buildMessageActionButtons({
+  MessageActionRow _buildMessageActionButtons({
     required BuildContext context,
     required TextMessage message,
     required bool isAi,
@@ -916,26 +1036,29 @@ extension _ChatPageUiExt on _ChatPageState {
       (m) =>
           m.id == message.id && (m.rawRequest != null || m.rawResponse != null),
     );
+    String currentText() {
+      if (_streamingMsgId != message.id) return message.text;
+      final liveConvId = ref.read(activeConversationIdProvider);
+      if (liveConvId == null) return message.text;
+      final manager = ref.read(chatStreamManagerProvider);
+      if (manager.isStreamingFor(liveConvId)) {
+        return manager.fullReplyFor(liveConvId);
+      }
+      return _chatSegments[message.id]
+              ?.whereType<TextSegment>()
+              .map((segment) => segment.text)
+              .join() ??
+          message.text;
+    }
+
     return MessageActionRow(
       messageText: message.text,
+      readText: isAi ? currentText : null,
       isAi: isAi,
       showRawData: isAi && hasRawData,
       showJsonInspection: isAi && hasRawData && _developerMode,
       onCopy: () {
-        final liveConvId = ref.read(activeConversationIdProvider);
-        final manager = ref.read(chatStreamManagerProvider);
-        final isCurrentStream =
-            liveConvId != null && _streamingMsgId == message.id;
-        final copyText = !isCurrentStream
-            ? message.text
-            : manager.isStreamingFor(liveConvId!)
-                ? manager.fullReplyFor(liveConvId!)
-                : _chatSegments[message.id]
-                        ?.whereType<TextSegment>()
-                        .map((segment) => segment.text)
-                        .join() ??
-                    message.text;
-        Clipboard.setData(ClipboardData(text: copyText));
+        Clipboard.setData(ClipboardData(text: currentText()));
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(AppLocalizations.of(context)!.chatCopied),
@@ -943,9 +1066,11 @@ extension _ChatPageUiExt on _ChatPageState {
           ),
         );
       },
-      onRetryOrEdit: () => isAi
-          ? _confirmRetryOrEdit(message.id)
-          : _startEditMessage(message.id),
+      onRetryOrEdit: _viewingArchive
+          ? null
+          : () => isAi
+              ? _confirmRetryOrEdit(message.id)
+              : _startEditMessage(message.id),
       onSave: isAi ? () => _saveMessageAsMarkdown(context, message) : null,
       onViewRawData: isAi && hasRawData
           ? () => _showRawDataDialog(context, message.id)

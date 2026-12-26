@@ -202,8 +202,9 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
       debugPrint('Failed to record conversation creation: $error');
     }));
     if (activate) {
+      final previousId = _ref.read(activeConversationIdProvider);
       _ref.read(activeConversationIdProvider.notifier).state = conv.id;
-      _persistActiveId();
+      _persistActiveId(previousId: previousId);
     }
     // 立即持久化新对话（_persistNow 而非防抖 _persist）：空对话在
     // 未发消息前被杀进程即永久丢失；防抖还会在测试/快速连续创建时
@@ -425,22 +426,29 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
   }
 
   /// Selects a conversation by [id], setting it as the active one.
-  void selectConversation(String id) {
-    var markedRead = false;
-    for (final conversation in state) {
-      if (conversation.id != id) continue;
-      markedRead = _markLatestAssistantMessageRead(
-            conversation,
-            clearManualUnread: true,
-          ) ||
-          markedRead;
+  void selectConversation(String id, {String? bindIfUnassigned}) {
+    // A queued switch may outlive a temporary destination.
+    final conversation = state.where((c) => c.id == id).firstOrNull;
+    if (conversation == null) return;
+    var changed = false;
+    // A task-flow transcript can be created without an assistant after
+    // startup migration. Bind it once on first entry, never on a switch.
+    if (conversation.assistantId == null && bindIfUnassigned != null) {
+      conversation.assistantId = bindIfUnassigned;
+      changed = true;
     }
+    changed = _markLatestAssistantMessageRead(
+          conversation,
+          clearManualUnread: true,
+        ) ||
+        changed;
+    final previousId = _ref.read(activeConversationIdProvider);
     _ref.read(activeConversationIdProvider.notifier).state = id;
-    if (markedRead) {
+    if (changed) {
       state = List<Conversation>.from(state);
       _persist();
     }
-    _persistActiveId();
+    _persistActiveId(previousId: previousId);
   }
 
   /// Toggles a conversation's explicit unread override from the topic menu.

@@ -252,7 +252,7 @@ void main() {
       tester.takeException();
 
       // Send button should be present
-      final sendButton = find.byIcon(Icons.send_rounded);
+      final sendButton = find.byIcon(Icons.arrow_upward_rounded);
       expect(sendButton, findsOneWidget);
 
       // Tap the send button
@@ -337,7 +337,7 @@ void main() {
         tester.takeException();
 
         // Tap the send button
-        await tester.tap(find.byIcon(Icons.send_rounded));
+        await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
         await tester.pump();
 
         // Attachments should be passed through
@@ -397,7 +397,7 @@ void main() {
       expect(find.text('编辑消息'), findsOneWidget);
 
       // Send the edit
-      await tester.tap(find.byIcon(Icons.send_rounded));
+      await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
       await tester.pump();
       expect(lastEditId, 'msg-2');
     });
@@ -622,7 +622,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(Dialog),
-          matching: find.byIcon(Icons.send_rounded),
+          matching: find.byIcon(Icons.arrow_upward_rounded),
         ),
       );
       await tester.pump();
@@ -652,7 +652,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(Dialog),
-          matching: find.byIcon(Icons.send_rounded),
+          matching: find.byIcon(Icons.arrow_upward_rounded),
         ),
       );
       await tester.pump();

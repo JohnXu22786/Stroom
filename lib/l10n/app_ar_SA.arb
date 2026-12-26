@@ -544,6 +544,13 @@
   "chatConfirmRegenerate": "هل تريد إنشاء الاستجابة من جديد؟",
   "chatDeleteMessageTitle": "حذف الرسالة",
   "chatDeleteMessageConfirm": "هل تريد حذف هذه الرسالة؟ لا يمكن التراجع عن هذا الإجراء.",
+  "chatSelectText": "تحديد النص",
+  "chatTurnToolCalls": "استدعاءات الأدوات {count}",
+  "@chatTurnToolCalls": {"placeholders": {"count": {"type": "int"}}},
+  "chatTurnMessages": "الرسائل {count}",
+  "@chatTurnMessages": {"placeholders": {"count": {"type": "int"}}},
+  "chatTurnThoughts": "الأفكار {count}",
+  "@chatTurnThoughts": {"placeholders": {"count": {"type": "int"}}},
   "chatThinking": "جارٍ التفكير",
   "chatThinkingComplete": "اكتمل التفكير",
   "conversationDeleteOne": "هل تريد حذف هذه المحادثة؟ لا يمكن التراجع عن هذا الإجراء.",
@@ -652,6 +659,18 @@
   "chatSavedToPath": "تم الحفظ في: {path}",
   "chatSaveFailed": "فشل الحفظ: {error}",
   "chatSavedToAppFiles": "تم الحفظ في ملفات التطبيق: {path}",
+  "chatFavorites": "المفضلة",
+  "chatNoFavorites": "لا توجد مفضلات بعد. أضف نجمة بجوار نموذج لإضافته هنا.",
+  "chatAllProviders": "كل المزوّدين",
+  "chatAssistants": "المساعدون",
+  "chatTopics": "المواضيع",
+  "chatAddMenu": "المرفقات والإعدادات",
+  "chatTopicsPinned": "المثبّتة",
+  "chatTopicsToday": "اليوم",
+  "chatTopicsYesterday": "أمس",
+  "chatAssistantRail": "الشريط الجانبي للمساعدين",
+  "chatAssistantNames": "أسماء المساعدين",
+  "chatDraftUnavailable": "المحادثة غير متاحة. انسخ النص قبل الإغلاق.",
   "chatSelectModel": "اختيار نموذج",
   "chatModelFallback": "النموذج",
   "chatNoModelsAvailable": "لا توجد نماذج متاحة",
@@ -835,15 +854,6 @@
   "chatPreviewClose": "إغلاق المعاينة",
   "actionBack": "رجوع",
   "chatCannotLoadFile": "تعذّر تحميل الملف",
-  "chatThinkingNumbered": "التفكير {index}",
-  "@chatThinkingNumbered": {
-    "description": "Label for a numbered reasoning section",
-    "placeholders": {
-      "index": {
-        "type": "int"
-      }
-    }
-  },
   "taskFlowUiDiscardTitle": "تجاهل التغييرات غير المحفوظة؟",
   "taskFlowUiDiscardBody": "ستُفقد جميع التغييرات غير المحفوظة إذا رجعت.",
   "taskFlowUiContinueEditing": "متابعة التعديل",

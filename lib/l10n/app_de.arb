@@ -542,6 +542,13 @@
   "chatConfirmRegenerate": "Antwort neu erstellen?",
   "chatDeleteMessageTitle": "Nachricht löschen",
   "chatDeleteMessageConfirm": "Diese Nachricht löschen? Dies kann nicht rückgängig gemacht werden.",
+  "chatSelectText": "Text auswählen",
+  "chatTurnToolCalls": "{count, plural, =1{1 Werkzeugaufruf} other{{count} Werkzeugaufrufe}}",
+  "@chatTurnToolCalls": {"placeholders": {"count": {"type": "int"}}},
+  "chatTurnMessages": "{count, plural, =1{1 Nachricht} other{{count} Nachrichten}}",
+  "@chatTurnMessages": {"placeholders": {"count": {"type": "int"}}},
+  "chatTurnThoughts": "{count, plural, =1{1 Gedankengang} other{{count} Gedankengänge}}",
+  "@chatTurnThoughts": {"placeholders": {"count": {"type": "int"}}},
   "chatThinking": "Denkt nach",
   "chatThinkingComplete": "Gedanke",
   "conversationDeleteOne": "Dieses Gespräch löschen? Dies kann nicht rückgängig gemacht werden.",
@@ -650,6 +657,18 @@
   "chatSavedToPath": "Gespeichert unter: {path}",
   "chatSaveFailed": "Speichern fehlgeschlagen: {error}",
   "chatSavedToAppFiles": "In App-Dateien gespeichert: {path}",
+  "chatFavorites": "Favoriten",
+  "chatNoFavorites": "Noch keine Favoriten. Markiere ein Modell mit einem Stern.",
+  "chatAllProviders": "Alle Anbieter",
+  "chatAssistants": "Assistenten",
+  "chatTopics": "Themen",
+  "chatAddMenu": "Anhänge und Einstellungen",
+  "chatTopicsPinned": "Angeheftet",
+  "chatTopicsToday": "Heute",
+  "chatTopicsYesterday": "Gestern",
+  "chatAssistantRail": "Assistenten-Seitenleiste",
+  "chatAssistantNames": "Assistentennamen",
+  "chatDraftUnavailable": "Unterhaltung nicht verfügbar. Kopiere den Text vor dem Schließen.",
   "chatSelectModel": "Modell auswählen",
   "chatModelFallback": "Modell",
   "chatNoModelsAvailable": "Keine Modelle verfügbar",
@@ -833,15 +852,6 @@
   "chatPreviewClose": "Vorschau schließen",
   "actionBack": "Zurück",
   "chatCannotLoadFile": "Datei kann nicht geladen werden",
-  "chatThinkingNumbered": "Gedanke {index}",
-  "@chatThinkingNumbered": {
-    "description": "Label for a numbered reasoning section",
-    "placeholders": {
-      "index": {
-        "type": "int"
-      }
-    }
-  },
   "taskFlowUiDiscardTitle": "Nicht gespeicherte Änderungen verwerfen?",
   "taskFlowUiDiscardBody": "Wenn du zurückgehst, gehen alle nicht gespeicherten Änderungen verloren.",
   "taskFlowUiContinueEditing": "Weiter bearbeiten",

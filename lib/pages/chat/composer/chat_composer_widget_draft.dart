@@ -333,6 +333,7 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   }
 
   void _handleSubmitted(String text) {
+    if (widget.canSubmit?.call() == false) return;
     if (_savingImages.isNotEmpty) return;
     if (text.trim().isEmpty && _pendingAttachments.isEmpty) return;
     if (_pendingAttachments.any((a) => a.missingOriginal)) {
@@ -422,6 +423,11 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   }
 
   void _showComposerFullscreenEditor() {
+    // The editor lives on the root navigator and can outlive a temporary
+    // topic. Preserve its text for copying without writing to a new topic.
+    if (_fullscreenInvalidation != null) return;
+    final invalidation = _fullscreenInvalidation = Completer<void>();
+    final initialText = _textController.text;
     // No new image edits can start while this modal is open.
     final pending = _savingImages.isEmpty
         ? null
@@ -430,7 +436,8 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
       context: context,
       builder: (ctx) => _FullscreenComposerEditorDialog(
         pending: pending,
-        initialText: _textController.text,
+        invalidation: invalidation,
+        initialText: initialText,
         onClose: (text) {
           if (!mounted) return;
           // Preserve content back to the main input field
@@ -455,7 +462,10 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
           _handleSubmitted(text);
         },
       ),
-    );
+    ).whenComplete(() {
+      if (_fullscreenInvalidation == invalidation)
+        _fullscreenInvalidation = null;
+    });
   }
 }
 
@@ -469,12 +479,14 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
 /// 引用时触发 "A TextEditingController was used after being disposed"。
 class _FullscreenComposerEditorDialog extends StatefulWidget {
   const _FullscreenComposerEditorDialog({
+    required this.invalidation,
     required this.pending,
     required this.initialText,
     required this.onClose,
     required this.onSend,
   });
 
+  final Completer<void> invalidation;
   final String initialText;
   final Future<List<void>>? pending;
 
@@ -499,6 +511,15 @@ class _FullscreenComposerEditorDialogState
   /// Guards against double-invocation (e.g. X tapped while back key is
   /// pressed during the exit animation, or a rapid double-tap).
   bool _closed = false;
+  bool get _unavailable => widget.invalidation.isCompleted;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.invalidation.future.then((_) {
+      if (mounted && !_closed) setState(() {});
+    });
+  }
 
   @override
   void dispose() {
@@ -516,11 +537,11 @@ class _FullscreenComposerEditorDialogState
     if (_closed) return;
     _closed = true;
     Navigator.pop(context);
-    widget.onClose(_editingController.text);
+    if (!_unavailable) widget.onClose(_editingController.text);
   }
 
   void _send() {
-    if (_closed) return;
+    if (_closed || _unavailable) return;
     _closed = true;
     Navigator.pop(context);
     widget.onSend(_editingController.text);
@@ -532,7 +553,7 @@ class _FullscreenComposerEditorDialogState
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
+        if (didPop || _unavailable) return;
         _closePreservingContent();
       },
       child: Dialog(
@@ -545,7 +566,9 @@ class _FullscreenComposerEditorDialogState
                 children: [
                   Expanded(
                     child: ConstrainedText(
-                      l10n.chatEditMessage,
+                      _unavailable
+                          ? l10n.chatDraftUnavailable
+                          : l10n.chatEditMessage,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -579,21 +602,42 @@ class _FullscreenComposerEditorDialogState
               const SizedBox(height: 12),
               Align(
                 alignment: Alignment.centerRight,
-                child: FutureBuilder<List<void>>(
-                  future: widget.pending,
-                  builder: (_, snapshot) => FilledButton.icon(
-                    icon: const Icon(Icons.send_rounded, size: 18),
-                    label: ConstrainedText(
-                      l10n.actionSend,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    onPressed:
-                        snapshot.connectionState == ConnectionState.waiting
-                            ? null
-                            : _send,
-                  ),
-                ),
+                child: _unavailable
+                    ? FilledButton.icon(
+                        icon: const Icon(Icons.copy, size: 18),
+                        label: ConstrainedText(l10n.chatCopy, maxLines: 1),
+                        onPressed: () async {
+                          final messenger = ScaffoldMessenger.of(context);
+                          try {
+                            await Clipboard.setData(
+                                ClipboardData(text: _editingController.text));
+                            if (mounted)
+                              messenger.showSnackBar(
+                                  SnackBar(content: Text(l10n.chatCopied)));
+                          } catch (error) {
+                            if (mounted)
+                              messenger.showSnackBar(SnackBar(
+                                  content: Text(
+                                      l10n.codeCopyFailed(error.toString()))));
+                          }
+                        },
+                      )
+                    : FutureBuilder<List<void>>(
+                        future: widget.pending,
+                        builder: (_, snapshot) => FilledButton.icon(
+                          icon:
+                              const Icon(Icons.arrow_upward_rounded, size: 18),
+                          label: ConstrainedText(
+                            l10n.actionSend,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          onPressed: snapshot.connectionState ==
+                                  ConnectionState.waiting
+                              ? null
+                              : _send,
+                        ),
+                      ),
               ),
             ],
           ),

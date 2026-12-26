@@ -1,5 +1,8 @@
 // ignore_for_file: invalid_use_of_visible_for_testing_member
 
+import 'package:stroom/pages/chat/widgets/message_action_row.dart'
+    show UserMessageMenu;
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -83,6 +86,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    AttachmentStorage.deleteCompressedImageOverrideForTesting =
+        ({required conversationId, required hash}) async => true;
+    final finishDeletion = Completer<bool>();
     Map<String, dynamic>? persistedAtDelete;
     AttachmentStorage.readFileOverrideForTesting =
         (path) async => Uint8List.fromList([1, 2, 3, 4]);
@@ -93,9 +99,12 @@ void main() {
         final conversations = jsonDecode(json) as List<dynamic>;
         persistedAtDelete = (conversations.single as Map<String, dynamic>);
       }
-      return true;
+      return finishDeletion.future;
     };
 
+    await tester.longPress(find.byType(UserMessageMenu).first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byIcon(Icons.delete_outline).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('删除').last);
@@ -103,5 +112,22 @@ void main() {
 
     expect(persistedAtDelete, isNotNull);
     expect(persistedAtDelete!['messages'], isEmpty);
+    container.read(conversationsProvider.notifier).createConversation();
+    await tester.pumpAndSettle();
+    container.read(activeConversationIdProvider.notifier).state =
+        conversation.id;
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'wait for deletion');
+    await tester.pumpAndSettle();
+    IconButton send() => tester.widget<IconButton>(find.ancestor(
+        of: find.byIcon(Icons.arrow_upward_rounded),
+        matching: find.byType(IconButton)));
+    expect(send().onPressed, isNull);
+    finishDeletion.complete(true);
+    await tester.pumpAndSettle();
+    expect(find.text('wait for deletion'), findsOneWidget);
+    expect(send().onPressed, isNotNull);
+    await tester
+        .pump(const Duration(seconds: 1)); // Flush debounced draft persistence.
   });
 }

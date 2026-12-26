@@ -345,7 +345,7 @@ void main() {
       finishCleanup.complete();
       await edit;
 
-      await tester.tap(find.byIcon(Icons.send_rounded));
+      await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
       await tester.pump();
       expect(sent?.map((att) => att.id).toList(), [
         otherOriginal.id,
@@ -755,7 +755,7 @@ void main() {
         conversationId: 'new-conversation',
       );
 
-      await tester.tap(find.byIcon(Icons.send_rounded));
+      await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
       await tester.pump();
 
       expect(deletedCacheConversations, isNotEmpty);

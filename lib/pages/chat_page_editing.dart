@@ -213,12 +213,13 @@ extension _ChatPageEditingExt on _ChatPageState {
     // Re-entrancy guard: prevent concurrent edit operations (e.g.
     // rapid double-tap on "Send" in edit mode).
     if (_isModifyingHistory) return;
-    _isModifyingHistory = true;
+    final lockedId = ref.read(activeConversationIdProvider);
+    _historyLocks[lockedId] = _conversationLoadGeneration;
     try {
       final index = _history.indexWhere((m) => m.id == messageId);
       if (index == -1 || index >= _history.length) return;
       final originalController = _controller;
-      final originalConversationId = ref.read(activeConversationIdProvider);
+      final originalConversationId = lockedId;
       final detachedSuffix = await _detachVisibleSuffix(
         messageId,
         controller: originalController,
@@ -269,15 +270,15 @@ extension _ChatPageEditingExt on _ChatPageState {
         );
       }
     } finally {
-      _isModifyingHistory = false;
-      _scheduleReloadAfterBlockingOperation();
+      _releaseHistoryLock(lockedId);
     }
   }
 
   Future<void> _retryAssistantMessage(String messageId) async {
     if (_isModifyingHistory) return;
-    _isModifyingHistory = true;
-    final retryConversationId = ref.read(activeConversationIdProvider);
+    final lockedId = ref.read(activeConversationIdProvider);
+    _historyLocks[lockedId] = _conversationLoadGeneration;
+    final retryConversationId = lockedId;
     final originalConversationId = retryConversationId;
     final originalController = _controller;
     final conversationsNotifier = ref.read(conversationsProvider.notifier);
@@ -366,8 +367,7 @@ extension _ChatPageEditingExt on _ChatPageState {
           successful: false,
         );
       }
-      _isModifyingHistory = false;
-      _scheduleReloadAfterBlockingOperation();
+      _releaseHistoryLock(lockedId);
     }
   }
 
@@ -377,12 +377,11 @@ extension _ChatPageEditingExt on _ChatPageState {
     // A send reserves its conversation before its first await. Let an
     // admitted send finish before snapshotting history for deletion rollback.
     if (activeId != null && _pendingSendConvIds.contains(activeId)) return;
-    _isModifyingHistory = true;
+    _historyLocks[activeId] = _conversationLoadGeneration;
     try {
       await _deleteMessageWhileModifyingHistory(messageId);
     } finally {
-      _isModifyingHistory = false;
-      _scheduleReloadAfterBlockingOperation();
+      _releaseHistoryLock(activeId);
     }
   }
 

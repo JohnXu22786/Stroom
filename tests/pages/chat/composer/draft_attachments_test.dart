@@ -556,7 +556,7 @@ void main() {
       // 发送：载荷（压缩 base64）原样带出，无需重新读取/压缩
       await tester.enterText(find.byType(TextField), '带着图发');
       await tester.pump();
-      await tester.tap(find.byIcon(Icons.send_rounded));
+      await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
       await tester.pump();
       // 让 notifier 的防抖持久化计时器（500ms）跑完，避免挂起
       await tester.pump(const Duration(milliseconds: 600));

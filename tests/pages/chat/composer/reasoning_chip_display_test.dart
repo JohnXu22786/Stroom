@@ -79,6 +79,50 @@ Widget createComposerTestApp({
 }
 
 void main() {
+  testWidgets('effort slider commits the raw choice independently of reasoning',
+      (tester) async {
+    await tester.pumpWidget(createComposerTestApp(
+        reasoningEnabled: false,
+        reasoningEffortEnabled: true,
+        reasoningParamValues: {'reasoning_effort': 'medium'}));
+    await tester.pumpAndSettle();
+    final scope = ProviderScope.containerOf(
+        tester.element(find.byType(ChatComposerWidget)));
+    await tester.tap(find.text('medium'));
+    await tester.pumpAndSettle();
+    final slider = find.byType(Slider);
+    await tester
+        .tapAt(tester.getRect(slider).centerRight - const Offset(24, 0));
+    await tester.pumpAndSettle();
+    expect(scope.read(reasoningEnabledProvider), isFalse);
+    expect(scope.read(reasoningEffortProvider), 'high');
+    expect(
+        scope.read(reasoningParamValuesProvider)['reasoning_effort'], 'high');
+  });
+  testWidgets(
+      'reasoning settings show only the current effort and reopen the floating slider',
+      (tester) async {
+    await tester.pumpWidget(createComposerTestApp(
+        reasoningEnabled: false,
+        reasoningEffortEnabled: true,
+        reasoningParamValues: {'reasoning_effort': 'medium'}));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('medium'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Dialog>(find.byType(Dialog)).backgroundColor,
+        Colors.transparent);
+    await tester.tap(find.text('推理设置'));
+    await tester.pumpAndSettle();
+    expect(find.text('low'), findsNothing);
+    expect(find.text('high'), findsNothing);
+    await tester.tap(find.descendant(
+        of: find.byType(Dialog), matching: find.text('medium')));
+    await tester.pumpAndSettle();
+    expect(find.byType(Slider), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(Switch), findsNWidgets(2));
+  });
   group('Composer reasoning chip label', () {
     testWidgets('reveals a long model-supplied effort value in the narrow row',
         (tester) async {
@@ -186,6 +230,10 @@ void main() {
       expect(chip, findsOneWidget);
       final settingsChip = tester.widget<SettingsChip>(chip);
       expect(settingsChip.color, Colors.purple);
+      await tester.tap(find.byKey(const ValueKey('chat-add')));
+      await tester.pumpAndSettle();
+      // An active effort value does not enable the missing reasoning toggle.
+      expect(find.text('已停用'), findsOneWidget);
     });
 
     testWidgets('chip is grey when reasoning is on without a configured toggle',
@@ -322,6 +370,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
+      await tester.tap(find.byKey(const ValueKey('chat-add')));
+      await tester.pumpAndSettle();
 
       expect(find.byIcon(Icons.build_outlined), findsOneWidget);
       final toolChip = find.byWidgetPredicate(
@@ -356,6 +406,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
+      await tester.tap(find.byKey(const ValueKey('chat-add')));
+      await tester.pumpAndSettle();
 
       final toolChip = find.byWidgetPredicate(
         (w) => w is SettingsChip && w.label == '工具',
@@ -377,6 +429,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
+      await tester.tap(find.byKey(const ValueKey('chat-add')));
+      await tester.pumpAndSettle();
 
       expect(find.byIcon(Icons.build_outlined), findsOneWidget);
       final toolChip = find.byWidgetPredicate(
@@ -409,6 +463,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
+      await tester.tap(find.byKey(const ValueKey('chat-add')));
+      await tester.pumpAndSettle();
 
       final toolChip = find.byWidgetPredicate(
         (w) => w is SettingsChip && w.label == '工具',
@@ -446,6 +502,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
+      await tester.tap(find.byKey(const ValueKey('chat-add')));
+      await tester.pumpAndSettle();
 
       final customChip = find.byWidgetPredicate(
         (w) => w is SettingsChip && w.label == '自定义参数',
@@ -478,6 +536,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
+      await tester.tap(find.byKey(const ValueKey('chat-add')));
+      await tester.pumpAndSettle();
 
       final customChip = find.byWidgetPredicate(
         (w) => w is SettingsChip && w.label == '自定义参数',
@@ -505,6 +565,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
+      await tester.tap(find.byKey(const ValueKey('chat-add')));
+      await tester.pumpAndSettle();
 
       final customChip = find.byWidgetPredicate(
         (w) => w is SettingsChip && w.label == '自定义参数',
@@ -540,6 +602,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
+      await tester.tap(find.byKey(const ValueKey('chat-add')));
+      await tester.pumpAndSettle();
 
       final customChip = find.byWidgetPredicate(
         (w) => w is SettingsChip && w.label == '自定义参数',

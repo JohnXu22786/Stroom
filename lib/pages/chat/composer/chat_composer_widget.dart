@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' show ImageFilter;
 
-import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
+import 'package:flutter/foundation.dart'
+    show kIsWeb, listEquals, visibleForTesting;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:stroom/l10n/app_localizations.dart';
@@ -13,7 +15,7 @@ import 'package:mime/mime.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/models/chat_message.dart';
 import 'package:stroom/providers/provider_config.dart'
-    show CustomParam, ReasoningParam, findEffortParam;
+    show CustomParam, ReasoningParam, findEffortParam, providerEntriesProvider;
 import 'package:stroom/providers/chat_stream_provider.dart';
 import 'package:stroom/services/attachment_storage.dart';
 import 'package:stroom/utils/edited_image_metadata.dart';
@@ -27,6 +29,8 @@ import 'package:stroom/models/tool_call.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/services/chat_protocol.dart';
 
+import 'package:stroom/services/chat_adapter.dart' show AvailableModel;
+import 'package:stroom/utils/provider_model_identity.dart';
 import 'chat_setting_panels.dart';
 import 'chat_file_picker_dialog.dart';
 import 'composer_shared.dart';
@@ -36,6 +40,7 @@ import '../../../widgets/constrained_text.dart';
 part 'chat_composer_widget_draft.dart';
 part 'chat_composer_widget_attachments.dart';
 part 'chat_composer_widget_panels.dart';
+part 'chat_model_picker.dart';
 part 'chat_composer_widget_build_sections.dart';
 
 /// Tap-region group shared by the composer input and the chat message
@@ -50,11 +55,15 @@ const chatComposerTapRegionGroupId = ValueKey('chat-composer-tap-region');
 
 class ChatComposerWidget extends ConsumerStatefulWidget {
   final void Function(String text, List<Attachment> attachments) onSend;
+
+  /// Check the live topic and history lock before clearing a submitted draft.
+  final bool Function()? canSubmit;
   final VoidCallback onStop;
   final ValueChanged<Attachment>? onPreviewAttachment;
   final List<ToolDefinition> mcpTools;
   final Set<String> enabledTools;
   final ValueChanged<Set<String>> onEnabledToolsChanged;
+  final List<AvailableModel> availableModels;
   final List<String> modelNames;
   final List<String>? modelIdentities;
   final int selectedModelIndex;
@@ -113,10 +122,12 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
     super.key,
     required this.onSend,
     required this.onStop,
+    this.canSubmit,
     this.onPreviewAttachment,
     this.mcpTools = const [],
     this.enabledTools = const {},
     required this.onEnabledToolsChanged,
+    this.availableModels = const [],
     this.modelNames = const [],
     this.modelIdentities,
     this.selectedModelIndex = 0,
@@ -151,6 +162,30 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   final List<Attachment> _pendingAttachments = [];
   final Map<String, Uint8List> _pendingImageBytes = {};
   final GlobalKey _composerKey = GlobalKey();
+  late VoidCallback _openAddMenu;
+  final _panelRoutes = <_ComposerPanelRoute>{};
+  List<String>? _pendingModelOrder;
+  Completer<void>? _fullscreenInvalidation;
+
+  void _invalidateFullscreenEditor() {
+    _fullscreenInvalidation?.complete();
+    _fullscreenInvalidation = null;
+  }
+
+  void _dismissOwnedPanels() {
+    // A temporary conversation can expire while a popup covers the chat.
+    // Only remove routes owned by this composer, after the frame unlocks
+    // navigation. Never pop an unrelated management route.
+    final routes = _panelRoutes.toList();
+    _panelRoutes.clear();
+    if (routes.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final route in routes) {
+        if (route.isActive) route.navigator?.removeRoute(route);
+      }
+    });
+  }
+
   int _pendingAttachmentDraftGeneration = 0;
   int _pendingAttachmentEditRequestId = 0;
   final Map<String, int> _pendingAttachmentEditRequests = {};
@@ -372,6 +407,23 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   @override
   void didUpdateWidget(ChatComposerWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.conversationId != widget.conversationId ||
+        oldWidget.editingMessageId != widget.editingMessageId) {
+      _invalidateFullscreenEditor();
+    }
+    // A drag changes both the order and selected index. Keep the sorting
+    // dialog alive for that exact update, but dismiss on external changes.
+    final ownReorder = _pendingModelOrder != null &&
+        listEquals(_pendingModelOrder, widget.modelIdentities);
+    _pendingModelOrder = null;
+    if (oldWidget.conversationId != widget.conversationId ||
+        (!ownReorder &&
+            _panelRoutes.isNotEmpty &&
+            (oldWidget.selectedModelIndex != widget.selectedModelIndex ||
+                !listEquals(
+                    oldWidget.modelIdentities, widget.modelIdentities)))) {
+      _dismissOwnedPanels();
+    }
 
     // Detect edit mode change: if editingMessageId changed, update the
     // text field with the new message text and pre-populate attachments.
@@ -591,6 +643,8 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
 
   @override
   void dispose() {
+    _invalidateFullscreenEditor();
+    _dismissOwnedPanels();
     WidgetsBinding.instance.removeObserver(this);
     _draftTimer?.cancel();
     _editWarningTimer?.cancel();
@@ -633,6 +687,11 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
 
   @override
   Widget build(BuildContext context) {
+    // Chat retains its navigator across tabs. Settings can replace a model
+    // or its merged parameters while a dialog still holds the previous ones.
+    if (widget.availableModels.isNotEmpty) {
+      ref.listen(providerEntriesProvider, (_, next) => _dismissOwnedPanels());
+    }
     ref.listen(attachmentRelinkProvider, (_, event) {
       if (event == null ||
           event.conversationId != widget.conversationId ||
@@ -672,7 +731,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     final hasAttachments = _pendingAttachments.isNotEmpty;
     final cs = Theme.of(context).colorScheme;
 
-    return LayoutBuilder(
+    final composer = LayoutBuilder(
       builder: (context, constraints) {
         final shortHeightViewport =
             constraints.hasBoundedHeight && constraints.maxHeight < 700;
@@ -691,8 +750,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
           children: [
             // ── Pending attachments row (reorderable) ──
             if (hasAttachments) _buildPendingAttachmentsRow(),
-            // ── Settings row (model, tools, reasoning) ──
-            _buildChipsSettingsRow(cs: cs, hasAttachments: hasAttachments),
+
             // ── Edit mode capsule / data-loss warning pill ──
             // The warning replaces the capsule in its row while visible;
             // dismissal fades the pill out before the capsule fades back in.
@@ -704,7 +762,8 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
                     )
                   : _buildEditModeCapsule(cs: cs),
             // ── Input row ──
-            _buildInputRow(
+            _buildInputRow(cs: cs),
+            _buildChipsSettingsRow(
               cs: cs,
               isStreaming: isStreaming,
               hasText: hasText,
@@ -734,11 +793,26 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
               groupId: chatComposerTapRegionGroupId,
               child: Container(
                 key: _composerKey,
+                margin: shortHeightViewport
+                    ? EdgeInsets.zero
+                    : const EdgeInsets.fromLTRB(12, 6, 12, 12),
+                padding: shortHeightViewport
+                    ? EdgeInsets.zero
+                    : const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: cs.surfaceContainerLow,
-                  border: Border(
-                    top: BorderSide(color: cs.outlineVariant, width: 0.5),
-                  ),
+                  color: cs.brightness == Brightness.light
+                      ? cs.surfaceContainerLowest
+                      : cs.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(
+                      color: cs.outlineVariant.withValues(alpha: .36),
+                      width: .5),
+                  boxShadow: [
+                    BoxShadow(
+                        color: cs.shadow.withValues(alpha: .09),
+                        blurRadius: 12,
+                        offset: const Offset(0, 3))
+                  ],
                 ),
                 child: pinEditWarning
                     ? Column(
@@ -761,6 +835,21 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
           ),
         );
       },
+    );
+    // An async import can add a row while a floating panel is open.
+    // Its overlay does not receive a new viewport constraint in that case.
+    return NotificationListener<SizeChangedLayoutNotification>(
+      onNotification: (_) {
+        if (_panelRoutes.isNotEmpty) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            for (final route in _panelRoutes) {
+              route.remeasure?.call();
+            }
+          });
+        }
+        return false;
+      },
+      child: SizeChangedLayoutNotifier(child: composer),
     );
   }
 }

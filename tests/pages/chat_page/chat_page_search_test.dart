@@ -12,15 +12,19 @@ import 'package:flutter/services.dart';
 import 'package:flutter_chat_ui/flutter_chat_ui.dart' hide ChatMessage;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'chat_icon_font.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
+import 'package:stroom/models/assistant.dart';
 import 'package:stroom/models/chat_message.dart';
 import 'package:stroom/pages/assistant_selection_page.dart'
     show ChatTabVisibility;
 import 'package:stroom/pages/chat_page.dart';
+import 'package:stroom/providers/assistant_provider.dart'
+    show assistantProvider, AssistantsNotifier;
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/widgets/constrained_text.dart';
@@ -34,6 +38,17 @@ Widget _buildApp({
   SharedPreferences.setMockInitialValues({});
   return ProviderScope(
     overrides: [
+      // This fixture supplies history directly. Do not let disk timing
+      // decide whether a search screenshot shows a loading sidebar.
+      conversationsInitialLoadProvider.overrideWith((ref) async {}),
+      assistantProvider.overrideWith((ref) => AssistantsNotifier()
+        ..state = [
+          Assistant(
+              id: 'search-assistant',
+              name: 'General Assistant',
+              prompt: '',
+              emoji: '🤖'),
+        ]),
       conversationsProvider.overrideWith((ref) {
         return ConversationsNotifier(ref);
       }),
@@ -136,6 +151,7 @@ List<ChatMessage> _messages() {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  setUpAll(loadChatIconFont);
   setUpAll(() async {
     final flutterRoot = Platform.environment['FLUTTER_ROOT'];
     if (flutterRoot == null) return;

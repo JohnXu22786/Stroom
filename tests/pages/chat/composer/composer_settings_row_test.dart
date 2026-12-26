@@ -59,11 +59,15 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
         tester.takeException();
 
-        // All four buttons should be visible in the settings row:
+        // Keep both direct and additional controls accessible:
         // 模型, 工具, 推理, 自定义参数
         expect(find.text('模型'), findsOneWidget);
-        expect(find.text('工具'), findsOneWidget);
+
         expect(find.text('推理'), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('chat-add')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.text('工具'), findsOneWidget);
         expect(find.text('自定义参数'), findsOneWidget);
       },
     );
@@ -77,7 +81,10 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
         tester.takeException();
 
-        // Tap the custom params button
+        await tester.tap(find.byKey(const ValueKey('chat-add')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+
         await tester.ensureVisible(find.text('自定义参数'));
         await tester.tap(find.text('自定义参数'));
         await tester.pump();
@@ -89,7 +96,7 @@ void main() {
         // (Scoped to the sheet: the chip behind it has the same label.)
         expect(
           find.descendant(
-            of: find.byType(BottomSheet),
+            of: find.byType(Dialog),
             matching: find.text('自定义参数'),
           ),
           findsOneWidget,

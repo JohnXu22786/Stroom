@@ -1723,6 +1723,42 @@ class AppLocalizationsFr extends AppLocalizations {
       'Supprimer ce message ? Cette action est irréversible.';
 
   @override
+  String get chatSelectText => 'Sélectionner du texte';
+
+  @override
+  String chatTurnToolCalls(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count appels d’outil',
+      one: '1 appel d’outil',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count messages',
+      one: '1 message',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count réflexions',
+      one: '1 réflexion',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get chatThinking => 'Réflexion';
 
   @override
@@ -1900,6 +1936,44 @@ class AppLocalizationsFr extends AppLocalizations {
   String chatSavedToAppFiles(String path) {
     return 'Enregistré dans les fichiers de l’application : $path';
   }
+
+  @override
+  String get chatFavorites => 'Favoris';
+
+  @override
+  String get chatNoFavorites =>
+      'Aucun favori. Marquez un modèle avec une étoile pour l’ajouter ici.';
+
+  @override
+  String get chatAllProviders => 'Tous les fournisseurs';
+
+  @override
+  String get chatAssistants => 'Assistants';
+
+  @override
+  String get chatTopics => 'Sujets';
+
+  @override
+  String get chatAddMenu => 'Pièces jointes et paramètres';
+
+  @override
+  String get chatTopicsPinned => 'Épinglés';
+
+  @override
+  String get chatTopicsToday => 'Aujourd’hui';
+
+  @override
+  String get chatTopicsYesterday => 'Hier';
+
+  @override
+  String get chatAssistantRail => 'Barre latérale des assistants';
+
+  @override
+  String get chatAssistantNames => 'Noms des assistants';
+
+  @override
+  String get chatDraftUnavailable =>
+      'Conversation indisponible. Copiez le texte avant de fermer.';
 
   @override
   String get chatSelectModel => 'Sélectionner un modèle';
@@ -2167,11 +2241,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get chatCannotLoadFile => 'Impossible de charger le fichier';
-
-  @override
-  String chatThinkingNumbered(int index) {
-    return 'Réflexion $index';
-  }
 
   @override
   String get taskFlowUiDiscardTitle =>
@@ -14150,6 +14219,42 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
       'Supprimer ce message ? Cette action est irréversible.';
 
   @override
+  String get chatSelectText => 'Sélectionner du texte';
+
+  @override
+  String chatTurnToolCalls(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count appels d’outil',
+      one: '1 appel d’outil',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count messages',
+      one: '1 message',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count réflexions',
+      one: '1 réflexion',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get chatThinking => 'Réflexion';
 
   @override
@@ -14327,6 +14432,44 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   String chatSavedToAppFiles(String path) {
     return 'Enregistré dans les fichiers de l’application : $path';
   }
+
+  @override
+  String get chatFavorites => 'Favoris';
+
+  @override
+  String get chatNoFavorites =>
+      'Aucun favori. Marquez un modèle avec une étoile pour l’ajouter ici.';
+
+  @override
+  String get chatAllProviders => 'Tous les fournisseurs';
+
+  @override
+  String get chatAssistants => 'Assistants';
+
+  @override
+  String get chatTopics => 'Sujets';
+
+  @override
+  String get chatAddMenu => 'Pièces jointes et paramètres';
+
+  @override
+  String get chatTopicsPinned => 'Épinglés';
+
+  @override
+  String get chatTopicsToday => 'Aujourd’hui';
+
+  @override
+  String get chatTopicsYesterday => 'Hier';
+
+  @override
+  String get chatAssistantRail => 'Barre latérale des assistants';
+
+  @override
+  String get chatAssistantNames => 'Noms des assistants';
+
+  @override
+  String get chatDraftUnavailable =>
+      'Conversation indisponible. Copiez le texte avant de fermer.';
 
   @override
   String get chatSelectModel => 'Sélectionner un modèle';
@@ -14594,11 +14737,6 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
 
   @override
   String get chatCannotLoadFile => 'Impossible de charger le fichier';
-
-  @override
-  String chatThinkingNumbered(int index) {
-    return 'Réflexion $index';
-  }
 
   @override
   String get taskFlowUiDiscardTitle =>

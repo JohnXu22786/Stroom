@@ -94,11 +94,11 @@ Future<ProviderContainer> pumpChat(
   return container;
 }
 
-/// The chat list's scroll position: the page's only Scrollable whose
-/// viewport is taller than 100 logical pixels.
+/// Scope both metrics and gesture notifications to the transcript. The
+/// assistant rail and topics have their own independent scroll positions.
 ScrollPosition _chatPosition(WidgetTester tester) {
   final finder = find.descendant(
-    of: find.byType(ChatPage),
+    of: find.byType(ChatAnimatedList),
     matching: find.byType(Scrollable),
     skipOffstage: false,
   );
@@ -308,7 +308,7 @@ void main() {
       // animation remains active so this isolates the pending-follow gate.
       final listFinder = find
           .descendant(
-            of: find.byType(ChatPage),
+            of: find.byType(ChatAnimatedList),
             matching: find.byType(Scrollable),
             skipOffstage: false,
           )
@@ -586,7 +586,10 @@ void main() {
 
       // Back at the bottom, auto-scroll re-engages.
       await scrollToBottom(tester);
-      await pumpUntil(tester, () => _isAtBottom(tester));
+      // The sidebars narrow the transcript, so the same text wraps to more
+      // lines. Allow the larger ballistic correction to settle before
+      // measuring the next growth. Keep the distance assertion unchanged.
+      await pumpUntil(tester, () => _isAtBottom(tester), maxFrames: 80);
       expect(_isAtBottom(tester), isTrue,
           reason: 'precondition: back at the bottom after the shrink');
 
