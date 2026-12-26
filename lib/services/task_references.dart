@@ -50,7 +50,7 @@ class TaskReferences {
         selected = mapping;
       }
     }
-    return selected?.relative(library, value) ?? value;
+    return selected == null ? value : selected.relative(library, value);
   }
 
   /// Keep a picker selection current until a notifier owns the task.

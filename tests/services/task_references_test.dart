@@ -196,6 +196,10 @@ void main() {
         'special/clip.mp4');
     expect(TaskReferences.remapRelative('pictures', 'old/clip.mp4', mappings),
         'old/clip.mp4');
+    expect(
+        TaskReferences.remapRelative(
+            'texts', 'old/child/item.txt', [TaskReferences('texts', 'old', null)]),
+        isNull);
   });
 
   if (kIsWeb) {
