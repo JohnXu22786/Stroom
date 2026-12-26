@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 
 import 'storage_service.dart';
 
+import '../utils/directory_file_kind.dart';
 import '../utils/directory_store.dart';
 
 typedef DirectoryChange = ({String root, String from, String? to});
@@ -13,6 +14,9 @@ typedef DirectoryChange = ({String root, String from, String? to});
 /// Startup enables this only after the entire installation has been converted.
 abstract final class DirectoryMode {
   static bool enabled = false;
+
+  /// Routes typed libraries through the shared root when explicitly activated.
+  static bool unified = false;
 
   /// Override for isolated roots in tests.
   static DirectoryStore Function(String root)? open;
@@ -75,6 +79,7 @@ abstract final class DirectoryMode {
     String? to,
     Future<T> Function() commit,
   ) => _enqueue(() async {
+    root = canonicalRoot(root);
     final T result;
     _active = Completer<DirectoryChange?>();
     DirectoryChange? committed;
@@ -98,9 +103,18 @@ abstract final class DirectoryMode {
 
   /// Parse only the actual library root. Never guess from a basename or
   /// a matching directory segment in an unrelated absolute path.
+  static String canonicalRoot(String root) {
+    if (unified &&
+        const {'texts', 'tts_audio', 'videos', 'pictures'}.contains(root)) {
+      return 'files';
+    }
+    return root;
+  }
+
   static Future<({String root, String relative})?> locate(String value) async {
     final documents = kIsWeb ? null : await AppStorage.directory;
     for (final root in const [
+      'files',
       'texts',
       'tts_audio',
       'videos',
@@ -116,9 +130,35 @@ abstract final class DirectoryMode {
             .replaceAll(p.separator, '/');
         if (!DirectoryStore.isValidPath(relative))
           throw DirectoryEntryUnavailable(value);
-        return (root: root, relative: relative);
+        final logicalRoot = unified && root == 'files'
+            ? _typedRootFor(relative) ?? root
+            : root;
+        return (root: logicalRoot, relative: relative);
       }
     }
+    return null;
+  }
+
+  static String? _typedRootFor(String relative) {
+    // Preserve file_opener's native content probe for containers that may hold
+    // either audio or video data.
+    if (const {
+      'avi',
+      'flv',
+      'mov',
+      'mpeg',
+      'mpg',
+    }.contains(DirectoryFileKindClassifier.extension(relative))) {
+      return null;
+    }
+    if (DirectoryFileKindClassifier.matches(relative, DirectoryFileKind.text))
+      return 'texts';
+    if (DirectoryFileKindClassifier.matches(relative, DirectoryFileKind.audio))
+      return 'tts_audio';
+    if (DirectoryFileKindClassifier.matches(relative, DirectoryFileKind.video))
+      return 'videos';
+    if (DirectoryFileKindClassifier.matches(relative, DirectoryFileKind.image))
+      return 'pictures';
     return null;
   }
 
@@ -129,6 +169,12 @@ abstract final class DirectoryMode {
   }
 
   static Future<DirectoryStore> store(String root) async {
+    return rawStore(canonicalRoot(root));
+  }
+
+  /// Opens a physical root without applying unified routing. Migration code
+  /// uses this to access legacy library roots during cutover.
+  static Future<DirectoryStore> rawStore(String root) async {
     if (open != null) return open!(root);
     if (kIsWeb) return DirectoryStore.web(root);
     return DirectoryStore.native(

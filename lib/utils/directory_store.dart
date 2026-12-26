@@ -74,8 +74,14 @@ class DirectoryStore {
       path.split('/').every(_Session._valid);
 
   void _validateRoot() {
-    if (!const {'pictures', 'videos', 'texts', 'tts_audio', 'attachments'}
-        .contains(root)) {
+    if (!const {
+      'pictures',
+      'videos',
+      'texts',
+      'tts_audio',
+      'files',
+      'attachments',
+    }.contains(root)) {
       throw ArgumentError.value(root);
     }
   }
