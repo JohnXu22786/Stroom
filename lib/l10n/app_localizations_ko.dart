@@ -1858,6 +1858,39 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get chatFavorites => '즐겨찾기';
+
+  @override
+  String get chatNoFavorites => '즐겨찾기가 없습니다. 모델에 별표를 표시하여 추가하세요.';
+
+  @override
+  String get chatAllProviders => '모든 제공업체';
+
+  @override
+  String get chatAssistants => '어시스턴트';
+
+  @override
+  String get chatTopics => '주제';
+
+  @override
+  String get chatAddMenu => '첨부 파일 및 설정';
+
+  @override
+  String get chatTopicsPinned => '고정됨';
+
+  @override
+  String get chatTopicsToday => '오늘';
+
+  @override
+  String get chatTopicsYesterday => '어제';
+
+  @override
+  String get chatAssistantRail => '어시스턴트 사이드바';
+
+  @override
+  String get chatAssistantNames => '어시스턴트 이름 목록';
+
+  @override
   String get chatSelectModel => '모델 선택';
 
   @override
@@ -13767,6 +13800,39 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String chatSavedToAppFiles(String path) {
     return '앱 파일에 저장됨: $path';
   }
+
+  @override
+  String get chatFavorites => '즐겨찾기';
+
+  @override
+  String get chatNoFavorites => '즐겨찾기가 없습니다. 모델에 별표를 표시하여 추가하세요.';
+
+  @override
+  String get chatAllProviders => '모든 제공업체';
+
+  @override
+  String get chatAssistants => '어시스턴트';
+
+  @override
+  String get chatTopics => '주제';
+
+  @override
+  String get chatAddMenu => '첨부 파일 및 설정';
+
+  @override
+  String get chatTopicsPinned => '고정됨';
+
+  @override
+  String get chatTopicsToday => '오늘';
+
+  @override
+  String get chatTopicsYesterday => '어제';
+
+  @override
+  String get chatAssistantRail => '어시스턴트 사이드바';
+
+  @override
+  String get chatAssistantNames => '어시스턴트 이름 목록';
 
   @override
   String get chatSelectModel => '모델 선택';

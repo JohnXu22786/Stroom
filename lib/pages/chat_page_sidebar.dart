@@ -1,0 +1,646 @@
+part of 'chat_page.dart';
+
+// ignore_for_file: invalid_use_of_protected_member
+
+// The expanded assistant list previews exactly the topic a tap will open.
+// Reading a topic does not change its modification date.
+Conversation? _assistantTopic(List<Conversation> all, String assistantId,
+    SharedPreferences? prefs, String? active) {
+  final saved = prefs?.getString('chat_last_topic_$assistantId');
+  final topics = all.where((c) => c.assistantId == assistantId);
+  return topics.where((c) => c.id == active).firstOrNull ??
+      topics.where((c) => c.id == saved).firstOrNull ??
+      topics.firstOrNull;
+}
+
+extension _ChatNavigation on _ChatPageState {
+  void _closeDrawer() => _shellKey.currentState?.closeDrawer();
+
+  Future<void> _newTopic(Assistant? assistant) async {
+    final request = ++_switchRequest;
+    final admission = _savingUserMessage;
+    if (admission != null) await admission.future;
+    if (!mounted || request != _switchRequest) return;
+    _closeDrawer();
+    ref.read(selectedAssistantIdProvider.notifier).state = assistant?.id;
+    ref
+        .read(conversationsProvider.notifier)
+        .createConversation(assistantId: assistant?.id);
+  }
+
+  bool get _canRestoreTopic =>
+      ChatTabVisibility.of(context) &&
+      RootRouteVisibilityScope.of(context) &&
+      ModalRoute.isCurrentOf(context) == true;
+
+  Future<void> _switchAssistant(Assistant assistant,
+      {bool automatic = false}) async {
+    final request = ++_switchRequest;
+    final previous = ref.read(activeConversationIdProvider);
+    await ref.read(conversationsProvider.notifier).ready;
+    final prefs = await SharedPreferences.getInstance();
+    final admission = _savingUserMessage;
+    if (admission != null) await admission.future;
+    if (!mounted ||
+        (automatic && !_canRestoreTopic) ||
+        request != _switchRequest ||
+        previous != ref.read(activeConversationIdProvider) ||
+        !ref.read(assistantProvider).any((a) => a.id == assistant.id)) {
+      return;
+    }
+    _closeDrawer();
+    final all = ref.read(conversationsProvider);
+    final current = all.where((c) => c.id == previous).firstOrNull;
+    if (current?.assistantId == assistant.id) return;
+    final target = _assistantTopic(all, assistant.id, prefs, previous);
+    ref.read(selectedAssistantIdProvider.notifier).state = assistant.id;
+    final notifier = ref.read(conversationsProvider.notifier);
+    if (target == null) {
+      notifier.createConversation(assistantId: assistant.id);
+    } else {
+      notifier.selectConversation(target.id);
+    }
+  }
+
+  Widget _buildChatShell(Widget page, Assistant? assistant) {
+    final cs = Theme.of(context).colorScheme;
+    return LayoutBuilder(builder: (context, constraints) {
+      final compact = constraints.maxWidth < 640;
+      final panelWidth = (constraints.maxWidth - 32).clamp(200.0, 340.0);
+      Widget sidebar() {
+        final child = _ChatSidebar(
+          rail: compact || _railVisible,
+          topics: compact || _topicsVisible,
+          compact: compact,
+          topicWidth: (constraints.maxWidth * .28).clamp(220.0, 280.0),
+          assistant: assistant,
+          onAssistant: _switchAssistant,
+          onCreate: () => AssistantSelectionPage.showCreateAssistantDialog(
+              this.context, ref),
+          onMarket: () => showBuiltInPromptSelector(this.context, ref),
+          onEdit: (a) => showAssistantFullEditDialog(this.context, ref, a),
+          onTopic: (topic) async {
+            final request = ++_switchRequest;
+            final admission = _savingUserMessage;
+            if (admission != null) await admission.future;
+            if (!mounted || request != _switchRequest) return;
+            _closeDrawer();
+            ref.read(selectedAssistantIdProvider.notifier).state =
+                assistant?.id;
+            ref
+                .read(conversationsProvider.notifier)
+                .selectConversation(topic.id, bindIfUnassigned: assistant?.id);
+          },
+          onNew: () => _newTopic(assistant),
+          onClose: compact
+              ? _closeDrawer
+              : () => setState(() => _topicsVisible = false),
+          onRail: () => setState(() => _railVisible = !_railVisible),
+          manageAssistants: () {
+            _closeDrawer();
+            Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                    builder: (ctx) => AssistantSelectionPage(onSelect: (a) {
+                          Navigator.pop(ctx);
+                          _switchAssistant(a);
+                        })));
+          },
+          manageTopics: () async {
+            final admission = _savingUserMessage;
+            if (admission != null) await admission.future;
+            if (!context.mounted) return;
+            _closeDrawer();
+            ref.read(selectedAssistantIdProvider.notifier).state =
+                assistant?.id;
+            Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                    builder: (_) =>
+                        const TopicSelectionPage(returnToChat: true)));
+          },
+        );
+        // Keep the focused search field mounted as the keyboard opens.
+        return SingleChildScrollView(
+            primary: false,
+            child: SizedBox(
+              height: constraints.maxHeight.clamp(320.0, double.infinity),
+              child: child,
+            ));
+      }
+
+      return Scaffold(
+        key: _shellKey,
+        // A drawer covers the reply without changing the current route.
+        // Retry the visibility probe once it closes on the same topic.
+        onDrawerChanged: (open) {
+          if (!open && mounted && _pendingReplyRead != null) setState(() {});
+        },
+        resizeToAvoidBottomInset: false,
+        backgroundColor: cs.surfaceContainerLow,
+        drawer: compact
+            ? Drawer(
+                width: panelWidth,
+                shape: const RoundedRectangleBorder(),
+                child: sidebar())
+            : null,
+        body: Row(children: [
+          if (!compact && (_railVisible || _topicsVisible)) sidebar(),
+          Expanded(key: const ValueKey('chat-pane'), child: page),
+        ]),
+      );
+    });
+  }
+
+  void _toggleNavigation() {
+    final scaffold = _shellKey.currentState!;
+    if (scaffold.hasDrawer) {
+      scaffold.openDrawer();
+    } else {
+      setState(() => _topicsVisible = !_topicsVisible);
+    }
+  }
+}
+
+class _ChatSidebar extends ConsumerStatefulWidget {
+  const _ChatSidebar(
+      {required this.rail,
+      required this.topics,
+      required this.compact,
+      required this.topicWidth,
+      required this.assistant,
+      required this.onAssistant,
+      required this.onCreate,
+      required this.onMarket,
+      required this.onEdit,
+      required this.onTopic,
+      required this.onNew,
+      required this.onClose,
+      required this.onRail,
+      required this.manageAssistants,
+      required this.manageTopics});
+  final bool rail, topics, compact;
+  final double topicWidth;
+  final Assistant? assistant;
+  final ValueChanged<Assistant> onAssistant, onEdit;
+  final VoidCallback onCreate, onMarket;
+  final ValueChanged<Conversation> onTopic;
+  final VoidCallback onNew, onClose, onRail, manageAssistants, manageTopics;
+  @override
+  ConsumerState<_ChatSidebar> createState() => _ChatSidebarState();
+}
+
+class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
+  SharedPreferences? _preferences;
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((prefs) {
+      if (mounted) setState(() => _preferences = prefs);
+    });
+  }
+
+  bool names = false;
+  // The list recycles its search field when scrolling through long results.
+  // Keep the visible text and the active filter in the same controller.
+  final _search = TextEditingController();
+  final _hintStates = WidgetStatesController();
+  bool searching = false;
+  OverlayEntry? preview;
+  Timer? hover;
+  @override
+  void didUpdateWidget(_ChatSidebar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.assistant?.id != widget.assistant?.id ||
+        oldWidget.topics != widget.topics) {
+      _search.clear();
+      searching = false;
+      names = false;
+    }
+    if (!widget.rail) _hidePreview();
+  }
+
+  void _hidePreview() {
+    hover?.cancel();
+    preview?.remove();
+    preview?.dispose();
+    preview = null;
+  }
+
+  @override
+  void dispose() {
+    _hidePreview();
+    _search.dispose();
+    _hintStates.dispose();
+    super.dispose();
+  }
+
+  void _preview(BuildContext origin, Assistant assistant) {
+    _hidePreview();
+    final box = origin.findRenderObject() as RenderBox;
+    final overlay = Overlay.of(context);
+    final position = box.localToGlobal(Offset.zero,
+        ancestor: overlay.context.findRenderObject());
+    final cs = Theme.of(context).colorScheme;
+
+    preview = OverlayEntry(
+        builder: (ctx) => IgnorePointer(
+                child: Stack(children: [
+              Positioned.fill(
+                  child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
+                      child: ColoredBox(
+                          color: cs.surface.withValues(alpha: .36)))),
+              Positioned.fill(
+                  child: SafeArea(
+                      minimum: const EdgeInsets.all(8),
+                      child: CustomSingleChildLayout(
+                          delegate: _PreviewLayout(position.dy -
+                              MediaQuery.paddingOf(ctx)
+                                  .top
+                                  .clamp(8.0, double.infinity)),
+                          child: Row(children: [
+                            Material(
+                                color: cs.surface,
+                                elevation: 3,
+                                borderRadius: BorderRadius.circular(14),
+                                child: _emoji(assistant)),
+                            const SizedBox(width: 12),
+                            Flexible(
+                                child: Material(
+                                    color: cs.surface,
+                                    elevation: 3,
+                                    borderRadius: BorderRadius.circular(16),
+                                    child: Padding(
+                                        padding: const EdgeInsets.all(12),
+                                        child: ConstrainedText(assistant.name,
+                                            maxLines: 2,
+                                            style: Theme.of(ctx)
+                                                .textTheme
+                                                .titleMedium))))
+                          ]))))
+            ])));
+    overlay.insert(preview!);
+  }
+
+  Widget _emoji(Assistant a) => SizedBox.square(
+      dimension: 48,
+      child: Center(
+          child: Text(a.emoji,
+              textScaler: TextScaler.noScaling,
+              style: const TextStyle(fontSize: 24))));
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
+    // MouseRegion.onExit is skipped if a hovered item is removed.
+    ref.listen(assistantProvider, (_, __) => _hidePreview());
+    final assistants = ref.watch(assistantProvider);
+    final active = ref.watch(activeConversationIdProvider);
+    final running = ref.watch(streamingConversationsProvider);
+    final assistant = widget.assistant;
+    final all = ref.watch(conversationsProvider);
+    final topics = pinnedFirstStable(all
+        .where((c) => c.assistantId == assistant?.id || c.assistantId == null)
+        .toList());
+    final loading = ref.watch(conversationsInitialLoadProvider).isLoading ||
+        ref.watch(assistantInitialLoadProvider).isLoading;
+    final today = DateUtils.dateOnly(DateTime.now());
+    String section(Conversation topic) {
+      if (topic.isPinned) return l.chatTopicsPinned;
+      final day = topic.updatedAt.toLocal();
+      if (DateUtils.isSameDay(today, day)) {
+        return l.chatTopicsToday;
+      }
+      if (DateUtils.isSameDay(DateUtils.addDaysToDate(today, -1), day)) {
+        return l.chatTopicsYesterday;
+      }
+      return MaterialLocalizations.of(context).formatShortDate(day);
+    }
+
+    String topicName(Conversation c) =>
+        c.title.isEmpty ? l.conversationNew : c.title;
+    final recent = {
+      if (names)
+        for (final a in assistants)
+          a.id: _assistantTopic(all, a.id, _preferences, active)
+    };
+    final showNames = names;
+    final query = _search.text.trim().toLowerCase();
+    final matches =
+        assistants.where((a) => a.name.toLowerCase().contains(query)).toList();
+    final filtered = topics
+        .where((c) => topicName(c).toLowerCase().contains(query))
+        .toList();
+    void toggleNames() {
+      _hidePreview();
+      setState(() {
+        names = !showNames;
+        _search.clear();
+        searching = false;
+      });
+    }
+
+    Widget railItem(Assistant a) => Builder(builder: (ctx) {
+          final selected = assistant?.id == a.id;
+          return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Semantics(
+                label: a.name,
+                selected: selected,
+                button: true,
+                child: MouseRegion(
+                    onEnter: (_) {
+                      _hidePreview();
+                      hover = Timer(const Duration(milliseconds: 450), () {
+                        if (ctx.mounted) _preview(ctx, a);
+                      });
+                    },
+                    onExit: (_) => _hidePreview(),
+                    child: GestureDetector(
+                      onLongPressStart: (_) => _preview(ctx, a),
+                      onLongPressEnd: (_) => _hidePreview(),
+                      onLongPressCancel: _hidePreview,
+                      child: Material(
+                          color: selected ? cs.surface : Colors.transparent,
+                          borderRadius: BorderRadius.circular(14),
+                          child: InkWell(
+                            key: ValueKey('rail-${a.id}'),
+                            borderRadius: BorderRadius.circular(14),
+                            onTap: () {
+                              _hidePreview();
+                              widget.onAssistant(a);
+                            },
+                            child: Stack(
+                                alignment: AlignmentDirectional.centerStart,
+                                children: [
+                                  _emoji(a),
+                                  if (selected)
+                                    Container(
+                                        width: 3, height: 23, color: cs.primary)
+                                ]),
+                          )),
+                    )),
+              ));
+        });
+    final panel = Material(
+        color: cs.surfaceContainerLow,
+        child: Row(children: [
+          if (widget.rail && !showNames)
+            Container(
+                width: 64,
+                color: cs.surfaceContainer,
+                child: Column(children: [
+                  Semantics(
+                      expanded: !widget.compact,
+                      child: IconButton(
+                          icon: const Icon(Icons.view_sidebar_outlined),
+                          tooltip: widget.compact
+                              ? l.chatAssistantNames
+                              : l.chatAssistantRail,
+                          onPressed:
+                              widget.compact ? toggleNames : widget.onRail)),
+                  Expanded(
+                      child: ListView(
+                          primary: false,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          children: [for (final a in assistants) railItem(a)])),
+                  Semantics(
+                      expanded: false,
+                      child: IconButton(
+                          icon: const Icon(Icons.people_outline),
+                          tooltip: l.chatAssistantNames,
+                          onPressed: toggleNames)),
+                  IconButton(
+                      icon: const Icon(Icons.add),
+                      tooltip: l.assistantCreateNew,
+                      onPressed: widget.onCreate),
+                  IconButton(
+                      icon: const Icon(Icons.settings_outlined),
+                      tooltip: l.assistantSelectionTitle,
+                      onPressed: widget.manageAssistants),
+                ])),
+          if (widget.topics || showNames)
+            Expanded(
+                child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Column(children: [
+                      Row(children: [
+                        if (!widget.rail && !showNames)
+                          Semantics(
+                              expanded: false,
+                              child: IconButton(
+                                  onPressed: widget.onRail,
+                                  tooltip: l.chatAssistantRail,
+                                  icon:
+                                      const Icon(Icons.view_sidebar_outlined))),
+                        Expanded(
+                            child: Semantics(
+                                expanded: showNames,
+                                child: TextButton(
+                                    onPressed: toggleNames,
+                                    child: Row(children: [
+                                      Flexible(
+                                          child: ConstrainedText(
+                                              showNames
+                                                  ? l.chatAssistants
+                                                  : assistant?.name ??
+                                                      l.assistantSelectionTitle,
+                                              maxLines: 1,
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .titleSmall)),
+                                      Icon(
+                                          showNames
+                                              ? Icons.expand_less
+                                              : Icons.expand_more,
+                                          size: 18)
+                                    ])))),
+                        IconButton(
+                            onPressed: showNames ? toggleNames : widget.onClose,
+                            tooltip: l.actionClose,
+                            icon: const Icon(Icons.close_rounded, size: 18))
+                      ]),
+                      Expanded(
+                          child: ListView(primary: false, children: [
+                        if (!showNames)
+                          ListTile(
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14)),
+                              tileColor: cs.surface,
+                              leading: Icon(Icons.edit_square,
+                                  color: cs.primary, size: 19),
+                              title: ConstrainedText(l.topicSelectionNewTopic,
+                                  maxLines: 1),
+                              onTap: widget.onNew),
+                        const SizedBox(height: 8),
+                        if (!searching)
+                          Material(
+                              color: cs.surface,
+                              borderRadius: BorderRadius.circular(14),
+                              child: ListTile(
+                                  dense: true,
+                                  leading: const Icon(Icons.search_rounded,
+                                      size: 18),
+                                  title: ConstrainedText(l.conversationSearch,
+                                      maxLines: 1),
+                                  onTap: () =>
+                                      setState(() => searching = true)))
+                        else
+                          TextField(
+                              autofocus: true,
+                              key: ValueKey(showNames),
+                              controller: _search,
+                              statesController: _hintStates,
+                              onChanged: (_) => setState(() {}),
+                              decoration: InputDecoration(
+                                  isDense: true,
+                                  suffixIcon: IconButton(
+                                      icon: const Icon(Icons.close_rounded),
+                                      tooltip: l.searchClose,
+                                      onPressed: () => setState(() {
+                                            _search.clear();
+                                            searching = false;
+                                          })),
+                                  hint: ConstrainedInputHint(
+                                      l.conversationSearch,
+                                      statesController: _hintStates),
+                                  filled: true,
+                                  fillColor: cs.surface,
+                                  border: OutlineInputBorder(
+                                      borderSide: BorderSide.none,
+                                      borderRadius:
+                                          BorderRadius.circular(14)))),
+                        const SizedBox(height: 8),
+                        if (loading)
+                          Text(l.chatLoadingConversation)
+                        else if (showNames) ...[
+                          if (matches.isEmpty)
+                            Text(assistants.isEmpty
+                                ? l.assistantEmptyState
+                                : l.batchDlgNoMatches),
+                          for (final a in matches)
+                            ListTile(
+                                leading: _emoji(a),
+                                title: ConstrainedText(a.name, maxLines: 2),
+                                subtitle: ConstrainedText(
+                                    recent[a.id] == null
+                                        ? l.topicSelectionEmptyTitle
+                                        : topicName(recent[a.id]!),
+                                    maxLines: 1),
+                                selected: assistant?.id == a.id,
+                                trailing: assistant?.id == a.id
+                                    ? const Icon(Icons.check)
+                                    : null,
+                                onTap: () {
+                                  toggleNames();
+                                  widget.onAssistant(a);
+                                })
+                        ] else ...[
+                          if (filtered.isEmpty)
+                            Text(
+                                topics.isEmpty
+                                    ? l.topicSelectionEmptyTitle
+                                    : l.conversationNoMatches,
+                                style: Theme.of(context).textTheme.bodySmall),
+                          for (final (i, c) in filtered.indexed) ...[
+                            if (i == 0 ||
+                                section(c) != section(filtered[i - 1]))
+                              Padding(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                                  child: ConstrainedText(section(c),
+                                      maxLines: 1,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelSmall
+                                          ?.copyWith(
+                                              color: cs.onSurfaceVariant))),
+                            ListTile(
+                                dense: true,
+                                contentPadding:
+                                    const EdgeInsets.symmetric(horizontal: 12),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12)),
+                                selected: active == c.id,
+                                selectedTileColor: cs.surfaceContainerHighest,
+                                selectedColor: cs.onSurface,
+                                title: ConstrainedText(
+                                    c.title.isEmpty
+                                        ? l.conversationNew
+                                        : c.title,
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                        fontWeight: active == c.id
+                                            ? FontWeight.bold
+                                            : FontWeight.normal)),
+                                trailing: c.isPinned
+                                    ? const Icon(Icons.push_pin_outlined,
+                                        size: 16)
+                                    : c.isUnread(
+                                            isRunning: running.contains(c.id))
+                                        ? const Icon(Icons.circle, size: 8)
+                                        : null,
+                                onTap: () => widget.onTopic(c))
+                          ]
+                        ]
+                      ])),
+                      Row(children: [
+                        if (showNames)
+                          IconButton(
+                              icon: const Icon(Icons.add),
+                              tooltip: l.assistantCreateNew,
+                              onPressed: widget.onCreate),
+                        Expanded(
+                            child: TextButton(
+                                onPressed: showNames
+                                    ? widget.manageAssistants
+                                    : widget.manageTopics,
+                                child: ConstrainedText(
+                                    showNames
+                                        ? l.assistantSelectionTitle
+                                        : l.conversationsTitle,
+                                    maxLines: 1))),
+                        if (showNames)
+                          IconButton(
+                              onPressed: widget.onMarket,
+                              tooltip: l.assistantMarketTooltip,
+                              icon: const Icon(Icons.storefront_outlined)),
+                        if (!showNames && assistant != null)
+                          IconButton(
+                              onPressed: () => widget.onEdit(assistant),
+                              tooltip: l.topicSelectionEditAssistant,
+                              icon: const Icon(Icons.tune))
+                      ])
+                    ])))
+        ]));
+    if (widget.compact) return panel;
+    // Opening names temporarily expands the rail without changing the user's
+    // topic visibility preference. Closing or selecting restores its width.
+    return SizedBox(
+      width: (widget.rail ? 64.0 : 0) +
+          (widget.topics || showNames ? widget.topicWidth : 0),
+      child: panel,
+    );
+  }
+}
+
+// The name can occupy several times its nominal height at large text scales.
+// Position after layout so even the bottom rail item has room for both lines.
+class _PreviewLayout extends SingleChildLayoutDelegate {
+  const _PreviewLayout(this.top);
+  final double top;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      constraints.copyWith(minHeight: 0);
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) =>
+      Offset(0, top.clamp(0.0, size.height - childSize.height));
+
+  @override
+  bool shouldRelayout(_PreviewLayout oldDelegate) => top != oldDelegate.top;
+}

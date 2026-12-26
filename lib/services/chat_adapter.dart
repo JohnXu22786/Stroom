@@ -59,6 +59,9 @@ class AvailableModel {
   /// 模型的 API 模型 ID（绝对身份，重命名显示名后不变）
   final String modelId;
 
+  /// Separate local configurations may share the same API model ID.
+  final String? localModelId;
+
   /// 供应商名称（与 [displayName] 中的供应商部分一致）
   final String providerName;
 
@@ -75,6 +78,7 @@ class AvailableModel {
   const AvailableModel({
     required this.displayName,
     this.modelId = '',
+    this.localModelId,
     this.providerName = '',
     this.providerConfigId = '',
     required this.configIndex,
@@ -1034,6 +1038,7 @@ List<AvailableModel> availableLlmModels(ProviderEntriesState entriesState) {
         AvailableModel(
           displayName: displayName,
           modelId: model.modelId,
+          localModelId: model.id,
           providerName: config.providerName,
           providerConfigId: config.id,
           configIndex: ci,

@@ -363,7 +363,8 @@ extension _ChatPagePersistenceExt on _ChatPageState {
     void Function(String messageId)? onUserMessageCreated,
     bool allowDuringHistoryModification = false,
   }) async {
-    if (_isModifyingHistory && !allowDuringHistoryModification) return null;
+    if (_viewingArchive ||
+        (_isModifyingHistory && !allowDuringHistoryModification)) return null;
     // Guard: only block sending if THIS conversation is streaming,
     // not if another conversation happens to be streaming elsewhere.
     String? convId = ref.read(activeConversationIdProvider);
@@ -379,6 +380,14 @@ extension _ChatPagePersistenceExt on _ChatPageState {
     // during the async gap between the guard above and the synchronous
     // _streams insertion inside manager.startStreaming.
     if (convId != null && _pendingSendConvIds.contains(convId)) return null;
+    if (_savingUserMessage != null) return null;
+    final admission = _savingUserMessage = Completer<void>();
+    void releaseNavigation() {
+      if (!identical(admission, _savingUserMessage)) return;
+      _savingUserMessage = null;
+      admission.complete();
+    }
+
     try {
       if (convId != null) {
         _pendingSendConvIds.add(convId);
@@ -404,7 +413,11 @@ extension _ChatPagePersistenceExt on _ChatPageState {
       );
       if (convId == null) {
         await AppLogService.info('ChatPage', '无活跃对话，创建新对话');
-        ref.read(conversationsProvider.notifier).createConversation();
+        ref.read(conversationsProvider.notifier).createConversation(
+              assistantId: (ref.read(selectedAssistantProvider) ??
+                      ref.read(assistantProvider).firstOrNull)
+                  ?.id,
+            );
         convId = ref.read(activeConversationIdProvider);
         await AppLogService.info('ChatPage', '新对话创建完成: $convId');
       }
@@ -504,6 +517,7 @@ extension _ChatPagePersistenceExt on _ChatPageState {
       try {
         result = await _startStreaming(
           text,
+          onRegistered: releaseNavigation,
           capturedConvId: convId,
           historyOverride: historyForStream,
           requestHistoryOverride: requestHistory,
@@ -538,6 +552,7 @@ extension _ChatPagePersistenceExt on _ChatPageState {
       } catch (_) {}
       return result;
     } finally {
+      releaseNavigation();
       if (countdownPaused && !countdownResolved) {
         countdownResolved = true;
         await temporaryCountdownNotifier?.finishTemporaryCountdown(
@@ -545,7 +560,7 @@ extension _ChatPagePersistenceExt on _ChatPageState {
           successful: false,
         );
       }
-      if (convId != null) _pendingSendConvIds.remove(convId);
+      _releasePendingSend(convId);
     }
   }
 }

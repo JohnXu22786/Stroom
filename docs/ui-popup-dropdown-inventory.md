@@ -15,7 +15,7 @@ Counts below come from tracked Dart files at the documentation baseline (`84f78a
 | `tool/` | 1 | Utility source |
 | **Total** | **1108** | **645 production files in guide scope** |
 
-The production census found **25** `PopupMenuButton`, **1** `showMenu`, **33** legacy `DropdownButton` / `DropdownButtonFormField`, and **2** `OverlayEntry` owners. There are no production call sites for `DropdownMenu`, `MenuAnchor`, `MenuItemButton`, `Autocomplete`, or `RawAutocomplete`. The [UI guidelines](ui-guidelines.md) explain component selection, shared styling, and review expectations.
+The baseline production census found **25** `PopupMenuButton`, **1** `showMenu`, **33** legacy `DropdownButton` / `DropdownButtonFormField`, and **2** `OverlayEntry` owners. There are no production call sites for `DropdownMenu`, `MenuAnchor`, `MenuItemButton`, `Autocomplete`, or `RawAutocomplete`. The [UI guidelines](ui-guidelines.md) explain component selection, shared styling, and review expectations.
 
 ## Shared menu styling
 
@@ -33,6 +33,7 @@ Line links below are source locations at this inventory baseline. Refresh them a
 | Screen / component | Source call sites |
 |---|---|
 | anki page | [`396`](../lib/pages/anki_page.dart#L396) |
+| chat toolbar | [Conversation actions](../lib/pages/chat_page_ui.dart#L720) |
 | conversations page | [`496`](../lib/pages/conversations_page.dart#L496) |
 | ocr page | [`609`](../lib/pages/ocr_page.dart#L609), [`1269`](../lib/pages/ocr_page.dart#L1269) |
 | provider config page | [`1372`](../lib/pages/provider_config_page.dart#L1372) |
@@ -93,6 +94,8 @@ Line links below are source locations at this inventory baseline. Refresh them a
 | drag sort area | [`329`](../lib/widgets/drag_sort_area.dart#L329) |
 
 ## Reviewed exclusions and boundaries
+
+- [Chat sidebar](../lib/pages/chat_page_sidebar.dart) uses an additional non-interactive overlay for the assistant name and emoji preview on hover or long press. The toolbar popup and this preview were added after the census above.
 
 - [`lib/pages/llm_model_config_shared.dart`](../lib/pages/llm_model_config_shared.dart) owns a suggestion-list `OverlayEntry`; it is selection UI and shares the menu surface/shape treatment.
 - [`lib/widgets/drag_sort_area.dart`](../lib/widgets/drag_sort_area.dart) owns an `OverlayEntry` for drag-release feedback, not a menu or selectable list.

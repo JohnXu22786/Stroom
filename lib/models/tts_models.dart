@@ -485,7 +485,7 @@ List<String> selectedInBlockOrder({
 
 /// Ensures the effort param of [params] matches the effort toggle state in
 /// [values]:
-/// - toggle ON: writes the first option when none was selected yet;
+/// - toggle ON: writes the first option when the selection is missing or removed;
 /// - toggle OFF: removes any leftover effort value (so the request stops
 ///   sending it and the chip shows "推理").
 /// Returns [values] unchanged when nothing needs writing (so callers can
@@ -509,7 +509,7 @@ Map<String, String> ensureEffortValue(
   }
   if (effortEnabled) {
     if (effort.options.isNotEmpty &&
-        (values[effort.paramName]?.isNotEmpty ?? false) != true) {
+        !effort.options.contains(values[effort.paramName])) {
       return {...values, effort.paramName: effort.options.first};
     }
     return values;

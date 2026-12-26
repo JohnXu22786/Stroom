@@ -244,7 +244,9 @@ void main() {
         'temperature': '0.25',
       });
 
-      await tester.tap(find.text('Model B | RenamedProvider'));
+      await tester.tap(find.text('Model B'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.sort));
       await tester.pumpAndSettle();
       final rows = find.descendant(
         of: find.byType(ReorderableListView),
@@ -388,7 +390,9 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('shared | OpenAI').first);
+        await tester.tap(find.text('shared').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.sort));
         await tester.pumpAndSettle();
 
         final rows = find.descendant(
@@ -495,7 +499,9 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('shared | OpenAI').first);
+        await tester.tap(find.text('shared').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.sort));
         await tester.pumpAndSettle();
 
         final rows = find.descendant(
@@ -576,7 +582,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('beta | OpenAI'), findsOneWidget);
+        expect(find.text('beta'), findsOneWidget);
         final container = ProviderScope.containerOf(
           tester.element(find.byType(ChatPage)),
         );
@@ -585,7 +591,9 @@ void main() {
         expect(container.read(reasoningEnabledProvider), isTrue);
         expect(container.read(reasoningEffortProvider), 'high');
 
-        await tester.tap(find.text('beta | OpenAI'));
+        await tester.tap(find.text('beta'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.sort));
         await tester.pumpAndSettle();
         final modelList = tester.widget<ReorderableListView>(
           find.byType(ReorderableListView),
@@ -598,7 +606,7 @@ void main() {
         // Closing and reopening rebuilds the panel from the persisted order.
         await tester.tapAt(const Offset(10, 10));
         await tester.pumpAndSettle();
-        expect(find.text('beta | OpenAI'), findsOneWidget);
+        expect(find.text('beta'), findsOneWidget);
         expect(container.read(reasoningEnabledProvider), isTrue);
         expect(container.read(reasoningEffortProvider), 'high');
         container.read(reasoningEffortProvider.notifier).state = 'low';
@@ -638,7 +646,9 @@ void main() {
           {'providerConfigId': configId, 'modelId': 'model-a'},
         ]);
 
-        await tester.tap(find.text('beta | OpenAI'));
+        await tester.tap(find.text('beta'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.sort));
         await tester.pumpAndSettle();
         final selectedCheck = tester.getRect(find.byIcon(Icons.check));
         final betaRow = tester.getRect(find.text('beta | OpenAI').last);
@@ -750,7 +760,9 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Shared name | OpenAI'));
+        await tester.tap(find.text('Shared name'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.sort));
         await tester.pumpAndSettle();
         expect(
           find.text('Shared name | OpenAI').evaluate().length,
@@ -759,7 +771,9 @@ void main() {
         await tester.tap(find.text('Shared name | OpenAI').last);
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Shared name | OpenAI'));
+        await tester.tap(find.text('Shared name'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.sort));
         await tester.pumpAndSettle();
         final modelList = tester.widget<ReorderableListView>(
           find.byType(ReorderableListView),
@@ -871,13 +885,13 @@ void main() {
         await tester.pumpAndSettle();
 
         // Composer chip shows the first available model
-        expect(find.text('gpt-4o | OpenAI'), findsOneWidget);
+        expect(find.text('gpt-4o'), findsOneWidget);
 
         // Open the model panel and switch to the second model
-        await tester.tap(find.text('gpt-4o | OpenAI'));
+        await tester.tap(find.text('gpt-4o'));
         await tester.pumpAndSettle();
         expect(find.text('选择模型'), findsOneWidget);
-        await tester.tap(find.text('claude-3.5-sonnet | OpenAI'));
+        await tester.tap(find.text('claude-3.5-sonnet'));
         await tester.pumpAndSettle();
 
         // The switch is recorded per-conversation so re-entry restores it
@@ -978,12 +992,12 @@ void main() {
         await tester.pumpAndSettle();
 
         // Composer restores the conversation's own model
-        expect(find.text('gpt-4o | OpenAI'), findsOneWidget);
+        expect(find.text('gpt-4o'), findsOneWidget);
 
         // Switch to the second model
-        await tester.tap(find.text('gpt-4o | OpenAI'));
+        await tester.tap(find.text('gpt-4o'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('claude-3.5-sonnet | OpenAI'));
+        await tester.tap(find.text('claude-3.5-sonnet'));
         await tester.pumpAndSettle();
 
         // Per-conversation record updated…
@@ -1091,7 +1105,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Assistant default wins over the stale global index 1.
-        expect(find.text('claude-3.5-sonnet | OpenAI'), findsOneWidget);
+        expect(find.text('claude-3.5-sonnet'), findsOneWidget);
       },
     );
 
@@ -1167,7 +1181,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // 助手尚未加载：暂时落到列表第一个
-        expect(find.text('gpt-4o | OpenAI'), findsOneWidget);
+        expect(find.text('gpt-4o'), findsOneWidget);
 
         // 助手列表异步加载完成（空 → 非空）→ 恢复链补跑 → 助手默认生效
         lateNotifier.state = [
@@ -1183,7 +1197,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          find.text('claude-3.5-sonnet | OpenAI'),
+          find.text('claude-3.5-sonnet'),
           findsOneWidget,
           reason: 'assistant list arriving late must re-trigger the restore '
               'chain so the assistant default wins over the temporary first '
@@ -1261,7 +1275,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // First model in the list — the stale index 1 is ignored entirely.
-        expect(find.text('gpt-4o | OpenAI'), findsOneWidget);
+        expect(find.text('gpt-4o'), findsOneWidget);
       },
     );
 
@@ -1336,7 +1350,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Resolved through the absolute id, not the stale display name.
-        expect(find.text('claude-3.5-sonnet | OpenAI'), findsOneWidget);
+        expect(find.text('claude-3.5-sonnet'), findsOneWidget);
       },
     );
   });

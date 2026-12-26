@@ -204,6 +204,12 @@ extension _ChatPageMessagesExt on _ChatPageState {
     final oldCtrl = _controller;
     _controller = InMemoryChatController();
     _history.clear();
+    // Empty topics return before the normal search recomputation. Keep the
+    // query, but never carry another topic's results into an empty view.
+    _searchMatches.clear();
+    _searchMatchFirstIndexByMessageId.clear();
+    _currentMatchIndex = 0;
+    _liveMarkdownSearchPreviews.clear();
     _chatSegments.clear();
     _streamingSearchOccurrenceCache.clear();
     _legacyFullReplySnapshots.clear();
@@ -274,7 +280,7 @@ extension _ChatPageMessagesExt on _ChatPageState {
     }
     // Guard: do NOT reload while editing or retrying — the edit flow
     // truncates _history and would be corrupted by a concurrent reload.
-    if (_isModifyingHistory) {
+    if (_isModifyingCurrentView) {
       _reloadAfterLoading = true;
       return;
     }

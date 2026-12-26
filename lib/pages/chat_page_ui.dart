@@ -523,18 +523,8 @@ extension _ChatPageUiExt on _ChatPageState {
     }
     parts.add('\$${formatCost(cost)}');
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerLowest.withValues(alpha: 0.6),
-        border: Border(
-          bottom: BorderSide(
-            color: cs.outlineVariant.withValues(alpha: 0.5),
-            width: 0.5,
-          ),
-        ),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Text(
         parts.join(' · '),
         style: TextStyle(
@@ -621,7 +611,11 @@ extension _ChatPageUiExt on _ChatPageState {
   }
 
   /// Top bar with title, temporary-conversation toggle and search toggle.
-  Widget _buildTopBar({required String title, Conversation? conversation}) {
+  Widget _buildTopBar(
+      {required String title,
+      Conversation? conversation,
+      required bool showAssistant,
+      Assistant? assistant}) {
     final cs = Theme.of(context).colorScheme;
     final isTemporary = conversation?.isTemporary ?? false;
     final wasTemporary = conversation == null
@@ -635,162 +629,184 @@ extension _ChatPageUiExt on _ChatPageState {
         isTemporary ? conversation!.temporaryExpiresAt : null;
     final temporaryPausedRemaining =
         isTemporary ? conversation!.temporaryPausedRemainingMilliseconds : null;
-    final countdownText = temporaryPausedRemaining == null
-        ? formatTemporaryCountdown(
-            temporaryExpiresAt?.difference(DateTime.now()) ?? Duration.zero,
-          )
-        : formatTemporaryCountdown(
-            Duration(milliseconds: temporaryPausedRemaining));
-    final topBarInlineWidth = MediaQuery.sizeOf(context).width -
-        24 -
-        (Navigator.of(context).canPop() ? 48 : 0) -
-        96;
-    final stackCountdown = temporaryExpiresAt != null &&
-        TemporaryCountdownCapsule.measuredWidth(context, countdownText) + 64 >
-            topBarInlineWidth;
-    final titleText = ConstrainedText(
-      title,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        fontSize: 16,
-        fontWeight: FontWeight.w700,
-        color: cs.onSurface,
+    final l = AppLocalizations.of(context)!;
+    Widget pill(Widget child) => Material(
+        color: cs.surface,
+        elevation: 1,
+        shadowColor: cs.shadow.withValues(alpha: .22),
+        borderRadius: BorderRadius.circular(28),
+        child: child);
+    void revealTitle() {
+      showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+                  scrollable: true,
+                  content: Text(title,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(ctx).textTheme.titleMedium),
+                  actions: [
+                    if (conversation != null)
+                      TextButton.icon(
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _showRenameConversationDialog(conversation);
+                          },
+                          icon: const Icon(Icons.edit_outlined),
+                          label: ConstrainedText(l.chatEditConversationTitle,
+                              maxLines: 1)),
+                    TextButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        child: ConstrainedText(l.actionClose, maxLines: 1))
+                  ]));
+    }
+
+    // A moving title distracts from reading the conversation. Deliberately
+    // exempt this single line from ConstrainedText's marquee. Tap/click
+    // expands the full title; desktop hover also reveals it without a click.
+    final titleWidget = Tooltip(
+        message: title,
+        triggerMode: TooltipTriggerMode.manual,
+        child: InkWell(
+            key: const ValueKey('chat-title'),
+            onTap: revealTitle,
+            onLongPress: () => setState(() => _developerMode = !_developerMode),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleSmall
+                      ?.copyWith(fontWeight: FontWeight.bold)),
+              if (showAssistant && assistant != null)
+                ConstrainedText('${assistant.emoji} ${assistant.name}',
+                    maxLines: 1,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context)
+                        .textTheme
+                        .labelSmall
+                        ?.copyWith(color: cs.onSurfaceVariant)),
+              if (_developerMode) const Text('DEV'),
+            ])));
+    // A drawer adds a local history entry, not another chat route.
+    final back = ModalRoute.of(context)?.impliesAppBarDismissal == true;
+    final left = pill(Row(mainAxisSize: MainAxisSize.min, children: [
+      if (back)
+        IconButton(
+            icon: const Icon(Icons.arrow_back),
+            tooltip: l.actionBack,
+            onPressed: () => Navigator.pop(context)),
+      IconButton(
+          icon: const Icon(Icons.menu),
+          tooltip: l.chatTopics,
+          onPressed: _toggleNavigation),
+      IconButton(
+          icon: const Icon(Icons.edit_square),
+          tooltip: l.topicSelectionNewTopic,
+          onPressed: () => _newTopic(assistant)),
+    ]));
+    final status =
+        conversation == null ? null : _buildContextStatusLine(conversation.id);
+    final right = pill(Row(mainAxisSize: MainAxisSize.min, children: [
+      IconButton(
+          icon: Icon(_isSearching ? Icons.search_off : Icons.search),
+          tooltip: l.chatSearchMessages,
+          onPressed: () => setState(() {
+                _isSearching = !_isSearching;
+                if (!_isSearching) {
+                  _searchMode = SearchMode.current;
+                  _liveMarkdownSearchPreviews.clear();
+                }
+              })),
+      PopupMenuButton<String>(
+        key: const ValueKey('chat-more'),
+        tooltip: l.assistantMoreActions,
+        icon: Icon(isTemporary ? Icons.timer : Icons.more_horiz),
+        onSelected: (value) {
+          if (value == 'rail') {
+            setState(() => _railVisible = true);
+            return;
+          }
+          if (conversation == null) return;
+          if (value == 'rename') {
+            _showRenameConversationDialog(conversation);
+          } else if (value == 'temporary') {
+            ref
+                .read(conversationsProvider.notifier)
+                .toggleTemporary(conversation.id);
+          }
+        },
+        itemBuilder: (ctx) => [
+          if (!_topicsVisible &&
+              !_railVisible &&
+              _shellKey.currentState?.hasDrawer == false)
+            PopupMenuItem(
+                value: 'rail',
+                child: ConstrainedText(l.chatAssistants, maxLines: 2)),
+          if (status != null) PopupMenuItem(enabled: false, child: status),
+          for (final (key, icon, text) in [
+            ('rename', Icons.edit_outlined, l.chatEditConversationTitle),
+            (
+              'temporary',
+              isTemporary ? Icons.timer : Icons.timer_outlined,
+              isTemporary ? l.conversationKeep : l.conversationTemporary
+            ),
+          ])
+            PopupMenuItem(
+                value: key,
+                enabled: conversation != null,
+                child: Row(children: [
+                  Icon(icon, size: 18),
+                  const SizedBox(width: 12),
+                  Flexible(child: ConstrainedText(text, maxLines: 2)),
+                ])),
+        ],
       ),
-    );
-    final titleWidget = conversation == null
-        ? titleText
-        : Tooltip(
-            message: AppLocalizations.of(context)!.chatEditConversationTitle,
-            child: GestureDetector(
-              onTap: () => _showRenameConversationDialog(conversation),
-              child: titleText,
-            ),
-          );
-    return AnimatedBuilder(
-      animation: _chatScrollController,
-      builder: (context, child) {
-        final scrollProgress = _chatScrollController.hasClients
-            ? (_chatScrollController.offset / 160).clamp(0.0, 1.0).toDouble()
-            : 0.0;
-        return Container(
-          height: stackCountdown ? null : 48,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(
-            color: Color.lerp(
-              cs.surface,
-              cs.surfaceContainerHigh,
-              scrollProgress,
-            ),
-            border: Border(
-              bottom: BorderSide(color: cs.outlineVariant, width: 0.5),
-            ),
-          ),
-          child: temporaryExpiresAt == null
-              ? child
-              : ResponsiveTemporaryCountdownHeader(
-                  row: child ?? const SizedBox.shrink(),
-                  stackCountdown: stackCountdown,
-                  countdown: TemporaryCountdownCapsule(
+    ]));
+    return IconButtonTheme(
+        data: IconButtonThemeData(
+            style: IconButton.styleFrom(
+                foregroundColor: cs.primary, iconSize: 20)),
+        child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            child: LayoutBuilder(builder: (context, constraints) {
+              final side = back ? 144.0 : 96.0;
+              final stacked = constraints.maxWidth < side * 2 + 76;
+              return Column(mainAxisSize: MainAxisSize.min, children: [
+                if (stacked) ...[
+                  Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      children: [left, right]),
+                  titleWidget,
+                ] else
+                  Row(children: [
+                    SizedBox(
+                        width: side,
+                        child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: left)),
+                    Expanded(
+                        child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            child: titleWidget)),
+                    SizedBox(
+                        width: side,
+                        child: Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: right)),
+                  ]),
+                if (temporaryExpiresAt != null)
+                  TemporaryCountdownCapsule(
                     key: ValueKey(conversation!.id),
                     expiresAt: temporaryExpiresAt,
                     pausedRemainingMilliseconds: temporaryPausedRemaining,
-                    animationKey: conversation!.temporaryExpiryRevision,
+                    animationKey: conversation.temporaryExpiryRevision,
                     animateOnMount: activatedTemporary,
                     animateOnChange: true,
                   ),
-                ),
-        );
-      },
-      child: Row(
-        children: [
-          // Back button when inside nested navigator and not first route
-          if (Navigator.of(context).canPop())
-            IconButton(
-              icon: const Icon(Icons.arrow_back),
-              tooltip: AppLocalizations.of(context)!.actionBack,
-              onPressed: () {
-                // Allow navigation back at any time, even during
-                // streaming. The stream continues in the background,
-                // messages are saved when streaming completes.
-                Navigator.of(context).pop();
-              },
-            ),
-          Expanded(
-            child: GestureDetector(
-              onLongPress: () =>
-                  setState(() => _developerMode = !_developerMode),
-              child: Row(
-                children: [
-                  // 临时对话倒计时胶囊（标题前）
-                  if (temporaryExpiresAt != null && !stackCountdown)
-                    TemporaryCountdownCapsule(
-                      key: ValueKey(conversation!.id),
-                      expiresAt: temporaryExpiresAt,
-                      pausedRemainingMilliseconds: temporaryPausedRemaining,
-                      animationKey: conversation.temporaryExpiryRevision,
-                      animateOnMount: activatedTemporary,
-                      animateOnChange: true,
-                    ),
-                  Flexible(child: titleWidget),
-                  if (_developerMode)
-                    Container(
-                      margin: const EdgeInsets.only(left: 6),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 5,
-                        vertical: 1,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.amber,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Text(
-                        'DEV',
-                        style: TextStyle(
-                          fontSize: 9,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.black,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          // Temporary conversation control (left of search).
-          IconButton(
-            icon: Icon(
-              isTemporary ? Icons.timer : Icons.timer_outlined,
-              color: isTemporary ? cs.primary : null,
-            ),
-            tooltip: isTemporary
-                ? AppLocalizations.of(context)!.conversationKeep
-                : AppLocalizations.of(context)!.conversationTemporary,
-            onPressed: conversation == null
-                ? null
-                : () => ref
-                    .read(conversationsProvider.notifier)
-                    .toggleTemporary(conversation.id),
-          ),
-          // ── Search toggle ──
-          IconButton(
-            icon: Icon(
-              _isSearching ? Icons.search_off : Icons.search,
-              color:
-                  _isSearching ? Theme.of(context).colorScheme.primary : null,
-            ),
-            tooltip: AppLocalizations.of(context)!.chatSearchMessages,
-            onPressed: () => setState(() {
-              _isSearching = !_isSearching;
-              if (!_isSearching) {
-                _searchMode = SearchMode.current;
-                _liveMarkdownSearchPreviews.clear();
-              }
-            }),
-          ),
-        ],
-      ),
-    );
+              ]);
+            })));
   }
 
   void _showRenameConversationDialog(Conversation conversation) {
@@ -943,9 +959,11 @@ extension _ChatPageUiExt on _ChatPageState {
           ),
         );
       },
-      onRetryOrEdit: () => isAi
-          ? _confirmRetryOrEdit(message.id)
-          : _startEditMessage(message.id),
+      onRetryOrEdit: _viewingArchive
+          ? null
+          : () => isAi
+              ? _confirmRetryOrEdit(message.id)
+              : _startEditMessage(message.id),
       onSave: isAi ? () => _saveMessageAsMarkdown(context, message) : null,
       onViewRawData: isAi && hasRawData
           ? () => _showRawDataDialog(context, message.id)

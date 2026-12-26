@@ -1957,6 +1957,40 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get chatFavorites => 'المفضلة';
+
+  @override
+  String get chatNoFavorites =>
+      'لا توجد مفضلات بعد. أضف نجمة بجوار نموذج لإضافته هنا.';
+
+  @override
+  String get chatAllProviders => 'كل المزوّدين';
+
+  @override
+  String get chatAssistants => 'المساعدون';
+
+  @override
+  String get chatTopics => 'المواضيع';
+
+  @override
+  String get chatAddMenu => 'المرفقات والإعدادات';
+
+  @override
+  String get chatTopicsPinned => 'المثبّتة';
+
+  @override
+  String get chatTopicsToday => 'اليوم';
+
+  @override
+  String get chatTopicsYesterday => 'أمس';
+
+  @override
+  String get chatAssistantRail => 'الشريط الجانبي للمساعدين';
+
+  @override
+  String get chatAssistantNames => 'أسماء المساعدين';
+
+  @override
   String get chatSelectModel => 'اختيار نموذج';
 
   @override
@@ -14303,6 +14337,40 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String chatSavedToAppFiles(String path) {
     return 'تم الحفظ في ملفات التطبيق: $path';
   }
+
+  @override
+  String get chatFavorites => 'المفضلة';
+
+  @override
+  String get chatNoFavorites =>
+      'لا توجد مفضلات بعد. أضف نجمة بجوار نموذج لإضافته هنا.';
+
+  @override
+  String get chatAllProviders => 'كل المزوّدين';
+
+  @override
+  String get chatAssistants => 'المساعدون';
+
+  @override
+  String get chatTopics => 'المواضيع';
+
+  @override
+  String get chatAddMenu => 'المرفقات والإعدادات';
+
+  @override
+  String get chatTopicsPinned => 'المثبّتة';
+
+  @override
+  String get chatTopicsToday => 'اليوم';
+
+  @override
+  String get chatTopicsYesterday => 'أمس';
+
+  @override
+  String get chatAssistantRail => 'الشريط الجانبي للمساعدين';
+
+  @override
+  String get chatAssistantNames => 'أسماء المساعدين';
 
   @override
   String get chatSelectModel => 'اختيار نموذج';

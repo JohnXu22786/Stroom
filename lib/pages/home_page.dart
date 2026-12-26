@@ -67,6 +67,7 @@ class HomePage extends ConsumerStatefulWidget {
 
 class _HomePageState extends ConsumerState<HomePage> {
   final _chatNavigatorKey = GlobalKey<NavigatorState>();
+  bool _chatOpened = false;
   final _openMediaSelectionDialogs = <String>{};
   final _dismissedMediaSelectionDialogs = <String>{};
 
@@ -78,11 +79,13 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 
   /// Resets the chat tab's nested navigator to its root route
-  /// ([AssistantSelectionPage]) — triggered by double-tapping the chat tab.
+  /// ([ChatPage]) — triggered by double-tapping the chat tab.
   void _resetChatNavigator() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_chatNavigatorKey.currentState != null) {
-        _chatNavigatorKey.currentState!.popUntil((route) => route.isFirst);
+        // A phone drawer adds local history to the root route itself.
+        _chatNavigatorKey.currentState!.popUntil(
+            (route) => route.isFirst && !route.willHandlePopInternally);
       }
     });
   }
@@ -112,6 +115,9 @@ class _HomePageState extends ConsumerState<HomePage> {
 
     final isPortrait = _isPortrait(context);
     final selectedPage = ref.watch(selectedPageProvider);
+    // Mount the retained shell on first use. Initializing ChatPage on Home
+    // would create a conversation and start its services before opening Chat.
+    _chatOpened |= selectedPage == AppPage.chat;
 
     ref.listen(catcatchTasksProvider, (prev, next) {
       if (!mounted) return;
@@ -196,6 +202,9 @@ class _HomePageState extends ConsumerState<HomePage> {
               child: IndexedStack(
                 index: selectedPage.index,
                 children: AppPage.values.map((page) {
+                  if (page == AppPage.chat && !_chatOpened) {
+                    return const SizedBox.shrink();
+                  }
                   final content = _buildPageContent(page);
                   if (page != AppPage.chat) return content;
                   return RootRouteVisibility(

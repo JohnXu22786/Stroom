@@ -133,7 +133,9 @@ class ChatTabVisibility extends InheritedWidget {
 /// First page in the chat flow: select an assistant.
 /// Displays assistants in a grid of cards, similar to Cherry Studio's design.
 class AssistantSelectionPage extends ConsumerWidget {
-  const AssistantSelectionPage({super.key});
+  const AssistantSelectionPage({super.key, this.onSelect});
+
+  final ValueChanged<Assistant>? onSelect;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -165,7 +167,7 @@ class AssistantSelectionPage extends ConsumerWidget {
           IconButton(
             icon: const Icon(Icons.add),
             tooltip: AppLocalizations.of(context)!.assistantCreateNew,
-            onPressed: () => _showCreateAssistantDialog(context, ref),
+            onPressed: () => showCreateAssistantDialog(context, ref),
           ),
         ],
       ),
@@ -198,7 +200,7 @@ class AssistantSelectionPage extends ConsumerWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                         onPressed: () =>
-                            _showCreateAssistantDialog(context, ref),
+                            showCreateAssistantDialog(context, ref),
                       ),
                     ],
                   ),
@@ -297,13 +299,17 @@ class AssistantSelectionPage extends ConsumerWidget {
     WidgetRef ref,
     Assistant assistant,
   ) {
+    if (onSelect != null) {
+      onSelect!(assistant);
+      return;
+    }
     // Set the selected assistant
     ref.read(selectedAssistantIdProvider.notifier).state = assistant.id;
     // Navigate to topic selection within the chat tab's nested navigator
     Navigator.of(context).pushNamed('/topic-selection');
   }
 
-  void _showCreateAssistantDialog(BuildContext context, WidgetRef ref) {
+  static void showCreateAssistantDialog(BuildContext context, WidgetRef ref) {
     final nameController = TextEditingController();
     final promptController = TextEditingController(
       text: AppLocalizations.of(context)!.assistantDefaultPrompt,
@@ -317,12 +323,14 @@ class AssistantSelectionPage extends ConsumerWidget {
       descriptionController.dispose();
     }
 
-    showDialog(
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final route = DialogRoute<void>(
+      themes: InheritedTheme.capture(from: context, to: navigator.context),
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlgState) => _assistantFormDialog(
           context: ctx,
-          title: AppLocalizations.of(context)!.assistantCreateNew,
+          title: AppLocalizations.of(ctx)!.assistantCreateNew,
           content: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: AssistantEditorFields(
@@ -332,13 +340,12 @@ class AssistantSelectionPage extends ConsumerWidget {
               selectedEmoji: selectedEmoji,
               onEmojiSelected: (e) => setDlgState(() => selectedEmoji = e),
               autofocusName: true,
-              nameHint: AppLocalizations.of(context)!.assistantNewNameHint,
+              nameHint: AppLocalizations.of(ctx)!.assistantNewNameHint,
               descriptionHint:
-                  AppLocalizations.of(context)!.assistantNewDescriptionHint,
+                  AppLocalizations.of(ctx)!.assistantNewDescriptionHint,
             ),
           ),
           onCancel: () {
-            disposeControllers();
             Navigator.pop(ctx);
           },
           submit: FilledButton(
@@ -351,11 +358,10 @@ class AssistantSelectionPage extends ConsumerWidget {
                     emoji: selectedEmoji,
                     description: descriptionController.text.trim(),
                   );
-              disposeControllers();
               Navigator.pop(ctx);
             },
             child: ConstrainedText(
-              AppLocalizations.of(context)!.fileManagerCreate,
+              AppLocalizations.of(ctx)!.fileManagerCreate,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -363,6 +369,10 @@ class AssistantSelectionPage extends ConsumerWidget {
         ),
       ),
     );
+    navigator.push(route);
+    // Text fields remain mounted during the reverse transition, including
+    // when a resize triggers another dialog build after submission.
+    route.completed.whenComplete(disposeControllers);
   }
 
   void _showAssistantMenu(

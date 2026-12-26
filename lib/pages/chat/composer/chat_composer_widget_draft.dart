@@ -333,6 +333,7 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   }
 
   void _handleSubmitted(String text) {
+    if (widget.canSubmit?.call() == false) return;
     if (_savingImages.isNotEmpty) return;
     if (text.trim().isEmpty && _pendingAttachments.isEmpty) return;
     if (_pendingAttachments.any((a) => a.missingOriginal)) {

@@ -227,7 +227,7 @@ void main() {
         for (var frame = 0; frame < 12; frame++) {
           await tester.pump(const Duration(milliseconds: 50));
         }
-        expect(find.text('Fixture model | Fixture'), findsOneWidget);
+        expect(find.text('Fixture model'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
         final editButton = _editButton(last: false);

@@ -1,15 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, setEquals, visibleForTesting;
+    show defaultTargetPlatform, listEquals, setEquals, visibleForTesting;
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter_chat_core/flutter_chat_core.dart';
 import 'package:flutter_chat_ui/flutter_chat_ui.dart' hide ChatMessage;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,7 +23,6 @@ import '../widgets/markdown_extensions.dart';
 import '../widgets/constrained_text.dart';
 import '../widgets/message_attachment_preview.dart';
 import '../widgets/temporary_countdown_capsule.dart';
-import '../widgets/temporary_conversation_dialog.dart';
 import '../widgets/chat_conversation_state.dart';
 import '../widgets/transform_stretch_overscroll.dart';
 import '../services/attachment_storage.dart';
@@ -50,6 +49,7 @@ import '../providers/provider_config.dart';
 import '../providers/assistant_provider.dart'
     show
         assistantProvider,
+        assistantInitialLoadProvider,
         resolveAssistantForSend,
         selectedAssistantIdProvider,
         selectedAssistantProvider;
@@ -63,7 +63,13 @@ import 'chat/dialogs/message_save_destination_dialog.dart'
     show MessageSaveDestination, showMessageSaveDestinationDialog;
 import 'message_search_page.dart';
 import 'assistant_selection_page.dart'
-    show ChatTabVisibility, RootRouteVisibilityScope;
+    show
+        AssistantSelectionPage,
+        ChatTabVisibility,
+        RootRouteVisibilityScope,
+        showAssistantFullEditDialog;
+import 'topic_selection_page.dart';
+import 'assistant/built_in_prompt_selector.dart';
 import 'provider_config_page.dart';
 
 import 'chat/chat_types.dart';
@@ -92,6 +98,7 @@ part 'chat_page_attachments.dart';
 part 'chat_page_search.dart';
 part 'chat_page_models.dart';
 part 'chat_page_ui.dart';
+part 'chat_page_sidebar.dart';
 part 'chat_page_listeners.dart';
 part 'chat_page_builders.dart';
 part 'chat_page_bubbles.dart';
@@ -133,7 +140,11 @@ class ChatPage extends ConsumerStatefulWidget {
   /// pre-filled and matching text highlighted. Used by [MessageSearchPage].
   final String? initialSearchQuery;
 
-  const ChatPage({super.key, this.initialSearchQuery});
+  const ChatPage(
+      {super.key, this.initialSearchQuery, this.ensureTopic = false});
+
+  /// The main tab needs a real topic before the first draft can be entered.
+  final bool ensureTopic;
 
   @override
   ConsumerState<ChatPage> createState() => _ChatPageState();
@@ -194,7 +205,9 @@ class _ChatPageState extends ConsumerState<ChatPage>
     final pending = _pendingReplyRead;
     if (pending != null && ModalRoute.isCurrentOf(context) == true) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        final shell = _shellKey.currentState;
         if (!context.mounted ||
+            (shell != null && shell.hasDrawer && shell.isDrawerOpen) ||
             _pendingReplyRead != pending ||
             ModalRoute.isCurrentOf(context) != true ||
             !ChatTabVisibility.of(context) ||
@@ -247,11 +260,39 @@ class _ChatPageState extends ConsumerState<ChatPage>
   /// the synchronous _streams insertion in ChatStreamManager.startStreaming.
   /// Prevents double-send when the user rapidly presses Enter twice.
   final Set<String> _pendingSendConvIds = {};
+  // Only defer navigation until the manager registers this send. Background
+  // generation continues after navigation and must never hold this gate.
+  Completer<void>? _savingUserMessage;
 
-  /// True while _editUserMessageWithText or _retryAssistantMessage is
-  /// mutating history and controller messages, preventing
-  /// _loadConversationMessages from interfering with the edit.
-  bool _isModifyingHistory = false;
+  // A history change can outlive a switch away and back, particularly
+  // during attachment rollback. Keep writes locked by topic until completion,
+  // but only defer loading while mutating the original view.
+  final Map<String?, int> _historyLocks = {};
+  bool get _isModifyingHistory =>
+      _historyLocks.containsKey(ref.read(activeConversationIdProvider));
+  bool get _isModifyingCurrentView =>
+      _historyLocks[ref.read(activeConversationIdProvider)] ==
+      _conversationLoadGeneration;
+
+  void _releasePendingSend(String? convId) {
+    // Countdown persistence can outlast the final streaming frame. Refresh
+    // the send button even if the user has already typed the next draft.
+    if (convId != null &&
+        _pendingSendConvIds.remove(convId) &&
+        mounted &&
+        ref.read(activeConversationIdProvider) == convId) {
+      setState(() {});
+    }
+  }
+
+  void _releaseHistoryLock(String? id) {
+    final generation = _historyLocks.remove(id);
+    if (!mounted || ref.read(activeConversationIdProvider) != id) return;
+    setState(() {
+      if (generation != _conversationLoadGeneration) _reloadAfterLoading = true;
+    });
+    _scheduleReloadAfterBlockingOperation();
+  }
 
   final Map<String, List<String>> _reasoningContents = {};
 
@@ -337,6 +378,16 @@ class _ChatPageState extends ConsumerState<ChatPage>
   /// Keeps the first chat entry visibly loading until history has been
   /// restored and its initial positioning pass is ready to reveal the list.
   bool _isInitialChatLoadPending = true;
+  String? _archivedSearchId;
+  String? _lastCheckedAssistant;
+  int _assistantCheckGeneration = 0;
+  bool get _viewingArchive =>
+      _archivedSearchId != null &&
+      _archivedSearchId == ref.read(activeConversationIdProvider);
+  // The keyboard can move the same transcript between two layout branches.
+  // Preserve the mounted list and its scroll position across the transition.
+  final _transcriptKey = GlobalKey();
+  final _composerStateKey = GlobalKey();
   bool _initialMessageLoadFailed = false;
 
   /// ID of the conversation whose messages are currently shown in
@@ -410,6 +461,11 @@ class _ChatPageState extends ConsumerState<ChatPage>
   /// Serializes rapid up/down taps so a newer tap waits for the previous
   /// one's loads instead of racing them (load-more refuses concurrent runs).
   Future<void>? _pendingSearchScroll;
+
+  final _shellKey = GlobalKey<ScaffoldState>();
+  bool _railVisible = true;
+  bool _topicsVisible = true;
+  int _switchRequest = 0;
 
   bool _developerMode = false;
   final Map<String, bool> _lastTemporaryModeByConversation = {};
@@ -599,6 +655,18 @@ class _ChatPageState extends ConsumerState<ChatPage>
     _wasKeyboardVisible = isNowVisible;
   }
 
+  bool _chatTabVisible = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final visible = ChatTabVisibility.of(context);
+    // Reordering in Settings only writes preferences. The retained Chat
+    // route receives no provider update when just the order changes.
+    if (visible && !_chatTabVisible) unawaited(_reloadModelOrder());
+    _chatTabVisible = visible;
+  }
+
   @override
   Widget build(BuildContext context) {
     final isChatVisible =
@@ -655,6 +723,102 @@ class _ChatPageState extends ConsumerState<ChatPage>
         currentConversation = conv;
       }
     }
+    final assistant = resolveAssistantForSend(
+      conversationAssistantId: currentConversation?.assistantId,
+      sessionAssistant: ref.watch(selectedAssistantProvider),
+      assistants: ref.watch(assistantProvider),
+    );
+    // The saved ID can arrive before its record during journal replay.
+    // Wait for the authoritative assistant and draft before mounting the
+    // composer: an unchanged ID does not trigger a second draft restore.
+    if (widget.ensureTopic &&
+        (ref.watch(conversationsInitialLoadProvider).isLoading ||
+            ref.watch(assistantInitialLoadProvider).isLoading)) {
+      return isChatVisible
+          ? const Center(child: CircularProgressIndicator())
+          : const SizedBox.shrink();
+    }
+    final binding = currentConversation?.assistantId;
+    final missingAssistant =
+        binding != null && binding.isNotEmpty && binding != assistant?.id;
+    // Global search can deliberately open a saved transcript after the
+    // original assistant was deleted. Never use a fallback prompt in it.
+    if (_archivedSearchId != activeId || !missingAssistant) {
+      _archivedSearchId = null;
+    }
+    final viewingArchive = _viewingArchive;
+    if (widget.ensureTopic &&
+        currentConversation != null &&
+        !missingAssistant &&
+        assistant != null &&
+        (binding == null ||
+            ref.read(selectedAssistantIdProvider) != assistant.id) &&
+        isChatVisible &&
+        ModalRoute.isCurrentOf(context) == true) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted ||
+            !_canRestoreTopic ||
+            ref.read(activeConversationIdProvider) != activeId) return;
+        // A restored temporary topic may expire before any explicit switch.
+        // Keep its assistant selected so the replacement stays in context.
+        ref.read(selectedAssistantIdProvider.notifier).state = assistant.id;
+        if (binding == null) {
+          ref
+              .read(conversationsProvider.notifier)
+              .selectConversation(activeId!, bindIfUnassigned: assistant.id);
+        }
+      });
+    }
+    if (widget.ensureTopic &&
+        !viewingArchive &&
+        (currentConversation == null || missingAssistant)) {
+      // History can temporarily clear the active ID while a deletion is
+      // pending. Leave it alone until this tab and route are both visible.
+      // A deleted assistant's transcript must never inherit another prompt.
+      if (!isChatVisible) return const SizedBox.shrink();
+      if (ModalRoute.isCurrentOf(context) == true) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted ||
+              !_canRestoreTopic ||
+              ref.read(activeConversationIdProvider) != activeId) {
+            return;
+          }
+          if (assistant != null) {
+            _switchAssistant(assistant, automatic: true);
+          } else {
+            _newTopic(null);
+          }
+        });
+      }
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (widget.ensureTopic &&
+        !viewingArchive &&
+        assistant != null &&
+        ref.watch(assistantInitialLoadProvider).hasValue &&
+        isChatVisible &&
+        ModalRoute.isCurrentOf(context) == true &&
+        _lastCheckedAssistant != assistant.id) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted ||
+            !_canRestoreTopic ||
+            _lastCheckedAssistant == assistant.id ||
+            ref.read(activeConversationIdProvider) != activeId) return;
+        _lastCheckedAssistant = assistant.id;
+        // A → B → A can leave two requests for the same assistant in flight.
+        final generation = ++_assistantCheckGeneration;
+        unawaited(AssistantEntryUpdate(context, ref,
+            stillSelected: () =>
+                generation == _assistantCheckGeneration && _canRestoreTopic,
+            onDeferred: () {
+              // A covered chat cannot prompt for a newly discovered update.
+              // Let the next visible build retry unless we've switched away.
+              if (mounted && generation == _assistantCheckGeneration) {
+                _lastCheckedAssistant = null;
+              }
+            }).check(assistant));
+      });
+    }
     Widget buildPageLayout(
       bool shortKeyboardViewport, {
       required bool scrollConstrainedChrome,
@@ -666,12 +830,10 @@ class _ChatPageState extends ConsumerState<ChatPage>
           child: _buildTopBar(
             title: title,
             conversation: currentConversation,
+            assistant: assistant,
+            showAssistant: !shortKeyboardViewport && !viewingArchive,
           ),
         ),
-        // ── 上下文统计行（标题栏下方悬挂，简洁风格）──
-        if (activeId != null &&
-            !(shortKeyboardViewport && _editingMessageId != null))
-          _buildContextStatusLine(activeId),
         // ── Search bar ──
         if (_isSearching) _buildSearchBar(),
         // ── Unconfigured banner ──
@@ -680,6 +842,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
         if (activeId != null) _buildCompactionBanner(activeId),
       ];
       final chatContent = Visibility(
+        key: _transcriptKey,
         visible: !(shortKeyboardViewport && _editingMessageId != null),
         maintainState: true,
         child: SizedBox(
@@ -788,11 +951,18 @@ class _ChatPageState extends ConsumerState<ChatPage>
                 ),
         ),
       );
-      final composer = _buildComposer(
-        activeId: activeId,
-        currentDraftText: currentDraftText,
-        currentDraftAttachments: currentDraftAttachments,
-      );
+      final composer = viewingArchive
+          ? TextButton.icon(
+              icon: const Icon(Icons.lock_outline),
+              onPressed: _toggleNavigation,
+              label: ConstrainedText(
+                  AppLocalizations.of(context)!.taskFlowUiAssistantUnavailable,
+                  maxLines: 1))
+          : _buildComposer(
+              activeId: activeId,
+              currentDraftText: currentDraftText,
+              currentDraftAttachments: currentDraftAttachments,
+            );
 
       return RepaintBoundary(
         key: const ValueKey('chat-page-layout'),
@@ -802,14 +972,14 @@ class _ChatPageState extends ConsumerState<ChatPage>
               ? Column(
                   children: [
                     Expanded(
-                      flex: 3,
+                      flex: 4,
                       child: SingleChildScrollView(
                         key: const ValueKey('chat-page-header-scroll'),
                         child: Column(children: headerChildren),
                       ),
                     ),
                     // Keep chat interactions in a bounded, nonzero viewport.
-                    Expanded(flex: 4, child: chatContent),
+                    Expanded(flex: 3, child: chatContent),
                     Expanded(
                       flex: 3,
                       child: SingleChildScrollView(
@@ -822,21 +992,26 @@ class _ChatPageState extends ConsumerState<ChatPage>
               : Column(
                   children: [
                     ...headerChildren,
-                    Flexible(
-                      flex: shortKeyboardViewport && _editingMessageId != null
-                          ? 0
-                          : shortKeyboardViewport
-                              ? 2
-                              : 1,
-                      fit: shortKeyboardViewport && _editingMessageId != null
-                          ? FlexFit.loose
-                          : FlexFit.tight,
-                      child: chatContent,
-                    ),
-                    if (shortKeyboardViewport)
-                      Expanded(child: composer)
-                    else
-                      composer,
+                    if (shortKeyboardViewport) ...[
+                      Flexible(flex: 0, child: chatContent),
+                      Expanded(child: composer),
+                    ] else
+                      Expanded(child: LayoutBuilder(builder: (_, remaining) {
+                        // Reserve some space for messages and bound the
+                        // composer by the real height left below the toolbar.
+                        // Keep chatContent stable as the keyboard animates.
+                        final limit = remaining.maxHeight - 40;
+                        return Column(children: [
+                          Expanded(child: chatContent),
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                                maxHeight: limit < 400
+                                    ? limit.clamp(0.0, 400.0)
+                                    : double.infinity),
+                            child: composer,
+                          ),
+                        ]);
+                      })),
                   ],
                 ),
         ),
@@ -844,24 +1019,27 @@ class _ChatPageState extends ConsumerState<ChatPage>
     }
 
     final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
-    final pageLayout = _editingMessageId == null && textScale <= 1
-        ? buildPageLayout(false, scrollConstrainedChrome: false)
-        : LayoutBuilder(
-            builder: (context, constraints) {
-              final view = View.of(context);
-              final bottomInset =
-                  view.viewInsets.bottom / view.devicePixelRatio;
-              final shortKeyboardViewport =
-                  _editingMessageId != null && constraints.maxHeight < 450;
-              final availableHeight = constraints.maxHeight + bottomInset;
-              final scrollConstrainedChrome =
-                  textScale > 1 && availableHeight / textScale < 400;
-              return buildPageLayout(
-                shortKeyboardViewport,
-                scrollConstrainedChrome: scrollConstrainedChrome,
-              );
-            },
-          );
+    // Ordinary keyboard inset changes must not rebuild the message list.
+    // Reuse the same subtree until a genuinely constrained layout is needed.
+    late final standardLayout =
+        buildPageLayout(false, scrollConstrainedChrome: false);
+    final pageLayout = LayoutBuilder(
+      builder: (context, constraints) {
+        final shortKeyboardViewport =
+            _editingMessageId != null && constraints.maxHeight < 450;
+        // The enclosing Scaffold has already removed the keyboard inset.
+        // Only the visible height can accommodate the header and composer.
+        final scrollConstrainedChrome = constraints.maxHeight < 290 ||
+            (textScale > 1 && constraints.maxHeight / textScale < 400);
+        if (!shortKeyboardViewport && !scrollConstrainedChrome) {
+          return standardLayout;
+        }
+        return buildPageLayout(
+          shortKeyboardViewport,
+          scrollConstrainedChrome: scrollConstrainedChrome,
+        );
+      },
+    );
 
     final pending = _pendingReplyRead;
     final finishing =
@@ -872,7 +1050,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
         PopScope(
           canPop: true,
           child: SafeArea(
-            child: pageLayout,
+            child: _buildChatShell(pageLayout, assistant),
           ),
         ),
         if (isChatVisible &&

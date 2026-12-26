@@ -94,6 +94,8 @@ void main() {
       );
 
       // Open the custom params panel
+      await tester.tap(find.byKey(const ValueKey('chat-add')));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('自定义参数'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
@@ -118,6 +120,8 @@ void main() {
         createComposerTestApp(reasoningParams: [effortParam(), customParam()]),
       );
 
+      await tester.tap(find.byKey(const ValueKey('chat-add')));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('自定义参数'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
@@ -183,6 +187,8 @@ void main() {
       );
       await pumpComposer(tester, staleApp);
 
+      await tester.tap(find.byKey(const ValueKey('chat-add')));
+      await tester.pumpAndSettle();
       // Chip 已点亮（有已选值，参数视为运行时激活）
       final litChip = find.byWidgetPredicate(
         (w) => w is SettingsChip && w.label == '自定义参数',
@@ -213,6 +219,10 @@ void main() {
       final container = containerOf(tester);
       expect(container.read(reasoningParamValuesProvider),
           {'budget_tokens': '5000'});
+      Navigator.pop(tester.element(find.byType(Switch)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('chat-add')));
+      await tester.pumpAndSettle();
       final chip = find.byWidgetPredicate(
         (w) => w is SettingsChip && w.label == '自定义参数',
       );

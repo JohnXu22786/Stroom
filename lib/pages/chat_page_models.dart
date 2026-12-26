@@ -30,6 +30,24 @@ extension _ChatPageModelsExt on _ChatPageState {
     _selectedModelIndex = idx >= 0 ? idx : 0;
   }
 
+  Future<void> _reloadModelOrder() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!mounted) return;
+      final names = prefs.getStringList('model_order');
+      final identities = prefs.getStringList('model_order_identities');
+      if (listEquals(names, _savedModelOrder) &&
+          listEquals(identities, _savedModelIdentityOrder)) return;
+      setState(() {
+        _savedModelOrder = names;
+        _savedModelIdentityOrder = identities;
+        _recalculateSelectedModelIndex();
+      });
+    } catch (e) {
+      debugPrint('Failed to reload model order: $e');
+    }
+  }
+
   void _navigateToProviderConfig() {
     final entriesState = ref.read(providerEntriesProvider);
     final llmEntry =
@@ -43,22 +61,7 @@ extension _ChatPageModelsExt on _ChatPageState {
       )
           .then((_) async {
         if (!mounted) return;
-        // 供应商页面的模型列表可能与这里共享拖动排序（model_order），
-        // 返回时必须先重新加载保存的顺序，再按新顺序重算选中索引。
-        try {
-          final prefs = await SharedPreferences.getInstance();
-          if (!mounted) return;
-          final savedIdentityOrder = prefs.getStringList(
-            'model_order_identities',
-          );
-          final savedOrder = prefs.getStringList('model_order');
-          setState(() {
-            _savedModelOrder = savedOrder;
-            _savedModelIdentityOrder = savedIdentityOrder;
-          });
-        } catch (e) {
-          debugPrint('_navigateToProviderConfig reload order failed: $e');
-        }
+        await _reloadModelOrder();
         if (mounted) _configureAdapter();
       });
     }
@@ -586,6 +589,12 @@ extension _ChatPageModelsExt on _ChatPageState {
         ref.read(reasoningEnabledProvider.notifier).state = false;
       }
       final currentEffort = findEffortParam(currentParams);
+      final currentValue = normalized[currentEffort?.paramName];
+      if (currentValue != null &&
+          currentEffort != null &&
+          currentEffort.options.contains(currentValue)) {
+        ref.read(reasoningEffortProvider.notifier).state = currentValue;
+      }
       if (currentEffort != null &&
           !currentEffort.isUsable &&
           ref.read(reasoningEffortEnabledProvider)) {
@@ -671,10 +680,16 @@ extension _ChatPageModelsExt on _ChatPageState {
     required List<Attachment> currentDraftAttachments,
   }) {
     return ChatComposerWidget(
+      key: _composerStateKey,
       conversationId: activeId,
       initialDraftText: currentDraftText,
       initialDraftAttachments: currentDraftAttachments,
       onSend: _onMessageSend,
+      canSubmit: () =>
+          mounted &&
+          !_isModifyingHistory &&
+          activeId == ref.read(activeConversationIdProvider) &&
+          (activeId == null || !_pendingSendConvIds.contains(activeId)),
       onStop: _stopStreaming,
       onPreviewAttachment: _showAttachmentPreview,
       mcpTools: _adapter.getAllToolDefinitions(),
@@ -683,6 +698,8 @@ extension _ChatPageModelsExt on _ChatPageState {
         ref.read(enabledToolNamesProvider.notifier).state = tools;
         _saveEnabledToolsToConversation();
       },
+      availableModels:
+          _orderedAvailableModels(ref.watch(providerEntriesProvider)),
       modelNames: _getModelNames(),
       modelIdentities: _getModelIdentities(),
       selectedModelIndex: _selectedModelIndex,

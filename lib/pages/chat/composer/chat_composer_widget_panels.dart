@@ -1,11 +1,218 @@
 part of 'chat_composer_widget.dart';
 
+// ModalBarrier normally invokes maybePop, which treats outside taps as Back
+// and would reopen a parent panel. Outside taps dismiss the entire menu.
+class _ComposerPanelRoute extends DialogRoute<void> {
+  _ComposerPanelRoute(
+      {required super.context,
+      required super.builder,
+      required super.themes,
+      required super.barrierColor});
+
+  @override
+  Widget buildModalBarrier() => AnimatedModalBarrier(
+        color: animation!.drive(
+            ColorTween(begin: Colors.transparent, end: barrierColor)
+                .chain(CurveTween(curve: barrierCurve))),
+        semanticsLabel: barrierLabel,
+        onDismiss: () {
+          if (isCurrent) navigator?.pop();
+        },
+      );
+}
+
 extension _ChatComposerPanelsExt on ChatComposerWidgetState {
   // ═══════════════════════════════════════════════════════════════
   // Settings panels
   // ═══════════════════════════════════════════════════════════════
 
-  void _showModelPanel() {
+  void _showFloatingPanel(Widget child,
+      {double width = 460, VoidCallback? back, bool transparent = false}) {
+    final box = context.findRenderObject() as RenderBox;
+    final overlay =
+        Navigator.of(context).overlay!.context.findRenderObject() as RenderBox;
+    final origin = box.localToGlobal(Offset.zero, ancestor: overlay);
+    final x = (origin.dx + box.size.width / 2);
+    final bottom = (overlay.size.height - origin.dy)
+        .clamp(12.0, overlay.size.height * .32);
+    final navigator = Navigator.of(context);
+    double? anchorWidth;
+    final route = _ComposerPanelRoute(
+        context: context,
+        themes: InheritedTheme.capture(from: context, to: navigator.context),
+        barrierColor: transparent
+            ? Theme.of(context).colorScheme.surface.withValues(alpha: .86)
+            : Theme.of(context).colorScheme.scrim.withValues(alpha: .12),
+        builder: (ctx) {
+          return LayoutBuilder(builder: (ctx, constraints) {
+            // A responsive transition can move the composer to another pane.
+            // Drop this anchor rather than leaving a popup over the sidebar.
+            anchorWidth ??= constraints.maxWidth;
+            if (anchorWidth != constraints.maxWidth &&
+                _panelRoutes.contains(ModalRoute.of(ctx))) {
+              _dismissOwnedPanels();
+            }
+            final extra = constraints.maxWidth - width;
+            final alignment = extra > 0
+                ? ((2 * x - constraints.maxWidth) / extra).clamp(-1.0, 1.0)
+                : 0.0;
+            return PopScope(
+                canPop: back == null,
+                onPopInvokedWithResult: (didPop, _) {
+                  if (!didPop && back != null && mounted) {
+                    Navigator.pop(ctx);
+                    back();
+                  }
+                },
+                child: Dialog(
+                  alignment: Alignment(alignment, 1),
+                  backgroundColor: transparent
+                      ? Colors.transparent
+                      : Theme.of(ctx).colorScheme.surface,
+                  elevation: transparent ? 0 : null,
+                  surfaceTintColor: transparent ? Colors.transparent : null,
+                  insetPadding: EdgeInsets.fromLTRB(14, 12, 14,
+                      MediaQuery.viewInsetsOf(ctx).bottom > 0 ? 12 : bottom),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(24)),
+                  constraints: BoxConstraints(
+                      maxWidth: width,
+                      maxHeight:
+                          (constraints.maxHeight * .72).clamp(0.0, 560.0)),
+                  child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: LayoutBuilder(
+                        builder: (ctx, bounds) {
+                          if (bounds.maxHeight >= 210) return child;
+                          // Keep settings headers, empty states and controls
+                          // reachable in landscape keyboard viewports.
+                          return SingleChildScrollView(
+                              child: SizedBox(height: 280, child: child));
+                        },
+                      )),
+                ));
+          });
+        });
+    _panelRoutes.add(route);
+    navigator.push(route).whenComplete(() => _panelRoutes.remove(route));
+  }
+
+  Future<void> _showModelPanel() async {
+    if (widget.availableModels.isEmpty) {
+      _showModelOrder();
+      return;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted || widget.availableModels.isEmpty) return;
+    // The rows use the existing display order, which already resolves old
+    // saved order keys. Tabs follow configured provider order independently.
+    final models = widget.availableModels;
+    final tabs = [...models]
+      ..sort((a, b) => a.configIndex.compareTo(b.configIndex));
+    final selected = models.elementAtOrNull(widget.selectedModelIndex);
+    _showFloatingPanel(_ModelPicker(
+      key: GlobalKey(),
+      providers: {
+        for (final model in tabs) model.providerConfigId: model.providerName
+      },
+      models: models,
+      selected: selected == null ? null : _identity(selected),
+      preferences: prefs,
+      select: (id) {
+        // Resolve against the latest configuration in case it was reordered
+        // while the picker was open. API IDs alone can match multiple rows.
+        final index =
+            widget.availableModels.indexWhere((m) => _identity(m) == id);
+        if (index >= 0) widget.onModelSelected(index);
+      },
+      reorder: _showModelOrder,
+    ));
+  }
+
+  void _showEffortSlider(ReasoningParam param, String value,
+      {VoidCallback? returnToSettings}) {
+    final values = param.options;
+    var index = values.indexOf(value);
+    if (index < 0) {
+      _showReasoningPanel();
+      return;
+    }
+    _showFloatingPanel(StatefulBuilder(builder: (ctx, setLocal) {
+      final cs = Theme.of(ctx).colorScheme;
+      return SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(values[index],
+            style: Theme.of(ctx)
+                .textTheme
+                .titleLarge
+                ?.copyWith(fontWeight: FontWeight.bold),
+            textAlign: TextAlign.center),
+        const SizedBox(height: 16),
+        Container(
+            decoration: ShapeDecoration(
+                shape: const StadiumBorder(),
+                color: cs.surfaceContainerHighest),
+            padding: const EdgeInsets.all(10),
+            child: SliderTheme(
+                data: SliderTheme.of(ctx).copyWith(
+                  trackHeight: 48,
+                  trackShape: const RoundedRectSliderTrackShape(),
+                  thumbShape: const RoundSliderThumbShape(
+                      enabledThumbRadius: 20, elevation: 1),
+                  activeTrackColor: cs.primary,
+                  inactiveTrackColor: Colors.transparent,
+                  activeTickMarkColor: cs.onPrimary.withValues(alpha: .5),
+                  inactiveTickMarkColor: cs.outline,
+                  tickMarkShape:
+                      const RoundSliderTickMarkShape(tickMarkRadius: 5),
+                  thumbColor: cs.onPrimary,
+                  showValueIndicator: ShowValueIndicator.never,
+                ),
+                child: Slider(
+                  value: index.toDouble(),
+                  max: (values.length - 1).toDouble(),
+                  divisions: values.length - 1,
+                  semanticFormatterCallback: (v) => values[v.round()],
+                  onChanged: (v) {
+                    if (!mounted || !_panelRoutes.contains(ModalRoute.of(ctx)))
+                      return;
+                    setLocal(() => index = v.round());
+                    ref.read(reasoningParamValuesProvider.notifier).state = {
+                      ...ref.read(reasoningParamValuesProvider),
+                      param.paramName: values[index]
+                    };
+                    ref.read(reasoningEffortProvider.notifier).state =
+                        values[index];
+                  },
+                ))),
+        const SizedBox(height: 6),
+        TextButton.icon(
+            icon: const Icon(Icons.chevron_right, size: 16),
+            iconAlignment: IconAlignment.end,
+            onPressed: () {
+              Navigator.pop(ctx);
+              if (returnToSettings != null) {
+                returnToSettings();
+                return;
+              }
+              _showReasoningPanel(back: () {
+                final current =
+                    ref.read(reasoningParamValuesProvider)[param.paramName];
+                if (ref.read(reasoningEffortEnabledProvider) &&
+                    current != null &&
+                    values.contains(current)) {
+                  _showEffortSlider(param, current);
+                }
+              });
+            },
+            label: ConstrainedText(
+                AppLocalizations.of(ctx)!.chatReasoningSettings,
+                maxLines: 1)),
+      ]));
+    }), width: 340, transparent: true, back: returnToSettings);
+  }
+
+  void _showModelOrder() {
     showModelPanel(
       context: context,
       models: widget.modelNames,
@@ -18,9 +225,11 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
     );
   }
 
-  void _showToolsPanel() {
+  void _showToolsPanel({VoidCallback? back}) {
     showToolsPanel(
       context: context,
+      present: (child) => _showFloatingPanel(child, back: back),
+      showBack: back != null,
       tools: widget.mcpTools,
       enabledTools: widget.enabledTools,
       onToolToggle: (toolName, enabled) {
@@ -35,7 +244,7 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
     );
   }
 
-  void _showReasoningPanel() {
+  void _showReasoningPanel({VoidCallback? back}) {
     final reasoningEnabled = ref.read(reasoningEnabledProvider);
     final reasoningEffortEnabled = ref.read(reasoningEffortEnabledProvider);
     final reasoningParamValues = ref.read(reasoningParamValuesProvider);
@@ -64,6 +273,12 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
     }
     showReasoningPanel(
       context: context,
+      present: (child) => _showFloatingPanel(child, back: back),
+      showBack: back != null,
+      openEffort: (param, value) => _showEffortSlider(param, value,
+          returnToSettings: () => _showReasoningPanel(back: back)),
+      openCustom: () =>
+          _showCustomParamsPanel(back: () => _showReasoningPanel(back: back)),
       reasoningEnabled: reasoningEnabled && hasUsableParams,
       reasoningEffortEnabled: effortUnusable ? false : reasoningEffortEnabled,
       reasoningParamSelections: panelParamValues,
@@ -134,7 +349,7 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
     );
   }
 
-  void _showCustomParamsPanel() {
+  void _showCustomParamsPanel({VoidCallback? back}) {
     Map<String, String> defaultValues() => {
           for (final param in widget.customParams)
             if (param.paramName.trim().isNotEmpty &&
@@ -177,6 +392,8 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
     }
     showCustomReasoningParamsPanel(
       context: context,
+      present: (child) => _showFloatingPanel(child, back: back),
+      showBack: back != null,
       reasoningEnabled: ref.read(reasoningEnabledProvider),
       reasoningParamSelections: ref.read(reasoningParamValuesProvider),
       reasoningParams: widget.reasoningParams,

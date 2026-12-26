@@ -532,7 +532,7 @@ abstract class AppLocalizations {
   /// No description provided for @systemAssistantSettingsIntro.
   ///
   /// In en, this message translates to:
-  /// **'Configure a separate model and prompt for automatic title generation and context compaction. By default, the current chat model and built-in prompts are used.'**
+  /// **'By default, the current chat model and built-in prompts are used.'**
   String get systemAssistantSettingsIntro;
 
   /// No description provided for @systemAssistantTitleName.
@@ -3244,6 +3244,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Saved to app files: {path}'**
   String chatSavedToAppFiles(String path);
+
+  /// No description provided for @chatFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites'**
+  String get chatFavorites;
+
+  /// No description provided for @chatNoFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'No favorites yet. Star a model to add it here.'**
+  String get chatNoFavorites;
+
+  /// No description provided for @chatAllProviders.
+  ///
+  /// In en, this message translates to:
+  /// **'All providers'**
+  String get chatAllProviders;
+
+  /// No description provided for @chatAssistants.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistants'**
+  String get chatAssistants;
+
+  /// No description provided for @chatTopics.
+  ///
+  /// In en, this message translates to:
+  /// **'Topics'**
+  String get chatTopics;
+
+  /// No description provided for @chatAddMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachments and settings'**
+  String get chatAddMenu;
+
+  /// No description provided for @chatTopicsPinned.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned'**
+  String get chatTopicsPinned;
+
+  /// No description provided for @chatTopicsToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get chatTopicsToday;
+
+  /// No description provided for @chatTopicsYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get chatTopicsYesterday;
+
+  /// No description provided for @chatAssistantRail.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistant sidebar'**
+  String get chatAssistantRail;
+
+  /// No description provided for @chatAssistantNames.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistant names'**
+  String get chatAssistantNames;
 
   /// No description provided for @chatSelectModel.
   ///

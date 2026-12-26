@@ -139,15 +139,15 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(find.byIcon(Icons.attach_file_outlined), findsOneWidget);
+      expect(find.byKey(const ValueKey('chat-add')), findsOneWidget);
 
       // Tap the attach button to confirm the panel opens
-      await tester.tap(find.byIcon(Icons.attach_file_outlined));
+      await tester.tap(find.byKey(const ValueKey('chat-add')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
       // Should show the file attachment panel
-      expect(find.text('传文件'), findsOneWidget);
+      expect(find.text('附件与设置'), findsOneWidget);
     });
   });
 

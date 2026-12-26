@@ -1797,6 +1797,39 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get chatFavorites => '常用';
+
+  @override
+  String get chatNoFavorites => '还没有常用模型，点击星标即可添加。';
+
+  @override
+  String get chatAllProviders => '全部供应商';
+
+  @override
+  String get chatAssistants => '我的助手';
+
+  @override
+  String get chatTopics => '话题';
+
+  @override
+  String get chatAddMenu => '附件与设置';
+
+  @override
+  String get chatTopicsPinned => '置顶';
+
+  @override
+  String get chatTopicsToday => '今天';
+
+  @override
+  String get chatTopicsYesterday => '昨天';
+
+  @override
+  String get chatAssistantRail => '助手侧栏';
+
+  @override
+  String get chatAssistantNames => '助手名称列表';
+
+  @override
   String get chatSelectModel => '选择模型';
 
   @override
@@ -13386,6 +13419,39 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String chatSavedToAppFiles(String path) {
     return '已保存到应用文件：$path';
   }
+
+  @override
+  String get chatFavorites => '常用';
+
+  @override
+  String get chatNoFavorites => '还没有常用模型，点击星标即可添加。';
+
+  @override
+  String get chatAllProviders => '全部供应商';
+
+  @override
+  String get chatAssistants => '我的助手';
+
+  @override
+  String get chatTopics => '话题';
+
+  @override
+  String get chatAddMenu => '附件与设置';
+
+  @override
+  String get chatTopicsPinned => '置顶';
+
+  @override
+  String get chatTopicsToday => '今天';
+
+  @override
+  String get chatTopicsYesterday => '昨天';
+
+  @override
+  String get chatAssistantRail => '助手侧栏';
+
+  @override
+  String get chatAssistantNames => '助手名称列表';
 
   @override
   String get chatSelectModel => '选择模型';

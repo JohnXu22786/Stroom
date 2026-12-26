@@ -18,6 +18,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_chat_ui/flutter_chat_ui.dart' show ChatAnimatedList;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -30,6 +31,7 @@ import 'package:stroom/models/tool_call.dart'
     show ToolCallData, ToolCallStatus, ToolDefinition;
 import 'package:stroom/pages/chat/chat_types.dart' show isStreamingProvider;
 import 'package:stroom/pages/chat_page.dart';
+import 'package:stroom/providers/assistant_provider.dart';
 import 'package:stroom/providers/chat_manager_provider.dart';
 import 'package:stroom/providers/chat_stream_provider.dart';
 import 'package:stroom/providers/conversation_provider.dart';
@@ -121,6 +123,9 @@ class _LiveStreamManager extends ChatStreamManager {
 /// new history to the conversations provider — the same observable end state
 /// as a real regenerate that ran a tool.
 class _ImmediateStreamManager extends ChatStreamManager {
+  Completer<void>? pause;
+  final started = <String>[];
+
   /// Attached by the provider override below so the fake can persist the
   /// new history to the conversations provider (like the real manager).
   Ref? ref;
@@ -144,6 +149,8 @@ class _ImmediateStreamManager extends ChatStreamManager {
     Map<String, String>? customParamValues,
     ProviderEntriesState? entriesStateOverride,
   }) async {
+    started.add(convId);
+    if (pause != null && started.length == 1) await pause!.future;
     final assistantMsg = ChatMessage(
       id: streamingMsgId ?? 'a-new',
       role: 'assistant',
@@ -208,10 +215,11 @@ ChatMessage _assistantWithToolCard() {
   );
 }
 
-Widget _buildTestApp(_ImmediateStreamManager manager) {
+Widget _buildTestApp(_ImmediateStreamManager manager, {Assistant? assistant}) {
   SharedPreferences.setMockInitialValues({});
   final conversation = Conversation(
     id: 'test-conv',
+    assistantId: assistant?.id,
     title: 'Test',
     createdAt: DateTime(2025, 1, 1),
     updatedAt: DateTime(2025, 1, 1),
@@ -227,6 +235,9 @@ Widget _buildTestApp(_ImmediateStreamManager manager) {
   );
   return ProviderScope(
     overrides: [
+      if (assistant != null)
+        assistantProvider
+            .overrideWith((ref) => AssistantsNotifier()..state = [assistant]),
       chatStreamManagerProvider.overrideWith((ref) {
         manager.attachRef(ref);
         return manager;
@@ -277,6 +288,154 @@ void main() {
   tearDown(() {
     VisibilityDetectorController.instance.updateInterval =
         const Duration(milliseconds: 500);
+  });
+
+  testWidgets('a queued new topic waits for stream registration only',
+      (tester) async {
+    final manager = _ImmediateStreamManager()..pause = Completer<void>();
+    await tester.pumpWidget(_buildTestApp(manager));
+    await _pumpLoaded(tester);
+    final scope =
+        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+    await scope
+        .read(conversationsProvider.notifier)
+        .toggleTemporary('test-conv');
+    await _pumpLoaded(tester);
+    await tester.enterText(find.byType(TextField).last, 'pending request');
+    await tester.pump();
+    final send = tester.widget<IconButton>(find.ancestor(
+        of: find.byIcon(Icons.send_rounded),
+        matching: find.byType(IconButton)));
+    final create = tester.widget<IconButton>(find.ancestor(
+        of: find.byIcon(Icons.edit_square), matching: find.byType(IconButton)));
+    send.onPressed!();
+    create.onPressed!();
+    expect(scope.read(activeConversationIdProvider), 'test-conv');
+    await _pumpLoaded(tester);
+    expect(manager.started, ['test-conv']);
+    expect(scope.read(activeConversationIdProvider), isNot('test-conv'));
+    expect(
+        scope
+            .read(conversationsProvider)
+            .singleWhere((c) => c.id == 'test-conv')
+            .messages
+            .last
+            .content,
+        'pending request');
+    manager.pause!.complete();
+    await _flushTimers(tester);
+  });
+
+  testWidgets('a queued topic selection ignores an expired destination',
+      (tester) async {
+    final manager = _ImmediateStreamManager()..pause = Completer<void>();
+    await tester.pumpWidget(_buildTestApp(manager,
+        assistant: Assistant(
+            id: 'assistant', name: 'Assistant', prompt: 'Test', emoji: '🤖')));
+    await _pumpLoaded(tester);
+    final scope =
+        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+    final notifier = scope.read(conversationsProvider.notifier);
+    final source = scope.read(conversationsProvider).single;
+    notifier.state = [
+      source,
+      Conversation(
+          id: 'expires',
+          assistantId: source.assistantId,
+          title: 'Expires',
+          messages: [])
+    ];
+    await notifier.toggleTemporary('test-conv');
+    await _pumpLoaded(tester);
+    await tester.enterText(find.byType(TextField).last, 'pending request');
+    await tester.pump();
+    final send = tester.widget<IconButton>(find.ancestor(
+        of: find.byIcon(Icons.send_rounded),
+        matching: find.byType(IconButton)));
+    final open = tester.widget<ListTile>(find.ancestor(
+        of: find.text('Expires'), matching: find.byType(ListTile)));
+    send.onPressed!();
+    open.onTap!();
+    notifier.state = [source];
+    await _pumpLoaded(tester);
+    expect(manager.started, ['test-conv']);
+    expect(scope.read(activeConversationIdProvider), 'test-conv');
+    manager.pause!.complete();
+    await _flushTimers(tester);
+  });
+
+  testWidgets('switching topics during retry keeps the destination draft',
+      (tester) async {
+    final manager = _ImmediateStreamManager()..pause = Completer<void>();
+    await tester.pumpWidget(_buildTestApp(manager));
+    await _pumpLoaded(tester);
+    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.text('确定'));
+    await _pumpLoaded(tester);
+    expect(manager.started, ['test-conv']);
+    final scope =
+        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+    final notifier = scope.read(conversationsProvider.notifier);
+    final id = notifier.createConversation();
+    await notifier.updateMessages(id, [
+      ChatMessage(
+          id: 'existing',
+          role: 'user',
+          content: 'existing history',
+          createdAt: DateTime(2026)),
+    ]);
+    await _pumpLoaded(tester);
+    expect(
+        find.descendant(
+            of: find.byType(ChatAnimatedList),
+            matching: find.text('existing history', findRichText: true)),
+        findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'destination draft');
+    await tester.pump();
+    final send = find.byIcon(Icons.send_rounded);
+    expect(find.text('destination draft'), findsOneWidget);
+    expect(
+        scope
+            .read(conversationsProvider)
+            .singleWhere((c) => c.id == id)
+            .messages
+            .single
+            .content,
+        'existing history');
+    await tester.tap(find.byIcon(Icons.search));
+    await _pumpLoaded(tester);
+    await tester.tap(find.text('所有对话'));
+    await _pumpLoaded(tester);
+    Navigator.of(tester.element(find.byIcon(Icons.close).last)).pop({
+      'conversationId': id,
+      'query': 'existing',
+    });
+    await _pumpLoaded(tester);
+    expect(
+        scope
+            .read(conversationsProvider)
+            .singleWhere((c) => c.id == id)
+            .messages
+            .single
+            .content,
+        'existing history');
+    expect(find.text('destination draft'), findsOneWidget);
+    await tester.tap(send);
+    await _pumpLoaded(tester);
+    expect(manager.started, ['test-conv', id]);
+    expect(
+        scope
+            .read(conversationsProvider)
+            .singleWhere((c) => c.id == id)
+            .messages
+            .any((m) => m.content == 'destination draft'),
+        isTrue);
+    manager.pause!.complete();
+    await _pumpLoaded(tester);
+    expect(scope.read(activeConversationIdProvider), id);
+    await _flushTimers(tester);
   });
 
   testWidgets(

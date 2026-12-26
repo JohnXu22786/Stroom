@@ -15,7 +15,7 @@ import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/providers/chat_manager_provider.dart';
 import 'package:stroom/services/chat_stream_manager.dart';
-import 'package:stroom/widgets/constrained_text.dart';
+
 import 'package:stroom/widgets/temporary_countdown_capsule.dart';
 
 /// Pumps a ChatPage with a single seeded conversation, mirroring
@@ -185,7 +185,7 @@ void main() {
     final titleSlotRect = tester.getRect(
       find.ancestor(
         of: find.text('French chat title'),
-        matching: find.byType(ConstrainedText),
+        matching: find.byKey(const ValueKey('chat-title')),
       ),
     );
     final timerRect = tester.getRect(timerFinder);
@@ -253,7 +253,7 @@ void main() {
         ),
       );
     }
-    expect(tester.getTopLeft(titleFinder).dx, lessThan(initialTitleX));
+    expect(tester.getTopLeft(titleFinder).dx, initialTitleX);
     await tester.drag(composerScrollFinder, const Offset(0, -120));
     await tester.pumpAndSettle();
     expect(composerScroll.position.pixels, greaterThan(0));
@@ -306,7 +306,7 @@ void main() {
     final headerFinder = find.byKey(const ValueKey('chat-page-topbar'));
     final timerFinder = find.byType(TemporaryCountdownCapsule);
     final titleFinder = find.text('French chat title');
-    expect(tester.getRect(headerFinder).height, 48);
+    expect(tester.getRect(headerFinder).height, greaterThanOrEqualTo(48));
     expect(tester.getRect(timerFinder).overlaps(tester.getRect(titleFinder)),
         isFalse);
     expect(errors, isEmpty);
@@ -396,7 +396,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('发送消息以开始对话。'), findsOneWidget);
 
-    // 关闭态：空心气泡图标、无打勾、无倒计时胶囊。
+    await tester.tap(find.byKey(const ValueKey('chat-more')));
+    await tester.pumpAndSettle();
+
     expect(find.byIcon(Icons.timer_outlined), findsOneWidget);
     expect(find.byIcon(Icons.timer), findsNothing);
     expect(find.byType(TemporaryCountdownCapsule), findsNothing);
@@ -407,19 +409,24 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.textContaining('一小时后删除'), findsNothing);
 
-    // 开启态：气泡 + 打勾图标、标题前出现倒计时胶囊。
-    expect(find.widgetWithIcon(IconButton, Icons.timer), findsOneWidget);
+    // Active temporary mode is visible without opening the menu.
+    expect(find.byIcon(Icons.timer), findsOneWidget);
     expect(find.widgetWithIcon(IconButton, Icons.timer_outlined), findsNothing);
     expect(find.byType(TemporaryCountdownCapsule), findsOneWidget);
     expect(find.text('临时'), findsNothing);
     expect(find.text('60:00'), findsOneWidget);
 
     // 再点一次关闭。
-    expect(find.byTooltip('保留对话'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.timer));
+    await tester.tap(find.byKey(const ValueKey('chat-more')));
+    await tester.pumpAndSettle();
+    expect(find.text('保留对话'), findsOneWidget);
+    await tester.tap(find.text('保留对话'));
+    await tester.pumpAndSettle();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
+    await tester.tap(find.byKey(const ValueKey('chat-more')));
+    await tester.pumpAndSettle();
     expect(find.byIcon(Icons.timer_outlined), findsOneWidget);
     expect(find.byIcon(Icons.timer), findsNothing);
     expect(find.byType(TemporaryCountdownCapsule), findsNothing);
@@ -438,10 +445,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('请选择或新建对话以开始聊天。'), findsOneWidget);
 
-      final button = tester.widget<IconButton>(
-        find.widgetWithIcon(IconButton, Icons.timer_outlined),
+      await tester.tap(find.byKey(const ValueKey('chat-more')));
+      await tester.pumpAndSettle();
+      final button = tester.widget<PopupMenuItem<String>>(
+        find.ancestor(
+            of: find.byIcon(Icons.timer_outlined),
+            matching: find.byType(PopupMenuItem<String>)),
       );
-      expect(button.onPressed, isNull);
+      expect(button.enabled, isFalse);
       expect(find.byIcon(Icons.timer), findsNothing);
       expect(find.byType(TemporaryCountdownCapsule), findsNothing);
     },

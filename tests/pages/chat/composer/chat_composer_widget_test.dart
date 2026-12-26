@@ -253,7 +253,7 @@ void main() {
       tester.takeException();
 
       // The file button should be visible and enabled during streaming
-      final fileButton = find.byIcon(Icons.attach_file_outlined);
+      final fileButton = find.byKey(const ValueKey('chat-add'));
       expect(fileButton, findsOneWidget);
 
       // Tap the file button - should open the attachment panel
@@ -263,7 +263,7 @@ void main() {
 
       // The attachment panel should be open (showing file options)
       // even though streaming is in progress
-      expect(find.text('传文件'), findsOneWidget);
+      expect(find.text('附件与设置'), findsOneWidget);
     });
 
     testWidgets('stop button shows during streaming, not send button', (

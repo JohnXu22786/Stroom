@@ -40,7 +40,7 @@ class MessageActionRow extends StatelessWidget {
   final VoidCallback onCopy;
 
   /// Called when the retry (AI) or edit (user) button is pressed.
-  final VoidCallback onRetryOrEdit;
+  final VoidCallback? onRetryOrEdit;
 
   /// Called when the save button is pressed. When non-null, it is shown in the
   /// second position (AI messages only).
@@ -96,17 +96,19 @@ class MessageActionRow extends StatelessWidget {
       );
     }
 
-    // [3] Retry (AI) / Edit (user) — always visible
-    children.add(const SizedBox(width: _spacerWidth));
-    children.add(
-      ActionButton(
-        icon: isAi ? Icons.refresh : Icons.edit_outlined,
-        tooltip: isAi
-            ? AppLocalizations.of(context)!.actionRetry
-            : AppLocalizations.of(context)!.actionEdit,
-        onPressed: onRetryOrEdit,
-      ),
-    );
+    // [3] Retry (AI) / Edit (user) — hidden for archived search results
+    if (onRetryOrEdit != null) {
+      children.add(const SizedBox(width: _spacerWidth));
+      children.add(
+        ActionButton(
+          icon: isAi ? Icons.refresh : Icons.edit_outlined,
+          tooltip: isAi
+              ? AppLocalizations.of(context)!.actionRetry
+              : AppLocalizations.of(context)!.actionEdit,
+          onPressed: onRetryOrEdit!,
+        ),
+      );
+    }
 
     // [4] Raw data (查看请求数据 / 查看响应数据) — conditional
     if (showRawData) {

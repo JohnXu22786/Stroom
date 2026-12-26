@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/models/assistant.dart';
+import 'package:stroom/pages/chat_page.dart';
 import 'package:stroom/pages/files_page_shared.dart';
 import 'package:stroom/pages/home_page.dart';
 import 'package:stroom/providers/assistant_provider.dart';
@@ -19,7 +20,7 @@ final _navigatorKey = GlobalKey<NavigatorState>();
 /// Build a test app that wraps [HomePage] inside a [Navigator] route, so that
 /// the system back button (simulated via [_navigatorKey]) triggers [PopScope].
 /// When [assistants] is given, [assistantProvider] is overridden with those
-/// assistants so the chat tab's assistant selection page has entries to tap.
+/// assistants so the chat tab's chat shell has an active assistant.
 Widget _buildTestApp({Size? screenSize, List<Assistant>? assistants}) {
   final app = ProviderScope(
     overrides: [
@@ -59,6 +60,15 @@ Widget _buildTestApp({Size? screenSize, List<Assistant>? assistants}) {
     );
   }
   return app;
+}
+
+Future<void> _openHistory(WidgetTester tester) async {
+  if (find.text('对话历史').evaluate().isEmpty) {
+    await tester.tap(find.byIcon(Icons.menu));
+    await _pumpPageAnimations(tester);
+  }
+  await tester.tap(find.text('对话历史'));
+  await _pumpPageAnimations(tester);
 }
 
 /// Helper: simulate the system back button by calling [Navigator.maybePop].
@@ -298,7 +308,7 @@ void main() {
       // Go to Chat
       await tester.tap(_mainNavDestination('对话'));
       await _pumpPageAnimations(tester);
-      expect(find.text('选择助手'), findsOneWidget);
+      expect(find.byType(ChatPage), findsOneWidget);
 
       // Go to Files
       await tester.tap(_mainNavDestination('文件'));
@@ -331,26 +341,46 @@ void main() {
       expect(find.text('欢迎使用 Stroom'), findsOneWidget);
     });
 
-    testWidgets(
-        'double-tap Chat tab stays on assistant selection (already at home)',
+    testWidgets('reselecting Chat closes the drawer before Back goes Home',
+        (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(_buildTestApp(
+          screenSize: const Size(390, 844),
+          assistants: [Assistant(name: 'Test', prompt: 'Test', emoji: '🤖')]));
+      await _pumpPageAnimations(tester);
+      await tester.tap(_mainNavDestination('对话'));
+      await _pumpPageAnimations(tester);
+      await tester.tap(find.byIcon(Icons.menu));
+      await _pumpPageAnimations(tester);
+      expect(find.byType(Drawer), findsOneWidget);
+      await tester.tap(_mainNavDestination('对话'));
+      await _pumpPageAnimations(tester);
+      expect(find.byType(Drawer), findsNothing);
+      await _simulateBackButton(tester);
+      expect(find.text('欢迎使用 Stroom'), findsOneWidget);
+    });
+
+    testWidgets('double-tap Chat tab stays on chat shell (already at home)',
         (tester) async {
       await tester.pumpWidget(_buildTestApp(screenSize: const Size(390, 844)));
       await _pumpPageAnimations(tester);
 
       // First tap: go to Chat
+      expect(find.byType(ChatPage, skipOffstage: false), findsNothing);
       await tester.tap(_mainNavDestination('对话'));
       await _pumpPageAnimations(tester);
-      expect(find.text('选择助手'), findsOneWidget);
+      expect(find.byType(ChatPage), findsOneWidget);
 
-      // Second tap on same Chat tab: stay at assistant selection (already at home)
+      // Second tap on same Chat tab: stay at chat shell (already at home)
       await tester.tap(_mainNavDestination('对话'));
       await _pumpPageAnimations(tester);
-      expect(find.text('选择助手'), findsOneWidget);
+      expect(find.byType(ChatPage), findsOneWidget);
     });
 
     testWidgets(
-        'back from assistant selection root returns to Home (no phantom '
-        'pop, no duplicate assistant-selection route)', (tester) async {
+        'back from chat shell root returns to Home (no phantom '
+        'pop, no duplicate chat shell route)', (tester) async {
       await tester.pumpWidget(_buildTestApp(
         screenSize: const Size(390, 844),
         assistants: [
@@ -364,23 +394,22 @@ void main() {
       ));
       await _pumpPageAnimations(tester);
 
-      // Enter chat tab: assistant selection page (root of the nested
-      // navigator)
+      // The chat shell is the nested navigator's only root.
       await tester.tap(_navTab('对话'));
       await _pumpPageAnimations(tester);
-      expect(find.text('选择助手'), findsOneWidget);
+      expect(find.byType(ChatPage), findsOneWidget);
 
       // System back at the chat tab root must leave the chat tab and
       // return to Home — not replay a pop animation on the assistant
       // selection page.
       await _simulateBackButton(tester);
       expect(find.text('欢迎使用 Stroom'), findsOneWidget);
-      expect(find.text('选择助手'), findsNothing);
+      expect(find.byType(ChatPage), findsNothing);
     });
 
     testWidgets(
-        'back at assistant selection after returning from the chat page '
-        'goes Home, not a second assistant-selection pop', (tester) async {
+        'back at the chat shell after returning from history '
+        'goes Home, not a second chat shell pop', (tester) async {
       await tester.pumpWidget(_buildTestApp(
         screenSize: const Size(390, 844),
         assistants: [
@@ -394,37 +423,24 @@ void main() {
       ));
       await _pumpPageAnimations(tester);
 
-      // Drill down: assistant selection → topic selection → chat page
       await tester.tap(_navTab('对话'));
       await _pumpPageAnimations(tester);
-      await tester.tap(find.text('助手深'));
-      await _pumpPageAnimations(tester);
+      expect(find.byType(ChatPage), findsOneWidget);
+      await _openHistory(tester);
       expect(find.text('选择对话'), findsOneWidget);
 
-      final newTopicButtons = find.widgetWithText(FilledButton, '新话题');
-      await tester.tap(newTopicButtons.first);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(tester.takeException(), isNull);
-      expect(find.text('新对话'), findsWidgets);
-
-      // Back from chat page → topic selection
       await _simulateBackButton(tester);
-      expect(find.text('选择对话'), findsOneWidget);
+      expect(find.text('选择对话'), findsNothing);
+      expect(find.byType(ChatPage), findsOneWidget);
 
-      // Back from topic selection → assistant selection (nested root)
-      await _simulateBackButton(tester);
-      expect(find.text('选择助手'), findsOneWidget);
-
-      // Back from assistant selection root → Home page
+      // Back from chat shell root → Home page
       await _simulateBackButton(tester);
       expect(find.text('欢迎使用 Stroom'), findsOneWidget);
-      expect(find.text('选择助手'), findsNothing);
+      expect(find.byType(ChatPage), findsNothing);
     });
 
     testWidgets(
-        'double-tap chat tab at assistant selection root does not leave '
+        'double-tap chat tab at chat shell root does not leave '
         'a duplicate route behind', (tester) async {
       await tester.pumpWidget(_buildTestApp(
         screenSize: const Size(390, 844),
@@ -440,14 +456,14 @@ void main() {
       await _pumpPageAnimations(tester);
 
       // Enter chat tab. The nested navigator must have exactly ONE
-      // assistant-selection route: the framework's default initial-route
+      // chat shell route: the framework's default initial-route
       // generation would also push a '/' ancestor route that renders as a
-      // phantom duplicate assistant-selection page (visible offstage).
+      // phantom duplicate chat shell page (visible offstage).
       await tester.tap(_navTab('对话'));
       await _pumpPageAnimations(tester);
-      expect(find.text('选择助手', skipOffstage: false), findsOneWidget,
+      expect(find.byType(ChatPage, skipOffstage: false), findsOneWidget,
           reason: 'chat tab must have a single root route — a phantom '
-              'duplicate assistant-selection page would make back '
+              'duplicate chat shell page would make back '
               'navigation replay a pop animation and stay on the page');
 
       // Double-tap the chat tab while already at the root: this must be a
@@ -455,15 +471,15 @@ void main() {
       // reveals a phantom duplicate.
       await tester.tap(_navTab('对话'));
       await _pumpPageAnimations(tester);
-      expect(find.text('选择助手'), findsOneWidget);
-      expect(find.text('选择助手', skipOffstage: false), findsOneWidget,
+      expect(find.byType(ChatPage), findsOneWidget);
+      expect(find.byType(ChatPage, skipOffstage: false), findsOneWidget,
           reason: 'double-tap at the root must not pop to a phantom '
               'duplicate route');
 
       // The stack is at the single root: system back leaves for Home.
       await _simulateBackButton(tester);
       expect(find.text('欢迎使用 Stroom'), findsOneWidget);
-      expect(find.text('选择助手'), findsNothing);
+      expect(find.byType(ChatPage), findsNothing);
     });
 
     testWidgets('chat state preserved when switching away and back',
@@ -474,18 +490,17 @@ void main() {
       // Enter chat page
       await tester.tap(_mainNavDestination('对话'));
       await _pumpPageAnimations(tester);
-      expect(find.text('选择助手'), findsOneWidget);
+      expect(find.byType(ChatPage), findsOneWidget);
 
       // Switch to files
       await tester.tap(_mainNavDestination('文件'));
       await _pumpPageAnimations(tester);
       expect(_mainNavDestination('文件'), findsOneWidget);
 
-      // Switch back to chat - should still show assistant selection (state preserved)
-      // Since we never navigated deeper into chat, it should still show assistant selection
+      // Switch back to chat - should still show chat shell (state preserved)
       await tester.tap(_mainNavDestination('对话'));
       await _pumpPageAnimations(tester);
-      expect(find.text('选择助手'), findsOneWidget);
+      expect(find.byType(ChatPage), findsOneWidget);
     });
 
     testWidgets(
@@ -507,10 +522,9 @@ void main() {
       // Enter chat tab and drill down to topic selection
       await tester.tap(_navTab('对话'));
       await _pumpPageAnimations(tester);
-      expect(find.text('选择助手'), findsOneWidget);
+      expect(find.byType(ChatPage), findsOneWidget);
 
-      await tester.tap(find.text('助手甲'));
-      await _pumpPageAnimations(tester);
+      await _openHistory(tester);
       expect(find.text('选择对话'), findsOneWidget);
 
       // Switch to files — the chat navigator stack must stay alive (hidden)
@@ -523,15 +537,14 @@ void main() {
           reason: 'chat navigator stack must not be torn down when '
               'switching to another main page');
 
-      // Switch back — should return to topic selection, not assistant selection
+      // Switch back — should return to topic selection, not chat shell
       await tester.tap(_navTab('对话'));
       await _pumpPageAnimations(tester);
       expect(find.text('选择对话'), findsOneWidget);
-      expect(find.text('选择助手'), findsNothing);
+      expect(find.byType(ChatPage), findsNothing);
     });
 
-    testWidgets(
-        'double-tap chat tab from topic selection resets to assistant selection',
+    testWidgets('double-tap chat tab from topic selection resets to chat shell',
         (tester) async {
       await tester.pumpWidget(_buildTestApp(
         screenSize: const Size(390, 844),
@@ -549,14 +562,13 @@ void main() {
       // Drill down to topic selection
       await tester.tap(_navTab('对话'));
       await _pumpPageAnimations(tester);
-      await tester.tap(find.text('助手丙'));
-      await _pumpPageAnimations(tester);
+      await _openHistory(tester);
       expect(find.text('选择对话'), findsOneWidget);
 
-      // Re-tap the chat tab while already on it → reset to assistant selection
+      // Re-tap the chat tab while already on it → reset to chat shell
       await tester.tap(_navTab('对话'));
       await _pumpPageAnimations(tester);
-      expect(find.text('选择助手'), findsOneWidget);
+      expect(find.byType(ChatPage), findsOneWidget);
       // The topic selection route must be gone entirely (popped, not hidden)
       expect(find.text('选择对话', skipOffstage: false), findsNothing);
     });
@@ -580,17 +592,14 @@ void main() {
       // Enter chat tab and drill down to the chat page
       await tester.tap(_navTab('对话'));
       await _pumpPageAnimations(tester);
-      expect(find.text('选择助手'), findsOneWidget);
+      expect(find.byType(ChatPage), findsOneWidget);
 
-      await tester.tap(find.text('助手乙'));
-      await _pumpPageAnimations(tester);
+      await _openHistory(tester);
       expect(find.text('选择对话'), findsOneWidget);
 
       final newTopicButtons = find.widgetWithText(FilledButton, '新话题');
       await tester.tap(newTopicButtons.first);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
-      await tester.pump(const Duration(milliseconds: 100));
+      await _pumpPageAnimations(tester);
       // Chat page entry must not throw (bare takeException would mask it).
       expect(tester.takeException(), isNull,
           reason: 'entering the chat page must not throw');
@@ -603,11 +612,12 @@ void main() {
           reason: 'open chat page must not be torn down when switching '
               'to another main page');
 
-      // Switch back — should still be on the chat page, not assistant selection
+      // Switch back — should still be on the chat page, not chat shell
       await tester.tap(_navTab('对话'));
       await _pumpPageAnimations(tester);
       expect(find.text('新对话'), findsWidgets);
-      expect(find.text('选择助手'), findsNothing);
+      expect(find.byType(ChatPage), findsOneWidget);
+      expect(find.text('选择对话', skipOffstage: false), findsNothing);
     });
 
     testWidgets('home page module cards still work after navigation changes',

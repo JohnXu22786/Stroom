@@ -16,9 +16,11 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
   // Attachment / File pickers
   // ═══════════════════════════════════════════════════════════════
 
-  void _showAttachmentPicker() {
+  void _showAttachmentPicker(WidgetBuilder settings) {
     showChatAttachmentPanel(
       context: context,
+      settings: settings,
+      present: _showFloatingPanel,
       onPickFromCamera: _pickFromCamera,
       // 设备相册直接打开（不再弹出中间选择对话框）
       onPickFromGallery: _pickFromGallery,

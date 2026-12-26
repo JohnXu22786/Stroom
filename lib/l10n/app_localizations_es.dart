@@ -1942,6 +1942,40 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get chatFavorites => 'Favoritos';
+
+  @override
+  String get chatNoFavorites =>
+      'Aún no hay favoritos. Marca un modelo con una estrella para añadirlo.';
+
+  @override
+  String get chatAllProviders => 'Todos los proveedores';
+
+  @override
+  String get chatAssistants => 'Asistentes';
+
+  @override
+  String get chatTopics => 'Temas';
+
+  @override
+  String get chatAddMenu => 'Archivos adjuntos y ajustes';
+
+  @override
+  String get chatTopicsPinned => 'Fijados';
+
+  @override
+  String get chatTopicsToday => 'Hoy';
+
+  @override
+  String get chatTopicsYesterday => 'Ayer';
+
+  @override
+  String get chatAssistantRail => 'Barra lateral de asistentes';
+
+  @override
+  String get chatAssistantNames => 'Nombres de asistentes';
+
+  @override
   String get chatSelectModel => 'Selecciona un modelo';
 
   @override
@@ -14375,6 +14409,40 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   String chatSavedToAppFiles(String path) {
     return 'Guardado en archivos de aplicación: $path';
   }
+
+  @override
+  String get chatFavorites => 'Favoritos';
+
+  @override
+  String get chatNoFavorites =>
+      'Aún no hay favoritos. Marca un modelo con una estrella para añadirlo.';
+
+  @override
+  String get chatAllProviders => 'Todos los proveedores';
+
+  @override
+  String get chatAssistants => 'Asistentes';
+
+  @override
+  String get chatTopics => 'Temas';
+
+  @override
+  String get chatAddMenu => 'Archivos adjuntos y ajustes';
+
+  @override
+  String get chatTopicsPinned => 'Fijados';
+
+  @override
+  String get chatTopicsToday => 'Hoy';
+
+  @override
+  String get chatTopicsYesterday => 'Ayer';
+
+  @override
+  String get chatAssistantRail => 'Barra lateral de asistentes';
+
+  @override
+  String get chatAssistantNames => 'Nombres de asistentes';
 
   @override
   String get chatSelectModel => 'Selecciona un modelo';

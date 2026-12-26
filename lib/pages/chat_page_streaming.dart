@@ -329,6 +329,7 @@ extension _ChatPageStreamingExt on _ChatPageState {
 
   Future<StreamResult?> _startStreaming(
     String text, {
+    VoidCallback? onRegistered,
     String? capturedConvId,
     List<ChatMessage>? historyOverride,
     List<ChatMessage>? requestHistoryOverride,
@@ -468,6 +469,7 @@ extension _ChatPageStreamingExt on _ChatPageState {
         streamingMsgId: aiMsgId,
       );
       _attachStreamPage(manager, effectiveConvId, aiMsgId);
+      onRegistered?.call();
       result = await streamFuture;
     } catch (_) {
       _detachStreamPageFor(effectiveConvId, aiMsgId);

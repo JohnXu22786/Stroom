@@ -13,7 +13,9 @@ void chatPageGroup1() {
       await pumpChatPage(tester);
 
       // Find the top bar row and the composer elements
-      final topBar = find.text('新对话');
+      final topBar = find.descendant(
+          of: find.byKey(const ValueKey('chat-title')),
+          matching: find.text('新对话'));
       final sendButton = find.byIcon(Icons.send_rounded);
 
       // Verify the top bar title is above the send button on the page

@@ -24,42 +24,33 @@ import '../widgets/constrained_text.dart';
 /// Merged page: after selecting an assistant, choose or create a conversation.
 /// Features: card-based UI, selection mode, pin, rename, reorder, search panel.
 class TopicSelectionPage extends ConsumerStatefulWidget {
-  const TopicSelectionPage({super.key});
+  const TopicSelectionPage({super.key, this.returnToChat = false});
+
+  final bool returnToChat;
 
   @override
   ConsumerState<TopicSelectionPage> createState() => _TopicSelectionPageState();
 }
 
-class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
-  bool _selectionMode = false;
-  final Set<String> _selectedIds = {};
-  bool _checkedRemoteAssistant = false;
-  final _renameHintStates = WidgetStatesController();
-  final _renameController = TextEditingController();
+/// Shared by the chat shell and standalone topic selection. Keep pending
+/// prompt review, remote update policy and safety checks on both paths.
+class AssistantEntryUpdate {
+  AssistantEntryUpdate(this.context, this.ref,
+      {this.stillSelected, this.onDeferred});
+  final VoidCallback? onDeferred;
+  final BuildContext context;
+  final WidgetRef ref;
+  final bool Function()? stillSelected;
+  bool get mounted => context.mounted && (stillSelected?.call() ?? true);
 
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _checkSelectedAssistantForUpdate();
-    });
-  }
+  // The provider replaces immutable assistant records on every edit. Only
+  // apply the prompt and version reviewed for the exact original record.
+  bool _unchanged(Assistant assistant) =>
+      mounted &&
+      ref.read(assistantProvider).any((item) => identical(item, assistant));
 
-  @override
-  void dispose() {
-    _renameController.dispose();
-    _renameHintStates.dispose();
-    super.dispose();
-  }
-
-  Future<void> _checkSelectedAssistantForUpdate() async {
-    if (_checkedRemoteAssistant || !mounted) return;
-    _checkedRemoteAssistant = true;
+  Future<void> check(Assistant assistant) async {
     try {
-      await ref.read(assistantInitialLoadProvider.future);
-      if (!mounted) return;
-      final assistant = ref.read(selectedAssistantProvider);
-      if (assistant == null) return;
       if (assistant.pendingOfficialPrompt != null &&
           assistant.pendingOfficialVersion != null) {
         final isZh = Localizations.localeOf(context).languageCode == 'zh';
@@ -110,7 +101,7 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
             prompt: prompt,
             settings: assistant.settings.toMap(),
           );
-          if (!approved) return;
+          if (!approved || !_unchanged(assistant)) return;
           final saved = await ref
               .read(assistantProvider.notifier)
               .applyPendingOfficialUpdate(assistant.id);
@@ -120,7 +111,12 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
       }
       if (assistant.remoteAssistantId == null) return;
       final update = await AssistantUpdateService.checkForUpdate(assistant);
-      if (!mounted || update == null) return;
+      if (update == null) return;
+      if (!mounted) {
+        onDeferred?.call();
+        return;
+      }
+      if (!_unchanged(assistant)) return;
       final promptEdited = AssistantUpdateService.promptWasEdited(assistant);
       final officialVersionIsHigher = assistant.official &&
           AssistantUpdateService.isHigherVersion(
@@ -223,7 +219,7 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
       prompt: definition.prompt,
       settings: definition.settings.toMap(),
     );
-    if (!approved) return;
+    if (!approved || !_unchanged(assistant)) return;
 
     final replacement = AssistantUpdateService.replacementFromDefinition(
       definition,
@@ -288,6 +284,34 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
       );
     }
     return false;
+  }
+}
+
+class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
+  bool _selectionMode = false;
+  final Set<String> _selectedIds = {};
+  final _renameHintStates = WidgetStatesController();
+  final _renameController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.returnToChat) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await ref.read(assistantInitialLoadProvider.future);
+      if (!mounted) return;
+      final assistant = ref.read(selectedAssistantProvider);
+      if (assistant != null)
+        await AssistantEntryUpdate(context, ref).check(assistant);
+    });
+  }
+
+  @override
+  void dispose() {
+    _renameController.dispose();
+    _renameHintStates.dispose();
+    super.dispose();
   }
 
   /// 置顶优先、块内保持原有顺序（稳定排序——Dart 的 List.sort 在元素
@@ -639,12 +663,21 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
         .read(conversationsProvider.notifier)
         .createConversation(assistantId: assistantId);
 
-    Navigator.of(context).pushNamed('/chat');
+    if (widget.returnToChat) {
+      Navigator.of(context).pop();
+    } else {
+      Navigator.of(context).pushNamed('/chat');
+    }
   }
 
   void _onTopicSelected(Conversation topic) {
-    ref.read(conversationsProvider.notifier).selectConversation(topic.id);
-    Navigator.of(context).pushNamed('/chat');
+    ref.read(conversationsProvider.notifier).selectConversation(topic.id,
+        bindIfUnassigned: ref.read(selectedAssistantProvider)?.id);
+    if (widget.returnToChat) {
+      Navigator.of(context).pop();
+    } else {
+      Navigator.of(context).pushNamed('/chat');
+    }
   }
 
   void _showSearchPanel() {

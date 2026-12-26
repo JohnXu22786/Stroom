@@ -238,43 +238,63 @@ void showModelPanel({
 // Tools Panel
 // ═══════════════════════════════════════════════════════════════
 
+void _showSettings({
+  required BuildContext context,
+  required ValueChanged<Widget>? present,
+  required WidgetBuilder builder,
+}) {
+  if (present != null) {
+    present(Builder(builder: builder));
+    return;
+  }
+  showModalBottomSheet(
+    context: context,
+    constraints: modalBottomSheetWidthConstraints(context),
+    shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+    builder: builder,
+  );
+}
+
 /// Shows a modal bottom sheet for toggling MCP tools.
 void showToolsPanel({
   required BuildContext context,
+  ValueChanged<Widget>? present,
+  bool showBack = false,
   required List<ToolDefinition> tools,
   required Set<String> enabledTools,
   required void Function(String toolName, bool enabled) onToolToggle,
 }) {
   var localEnabledTools = Set<String>.from(enabledTools);
-  showModalBottomSheet(
+  _showSettings(
     context: context,
-    constraints: modalBottomSheetWidthConstraints(context),
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-    ),
+    present: present,
     builder: (ctx) {
       final cs = Theme.of(ctx).colorScheme;
       return StatefulBuilder(
         builder: (context, setState) {
           return SafeArea(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              padding: present == null
+                  ? const EdgeInsets.fromLTRB(16, 12, 16, 24)
+                  : const EdgeInsets.all(4),
               child: Column(
                 mainAxisSize: MainAxisSize.max,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Drag handle
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      margin: const EdgeInsets.only(bottom: 16),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.outlineVariant,
-                        borderRadius: BorderRadius.circular(2),
+                  if (present == null)
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        margin: const EdgeInsets.only(bottom: 16),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.outlineVariant,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
                       ),
                     ),
-                  ),
                   // Title
                   Row(
                     children: [
@@ -304,11 +324,23 @@ void showToolsPanel({
                           ),
                         ),
                       ),
+                      if (showBack)
+                        IconButton(
+                            onPressed: () => Navigator.maybePop(ctx),
+                            tooltip: AppLocalizations.of(ctx)!.actionBack,
+                            icon: const Icon(Icons.arrow_back)),
+                      if (present != null)
+                        IconButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            tooltip: AppLocalizations.of(ctx)!.actionClose,
+                            icon: const Icon(Icons.close)),
                     ],
                   ),
                   const SizedBox(height: 16),
                   if (tools.isEmpty)
-                    Padding(
+                    Flexible(
+                        child: SingleChildScrollView(
+                            child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       child: Center(
                         child: Text(
@@ -319,7 +351,7 @@ void showToolsPanel({
                           ),
                         ),
                       ),
-                    )
+                    )))
                   else
                     Expanded(
                       child: ListView.builder(
@@ -418,7 +450,11 @@ void showToolsPanel({
 /// Additional reasoning params (non-toggle, non-effort) are shown in a
 /// separate panel via [showCustomReasoningParamsPanel].
 void showReasoningPanel({
+  VoidCallback? openCustom,
+  void Function(ReasoningParam param, String value)? openEffort,
   required BuildContext context,
+  ValueChanged<Widget>? present,
+  bool showBack = false,
   required bool reasoningEnabled,
   required bool reasoningEffortEnabled,
   required Map<String, String> reasoningParamSelections,
@@ -449,35 +485,36 @@ void showReasoningPanel({
   // 与自定义参数面板的布尔约定一致）。仅声明参数名且非布尔 → 不可用。
   final effortUsable = hasEffortParam && effortParam.isUsable;
 
-  showModalBottomSheet(
+  _showSettings(
     context: context,
-    constraints: modalBottomSheetWidthConstraints(context),
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-    ),
+    present: present,
     builder: (ctx) {
       final cs = Theme.of(ctx).colorScheme;
       return StatefulBuilder(
         builder: (context, setState) {
           return SafeArea(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              padding: present == null
+                  ? const EdgeInsets.fromLTRB(16, 12, 16, 24)
+                  : const EdgeInsets.all(4),
               child: Column(
-                mainAxisSize: MainAxisSize.max,
+                mainAxisSize:
+                    present == null ? MainAxisSize.max : MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Drag handle
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      margin: const EdgeInsets.only(bottom: 16),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.outlineVariant,
-                        borderRadius: BorderRadius.circular(2),
+                  if (present == null)
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        margin: const EdgeInsets.only(bottom: 16),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.outlineVariant,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
                       ),
                     ),
-                  ),
                   // Title
                   Row(
                     children: [
@@ -507,10 +544,21 @@ void showReasoningPanel({
                           ),
                         ),
                       ),
+                      if (showBack)
+                        IconButton(
+                            onPressed: () => Navigator.maybePop(ctx),
+                            tooltip: AppLocalizations.of(ctx)!.actionBack,
+                            icon: const Icon(Icons.arrow_back)),
+                      if (present != null)
+                        IconButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            tooltip: AppLocalizations.of(ctx)!.actionClose,
+                            icon: const Icon(Icons.close)),
                     ],
                   ),
                   const SizedBox(height: 16),
-                  Expanded(
+                  Flexible(
+                    fit: present == null ? FlexFit.tight : FlexFit.loose,
                     child: SingleChildScrollView(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -602,9 +650,12 @@ void showReasoningPanel({
                                   activeThumbColor: cs.primary,
                                   onChanged: effortUsable
                                       ? (value) {
-                                          setState(
-                                            () => localEffortEnabled = value,
-                                          );
+                                          setState(() {
+                                            localEffortEnabled = value;
+                                            if (!value)
+                                              localSelections.remove(
+                                                  effortParam.paramName);
+                                          });
                                           onReasoningEffortToggle(value);
                                         }
                                       : null,
@@ -649,34 +700,67 @@ void showReasoningPanel({
                               localEffortEnabled &&
                               effortParam.options.isNotEmpty) ...[
                             const SizedBox(height: 12),
-                            // Effort param options
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: effortParam.options.map((option) {
-                                final currentValue =
-                                    localSelections[effortParam.paramName] ??
-                                        (effortParam.options.isNotEmpty
-                                            ? effortParam.options.first
-                                            : '');
-                                final isSelected = currentValue == option;
-                                return _OptionChip(
-                                  label: option,
-                                  selected: isSelected,
-                                  onTap: () {
-                                    setState(() {
-                                      localSelections[effortParam.paramName] =
-                                          option;
-                                    });
-                                    onReasoningParamChanged(
-                                      effortParam.paramName,
-                                      option,
-                                    );
+                            if (openEffort != null &&
+                                effortParam.options.length > 1)
+                              Builder(builder: (context) {
+                                final selection =
+                                    localSelections[effortParam.paramName];
+                                final current = selection != null &&
+                                        effortParam.options.contains(selection)
+                                    ? selection
+                                    : effortParam.options.first;
+                                return TextButton.icon(
+                                  iconAlignment: IconAlignment.end,
+                                  icon:
+                                      const Icon(Icons.chevron_right, size: 16),
+                                  label: ConstrainedText(current, maxLines: 1),
+                                  onPressed: () {
+                                    Navigator.pop(ctx);
+                                    openEffort(effortParam, current);
                                   },
                                 );
-                              }).toList(),
-                            ),
+                              })
+                            else
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: effortParam.options.map((option) {
+                                  final currentValue =
+                                      localSelections[effortParam.paramName] ??
+                                          (effortParam.options.isNotEmpty
+                                              ? effortParam.options.first
+                                              : '');
+                                  final isSelected = currentValue == option;
+                                  return _OptionChip(
+                                    label: option,
+                                    selected: isSelected,
+                                    onTap: () {
+                                      setState(() {
+                                        localSelections[effortParam.paramName] =
+                                            option;
+                                      });
+                                      onReasoningParamChanged(
+                                        effortParam.paramName,
+                                        option,
+                                      );
+                                    },
+                                  );
+                                }).toList(),
+                              ),
                           ],
+                          if (openCustom != null)
+                            ListTile(
+                              leading: const Icon(Icons.tune),
+                              title: ConstrainedText(
+                                  AppLocalizations.of(context)!
+                                      .chatCustomParameters,
+                                  maxLines: 1),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: () {
+                                Navigator.pop(ctx);
+                                openCustom();
+                              },
+                            ),
                           // No non-toggle params state (when reasoning is enabled
                           // but there are no additional params configured)
                           if (localEnabled &&
@@ -721,6 +805,8 @@ void showReasoningPanel({
 /// effort param (see [findEffortParam]).
 void showCustomReasoningParamsPanel({
   required BuildContext context,
+  ValueChanged<Widget>? present,
+  bool showBack = false,
   required bool reasoningEnabled,
   required Map<String, String> reasoningParamSelections,
   required List<ReasoningParam> reasoningParams,
@@ -774,35 +860,35 @@ void showCustomReasoningParamsPanel({
   }
   final displayParams = [...reasoningDisplayParams, ...configuredDisplayParams];
 
-  showModalBottomSheet(
+  _showSettings(
     context: context,
-    constraints: modalBottomSheetWidthConstraints(context),
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-    ),
+    present: present,
     builder: (ctx) {
       final cs = Theme.of(ctx).colorScheme;
       return StatefulBuilder(
         builder: (context, setState) {
           return SafeArea(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              padding: present == null
+                  ? const EdgeInsets.fromLTRB(16, 12, 16, 24)
+                  : const EdgeInsets.all(4),
               child: Column(
                 mainAxisSize: MainAxisSize.max,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Drag handle
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      margin: const EdgeInsets.only(bottom: 16),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.outlineVariant,
-                        borderRadius: BorderRadius.circular(2),
+                  if (present == null)
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        margin: const EdgeInsets.only(bottom: 16),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.outlineVariant,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
                       ),
                     ),
-                  ),
                   // Title
                   Row(
                     children: [
@@ -832,11 +918,23 @@ void showCustomReasoningParamsPanel({
                           ),
                         ),
                       ),
+                      if (showBack)
+                        IconButton(
+                            onPressed: () => Navigator.maybePop(ctx),
+                            tooltip: AppLocalizations.of(ctx)!.actionBack,
+                            icon: const Icon(Icons.arrow_back)),
+                      if (present != null)
+                        IconButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            tooltip: AppLocalizations.of(ctx)!.actionClose,
+                            icon: const Icon(Icons.close)),
                     ],
                   ),
                   const SizedBox(height: 16),
                   if (displayParams.isEmpty)
-                    Padding(
+                    Flexible(
+                        child: SingleChildScrollView(
+                            child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       child: Center(
                         child: Text(
@@ -849,7 +947,7 @@ void showCustomReasoningParamsPanel({
                           ),
                         ),
                       ),
-                    )
+                    )))
                   else
                     Expanded(
                       child: ListView.builder(

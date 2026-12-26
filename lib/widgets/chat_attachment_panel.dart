@@ -8,7 +8,7 @@ import '../l10n/app_localizations.dart';
 import 'constrained_text.dart';
 
 /// Shows the File Attachment Panel — a modal bottom sheet with file transfer
-/// options only. No model selection, tools, or reasoning settings.
+/// options and optional composer controls.
 ///
 /// [onPickFromCamera] — called when the camera option is tapped.
 /// [onPickFromGallery] — called when the gallery option is tapped.
@@ -16,34 +16,32 @@ import 'constrained_text.dart';
 /// [onPickFromAppFiles] — called when the app internal file option is tapped.
 void showChatAttachmentPanel({
   required BuildContext context,
+  WidgetBuilder? settings,
+  ValueChanged<Widget>? present,
   required VoidCallback onPickFromCamera,
   required VoidCallback onPickFromGallery,
   required VoidCallback onPickFromFilePicker,
   required VoidCallback onPickFromAppFiles,
 }) {
-  showModalBottomSheet(
-    context: context,
-    constraints: modalBottomSheetWidthConstraints(context),
-    isScrollControlled: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-    ),
-    builder: (ctx) {
-      final cs = Theme.of(ctx).colorScheme;
+  Widget panel(BuildContext ctx) {
+    final cs = Theme.of(ctx).colorScheme;
 
-      return SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: math.min(640.0, MediaQuery.sizeOf(ctx).height * 0.8),
-          ),
-          child: _DismissibleAttachmentScrollView(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // ── Drag handle ──
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: math.min(640.0, MediaQuery.sizeOf(ctx).height * 0.8),
+        ),
+        child: _DismissibleAttachmentScrollView(
+          child: Padding(
+            padding: present == null
+                ? const EdgeInsets.fromLTRB(16, 12, 16, 32)
+                : const EdgeInsets.all(4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // ── Drag handle ──
+                if (present == null)
                   Center(
                     child: Container(
                       width: 40,
@@ -55,133 +53,156 @@ void showChatAttachmentPanel({
                       ),
                     ),
                   ),
-                  // ── Title ──
-                  Row(
-                    children: [
-                      Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: cs.primary.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Icon(
-                          Icons.attach_file_outlined,
-                          size: 18,
-                          color: cs.primary,
+                // ── Title ──
+                Row(
+                  children: [
+                    Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: cs.primary.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Icon(
+                        Icons.attach_file_outlined,
+                        size: 18,
+                        color: cs.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: ConstrainedText(
+                        settings == null
+                            ? AppLocalizations.of(context)!.chatAttachmentFile
+                            : AppLocalizations.of(context)!.chatAddMenu,
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: cs.onSurface,
                         ),
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: ConstrainedText(
-                          AppLocalizations.of(context)!.chatAttachmentFile,
-                          maxLines: 1,
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: cs.onSurface,
+                    ),
+                    if (settings != null)
+                      IconButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          tooltip: AppLocalizations.of(ctx)!.actionClose,
+                          icon: const Icon(Icons.close)),
+                  ],
+                ),
+                const SizedBox(height: 20),
+
+                // ══════════════════════════════════════════════════
+                // File action buttons
+                // ══════════════════════════════════════════════════
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final actions = [
+                      _FileActionButton(
+                        icon: Icons.camera_alt_outlined,
+                        label:
+                            AppLocalizations.of(context)!.chatAttachmentCamera,
+                        color: Colors.orange,
+                        onTap: () {
+                          Navigator.pop(context);
+                          onPickFromCamera();
+                        },
+                      ),
+                      _FileActionButton(
+                        icon: Icons.photo_library_outlined,
+                        label: AppLocalizations.of(context)!
+                            .chatAttachmentDeviceGallery,
+                        color: Colors.blue,
+                        onTap: () {
+                          Navigator.pop(context);
+                          onPickFromGallery();
+                        },
+                      ),
+                      _FileActionButton(
+                        icon: Icons.insert_drive_file_outlined,
+                        label: AppLocalizations.of(context)!
+                            .chatAttachmentDeviceFiles,
+                        color: Colors.green,
+                        onTap: () {
+                          Navigator.pop(context);
+                          onPickFromFilePicker();
+                        },
+                      ),
+                      _FileActionButton(
+                        icon: Icons.folder_outlined,
+                        label: AppLocalizations.of(context)!
+                            .chatAttachmentAppFiles,
+                        color: Colors.purple,
+                        onTap: () {
+                          Navigator.pop(context);
+                          onPickFromAppFiles();
+                        },
+                      ),
+                    ];
+
+                    if (constraints.maxWidth < 320) {
+                      return Column(
+                        children: [
+                          Row(
+                            children: [
+                              for (final action in actions.take(2))
+                                Expanded(
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                    ),
+                                    child: action.withWidth(double.infinity),
+                                  ),
+                                ),
+                            ],
                           ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-
-                  // ══════════════════════════════════════════════════
-                  // File action buttons
-                  // ══════════════════════════════════════════════════
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final actions = [
-                        _FileActionButton(
-                          icon: Icons.camera_alt_outlined,
-                          label: AppLocalizations.of(context)!
-                              .chatAttachmentCamera,
-                          color: Colors.orange,
-                          onTap: () {
-                            Navigator.pop(context);
-                            onPickFromCamera();
-                          },
-                        ),
-                        _FileActionButton(
-                          icon: Icons.photo_library_outlined,
-                          label: AppLocalizations.of(context)!
-                              .chatAttachmentDeviceGallery,
-                          color: Colors.blue,
-                          onTap: () {
-                            Navigator.pop(context);
-                            onPickFromGallery();
-                          },
-                        ),
-                        _FileActionButton(
-                          icon: Icons.insert_drive_file_outlined,
-                          label: AppLocalizations.of(context)!
-                              .chatAttachmentDeviceFiles,
-                          color: Colors.green,
-                          onTap: () {
-                            Navigator.pop(context);
-                            onPickFromFilePicker();
-                          },
-                        ),
-                        _FileActionButton(
-                          icon: Icons.folder_outlined,
-                          label: AppLocalizations.of(context)!
-                              .chatAttachmentAppFiles,
-                          color: Colors.purple,
-                          onTap: () {
-                            Navigator.pop(context);
-                            onPickFromAppFiles();
-                          },
-                        ),
-                      ];
-
-                      if (constraints.maxWidth < 320) {
-                        return Column(
-                          children: [
-                            Row(
-                              children: [
-                                for (final action in actions.take(2))
-                                  Expanded(
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 4,
-                                      ),
-                                      child: action.withWidth(double.infinity),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              for (final action in actions.skip(2))
+                                Expanded(
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
                                     ),
+                                    child: action.withWidth(double.infinity),
                                   ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                for (final action in actions.skip(2))
-                                  Expanded(
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 4,
-                                      ),
-                                      child: action.withWidth(double.infinity),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ],
-                        );
-                      }
-
-                      return Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: actions,
+                                ),
+                            ],
+                          ),
+                        ],
                       );
-                    },
-                  ),
+                    }
+
+                    return Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: actions,
+                    );
+                  },
+                ),
+                if (settings != null) ...[
+                  const SizedBox(height: 16),
+                  settings(ctx)
                 ],
-              ),
+              ],
             ),
           ),
         ),
-      );
-    },
+      ),
+    );
+  }
+
+  if (present != null) {
+    present(Builder(builder: panel));
+    return;
+  }
+  showModalBottomSheet(
+    context: context,
+    constraints: modalBottomSheetWidthConstraints(context),
+    isScrollControlled: true,
+    shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+    builder: panel,
   );
 }
 

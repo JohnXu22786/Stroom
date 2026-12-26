@@ -689,16 +689,8 @@ extension _ChatPageListenersExt on _ChatPageState {
           if (!mounted) return;
           // 供应商配置可能连带改了拖动排序（model_order，与供应商页
           // 共享）：先重载顺序再重配，避免"列表第一个"兜底用旧顺序。
-          try {
-            final prefs = await SharedPreferences.getInstance();
-            if (!mounted) return;
-            final savedOrder = prefs.getStringList('model_order');
-            if (savedOrder != null && savedOrder.isNotEmpty) {
-              setState(() => _savedModelOrder = savedOrder);
-            }
-          } catch (e) {
-            debugPrint('entries listener reload model_order failed: $e');
-          }
+          await _reloadModelOrder();
+          if (!mounted) return;
           _configureAdapter();
           // Re-initialize built-in and MCP tools with the updated provider
           // data. initializeMcpServers is lazy (publishes placeholders only,

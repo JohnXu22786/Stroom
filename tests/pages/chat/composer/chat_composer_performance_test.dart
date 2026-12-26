@@ -263,7 +263,7 @@ void main() {
 
       // Verify the widget is still functional after draft save
       expect(find.byIcon(Icons.send_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.attach_file_outlined), findsOneWidget);
+      expect(find.byKey(const ValueKey('chat-add')), findsOneWidget);
     });
   });
 }

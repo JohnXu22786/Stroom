@@ -1847,6 +1847,39 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get chatFavorites => 'お気に入り';
+
+  @override
+  String get chatNoFavorites => 'お気に入りはありません。モデルにスターを付けるとここに追加されます。';
+
+  @override
+  String get chatAllProviders => 'すべてのプロバイダー';
+
+  @override
+  String get chatAssistants => 'アシスタント';
+
+  @override
+  String get chatTopics => 'トピック';
+
+  @override
+  String get chatAddMenu => '添付と設定';
+
+  @override
+  String get chatTopicsPinned => 'ピン留め';
+
+  @override
+  String get chatTopicsToday => '今日';
+
+  @override
+  String get chatTopicsYesterday => '昨日';
+
+  @override
+  String get chatAssistantRail => 'アシスタントのサイドバー';
+
+  @override
+  String get chatAssistantNames => 'アシスタント名一覧';
+
+  @override
   String get chatSelectModel => 'モデルを選択してください';
 
   @override
@@ -13765,6 +13798,39 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String chatSavedToAppFiles(String path) {
     return 'アプリファイルに保存: $path';
   }
+
+  @override
+  String get chatFavorites => 'お気に入り';
+
+  @override
+  String get chatNoFavorites => 'お気に入りはありません。モデルにスターを付けるとここに追加されます。';
+
+  @override
+  String get chatAllProviders => 'すべてのプロバイダー';
+
+  @override
+  String get chatAssistants => 'アシスタント';
+
+  @override
+  String get chatTopics => 'トピック';
+
+  @override
+  String get chatAddMenu => '添付と設定';
+
+  @override
+  String get chatTopicsPinned => 'ピン留め';
+
+  @override
+  String get chatTopicsToday => '今日';
+
+  @override
+  String get chatTopicsYesterday => '昨日';
+
+  @override
+  String get chatAssistantRail => 'アシスタントのサイドバー';
+
+  @override
+  String get chatAssistantNames => 'アシスタント名一覧';
 
   @override
   String get chatSelectModel => 'モデルを選択してください';

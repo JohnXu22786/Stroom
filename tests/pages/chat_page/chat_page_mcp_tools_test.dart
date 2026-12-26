@@ -110,6 +110,9 @@ void main() {
     // The tools panel must list the MCP tool alongside the built-ins.
     // The panel is a lazy ListView — scroll it to reveal the MCP tool
     // (it sorts after the built-in tools).
+    await tester.tap(find.byKey(const ValueKey('chat-add')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('工具'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));

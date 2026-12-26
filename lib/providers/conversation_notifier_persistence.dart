@@ -1581,14 +1581,31 @@ extension _ConversationsNotifierPersistenceExt on ConversationsNotifier {
     }
   }
 
-  Future<void> _persistActiveId() async {
+  Future<void> _persistActiveId({String? previousId}) async {
     try {
       // 在 await 之前捕获 activeId：notifier 可能在 getInstance 的
       // 异步间隙被 dispose，之后再用 _ref.read 会抛错。
       final activeId = _ref.read(activeConversationIdProvider);
+      final assistantId =
+          state.where((c) => c.id == activeId).firstOrNull?.assistantId;
+      final previousAssistantId = previousId == null
+          ? null
+          : state.where((c) => c.id == previousId).firstOrNull?.assistantId;
       final prefs = await SharedPreferences.getInstance();
       if (activeId != null) {
-        await prefs.setString('active_conversation_id', activeId);
+        // Issue both writes together so a later unbound selection cannot
+        // overtake an older bound selection in either preference.
+        await Future.wait([
+          prefs.setString('active_conversation_id', activeId),
+          // The restored topic may predate per-assistant preferences. Save
+          // it on every route away, including global search.
+          if (previousId != null &&
+              previousAssistantId != null &&
+              previousAssistantId != assistantId)
+            prefs.setString('chat_last_topic_$previousAssistantId', previousId),
+          if (assistantId != null)
+            prefs.setString('chat_last_topic_$assistantId', activeId),
+        ]);
       } else {
         await prefs.remove('active_conversation_id');
       }
