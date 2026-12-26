@@ -1,3 +1,5 @@
+import 'package:stroom/services/task_references.dart';
+
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -40,49 +42,88 @@ void main() {
     expect(await staging.scanFiles(), isEmpty);
     final pictures = await DirectoryMode.store('pictures');
     expect(await pictures.read('album/photo.jpg'), [3, 2, 1]);
-    expect((await pictures.list('')).any((entry) => entry.path == 'empty' && entry.isFolder), isTrue);
+    expect(
+      (await pictures.list(''))
+          .any((entry) => entry.path == 'empty' && entry.isFolder),
+      isTrue,
+    );
   });
 
-  test('directory mode Web backup restores ordinary tree paths and empty folders', () async {
-    const databaseName = 'stroom_directory_backup_roundtrip_test';
-    SharedPreferences.setMockInitialValues({});
-    StartupPreferences.debugUseLegacyPreferencesForTesting = true;
-    DirectoryMode.enabled = true;
-    DirectoryMode.open = (root) => DirectoryStore.web(root, databaseName: databaseName);
-    addTearDown(() {
-      DirectoryMode.enabled = false;
-      DirectoryMode.open = null;
-      StartupPreferences.debugUseLegacyPreferencesForTesting = false;
-    });
+  test(
+    'directory mode Web backup restores ordinary tree paths and empty folders',
+    () async {
+      const databaseName = 'stroom_directory_backup_roundtrip_test';
+      SharedPreferences.setMockInitialValues({});
+      StartupPreferences.debugUseLegacyPreferencesForTesting = true;
+      DirectoryMode.enabled = true;
+      DirectoryMode.open = (root) =>
+          DirectoryStore.web(root, databaseName: databaseName);
+      addTearDown(() {
+        DirectoryMode.enabled = false;
+        DirectoryMode.open = null;
+        StartupPreferences.debugUseLegacyPreferencesForTesting = false;
+      });
 
-    final pictures = await DirectoryMode.store('pictures');
-    await pictures.createFolder('nested', exact: true);
-    await pictures.createFolder('nested/empty', exact: true);
-    await pictures.write('nested/photo.jpg', Uint8List.fromList([1, 2, 3]), exact: true);
-    final audio = await DirectoryMode.store('tts_audio');
-    await audio.write('voice.wav', Uint8List.fromList([4, 5]), exact: true);
-    await audio.write('voice.wav.txt', Uint8List.fromList(utf8.encode('spoken')), exact: true);
-    final attachments = await DirectoryMode.store('attachments');
-    await attachments.createFolder('chat', exact: true);
-    await attachments.write('chat/file.bin', Uint8List.fromList([6, 7]), exact: true);
+      final pictures = await DirectoryMode.store('pictures');
+      await pictures.createFolder('nested', exact: true);
+      await pictures.createFolder('nested/empty', exact: true);
+      await pictures.write(
+        'nested/photo.jpg',
+        Uint8List.fromList([1, 2, 3]),
+        exact: true,
+      );
+      final audio = await DirectoryMode.store('tts_audio');
+      await audio.write('voice.wav', Uint8List.fromList([4, 5]), exact: true);
+      await audio.write(
+        'voice.wav.txt',
+        Uint8List.fromList(utf8.encode('spoken')),
+        exact: true,
+      );
+      final attachments = await DirectoryMode.store('attachments');
+      await attachments.createFolder('chat', exact: true);
+      await attachments.write(
+        'chat/file.bin',
+        Uint8List.fromList([6, 7]),
+        exact: true,
+      );
 
-    final bytes = await BackupService.buildBackupBytesForTest();
-    final archive = ZipDecoder().decodeBytes(bytes);
-    expect(archive.files.any((file) => file.name == 'stroom_manifest.json'), isFalse);
-    expect(archive.files.any((file) => file.name == 'directory_manifest.json'), isTrue);
-    expect(archive.files.any((file) => file.name == 'pictures/nested/photo.jpg'), isTrue);
-    expect(archive.files.any((file) => file.name == 'tts_audio/voice.wav.txt'), isTrue);
-    expect(archive.files.any((file) => file.name == 'attachments/chat/file.bin'), isTrue);
-    final directoryMetadata = jsonDecode(utf8.decode(
-      archive.files.singleWhere((file) => file.name == 'directory_manifest.json').content as List<int>,
-    )) as Map<String, dynamic>;
-    final pictureFolders = (directoryMetadata['folders'] as Map<String, dynamic>)['pictures'] as List;
-    expect(pictureFolders, contains('nested/empty'));
-    expect(pictureFolders, isNot(contains('nested')));
+      final bytes = await BackupService.buildBackupBytesForTest();
+      final archive = ZipDecoder().decodeBytes(bytes);
+      expect(
+        archive.files.any((file) => file.name == 'stroom_manifest.json'),
+        isFalse,
+      );
+      expect(
+        archive.files.any((file) => file.name == 'directory_manifest.json'),
+        isTrue,
+      );
+      expect(
+        archive.files.any((file) => file.name == 'pictures/nested/photo.jpg'),
+        isTrue,
+      );
+      expect(
+        archive.files.any((file) => file.name == 'tts_audio/voice.wav.txt'),
+        isTrue,
+      );
+      expect(
+        archive.files.any((file) => file.name == 'attachments/chat/file.bin'),
+        isTrue,
+      );
+      final directoryMetadata = jsonDecode(
+        utf8.decode(
+          archive.files
+                  .singleWhere((file) => file.name == 'directory_manifest.json')
+                  .content
+              as List<int>,
+        ),
+      ) as Map<String, dynamic>;
+      final pictureFolders =
+          (directoryMetadata['folders'] as Map<String, dynamic>)['pictures']
+              as List;
+      expect(pictureFolders, contains('nested/empty'));
+      expect(pictureFolders, isNot(contains('nested')));
 
-    await BackupService.restoreFromBytesForTest(
-      bytes,
-      selection: const BackupSelection(
+      const selected = BackupSelection(
         chatRecordsAndAttachments: true,
         settings: true,
         pictures: true,
@@ -92,27 +133,78 @@ void main() {
         tasks: false,
         ankiData: false,
         browserCookies: false,
-      ),
-      skipPostRestoreMigration: true,
-    );
-    expect(await pictures.read('nested/photo.jpg'), [1, 2, 3]);
-    expect(await audio.read('voice.wav.txt'), utf8.encode('spoken'));
-    expect(await attachments.read('chat/file.bin'), [6, 7]);
-    expect((await pictures.list('nested')).any((entry) => entry.path == 'nested/empty' && entry.isFolder), isTrue);
+      );
+      await BackupService.restoreFromBytesForTest(
+        bytes,
+        selection: selected,
+        skipPostRestoreMigration: true,
+      );
+      expect(await pictures.read('nested/photo.jpg'), [1, 2, 3]);
+      expect(await audio.read('voice.wav.txt'), utf8.encode('spoken'));
+      expect(await attachments.read('chat/file.bin'), [6, 7]);
+      expect(
+        (await pictures.list('nested'))
+            .any((entry) => entry.path == 'nested/empty' && entry.isFolder),
+        isTrue,
+      );
 
-    final text = await DirectoryMode.store('texts');
-    await text.createFolder('nested', exact: true);
-    await text.write('nested/result.txt', Uint8List.fromList([9]), exact: true);
-    await WebFileStore.write('background/tasks.json', Uint8List.fromList(
-      utf8.encode(jsonEncode([
-        {
-          'downloadedFilePath': 'stroom-app-data:/texts/nested/result.txt',
-          'outputVersion': '1:0',
-        },
-      ])),
-    ));
-    await BackupService.reconcileRestoredTaskOutputVersionsForTest(
-      const BackupSelection(
+      final text = await DirectoryMode.store('texts');
+      await text.createFolder('nested', exact: true);
+      await text.write(
+        'nested/result.txt',
+        Uint8List.fromList([9]),
+        exact: true,
+      );
+      await WebFileStore.write(
+        'background/tasks.json',
+        Uint8List.fromList(
+          utf8.encode(
+            jsonEncode([
+              {
+                'downloadedFilePath':
+                    'stroom-app-data:/texts/nested/result.txt',
+                'outputVersion': '1:0',
+                'items': [
+                  {
+                    'fileReference': 'texts/nested/result.txt',
+                    'fileVersion': '1:0',
+                  },
+                  {
+                    'fileReference': 'pictures/nested/photo.jpg',
+                    'fileVersion': '3:0',
+                  },
+                ],
+              },
+            ]),
+          ),
+        ),
+      );
+      await BackupService.reconcileRestoredTaskOutputVersionsForTest(
+        const BackupSelection(
+          chatRecordsAndAttachments: false,
+          settings: false,
+          pictures: false,
+          audio: false,
+          videos: false,
+          texts: true,
+          tasks: true,
+          ankiData: false,
+          browserCookies: false,
+        ),
+      );
+      final taskBytes = await WebFileStore.read('background/tasks.json');
+      final tasks = jsonDecode(utf8.decode(taskBytes!)) as List;
+      expect(
+        tasks.single['items'][0]['fileVersion'],
+        await text.version('nested/result.txt'),
+      );
+      expect(tasks.single['items'][1]['fileVersion'], '3:0');
+      expect(
+        tasks.single['outputVersion'],
+        await text.version('nested/result.txt'),
+      );
+
+      const taskSelection = BackupSelection(
         chatRecordsAndAttachments: false,
         settings: false,
         pictures: false,
@@ -122,10 +214,119 @@ void main() {
         tasks: true,
         ankiData: false,
         browserCookies: false,
-      ),
-    );
-    final taskBytes = await WebFileStore.read('background/tasks.json');
-    final tasks = jsonDecode(utf8.decode(taskBytes!)) as List;
-    expect(tasks.single['outputVersion'], await text.version('nested/result.txt'));
-  });
+      );
+      const key = 'background/tasks.json';
+      addTearDown(() => WebFileStore.delete(key));
+      await WebTaskSnapshots.save(
+        key,
+        jsonEncode([
+          {
+            'id': 'job',
+            'type': 'ocr',
+            'title': 'texts/ordinary title',
+            'status': 'completed',
+            'createdAt': DateTime.now().toIso8601String(),
+            'steps': [],
+            'downloadedFilePath': 'texts/nested/result.txt',
+            'outputVersion': await text.version('nested/result.txt'),
+          },
+        ]),
+      );
+      await attachments.write(
+        'chat/task.bin',
+        Uint8List.fromList([6, 7]),
+        exact: true,
+      );
+      const executionKey = 'task_flows/executions.json';
+      addTearDown(() => WebFileStore.delete(executionKey));
+      await WebTaskSnapshots.save(
+        executionKey,
+        jsonEncode([
+          {
+            'id': 'flow-run',
+            'inputStoragePath': 'attachments/chat/task.bin',
+            'inputFileVersion': 'old',
+            'initialInputs': [
+              {
+                'ownedStoragePath': 'attachments/chat/task.bin',
+                'fileVersion': 'old',
+                'text': 'attachments/chat/task.bin',
+              },
+            ],
+          },
+        ]),
+      );
+      final taskArchive = await BackupService.buildBackupBytesForTest(
+        selection: taskSelection,
+      );
+      final payload = ZipDecoder()
+          .decodeBytes(taskArchive)
+          .findFile('background/tasks.json')!;
+      final archivedTask =
+          (jsonDecode(utf8.decode(payload.content)) as List).single;
+      expect(archivedTask['title'], 'texts/ordinary title');
+      expect(
+        archivedTask['downloadedFilePath'],
+        'stroom-app-data:/texts/nested/result.txt',
+      );
+      await WebTaskSnapshots.save(executionKey, '[]');
+      await attachments.delete('chat/task.bin');
+      await WebTaskSnapshots.save(key, '[]');
+      await text.delete('nested');
+      await BackupService.restoreFromBytesForTest(
+        taskArchive,
+        selection: taskSelection,
+        skipPostRestoreMigration: true,
+      );
+      final restored =
+          (jsonDecode((await WebTaskSnapshots.load(key))!) as List).single;
+      expect(restored['downloadedFilePath'], 'texts/nested/result.txt');
+      expect(
+        restored['outputVersion'],
+        await text.version('nested/result.txt'),
+      );
+      expect(await text.read('nested/result.txt'), [9]);
+
+      final run = (jsonDecode(
+        (await WebTaskSnapshots.load(executionKey))!,
+      ) as List).single;
+      expect(await attachments.read('chat/task.bin'), [6, 7]);
+      expect(run['inputStoragePath'], 'attachments/chat/task.bin');
+      expect(
+        run['inputFileVersion'],
+        await attachments.version('chat/task.bin'),
+      );
+      expect(run['initialInputs'][0]['fileVersion'], run['inputFileVersion']);
+
+      await pictures.write('latest.jpg', Uint8List.fromList([9]), exact: true);
+      await pictures.createFolder('latest-empty', exact: true);
+      BackupService.skipRestoreRollbackForTesting = true;
+      BackupService.beforeRestoreBinaryPublishForTesting = (_) =>
+          throw StateError('interrupted');
+      try {
+        await expectLater(
+          BackupService.restoreFromBytesForTest(
+            bytes,
+            selection: selected,
+            skipPostRestoreMigration: true,
+          ),
+          throwsStateError,
+        );
+      } finally {
+        BackupService.skipRestoreRollbackForTesting = false;
+        BackupService.beforeRestoreBinaryPublishForTesting = null;
+      }
+      expect(await pictures.scanFiles(), isNot(contains('latest.jpg')));
+      await BackupService.recoverInterruptedRestores();
+      expect(await pictures.read('latest.jpg'), [9]);
+      expect(await attachments.read('chat/task.bin'), [6, 7]);
+      expect(await attachments.read('chat/file.bin'), [6, 7]);
+      expect(
+        (await pictures.list()).any(
+          (entry) => entry.isFolder && entry.path == 'latest-empty',
+        ),
+        isTrue,
+      );
+    },
+  );
 }

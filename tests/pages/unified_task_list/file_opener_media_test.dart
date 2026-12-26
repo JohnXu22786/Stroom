@@ -1,3 +1,4 @@
+import '../../support/directory_fixtures.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -10,6 +11,7 @@ import 'package:stroom/utils/text_manifest.dart';
 import 'package:stroom/utils/web_file_store.dart';
 
 void main() {
+  useTestDirectories();
   test('handles asynchronous OS opener launch failures', () async {
     var launchAttempted = false;
 
@@ -52,11 +54,11 @@ void main() {
     addTearDown(WebFileStore.disableTestMode);
     const fileName = 'completed.txt';
     final bytes = Uint8List.fromList(utf8.encode('task output'));
-    await TextManifest.writeFile(fileName, bytes);
+    await putBytes(TextManifest.library, fileName, bytes);
     final path = await TextManifest.readFilePath(fileName);
 
-    expect(path, 'texts/$fileName');
-    expect(await readFileBytesForOpen(path!, isWeb: true), bytes);
+    expect(path, endsWith(fileName));
+    expect(await readFileBytesForOpen('texts/$fileName', isWeb: true), bytes);
   });
 
   test('routes .ts as video while .tsx remains text', () async {

@@ -1,9 +1,9 @@
+import 'package:stroom/utils/file_record.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:stroom/services/directory_mode.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:path_provider/path_provider.dart';
@@ -40,12 +40,12 @@ Future<void> Function(String fileName)? beforeAppAlbumPickerReadForTesting;
 /// Overrides edited-image temp writes in focused async lifecycle tests.
 @visibleForTesting
 Future<void> Function(File file, Uint8List bytes)?
-    beforeAppAlbumPickerTempWriteForTesting;
+beforeAppAlbumPickerTempWriteForTesting;
 
 /// Supplies edited bytes without opening the editor in lifecycle tests.
 @visibleForTesting
 Future<Uint8List?> Function(String fileName, Uint8List imageBytes)?
-    appAlbumPickerEditImageForTesting;
+appAlbumPickerEditImageForTesting;
 
 int _appAlbumPickerTempEditCounter = 0;
 
@@ -178,7 +178,7 @@ class _AppAlbumPickerDialogState extends ConsumerState<_AppAlbumPickerDialog> {
   int get _selectionCount => _selectedItems.length + _pendingSelections.length;
 
   List<MapEntry<String, MapEntry<String, Uint8List>>>
-      get _orderedSelectedItems {
+  get _orderedSelectedItems {
     return [
       for (final key in _selectionOrder)
         if (_selectedItems.containsKey(key))
@@ -227,9 +227,7 @@ class _AppAlbumPickerDialogState extends ConsumerState<_AppAlbumPickerDialog> {
     Uint8List? data;
     try {
       await beforeAppAlbumPickerReadForTesting?.call(record.storagePath);
-      data = DirectoryMode.enabled
-          ? await ImageManifest.library.readSelected(record)
-          : await ImageManifest.readFile(record.storagePath);
+      data = await ImageManifest.library.readSelected(record);
     } catch (_) {}
 
     if (!mounted ||
@@ -244,7 +242,7 @@ class _AppAlbumPickerDialogState extends ConsumerState<_AppAlbumPickerDialog> {
       _pendingReads.remove(record.id);
       if (hasData) {
         _selectedItems[record.id] = MapEntry(
-          '${record.name}.${record.format}',
+          record.visibleFileName,
           data!,
         );
       } else {
@@ -256,10 +254,9 @@ class _AppAlbumPickerDialogState extends ConsumerState<_AppAlbumPickerDialog> {
     if (!hasData && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(DirectoryMode.enabled
-              ? AppLocalizations.of(context)!
-                  .taskFlowUiSelectedFilesUnavailable(1)
-              : AppLocalizations.of(context)!.appMediaUnreadable),
+          content: Text(
+            AppLocalizations.of(context)!.appMediaUnreadable,
+          ),
         ),
       );
     }
@@ -613,7 +610,7 @@ class _AppAlbumPickerDialogState extends ConsumerState<_AppAlbumPickerDialog> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     ConstrainedText(
-                      '${record.name}.${record.format}',
+                      record.visibleFileName,
                       style: const TextStyle(
                         fontWeight: FontWeight.w500,
                         fontSize: 15,
@@ -783,12 +780,14 @@ class _AppAlbumPickerDialogState extends ConsumerState<_AppAlbumPickerDialog> {
     try {
       final tempDir = await getTemporaryDirectory();
       if (!mounted) return;
-      final tempFileName = 'edited_${DateTime.now().millisecondsSinceEpoch}_'
+      final tempFileName =
+          'edited_${DateTime.now().millisecondsSinceEpoch}_'
           '${_appAlbumPickerTempEditCounter++}_$fileName';
       final tempFile = File('${tempDir.path}/$tempFileName');
       tempPath = tempFile.path;
       _tempEditFiles.add(tempPath);
-      final write = beforeAppAlbumPickerTempWriteForTesting?.call(
+      final write =
+          beforeAppAlbumPickerTempWriteForTesting?.call(
             tempFile,
             editedImageBytes,
           ) ??

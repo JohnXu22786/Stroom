@@ -1,3 +1,5 @@
+import '../support/directory_fixtures.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,15 +15,12 @@ import 'package:stroom/utils/text_manifest.dart';
 import 'package:stroom/utils/video_manifest.dart';
 
 void main() {
+  useTestDirectories();
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
-    TextManifest.invalidateCache();
-    FileManifest.invalidateCache();
-    ImageManifest.invalidateCache();
-    VideoManifest.invalidateCache();
   });
 
   group('folder move/copy self-target guard', () {
@@ -32,7 +31,8 @@ void main() {
 
       await notifier.createFolder('x');
       await notifier.createFolder('x/b');
-      await notifier.addRecord(
+      await seedFile(
+        TextManifest.library,
         TextRecord(
           name: 'doc',
           hash: 'h1',
@@ -42,13 +42,17 @@ void main() {
           folder: 'x/b',
         ),
       );
+      await notifier.loadRecords();
 
       // 目标为当前父目录（无操作移动）—— 记录必须保持原位
       await notifier.moveFolder('x/b', 'x');
 
       final records = container.read(textRecordsProvider);
-      expect(records.where((r) => r.folder == 'x/b').length, 1,
-          reason: '无操作移动不得把记录移到根目录');
+      expect(
+        records.where((r) => r.folder == 'x/b').length,
+        1,
+        reason: '无操作移动不得把记录移到根目录',
+      );
       final folders = await notifier.getFolders();
       expect(folders, contains('x/b'));
     });
@@ -59,7 +63,8 @@ void main() {
       final notifier = container.read(textRecordsProvider.notifier);
 
       await notifier.createFolder('x');
-      await notifier.addRecord(
+      await seedFile(
+        TextManifest.library,
         TextRecord(
           name: 'doc',
           hash: 'h1',
@@ -69,6 +74,7 @@ void main() {
           folder: 'x',
         ),
       );
+      await notifier.loadRecords();
 
       await notifier.moveFolder('x', '');
 
@@ -83,7 +89,8 @@ void main() {
 
       await notifier.createFolder('x');
       await notifier.createFolder('x/b');
-      await notifier.addRecord(
+      await seedFile(
+        TextManifest.library,
         TextRecord(
           name: 'doc',
           hash: 'h1',
@@ -93,8 +100,9 @@ void main() {
           folder: 'x/b',
         ),
       );
+      await notifier.loadRecords();
 
-      await notifier.copyFolder('x/b', 'x/b');
+      await expectLater(notifier.copyFolder('x/b', 'x/b'), throwsArgumentError);
 
       final records = container.read(textRecordsProvider);
       expect(records.length, 1, reason: '复制到自身/子文件夹不得产生重复记录');
@@ -108,7 +116,8 @@ void main() {
 
       await notifier.createFolder('x');
       await notifier.createFolder('x/b');
-      await notifier.addRecord(
+      await seedFile(
+        FileManifest.library,
         AudioRecord(
           name: 'audio',
           hash: 'h1',
@@ -118,6 +127,7 @@ void main() {
           folder: 'x/b',
         ),
       );
+      await notifier.loadRecords();
 
       await notifier.moveFolder('x/b', 'x');
 
@@ -132,7 +142,8 @@ void main() {
 
       await notifier.createFolder('x');
       await notifier.createFolder('x/b');
-      await notifier.addRecord(
+      await seedFile(
+        ImageManifest.library,
         ImageRecord(
           name: 'img',
           hash: 'h1',
@@ -142,6 +153,7 @@ void main() {
           folder: 'x/b',
         ),
       );
+      await notifier.loadRecords();
 
       await notifier.moveFolder('x/b', 'x');
 
@@ -154,8 +166,10 @@ void main() {
       addTearDown(container.dispose);
       final notifier = container.read(textRecordsProvider.notifier);
 
+      await notifier.createFolder('x');
       await notifier.createFolder('x/b');
-      await notifier.addRecord(
+      await seedFile(
+        TextManifest.library,
         TextRecord(
           name: 'doc',
           hash: 'h1',
@@ -165,13 +179,17 @@ void main() {
           folder: 'x/b',
         ),
       );
+      await notifier.loadRecords();
 
       // 无操作重命名（对话框预填基础名后直接确认）
       await notifier.renameFolder('x/b', 'b');
 
       final records = container.read(textRecordsProvider);
-      expect(records.where((r) => r.folder == 'x/b').length, 1,
-          reason: '无操作重命名不得把记录移到根目录或删除');
+      expect(
+        records.where((r) => r.folder == 'x/b').length,
+        1,
+        reason: '无操作重命名不得把记录移到根目录或删除',
+      );
       final folders = await notifier.getFolders();
       expect(folders, contains('x/b'));
     });
@@ -181,8 +199,10 @@ void main() {
       addTearDown(container.dispose);
       final notifier = container.read(audioRecordsProvider.notifier);
 
+      await notifier.createFolder('x');
       await notifier.createFolder('x/b');
-      await notifier.addRecord(
+      await seedFile(
+        FileManifest.library,
         AudioRecord(
           name: 'audio',
           hash: 'h1',
@@ -192,12 +212,16 @@ void main() {
           folder: 'x/b',
         ),
       );
+      await notifier.loadRecords();
 
       await notifier.renameFolder('x/b', 'b');
 
       final records = container.read(audioRecordsProvider);
-      expect(records.where((r) => r.folder == 'x/b').length, 1,
-          reason: '无操作重命名不得删除记录');
+      expect(
+        records.where((r) => r.folder == 'x/b').length,
+        1,
+        reason: '无操作重命名不得删除记录',
+      );
     });
 
     test('image: renaming a folder to its current name is a no-op', () async {
@@ -205,8 +229,10 @@ void main() {
       addTearDown(container.dispose);
       final notifier = container.read(imageRecordsProvider.notifier);
 
+      await notifier.createFolder('x');
       await notifier.createFolder('x/b');
-      await notifier.addRecord(
+      await seedFile(
+        ImageManifest.library,
         ImageRecord(
           name: 'img',
           hash: 'h1',
@@ -216,6 +242,7 @@ void main() {
           folder: 'x/b',
         ),
       );
+      await notifier.loadRecords();
 
       await notifier.renameFolder('x/b', 'b');
 
@@ -228,8 +255,10 @@ void main() {
       addTearDown(container.dispose);
       final notifier = container.read(videoRecordsProvider.notifier);
 
+      await notifier.createFolder('x');
       await notifier.createFolder('x/b');
-      await notifier.addRecord(
+      await seedFile(
+        VideoManifest.library,
         VideoRecord(
           name: 'vid',
           hash: 'h1',
@@ -239,6 +268,7 @@ void main() {
           folder: 'x/b',
         ),
       );
+      await notifier.loadRecords();
 
       await notifier.renameFolder('x/b', 'b');
 

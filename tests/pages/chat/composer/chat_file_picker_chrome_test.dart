@@ -1,3 +1,4 @@
+import '../../../support/directory_fixtures.dart';
 import 'dart:io';
 import 'dart:ui' show Tristate;
 
@@ -125,13 +126,13 @@ void _expectPickerTitleVisible(WidgetTester tester, String label) {
 }
 
 void main() {
+  useTestDirectories(widgets: true);
   setUpAll(_loadCaptureFonts);
 
   setUp(() {
     // ignore: invalid_use_of_visible_for_testing_member
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
-    TextManifest.invalidateCache();
   });
 
   testWidgets('large text reflows the picker chrome and keeps tabs usable', (
@@ -139,8 +140,8 @@ void main() {
   ) async {
     final semantics = tester.ensureSemantics();
     await tester.runAsync(() async {
-      await TextManifest.writeText('picker-chrome-note.txt', 'safe fixture');
-      await TextManifest.addRecord(
+      await putText(TextManifest.library, 'picker-chrome-note.txt', 'safe fixture');
+      await seedFile(TextManifest.library,
         TextRecord(
           name: 'picker-chrome-note',
           hash: 'picker-chrome-note',
@@ -480,8 +481,8 @@ void main() {
   ) async {
     final semantics = tester.ensureSemantics();
     await tester.runAsync(() async {
-      await TextManifest.writeText('picker-chrome-anchor.txt', 'safe fixture');
-      await TextManifest.addRecord(
+      await putText(TextManifest.library, 'picker-chrome-anchor.txt', 'safe fixture');
+      await seedFile(TextManifest.library,
         TextRecord(
           name: 'picker-chrome-anchor',
           hash: 'picker-chrome-anchor',
@@ -491,8 +492,8 @@ void main() {
       );
       for (var index = 0; index < 20; index++) {
         final name = 'picker-chrome-long-$index';
-        await TextManifest.writeText('$name.txt', 'safe fixture');
-        await TextManifest.addRecord(
+        await putText(TextManifest.library, '$name.txt', 'safe fixture');
+        await seedFile(TextManifest.library,
           TextRecord(
             name: name,
             hash: name,
@@ -501,7 +502,6 @@ void main() {
           ),
         );
       }
-      TextManifest.invalidateCache();
     });
 
     final textScale = ValueNotifier(3.0);
@@ -585,8 +585,8 @@ void main() {
     tester,
   ) async {
     await tester.runAsync(() async {
-      await TextManifest.writeText('picker-chrome-note.txt', 'safe fixture');
-      await TextManifest.addRecord(
+      await putText(TextManifest.library, 'picker-chrome-note.txt', 'safe fixture');
+      await seedFile(TextManifest.library,
         TextRecord(
           name: 'picker-chrome-note',
           hash: 'picker-chrome-note',
@@ -594,7 +594,6 @@ void main() {
           createdAt: DateTime(2026, 11, 27),
         ),
       );
-      TextManifest.invalidateCache();
     });
 
     final textScale = ValueNotifier(1.0);
@@ -655,8 +654,8 @@ void main() {
     tester,
   ) async {
     await tester.runAsync(() async {
-      await TextManifest.writeText('picker-chrome-note.txt', 'safe fixture');
-      await TextManifest.addRecord(
+      await putText(TextManifest.library, 'picker-chrome-note.txt', 'safe fixture');
+      await seedFile(TextManifest.library,
         TextRecord(
           name: 'picker-chrome-note',
           hash: 'picker-chrome-note',
@@ -664,7 +663,6 @@ void main() {
           createdAt: DateTime(2026, 11, 27),
         ),
       );
-      TextManifest.invalidateCache();
     });
 
     final textScale = ValueNotifier(3.0);

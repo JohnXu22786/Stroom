@@ -18,7 +18,6 @@ import 'package:stroom/pages/simple_model_config_page.dart';
 import 'package:stroom/pages/text_storage_shared.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/services/manifest_database.dart';
-import 'package:stroom/utils/text_manifest.dart';
 import 'package:stroom/widgets/constrained_text.dart';
 
 import '../widgets/message_search_test.dart' show createMessageSearchTestApp;
@@ -47,7 +46,6 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
-    TextManifest.invalidateCache();
   });
 
   Future<void> capture(

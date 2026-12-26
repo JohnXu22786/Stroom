@@ -22,7 +22,7 @@
 |---|---|---|
 | chat_data.json | prefs `conversations`/`active_conversation_id` 等聊天键 | 复用 BackupService |
 | settings.json | 其余非 `flutter.*` prefs（配置/版本记录/任务状态） | 复用 BackupService |
-| stroom_manifest.json | ManifestDatabase 四类 records + 四类 folders | **records 必须进、媒体文件不进** |
+| library directories | 由 `DirectoryStore` 读取的普通文件和目录 | **媒体文件与空目录均进入全量快照；结构化快照不带媒体** |
 | synthesis/catcatch/background/task_flows 的 tasks/flows/executions.json | AppStorage 目录文件 | **补现有备份缺口** |
 | anki/collection.anki2 | AppStorage 根目录 | 备份前 closeOpenedInstance |
 | browser_cookies.json | AppStorage 根目录 | |
@@ -42,7 +42,7 @@ class BackupSelection {
 }
 ```
 
-- `includeMediaFiles == false` 时：跳过附件循环、媒体文件循环（records 照常收集）。
+- `includeMediaFiles == false` 时：跳过附件和媒体文件；目录存储不再有需要收集的媒体 records。
 - 恢复端同样传 `structuredOnly`：附件/媒体文件不动，只恢复结构化数据。
 
 ### 2.3 私有目录与命名
@@ -74,11 +74,8 @@ class BackupSelection {
   - `persistable_notifier.dart` `persist`（task_flows/*.json）
   - `task_session_tracker.dart`（app_launches.json、task_list_last_read.json）
   - `background_task_provider.dart`（统一走 AtomicFile）
-- **媒体/附件文件不做原子化**（`manifest_operations.writeFile`、`attachment_storage.saveFile`、
-  `tts_storage_service.writeFile`）：这些文件是**内容寻址**（hash 命名）+ 先写文件后写记录的
-  顺序 —— 写入中断只会留下一个无引用的半文件（孤儿），不会出现"被引用的坏文件"；
-  孤儿由 `DataSafetyManager.cleanupOrphans`（3 天缓冲）兜底。
 - 已原子：browser_cookies.json（自带 tmp 后缀实现）、备份/快照 ZIP、WebFileStore（IndexedDB 事务）。
+- 媒体和附件按普通相对路径写入各自的 `DirectoryStore`。不维护索引、内容哈希寻址或去重表；路径是唯一文件身份。原生写入先暂存、flush、再 rename，Web 写入使用 IndexedDB 事务。文件备份和恢复保留目录结构与空目录。
 - prefs 大键（conversations/provider_entries）：平台写入非原子，无法直接改造 ——
   由快照 + 启动校验 + 损坏隔离（现有 `*.corrupt.*` 机制）兜底，不额外双写。
 - 平台说明：Windows 上「先 delete 再 rename」之间崩溃会短暂缺失目标文件
@@ -90,11 +87,12 @@ class BackupSelection {
 
 | 层 | 检查 | 实现 |
 |---|---|---|
-| 物理 | SQLite 结构 | `PRAGMA integrity_check`（ManifestDatabase native / Anki） |
+| 物理 | SQLite 结构 | `PRAGMA integrity_check`（Anki；ManifestDatabase 仅在旧式数据 cutover 前校验） |
+| 物理 | 目录内容可访问 | cutover 后逐一扫描五个 DirectoryStore 根目录，失败即报告媒体存储损坏 |
 | 物理 | JSON 可解析 | conversations/provider_entries/各 tasks.json/cookies 逐键 parse |
 | 物理 | 快照完好 | SHA-256 对照 |
 | 格式 | 版本兼容 | partVersions ≤ current（超前 → 哨兵）；schema 表结构 |
-| 语义 | 硬性不变量 | 记录 ID 非空/唯一、conversations 结构（复用 validateDataFormats） |
+| 语义 | 硬性不变量 | cutover 前校验旧式记录 ID 非空/唯一；所有版本检查 conversations 结构；cutover 后目录路径按 DirectoryStore 规则验证 |
 
 - 语义层只查"必然正确"的不变量，不查"记录数"等软指标（防误报回滚）。
 - 校验结果分级：`ok / corrupt(可回滚) / versionAhead(哨兵) / frozen(迁移失败)`。
@@ -128,8 +126,7 @@ class BackupSelection {
 
 - 修复期间**暂停自动快照**（防止坏数据覆盖好快照；恢复成功后立刻打干净快照再恢复节奏）。
 - 回滚后附件缺失（旧记录引用的文件已删）：静默处理（UI 占位），不阻止回滚、不触发再次回滚。
-- 孤儿文件（磁盘有、引用无）：启动时 + 修复后扫描，超 3 天删除，只扫私有目录，
-  绝不碰手动备份目录。
+- 目录文件不依赖 records 引用，不能按“未被索引引用”判定为孤儿。修复和清理只按目录存储自身的临时文件约定处理，不删除用户文件。
 
 ## 6. 迁移防线（Step 5）
 
@@ -170,7 +167,7 @@ class BackupSelection {
 
 1. 原子写入工具：写中断模拟（注入 rename 失败）、并发唯一后缀。
 2. 快照轮转/1 小时规则/保留策略（沿用旧测试模式，目录改为私有快照目录）。
-3. `structuredOnly` 备份/恢复：记录进、文件不进；恢复后 records 完好、附件不动。
+3. `structuredOnly` 备份/恢复：目录文件不进；恢复后结构化数据完好、附件不动。
 4. 损坏注入：写坏 conversations/库文件 → 启动 → 断言回滚到上一版 + 干净快照 + 恢复自动快照。
 5. 全链失败 → frozen + 冻结页。
 6. 迁移失败 → 恢复迁移前快照 + frozen + `failedMigration` 版本感知（旧版不冻结）。

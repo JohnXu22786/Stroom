@@ -1,3 +1,5 @@
+import '../support/directory_fixtures.dart';
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -14,7 +16,6 @@ import 'package:stroom/task_flow/models/task_flow_exception.dart';
 import 'package:stroom/task_flow/models/task_flow_execution.dart';
 import 'package:stroom/task_flow/providers/task_flow_execution_provider.dart';
 import 'package:stroom/task_flow/services/block_executors/audio_separation_executor.dart';
-import 'package:stroom/utils/audio_utils.dart' show computeAudioHash;
 import 'package:stroom/utils/file_manifest.dart';
 
 const _executionId = 'execution-id';
@@ -26,6 +27,7 @@ class _MockBackgroundTaskNotifier extends Mock
     implements BackgroundTaskNotifier {}
 
 void main() {
+  useTestDirectories();
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('executeAudioSeparationBlock cancellation before extraction', () {
@@ -64,11 +66,13 @@ void main() {
 
       bgNotifier = _MockBackgroundTaskNotifier();
       backgroundTaskCreated = false;
-      when(() => bgNotifier.addTask(
-            type: BackgroundTaskType.audioSeparation,
-            title: '音频分离_source',
-            taskId: any(named: 'taskId'),
-          )).thenAnswer((_) {
+      when(
+        () => bgNotifier.addTask(
+          type: BackgroundTaskType.audioSeparation,
+          title: '音频分离_source',
+          taskId: any(named: 'taskId'),
+        ),
+      ).thenAnswer((_) {
         backgroundTaskCreated = true;
         return 'audio-task-id';
       });
@@ -78,29 +82,28 @@ void main() {
       await inputDirectory.delete(recursive: true);
     });
 
-    test('does not start the extractor when canceled after task creation',
-        () async {
-      var extractorCalls = 0;
-      final operation = _execute(
-        inputPath: inputPath,
-        flowSubTask: flowSubTask,
-        execNotifier: execNotifier,
-        bgNotifier: bgNotifier,
-        extractAudio: (path, format) async {
-          extractorCalls++;
-          return Uint8List.fromList([1]);
-        },
-      );
+    test(
+      'does not start the extractor when canceled after task creation',
+      () async {
+        var extractorCalls = 0;
+        final operation = _execute(
+          inputPath: inputPath,
+          flowSubTask: flowSubTask,
+          execNotifier: execNotifier,
+          bgNotifier: bgNotifier,
+          extractAudio: (path, format) async {
+            extractorCalls++;
+            return Uint8List.fromList([1]);
+          },
+        );
 
-      expect(backgroundTaskCreated, isTrue);
-      execution = execution.copyWith(status: FlowExecutionStatus.cancelled);
+        expect(backgroundTaskCreated, isTrue);
+        execution = execution.copyWith(status: FlowExecutionStatus.cancelled);
 
-      await expectLater(
-        operation,
-        throwsA(isA<BlockExecutionException>()),
-      );
-      expect(extractorCalls, 0);
-    });
+        await expectLater(operation, throwsA(isA<BlockExecutionException>()));
+        expect(extractorCalls, 0);
+      },
+    );
 
     test('starts the extractor while the flow is active', () async {
       final extractionStarted = Completer<void>();
@@ -124,10 +127,7 @@ void main() {
 
       execution = execution.copyWith(status: FlowExecutionStatus.cancelled);
       extraction.complete(Uint8List.fromList([1]));
-      await expectLater(
-        operation,
-        throwsA(isA<BlockExecutionException>()),
-      );
+      await expectLater(operation, throwsA(isA<BlockExecutionException>()));
       expect(extractorCalls, 1);
     });
   });
@@ -146,7 +146,7 @@ void main() {
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
       ManifestDatabase.enableTestMode();
-      FileManifest.invalidateCache();
+      await FileManifest.addFolder('Shared');
 
       inputDirectory = await Directory.systemTemp.createTemp(
         'audio-separation-title-dedup-',
@@ -189,12 +189,10 @@ void main() {
         subTasks: [secondSubTask],
       );
       execNotifier = _MockTaskFlowExecutionNotifier();
-      when(
-        () => execNotifier.execution('first-execution'),
-      ).thenAnswer((_) => firstExecution);
-      when(
-        () => execNotifier.execution('second-execution'),
-      ).thenAnswer((_) => secondExecution);
+      when(() => execNotifier.execution('first-execution'))
+          .thenAnswer((_) => firstExecution);
+      when(() => execNotifier.execution('second-execution'))
+          .thenAnswer((_) => secondExecution);
 
       bgNotifier = _MockBackgroundTaskNotifier();
       when(
@@ -216,8 +214,6 @@ void main() {
       required FlowSubTask subTask,
       required Uint8List outputBytes,
       Future<void> Function()? onAudioFileWritten,
-      void Function()? onAudioRecordNameAllocationQueued,
-      Future<void> Function(AudioRecord)? addAudioRecord,
     }) {
       return executeAudioSeparationBlock(
         def: BlockTypeDefinition.audioSeparation,
@@ -231,149 +227,71 @@ void main() {
         flowSubTask: subTask,
         bgNotifier: bgNotifier,
         extractAudio: (_, __) async => outputBytes,
-        computeAudioMeta: (bytes) async => (computeAudioHash(bytes), 'wav'),
         onAudioFileWritten: onAudioFileWritten,
-        onAudioRecordNameAllocationQueued: onAudioRecordNameAllocationQueued,
-        addAudioRecord: addAudioRecord,
       );
     }
 
+    test('concurrent outputs receive independent names and files', () async {
+      final inputs = [
+        Uint8List.fromList([1, 2, 3]),
+        Uint8List.fromList([4, 5, 6]),
+      ];
+      final outputs = await Future.wait([
+        separate(
+          inputPath: firstInputPath,
+          executionId: 'first-execution',
+          subTask: firstSubTask,
+          outputBytes: inputs.first,
+        ),
+        separate(
+          inputPath: secondInputPath,
+          executionId: 'second-execution',
+          subTask: secondSubTask,
+          outputBytes: inputs.last,
+        ),
+      ]);
+      expect(outputs.toSet(), hasLength(2));
+      for (var i = 0; i < 2; i++) {
+        expect(await File(outputs[i]).readAsBytes(), inputs[i]);
+      }
+      expect((await FileManifest.loadRecords()).map((e) => e.name).toSet(), {
+        '音频分离_source',
+        '音频分离_source (2)',
+      });
+    });
     test(
-      'concurrent different-hash outputs receive unique names and files',
+      'cancel while a sibling is publishing leaves only the sibling',
       () async {
-        final firstBytes = Uint8List.fromList([1, 2, 3]);
-        final secondBytes = Uint8List.fromList([4, 5, 6]);
-        final bothFilesWritten = Completer<void>();
-        final releaseFileWrites = Completer<void>();
-        var fileWrites = 0;
-        Future<void> holdAfterFileWrite() async {
-          if (++fileWrites == 2) bothFilesWritten.complete();
-          await releaseFileWrites.future;
-        }
-
-        final firstRecordAtInsert = Completer<void>();
-        final releaseFirstInsert = Completer<void>();
-        final secondNameAllocationQueued = Completer<void>();
-        Future<void> holdFirstRecordInsert(AudioRecord record) async {
-          if (!firstRecordAtInsert.isCompleted) {
-            firstRecordAtInsert.complete();
-            await releaseFirstInsert.future;
-          }
-          await FileManifest.addRecord(record);
-        }
-
-        void observeQueuedNameAllocation() {
-          if (!secondNameAllocationQueued.isCompleted) {
-            secondNameAllocationQueued.complete();
-          }
-        }
-
+        final entered = Completer<void>();
+        final release = Completer<void>();
         final first = separate(
           inputPath: firstInputPath,
           executionId: 'first-execution',
           subTask: firstSubTask,
-          outputBytes: firstBytes,
-          onAudioFileWritten: holdAfterFileWrite,
-          onAudioRecordNameAllocationQueued: observeQueuedNameAllocation,
-          addAudioRecord: holdFirstRecordInsert,
-        );
-        final second = separate(
-          inputPath: secondInputPath,
-          executionId: 'second-execution',
-          subTask: secondSubTask,
-          outputBytes: secondBytes,
-          onAudioFileWritten: holdAfterFileWrite,
-          onAudioRecordNameAllocationQueued: observeQueuedNameAllocation,
-          addAudioRecord: holdFirstRecordInsert,
-        );
-
-        await bothFilesWritten.future;
-        releaseFileWrites.complete();
-        await secondNameAllocationQueued.future;
-        releaseFirstInsert.complete();
-        await Future.wait([first, second]);
-
-        final records = await FileManifest.loadRecords();
-        expect(records, hasLength(2));
-        expect(records.map((record) => record.name).toSet(), {
-          '音频分离_source',
-          '音频分离_source (2)',
-        });
-        expect(records.every((record) => record.folder == 'Shared'), isTrue);
-        expect(records.map((record) => record.hash).toSet(), {
-          computeAudioHash(firstBytes),
-          computeAudioHash(secondBytes),
-        });
-        expect(
-          await FileManifest.readFile('${computeAudioHash(firstBytes)}.wav'),
-          firstBytes,
-        );
-        expect(
-          await FileManifest.readFile('${computeAudioHash(secondBytes)}.wav'),
-          secondBytes,
-        );
-      },
-    );
-
-    test(
-      'cancellation while queued for same-folder name allocation removes its file',
-      () async {
-        final firstBytes = Uint8List.fromList([13, 14, 15]);
-        final secondBytes = Uint8List.fromList([16, 17, 18]);
-        final firstRecordAtInsert = Completer<void>();
-        final releaseFirstInsert = Completer<void>();
-        final secondNameAllocationQueued = Completer<void>();
-
-        Future<void> holdFirstRecordInsert(AudioRecord record) async {
-          if (!firstRecordAtInsert.isCompleted) {
-            firstRecordAtInsert.complete();
-            await releaseFirstInsert.future;
-          }
-          await FileManifest.addRecord(record);
-        }
-
-        final first = separate(
-          inputPath: firstInputPath,
-          executionId: 'first-execution',
-          subTask: firstSubTask,
-          outputBytes: firstBytes,
-          addAudioRecord: holdFirstRecordInsert,
-        );
-        await firstRecordAtInsert.future;
-
-        final second = separate(
-          inputPath: secondInputPath,
-          executionId: 'second-execution',
-          subTask: secondSubTask,
-          outputBytes: secondBytes,
-          onAudioRecordNameAllocationQueued: () {
-            secondNameAllocationQueued.complete();
+          outputBytes: Uint8List.fromList([1]),
+          onAudioFileWritten: () async {
+            entered.complete();
+            await release.future;
           },
         );
-        final canceledSecond = expectLater(
+        await entered.future;
+        final second = separate(
+          inputPath: secondInputPath,
+          executionId: 'second-execution',
+          subTask: secondSubTask,
+          outputBytes: Uint8List.fromList([2]),
+        );
+        final canceled = expectLater(
           second,
           throwsA(isA<BlockExecutionException>()),
         );
-        await secondNameAllocationQueued.future;
-
         secondExecution = secondExecution.copyWith(
           status: FlowExecutionStatus.cancelled,
         );
-        await canceledSecond;
-        final secondFileAfterCancellation = await FileManifest.readFile(
-          '${computeAudioHash(secondBytes)}.wav',
-        );
-        releaseFirstInsert.complete();
-        await expectLater(first, completes);
-
-        expect(
-          secondFileAfterCancellation,
-          isNull,
-          reason: 'the canceled flow never committed a record for its file',
-        );
-        final records = await FileManifest.loadRecords();
-        expect(records, hasLength(1));
-        expect(records.single.hash, computeAudioHash(firstBytes));
+        release.complete();
+        expect(await File(await first).readAsBytes(), [1]);
+        await canceled;
+        expect(await FileManifest.loadRecords(), hasLength(1));
       },
     );
 

@@ -1,7 +1,9 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:path_provider/path_provider.dart';
+
 import 'package:path/path.dart' as p;
+
 import 'storage_service.dart';
 
 import '../utils/directory_store.dart';
@@ -21,14 +23,14 @@ abstract final class DirectoryMode {
   /// Prepare durable task rows before a destructive operation. The callback
   /// registers its compensating write before touching the first notifier.
   static Future<void> Function(String root, String from, String? to)?
-      prepareChange;
+  prepareChange;
   static Future<void> Function(String path, String before, String after)?
-      prepareTextEdit;
+  prepareTextEdit;
   static Future<void> Function()? rollback;
 
   // Task output writers resolve their destination inside this same queue.
-  static Future<void> _pending = Future.value();
-  static Future<void> get settled => _pending;
+  static Future<void>? _pending;
+  static Future<void> get settled => _pending ?? Future.value();
   static final _publication = Object();
   // A task publishes its path before allowing a move to inspect task history.
   // Nested writes join the same publication only while its owner is active.
@@ -51,40 +53,48 @@ abstract final class DirectoryMode {
   }
 
   static Future<T> _enqueue<T>(Future<T> Function() write) {
-    final result = _pending.then((_) => write());
-    _pending = result.then<void>((_) {}, onError: (Object _) {});
+    final result = settled.then((_) => write());
+    final tail = result.then<void>((_) {}, onError: (Object _) {});
+    _pending = tail;
+    tail.then((_) {
+      if (identical(_pending, tail)) _pending = null;
+    });
     return result;
   }
 
-  static final _changes =
-      StreamController<DirectoryChange>.broadcast(sync: true);
+  static final _changes = StreamController<DirectoryChange>.broadcast(
+    sync: true,
+  );
   static Stream<DirectoryChange> get changes => _changes.stream;
   static Completer<DirectoryChange?>? _active;
   static Future<DirectoryChange?>? get activeChange => _active?.future;
 
   static Future<T> change<T>(
-          String root, String from, String? to, Future<T> Function() commit) =>
-      _enqueue(() async {
-        final T result;
-        _active = Completer<DirectoryChange?>();
-        DirectoryChange? committed;
-        try {
-          if (from != to) await prepareChange?.call(root, from, to);
-          result = await commit();
-          if (from != to) committed = (root: root, from: from, to: to);
-        } catch (_) {
-          await rollback?.call();
-          rethrow;
-        } finally {
-          rollback = null;
-          _active!.complete(committed);
-          _active = null;
-        }
-        if (committed == null) return result;
-        _changes.add(committed);
-        await onChange?.call(root, from, to);
-        return result;
-      });
+    String root,
+    String from,
+    String? to,
+    Future<T> Function() commit,
+  ) => _enqueue(() async {
+    final T result;
+    _active = Completer<DirectoryChange?>();
+    DirectoryChange? committed;
+    try {
+      if (from != to) await prepareChange?.call(root, from, to);
+      result = await commit();
+      if (from != to) committed = (root: root, from: from, to: to);
+    } catch (_) {
+      await rollback?.call();
+      rethrow;
+    } finally {
+      rollback = null;
+      _active!.complete(committed);
+      _active = null;
+    }
+    if (committed == null) return result;
+    _changes.add(committed);
+    await onChange?.call(root, from, to);
+    return result;
+  });
 
   /// Parse only the actual library root. Never guess from a basename or
   /// a matching directory segment in an unrelated absolute path.
@@ -95,14 +105,15 @@ abstract final class DirectoryMode {
       'tts_audio',
       'videos',
       'pictures',
-      'attachments'
+      'attachments',
     ]) {
       final prefix = documents == null
           ? '$root/'
           : '${p.join(documents, root)}${p.separator}';
       if (value.startsWith(prefix)) {
-        final relative =
-            value.substring(prefix.length).replaceAll(p.separator, '/');
+        final relative = value
+            .substring(prefix.length)
+            .replaceAll(p.separator, '/');
         if (!DirectoryStore.isValidPath(relative))
           throw DirectoryEntryUnavailable(value);
         return (root: root, relative: relative);
@@ -120,7 +131,9 @@ abstract final class DirectoryMode {
   static Future<DirectoryStore> store(String root) async {
     if (open != null) return open!(root);
     if (kIsWeb) return DirectoryStore.web(root);
-    final documents = await getApplicationDocumentsDirectory();
-    return DirectoryStore.native(root, documentsPath: documents.path);
+    return DirectoryStore.native(
+      root,
+      documentsPath: await AppStorage.directory,
+    );
   }
 }

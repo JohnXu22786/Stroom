@@ -10,18 +10,7 @@ import '../providers/task_provider.dart';
 import '../utils/file_record.dart';
 import '../utils/text_manifest.dart';
 
-typedef OcrTextWriter = Future<String> Function(
-  String fileName,
-  String text, {
-  void Function()? beforeCommit,
-});
-
-typedef OcrTextRecordWriter = Future<void> Function(TextRecord record,
-    {void Function()? beforeCommit});
-typedef OcrTextRecordsLoader = Future<List<TextRecord>> Function();
-typedef OcrTextFileDeleter = Future<bool> Function(String fileName);
-
-/// Publishes an OCR result and its manifest record as one cancellable save.
+/// Publishes and verifies one cancellable text output.
 /// The OCR runner and the task-list save-only retry share this implementation.
 class OcrResultSaver {
   final String taskId;
@@ -30,10 +19,6 @@ class OcrResultSaver {
   final String folder;
   final void Function() onSaved;
   final CancelToken _cancelToken;
-  final OcrTextWriter _writeText;
-  final OcrTextRecordWriter _addRecord;
-  final OcrTextRecordsLoader _loadRecordsUncached;
-  final OcrTextFileDeleter _deleteTextFile;
   final BackgroundTask? _taskGeneration;
 
   OcrResultSaver({
@@ -43,17 +28,8 @@ class OcrResultSaver {
     required this.folder,
     required this.onSaved,
     CancelToken? cancelToken,
-    OcrTextWriter? writeText,
-    OcrTextRecordWriter? addRecord,
-    OcrTextRecordsLoader? loadRecordsUncached,
-    OcrTextFileDeleter? deleteTextFile,
-  })  : _taskGeneration = notifier.taskById(taskId),
-        _cancelToken = cancelToken ?? CancelToken(),
-        _writeText = writeText ?? TextManifest.writeText,
-        _addRecord = addRecord ?? TextManifest.addRecord,
-        _loadRecordsUncached =
-            loadRecordsUncached ?? TextManifest.loadRecordsUncached,
-        _deleteTextFile = deleteTextFile ?? TextManifest.deleteFile;
+  }) : _taskGeneration = notifier.taskById(taskId),
+       _cancelToken = cancelToken ?? CancelToken();
 
   void cancel() => _cancelToken.cancel('已取消');
 
@@ -131,15 +107,12 @@ class OcrResultSaver {
       rethrow;
     } finally {
       if (cancellationOwner != null) {
-        notifier.unregisterCancellationForGeneration(
-          taskId,
-          cancellationOwner,
-        );
+        notifier.unregisterCancellationForGeneration(taskId, cancellationOwner);
       }
     }
   }
 
-  /// Write the text, verify it, add its record, and confirm the persisted row.
+  /// Verify current bytes before publishing the path to the task.
   Future<String> saveResult(
     String text, {
     required bool isComplete,
@@ -152,154 +125,51 @@ class OcrResultSaver {
       throw StateError('不完整的 OCR 结果不能自动保存');
     }
     final bytes = Uint8List.fromList(utf8.encode(text));
-    if (DirectoryMode.enabled) {
-      return await DirectoryMode.publish(() async {
-        _checkActive();
-        String destination() {
-          _checkActive();
-          final current = notifier.taskById(taskId)!;
-          final path = current.retryData?['saveFolder'];
-          return path is String
-              ? path
-              : current.resultFolder.isNotEmpty
-                  ? current.resultFolder
-                  : folder;
-        }
 
-        final output = await TextManifest.library.saveOutput(
-            destination,
-            isComplete
-                ? title
-                : '$title${notifier.localizations.ocrPartialResultSuffix}',
-            'txt',
-            bytes);
-        try {
-          _checkActive();
-          if (await TextManifest.readText(output.record.id) != text)
-            throw StateError('Text output verification failed');
-          _checkActive();
-          notifier.updateStep(taskId, 4, completed: true);
-          _checkActive();
-          notifier.completeTask(
-            taskId,
-            outputVersion: output.record.fileVersion,
-            downloadedFilePath: output.path,
-            resultSavedAsPartial: !isComplete,
-          );
-        } catch (_) {
-          await TextManifest.library.discard(output.record);
-          rethrow;
-        }
-        try {
-          onSaved();
-        } catch (error) {
-          debugPrint('Saved result refresh failed: $error');
-        }
-        return output.path;
-      });
-    }
-    final hash = computeTextHash(bytes);
-    return TextManifest.withSaveLock(hash, () async {
+    return await DirectoryMode.publish(() async {
       _checkActive();
-      final fileName = '$hash.txt';
-      var recordName = title;
-      if (!isComplete) {
-        recordName += notifier.localizations.ocrPartialResultSuffix;
+      String destination() {
+        _checkActive();
+        final current = notifier.taskById(taskId)!;
+        final path = current.retryData?['saveFolder'];
+        return path is String
+            ? path
+            : current.resultFolder.isNotEmpty
+            ? current.resultFolder
+            : folder;
       }
-      final record = TextRecord(
-        name: recordName,
-        hash: hash,
-        createdAt: DateTime.now(),
-        size: bytes.length,
-        folder: folder,
-        textLength: text.length,
+
+      final output = await TextManifest.library.saveOutput(
+        destination,
+        isComplete
+            ? title
+            : '$title${notifier.localizations.ocrPartialResultSuffix}',
+        'txt',
+        bytes,
       );
-      var existed =
-          true; // Until known, never delete a potentially shared file.
       try {
-        existed = await TextManifest.readFilePath(fileName) != null;
         _checkActive();
-        await _writeText(fileName, text, beforeCommit: _checkActive);
+        if (await TextManifest.readText(output.record.id) != text)
+          throw StateError('Text output verification failed');
         _checkActive();
-
-        final publishedPath = await TextManifest.readFilePath(fileName);
-        final publishedText = await TextManifest.readText(fileName);
-        if (publishedPath == null || publishedText != text) {
-          throw StateError('OCR文本文件写入未确认');
-        }
-        _checkActive();
-
-        await _addRecord(record, beforeCommit: _checkActive);
-        _checkActive();
-        final records = await _loadRecordsUncached();
-        if (!records.any((item) => item.id == record.id && item.hash == hash)) {
-          throw StateError('OCR文本清单记录写入未确认');
-        }
-        _checkActive();
-
         notifier.updateStep(taskId, 4, completed: true);
         _checkActive();
         notifier.completeTask(
           taskId,
-          downloadedFilePath: publishedPath,
+          outputVersion: output.record.fileVersion,
+          downloadedFilePath: output.path,
           resultSavedAsPartial: !isComplete,
         );
-        try {
-          onSaved();
-        } catch (error) {
-          debugPrint('[OcrResultSaver] Saved result refresh failed: $error');
-        }
-        return publishedPath;
-      } catch (error, stackTrace) {
-        await _rollback(record, fileName, hash, existed: existed);
-        Error.throwWithStackTrace(error, stackTrace);
+      } catch (_) {
+        await TextManifest.library.discard(output.record);
+        rethrow;
       }
-    });
-  }
-
-  Future<void> _rollback(
-    TextRecord record,
-    String fileName,
-    String hash, {
-    required bool existed,
-  }) async {
-    try {
-      var records = await _loadRecordsUncached();
-      if (records.any((item) => item.id == record.id)) {
-        await TextManifest.deleteRecord(record.id, preserveFiles: true);
-        records = await _loadRecordsUncached();
-        if (records.any((item) => item.id == record.id)) return;
-      }
-      if (!existed && !records.any((item) => item.hash == hash)) {
-        await _deleteUnreferencedTextFile(fileName);
-      }
-    } catch (error) {
-      debugPrint('[OcrResultSaver] Rollback lookup failed: $error');
       try {
-        await TextManifest.deleteRecordWithKnownHash(
-          record.id,
-          hash,
-          preserveFiles: true,
-        );
-        final records = await _loadRecordsUncached();
-        if (records.any((item) => item.id == record.id)) return;
-        if (!existed && !records.any((item) => item.hash == hash)) {
-          await _deleteUnreferencedTextFile(fileName);
-        }
-      } catch (cleanupError) {
-        // Without a confirmed reference list, preserve the content-addressed file.
-        debugPrint(
-            '[OcrResultSaver] Rollback cleanup could not be confirmed: $cleanupError');
+        onSaved();
+      } catch (error) {
+        debugPrint('Saved result refresh failed: $error');
       }
-    }
-  }
-
-  Future<void> _deleteUnreferencedTextFile(String fileName) async {
-    if (!await _deleteTextFile(fileName)) {
-      debugPrint(
-        '[OcrResultSaver] Rollback cleanup could not be confirmed: '
-        'deleteFile returned false for $fileName',
-      );
-    }
+      return output.path;
+    });
   }
 }

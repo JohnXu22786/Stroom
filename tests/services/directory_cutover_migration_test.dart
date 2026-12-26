@@ -1,4 +1,8 @@
+import 'dart:async';
 import 'dart:io';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -8,6 +12,14 @@ import 'package:stroom/services/directory_cutover_migration.dart';
 import 'package:stroom/utils/directory_store.dart';
 
 void main() {
+  void nativeTest(String description, FutureOr<void> Function() body) {
+    test(
+      description,
+      body,
+      skip: kIsWeb ? 'requires native filesystem' : false,
+    );
+  }
+
   test('directory cutover allocates stable paths for duplicates and keeps mappings', () {
     // Regression: equal display names and shared legacy bytes must become
     // independent ordinary files, while task IDs keep an exact target mapping.
@@ -128,7 +140,7 @@ void main() {
     );
   });
 
-  test(
+  nativeTest(
     'staging verifies files, preserves empty folders, and resumes safely',
     () async {
       final documents = await Directory.systemTemp.createTemp();
@@ -161,7 +173,7 @@ void main() {
     },
   );
 
-  test(
+  nativeTest(
     'migration plans defer payload reads until one file is staged',
     () async {
       final documents = await Directory.systemTemp.createTemp();
@@ -198,96 +210,106 @@ void main() {
     },
   );
 
-  test('native publication retains the old tree in recovery storage', () async {
-    final documents = await Directory.systemTemp.createTemp();
-    addTearDown(() => documents.delete(recursive: true));
-    final live = Directory('${documents.path}/texts')..createSync();
-    File('${live.path}/old-hash.txt').writeAsStringSync('old');
-    final plan = DirectoryMigrationPlan.build(
-      root: 'texts',
-      files: [
-        LegacyDirectoryFile(
-          id: 'record',
-          folder: 'notes',
-          fileName: 'memo.txt',
-          legacyStoragePath: 'texts/old-hash.txt',
-          bytes: Uint8List.fromList([1, 2]),
-        ),
-      ],
-    );
+  nativeTest(
+    'native publication retains the old tree in recovery storage',
+    () async {
+      final documents = await Directory.systemTemp.createTemp();
+      addTearDown(() => documents.delete(recursive: true));
+      final live = Directory('${documents.path}/texts')..createSync();
+      File('${live.path}/old-hash.txt').writeAsStringSync('old');
+      final plan = DirectoryMigrationPlan.build(
+        root: 'texts',
+        files: [
+          LegacyDirectoryFile(
+            id: 'record',
+            folder: 'notes',
+            fileName: 'memo.txt',
+            legacyStoragePath: 'texts/old-hash.txt',
+            bytes: Uint8List.fromList([1, 2]),
+          ),
+        ],
+      );
 
-    await DirectoryCutoverCoordinator.migrateNative(
-      documentsPath: documents.path,
-      plans: {'texts': plan},
-      rewriteReferences: (_, recoveryPath) async {},
-    );
-
-    expect(await File('${documents.path}/texts/notes/memo.txt').readAsBytes(), [
-      1,
-      2,
-    ]);
-    final recovery = documents.listSync().whereType<Directory>().singleWhere(
-      (entry) => entry.path.contains('.stroom-recovery-directory-cutover-v1'),
-    );
-    expect(
-      await File('${recovery.path}/texts/old-hash.txt').readAsString(),
-      'old',
-    );
-    expect(
-      await DirectoryCutoverCoordinator.completed(
+      await DirectoryCutoverCoordinator.migrateNative(
         documentsPath: documents.path,
-      ),
-      isTrue,
-    );
-  });
+        plans: {'texts': plan},
+        rewriteReferences: (_, recoveryPath) async {},
+      );
 
-  test('interrupted native publication restores the legacy tree', () async {
-    // ignore: invalid_use_of_visible_for_testing_member
-    SharedPreferences.setMockInitialValues({'conversations': '[{"new":true}]'});
-    final documents = await Directory.systemTemp.createTemp();
-    addTearDown(() => documents.delete(recursive: true));
-    final recovery = Directory(
-      '${documents.path}/.stroom-recovery-directory-cutover-v1-123/texts',
-    )..createSync(recursive: true);
-    File('${recovery.path}/old-hash.txt').writeAsStringSync('old');
-    final references = Directory('${recovery.parent.path}/references')
-      ..createSync(recursive: true);
-    final referenceBackup = Directory('${references.path}/synthesis')
-      ..createSync(recursive: true);
-    File('${referenceBackup.path}/tasks.json')
-        .writeAsStringSync('[{"old":true}]');
-    File('${references.path}/conversations.json')
-        .writeAsStringSync('[{"old":true}]');
-    final taskFile = File('${documents.path}/synthesis/tasks.json')
-      ..parent.createSync(recursive: true);
-    taskFile.writeAsStringSync('[{"new":true}]');
-    final live = Directory('${documents.path}/texts')..createSync();
-    File('${live.path}/memo.txt').writeAsStringSync('new');
-    File('${live.path}/.stroom-migration-stage-owner-v1')
-        .writeAsStringSync('texts\n.stroom-tmp-migration-v1-123-texts');
-    File('${documents.path}/.stroom-directory-cutover-journal.json')
-        .writeAsStringSync(
-          jsonEncode({
-            'recovery': '.stroom-recovery-directory-cutover-v1-123',
-            'staging': {'texts': '.stroom-tmp-migration-v1-123-texts'},
-            'roots': {'texts': true},
-            'phase': 'publishing',
-          }),
-        );
+      expect(
+        await File('${documents.path}/texts/notes/memo.txt').readAsBytes(),
+        [1, 2],
+      );
+      final recovery = documents.listSync().whereType<Directory>().singleWhere(
+        (entry) => entry.path.contains('.stroom-recovery-directory-cutover-v1'),
+      );
+      expect(
+        await File('${recovery.path}/texts/old-hash.txt').readAsString(),
+        'old',
+      );
+      expect(
+        await DirectoryCutoverCoordinator.completed(
+          documentsPath: documents.path,
+        ),
+        isTrue,
+      );
+    },
+  );
 
-    await DirectoryCutoverCoordinator.recoverInterruptedNative(documents.path);
+  nativeTest(
+    'interrupted native publication restores the legacy tree',
+    () async {
+      // ignore: invalid_use_of_visible_for_testing_member
+      SharedPreferences.setMockInitialValues({
+        'conversations': '[{"new":true}]',
+      });
+      final documents = await Directory.systemTemp.createTemp();
+      addTearDown(() => documents.delete(recursive: true));
+      final recovery = Directory(
+        '${documents.path}/.stroom-recovery-directory-cutover-v1-123/texts',
+      )..createSync(recursive: true);
+      File('${recovery.path}/old-hash.txt').writeAsStringSync('old');
+      final references = Directory('${recovery.parent.path}/references')
+        ..createSync(recursive: true);
+      final referenceBackup = Directory('${references.path}/synthesis')
+        ..createSync(recursive: true);
+      File('${referenceBackup.path}/tasks.json')
+          .writeAsStringSync('[{"old":true}]');
+      File('${references.path}/conversations.json')
+          .writeAsStringSync('[{"old":true}]');
+      final taskFile = File('${documents.path}/synthesis/tasks.json')
+        ..parent.createSync(recursive: true);
+      taskFile.writeAsStringSync('[{"new":true}]');
+      final live = Directory('${documents.path}/texts')..createSync();
+      File('${live.path}/memo.txt').writeAsStringSync('new');
+      File('${live.path}/.stroom-migration-stage-owner-v1')
+          .writeAsStringSync('texts\n.stroom-tmp-migration-v1-123-texts');
+      File('${documents.path}/.stroom-directory-cutover-journal.json')
+          .writeAsStringSync(
+            jsonEncode({
+              'recovery': '.stroom-recovery-directory-cutover-v1-123',
+              'staging': {'texts': '.stroom-tmp-migration-v1-123-texts'},
+              'roots': {'texts': true},
+              'phase': 'publishing',
+            }),
+          );
 
-    expect(
-      await File('${documents.path}/texts/old-hash.txt').readAsString(),
-      'old',
-    );
-    expect(await File('${documents.path}/texts/memo.txt').exists(), isFalse);
-    expect(await taskFile.readAsString(), '[{"old":true}]');
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString('conversations'), '[{"old":true}]');
-  });
+      await DirectoryCutoverCoordinator.recoverInterruptedNative(
+        documents.path,
+      );
 
-  test(
+      expect(
+        await File('${documents.path}/texts/old-hash.txt').readAsString(),
+        'old',
+      );
+      expect(await File('${documents.path}/texts/memo.txt').exists(), isFalse);
+      expect(await taskFile.readAsString(), '[{"old":true}]');
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('conversations'), '[{"old":true}]');
+    },
+  );
+
+  nativeTest(
     'interrupted native staging cleans only journal-owned staging',
     () async {
       final documents = await Directory.systemTemp.createTemp();
@@ -335,35 +357,38 @@ void main() {
     },
   );
 
-  test('interrupted recovery preserves an unowned live directory', () async {
-    final documents = await Directory.systemTemp.createTemp();
-    addTearDown(() => documents.delete(recursive: true));
-    final recovery = Directory(
-      '${documents.path}/.stroom-recovery-directory-cutover-v1-456/texts',
-    )..createSync(recursive: true);
-    File('${recovery.path}/old.txt').writeAsStringSync('legacy');
-    final live = Directory('${documents.path}/texts')..createSync();
-    final unrelated = File('${live.path}/user-file.txt')
-      ..writeAsStringSync('user data');
-    File('${documents.path}/.stroom-directory-cutover-journal.json')
-        .writeAsStringSync(
-          jsonEncode({
-            'recovery': '.stroom-recovery-directory-cutover-v1-456',
-            'staging': {'texts': '.stroom-tmp-migration-v1-789-texts'},
-            'roots': {'texts': true},
-            'phase': 'publishing',
-          }),
-        );
+  nativeTest(
+    'interrupted recovery preserves an unowned live directory',
+    () async {
+      final documents = await Directory.systemTemp.createTemp();
+      addTearDown(() => documents.delete(recursive: true));
+      final recovery = Directory(
+        '${documents.path}/.stroom-recovery-directory-cutover-v1-456/texts',
+      )..createSync(recursive: true);
+      File('${recovery.path}/old.txt').writeAsStringSync('legacy');
+      final live = Directory('${documents.path}/texts')..createSync();
+      final unrelated = File('${live.path}/user-file.txt')
+        ..writeAsStringSync('user data');
+      File('${documents.path}/.stroom-directory-cutover-journal.json')
+          .writeAsStringSync(
+            jsonEncode({
+              'recovery': '.stroom-recovery-directory-cutover-v1-456',
+              'staging': {'texts': '.stroom-tmp-migration-v1-789-texts'},
+              'roots': {'texts': true},
+              'phase': 'publishing',
+            }),
+          );
 
-    await expectLater(
-      DirectoryCutoverCoordinator.recoverInterruptedNative(documents.path),
-      throwsStateError,
-    );
-    expect(await unrelated.readAsString(), 'user data');
-    expect(await File('${live.path}/old.txt').exists(), isFalse);
-  });
+      await expectLater(
+        DirectoryCutoverCoordinator.recoverInterruptedNative(documents.path),
+        throwsStateError,
+      );
+      expect(await unrelated.readAsString(), 'user data');
+      expect(await File('${live.path}/old.txt').exists(), isFalse);
+    },
+  );
 
-  test('recovery clears an empty journaled staging directory', () async {
+  nativeTest('recovery clears an empty journaled staging directory', () async {
     final documents = await Directory.systemTemp.createTemp();
     addTearDown(() => documents.delete(recursive: true));
     const stagingName = '.stroom-tmp-migration-v1-654-texts';
@@ -383,7 +408,7 @@ void main() {
     expect(await Directory('${documents.path}/$stagingName').exists(), isFalse);
   });
 
-  test(
+  nativeTest(
     'recovery rejects a traversal recovery name before touching outside data',
     () async {
       final documents = await Directory.systemTemp.createTemp();
@@ -411,7 +436,7 @@ void main() {
     },
   );
 
-  test(
+  nativeTest(
     'persisted task and conversation references use exact path fields',
     () async {
       // ignore: invalid_use_of_visible_for_testing_member

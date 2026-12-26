@@ -1,7 +1,10 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../services/directory_mode.dart';
 import '../services/task_references.dart';
+
 import 'package:stroom/widgets/stroom_menu_style.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/gestures.dart';
@@ -140,15 +143,15 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
     }
     _replaceRecordId =
         widget.replaceRecordId ?? widget.retryTask?.replaceRecordId;
-    if (DirectoryMode.enabled) {
-      _folderChanges = DirectoryMode.changes.listen((event) {
-        if (event.root != 'tts_audio' || !mounted) return;
-        final change = TaskReferences(event.root, event.from, event.to);
-        final folder = change.relative(event.root, _saveFolder) ?? '';
-        _replaceRecordId = change.relative(event.root, _replaceRecordId);
-        if (folder != _saveFolder) setState(() => _saveFolder = folder);
-      });
-    }
+
+    _folderChanges = DirectoryMode.changes.listen((event) {
+      if (event.root != 'tts_audio' || !mounted) return;
+      final change = TaskReferences(event.root, event.from, event.to);
+      final folder = change.relative(event.root, _saveFolder) ?? '';
+      _replaceRecordId = change.relative(event.root, _replaceRecordId);
+      if (folder != _saveFolder) setState(() => _saveFolder = folder);
+    });
+
     _textController.addListener(_onTextChanged);
     _titleController.addListener(_onTextChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -207,8 +210,9 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
     if (identical(entriesState, _lastEntriesState)) return;
     _lastEntriesState = entriesState;
 
-    final ttsEntry =
-        entriesState.entries.where((e) => e.name == 'TTS供应商').firstOrNull;
+    final ttsEntry = entriesState.entries
+        .where((e) => e.name == 'TTS供应商')
+        .firstOrNull;
 
     // 未找到 TTS 条目时不做任何事（UI 会显示未配置提示）。
     // 重试预设的 _modelConfig 保留，避免 provider 异步加载期间（条目
@@ -253,7 +257,8 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
         }
       } else {
         // 如果之前选的模型在列表中，保留选择
-        final previousOption = _selectedModelIndex != null &&
+        final previousOption =
+            _selectedModelIndex != null &&
                 _selectedModelIndex! < _availableModels.length
             ? _availableModels[_selectedModelIndex!]
             : null;
@@ -286,8 +291,9 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
           );
         }
         if (matchedIndex == -1 && prevModelId != null) {
-          matchedIndex =
-              allModels.indexWhere((o) => o.config.modelId == prevModelId);
+          matchedIndex = allModels.indexWhere(
+            (o) => o.config.modelId == prevModelId,
+          );
         }
         if (matchedIndex == -1) {
           // 自动选中第一个模型（与 OCR/ASR 页面行为一致）
@@ -424,8 +430,9 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
     final speed = _speed;
     final volume = _volume;
     final trimPresetId = modelOption.config.selectedTrimPresetId;
-    final customTrimPresets =
-        trimPresetId == null ? null : ref.read(customTrimPresetsProvider);
+    final customTrimPresets = trimPresetId == null
+        ? null
+        : ref.read(customTrimPresetsProvider);
     final customParams = <String, String>{};
     for (final entry in _customParamControllers.entries) {
       customParams[entry.key] = entry.value.text;
@@ -435,7 +442,6 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
       customParams['instructions'] = instruction;
     }
     final title = _titleController.text.trim();
-    final folder = _saveFolder;
 
     // 保存当前配置
     final synthNotifier = ref.read(synthesisConfigProvider.notifier);
@@ -462,16 +468,15 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
     // 查找裁切预设
     Map<String, dynamic>? trimPreset;
     if (trimPresetId != null) {
-      trimPreset = getTrimPresetById(
-        trimPresetId,
-        customTrimPresets!,
-      );
+      trimPreset = getTrimPresetById(trimPresetId, customTrimPresets!);
     }
 
     // 添加到任务列表，在后台执行合成
     void register() {
       if (!mounted) return;
-      ref.read(taskListProvider.notifier).addTask(
+      ref
+          .read(taskListProvider.notifier)
+          .addTask(
             title: title.isNotEmpty
                 ? title
                 : (text.length > 20 ? text.substring(0, 20) : text),
@@ -480,19 +485,15 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
             modelConfig: modelOption.config,
             customParams: customParams,
             trimPreset: trimPreset,
-            folder: DirectoryMode.enabled ? _saveFolder : folder,
+            folder: _saveFolder,
             replaceVersion:
                 widget.replaceVersion ?? widget.retryTask?.replaceVersion,
             replaceRecordId: _replaceRecordId,
           );
     }
 
-    if (DirectoryMode.enabled) {
-      await DirectoryMode.output(() async => register());
-      if (!mounted) return;
-    } else {
-      register();
-    }
+    await DirectoryMode.output(() async => register());
+    if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -739,8 +740,8 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
                         final modelName = opt.config.name.isNotEmpty
                             ? opt.config.name
                             : opt.config.modelId;
-                        final displayText = opt
-                                .providerConfig.providerName.isNotEmpty
+                        final displayText =
+                            opt.providerConfig.providerName.isNotEmpty
                             ? '$modelName | ${opt.providerConfig.providerName}'
                             : modelName;
                         return ConstrainedText(
@@ -756,8 +757,8 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
                       final modelName = opt.config.name.isNotEmpty
                           ? opt.config.name
                           : opt.config.modelId;
-                      final displayText = opt
-                              .providerConfig.providerName.isNotEmpty
+                      final displayText =
+                          opt.providerConfig.providerName.isNotEmpty
                           ? '$modelName | ${opt.providerConfig.providerName}'
                           : modelName;
                       return DropdownMenuItem<int>(
@@ -1322,9 +1323,9 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
           min: model.speedMin,
           max: model.speedMax,
           divisions: ((model.speedMax - model.speedMin) * 10).round().clamp(
-                1,
-                100,
-              ),
+            1,
+            100,
+          ),
           label: '${_speed.toStringAsFixed(1)}x',
           onChanged: (value) {
             setState(() => _speed = value);
@@ -1399,9 +1400,9 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
           min: model.volumeMin,
           max: model.volumeMax,
           divisions: ((model.volumeMax - model.volumeMin) * 10).round().clamp(
-                1,
-                100,
-              ),
+            1,
+            100,
+          ),
           label: _volume.toStringAsFixed(1),
           onChanged: (value) {
             setState(() => _volume = value);
@@ -1475,7 +1476,8 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
         ),
         const SizedBox(height: 8),
         ...model.customParams.map((param) {
-          final ctrl = _customParamControllers[param.paramName] ??
+          final ctrl =
+              _customParamControllers[param.paramName] ??
               TextEditingController(text: param.defaultValue);
           // Ensure controller is stored
           if (!_customParamControllers.containsKey(param.paramName)) {
@@ -1586,8 +1588,8 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
     final name = title.isNotEmpty
         ? title
         : (text.isEmpty
-            ? '录音'
-            : (text.length > 20 ? text.substring(0, 20) : text));
+              ? '录音'
+              : (text.length > 20 ? text.substring(0, 20) : text));
     final format = ref.read(synthesisConfigProvider).format;
     return l10n.ttsSaveAs(folder, name, format);
   }

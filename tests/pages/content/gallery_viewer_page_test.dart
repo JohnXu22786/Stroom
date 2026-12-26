@@ -1,3 +1,5 @@
+import '../../support/directory_fixtures.dart';
+
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -53,23 +55,31 @@ Future<Uint8List> _createEnginePng() async {
 }
 
 Widget _localizedMaterialApp({required Widget home}) => MaterialApp(
-      locale: const Locale('zh', 'CN'),
-      localizationsDelegates: const [
-        AppLocalizations.delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: home,
-    );
+  locale: const Locale('zh', 'CN'),
+  localizationsDelegates: const [
+    AppLocalizations.delegate,
+    GlobalMaterialLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
+  ],
+  supportedLocales: AppLocalizations.supportedLocales,
+  home: home,
+);
 
 void main() {
+  useTestDirectories(widgets: true);
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
-    ImageManifest.invalidateCache();
     ImageThumbnailLoader.clear();
+  });
+
+  test('editing a stale gallery item preserves the newer original', () async {
+    final source = await ImageManifest.library.save('', 'photo', 'png', Uint8List(4));
+    await putBytes(ImageManifest.library, source.id, Uint8List.fromList([8, 9]));
+    await expectLater(saveEditedGalleryImageRecord(source, Uint8List(3),
+        isSaveAs: false), throwsStateError);
+    expect(await ImageManifest.library.read(source.id), [8, 9]);
   });
 
   group('uniqueGallerySaveAsName', () {
@@ -90,7 +100,7 @@ void main() {
               await Future<void>.delayed(Duration.zero);
               records.add(
                 _makeRecord(
-                  id: id,
+                  id: '$name.png',
                   name: name,
                   format: original.format,
                   folder: original.folder,
@@ -141,7 +151,7 @@ void main() {
                 format: record.format,
               );
               await Future<void>.delayed(Duration.zero);
-              caseVariantRecords.add(record.copyWith(name: name));
+              caseVariantRecords.add(_makeRecord(id: '$name.png', name: name, format: 'png', folder: record.folder));
               return name;
             }),
         ]);
@@ -149,33 +159,31 @@ void main() {
 
         final importAndSaveRecords = [original];
         Future<String> saveAsName() => withGalleryVisibleNameLock('', () async {
-              final name = uniqueGallerySaveAsName(
-                records: importAndSaveRecords,
-                folder: '',
-                sourceName: 'trip',
-                format: 'png',
-              );
-              await Future<void>.delayed(Duration.zero);
-              importAndSaveRecords.add(
-                _makeRecord(
-                    id: 'save_as', name: name, format: 'png', folder: ''),
-              );
-              return name;
-            });
+          final name = uniqueGallerySaveAsName(
+            records: importAndSaveRecords,
+            folder: '',
+            sourceName: 'trip',
+            format: 'png',
+          );
+          await Future<void>.delayed(Duration.zero);
+          importAndSaveRecords.add(
+            _makeRecord(id: '$name.png', name: name, format: 'png', folder: ''),
+          );
+          return name;
+        });
         Future<String> importName() => withGalleryVisibleNameLock('', () async {
-              final name = uniqueGalleryVisibleName(
-                records: importAndSaveRecords,
-                folder: '',
-                baseName: 'trip_edited',
-                format: 'png',
-              );
-              await Future<void>.delayed(Duration.zero);
-              importAndSaveRecords.add(
-                _makeRecord(
-                    id: 'import', name: name, format: 'png', folder: ''),
-              );
-              return name;
-            });
+          final name = uniqueGalleryVisibleName(
+            records: importAndSaveRecords,
+            folder: '',
+            baseName: 'trip_edited',
+            format: 'png',
+          );
+          await Future<void>.delayed(Duration.zero);
+          importAndSaveRecords.add(
+            _makeRecord(id: '$name.png', name: name, format: 'png', folder: ''),
+          );
+          return name;
+        });
         final importAndSaveNames = await Future.wait([
           saveAsName(),
           importName(),
@@ -256,78 +264,78 @@ void main() {
       },
     );
 
-    test('root folder creation shares the file name reservation lock',
-        () async {
-      Future<String> saveRootFile() => withGalleryVisibleNameLock('', () async {
-            final records = await ImageManifest.loadRecordsStrict();
-            final folders = await ImageManifest.getAllFolders();
-            final name = uniqueGalleryVisibleName(
-              records: records,
-              folder: '',
-              baseName: 'photo',
-              format: 'png',
-              existingFolders: folders,
-            );
-            await Future<void>.delayed(Duration.zero);
-            await ImageManifest.addRecord(
-              _makeRecord(
-                id: 'root_file',
-                name: name,
-                format: 'png',
+    test(
+      'root folder creation shares the file name reservation lock',
+      () async {
+        Future<String> saveRootFile() =>
+            withGalleryVisibleNameLock('', () async {
+              final records = await ImageManifest.loadRecordsStrict();
+              final folders = await ImageManifest.getAllFolders();
+              final name = uniqueGalleryVisibleName(
+                records: records,
                 folder: '',
-              ),
-            );
-            return name;
-          });
+                baseName: 'photo',
+                format: 'png',
+                existingFolders: folders,
+              );
+              await Future<void>.delayed(Duration.zero);
+              await seedFile(
+                ImageManifest.library,
+                _makeRecord(
+                  id: 'root_file',
+                  name: name,
+                  format: 'png',
+                  folder: '',
+                ),
+              );
+              return name;
+            });
 
-      Future<bool> createRootFolder() => createGalleryFolderIfNameAvailable(
-            'photo.png',
-            () => ImageManifest.addFolder('photo.png'),
-          );
+        Future<bool> createRootFolder() => createGalleryFolderIfNameAvailable(
+          'photo.png',
+          () => ImageManifest.addFolder('photo.png'),
+        );
 
-      final outcomes = await Future.wait<Object>([
-        saveRootFile(),
-        createRootFolder(),
-      ]);
-      final savedName = outcomes[0] as String;
-      final folderCreated = outcomes[1] as bool;
-      final records = await ImageManifest.loadRecordsStrict();
-      final folders = await ImageManifest.getAllFolders();
+        final outcomes = await Future.wait<Object>([
+          saveRootFile(),
+          createRootFolder(),
+        ]);
+        final savedName = outcomes[0] as String;
+        final folderCreated = outcomes[1] as bool;
+        final records = await ImageManifest.loadRecordsStrict();
+        final folders = await ImageManifest.getAllFolders();
 
-      expect(savedName, folderCreated ? 'photo (2)' : 'photo');
-      expect(
-        () => validateUserVisibleExportPaths(
-          files: [
-            for (final record in records) '${record.name}.${record.format}'
-          ],
-          folders: folders,
-        ),
-        returnsNormally,
-      );
-    });
+        expect(savedName, folderCreated ? 'photo (2)' : 'photo');
+        expect(
+          () => validateUserVisibleExportPaths(
+            files: [
+              for (final record in records) '${record.name}.${record.format}',
+            ],
+            folders: folders,
+          ),
+          returnsNormally,
+        );
+      },
+    );
 
     test('root files serialize with descendant folder creation', () async {
       Future<String> saveRootFile() => withGalleryVisibleNameLock('', () async {
-            final records = await ImageManifest.loadRecordsStrict();
-            final folders = await ImageManifest.getAllFolders();
-            final name = uniqueGalleryVisibleName(
-              records: records,
-              folder: '',
-              baseName: 'photo',
-              format: 'png',
-              existingFolders: folders,
-            );
-            await Future<void>.delayed(Duration.zero);
-            await ImageManifest.addRecord(
-              _makeRecord(
-                id: 'root_file',
-                name: name,
-                format: 'png',
-                folder: '',
-              ),
-            );
-            return name;
-          });
+        final records = await ImageManifest.loadRecordsStrict();
+        final folders = await ImageManifest.getAllFolders();
+        final name = uniqueGalleryVisibleName(
+          records: records,
+          folder: '',
+          baseName: 'photo',
+          format: 'png',
+          existingFolders: folders,
+        );
+        await Future<void>.delayed(Duration.zero);
+        await seedFile(
+          ImageManifest.library,
+          _makeRecord(id: 'root_file', name: name, format: 'png', folder: ''),
+        );
+        return name;
+      });
       Future<bool> createDescendantFolder() =>
           createGalleryFolderIfNameAvailable(
             'photo.png/child',
@@ -347,7 +355,7 @@ void main() {
       expect(
         () => validateUserVisibleExportPaths(
           files: [
-            for (final record in records) galleryRecordVisiblePath(record)
+            for (final record in records) galleryRecordVisiblePath(record),
           ],
           folders: folders,
         ),
@@ -366,14 +374,10 @@ void main() {
           format: 'png',
           folder: '',
         );
-        await ImageManifest.addRecord(source);
+        await seedFile(ImageManifest.library, source);
 
         final results = await Future.wait<Object>([
-          saveEditedGalleryImageRecord(
-            source,
-            editedBytes!,
-            isSaveAs: true,
-          ),
+          saveEditedGalleryImageRecord(source, editedBytes!, isSaveAs: true),
           createGalleryFolderIfNameAvailable(
             'trip_edited.png/child',
             () => ImageManifest.addFolder('trip_edited.png/child'),
@@ -400,33 +404,35 @@ void main() {
       },
     );
 
-    test('edited JPEG output keeps a matching record and export extension',
-        () async {
-      final editedBytes = Uint8List.fromList(
-        img.encodeJpg(img.Image(width: 2, height: 2)),
-      );
-      final source = _makeRecord(
-        id: 'jpeg_edit_source',
-        hash: 'jpeg_source_hash',
-        name: 'photo',
-        format: 'jpg',
-        folder: '',
-      );
+    test(
+      'edited JPEG output keeps a matching record and export extension',
+      () async {
+        final editedBytes = Uint8List.fromList(
+          img.encodeJpg(img.Image(width: 2, height: 2)),
+        );
+        final source = _makeRecord(
+          id: 'jpeg_edit_source',
+          hash: 'jpeg_source_hash',
+          name: 'photo',
+          format: 'jpg',
+          folder: '',
+        );
 
-      final savedRecord = await saveEditedGalleryImageRecord(
-        source,
-        editedBytes,
-        isSaveAs: true,
-      );
-      final storedBytes = await ImageManifest.readFile(
-        savedRecord.storageFileName,
-      );
+        final savedRecord = await saveEditedGalleryImageRecord(
+          source,
+          editedBytes,
+          isSaveAs: true,
+        );
+        final storedBytes = await ImageManifest.readFile(
+          savedRecord.storageFileName,
+        );
 
-      expect(savedRecord.format, 'jpg');
-      expect(galleryRecordVisiblePath(savedRecord), 'photo_edited.jpg');
-      expect(storedBytes, editedBytes);
-      expect(img.decodeJpg(storedBytes!), isNotNull);
-    });
+        expect(savedRecord.format, 'jpg');
+        expect(galleryRecordVisiblePath(savedRecord), 'photo_edited.jpg');
+        expect(storedBytes, editedBytes);
+        expect(img.decodeJpg(storedBytes!), isNotNull);
+      },
+    );
 
     test('non-JPEG edited output is stored and exported as PNG', () async {
       final editedBytes = Uint8List.fromList(
@@ -464,7 +470,7 @@ void main() {
         () async {
           enteredCreate.complete();
           await releaseCreate.future;
-          await ImageManifest.addFolder('parent/child');
+          await ImageManifest.library.ensureFolder('parent/child');
         },
       );
 
@@ -473,18 +479,16 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       releaseCreate.complete();
 
-      await Future.wait([create, delete]).timeout(
-        const Duration(seconds: 2),
-      );
-      for (final folder in (await ImageManifest.getAllFolders()).toList()) {
+      await Future.wait([create, delete]).timeout(const Duration(seconds: 2));
+      for (final folder in (await ImageManifest.getAllFolders()).toList().reversed) {
         await ImageManifest.removeFolder(folder);
       }
     });
 
-    test('Save As acquires folder read locks before content hash locks',
-        () async {
+    test('Save As and folder deletion complete without deadlock', () async {
       await ImageManifest.addFolder('photos');
-      await ImageManifest.addRecord(
+      await seedFile(
+        ImageManifest.library,
         _makeRecord(
           id: 'delete_after_save',
           hash: 'shared_hash',
@@ -494,11 +498,9 @@ void main() {
       );
       final saveLocksAcquired = Completer<void>();
       final releaseSave = Completer<void>();
-      final save = withGalleryVisibleNameAndFolderReadLock('photos', () async {
-        await ImageManifest.withSaveLock('shared_hash', () async {
-          saveLocksAcquired.complete();
-          await releaseSave.future;
-        });
+      final save = withGalleryVisibleNameLock('photos', () async {
+        saveLocksAcquired.complete();
+        await releaseSave.future;
       });
 
       await saveLocksAcquired.future;
@@ -516,44 +518,40 @@ void main() {
         format: 'png',
         folder: '',
       );
-      await ImageManifest.addRecord(source);
+      await seedFile(ImageManifest.library, source);
 
       Future<String> saveAs() => withGalleryVisibleNameLock('', () async {
-            final records = await ImageManifest.loadRecordsStrict();
-            final folders = await ImageManifest.getAllFolders();
-            final name = uniqueGallerySaveAsName(
-              records: records,
-              folder: '',
-              sourceName: 'trip',
-              format: 'png',
-              existingFolders: folders,
-            );
-            await Future<void>.delayed(Duration.zero);
-            await ImageManifest.addRecord(
-              _makeRecord(
-                id: 'save_as',
-                name: name,
-                format: 'png',
-                folder: '',
-              ),
-            );
-            return name;
-          });
+        final records = await ImageManifest.loadRecordsStrict();
+        final folders = await ImageManifest.getAllFolders();
+        final name = uniqueGallerySaveAsName(
+          records: records,
+          folder: '',
+          sourceName: 'trip',
+          format: 'png',
+          existingFolders: folders,
+        );
+        await Future<void>.delayed(Duration.zero);
+        await seedFile(
+          ImageManifest.library,
+          _makeRecord(id: '$name.png', name: name, format: 'png', folder: ''),
+        );
+        return name;
+      });
       Future<bool> rename() => withGalleryVisibleNameLock('', () async {
-            final records = await ImageManifest.loadRecordsStrict();
-            final folders = await ImageManifest.getAllFolders();
-            if (galleryVisiblePathHasConflict(
-              path: 'trip_edited.png',
-              isFolder: false,
-              records: records,
-              folders: folders,
-              excludedRecordIds: {source.id},
-            )) {
-              return false;
-            }
-            await ImageManifest.renameRecord(source.id, 'trip_edited');
-            return true;
-          });
+        final records = await ImageManifest.loadRecordsStrict();
+        final folders = await ImageManifest.getAllFolders();
+        if (galleryVisiblePathHasConflict(
+          path: 'trip_edited.png',
+          isFolder: false,
+          records: records,
+          folders: folders,
+          excludedRecordIds: {source.id},
+        )) {
+          return false;
+        }
+        await ImageManifest.renameRecord(source.id, 'trip_edited');
+        return true;
+      });
 
       final outcomes = await Future.wait<Object>([saveAs(), rename()]);
       final saveAsName = outcomes[0] as String;
@@ -563,7 +561,7 @@ void main() {
       expect(
         () => validateUserVisibleExportPaths(
           files: [
-            for (final record in records) galleryRecordVisiblePath(record)
+            for (final record in records) galleryRecordVisiblePath(record),
           ],
         ),
         returnsNormally,
@@ -571,48 +569,48 @@ void main() {
     });
   });
 
-  testWidgets('unreadable neighbor does not escape the gallery preloader',
-      (tester) async {
+  testWidgets('unreadable neighbor does not escape the gallery preloader', (
+    tester,
+  ) async {
     DirectoryMode.enabled = true;
     DirectoryMode.open = (_) => throw Exception('disk offline');
     addTearDown(() {
       DirectoryMode.enabled = false;
       DirectoryMode.open = null;
     });
-    await tester.pumpWidget(_localizedMaterialApp(
+    await tester.pumpWidget(
+      _localizedMaterialApp(
         home: GalleryViewerPage(
-            images: [_makeRecord(id: 'a.jpg'), _makeRecord(id: 'b.jpg')],
-            initialIndex: 0)));
+          images: [
+            _makeRecord(id: 'a.jpg'),
+            _makeRecord(id: 'b.jpg'),
+          ],
+          initialIndex: 0,
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
-    final labels =
-        AppLocalizations.of(tester.element(find.byType(GalleryViewerPage)))!;
+    final labels = AppLocalizations.of(
+      tester.element(find.byType(GalleryViewerPage)),
+    )!;
     expect(find.text(labels.imagePreviewLoadFailed), findsOneWidget);
   });
 
   group('GalleryViewerPage - loading with real image files', () {
-    testWidgets(
-        'renders pages from disk and preloads/swipes to the next '
+    testWidgets('renders pages from disk and preloads/swipes to the next '
         'page without crashing', (tester) async {
       // 预加载/字节缓存/占位符路径需要真实的文件存在（无文件时只会
       // 走到错误占位，覆盖不到新逻辑）
       final png = await tester.runAsync(_createEnginePng);
       final pngBytes = png!;
       await tester.runAsync(() async {
-        await ImageManifest.writeFile('img_a.png', pngBytes);
-        await ImageManifest.writeFile('img_b.png', pngBytes);
+        await putBytes(ImageManifest.library, 'img_a.png', pngBytes);
+        await putBytes(ImageManifest.library, 'img_b.png', pngBytes);
       });
-      final recordA = _makeRecord(
-        id: 'id_a',
-        name: 'first',
-        hash: 'img_a',
-        format: 'png',
-      );
-      final recordB = _makeRecord(
-        id: 'id_b',
-        name: 'second',
-        hash: 'img_b',
-        format: 'png',
-      );
+      final recordA = await seedFile(ImageManifest.library,
+        _makeRecord(id: 'img_a.png', name: 'first', format: 'png', folder: ''));
+      final recordB = await seedFile(ImageManifest.library,
+        _makeRecord(id: 'img_b.png', name: 'second', format: 'png', folder: ''));
 
       await tester.pumpWidget(
         _localizedMaterialApp(
@@ -637,25 +635,11 @@ void main() {
       expect(find.text('second.png'), findsOneWidget);
     });
 
-    testWidgets(
-        'shows a loading spinner, not the cached thumbnail, while the '
+    testWidgets('shows a loading spinner, not the cached thumbnail, while the '
         'full image is still loading', (tester) async {
       final png = await tester.runAsync(_createEnginePng);
-      final record = _makeRecord(
-        id: 'id_spinner',
-        name: 'spinner',
-        hash: 'spinner_hash',
-        format: 'png',
-      );
-      await tester.runAsync(() async {
-        await ImageManifest.writeFile(record.storagePath, png!);
-        // 直接写缩略图文件，再通过 loadThumbnail 读入内存缓存 —— 不经过
-        // 引擎解码生成，避免测试环境下的引擎工作引入不稳定的失败
-        await ImageManifest.writeFile(imageThumbFileName(record.hash), png);
-      });
-      // 从磁盘读入内存缓存（模拟网格页已经加载过该图）。
-      // 全图字节此时尚未进入查看器的字节缓存，进入查看器会先走加载占位。
-      final thumb = await ImageThumbnailLoader.loadThumbnail(record);
+      final record = await ImageManifest.library.save('', 'spinner', 'png', png!);
+      final thumb = await tester.runAsync(() => ImageThumbnailLoader.loadThumbnail(record));
       expect(thumb, isNotNull);
 
       await tester.pumpWidget(

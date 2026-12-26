@@ -140,6 +140,44 @@ class WebFileStore {
     return value is String ? value : 'legacy';
   }
 
+  /// Early directory builds used a separate prefix for provider snapshots.
+  /// Move those bytes once, before rollback recovery or provider startup.
+  /// Preserve conflicting older data outside the live and migration keys.
+  static Future<void> migrateTaskSnapshots() async {
+    const paths = [
+      'synthesis/tasks.json',
+      'background/tasks.json',
+      'catcatch/tasks.json',
+      'task_flows/flows.json',
+      'task_flows/executions.json',
+    ];
+    final db = await _database;
+    final tx = db.transaction('files', idbModeReadWrite);
+    final completed = tx.completed;
+    completed.ignore();
+    final files = tx.objectStore('files');
+    try {
+      for (final path in paths) {
+        final oldKey = 'task_snapshots/$path';
+        final previous = await files.getObject(oldKey);
+        if (previous == null) continue;
+        final destination = await files.count(path) == 0
+            ? path
+            : 'task_snapshots_recovery/$path';
+        await files.add(previous, destination);
+        await files.delete(oldKey);
+      }
+      await completed;
+    } catch (_) {
+      try {
+        tx.abort();
+      } catch (_) {
+        // IndexedDB may have already aborted a failed request.
+      }
+      rethrow;
+    }
+  }
+
   /// 写入文件
   static Future<void> write(
     String key,

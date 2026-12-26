@@ -2,17 +2,19 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:flutter/foundation.dart'
     show debugPrint, kIsWeb, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:uuid/uuid.dart';
 import 'package:dio/dio.dart';
+
 import '../utils/file_record.dart';
 import '../services/directory_mode.dart';
 import '../services/task_references.dart';
-import '../l10n/app_localizations.dart';
 import 'locale_provider.dart';
+
 import 'package:path/path.dart' as p;
 
 import '../services/storage_service.dart';
@@ -34,8 +36,8 @@ import '../task_flow/services/flow_temporary_artifact_storage.dart';
 
 final taskListProvider =
     StateNotifierProvider<TaskListNotifier, List<SynthesisTask>>(
-  (ref) => TaskListNotifier(ref),
-);
+      (ref) => TaskListNotifier(ref),
+    );
 
 class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
   final Ref ref;
@@ -43,9 +45,8 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
 
   // 每个正在运行的任务对应的 CancelToken
   final Map<String, CancelToken> _cancelTokens = {};
-  final Map<String, Future<void>> _saveLocks = {};
 
-  /// Allows tests to pause after file writes and before the gallery commit.
+  /// Allows tests to pause between directory publication and the task update.
   @visibleForTesting
   Future<void> Function()? debugBeforeSaveCommit;
 
@@ -54,7 +55,7 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
 
   @visibleForTesting
   Future<Uint8List> Function(String, Map<String, dynamic>, CancelToken)?
-      debugSynthesize;
+  debugSynthesize;
 
   Future<void>? _pendingWrite;
   Completer<void>? _removalBarrier;
@@ -155,7 +156,8 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
       if (volumeParam != null) {
         params['volume'] = double.tryParse(volumeParam) ?? synthConfig.volume;
       }
-      final requestedFormat = task.customParams?['response_format'] ??
+      final requestedFormat =
+          task.customParams?['response_format'] ??
           task.customParams?['format'] ??
           synthConfig.format;
       // Parse JSON-type custom param values from string to actual JSON
@@ -208,7 +210,7 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
           executionId: temporaryExecutionId!,
           blockId: temporaryBlockId!,
           fileName: AudioRecord.storageFileNameFor(
-            hash: computeAudioHash(audioData),
+            hash: 'speech-${_uuid.v4()}',
             format: actualFormat,
           ),
           bytes: audioData,
@@ -223,8 +225,11 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
           );
           return;
         }
-        _updateTask(task.id, TaskStatus.completed,
-            downloadedFilePath: temporaryPath);
+        _updateTask(
+          task.id,
+          TaskStatus.completed,
+          downloadedFilePath: temporaryPath,
+        );
         return;
       }
 
@@ -237,48 +242,46 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
             : current.customParams?['saveFolder'] ?? '';
       }
 
-      final savedFilePath = await FileManifest.withStorageFileSaveLock(
-        DirectoryMode.enabled
-            ? task.id
-            : AudioRecord.storageFileNameFor(
-                hash: computeAudioHash(audioData),
-                format: actualFormat,
-              ),
-        () => DirectoryMode.publish(() async {
-          final saved = await _saveAudioFile(
-            audioData,
-            actualFormat,
-            task.text,
-            isCurrent: isCurrent,
-            name: task.title,
-            // 显式 folder 参数（TTS 页面）优先；任务流块通过 customParams
-            // 传 saveFolder，两者都指向保存目录。
-            folder: destination,
+      final savedFilePath = await DirectoryMode.publish(() async {
+        final saved = await _saveAudioFile(
+          audioData,
+          actualFormat,
+          task.text,
+          isCurrent: isCurrent,
+          name: task.title,
+          // 显式 folder 参数（TTS 页面）优先；任务流块通过 customParams
+          // 传 saveFolder，两者都指向保存目录。
+          folder: destination,
+        );
+
+        if (saved == null) return null;
+        try {
+          await debugBeforeSaveCommit?.call();
+          await debugAfterSaveCommit?.call();
+        } catch (_) {
+          await saved.rollback();
+          rethrow;
+        }
+        if (!isCurrent()) {
+          await saved.rollback();
+          return null;
+        }
+
+        // Status and gallery commit finish inside the publication queue, so a
+        // resumed task cannot race the old save's final cancellation check.
+        try {
+          _updateTask(
+            task.id,
+            TaskStatus.completed,
+            outputVersion: saved.outputVersion,
+            downloadedFilePath: saved.filePath,
           );
-
-          if (saved == null) return null;
-          try {
-            if (!isCurrent()) {
-              await saved.rollback();
-              return null;
-            }
-
-            // Status and gallery commit finish while this hash is locked, so a
-            // resumed task cannot race the old save's final cancellation check.
-            try {
-              _updateTask(task.id, TaskStatus.completed,
-                  outputVersion: saved.outputVersion,
-                  downloadedFilePath: saved.filePath);
-            } catch (_) {
-              await saved.rollback();
-              rethrow;
-            }
-            return saved.filePath;
-          } finally {
-            saved.release();
-          }
-        }),
-      );
+        } catch (_) {
+          await saved.rollback();
+          rethrow;
+        }
+        return saved.filePath;
+      });
 
       if (savedFilePath == null) return;
 
@@ -289,13 +292,11 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
           : null;
       if (replaceId != null) {
         try {
-          if (DirectoryMode.enabled) {
-            if (task.replaceVersion != null)
-              await FileManifest.library
-                  .delete(replaceId, version: task.replaceVersion);
-          } else {
-            await FileManifest.deleteRecord(replaceId);
-          }
+          if (task.replaceVersion != null)
+            await FileManifest.library.delete(
+              replaceId,
+              version: task.replaceVersion,
+            );
         } catch (e) {
           debugPrint('[TaskListNotifier] Failed to remove replaced audio: $e');
         }
@@ -325,8 +326,9 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
       }
       final strings = appLocalizationsForLocale(ref.read(localeProvider));
       final String origMsg = e.message ?? e.error?.toString() ?? '';
-      final String extra =
-          origMsg.isNotEmpty ? strings.ttsErrorOriginalError(origMsg) : '';
+      final String extra = origMsg.isNotEmpty
+          ? strings.ttsErrorOriginalError(origMsg)
+          : '';
       String errorMsg;
       switch (e.type) {
         case DioExceptionType.connectionTimeout:
@@ -347,16 +349,15 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
         case DioExceptionType.badResponse:
           final statusCode = e.response?.statusCode ?? 0;
           final body = e.response?.data;
-          errorMsg = strings.ttsErrorApiResponse(
+          errorMsg =
+              strings.ttsErrorApiResponse(
                 body != null ? ': $body' : '',
                 statusCode.toString(),
               ) +
               extra;
           break;
         default:
-          errorMsg = strings.ttsErrorSynthesisFailed(
-            e.message ?? e.toString(),
-          );
+          errorMsg = strings.ttsErrorSynthesisFailed(e.message ?? e.toString());
       }
       _updateTask(
         task.id,
@@ -378,9 +379,8 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
       }
       final errorMsg = e is tts_provider_base.SynthesisException
           ? e.message
-          : appLocalizationsForLocale(
-              ref.read(localeProvider),
-            ).ttsErrorSynthesisFailed('$e');
+          : appLocalizationsForLocale(ref.read(localeProvider))
+                .ttsErrorSynthesisFailed('$e');
       _updateTask(
         task.id,
         TaskStatus.failed,
@@ -416,8 +416,11 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
   }
 
   /// 继续已暂停的任务（重新开始）
-  void resumeTask(String taskId,
-      {ProviderConfigItem? providerConfig, ModelConfig? modelConfig}) {
+  void resumeTask(
+    String taskId, {
+    ProviderConfigItem? providerConfig,
+    ModelConfig? modelConfig,
+  }) {
     final index = state.indexWhere((t) => t.id == taskId);
     if (index == -1) return;
     if (state[index].status != TaskStatus.paused) return;
@@ -525,30 +528,33 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
       await _removalBarrier!.future;
     }
     await change.update(
-        read: () => state,
-        publish: (tasks) => state = tasks,
-        persist: _persistCurrentReferences,
-        identity: (task) => (task.id, task.createdAt),
-        fields: (task) => <String, dynamic>{
-              'folder': task.folder,
-              'replaceRecordId': task.replaceRecordId,
-              'replaceVersion': task.replaceVersion,
-              'customParams':
-                  task.customParams == null ? null : Map.of(task.customParams!),
-              'downloadedFilePath': task.downloadedFilePath,
-              'outputVersion': task.outputVersion,
-            },
-        rewrite: change.synthesis,
-        apply: (task, row) => task.copyWith(
-            error: task.error,
-            folder: row['folder'],
-            customParams: row['customParams'],
-            replaceRecordId: row['replaceRecordId'],
-            replaceVersion: row['replaceVersion'],
-            clearReplaceRecordId: row['replaceRecordId'] == null,
-            downloadedFilePath: row['downloadedFilePath'],
-            outputVersion: row['outputVersion'],
-            clearDownloadedFilePath: row['downloadedFilePath'] == null));
+      read: () => state,
+      publish: (tasks) => state = tasks,
+      persist: _persistCurrentReferences,
+      identity: (task) => (task.id, task.createdAt),
+      fields: (task) => <String, dynamic>{
+        'folder': task.folder,
+        'replaceRecordId': task.replaceRecordId,
+        'replaceVersion': task.replaceVersion,
+        'customParams': task.customParams == null
+            ? null
+            : Map.of(task.customParams!),
+        'downloadedFilePath': task.downloadedFilePath,
+        'outputVersion': task.outputVersion,
+      },
+      rewrite: change.synthesis,
+      apply: (task, row) => task.copyWith(
+        error: task.error,
+        folder: row['folder'],
+        customParams: row['customParams'],
+        replaceRecordId: row['replaceRecordId'],
+        replaceVersion: row['replaceVersion'],
+        clearReplaceRecordId: row['replaceRecordId'] == null,
+        downloadedFilePath: row['downloadedFilePath'],
+        outputVersion: row['outputVersion'],
+        clearDownloadedFilePath: row['downloadedFilePath'] == null,
+      ),
+    );
   }
 
   Future<bool> clearDownloadedFilePath(String taskId) async {
@@ -558,8 +564,8 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
       final customParams = task.customParams == null
           ? null
           : (Map<String, String>.from(task.customParams!)
-            ..remove(flowTemporaryExecutionIdKey)
-            ..remove(flowTemporaryBlockIdKey));
+              ..remove(flowTemporaryExecutionIdKey)
+              ..remove(flowTemporaryBlockIdKey));
       return task.copyWith(
         clearDownloadedFilePath: true,
         customParams: customParams,
@@ -612,12 +618,15 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
     }
   }
 
-  void _updateTask(String taskId, TaskStatus status,
-      {String? error,
-      String? originalRequest,
-      String? originalResponse,
-      String? downloadedFilePath,
-      String? outputVersion}) {
+  void _updateTask(
+    String taskId,
+    TaskStatus status, {
+    String? error,
+    String? originalRequest,
+    String? originalResponse,
+    String? downloadedFilePath,
+    String? outputVersion,
+  }) {
     state = state.map((t) {
       if (t.id != taskId) return t;
       return t.copyWith(
@@ -629,24 +638,24 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
         outputVersion: outputVersion,
         completedAt:
             status == TaskStatus.completed || status == TaskStatus.failed
-                ? DateTime.now()
-                : null,
+            ? DateTime.now()
+            : null,
       );
     }).toList();
     _persistTasks();
   }
 
   /// 保存音频文件（与 TTSStateNotifier 逻辑一致）
-  /// Returns the saved file and rollback/release actions for the caller to
-  /// finish the task status under the same hash lock. A canceled save removes
-  /// its own gallery record and unreferenced files.
+  /// The caller holds the publication queue until the task is updated.
+  /// Cancellation removes only this version of the output and its source.
   Future<
-      ({
-        String? filePath,
-        String? outputVersion,
-        Future<void> Function() rollback,
-        void Function() release,
-      })?> _saveAudioFile(
+    ({
+      String? filePath,
+      String? outputVersion,
+      Future<void> Function() rollback,
+    })?
+  >
+  _saveAudioFile(
     Uint8List audioData,
     String format,
     String text, {
@@ -654,124 +663,22 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
     String name = '',
     required String Function() folder,
   }) async {
-    if (DirectoryMode.enabled) {
-      if (!isCurrent()) return null;
-      final output = await FileManifest.library.saveOutput(
-          folder, name.isEmpty ? text : name, format, audioData,
-          sourceText: utf8.encode(text));
-      return (
-        filePath: output.path,
-        outputVersion: output.record.fileVersion,
-        rollback: () => FileManifest.library
-            .discard(output.record, sourceVersion: output.sourceVersion),
-        release: () {}
-      );
-    }
-    final hash = computeAudioHash(audioData);
-    final textName = '$hash.txt';
-    // 如果未提供标题，使用文本的前几个字
-    final displayName = name.isNotEmpty
-        ? name
-        : (text.length > 20 ? text.substring(0, 20) : text);
-    final record = AudioRecord(
-      name: displayName,
-      hash: hash,
-      format: format,
-      createdAt: DateTime.now(),
-      size: audioData.length,
-      sourceText: text,
-      folder: folder(),
+    if (!isCurrent()) return null;
+    final output = await FileManifest.library.saveOutput(
+      folder,
+      name.isEmpty ? text : name,
+      format,
+      audioData,
+      sourceText: utf8.encode(text),
     );
-    final audioName = record.storageFileName;
-
-    // Two attempts can produce the same hash. Keep the old save and its
-    // rollback together so a resumed attempt never loses its new files.
-    final precedingSave = _saveLocks[hash];
-    final unlocked = Completer<void>();
-    final lock = unlocked.future;
-    _saveLocks[hash] = lock;
-    var handedOff = false;
-
-    void release() {
-      if (identical(_saveLocks[hash], lock)) _saveLocks.remove(hash);
-      if (!unlocked.isCompleted) unlocked.complete();
-    }
-
-    try {
-      if (precedingSave != null) await precedingSave;
-      if (!isCurrent()) return null;
-
-      // Hash-addressed files may already belong to another gallery record.
-      // Keep the old source so a canceled duplicate save cannot replace it.
-      final audioExisted = await FileManifest.readFilePath(audioName) != null;
-      final previousText = await FileManifest.readFile(textName);
-      if (!isCurrent()) return null;
-
-      var wroteAudio = false;
-      var wroteText = false;
-      var committed = false;
-
-      Future<void> rollback() async {
-        await FileManifest.deleteRecord(record.id);
-        final records = await FileManifest.loadRecords();
-        if (wroteAudio &&
-            !records.any((other) => other.storageFileName == audioName)) {
-          if (audioExisted) {
-            // deleteRecord removes the entity when this was its sole record.
-            if (await FileManifest.readFilePath(audioName) == null) {
-              await FileManifest.writeFile(audioName, audioData);
-            }
-          } else {
-            await FileManifest.deleteFile(audioName);
-          }
-        }
-        if (previousText != null) {
-          // deleteRecord can remove the shared sidecar even for an empty-text
-          // attempt, so restore any source that existed before this save.
-          if (wroteText || await FileManifest.readFile(textName) == null) {
-            await FileManifest.writeFile(textName, previousText);
-          }
-        } else if (wroteText && !records.any((other) => other.hash == hash)) {
-          await FileManifest.deleteFile(textName);
-        }
-      }
-
-      try {
-        // Write the entity and source before publishing a gallery record.
-        await FileManifest.writeFile(audioName, audioData);
-        wroteAudio = true;
-        if (!isCurrent()) return null;
-
-        if (text.isNotEmpty) {
-          await FileManifest.writeFile(
-              textName, Uint8List.fromList(utf8.encode(text)));
-          wroteText = true;
-        }
-        if (!isCurrent()) return null;
-
-        await debugBeforeSaveCommit?.call();
-        if (!isCurrent()) return null;
-        await FileManifest.addRecord(record);
-        await debugAfterSaveCommit?.call();
-        if (!isCurrent()) return null;
-
-        // Get the file path for the "open file" button.
-        final filePath = await FileManifest.readFilePath(audioName);
-        if (!isCurrent()) return null;
-        committed = true;
-        handedOff = true;
-        return (
-          filePath: filePath,
-          outputVersion: null,
-          rollback: rollback,
-          release: release
-        );
-      } finally {
-        if (!committed) await rollback();
-      }
-    } finally {
-      if (!handedOff) release();
-    }
+    return (
+      filePath: output.path,
+      outputVersion: output.record.fileVersion,
+      rollback: () => FileManifest.library.discard(
+        output.record,
+        sourceVersion: output.sourceVersion,
+      ),
+    );
   }
 
   // ============================================================================
@@ -795,11 +702,12 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
       try {
         if (WebTaskSnapshots.enabled) {
           await WebTaskSnapshots.save(
-              'synthesis/tasks.json',
-              jsonEncode([
-                for (final task in snapshot) task.toMap(),
-                ...?_invalidPersistedTaskRows
-              ]));
+            'synthesis/tasks.json',
+            jsonEncode([
+              for (final task in snapshot) task.toMap(),
+              ...?_invalidPersistedTaskRows,
+            ]),
+          );
           return true;
         }
         final file = await _tasksFile();
@@ -826,10 +734,7 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
               mergedRows.add(row);
             }
           }
-          await AtomicFile.writeString(
-            corruptFile,
-            jsonEncode(mergedRows),
-          );
+          await AtomicFile.writeString(corruptFile, jsonEncode(mergedRows));
         }
         final data = snapshot.map((t) => t.toMap()).toList();
         // 原子写入：直接 writeAsString 中途崩溃会留下半截 JSON，
@@ -866,7 +771,8 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
       for (final row in list) {
         try {
           tasks.add(
-              SynthesisTask.fromMap(Map<String, dynamic>.from(row as Map)));
+            SynthesisTask.fromMap(Map<String, dynamic>.from(row as Map)),
+          );
         } catch (e) {
           invalidRows.add(row);
           debugPrint('[TaskListNotifier] Skipped malformed persisted task: $e');
@@ -914,7 +820,8 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
     ];
     if (recoveredInterruptedTask) await _persistTasks();
     debugPrint(
-        '[TaskListNotifier] Restored ${tasks.length} tasks from persistence');
+      '[TaskListNotifier] Restored ${tasks.length} tasks from persistence',
+    );
   }
 
   @override
@@ -935,7 +842,9 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
   /// not double-parsed.
   @visibleForTesting
   static void parseJsonCustomParams(
-      Map<String, dynamic>? params, ModelConfig modelConfig) {
+    Map<String, dynamic>? params,
+    ModelConfig modelConfig,
+  ) {
     if (params == null) return;
     for (final cp in modelConfig.customParams) {
       if (cp.type != 'json') continue;

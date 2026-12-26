@@ -1,3 +1,5 @@
+import '../../support/directory_fixtures.dart';
+
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -11,16 +13,14 @@ import 'package:stroom/providers/background_task_provider.dart';
 import 'package:stroom/providers/task_provider_shared.dart';
 import 'package:stroom/services/manifest_database.dart';
 import 'package:stroom/utils/file_manifest.dart';
-import 'package:stroom/utils/video_manifest.dart';
 
 void main() {
+  useTestDirectories();
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
-    FileManifest.invalidateCache();
-    VideoManifest.invalidateCache();
   });
 
   testWidgets('separation failure marks its active step failed', (
@@ -78,7 +78,7 @@ void main() {
     expect(notifier.state, hasLength(1));
     final task = notifier.state.single;
     expect(task.status, TaskStatus.failed);
-    expect(task.retryData, retryData);
+    expect(task.retryData, {...retryData, 'saveFolder': ''});
     expect(task.steps.where((step) => step.failed), hasLength(1));
     expect(task.steps.where((step) => step.running), isEmpty);
   });
@@ -87,7 +87,7 @@ void main() {
     final notifier = BackgroundTaskNotifier();
     final extractionStarted = Completer<void>();
     final extractionResult =
-        Completer<({Uint8List audioBytes, String hash, String format})>();
+        Completer<({Uint8List audioBytes, String format})>();
 
     final execution = runAudioSeparationForTesting(
       videos: [
@@ -110,7 +110,6 @@ void main() {
     notifier.removeTask(notifier.state.single.id);
     extractionResult.complete((
       audioBytes: Uint8List.fromList([1, 2, 3, 4]),
-      hash: 'removed_audio_task',
       format: 'wav',
     ));
 
@@ -136,195 +135,44 @@ void main() {
       saveFolder: '',
       errorPrefix: '音频提取失败: ',
       workerExtract: (_) async =>
-          (audioBytes: audioBytes, hash: 'completed_audio_task', format: 'wav'),
+          (audioBytes: audioBytes, format: 'wav'),
     );
 
     expect(notifier.state, hasLength(1));
     expect(notifier.state.single.status, TaskStatus.completed);
-    expect(await FileManifest.readFile('completed_audio_task.wav'), audioBytes);
+    expect(await FileManifest.readFile('音频分离_complete.wav'), audioBytes);
     expect(await FileManifest.loadRecords(), hasLength(1));
     expect(
       (await FileManifest.loadRecords()).single.storageFileName,
-      'completed_audio_task.wav',
+      '音频分离_complete.wav',
     );
   });
 
-  test('save skips output if the task is removed while waiting for its lock',
-      () async {
-    final lockAcquired = Completer<void>();
-    final releaseLock = Completer<void>();
-    const storageName = 'cancelled_audio_task.wav';
-
-    final lock = FileManifest.withStorageFileSaveLock(storageName, () async {
-      lockAcquired.complete();
-      await releaseLock.future;
-    });
-    await lockAcquired.future;
-
-    var taskIsLive = true;
-    final save = saveAudioSeparationFile(
-      Uint8List.fromList([9, 10, 11]),
-      hash: 'cancelled_audio_task',
-      format: 'wav',
-      saveFolder: '',
-      shouldSave: () => taskIsLive,
+  test('cancellation before write creates no output', () async {
+    expect(
+      await saveAudioSeparationFile(
+        Uint8List.fromList([1]),
+        format: 'wav',
+        saveFolder: '',
+        shouldSave: () => false,
+      ),
+      isNull,
     );
-    taskIsLive = false;
-    releaseLock.complete();
-
-    await lock;
-    expect(await save, isNull);
-    expect(await FileManifest.readFile(storageName), isNull);
     expect(await FileManifest.loadRecords(), isEmpty);
   });
-
-  test('save removes its file if the task is removed during the write',
-      () async {
+  test('cancellation after writing keeps a same-name sibling', () async {
+    final audio = Uint8List.fromList([1, 2, 3]);
+    final sibling = await FileManifest.library.save('', 'clip', 'wav', audio);
     var checks = 0;
-    var registered = false;
-
-    final filePath = await saveAudioSeparationFile(
-      Uint8List.fromList([12, 13, 14]),
-      hash: 'removed_during_write',
+    final path = await saveAudioSeparationFile(
+      audio,
       format: 'wav',
+      displayName: 'clip',
       saveFolder: '',
       shouldSave: () => ++checks == 1,
-      registerRecord: (_) async => registered = true,
     );
-
-    expect(filePath, isNull);
-    expect(registered, isFalse);
-    expect(await FileManifest.readFile('removed_during_write.wav'), isNull);
-    expect(await FileManifest.loadRecords(), isEmpty);
-  });
-
-  test('save removes its record if the task is removed during registration',
-      () async {
-    final registrationStarted = Completer<void>();
-    final finishRegistration = Completer<void>();
-    var taskIsLive = true;
-
-    final save = saveAudioSeparationFile(
-      Uint8List.fromList([15, 16, 17]),
-      hash: 'removed_during_registration',
-      format: 'wav',
-      saveFolder: '',
-      shouldSave: () => taskIsLive,
-      registerRecord: (record) async {
-        registrationStarted.complete();
-        await finishRegistration.future;
-        await FileManifest.addRecord(record);
-      },
-    );
-
-    await registrationStarted.future;
-    taskIsLive = false;
-    finishRegistration.complete();
-
-    expect(await save, isNull);
-    expect(
-        await FileManifest.readFile('removed_during_registration.wav'), isNull);
-    expect(await FileManifest.loadRecords(), isEmpty);
-  });
-
-  test('save removes its file and record if removed during path resolution',
-      () async {
-    const storageName = 'removed_during_path_resolution.wav';
-    final pathResolutionStarted = Completer<void>();
-    final finishPathResolution = Completer<String?>();
-    var taskIsLive = true;
-
-    final save = saveAudioSeparationFile(
-      Uint8List.fromList([18, 19, 20]),
-      hash: 'removed_during_path_resolution',
-      format: 'wav',
-      saveFolder: '',
-      shouldSave: () => taskIsLive,
-      resolveFilePath: (_) {
-        pathResolutionStarted.complete();
-        return finishPathResolution.future;
-      },
-    );
-
-    await pathResolutionStarted.future.timeout(const Duration(seconds: 5));
-    expect(await FileManifest.readFile(storageName), isNotNull);
-    expect(await FileManifest.loadRecords(), hasLength(1));
-
-    taskIsLive = false;
-    finishPathResolution.complete(await FileManifest.readFilePath(storageName));
-
-    expect(await save, isNull);
-    expect(await FileManifest.readFile(storageName), isNull);
-    expect(await FileManifest.loadRecords(), isEmpty);
-  });
-
-  test('cancelled path resolution preserves a shared audio file', () async {
-    const storageName = 'shared_path_resolution.wav';
-    final audioBytes = Uint8List.fromList([21, 22, 23]);
-    final existingRecord = AudioRecord(
-      name: 'existing shared record',
-      hash: 'shared_path_resolution',
-      format: 'wav',
-      createdAt: DateTime.now(),
-      size: audioBytes.length,
-    );
-    await FileManifest.writeFile(storageName, audioBytes);
-    await FileManifest.addRecord(existingRecord);
-
-    final pathResolutionStarted = Completer<void>();
-    final finishPathResolution = Completer<String?>();
-    var taskIsLive = true;
-    final save = saveAudioSeparationFile(
-      audioBytes,
-      hash: 'shared_path_resolution',
-      format: 'wav',
-      saveFolder: '',
-      shouldSave: () => taskIsLive,
-      resolveFilePath: (_) {
-        pathResolutionStarted.complete();
-        return finishPathResolution.future;
-      },
-    );
-
-    await pathResolutionStarted.future.timeout(const Duration(seconds: 5));
-    expect(await FileManifest.loadRecords(), hasLength(2));
-
-    taskIsLive = false;
-    finishPathResolution.complete(await FileManifest.readFilePath(storageName));
-
-    expect(await save, isNull);
-    expect(await FileManifest.readFile(storageName), audioBytes);
-    final records = await FileManifest.loadRecords();
-    expect(records, hasLength(1));
-    expect(records.single.id, existingRecord.id);
-  });
-
-  test('path resolution errors still clean up a cancelled save', () async {
-    const storageName = 'failed_cancelled_path_resolution.wav';
-    final pathResolutionStarted = Completer<void>();
-    final failPathResolution = Completer<String?>();
-    var taskIsLive = true;
-    final save = saveAudioSeparationFile(
-      Uint8List.fromList([24, 25, 26]),
-      hash: 'failed_cancelled_path_resolution',
-      format: 'wav',
-      saveFolder: '',
-      shouldSave: () => taskIsLive,
-      resolveFilePath: (_) {
-        pathResolutionStarted.complete();
-        return failPathResolution.future;
-      },
-    );
-
-    await pathResolutionStarted.future.timeout(const Duration(seconds: 5));
-    expect(await FileManifest.readFile(storageName), isNotNull);
-    expect(await FileManifest.loadRecords(), hasLength(1));
-
-    taskIsLive = false;
-    failPathResolution.completeError(StateError('path lookup failed'));
-
-    await expectLater(save, throwsA(isA<StateError>()));
-    expect(await FileManifest.readFile(storageName), isNull);
-    expect(await FileManifest.loadRecords(), isEmpty);
+    expect(path, isNull);
+    expect((await FileManifest.loadRecords()).single.id, sibling.id);
+    expect(await FileManifest.readFile(sibling.id), audio);
   });
 }

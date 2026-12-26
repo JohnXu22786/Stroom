@@ -131,7 +131,7 @@ int latestUserMessageIndex(List<ChatMessage> history) {
   Attachment attachment,
   Map<String, String> references,
 ) {
-  if (AttachmentStorage.directoryMode && references is PreparedFileReferences) {
+  if (references is PreparedFileReferences) {
     return references.uploads[(attachment.id, attachment.storagePath)];
   }
   final id = references[attachment.id];
@@ -173,8 +173,9 @@ NeutralToolCall normalizeToolCall(Map<String, dynamic> tc) {
   return NeutralToolCall(
     id: tc['id'] as String? ?? '',
     name: tc['name'] as String? ?? 'unknown',
-    argumentsJson:
-        input is Map ? jsonEncode(input) : (input?.toString() ?? '{}'),
+    argumentsJson: input is Map
+        ? jsonEncode(input)
+        : (input?.toString() ?? '{}'),
   );
 }
 
@@ -209,14 +210,14 @@ const int maxUnconfiguredAttachmentBytes = maxAttachmentSourceBytes;
 const int maxUnconfiguredFileInputBytes = maxAttachmentSourceBytes;
 
 int inlineAttachmentRequestBodyLimit(int? providerLimit) => minNonNull(
-      providerLimit ?? maxUnconfiguredRequestBodyBytes,
-      maxInlineAttachmentRequestBodyBytes,
-    )!;
+  providerLimit ?? maxUnconfiguredRequestBodyBytes,
+  maxInlineAttachmentRequestBodyBytes,
+)!;
 
 class RequestAttachmentBudget {
   RequestAttachmentBudget(int? maxBytes)
-      : _maxBytes = maxBytes ?? maxUnconfiguredRequestBodyBytes,
-        _remainingBytes = maxBytes ?? maxUnconfiguredRequestBodyBytes;
+    : _maxBytes = maxBytes ?? maxUnconfiguredRequestBodyBytes,
+      _remainingBytes = maxBytes ?? maxUnconfiguredRequestBodyBytes;
 
   final int _maxBytes;
   int? _remainingBytes;
@@ -227,20 +228,14 @@ class RequestAttachmentBudget {
     final remaining = _remainingBytes!;
     _reservedCurrentBytes = bytes.clamp(0, remaining).toInt();
     _reservedCurrentPayloadBytes = currentPayloadBytes
-        .clamp(
-          0,
-          _reservedCurrentBytes,
-        )
+        .clamp(0, _reservedCurrentBytes)
         .toInt();
     _remainingBytes = remaining - _reservedCurrentBytes;
   }
 
   void allowCurrentBytes() {
     _remainingBytes = (_remainingBytes! + _reservedCurrentPayloadBytes)
-        .clamp(
-          0,
-          _maxBytes,
-        )
+        .clamp(0, _maxBytes)
         .toInt();
     _reservedCurrentBytes = 0;
     _reservedCurrentPayloadBytes = 0;
@@ -287,8 +282,8 @@ class RequestAttachmentBudget {
 int? minNonNull(int? a, int? b) => a == null
     ? b
     : b == null
-        ? a
-        : (a < b ? a : b);
+    ? a
+    : (a < b ? a : b);
 
 /// Bounds compatibility/custom-endpoint reads even when the generic body
 /// budget is larger than the local per-attachment safety cap.
@@ -339,8 +334,8 @@ int? anthropicImageInputBytesForEndpoint(String? endpoint) {
   final encodedLimit = _isBedrockRuntimeHost(host) || _isBedrockMantleHost(host)
       ? 5 * 1000 * 1000
       : _isAnthropicHost(host) || _isVertexHost(host)
-          ? maxAnthropicImageBase64Bytes
-          : null;
+      ? maxAnthropicImageBase64Bytes
+      : null;
   return encodedLimit == null ? null : (encodedLimit ~/ 4) * 3;
 }
 
@@ -431,20 +426,7 @@ const int maxAttachmentBytes = maxAnthropicImageBytes;
 /// separately where the provider documents a request-body limit.
 const int imageCompressThresholdBytes = 2 * 1024 * 1024;
 
-/// 图片选中后立即后台预压缩（供 composer 在图片选中时调用）。
-///
-/// - 输入未超阈值 / 无法解码 / 压缩无收益 → 不改动 [att]，返回 false。
-/// - 成功 → 压缩结果写入内存缓存（[Attachment.base64Data]，发送路径
-///   直接复用、发送时零压缩等待），并在 [conversationId] 或
-///   [Attachment.conversationId] 非空时写入磁盘缓存
-///   （`temp_compressed/<conversationId>/<hash>`，见
-///   [AttachmentStorage.saveCompressedImage]），保证重启后依然零压缩等待。
-/// - [isStillRelevant]：压缩耗时期间附件可能已被移除/编辑/对话已切换，
-///   写入前再次确认（返回 false 则跳过一切写入，避免复活已被清理的
-///   缓存）。
-///
-/// 压缩本身在后台 isolate 执行（[compressImageForSend]），不占用
-/// 前台资源；失败静默忽略，发送路径会按需重新压缩兜底。
+/// Drafts keep the original. Compression runs against current bytes on send.
 Future<bool> preCompressImageForPendingAttachment(
   Attachment att,
   Uint8List rawBytes, {
@@ -454,33 +436,7 @@ Future<bool> preCompressImageForPendingAttachment(
 }) async {
   // Directory attachments may change in another application. Compress
   // the actual bytes read at send time, never a persisted draft payload.
-  if (AttachmentStorage.directoryMode) return false;
-  if (rawBytes.isEmpty || rawBytes.length <= maxBytes) return false;
-  final result = await compressImageForSend(rawBytes, maxBytes: maxBytes);
-  if (!result.decodable || result.compressed == null) return false;
-  if (isStillRelevant != null && !isStillRelevant()) return false;
-  att.base64Data = base64Encode(result.compressed!.bytes);
-  final convId = conversationId ?? att.conversationId;
-  if (convId != null) {
-    try {
-      final saved = await AttachmentStorage.saveCompressedImage(
-        conversationId: convId,
-        hash: att.hash,
-        bytes: result.compressed!.bytes,
-        mimeType: result.compressed!.mimeType,
-      );
-      // 缓存写入哪个对话就登记到哪个对话：清理/复用路径都依赖
-      // att.conversationId 定位（发送前对话归属变化时由调用方重置）。
-      // 仅在真实写入后才标记已落盘（空 hash/convId 时为 no-op）。
-      if (saved != null) {
-        att.conversationId ??= convId;
-        att.compressedCachePersisted = true;
-      }
-    } catch (e) {
-      debugPrint('[ChatProtocol] 图片压缩缓存写入失败: $e');
-    }
-  }
-  return true;
+  return false;
 }
 
 /// 附件是否已具备"可直接发送的载荷"（base64Data 无需再读取/转换）。
@@ -489,17 +445,7 @@ Future<bool> preCompressImageForPendingAttachment(
 /// 时随草稿持久化，恢复后发送零等待；原始大图/未压缩完成的图片
 /// 不携带（体积无谓膨胀），恢复时重新读取文件并预压缩。
 bool attachmentHasReadyPayload(Attachment att, {required int maxBytes}) {
-  if (AttachmentStorage.directoryMode) return false;
-  if (att.base64Data == null || att.base64Data!.isEmpty) return false;
-  // 非图片：base64Data 即原始文件编码，直接可用
-  if (att.fileType != 'image') return true;
-  // 图片：内存载荷 ≤ 阈值才是"已压缩/小图"，可直接发送
-  if (att.base64Data!.length > maxBytes * 2) return false;
-  try {
-    return base64Decode(att.base64Data!).length <= maxBytes;
-  } catch (_) {
-    return false; // 损坏的 base64 视为未就绪
-  }
+  return false;
 }
 
 String? _directoryMediaType(Attachment att, Uint8List bytes) {
@@ -581,9 +527,6 @@ Future<AttachmentReadOutcome> readAttachmentBase64(
   int? maxSourceBytes,
   Uint8List? sourceBytes,
 }) async {
-  if (!AttachmentStorage.directoryMode && att.missingOriginal) {
-    return const AttachmentReadOutcome(AttachmentReadStatus.unreadable, null);
-  }
   Uint8List? loadedBytes;
   if (att.fileType == 'image') {
     // Compression needs the full source image; cap its materialization even
@@ -637,8 +580,7 @@ Future<AttachmentReadOutcome> readAttachmentBase64(
 
   // 图片超过通用阈值 → 自动压缩（替代旧行为的"跳过"）
   String? mimeTypeOverride;
-  if (AttachmentStorage.directoryMode &&
-      const {'image', 'audio', 'video'}.contains(att.fileType)) {
+  if (const {'image', 'audio', 'video'}.contains(att.fileType)) {
     mimeTypeOverride = _directoryMediaType(att, bytes);
     if (mimeTypeOverride == null ||
         !mimeTypeOverride.startsWith('${att.fileType}/')) {
@@ -646,82 +588,16 @@ Future<AttachmentReadOutcome> readAttachmentBase64(
     }
   }
   if (att.fileType == 'image' && bytes.length > maxBytes) {
-    // 1) 磁盘缓存优先：图片选中时后台预压缩 / 上次发送时压缩的产物
-    //    （temp_compressed/<conversationId>/<hash>）。内存缓存
-    //    （base64Data）在重启或历史重载后丢失，命中磁盘缓存即可
-    //    零压缩等待复用，避免"每次发送都重新压缩"。
-    CompressedImage? cached;
-    if (!AttachmentStorage.directoryMode &&
-        att.conversationId != null &&
-        att.hash.isNotEmpty) {
-      try {
-        cached = await AttachmentStorage.readCompressedImage(
-          conversationId: att.conversationId,
-          hash: att.hash,
-        );
-        if (cached != null && cached.bytes.length > maxBytes) {
-          cached = null; // 防御：超限缓存视为未命中，重新压缩
-        }
-      } catch (_) {
-        cached = null; // 缓存 IO 失败不影响发送
-      }
+    final compression = await compressImageForSend(bytes, maxBytes: maxBytes);
+    if (compression.decodable && compression.compressed != null) {
+      bytes = compression.compressed!.bytes;
+      mimeTypeOverride = compression.compressed!.mimeType;
     }
-    if (cached != null) {
-      bytes = cached.bytes;
-      mimeTypeOverride = _detectImagePayloadMimeType(bytes);
-      att.compressedCachePersisted = true;
-    } else {
-      final compression = await compressImageForSend(bytes, maxBytes: maxBytes);
-      if (compression.decodable && compression.compressed != null) {
-        bytes = compression.compressed!.bytes;
-        mimeTypeOverride = compression.compressed!.mimeType;
-        // 产物写入磁盘缓存：后续发送（含重启后）直接复用，不再等待
-        if (!AttachmentStorage.directoryMode &&
-            att.conversationId != null &&
-            att.hash.isNotEmpty) {
-          try {
-            await AttachmentStorage.saveCompressedImage(
-              conversationId: att.conversationId,
-              hash: att.hash,
-              bytes: bytes,
-              mimeType: mimeTypeOverride,
-            );
-            att.compressedCachePersisted = true;
-          } catch (e) {
-            debugPrint('[ChatProtocol] 图片压缩缓存写入失败: $e');
-          }
-        }
-      }
-      // Respect only a limit documented by the selected provider endpoint.
-      if (maxAllowedBytes != null && bytes.length > maxAllowedBytes) {
-        return const AttachmentReadOutcome(AttachmentReadStatus.tooLarge, null);
-      }
-      // 压缩后仍大于目标时保留压缩结果，交由所选 endpoint limit 校验。
+    // Respect only a limit documented by the selected provider endpoint.
+    if (maxAllowedBytes != null && bytes.length > maxAllowedBytes) {
+      return const AttachmentReadOutcome(AttachmentReadStatus.tooLarge, null);
     }
-  } else if (!AttachmentStorage.directoryMode &&
-      att.fileType == 'image' &&
-      !att.compressedCachePersisted &&
-      bytes.length <= maxBytes &&
-      att.fileSize > maxBytes &&
-      att.conversationId != null &&
-      att.hash.isNotEmpty) {
-    // 2) 内存缓存命中（选中时后台预压缩的结果，或上一轮压缩的缓存）：
-    //    该附件在本次会话中尚未落盘压缩缓存（例如选中时对话尚未创建、
-    //    旧数据），首次经过发送路径时补齐磁盘缓存，重启后不再等待。
-    try {
-      await AttachmentStorage.saveCompressedImage(
-        conversationId: att.conversationId,
-        hash: att.hash,
-        bytes: bytes,
-        mimeType: _detectImagePayloadMimeType(bytes) ?? att.mimeType,
-      );
-      att.compressedCachePersisted = true;
-    } catch (e) {
-      debugPrint('[ChatProtocol] 图片压缩缓存写入失败: $e');
-    }
-  }
-
-  if (maxAllowedBytes != null && bytes.length > maxAllowedBytes) {
+  } else if (maxAllowedBytes != null && bytes.length > maxAllowedBytes) {
     return const AttachmentReadOutcome(AttachmentReadStatus.tooLarge, null);
   }
 
@@ -729,21 +605,16 @@ Future<AttachmentReadOutcome> readAttachmentBase64(
   // 压缩结果、无压缩收益、磁盘直读的旧数据）按魔数检测——否则 JPEG
   // 载荷会被声明成 att.mimeType（PNG），Anthropic 会整条 400。
   if (att.fileType == 'image') {
-    if (AttachmentStorage.directoryMode) {
-      // Never spend the request budget on unsupported replacement bytes.
-      if (mimeTypeOverride == null ||
-          !isSupportedImageAttachmentMimeType(mimeTypeOverride)) {
-        return const AttachmentReadOutcome(
-            AttachmentReadStatus.unreadable, null);
-      }
-    } else {
-      mimeTypeOverride ??= _detectImagePayloadMimeType(bytes);
+    // Never spend the request budget on unsupported replacement bytes.
+    if (mimeTypeOverride == null ||
+        !isSupportedImageAttachmentMimeType(mimeTypeOverride)) {
+      return const AttachmentReadOutcome(AttachmentReadStatus.unreadable, null);
     }
   }
 
   final b64 = base64Encode(bytes);
   // 缓存（压缩后的）base64 供后续复用
-  if (!AttachmentStorage.directoryMode) att.base64Data = b64;
+
   return AttachmentReadOutcome(
     AttachmentReadStatus.ok,
     b64,
@@ -761,10 +632,7 @@ Future<AttachmentReadOutcome> readPreloadedAttachmentBase64(
 }) async {
   final preloaded = fileInputs.rawAttachmentOutcomes[attachment];
   if (preloaded == null) {
-    return readAttachmentBase64(
-      attachment,
-      maxAllowedBytes: maxAllowedBytes,
-    );
+    return readAttachmentBase64(attachment, maxAllowedBytes: maxAllowedBytes);
   }
   fileInputs.rawAttachmentOutcomes.remove(attachment);
   if (preloaded.status != AttachmentReadStatus.ok || preloaded.bytes == null) {
@@ -780,7 +648,9 @@ Future<AttachmentReadOutcome> readPreloadedAttachmentBase64(
 // Allow compression to shrink the original into the final payload budget.
 // The cap still applies to each read, including historical directory files.
 int _imageSourceLimit(int limit) => minNonNull(
-    maxAttachmentSourceBytes, limit + 2 * imageCompressThresholdBytes)!;
+  maxAttachmentSourceBytes,
+  limit + 2 * imageCompressThresholdBytes,
+)!;
 
 Future<AttachmentReadOutcome> readInlineImageAttachmentBase64(
   Attachment attachment,
@@ -798,24 +668,10 @@ Future<AttachmentReadOutcome> readInlineImageAttachmentBase64(
     attachment,
     maxBytes: minNonNull(imageCompressThresholdBytes, maxAllowedBytes)!,
     maxAllowedBytes: maxAllowedBytes,
-    maxSourceBytes: AttachmentStorage.directoryMode && maxAllowedBytes != null
+    maxSourceBytes: maxAllowedBytes != null
         ? _imageSourceLimit(maxAllowedBytes)
         : maxAllowedBytes,
   );
-}
-
-String? _detectImagePayloadMimeType(Uint8List bytes) {
-  if (bytes.length >= 8 &&
-      bytes[0] == 0x89 &&
-      bytes[1] == 0x50 &&
-      bytes[2] == 0x4E &&
-      bytes[3] == 0x47) {
-    return 'image/png';
-  }
-  if (bytes.length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8) {
-    return 'image/jpeg';
-  }
-  return null;
 }
 
 /// 文本类附件的扩展名列表（可从文件中读取 UTF-8 文本）。
@@ -923,16 +779,14 @@ bool isTextAttachment(Attachment att) {
 
 // Directory files can change format. Validate the detected type after the
 // bounded read instead of excluding them based on the old message metadata.
-bool canReadImageAttachment(String mimeType) =>
-    AttachmentStorage.directoryMode ||
-    isSupportedImageAttachmentMimeType(mimeType);
+bool canReadImageAttachment(String mimeType) => true;
 
 bool isSupportedImageAttachmentMimeType(String mimeType) => const {
-      'image/png',
-      'image/jpeg',
-      'image/gif',
-      'image/webp',
-    }.contains(mimeType.split(';').first.trim().toLowerCase());
+  'image/png',
+  'image/jpeg',
+  'image/gif',
+  'image/webp',
+}.contains(mimeType.split(';').first.trim().toLowerCase());
 
 /// 非文本附件原始字节读取结果。
 class RawAttachmentReadOutcome {
@@ -977,10 +831,6 @@ Future<TextAttachmentReadOutcome> readPreloadedTextAttachmentContent(
   Attachment attachment, {
   int? maxBytes,
 }) async {
-  if (!AttachmentStorage.directoryMode && attachment.missingOriginal) {
-    return const TextAttachmentReadOutcome(
-        AttachmentReadStatus.unreadable, null);
-  }
   final preloaded = fileInputs.takeTextAttachmentOutcome(attachment);
   if (preloaded != null) return preloaded;
   try {
@@ -997,10 +847,7 @@ Future<TextAttachmentReadOutcome> readPreloadedTextAttachmentContent(
       content,
     );
   } on AttachmentTooLargeException {
-    return const TextAttachmentReadOutcome(
-      AttachmentReadStatus.tooLarge,
-      null,
-    );
+    return const TextAttachmentReadOutcome(AttachmentReadStatus.tooLarge, null);
   }
 }
 
@@ -1048,7 +895,8 @@ int fixedRequestTextBodyReserve(
       // Tool calls are expanded into provider-specific JSON objects. Reserve
       // each persisted string and arguments map plus ample per-call structure
       // so an older attachment cannot crowd out a tool result on a later turn.
-      bytes += 256 +
+      bytes +=
+          256 +
           _jsonStringUtf8Length(call.id) +
           _jsonStringUtf8Length(call.name) +
           _jsonStringUtf8Length(jsonEncode(call.arguments));
@@ -1091,7 +939,8 @@ Future<CurrentMessageFileInputs> preloadCurrentMessageFileInputs(
 
   var remainingFileBytes = maxFileInputBytes ?? maxUnconfiguredFileInputBytes;
   final maxBodyBytes = maxRequestBodyBytes ?? maxUnconfiguredRequestBodyBytes;
-  final currentMessageReserve = reservedFixedBodyBytes ??
+  final currentMessageReserve =
+      reservedFixedBodyBytes ??
       (currentMessageText == null
           ? 0
           : _jsonStringUtf8Length(currentMessageText) + 64);
@@ -1104,9 +953,6 @@ Future<CurrentMessageFileInputs> preloadCurrentMessageFileInputs(
   final rawAttachmentOutcomes = <Attachment, RawAttachmentReadOutcome>{};
   final textAttachmentOutcomes = <Attachment, TextAttachmentReadOutcome>{};
   for (final attachment in history[currentUserMessageIndex].attachments) {
-    if (!AttachmentStorage.directoryMode && attachment.missingOriginal) {
-      continue;
-    }
     if (includeAttachment != null && !includeAttachment(attachment)) {
       continue;
     }
@@ -1139,10 +985,7 @@ Future<CurrentMessageFileInputs> preloadCurrentMessageFileInputs(
         // current-turn payload so history cannot consume either portion.
         final bodyBytes = _jsonStringUtf8Length(renderedText) + 128;
         reservedCurrentAttachmentBodyBytes += bodyBytes
-            .clamp(
-              0,
-              remainingBodyBytes,
-            )
+            .clamp(0, remainingBodyBytes)
             .toInt();
         remainingBodyBytes = bodyBytes >= remainingBodyBytes
             ? 0
@@ -1151,12 +994,15 @@ Future<CurrentMessageFileInputs> preloadCurrentMessageFileInputs(
       continue;
     }
     if (attachment.fileType == 'image') {
-      final imageBodyCapacity =
-          remainingBodyBytes <= 192 ? 0 : ((remainingBodyBytes - 192) * 3) ~/ 4;
+      final imageBodyCapacity = remainingBodyBytes <= 192
+          ? 0
+          : ((remainingBodyBytes - 192) * 3) ~/ 4;
       final imageLimit = minNonNull(maxImageInputBytes, imageBodyCapacity);
       if (imageLimit == 0) {
-        imageOutcomes[attachment] =
-            const AttachmentReadOutcome(AttachmentReadStatus.tooLarge, null);
+        imageOutcomes[attachment] = const AttachmentReadOutcome(
+          AttachmentReadStatus.tooLarge,
+          null,
+        );
         remainingBodyBytes = 0;
         continue;
       }
@@ -1168,14 +1014,12 @@ Future<CurrentMessageFileInputs> preloadCurrentMessageFileInputs(
       );
       imageOutcomes[attachment] = outcome;
       if (outcome.status == AttachmentReadStatus.ok && outcome.base64 != null) {
-        final bodyBytes = outcome.base64!.length +
+        final bodyBytes =
+            outcome.base64!.length +
             192 +
             _jsonStringUtf8Length(outcome.mimeType ?? attachment.mimeType);
         reservedCurrentAttachmentBodyBytes += bodyBytes
-            .clamp(
-              0,
-              remainingBodyBytes,
-            )
+            .clamp(0, remainingBodyBytes)
             .toInt();
         remainingBodyBytes = bodyBytes >= remainingBodyBytes
             ? 0
@@ -1185,7 +1029,8 @@ Future<CurrentMessageFileInputs> preloadCurrentMessageFileInputs(
       }
       continue;
     }
-    final isFileInput = attachment.fileType != 'image' &&
+    final isFileInput =
+        attachment.fileType != 'image' &&
         attachment.fileType != 'audio' &&
         attachment.fileType != 'video';
     final maxSourceBytes = minNonNull(
@@ -1205,19 +1050,18 @@ Future<CurrentMessageFileInputs> preloadCurrentMessageFileInputs(
         bytes != null &&
         bytes.isNotEmpty) {
       final encodedLength = ((bytes.length + 2) ~/ 3) * 4;
-      final bodyBytes = encodedLength +
+      final bodyBytes =
+          encodedLength +
           192 + // data URI and JSON structure.
           _jsonStringUtf8Length(attachment.fileName) +
           _jsonStringUtf8Length(attachment.mimeType);
       reservedCurrentAttachmentBodyBytes += bodyBytes
-          .clamp(
-            0,
-            remainingBodyBytes,
-          )
+          .clamp(0, remainingBodyBytes)
           .toInt();
       if (isFileInput) reservedFileInputBytes += bytes.length;
-      remainingBodyBytes =
-          bodyBytes >= remainingBodyBytes ? 0 : remainingBodyBytes - bodyBytes;
+      remainingBodyBytes = bodyBytes >= remainingBodyBytes
+          ? 0
+          : remainingBodyBytes - bodyBytes;
       if (isFileInput) {
         remainingFileBytes = bytes.length >= remainingFileBytes
             ? 0
@@ -1240,85 +1084,20 @@ Future<CurrentMessageFileInputs> preloadCurrentMessageFileInputs(
   );
 }
 
-class _BoundedBase64Sink implements Sink<List<int>> {
-  _BoundedBase64Sink(this.maxBytes);
-
-  final int? maxBytes;
-  final BytesBuilder _bytes = BytesBuilder(copy: false);
-  int _byteLength = 0;
-  bool _tooLarge = false;
-
-  bool get tooLarge => _tooLarge;
-
-  @override
-  void add(List<int> chunk) {
-    _byteLength += chunk.length;
-    if (maxBytes != null && _byteLength > maxBytes!) {
-      _tooLarge = true;
-      _bytes.clear();
-    } else if (!_tooLarge) {
-      _bytes.add(chunk);
-    }
-  }
-
-  Uint8List takeBytes() => _bytes.takeBytes();
-
-  @override
-  void close() {}
-}
-
-/// 读取非文本附件的原始字节（用于 PDF 等文档）。
-/// 超限与读取失败分别返回 [AttachmentReadStatus.tooLarge] 和
-/// [AttachmentReadStatus.unreadable]。
-const _rawBase64DecodeChunkChars = 64 * 1024;
-
 Future<RawAttachmentReadOutcome> readRawAttachmentBytesBounded(
   Attachment att, {
   int? maxBytes,
 }) async {
-  if (!AttachmentStorage.directoryMode && att.missingOriginal) {
-    return const RawAttachmentReadOutcome(
-        AttachmentReadStatus.unreadable, null);
-  }
-  if (!AttachmentStorage.directoryMode &&
-      att.base64Data != null &&
-      att.base64Data!.isNotEmpty) {
-    final sink = _BoundedBase64Sink(maxBytes);
-    final encoded = att.base64Data!;
-    try {
-      final decoder = base64.decoder.startChunkedConversion(sink);
-      for (var start = 0; start < encoded.length;) {
-        var end = start + _rawBase64DecodeChunkChars;
-        if (end > encoded.length) end = encoded.length;
-        if (end < encoded.length) end -= (end - start) % 4;
-        decoder.add(encoded.substring(start, end));
-        start = end;
-      }
-      decoder.close();
-      if (sink.tooLarge) {
-        return const RawAttachmentReadOutcome(
-          AttachmentReadStatus.tooLarge,
-          null,
-        );
-      }
-      return RawAttachmentReadOutcome(
-        AttachmentReadStatus.ok,
-        sink.takeBytes(),
-      );
-    } catch (_) {
-      // 缓存损坏，回退到磁盘读取
-    }
-  }
   try {
     final bytes = await AttachmentStorage.readFile(
       att.storagePath,
       maxBytes: maxBytes,
     );
-    if (bytes == null ||
-        (AttachmentStorage.directoryMode &&
-            !_matchesDocumentType(att, bytes))) {
+    if (bytes == null || !_matchesDocumentType(att, bytes)) {
       return const RawAttachmentReadOutcome(
-          AttachmentReadStatus.unreadable, null);
+        AttachmentReadStatus.unreadable,
+        null,
+      );
     }
     return RawAttachmentReadOutcome(AttachmentReadStatus.ok, bytes);
   } on AttachmentTooLargeException {

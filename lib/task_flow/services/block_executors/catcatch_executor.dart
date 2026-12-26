@@ -45,7 +45,7 @@ Future<String> executeCatCatchBlock({
   void Function(String taskId)? onManualWait,
   bool Function(String taskId)? onManualActionInProgress,
   void Function(String taskId, List<MediaResource> candidates)?
-      onManualWaitWithCandidates,
+  onManualWaitWithCandidates,
   Future<void> Function(String taskId)? onTaskCreated,
   void Function(IOType type)? onOutputType,
   void Function(FlowPayload payload)? onOutputPayload,
@@ -62,8 +62,9 @@ Future<String> executeCatCatchBlock({
       blockTitle: def.label,
     );
   }
-  final resolvedOutputType =
-      outputTypes.length == 1 ? outputTypes.single : null;
+  final resolvedOutputType = outputTypes.length == 1
+      ? outputTypes.single
+      : null;
   final desiredType = resolvedOutputType;
   final selectionPolicy = block.catCatchResourceSelectionPolicy;
   final automatic = selectionPolicy != 'manual';
@@ -118,22 +119,26 @@ Future<String> executeCatCatchBlock({
         durationSec,
         taskId: taskId,
         videoFolder: currentSaveFolder(
-            execNotifier, execId, block.id, videoFolder,
-            key: 'videoFolder'),
+          execNotifier,
+          execId,
+          block.id,
+          videoFolder,
+          key: 'videoFolder',
+        ),
         audioFolder: currentSaveFolder(
-            execNotifier, execId, block.id, audioFolder,
-            key: 'audioFolder'),
+          execNotifier,
+          execId,
+          block.id,
+          audioFolder,
+          key: 'audioFolder',
+        ),
         flowManagedSelection: flowManagedSelection,
         deferSingleResourceSelection: deferSingleResourceSelection,
       );
     }
   }
 
-  if (DirectoryMode.enabled) {
-    await DirectoryMode.output(() async => start());
-  } else {
-    start();
-  }
+  await DirectoryMode.output(() async => start());
 
   // Stall detection instead of a wall-clock deadline: a large download or
   // long conversion updates step progress continuously, so a healthy task
@@ -169,8 +174,8 @@ Future<String> executeCatCatchBlock({
     await Future.delayed(pollInterval);
     final execution = execNotifier.mounted
         ? execNotifier.executions
-            .where((execution) => execution.id == execId)
-            .firstOrNull
+              .where((execution) => execution.id == execId)
+              .firstOrNull
         : null;
     if (execution == null || execution.isTerminal) {
       if (catcatchNotifier.mounted) catcatchNotifier.removeTask(taskId);
@@ -180,8 +185,9 @@ Future<String> executeCatCatchBlock({
         blockTitle: def.label,
       );
     }
-    final task =
-        catcatchNotifier.state.where((t) => t.id == taskId).firstOrNull;
+    final task = catcatchNotifier.state
+        .where((t) => t.id == taskId)
+        .firstOrNull;
 
     if (task == null) {
       execNotifier.updateSubTaskStatus(
@@ -197,7 +203,8 @@ Future<String> executeCatCatchBlock({
     }
 
     final signature = _progressSignatureOf(task);
-    final awaitingSelection = task.selectedMedia == null &&
+    final awaitingSelection =
+        task.selectedMedia == null &&
         task.steps.any(
           (step) =>
               step.type == catcatch.StepType.userSelecting &&
@@ -209,7 +216,7 @@ Future<String> executeCatCatchBlock({
         task.metadata['pendingConfirm'] == 'special_format';
     final awaitingBrowserRecovery =
         task.metadata[catcatch.CatCatchTask.webViewRecoveryRequiredKey] ==
-            'true';
+        'true';
     if (awaitingBrowserRecovery && !browserRecoveryWaitOpen) {
       onManualWait?.call(taskId);
       browserRecoveryWaitOpen = true;
@@ -284,7 +291,8 @@ Future<String> executeCatCatchBlock({
         manualPickerOpen = true;
       }
     }
-    final intentionallyWaiting = task.status == catcatch.TaskStatus.paused ||
+    final intentionallyWaiting =
+        task.status == catcatch.TaskStatus.paused ||
         promptOpen ||
         (!automatic && (awaitingSelection || awaitingConfirmation));
     if (!automatic &&
@@ -363,8 +371,9 @@ Future<String> executeCatCatchBlock({
           );
         }
         onOutputType?.call(actualType);
-        onOutputPayload?.call(await catCatchOutputPayload(path,
-            fileVersion: current.outputVersion));
+        onOutputPayload?.call(
+          await catCatchOutputPayload(path, fileVersion: current.outputVersion),
+        );
         // Native saves have already registered this exact completed path.
         // Legacy and mocked tasks still use the cancellation-aware fallback.
         CompletedMediaRegistration? registration;
@@ -587,8 +596,8 @@ List<MediaResource> catCatchSafeResourceCandidates(
   final candidates = preferred.isNotEmpty || desiredType == null
       ? preferred
       : available
-          .where((media) => catCatchIsSharedContainerExtension(media.ext))
-          .toList();
+            .where((media) => catCatchIsSharedContainerExtension(media.ext))
+            .toList();
   candidates.sort(_compareCatCatchCandidates);
   return candidates;
 }
@@ -604,8 +613,9 @@ List<MediaResource> catCatchPromptResourceCandidates(
     resources,
     desiredType: desiredType,
   );
-  final safeCandidateIdentities =
-      safeCandidates.map((media) => media.selectionIdentity).toSet();
+  final safeCandidateIdentities = safeCandidates
+      .map((media) => media.selectionIdentity)
+      .toSet();
   bool matchesResolvedType(MediaResource media) {
     if (desiredType == null) return true;
     final hint = catCatchResourceKindHint(media);

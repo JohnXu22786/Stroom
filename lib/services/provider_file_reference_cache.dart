@@ -33,7 +33,7 @@ class ProviderFileReferenceCache {
     return protocol == 'anthropic'
         ? host == 'api.anthropic.com'
         : (protocol == 'openai' || protocol == 'responses') &&
-            host == 'api.openai.com';
+              host == 'api.openai.com';
   }
 
   static bool isPdf(Attachment attachment) =>
@@ -74,8 +74,7 @@ class ProviderFileReferenceCache {
       if (cancelToken?.isCancelled == true) return refs;
       for (final attachment in message.attachments) {
         if (cancelToken?.isCancelled == true) return refs;
-        if (!isPdf(attachment) ||
-            (attachment.missingOriginal && !AttachmentStorage.directoryMode)) {
+        if (!(isPdf(attachment))) {
           continue;
         }
         final path = await AttachmentStorage.nativeFilePath(
@@ -88,19 +87,19 @@ class ProviderFileReferenceCache {
         );
         if (cancelToken?.isCancelled == true) return refs;
         if (fileSize == null) continue;
-        if (AttachmentStorage.directoryMode) {
-          // A directory file may have changed type since it was attached.
-          // Inspect only its prefix before budgeting or uploading it.
-          if (fileSize < 5) continue;
-          try {
-            if (!hasPdfHeader(await File(path).openRead(0, 5).first)) continue;
-          } on FileSystemException {
-            continue;
-          } on StateError {
-            // The file was truncated during the read.
-            continue;
-          }
+
+        // A directory file may have changed type since it was attached.
+        // Inspect only its prefix before budgeting or uploading it.
+        if (fileSize < 5) continue;
+        try {
+          if (!hasPdfHeader(await File(path).openRead(0, 5).first)) continue;
+        } on FileSystemException {
+          continue;
+        } on StateError {
+          // The file was truncated during the read.
+          continue;
         }
+
         if (fileSize <= _largePdfThreshold) {
           if (protocol != 'anthropic' &&
               openAiRequestFileBytes + fileSize <= openAiRequestFileLimit) {
@@ -116,20 +115,7 @@ class ProviderFileReferenceCache {
             openAiRequestFileBytes + fileSize > openAiRequestFileLimit) {
           continue;
         }
-        final cacheIdentity = attachment.hash.isEmpty
-            ? 'attachment:${attachment.id}'
-            : 'hash:${attachment.hash}';
-        final key = '${provider.fileUploadCacheNamespace}:$cacheIdentity';
-        // A path may have been replaced in place, even with equal size.
-        final cached =
-            AttachmentStorage.directoryMode ? null : _references[key];
-        if (cached != null && cached.expiresAt.isAfter(_now())) {
-          refs[attachment.id] = cached.id;
-          if (protocol != 'anthropic') {
-            openAiRequestFileBytes += fileSize;
-          }
-          continue;
-        }
+        // Re-read on send: a file may have been replaced in place.
         if (cancelToken?.isCancelled == true) return refs;
         try {
           final id = await provider.uploadPdfFile(
@@ -138,14 +124,14 @@ class ProviderFileReferenceCache {
             cancelToken: cancelToken,
           );
           if (id == null || id.isEmpty) continue;
-          if (!AttachmentStorage.directoryMode) {
-            _references[key] = (id: id, expiresAt: _now().add(_cacheLifetime));
-          }
+
           refs[attachment.id] = id;
-          if (AttachmentStorage.directoryMode) {
-            refs.uploads[(attachment.id, attachment.storagePath)] =
-                (id: id, size: fileSize);
-          }
+
+          refs.uploads[(attachment.id, attachment.storagePath)] = (
+            id: id,
+            size: fileSize,
+          );
+
           if (protocol != 'anthropic') {
             openAiRequestFileBytes += fileSize;
           }

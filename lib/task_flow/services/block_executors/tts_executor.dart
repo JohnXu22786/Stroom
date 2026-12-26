@@ -28,8 +28,11 @@ Future<String> executeTtsBlock({
 }) async {
   // Model-level selection, same granularity as the TTS page: the shared
   // flattened list (configs without host/key excluded).
-  final selected =
-      resolveProviderModel(providerEntries, 'tts', block.params['modelRef']);
+  final selected = resolveProviderModel(
+    providerEntries,
+    'tts',
+    block.params['modelRef'],
+  );
   if (selected == null) {
     throw BlockExecutionException(
       '未配置TTS模型或模型引用已失效，请重新选择',
@@ -43,7 +46,8 @@ Future<String> executeTtsBlock({
 
   final title = input.length > 20 ? input.substring(0, 20) : input;
   final defaults = Map<String, dynamic>.from(
-      block.params['_launchSynthesisConfig'] as Map? ?? {});
+    block.params['_launchSynthesisConfig'] as Map? ?? {},
+  );
   final configuredVoice = asStringParam(block.params, 'voice', '');
   final voice = configuredVoice.isEmpty
       ? defaults['voice']?.toString() ?? ''
@@ -69,11 +73,7 @@ Future<String> executeTtsBlock({
           blockTitle: def.label,
         );
       }
-      if (!execNotifier.startSubTaskIfActive(
-        execId,
-        flowSubTask.id,
-        taskId,
-      )) {
+      if (!execNotifier.startSubTaskIfActive(execId, flowSubTask.id, taskId)) {
         throw BlockExecutionException(
           '任务流已暂停或结束，未启动临时合成任务',
           blockType: def.typeKey.name,
@@ -113,12 +113,16 @@ Future<String> executeTtsBlock({
       await Future.delayed(const Duration(milliseconds: 500));
       final execution = execNotifier.execution(execId);
       if (execution == null || execution.isTerminal) {
-        throw BlockExecutionException('任务流已结束',
-            blockType: def.typeKey.name, blockTitle: def.label);
+        throw BlockExecutionException(
+          '任务流已结束',
+          blockType: def.typeKey.name,
+          blockTitle: def.label,
+        );
       }
-      if (DirectoryMode.enabled) await DirectoryMode.settled;
-      final task =
-          taskListNotifier.state.where((t) => t.id == taskId).firstOrNull;
+      await DirectoryMode.settled;
+      final task = taskListNotifier.state
+          .where((t) => t.id == taskId)
+          .firstOrNull;
 
       if (task == null) {
         execNotifier.updateSubTaskStatus(
@@ -160,14 +164,20 @@ Future<String> executeTtsBlock({
       }
       if (task.status == TaskStatus.paused) {
         execNotifier.updateSubTaskStatus(
-            execId, flowSubTask.id, TaskStatus.paused);
+          execId,
+          flowSubTask.id,
+          TaskStatus.paused,
+        );
         continue;
       }
       if (task.status == TaskStatus.running &&
           execNotifier.execution(execId)?.status ==
               FlowExecutionStatus.running) {
         execNotifier.updateSubTaskStatus(
-            execId, flowSubTask.id, TaskStatus.running);
+          execId,
+          flowSubTask.id,
+          TaskStatus.running,
+        );
       }
       // No wall-clock timeout here: a slow-but-healthy synthesis (long
       // utterance, throttled server) must not be killed. A truly hung

@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:stroom/widgets/stroom_menu_style.dart';
 
-import '../services/directory_mode.dart';
 import '../l10n/app_localizations.dart';
 import '../utils/folder_path_utils.dart';
 import '../utils/text_manifest.dart';
@@ -88,7 +87,7 @@ class TextCreatePageState extends State<TextCreatePage> {
 
     try {
       final bytes = Uint8List.fromList(utf8.encode(content));
-      final hash = DirectoryMode.enabled ? '' : computeTextHash(bytes);
+      final hash = '';
       final saved = await TextManifest.saveTextRecordIfUnique(
         TextRecord(
           name: title,

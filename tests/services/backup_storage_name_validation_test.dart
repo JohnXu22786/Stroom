@@ -9,7 +9,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/services/app_log_service.dart';
 import 'package:stroom/services/backup_service.dart';
 import 'package:stroom/services/manifest_database.dart';
-import 'package:stroom/utils/text_manifest.dart';
 
 Uint8List _backupWithRecord(String table, Map<String, Object?> record) {
   final archive = Archive();
@@ -35,7 +34,6 @@ void main() {
     AppLogService.disableFileLogging();
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
-    TextManifest.invalidateCache();
   });
 
   testWidgets('restore rejects media storage names with path separators', (

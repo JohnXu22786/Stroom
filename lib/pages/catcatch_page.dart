@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -29,10 +30,10 @@ class _TaskEntry {
   final MaterialStatesController urlHintStates = MaterialStatesController();
 
   _TaskEntry({String? initialUrl, int? initialDurationSec})
-      : urlController = TextEditingController(text: initialUrl ?? ''),
-        hourController = TextEditingController(),
-        minuteController = TextEditingController(),
-        secondController = TextEditingController() {
+    : urlController = TextEditingController(text: initialUrl ?? ''),
+      hourController = TextEditingController(),
+      minuteController = TextEditingController(),
+      secondController = TextEditingController() {
     if (initialDurationSec != null && initialDurationSec > 0) {
       final h = initialDurationSec ~/ 3600;
       final m = (initialDurationSec % 3600) ~/ 60;
@@ -90,10 +91,16 @@ class _CatCatchPageState extends ConsumerState<CatCatchPage> {
   @override
   void initState() {
     super.initState();
-    _videoFolderChanges = TaskReferences.watchFolder('videos',
-        () => _videoFolder, (value) => setState(() => _videoFolder = value));
-    _audioFolderChanges = TaskReferences.watchFolder('tts_audio',
-        () => _audioFolder, (value) => setState(() => _audioFolder = value));
+    _videoFolderChanges = TaskReferences.watchFolder(
+      'videos',
+      () => _videoFolder,
+      (value) => setState(() => _videoFolder = value),
+    );
+    _audioFolderChanges = TaskReferences.watchFolder(
+      'tts_audio',
+      () => _audioFolder,
+      (value) => setState(() => _audioFolder = value),
+    );
     // 仅当带有初始参数时预填充第一个卡片
     if (widget.initialUrl != null || widget.initialDurationSec != null) {
       _addTaskEntry(
@@ -151,7 +158,8 @@ class _CatCatchPageState extends ConsumerState<CatCatchPage> {
     final captured = await Navigator.push<String>(
       context,
       MaterialPageRoute(
-        builder: widget.browserPageBuilder ??
+        builder:
+            widget.browserPageBuilder ??
             (_) => const BrowserPage(initialUrl: 'https://www.google.com'),
       ),
     );
@@ -164,7 +172,7 @@ class _CatCatchPageState extends ConsumerState<CatCatchPage> {
   void handleBrowserCapture(String? captured) {
     if (!mounted || captured == null || captured.isEmpty) return;
     final trimmed = captured.trim();
-    if (!_isValidUrl(trimmed)) {
+    if (!(_isValidUrl(trimmed))) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(_l10n.catCatchInvalidCapturedUrl),
@@ -236,7 +244,7 @@ class _CatCatchPageState extends ConsumerState<CatCatchPage> {
       final task = _tasks[i];
       final url = task.urlController.text.trim();
       if (url.isEmpty) continue;
-      if (!_isValidUrl(url)) {
+      if (!(_isValidUrl(url))) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -269,16 +277,18 @@ class _CatCatchPageState extends ConsumerState<CatCatchPage> {
 
     setState(() => _isSubmitting = true);
     try {
-      while (DirectoryMode.enabled && DirectoryMode.activeChange != null) {
+      while (DirectoryMode.activeChange != null) {
         await DirectoryMode.activeChange;
       }
-      if (!mounted) return;
-      await ref.read(catcatchTasksProvider.notifier).addTaskGroup(
+      if (!(mounted)) return;
+      await ref
+          .read(catcatchTasksProvider.notifier)
+          .addTaskGroup(
             validEntries,
             videoFolder: _videoFolder,
             audioFolder: _audioFolder,
           );
-      if (!mounted) return;
+      if (!(mounted)) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(_l10n.catCatchTaskAdded),
@@ -740,7 +750,7 @@ class _CatCatchPageState extends ConsumerState<CatCatchPage> {
 
   Future<void> _pickVideoFolder() async {
     final folders = await VideoManifest.getAllFolders();
-    if (!mounted) return;
+    if (!(mounted)) return;
     final result = await FolderPickerDialog.show(
       context,
       currentFolder: _videoFolder,
@@ -759,7 +769,7 @@ class _CatCatchPageState extends ConsumerState<CatCatchPage> {
 
   Future<void> _pickAudioFolder() async {
     final folders = await FileManifest.getAllFolders();
-    if (!mounted) return;
+    if (!(mounted)) return;
     final result = await FolderPickerDialog.show(
       context,
       currentFolder: _audioFolder,

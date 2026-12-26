@@ -45,8 +45,8 @@ import '../../widgets/constrained_text.dart';
 @visibleForTesting
 String taskFlowLaunchErrorMessage(Object error, AppLocalizations strings) =>
     error is FlowLaunchModelUnavailableException
-        ? strings.taskFlowUiModelUnavailable
-        : error.toString();
+    ? strings.taskFlowUiModelUnavailable
+    : error.toString();
 
 /// Unified page for editing AND launching a task flow.
 ///
@@ -88,11 +88,11 @@ class _CatCatchInputEntry {
   final TextEditingController secondController;
 
   _CatCatchInputEntry()
-      : urlController = TextEditingController(),
-        urlHintStates = MaterialStatesController(),
-        hourController = TextEditingController(),
-        minuteController = TextEditingController(),
-        secondController = TextEditingController();
+    : urlController = TextEditingController(),
+      urlHintStates = MaterialStatesController(),
+      hourController = TextEditingController(),
+      minuteController = TextEditingController(),
+      secondController = TextEditingController();
 
   void dispose() {
     urlController.dispose();
@@ -169,7 +169,9 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
       _isRunMode = widget.startInRunMode;
       _enteredFromRunMode = widget.startInRunMode;
 
-      final flow = ref.read(taskFlowListProvider).firstWhere(
+      final flow = ref
+          .read(taskFlowListProvider)
+          .firstWhere(
             (f) => f.id == widget.flowId,
             orElse: () => TaskFlowDefinition(name: ''),
           );
@@ -222,8 +224,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     _initialDesc = _descController.text.trim();
     _initialInputType = _inputType;
     _initialBlocks = TaskFlowChainEditor.copyBlocks(_blocks);
-    if (DirectoryMode.enabled)
-      _changes = DirectoryMode.changes.listen(_followMove);
+    _changes = DirectoryMode.changes.listen(_followMove);
   }
 
   void _followMove(DirectoryChange event) {
@@ -232,7 +233,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
       'blocks': [
         for (final block in [
           ..._chain.blocksIncludingHistory,
-          ..._initialBlocks
+          ..._initialBlocks,
         ])
           block.toMap(),
       ],
@@ -247,7 +248,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
         'manifestType': _manifestTypes[old]?.name,
         'manifestStoragePath': path,
       };
-      if (!change.input(row)) continue;
+      if (!(change.input(row))) continue;
       refresh = true;
       final moved = row['manifestStoragePath'] as String;
       // Keep deleted selections visibly invalid until explicitly reselected.
@@ -258,7 +259,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
       final separator = kIsWeb ? '/' : Platform.pathSeparator;
       final next = old.endsWith(path.replaceAll('/', separator))
           ? old.substring(0, old.length - path.length) +
-              moved.replaceAll('/', separator)
+                moved.replaceAll('/', separator)
           : row['text'] as String;
       // A deleted selection cannot be revived by moving a second selected
       // item onto its former path. Keep only the surviving selection.
@@ -289,7 +290,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     // Copies made by the generic picker are only needed after submission.
     // Keep them if a launch is still settling: it may already have persisted
     // records that will read these files on a later retry.
-    if (!_isStarting) {
+    if (!(_isStarting)) {
       _discardAllUnsubmittedInputs();
     }
     _nameController.dispose();
@@ -327,7 +328,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
         versions: {
           for (final ref in references)
             if (_ownedStoragePaths[ref] != null)
-              _ownedStoragePaths[ref]!: _inputVersions[ref]
+              _ownedStoragePaths[ref]!: _inputVersions[ref],
         },
         onQueued: () {
           _unsubmittedFileInputs.removeAll(references);
@@ -350,8 +351,8 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
   ) async {
     // A launch implementation that returns no records has not taken ownership.
     // Keep picker copies available to the caller until the builder is disposed.
-    if (!hasExecutions) return;
-    if (!execNotifier.mounted) {
+    if (!(hasExecutions)) return;
+    if (!(execNotifier.mounted)) {
       // The saved owner cannot be inspected after app disposal. Retain copies.
       _unsubmittedFileInputs.clear();
       return;
@@ -368,7 +369,9 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
       }
       try {
         await TaskFlowInputCleanup.discard(
-            storagePath, _inputVersions[reference]);
+          storagePath,
+          _inputVersions[reference],
+        );
         _inputVersions.remove(reference);
         _unsubmittedFileInputs.remove(reference);
         _mediaInputs.remove(reference);
@@ -387,7 +390,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
   // =========================================================================
 
   bool get _isDirty {
-    if (!_isEditing) {
+    if (!(_isEditing)) {
       return _nameController.text.trim().isNotEmpty ||
           _descController.text.trim().isNotEmpty ||
           _blocks.isNotEmpty ||
@@ -499,7 +502,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
         if (!mounted || _isSaving) return;
-        if (!_isDirty) {
+        if (!(_isDirty)) {
           _goBackFromEdit();
           return;
         }
@@ -640,9 +643,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
             ),
             maxLines: 2,
             minLines: 1,
-            style: Theme.of(context)
-                .textTheme
-                .bodyMedium
+            style: Theme.of(context).textTheme.bodyMedium
                 ?.copyWith(color: cs.onSurfaceVariant),
           ),
         ],
@@ -723,7 +724,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
       final def = block.getDefinition();
       if (def == null) continue;
       for (final p in def.params) {
-        if (!p.required) continue;
+        if (!(p.required)) continue;
         final raw = block.params[p.key]?.toString() ?? '';
         if (raw.trim().isEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -745,13 +746,14 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
       }
     }
 
-    while (DirectoryMode.enabled && DirectoryMode.activeChange != null) {
+    while (DirectoryMode.activeChange != null) {
       await DirectoryMode.activeChange;
       if (!mounted || _isSaving || _isRunMode) return;
     }
     final notifier = ref.read(taskFlowListProvider.notifier);
-    final current =
-        _editingFlowId == null ? null : notifier.getFlow(_editingFlowId!);
+    final current = _editingFlowId == null
+        ? null
+        : notifier.getFlow(_editingFlowId!);
     final flow = TaskFlowDefinition(
       id: _editingFlowId,
       name: name,
@@ -764,12 +766,12 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     _editingFlowId = flow.id;
     setState(() => _isSaving = true);
     final saved = await notifier.saveFlow(flow);
-    if (!mounted) return;
+    if (!(mounted)) return;
     _failedSave = saved ? null : flow;
     setState(() => _isSaving = false);
     final messenger = ScaffoldMessenger.of(context);
     messenger.hideCurrentSnackBar();
-    if (!saved) {
+    if (!(saved)) {
       messenger.showSnackBar(
         SnackBar(
           content: Text(AppLocalizations.of(context)!.taskFlowUiSaveFailed),
@@ -924,9 +926,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
             const SizedBox(height: 4),
             Text(
               _descController.text.trim(),
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyMedium
+              style: Theme.of(context).textTheme.bodyMedium
                   ?.copyWith(color: cs.onSurfaceVariant),
             ),
           ],
@@ -951,11 +951,11 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
       : _firstBlockDef?.inputType ?? _inputType.userFacing;
 
   bool get _isFileRunInput => const {
-        IOType.image,
-        IOType.audio,
-        IOType.video,
-        IOType.file,
-      }.contains(_runInputType);
+    IOType.image,
+    IOType.audio,
+    IOType.video,
+    IOType.file,
+  }.contains(_runInputType);
 
   Widget _buildRunInputSection(ColorScheme cs) {
     final firstDef = _firstBlockDef;
@@ -1019,8 +1019,9 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
                 width: double.infinity,
                 height: 44,
                 child: FilledButton.icon(
-                  onPressed:
-                      !_isStarting && _canStartFlow() ? _startFlow : null,
+                  onPressed: !_isStarting && _canStartFlow()
+                      ? _startFlow
+                      : null,
                   icon: const Icon(Icons.play_arrow, size: 18),
                   label: ConstrainedText(
                     AppLocalizations.of(context)!.taskFlowUiStart,
@@ -1056,8 +1057,8 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
               child: Text(
                 AppLocalizations.of(context)!.taskFlowUiNoInput,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: cs.onSurfaceVariant.withValues(alpha: 0.6),
-                    ),
+                  color: cs.onSurfaceVariant.withValues(alpha: 0.6),
+                ),
               ),
             ),
           ),
@@ -1143,8 +1144,8 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
                         _catcatchInputs.removeAt(index);
                       });
                     },
-                    tooltip:
-                        AppLocalizations.of(context)!.taskFlowUiDeleteInput,
+                    tooltip: AppLocalizations.of(context)!
+                        .taskFlowUiDeleteInput,
                     padding: EdgeInsets.zero,
                   ),
                 ),
@@ -1248,9 +1249,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
                         Expanded(
                           child: ConstrainedText(
                             AppLocalizations.of(context)!.taskFlowUiPreview,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyMedium
+                            style: Theme.of(context).textTheme.bodyMedium
                                 ?.copyWith(color: cs.onSurfaceVariant),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -1352,20 +1351,20 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
               isImage
                   ? Icons.image_outlined
                   : isAudio
-                      ? Icons.audiotrack
-                      : isFile
-                          ? Icons.insert_drive_file_outlined
-                          : Icons.videocam_outlined,
+                  ? Icons.audiotrack
+                  : isFile
+                  ? Icons.insert_drive_file_outlined
+                  : Icons.videocam_outlined,
               size: 16,
             ),
             label: ConstrainedText(
               isImage
                   ? AppLocalizations.of(context)!.taskFlowUiSelectImages
                   : isAudio
-                      ? AppLocalizations.of(context)!.taskFlowUiSelectAudio
-                      : isFile
-                          ? AppLocalizations.of(context)!.taskFlowUiSelectFiles
-                          : AppLocalizations.of(context)!.taskFlowUiSelectVideo,
+                  ? AppLocalizations.of(context)!.taskFlowUiSelectAudio
+                  : isFile
+                  ? AppLocalizations.of(context)!.taskFlowUiSelectFiles
+                  : AppLocalizations.of(context)!.taskFlowUiSelectVideo,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -1385,10 +1384,10 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
                     isImage
                         ? Icons.image
                         : isAudio
-                            ? Icons.audiotrack
-                            : isFile
-                                ? Icons.insert_drive_file
-                                : Icons.videocam,
+                        ? Icons.audiotrack
+                        : isFile
+                        ? Icons.insert_drive_file
+                        : Icons.videocam,
                     size: 16,
                     color: cs.onSurfaceVariant,
                   ),
@@ -1418,7 +1417,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
                             setState(() {
                               _inputDisplayNames.remove(reference);
                               _inputMimeTypes.remove(reference);
-                              if (!_unsubmittedFileInputs.contains(reference))
+                              if (!(_unsubmittedFileInputs.contains(reference)))
                                 _inputVersions.remove(reference);
                               _manifestStoragePaths.remove(reference);
                               _manifestTypes.remove(reference);
@@ -1432,7 +1431,9 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
                               }
                               try {
                                 await TaskFlowInputCleanup.discard(
-                                    storagePath, _inputVersions[reference]);
+                                  storagePath,
+                                  _inputVersions[reference],
+                                );
                                 _inputVersions.remove(reference);
                                 _unsubmittedFileInputs.remove(reference);
                                 _ownedStoragePaths.remove(reference);
@@ -1443,8 +1444,8 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
                                       content: Text(
                                         AppLocalizations.of(context)!
                                             .taskFlowUiCleanupError(
-                                          error.toString(),
-                                        ),
+                                              error.toString(),
+                                            ),
                                       ),
                                     ),
                                   );
@@ -1604,11 +1605,11 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
                   def == null
                       ? '-'
                       : (block.followsDownstreamOutput
-                          ? strings.taskFlowOutputVideoAudioDownstream
-                          : localizedIoTypeDisplayLabel(
-                              block.outputTypeLabel,
-                              strings,
-                            )),
+                            ? strings.taskFlowOutputVideoAudioDownstream
+                            : localizedIoTypeDisplayLabel(
+                                block.outputTypeLabel,
+                                strings,
+                              )),
                 ),
                 style: TextStyle(fontSize: 14, color: cs.onSurface),
               ),
@@ -1620,8 +1621,9 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
                 ),
                 const SizedBox(height: 4),
                 ...block.params.entries.map((e) {
-                  final paramDef =
-                      def?.params.where((p) => p.key == e.key).firstOrNull;
+                  final paramDef = def?.params
+                      .where((p) => p.key == e.key)
+                      .firstOrNull;
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 4),
                     child: Row(
@@ -1630,9 +1632,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
                         Flexible(
                           child: Text(
                             '${paramDef == null ? e.key : localizedBlockParamLabel(def!, paramDef, strings)}: ',
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyMedium
+                            style: Theme.of(context).textTheme.bodyMedium
                                 ?.copyWith(color: cs.primary),
                           ),
                         ),
@@ -1647,9 +1647,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
                               strings: strings,
                               params: block.params,
                             ),
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyMedium
+                            style: Theme.of(context).textTheme.bodyMedium
                                 ?.copyWith(color: cs.onSurfaceVariant),
                           ),
                         ),
@@ -1754,13 +1752,15 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
         // Keep the local path expected by FlowRunInput callers. The separate
         // ownedStoragePath remains the durable key used when persisting runs.
         final reference = await resolveTaskFlowInputReference(
-            FlowRunInput(text: storagePath, ownedStoragePath: storagePath));
-        if (AttachmentStorage.directoryMode) {
-          final version = await taskFlowInputVersion(
-              FlowRunInput(text: reference, ownedStoragePath: storagePath));
-          if (version != null) _inputVersions[reference] = version;
-          savedPaths[storagePath] = version;
-        }
+          FlowRunInput(text: storagePath, ownedStoragePath: storagePath),
+        );
+
+        final version = await taskFlowInputVersion(
+          FlowRunInput(text: reference, ownedStoragePath: storagePath),
+        );
+        if (version != null) _inputVersions[reference] = version;
+        savedPaths[storagePath] = version;
+
         selected[reference] = file.name;
         owned[reference] = storagePath;
       }
@@ -1802,11 +1802,11 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     // Task Flow retains its 20 MiB image-input bound. Other file sizes are
     // governed by the selected block and provider endpoint.
     Never imageTooLarge() => throw FormatException(
-          strings.taskFlowUiFileTooLarge(
-            maxFlowImageInputBytes ~/ (1024 * 1024),
-            file.name,
-          ),
-        );
+      strings.taskFlowUiFileTooLarge(
+        maxFlowImageInputBytes ~/ (1024 * 1024),
+        file.name,
+      ),
+    );
     bool isImage(List<int> header) =>
         flowMimeType(flowFileMimeType(file.name, headerBytes: header)) ==
         IOType.image;
@@ -1917,8 +1917,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
             final path = await resolvePath(record);
             if (path != null && path.isNotEmpty) {
               paths.add(path);
-              if (DirectoryMode.enabled && record is FileRecord)
-                versions[path] = record.fileVersion;
+              if (record is FileRecord) versions[path] = record.fileVersion;
               final dynamic named = record;
               final storagePath = named.storagePath as String?;
               if (storagePath != null && storagePath.isNotEmpty) {
@@ -1965,7 +1964,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     // scheduling the same path twice.
     setState(() {
       for (final path in valid) {
-        if (!_mediaInputs.contains(path)) _mediaInputs.add(path);
+        if (!(_mediaInputs.contains(path))) _mediaInputs.add(path);
         final name = names[path];
         if (name != null) _inputDisplayNames[path] = name;
         final manifestPath = manifestPaths[path];
@@ -2035,8 +2034,9 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
         ? null
         : _blocks.where((item) => item.id == error.blockId).firstOrNull;
     final definition = block?.getDefinition();
-    final blockLabel =
-        definition == null ? '' : localizedBlockTypeLabel(definition, strings);
+    final blockLabel = definition == null
+        ? ''
+        : localizedBlockTypeLabel(definition, strings);
 
     switch (message) {
       case '任务流没有步骤，请先添加功能块':
@@ -2064,8 +2064,9 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     if (error.inputIndex != null) {
       final inputNumber = (error.inputIndex! + 1).toString();
       final separator = message.indexOf('：');
-      final detail =
-          separator < 0 ? message : message.substring(separator + 1).trim();
+      final detail = separator < 0
+          ? message
+          : message.substring(separator + 1).trim();
       if (detail == '文件不存在、为空或无法读取，请重新选择文件') {
         return strings.taskFlowValidationInputFileUnavailable(inputNumber);
       }
@@ -2093,8 +2094,8 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
       if (detail == '文本附件不是有效的 UTF-8 编码，请转换后重试') {
         return strings.taskFlowValidationTextEncodingFailed(inputNumber);
       }
-      final typeMismatch =
-          RegExp(r'^文件实际类型为(.+)，需要(.+)，请重新选择文件$').firstMatch(detail);
+      final typeMismatch = RegExp(r'^文件实际类型为(.+)，需要(.+)，请重新选择文件$')
+          .firstMatch(detail);
       if (typeMismatch != null) {
         return strings.taskFlowValidationFileTypeMismatch(
           inputNumber,
@@ -2110,8 +2111,8 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
           imageMime.group(1)!,
         );
       }
-      final audioMime =
-          RegExp(r'^助手对话不支持 (.+) 音频附件，请转换为 MP3、WAV 或 M4A$').firstMatch(detail);
+      final audioMime = RegExp(r'^助手对话不支持 (.+) 音频附件，请转换为 MP3、WAV 或 M4A$')
+          .firstMatch(detail);
       if (audioMime != null) {
         return strings.taskFlowValidationAudioMimeUnsupported(
           inputNumber,
@@ -2213,7 +2214,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     } catch (error) {
       // Failed saves can retain retry records that already own picker copies.
       _unsubmittedFileInputs.removeWhere((reference) {
-        if (!execNotifier.mounted) return true;
+        if (!(execNotifier.mounted)) return true;
         final path = _ownedStoragePaths[reference];
         return path != null && execNotifier.referencesInputStoragePath(path);
       });
@@ -2244,7 +2245,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
             inputs.length == 1
                 ? AppLocalizations.of(context)!.taskFlowUiQueuedOne
                 : AppLocalizations.of(context)!
-                    .taskFlowUiQueuedMany(inputs.length),
+                      .taskFlowUiQueuedMany(inputs.length),
           ),
           duration: const Duration(seconds: 2),
         ),

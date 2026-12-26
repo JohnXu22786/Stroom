@@ -1,3 +1,4 @@
+import '../../../support/directory_fixtures.dart';
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -81,6 +82,7 @@ Future<void> _pumpUntil(
 }
 
 void main() {
+  useTestDirectories(widgets: true);
   testWidgets('gallery source choice uses localized labels', (tester) async {
     await tester.pumpWidget(MaterialApp(
       supportedLocales: AppLocalizations.supportedLocales,
@@ -103,7 +105,6 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
-    ImageManifest.invalidateCache();
     beforeAppAlbumPickerReadForTesting = null;
   });
 
@@ -213,8 +214,8 @@ void main() {
   }) async {
     final png = await tester.runAsync(_createEnginePng);
     await tester.runAsync(() async {
-      await ImageManifest.writeFile('pending-read.png', png!);
-      await ImageManifest.addRecord(
+      await putBytes(ImageManifest.library, 'pending-read.png', png!);
+      await seedFile(ImageManifest.library,
         ImageRecord(
           id: 'pending-read',
           name: 'pending-read',
@@ -226,8 +227,8 @@ void main() {
         ),
       );
       if (includeReplacement) {
-        await ImageManifest.writeFile('replacement-read.png', png);
-        await ImageManifest.addRecord(
+        await putBytes(ImageManifest.library, 'replacement-read.png', png);
+        await seedFile(ImageManifest.library,
           ImageRecord(
             id: 'replacement-read',
             name: 'replacement-read',
@@ -305,8 +306,8 @@ void main() {
         final png = await tester.runAsync(_createEnginePng);
         await tester.runAsync(() async {
           for (final name in ['tap-first', 'tap-second']) {
-            await ImageManifest.writeFile('$name-hash.png', png!);
-            await ImageManifest.addRecord(
+            await putBytes(ImageManifest.library, '$name-hash.png', png!);
+            await seedFile(ImageManifest.library,
               ImageRecord(
                 id: name,
                 name: name,
@@ -348,12 +349,12 @@ void main() {
         );
 
         final readStarted = {
-          'tap-first-hash.png': Completer<void>(),
-          'tap-second-hash.png': Completer<void>(),
+          'tap-first.png': Completer<void>(),
+          'tap-second.png': Completer<void>(),
         };
         final releaseRead = {
-          'tap-first-hash.png': Completer<void>(),
-          'tap-second-hash.png': Completer<void>(),
+          'tap-first.png': Completer<void>(),
+          'tap-second.png': Completer<void>(),
         };
         beforeAppAlbumPickerReadForTesting = (fileName) async {
           readStarted[fileName]!.complete();
@@ -369,7 +370,7 @@ void main() {
           isTrue,
         );
 
-        releaseRead['tap-second-hash.png']!.complete();
+        releaseRead['tap-second.png']!.complete();
         await _pumpUntil(
           tester,
           () => find.byType(AlbumPreviewChip).evaluate().length == 1,
@@ -381,7 +382,7 @@ void main() {
           'tap-second.png',
         );
 
-        releaseRead['tap-first-hash.png']!.complete();
+        releaseRead['tap-first.png']!.complete();
         await _pumpUntil(
           tester,
           () => find.byType(AlbumPreviewChip).evaluate().length == 2,
@@ -631,8 +632,8 @@ void main() {
       final png = await tester.runAsync(_createEnginePng);
       // Seed the test-mode image library with one real image.
       await tester.runAsync(() async {
-        await ImageManifest.writeFile('gate-hash.png', png!);
-        await ImageManifest.addRecord(
+        await putBytes(ImageManifest.library, 'gate-hash.png', png!);
+        await seedFile(ImageManifest.library,
           ImageRecord(
             name: 'gate-image',
             hash: 'gate-hash',
@@ -752,8 +753,8 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final png = await tester.runAsync(_createEnginePng);
     await tester.runAsync(() async {
-      await ImageManifest.writeFile('nested-album.png', png!);
-      await ImageManifest.addRecord(
+      await putBytes(ImageManifest.library, 'nested-album.png', png!);
+      await seedFile(ImageManifest.library,
         ImageRecord(
           name: 'nested-album',
           hash: 'nested-album',

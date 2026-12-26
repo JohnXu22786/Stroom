@@ -1,3 +1,4 @@
+import '../../support/directory_fixtures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,10 +14,10 @@ import 'package:stroom/utils/text_manifest.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 void main() {
+  useTestDirectories(widgets: true);
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
-    TextManifest.invalidateCache();
     VisibilityDetectorController.instance.updateInterval = Duration.zero;
   });
 

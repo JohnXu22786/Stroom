@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import 'services/storage_service.dart';
 import 'services/task_references.dart';
 import 'services/directory_mode.dart';
@@ -40,14 +41,18 @@ String _sanitizeDiagnosticText(String value) {
       )
       .replaceAll(
         RegExp(
-            r'((?:x-api-key|api[_-]?key|access[_-]?token|refresh[_-]?token|id[_-]?token|password|secret)\s*[=:]\s*)[^\s,;]+',
-            caseSensitive: false),
+          r'((?:x-api-key|api[_-]?key|access[_-]?token|refresh[_-]?token|id[_-]?token|password|secret)\s*[=:]\s*)[^\s,;]+',
+          caseSensitive: false,
+        ),
         r'$1[REDACTED]',
       );
 }
 
 Future<void> _recordUncaughtError(
-    String source, Object error, StackTrace stack) async {
+  String source,
+  Object error,
+  StackTrace stack,
+) async {
   final safeStack = _sanitizeDiagnosticText(stack.toString());
   try {
     // Put the full trace in the message because AppLogService.error's
@@ -62,8 +67,9 @@ Future<void> _recordUncaughtError(
   }
 }
 
-final asrRetryAudioStoreProvider =
-    Provider<AsrRetryAudioStore>((ref) => AsrRetryAudioStore());
+final asrRetryAudioStoreProvider = Provider<AsrRetryAudioStore>(
+  (ref) => AsrRetryAudioStore(),
+);
 
 /// Restore flow ownership independently so startup can leave child controls
 /// locked if the execution file cannot be trusted.
@@ -76,10 +82,11 @@ final taskFlowExecutionRestorationProvider = FutureProvider<bool>((ref) async {
   } catch (error, stackTrace) {
     debugPrint('Failed to restore task flow executions: $error\n$stackTrace');
   }
-  ref.read(taskFlowExecutionRestoreStatusProvider.notifier).state =
-      flowExecutionsRestored
-          ? FlowExecutionRestoreStatus.ready
-          : FlowExecutionRestoreStatus.failed;
+  ref
+      .read(taskFlowExecutionRestoreStatusProvider.notifier)
+      .state = flowExecutionsRestored
+      ? FlowExecutionRestoreStatus.ready
+      : FlowExecutionRestoreStatus.failed;
   return flowExecutionsRestored;
 });
 
@@ -91,53 +98,61 @@ final catcatchStartupProvider = FutureProvider<void>((ref) async {
   await Future<void>.value();
   ref.read(taskFlowExecutionRestoreStatusProvider.notifier).state =
       FlowExecutionRestoreStatus.restoring;
-  if (DirectoryMode.enabled) {
-    void requireHistory() {
-      if (ref.read(taskFlowExecutionRestoreStatusProvider) !=
-          FlowExecutionRestoreStatus.ready) {
-        throw StateError('Task history is unavailable');
-      }
-    }
 
-    Future<void> updateReferences(String root, String from, String? to) async {
-      requireHistory();
-      final change = TaskReferences(root, from, to,
-          documentsPath: kIsWeb ? null : await AppStorage.directory);
-      DirectoryMode.rollback = change.rollback;
-      await ref.read(taskListProvider.notifier).updateReferences(change);
-      await ref.read(backgroundTasksProvider.notifier).updateReferences(change);
-      await ref.read(catcatchTasksProvider.notifier).updateReferences(change);
-      await ref.read(taskFlowListProvider.notifier).updateReferences(change);
-      await ref
-          .read(taskFlowExecutionsProvider.notifier)
-          .updateReferences(change);
+  void requireHistory() {
+    if (ref.read(taskFlowExecutionRestoreStatusProvider) !=
+        FlowExecutionRestoreStatus.ready) {
+      throw StateError('Task history is unavailable');
     }
-
-    Future<void> updateText(String path, String before, String after) async {
-      requireHistory();
-      final change = TaskReferences('texts', path, path,
-          documentsPath: kIsWeb ? null : await AppStorage.directory,
-          edit: (before: before, after: after));
-      final rollback = DirectoryMode.rollback;
-      DirectoryMode.rollback = () async {
-        try {
-          await change.rollback();
-        } finally {
-          await rollback?.call();
-        }
-      };
-      await ref.read(backgroundTasksProvider.notifier).updateReferences(change);
-    }
-
-    DirectoryMode.prepareTextEdit = updateText;
-    DirectoryMode.prepareChange = updateReferences;
-    ref.onDispose(() {
-      if (identical(DirectoryMode.prepareTextEdit, updateText))
-        DirectoryMode.prepareTextEdit = null;
-      if (identical(DirectoryMode.prepareChange, updateReferences))
-        DirectoryMode.prepareChange = null;
-    });
   }
+
+  Future<void> updateReferences(String root, String from, String? to) async {
+    requireHistory();
+    final change = TaskReferences(
+      root,
+      from,
+      to,
+      documentsPath: kIsWeb ? null : await AppStorage.directory,
+    );
+    DirectoryMode.rollback = change.rollback;
+    await ref.read(taskListProvider.notifier).updateReferences(change);
+    await ref.read(backgroundTasksProvider.notifier).updateReferences(change);
+    await ref.read(catcatchTasksProvider.notifier).updateReferences(change);
+    await ref.read(taskFlowListProvider.notifier).updateReferences(change);
+    await ref
+        .read(taskFlowExecutionsProvider.notifier)
+        .updateReferences(change);
+  }
+
+  Future<void> updateText(String path, String before, String after) async {
+    requireHistory();
+    final change = TaskReferences(
+      'texts',
+      path,
+      path,
+      documentsPath: kIsWeb ? null : await AppStorage.directory,
+      edit: (before: before, after: after),
+    );
+    final rollback = DirectoryMode.rollback;
+    DirectoryMode.rollback = () async {
+      try {
+        await change.rollback();
+      } finally {
+        await rollback?.call();
+      }
+    };
+    await ref.read(backgroundTasksProvider.notifier).updateReferences(change);
+  }
+
+  DirectoryMode.prepareTextEdit = updateText;
+  DirectoryMode.prepareChange = updateReferences;
+  ref.onDispose(() {
+    if (identical(DirectoryMode.prepareTextEdit, updateText))
+      DirectoryMode.prepareTextEdit = null;
+    if (identical(DirectoryMode.prepareChange, updateReferences))
+      DirectoryMode.prepareChange = null;
+  });
+
   await ref.read(catcatchTasksProvider.notifier).restoreUnfinishedTasks();
   await ref.read(taskListProvider.notifier).restoreFromPersistence();
   final backgroundNotifier = ref.read(backgroundTasksProvider.notifier);
@@ -165,12 +180,14 @@ final catcatchStartupProvider = FutureProvider<void>((ref) async {
     }
   }
   await ref.read(taskFlowListProvider.notifier).restoreFromPersistence();
-  final flowExecutionsRestored =
-      await ref.read(taskFlowExecutionRestorationProvider.future);
-  ref.read(taskFlowExecutionRestoreStatusProvider.notifier).state =
-      flowExecutionsRestored
-          ? FlowExecutionRestoreStatus.ready
-          : FlowExecutionRestoreStatus.failed;
+  final flowExecutionsRestored = await ref.read(
+    taskFlowExecutionRestorationProvider.future,
+  );
+  ref
+      .read(taskFlowExecutionRestoreStatusProvider.notifier)
+      .state = flowExecutionsRestored
+      ? FlowExecutionRestoreStatus.ready
+      : FlowExecutionRestoreStatus.failed;
   if (flowExecutionsRestored) {
     await ref.read(taskFlowExecutionServiceProvider).restorePendingExecutions();
   }
@@ -191,12 +208,15 @@ void _initGlobalErrorHandling() {
   // 1. 捕获 Flutter 框架层的错误（build、layout、paint 等）
   FlutterError.onError = (FlutterErrorDetails details) {
     debugPrint(
-        '[GlobalError] FlutterError type: ${details.exception.runtimeType}');
+      '[GlobalError] FlutterError type: ${details.exception.runtimeType}',
+    );
     debugPrint(
-        '[GlobalError] Stack: ${_sanitizeDiagnosticText(details.stack?.toString() ?? '')}');
+      '[GlobalError] Stack: ${_sanitizeDiagnosticText(details.stack?.toString() ?? '')}',
+    );
     if (details.context != null) {
       debugPrint(
-          '[GlobalError] Context: ${_sanitizeDiagnosticText(details.context.toString())}');
+        '[GlobalError] Context: ${_sanitizeDiagnosticText(details.context.toString())}',
+      );
     }
     final stack = details.stack ?? StackTrace.current;
     unawaited(_recordUncaughtError('FlutterError', details.exception, stack));
@@ -250,13 +270,15 @@ void _initGlobalErrorHandling() {
   };
 
   // 3. 捕获平台层错误（原生代码崩溃等）
-  if (!kIsWeb) {
+  if (!(kIsWeb)) {
     try {
       PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
         debugPrint(
-            '[GlobalError] PlatformDispatcher error type: ${error.runtimeType}');
+          '[GlobalError] PlatformDispatcher error type: ${error.runtimeType}',
+        );
         debugPrint(
-            '[GlobalError] Stack: ${_sanitizeDiagnosticText(stack.toString())}');
+          '[GlobalError] Stack: ${_sanitizeDiagnosticText(stack.toString())}',
+        );
         unawaited(_recordUncaughtError('PlatformDispatcher', error, stack));
         return true; // 已处理，不崩溃
       };
@@ -333,7 +355,8 @@ Future<void> main() async {
         }
         // If initialization fails, show an error screen
         debugPrint(
-            '[GlobalError] App initialization failed: ${e.runtimeType}\n${_sanitizeDiagnosticText(s.toString())}');
+          '[GlobalError] App initialization failed: ${e.runtimeType}\n${_sanitizeDiagnosticText(s.toString())}',
+        );
         await _recordUncaughtError('AppStartup', e, s);
         final strings = appLocalizationsForLocale(null);
         runApp(
@@ -349,9 +372,11 @@ Future<void> main() async {
     (Object error, StackTrace stack) {
       // 4. 捕获 runZonedGuarded 内的所有未捕获异步异常
       debugPrint(
-          '[GlobalError] Unhandled async error type: ${error.runtimeType}');
+        '[GlobalError] Unhandled async error type: ${error.runtimeType}',
+      );
       debugPrint(
-          '[GlobalError] Stack: ${_sanitizeDiagnosticText(stack.toString())}');
+        '[GlobalError] Stack: ${_sanitizeDiagnosticText(stack.toString())}',
+      );
       unawaited(_recordUncaughtError('Zone', error, stack));
     },
   );

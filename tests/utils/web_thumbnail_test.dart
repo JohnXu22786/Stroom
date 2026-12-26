@@ -5,7 +5,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stroom/utils/web_thumbnail.dart';
+import 'package:stroom/utils/video_manifest.dart';
+import 'package:stroom/utils/video_preview.dart';
 
 // A tiny 32x32 2-second H.264 MP4 (5 fps, CRF 40) generated with FFmpeg,
 // base64-encoded. Used to verify the web blob-URL -> canvas pipeline.
@@ -39,13 +40,22 @@ const _tinyMp4Base64 =
     'Y28AAAAAAAAAAQAAADAAAABidWR0YQAAAFptZXRhAAAAAAAAACFoZGxyAAAAAAAAAABtZGlyYXBwbAAAAAAAAAAAAAAAAC1pbHN0'
     'AAAAJal0b28AAAAdZGF0YQAAAAEAAAAATGF2ZjYyLjEyLjEwMg==';
 
+Future<Uint8List?> _preview(Uint8List bytes) async {
+  final store = await VideoManifest.library.store;
+  final path = await store.write('sample.mp4', bytes);
+  addTearDown(() => store.delete(path));
+  final record = (await VideoManifest.loadRecords()).singleWhere(
+    (r) => r.id == path,
+  );
+  return VideoPreview.load(record);
+}
+
 void main() {
-  test('web generateThumbnailFromBytes returns JPEG bytes for a real video',
-      () async {
+  test('stored video preview returns JPEG bytes for a real video', () async {
     final videoBytes = base64Decode(_tinyMp4Base64);
     expect(videoBytes.length, greaterThan(0));
 
-    final thumb = await generateThumbnailFromBytes(videoBytes);
+    final thumb = await _preview(videoBytes);
 
     // JPEG magic bytes 0xFF 0xD8
     expect(thumb, isNotNull);
@@ -54,11 +64,11 @@ void main() {
     expect(thumb[1], 0xD8);
   });
 
-  test('web generateThumbnailFromBytes returns null for garbage bytes',
-      () async {
-    final garbage =
-        Uint8List.fromList(List<int>.generate(2048, (i) => i % 256));
-    final thumb = await generateThumbnailFromBytes(garbage);
+  test('stored video preview returns null for garbage bytes', () async {
+    final garbage = Uint8List.fromList(
+      List<int>.generate(2048, (i) => i % 256),
+    );
+    final thumb = await _preview(garbage);
     expect(thumb, isNull);
   });
 }

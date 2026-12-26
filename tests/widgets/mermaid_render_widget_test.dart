@@ -1,3 +1,5 @@
+import '../support/directory_fixtures.dart';
+import '../support/directory_fixtures.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -34,6 +36,7 @@ bool _hasTextFieldHint(TextField field, String expected) {
 }
 
 void main() {
+  useTestDirectories(widgets: true);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('MermaidRenderWidget - web overlay pointer routing', () {
@@ -5109,12 +5112,12 @@ void main() {
   });
 
   group('MermaidRenderWidget - Save as MMD', () {
+    useTestDirectories(widgets: true);
     testWidgets(
       'adds one .mmd extension for names entered with or without the suffix',
       (tester) async {
         SharedPreferences.setMockInitialValues({});
         ManifestDatabase.enableTestMode();
-        TextManifest.invalidateCache();
 
         final previousPlatform = InAppWebViewPlatform.instance;
         final platform = _MermaidWebViewPlatform();
@@ -5163,7 +5166,7 @@ void main() {
             .toList();
         expect(
           savedRecords.map((record) => record.name),
-          ['diagram', 'diagram (2)', 'diagram (3)'],
+          unorderedEquals(['diagram', 'diagram (2)', 'diagram (3)']),
         );
         expect(tester.takeException(), isNull);
       },
@@ -5175,7 +5178,6 @@ void main() {
       (tester) async {
         SharedPreferences.setMockInitialValues({});
         ManifestDatabase.enableTestMode();
-        TextManifest.invalidateCache();
 
         final previousPlatform = InAppWebViewPlatform.instance;
         final platform = _MermaidWebViewPlatform();
@@ -5183,26 +5185,10 @@ void main() {
         addTearDown(() {
           InAppWebViewPlatform.instance =
               previousPlatform ?? _MermaidWebViewPlatform();
-          TextManifest.invalidateCache();
         });
 
-        // Prime TextManifest's in-memory snapshot before another writer adds a
-        // record directly to persisted storage.
         expect(await TextManifest.loadRecords(), isEmpty);
-        final persistedRecord = TextRecord(
-          name: 'diagram',
-          hash: 'persisted-diagram-hash',
-          format: 'mmd',
-          createdAt: DateTime(2024),
-          size: 1,
-          folder: '',
-          textLength: 1,
-        );
-        await ManifestDatabase.insertRecordWithFolders(
-          recordTable: ManifestTables.textRecords,
-          record: persistedRecord.toMap(),
-          folderPaths: const [],
-        );
+        await putText(TextManifest.library, 'diagram.mmd', 'other editor');
 
         await _mountReadyMermaidWidget(
           tester,
@@ -5233,7 +5219,7 @@ void main() {
           unorderedEquals(['diagram', 'diagram (2)']),
         );
         final newRecord = savedRecords.singleWhere(
-          (record) => record.hash != persistedRecord.hash,
+          (record) => record.id != 'diagram.mmd',
         );
         expect(newRecord.folder, isEmpty);
         expect(
@@ -5249,7 +5235,6 @@ void main() {
       (tester) async {
         SharedPreferences.setMockInitialValues({});
         ManifestDatabase.enableTestMode();
-        TextManifest.invalidateCache();
 
         final previousPlatform = InAppWebViewPlatform.instance;
         final platform = _MermaidWebViewPlatform();
@@ -5304,11 +5289,10 @@ void main() {
     );
 
     testWidgets(
-      'aborts after a transient manifest read failure and retries with a unique name',
+      'aborts after a transient directory read failure and retries with a unique name',
       (tester) async {
         SharedPreferences.setMockInitialValues({});
         ManifestDatabase.enableTestMode();
-        TextManifest.invalidateCache();
 
         final previousPlatform = InAppWebViewPlatform.instance;
         final platform = _MermaidWebViewPlatform();
@@ -5316,8 +5300,7 @@ void main() {
         addTearDown(() {
           InAppWebViewPlatform.instance =
               previousPlatform ?? _MermaidWebViewPlatform();
-          ManifestDatabase.beforeWebDataReadForTesting = null;
-          TextManifest.invalidateCache();
+          beforeFolderLoad = null;
         });
 
         var completedSaveCount = 0;
@@ -5343,13 +5326,11 @@ void main() {
         expect(firstSave.folder, isEmpty);
         expect(completedSaveCount, 1);
 
-        TextManifest.invalidateCache();
-        ManifestDatabase.invalidateWebDataCacheForTesting();
         var readFailureCount = 0;
-        ManifestDatabase.beforeWebDataReadForTesting = () async {
+        beforeFolderLoad = () async {
           readFailureCount++;
-          ManifestDatabase.beforeWebDataReadForTesting = null;
-          throw StateError('injected transient manifest read failure');
+          beforeFolderLoad = null;
+          throw StateError('injected transient directory read failure');
         };
 
         await tester.tap(find.byIcon(Icons.save));
@@ -5359,7 +5340,7 @@ void main() {
         expect(readFailureCount, 1);
         expect(find.byType(FolderPickerDialog), findsNothing);
         expect(completedSaveCount, 1,
-            reason: 'a failed manifest read must not be reported as a save');
+            reason: 'a failed directory read must not be reported as a save');
         expect(
           (await TextManifest.loadRecordsUncached())
               .where((record) => record.format == 'mmd')
@@ -5396,7 +5377,6 @@ void main() {
       (tester) async {
         SharedPreferences.setMockInitialValues({});
         ManifestDatabase.enableTestMode();
-        TextManifest.invalidateCache();
 
         final previousPlatform = InAppWebViewPlatform.instance;
         final platform = _MermaidWebViewPlatform();

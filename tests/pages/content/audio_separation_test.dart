@@ -1,6 +1,7 @@
 // Merged from:
 //   tests/pages/audio_separation_page_test.dart
 //   tests/pages/audio_separation_task_list_test.dart
+import '../../support/directory_fixtures.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -13,7 +14,6 @@ import 'package:stroom/pages/audio_separation_shared.dart';
 import 'package:stroom/providers/background_task_provider.dart';
 import 'package:stroom/providers/task_provider.dart';
 import 'package:stroom/services/manifest_database.dart';
-import 'package:stroom/utils/file_manifest.dart';
 import 'package:stroom/utils/video_manifest.dart';
 import 'package:stroom/pages/unified_task_list_page.dart';
 import 'package:stroom/widgets/save_to_folder_selector.dart';
@@ -53,13 +53,12 @@ Widget _buildPageLauncher(BuildContext context) {
 }
 
 void main() {
+  useTestDirectories(widgets: true);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
-    FileManifest.invalidateCache();
-    VideoManifest.invalidateCache();
   });
 
   group('Audio separation task failure localization', () {
@@ -200,7 +199,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Add a record so the dialog can open (not empty state)
-      await VideoManifest.addRecord(
+      await seedFile(VideoManifest.library,
         VideoRecord(
           name: '测试视频',
           hash: 'test_hash_vid',
@@ -247,7 +246,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Add a test video record to the manifest
-      await VideoManifest.addRecord(
+      await seedFile(VideoManifest.library,
         VideoRecord(
           name: '测试视频',
           hash: 'test_video_hash',
@@ -278,7 +277,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Add a test video record (file won't exist in test environment)
-        await VideoManifest.addRecord(
+        await seedFile(VideoManifest.library,
           VideoRecord(
             name: '缺失视频',
             hash: 'missing_video_hash',
@@ -312,7 +311,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Add a record in a subfolder
-        await VideoManifest.addRecord(
+        await seedFile(VideoManifest.library,
           VideoRecord(
             name: '视频子文件夹',
             hash: 'test_nested_hash',
@@ -343,7 +342,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Add a record so the dialog is not empty
-      await VideoManifest.addRecord(
+      await seedFile(VideoManifest.library,
         VideoRecord(
           name: '测试视频',
           hash: 'test_hash',
@@ -478,7 +477,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Add a test video record
-      await VideoManifest.addRecord(
+      await seedFile(VideoManifest.library,
         VideoRecord(
           name: '测试视频1',
           hash: 'test_hash_1',

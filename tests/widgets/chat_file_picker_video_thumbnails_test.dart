@@ -1,6 +1,9 @@
+import '../support/directory_fixtures.dart';
+
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
@@ -14,12 +17,16 @@ import 'package:stroom/utils/video_manifest.dart';
 // ============================================================================
 
 void main() {
+  useTestDirectories(widgets: true);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
-    VideoManifest.invalidateCache();
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const channel = MethodChannel('video_thumbnail');
+    messenger.setMockMethodCallHandler(channel, (_) async => Uint8List(0));
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
   });
 
   Widget buildTestApp() {
@@ -46,9 +53,10 @@ void main() {
       (tester) async {
         final firstBytes = Uint8List.fromList([1, 2, 3]);
         final secondBytes = Uint8List.fromList([4, 5, 6, 7]);
-        await VideoManifest.writeFile('first_hash.mp4', firstBytes);
-        await VideoManifest.writeFile('second_hash.mov', secondBytes);
-        await VideoManifest.addRecord(
+        await putBytes(VideoManifest.library, 'first_hash.mp4', firstBytes);
+        await putBytes(VideoManifest.library, 'second_hash.mov', secondBytes);
+        await seedFile(
+          VideoManifest.library,
           VideoRecord(
             id: 'first-video',
             name: 'duplicate',
@@ -60,7 +68,8 @@ void main() {
             duration: 1000,
           ),
         );
-        await VideoManifest.addRecord(
+        await seedFile(
+          VideoManifest.library,
           VideoRecord(
             id: 'second-video',
             name: 'duplicate',
@@ -107,15 +116,15 @@ void main() {
 
         expect(result, hasLength(2));
         expect(result![0].bytes, orderedEquals(secondBytes));
-        expect(result![0].record.id, 'second-video');
+        expect(result![0].record.id, 'second-folder/duplicate.mov');
         expect(result![0].record.folder, 'second-folder');
         expect(result![0].record.format, 'mov');
-        expect(result![0].record.duration, 2000);
+        expect(result![0].record.duration, 0);
         expect(result![1].bytes, orderedEquals(firstBytes));
-        expect(result![1].record.id, 'first-video');
+        expect(result![1].record.id, 'first-folder/duplicate.mp4');
         expect(result![1].record.folder, 'first-folder');
         expect(result![1].record.format, 'mp4');
-        expect(result![1].record.duration, 1000);
+        expect(result![1].record.duration, 0);
       },
     );
 
@@ -151,8 +160,9 @@ void main() {
       (const Locale('en', 'US'), '5 sec'),
       (const Locale('zh', 'CN'), '5秒'),
     ]) {
-      testWidgets('$locale localizes the video duration', (tester) async {
-        await VideoManifest.addRecord(
+      testWidgets('$locale omits unknown video duration', (tester) async {
+        await seedFile(
+          VideoManifest.library,
           VideoRecord(
             name: 'timed_video',
             hash: 'timed_video_hash',
@@ -181,7 +191,7 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
         expect(find.text('timed_video'), findsOneWidget);
-        expect(find.text(expectedDuration), findsOneWidget);
+        expect(find.text(expectedDuration), findsNothing);
       });
     }
 
@@ -189,7 +199,8 @@ void main() {
       tester,
     ) async {
       // Insert a video record into the test database
-      await VideoManifest.addRecord(
+      await seedFile(
+        VideoManifest.library,
         VideoRecord(
           name: 'test_video',
           hash: 'test_hash_1',
@@ -224,11 +235,10 @@ void main() {
       expect(find.byIcon(Icons.videocam_outlined), findsAtLeastNWidgets(1));
     });
 
-    testWidgets('video thumbnail shows Image.memory when cached data exists', (
-      tester,
-    ) async {
+    testWidgets('video listing needs no persistent thumbnail', (tester) async {
       // Insert a video record
-      await VideoManifest.addRecord(
+      await seedFile(
+        VideoManifest.library,
         VideoRecord(
           name: 'cached_video',
           hash: 'cached_hash',
@@ -238,17 +248,6 @@ void main() {
           duration: 3000,
         ),
       );
-
-      // Write a cached thumbnail (256 bytes of valid-looking data)
-      final thumbData = Uint8List(256);
-      thumbData[0] = 0xFF;
-      thumbData[1] = 0xD8;
-      thumbData[2] = 0xFF;
-      await VideoManifest.writeThumbnail('cached_hash', thumbData);
-
-      // Verify thumbnail was stored
-      final stored = await VideoManifest.readThumbnail('cached_hash');
-      expect(stored, isNotNull);
 
       await tester.pumpWidget(buildTestApp());
 
@@ -270,7 +269,8 @@ void main() {
       tester,
     ) async {
       // Insert a video record WITHOUT thumbnail
-      await VideoManifest.addRecord(
+      await seedFile(
+        VideoManifest.library,
         VideoRecord(
           name: 'no_thumb_video',
           hash: 'no_thumb_hash',

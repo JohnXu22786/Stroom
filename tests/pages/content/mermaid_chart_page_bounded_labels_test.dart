@@ -13,7 +13,6 @@ import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/l10n/app_localizations_pt.dart';
 import 'package:stroom/pages/mermaid_chart_page.dart';
 import 'package:stroom/services/manifest_database.dart';
-import 'package:stroom/utils/text_manifest.dart';
 import 'package:stroom/widgets/constrained_text.dart';
 
 import '../../support/mermaid_test_webview.dart';
@@ -122,7 +121,6 @@ void main() {
     });
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
-    TextManifest.invalidateCache();
   });
 
   testWidgets(

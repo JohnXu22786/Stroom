@@ -10,8 +10,13 @@ import 'directory_mode.dart';
 /// One exact, root-scoped substitution, also usable on decoded migration rows.
 /// Only schema fields identifying actual files and output folders are touched.
 class TaskReferences {
-  TaskReferences(this.root, this.from, this.to,
-      {this.documentsPath, this.edit});
+  TaskReferences(
+    this.root,
+    this.from,
+    this.to, {
+    this.documentsPath,
+    this.edit,
+  });
   final ({String before, String after})? edit;
   final String root;
   final String from;
@@ -21,12 +26,18 @@ class TaskReferences {
 
   /// Keep a picker selection current until a notifier owns the task.
   static StreamSubscription<DirectoryChange>? watchFolder(
-      String library, String Function() read, void Function(String) update) {
-    if (!DirectoryMode.enabled) return null;
+    String library,
+    String Function() read,
+    void Function(String) update,
+  ) {
     return DirectoryMode.changes.listen((event) {
       final previous = read();
-      final next = TaskReferences(event.root, event.from, event.to)
-              .relative(library, previous) ??
+      final next =
+          TaskReferences(
+            event.root,
+            event.from,
+            event.to,
+          ).relative(library, previous) ??
           '';
       if (previous != next) update(next);
     });
@@ -35,7 +46,8 @@ class TaskReferences {
   String? relative(String library, String? value) {
     if (library != root ||
         value == null ||
-        (value != from && !value.startsWith('$from/'))) return value;
+        (value != from && !value.startsWith('$from/')))
+      return value;
     return to == null ? null : '$to${value.substring(from.length)}';
   }
 
@@ -53,7 +65,9 @@ class TaskReferences {
       final prefix = '${p.join(documentsPath!, root)}${p.separator}';
       if (value.startsWith(prefix)) {
         final path = relative(
-            root, value.substring(prefix.length).replaceAll(p.separator, '/'));
+          root,
+          value.substring(prefix.length).replaceAll(p.separator, '/'),
+        );
         return path == null
             ? null
             : '$prefix${path.replaceAll('/', p.separator)}';
@@ -62,8 +76,12 @@ class TaskReferences {
     return value;
   }
 
-  bool _field(Map map, String key, String? Function(String) convert,
-      {bool required = false}) {
+  bool _field(
+    Map map,
+    String key,
+    String? Function(String) convert, {
+    bool required = false,
+  }) {
     final old = map[key];
     if (old is! String) return false;
     final next = convert(old);
@@ -77,17 +95,24 @@ class TaskReferences {
     return true;
   }
 
-  bool _relative(Map map, String key, String library,
-          {bool required = false}) =>
-      _field(map, key, (v) => relative(library, v), required: required);
+  bool _relative(
+    Map map,
+    String key,
+    String library, {
+    bool required = false,
+  }) => _field(map, key, (v) => relative(library, v), required: required);
 
   bool synthesis(Map map) {
     var changed = _field(map, 'downloadedFilePath', resolved);
     changed |= _relative(map, 'replaceRecordId', 'tts_audio');
     changed |= _relative(map, 'folder', 'tts_audio', required: true);
     if (map['customParams'] is Map)
-      changed |= _relative(map['customParams'], 'saveFolder', 'tts_audio',
-          required: true);
+      changed |= _relative(
+        map['customParams'],
+        'saveFolder',
+        'tts_audio',
+        required: true,
+      );
     return changed;
   }
 
@@ -99,8 +124,11 @@ class TaskReferences {
           (path != 'texts/$from' &&
               (documentsPath == null ||
                   path !=
-                      p.join(documentsPath!, 'texts',
-                          from.replaceAll('/', p.separator))))) {
+                      p.join(
+                        documentsPath!,
+                        'texts',
+                        from.replaceAll('/', p.separator),
+                      )))) {
         return false;
       }
       map['outputVersion'] = version.after;
@@ -109,9 +137,12 @@ class TaskReferences {
     var changed = _field(map, 'downloadedFilePath', resolved);
     changed |= _relative(map, 'resultFolder', 'texts', required: true);
     if (map['retryData'] is Map)
-      changed |= _relative(map['retryData'], 'saveFolder',
-          map['type'] == 'audioSeparation' ? 'tts_audio' : 'texts',
-          required: true);
+      changed |= _relative(
+        map['retryData'],
+        'saveFolder',
+        map['type'] == 'audioSeparation' ? 'tts_audio' : 'texts',
+        required: true,
+      );
     return changed;
   }
 
@@ -148,7 +179,7 @@ class TaskReferences {
     final library = const {
       'audio': 'tts_audio',
       'image': 'pictures',
-      'video': 'videos'
+      'video': 'videos',
     }[type];
     final text = top ? 'inputText' : 'text';
     var changed = false;
@@ -160,8 +191,8 @@ class TaskReferences {
         map[text] = path.isEmpty
             ? ''
             : documentsPath == null
-                ? '$root/$path'
-                : p.joinAll([documentsPath!, root, ...path.split('/')]);
+            ? '$root/$path'
+            : p.joinAll([documentsPath!, root, ...path.split('/')]);
         if (path.isNotEmpty)
           map[top ? 'inputFileName' : 'fileName'] = p.posix.basename(path);
       }
@@ -205,7 +236,8 @@ class TaskReferences {
         if (sources == null ||
             index is! int ||
             index < 0 ||
-            index >= sources.length) continue;
+            index >= sources.length)
+          continue;
         final source = sources[index];
         if (source is Map &&
             source['fileReference'] is String &&
@@ -216,7 +248,7 @@ class TaskReferences {
       }
       for (final item in [
         step,
-        ...(step['childOperations'] as List? ?? const []).whereType<Map>()
+        ...(step['childOperations'] as List? ?? const []).whereType<Map>(),
       ]) {
         if (item['result'] is Map) changed |= _result(item['result']);
       }
@@ -259,9 +291,11 @@ class TaskReferences {
       if (old is Map && next is Map && value is Map) {
         _restore(value, old, next);
       } else if (old is List && next is List && value is List) {
-        for (var i = 0;
-            i < old.length && i < next.length && i < value.length;
-            i++) {
+        for (
+          var i = 0;
+          i < old.length && i < next.length && i < value.length;
+          i++
+        ) {
           if (old[i] is Map &&
               next[i] is Map &&
               value[i] is Map &&
@@ -292,25 +326,29 @@ class TaskReferences {
     final journal = <Object, ({T old, T next})>{};
     final next = read().map((item) {
       final row = fields(item);
-      if (!rewrite(row)) return item;
+      if (!(rewrite(row))) return item;
       final result = apply(item, row);
       journal[identity(item)] = (old: item, next: result);
       return result;
     }).toList();
     if (journal.isEmpty) return;
     _undo.add(() async {
-      publish(read().map((item) {
-        final pair = journal[identity(item)];
-        if (pair == null) return item;
-        if (identical(item, pair.next)) return pair.old;
-        final current = fields(item);
-        _restore(current, fields(pair.old), fields(pair.next));
-        return apply(item, current);
-      }).toList());
-      if (!await persist()) throw StateError('Task reference rollback failed');
+      publish(
+        read().map((item) {
+          final pair = journal[identity(item)];
+          if (pair == null) return item;
+          if (identical(item, pair.next)) return pair.old;
+          final current = fields(item);
+          _restore(current, fields(pair.old), fields(pair.next));
+          return apply(item, current);
+        }).toList(),
+      );
+      if (!(await persist()))
+        throw StateError('Task reference rollback failed');
     });
     publish(next);
-    if (!await persist()) throw StateError('Task reference persistence failed');
+    if (!(await persist()))
+      throw StateError('Task reference persistence failed');
   }
 
   Future<void> rollback() async {
@@ -323,9 +361,9 @@ class TaskReferences {
 abstract final class WebTaskSnapshots {
   static bool get enabled => kIsWeb && DirectoryMode.enabled;
   static Future<void> save(String key, String value) =>
-      WebFileStore.write('task_snapshots/$key', utf8.encode(value));
+      WebFileStore.write(key, utf8.encode(value));
   static Future<String?> load(String key) async {
-    final bytes = await WebFileStore.read('task_snapshots/$key');
+    final bytes = await WebFileStore.read(key);
     return bytes == null ? null : utf8.decode(bytes);
   }
 }

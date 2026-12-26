@@ -13,7 +13,6 @@ import 'package:stroom/services/app_log_service.dart';
 import 'package:stroom/services/backup_location_manager.dart';
 import 'package:stroom/services/backup_service.dart';
 import 'package:stroom/services/manifest_database.dart';
-import 'package:stroom/utils/text_manifest.dart';
 
 class _MissingBackupPicker extends FilePickerPlatform {
   @override
@@ -80,7 +79,6 @@ void main() {
     AppLogService.disableFileLogging();
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
-    TextManifest.invalidateCache();
   });
 
   // Unit owner: vertical_backup_error.

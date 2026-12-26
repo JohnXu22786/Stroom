@@ -1,4 +1,7 @@
+import 'package:stroom/services/directory_mode.dart';
 // ignore_for_file: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
+
+import '../support/directory_fixtures.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -60,6 +63,7 @@ class _CancelOnCompletedStepBackground extends BackgroundTaskNotifier {
 }
 
 void main() {
+  useTestDirectories();
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late Directory directory;
@@ -87,8 +91,6 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
-    FileManifest.invalidateCache();
-    TextManifest.invalidateCache();
     backgroundNotifiers = <BackgroundTaskNotifier>{};
     disposedBackgroundNotifiers.clear();
     executions = TaskFlowExecutionNotifier();
@@ -122,32 +124,38 @@ void main() {
     Map<String, dynamic> typeConfig = const {},
     List<CustomParam> customParams = const [],
   }) {
-    return ProviderEntriesState(entries: [
-      ProviderEntry(name: type, type: type, configs: [
-        ProviderConfigItem(
-          id: 'config',
-          host: host,
-          key: 'test-key',
-          models: [
-            ModelConfig(
-              id: 'model',
-              name: 'Test',
-              modelId: 'test',
-              typeConfig: typeConfig,
-              customParams: customParams,
+    return ProviderEntriesState(
+      entries: [
+        ProviderEntry(
+          name: type,
+          type: type,
+          configs: [
+            ProviderConfigItem(
+              id: 'config',
+              host: host,
+              key: 'test-key',
+              models: [
+                ModelConfig(
+                  id: 'model',
+                  name: 'Test',
+                  modelId: 'test',
+                  typeConfig: typeConfig,
+                  customParams: customParams,
+                ),
+              ],
             ),
           ],
         ),
-      ]),
-    ]);
+      ],
+    );
   }
 
   TaskFlowBlock blockFor(BlockType type) => TaskFlowBlock(
-        typeKey: type,
-        params: {
-          'modelRef': {'configId': 'config', 'modelId': 'model'},
-        },
-      );
+    typeKey: type,
+    params: {
+      'modelRef': {'configId': 'config', 'modelId': 'model'},
+    },
+  );
 
   for (final type in [BlockType.asr, BlockType.ocr]) {
     test('${type.name} late response cannot save after cancellation', () async {
@@ -158,7 +166,8 @@ void main() {
       final source =
           await File('${directory.path}/input.${isAsr ? 'wav' : 'png'}')
               .writeAsBytes(
-                  isAsr ? pcmToWav(Uint8List.fromList([0, 0])) : _validPng());
+                isAsr ? pcmToWav(Uint8List.fromList([0, 0])) : _validPng(),
+              );
       final pending = isAsr
           ? executeAsrBlock(
               block: blockFor(type),
@@ -196,12 +205,15 @@ void main() {
       await arrived.future.timeout(const Duration(seconds: 5));
       executions.cancelExecution(execId);
       expect(
-          executions.execution(execId)?.status, FlowExecutionStatus.cancelled);
+        executions.execution(execId)?.status,
+        FlowExecutionStatus.cancelled,
+      );
       release.complete('late result');
       await assertion;
 
-      final hash =
-          computeTextHash(Uint8List.fromList(utf8.encode('late result')));
+      final hash = legacyFixtureHash(
+        Uint8List.fromList(utf8.encode('late result')),
+      );
       expect(await TextManifest.loadRecords(), isEmpty);
       expect(await WebFileStore.exists('texts/$hash.txt'), isFalse);
       if (isAsr) {
@@ -210,7 +222,9 @@ void main() {
         expect(background.state, isEmpty);
       }
       expect(
-          executions.execution(execId)?.status, FlowExecutionStatus.cancelled);
+        executions.execution(execId)?.status,
+        FlowExecutionStatus.cancelled,
+      );
     });
 
     test('${type.name} response still saves for an active execution', () async {
@@ -218,7 +232,8 @@ void main() {
       final source =
           await File('${directory.path}/active.${isAsr ? 'wav' : 'png'}')
               .writeAsBytes(
-                  isAsr ? pcmToWav(Uint8List.fromList([0, 0])) : _validPng());
+                isAsr ? pcmToWav(Uint8List.fromList([0, 0])) : _validPng(),
+              );
       final result = await (isAsr
           ? executeAsrBlock(
               block: blockFor(type),
@@ -249,8 +264,10 @@ void main() {
       final records = await TextManifest.loadRecords();
       expect(records, hasLength(1));
       expect(records.single.name, startsWith(isAsr ? '语音识别_' : '文字识别_'));
-      expect(await TextManifest.readText(records.single.storageFileName),
-          'active result');
+      expect(
+        await TextManifest.readText(records.single.storageFileName),
+        'active result',
+      );
       expect(background.state.single.status, TaskStatus.completed);
       expect(executions.execution(execId)?.status, FlowExecutionStatus.running);
     });
@@ -288,28 +305,32 @@ void main() {
     Map<String, dynamic>? requestBody;
     String? requestUrl;
     final dio = Dio()
-      ..interceptors.add(InterceptorsWrapper(
-        onRequest: (options, handler) {
-          requestBody = Map<String, dynamic>.from(options.data as Map);
-          requestUrl = options.uri.toString();
-          handler.resolve(Response(
-            requestOptions: options,
-            statusCode: 200,
-            data: {
-              'choices': [
-                {
-                  'finish_reason': 'length',
-                  'message': {
-                    'content': [
-                      {'type': 'text', 'text': 'partial OCR text'},
-                    ],
-                  },
+      ..interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            requestBody = Map<String, dynamic>.from(options.data as Map);
+            requestUrl = options.uri.toString();
+            handler.resolve(
+              Response(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'choices': [
+                    {
+                      'finish_reason': 'length',
+                      'message': {
+                        'content': [
+                          {'type': 'text', 'text': 'partial OCR text'},
+                        ],
+                      },
+                    },
+                  ],
                 },
-              ],
-            },
-          ));
-        },
-      ));
+              ),
+            );
+          },
+        ),
+      );
 
     await expectLater(
       executeOcrBlock(
@@ -340,101 +361,100 @@ void main() {
     expect(background.state.single.status, TaskStatus.failed);
     expect(background.state.single.result, 'partial OCR text');
     expect(background.state.single.steps.first.status, BgStepStatus.failed);
-    expect(executions.execution(execId)?.subTasks.single.status,
-        TaskStatus.failed);
+    expect(
+      executions.execution(execId)?.subTasks.single.status,
+      TaskStatus.failed,
+    );
     expect(await TextManifest.loadRecords(), isEmpty);
   });
 
   Future<String> separateVideo(String input) => executeAudioSeparationBlock(
-        def: BlockTypeDefinition.audioSeparation,
-        block: TaskFlowBlock(typeKey: BlockType.audioSeparation),
-        input: input,
-        execId: execId,
-        execNotifier: executions,
-        flowSubTask: subTask,
-        bgNotifier: background,
-      );
+    def: BlockTypeDefinition.audioSeparation,
+    block: TaskFlowBlock(typeKey: BlockType.audioSeparation),
+    input: input,
+    execId: execId,
+    execNotifier: executions,
+    flowSubTask: subTask,
+    bgNotifier: background,
+  );
 
-  test('web audio metadata yields while hashing large output', () async {
-    final bytes = Uint8List(2 * 1024 * 1024);
-    for (var index = 0; index < bytes.length; index++) {
-      bytes[index] = (index * 17) & 0xff;
-    }
-    var hashingFinished = false;
-    final metadata = computeAudioMetaWithEventLoopYield(bytes).then((value) {
-      hashingFinished = true;
-      return value;
-    });
-
-    await Future<void>.delayed(Duration.zero);
-
-    expect(hashingFinished, isFalse);
-    final result = await metadata;
-    expect(result.$1, computeAudioHash(bytes));
-    expect(result.$2, 'pcm');
-  });
+  test(
+    'temporary audio outputs have independent names for identical data',
+    () async {
+      final data = Uint8List(2 * 1024 * 1024);
+      final first = await computeAudioMetaWithEventLoopYield(data);
+      final second = await computeAudioMetaWithEventLoopYield(data);
+      expect(first.$1, isNot(second.$1));
+      expect(first.$2, 'pcm');
+    },
+  );
 
   test('separates a video stored behind a WebFileStore key', () async {
     const key = 'videos/library_clip.mp4';
-    final video =
-        await File('tests/fixtures/catcatch/audio_only.mp4').readAsBytes();
-    await WebFileStore.write(key, video);
+    final video = await File('tests/fixtures/catcatch/audio_only.mp4')
+        .readAsBytes();
+    await (await DirectoryMode.store('videos'))
+        .write(key.substring('videos/'.length), video);
 
     final outputPath = await separateVideo(key);
 
-    expect(await WebFileStore.read(outputPath), isNotEmpty);
+    expect(await File(outputPath).readAsBytes(), isNotEmpty);
     expect(await FileManifest.loadRecords(), hasLength(1));
   });
 
   test('separates a video from a native file path', () async {
-    final video =
-        await File('tests/fixtures/catcatch/audio_only.mp4').readAsBytes();
-    final inputFile =
-        await File('${directory.path}/native_clip.mp4').writeAsBytes(video);
+    final video = await File('tests/fixtures/catcatch/audio_only.mp4')
+        .readAsBytes();
+    final inputFile = await File('${directory.path}/native_clip.mp4')
+        .writeAsBytes(video);
 
     final outputPath = await separateVideo(inputFile.path);
 
-    expect(await WebFileStore.read(outputPath), isNotEmpty);
+    expect(await File(outputPath).readAsBytes(), isNotEmpty);
     expect(await FileManifest.loadRecords(), hasLength(1));
   });
 
-  test('does not start a WebFileStore read after cancellation during yield',
-      () async {
-    const key = 'videos/cancel_before_read.mp4';
-    await WebFileStore.write(key, Uint8List.fromList([1]));
-    var readCalls = 0;
+  test(
+    'does not start a WebFileStore read after cancellation during yield',
+    () async {
+      const key = 'videos/cancel_before_read.mp4';
+      await (await DirectoryMode.store('videos'))
+          .write(key.substring('videos/'.length), Uint8List.fromList([1]));
+      var readCalls = 0;
 
-    final pending = executeAudioSeparationBlock(
-      def: BlockTypeDefinition.audioSeparation,
-      block: TaskFlowBlock(typeKey: BlockType.audioSeparation),
-      input: key,
-      execId: execId,
-      execNotifier: executions,
-      flowSubTask: subTask,
-      bgNotifier: background,
-      readWebFileBytes: (_) {
-        readCalls++;
-        return Future.value(Uint8List.fromList([1]));
-      },
-    );
-    // The executor is suspended at its first frame yield, immediately before
-    // it checks the WebFileStore key and starts reading the input.
-    executions.cancelExecution(execId);
+      final pending = executeAudioSeparationBlock(
+        def: BlockTypeDefinition.audioSeparation,
+        block: TaskFlowBlock(typeKey: BlockType.audioSeparation),
+        input: key,
+        execId: execId,
+        execNotifier: executions,
+        flowSubTask: subTask,
+        bgNotifier: background,
+        readWebFileBytes: (_) {
+          readCalls++;
+          return Future.value(Uint8List.fromList([1]));
+        },
+      );
+      // The executor is suspended at its first frame yield, immediately before
+      // it checks the WebFileStore key and starts reading the input.
+      executions.cancelExecution(execId);
 
-    await expectLater(pending, throwsA(isA<BlockExecutionException>()));
+      await expectLater(pending, throwsA(isA<BlockExecutionException>()));
 
-    expect(readCalls, 0);
-    expect(
-      executions.execution(execId)?.status,
-      FlowExecutionStatus.cancelled,
-    );
-  });
+      expect(readCalls, 0);
+      expect(
+        executions.execution(execId)?.status,
+        FlowExecutionStatus.cancelled,
+      );
+    },
+  );
 
   test('active flow still reads and separates a WebFileStore input', () async {
     const key = 'videos/active_read.mp4';
-    final video =
-        await File('tests/fixtures/catcatch/audio_only.mp4').readAsBytes();
-    await WebFileStore.write(key, video);
+    final video = await File('tests/fixtures/catcatch/audio_only.mp4')
+        .readAsBytes();
+    await (await DirectoryMode.store('videos'))
+        .write(key.substring('videos/'.length), video);
     final extracted = pcmToWav(Uint8List.fromList([0, 0]));
     var readCalls = 0;
 
@@ -459,67 +479,66 @@ void main() {
     );
 
     expect(readCalls, 1);
-    expect(outputPath, 'tts_audio/${computeAudioHash(extracted)}.wav');
-    expect(await WebFileStore.read(outputPath), extracted);
+    expect(outputPath, endsWith((await FileManifest.loadRecords()).single.id));
+    expect(await File(outputPath).readAsBytes(), extracted);
     expect(await FileManifest.loadRecords(), hasLength(1));
-    expect(
-      executions.execution(execId)?.status,
-      FlowExecutionStatus.running,
-    );
+    expect(executions.execution(execId)?.status, FlowExecutionStatus.running);
   });
 
-  test('does not start metadata hashing after cancellation during yield',
-      () async {
-    final source = await File('${directory.path}/cancel_before_hash.mp4')
+  test(
+    'does not start metadata hashing after cancellation during yield',
+    () async {
+      final source = await File('${directory.path}/cancel_before_hash.mp4')
+          .writeAsBytes([1]);
+      final extracted = pcmToWav(Uint8List.fromList([0, 0]));
+      final cancellationScheduled = Completer<void>();
+      disposeBackground(background);
+      final cancellingBackground = _CancelOnCompletedStepBackground();
+      background = cancellingBackground;
+      backgroundNotifiers.add(background);
+      cancellingBackground.onRunningStep = () {
+        scheduleMicrotask(() {
+          executions.cancelExecution(execId);
+          cancellationScheduled.complete();
+        });
+      };
+      final pendingMetadata = Completer<(String, String)>();
+      var metadataCalls = 0;
+
+      final pending = executeAudioSeparationBlock(
+        def: BlockTypeDefinition.audioSeparation,
+        block: TaskFlowBlock(typeKey: BlockType.audioSeparation),
+        input: source.path,
+        execId: execId,
+        execNotifier: executions,
+        flowSubTask: subTask,
+        bgNotifier: background,
+        extractAudio: (_, __) => Future.value(extracted),
+        computeAudioMeta: (_) {
+          metadataCalls++;
+          return pendingMetadata.future;
+        },
+      );
+
+      await expectLater(
+        pending.timeout(const Duration(seconds: 2)),
+        throwsA(isA<BlockExecutionException>()),
+      );
+      await cancellationScheduled.future;
+      pendingMetadata.complete((legacyFixtureHash(extracted), 'wav'));
+
+      expect(metadataCalls, 0);
+      expect(
+        executions.execution(execId)?.status,
+        FlowExecutionStatus.cancelled,
+      );
+      expect(await FileManifest.loadRecords(), isEmpty);
+    },
+  );
+
+  test('active flow persists separated audio without hashing', () async {
+    final source = await File('${directory.path}/active_metadata.mp4')
         .writeAsBytes([1]);
-    final extracted = pcmToWav(Uint8List.fromList([0, 0]));
-    final cancellationScheduled = Completer<void>();
-    disposeBackground(background);
-    final cancellingBackground = _CancelOnCompletedStepBackground();
-    background = cancellingBackground;
-    backgroundNotifiers.add(background);
-    cancellingBackground.onRunningStep = () {
-      scheduleMicrotask(() {
-        executions.cancelExecution(execId);
-        cancellationScheduled.complete();
-      });
-    };
-    final pendingMetadata = Completer<(String, String)>();
-    var metadataCalls = 0;
-
-    final pending = executeAudioSeparationBlock(
-      def: BlockTypeDefinition.audioSeparation,
-      block: TaskFlowBlock(typeKey: BlockType.audioSeparation),
-      input: source.path,
-      execId: execId,
-      execNotifier: executions,
-      flowSubTask: subTask,
-      bgNotifier: background,
-      extractAudio: (_, __) => Future.value(extracted),
-      computeAudioMeta: (_) {
-        metadataCalls++;
-        return pendingMetadata.future;
-      },
-    );
-
-    await expectLater(
-      pending.timeout(const Duration(seconds: 2)),
-      throwsA(isA<BlockExecutionException>()),
-    );
-    await cancellationScheduled.future;
-    pendingMetadata.complete((computeAudioHash(extracted), 'wav'));
-
-    expect(metadataCalls, 0);
-    expect(
-      executions.execution(execId)?.status,
-      FlowExecutionStatus.cancelled,
-    );
-    expect(await FileManifest.loadRecords(), isEmpty);
-  });
-
-  test('active flow still hashes and persists separated audio', () async {
-    final source =
-        await File('${directory.path}/active_metadata.mp4').writeAsBytes([1]);
     final extracted = pcmToWav(Uint8List.fromList([0, 0]));
     var metadataCalls = 0;
 
@@ -538,19 +557,17 @@ void main() {
       },
     );
 
-    expect(metadataCalls, 1);
-    expect(outputPath, 'tts_audio/${computeAudioHash(extracted)}.wav');
-    expect(await WebFileStore.read(outputPath), extracted);
+    expect(metadataCalls, 0);
+    expect(outputPath, endsWith((await FileManifest.loadRecords()).single.id));
+    expect(await File(outputPath).readAsBytes(), extracted);
     expect(await FileManifest.loadRecords(), hasLength(1));
-    expect(
-      executions.execution(execId)?.status,
-      FlowExecutionStatus.running,
-    );
+    expect(executions.execution(execId)?.status, FlowExecutionStatus.running);
   });
 
   test('cancellation releases a pending WebFileStore read', () async {
     const key = 'videos/pending_clip.mp4';
-    await WebFileStore.write(key, Uint8List.fromList([1]));
+    await (await DirectoryMode.store('videos'))
+        .write(key.substring('videos/'.length), Uint8List.fromList([1]));
     final readStarted = Completer<void>();
     final releaseRead = Completer<Uint8List?>();
     var extractionStarted = false;
@@ -587,53 +604,63 @@ void main() {
     expect(executions.execution(execId)?.status, FlowExecutionStatus.cancelled);
   });
 
-  test('cancellation releases an active separation wait before work finishes',
-      () async {
-    final source = await File('${directory.path}/input.mp4').writeAsBytes([1]);
-    final entered = Completer<void>();
-    final release = Completer<Uint8List>();
-    final extracted = pcmToWav(Uint8List.fromList([0, 0]));
-    final pending = executeAudioSeparationBlock(
-      def: BlockTypeDefinition.audioSeparation,
-      block: TaskFlowBlock(typeKey: BlockType.audioSeparation),
-      input: source.path,
-      execId: execId,
-      execNotifier: executions,
-      flowSubTask: subTask,
-      bgNotifier: background,
-      extractAudio: (_, __) {
-        entered.complete();
-        return release.future;
-      },
-    );
-    final assertion = expectLater(
-      pending.timeout(const Duration(seconds: 2)),
-      throwsA(isA<BlockExecutionException>()),
-    );
-    await entered.future.timeout(const Duration(seconds: 5));
-    executions.cancelExecution(execId);
-    try {
-      await assertion;
-    } finally {
-      release.complete(extracted);
-    }
-    expect(await FileManifest.loadRecords(), isEmpty);
-    expect(
-      await WebFileStore.exists('tts_audio/${computeAudioHash(extracted)}.wav'),
-      isFalse,
-    );
-    expect(background.state.single.status, isNot(TaskStatus.completed));
-    expect(executions.execution(execId)?.status, FlowExecutionStatus.cancelled);
-  });
+  test(
+    'cancellation releases an active separation wait before work finishes',
+    () async {
+      final source = await File('${directory.path}/input.mp4')
+          .writeAsBytes([1]);
+      final entered = Completer<void>();
+      final release = Completer<Uint8List>();
+      final extracted = pcmToWav(Uint8List.fromList([0, 0]));
+      final pending = executeAudioSeparationBlock(
+        def: BlockTypeDefinition.audioSeparation,
+        block: TaskFlowBlock(typeKey: BlockType.audioSeparation),
+        input: source.path,
+        execId: execId,
+        execNotifier: executions,
+        flowSubTask: subTask,
+        bgNotifier: background,
+        extractAudio: (_, __) {
+          entered.complete();
+          return release.future;
+        },
+      );
+      final assertion = expectLater(
+        pending.timeout(const Duration(seconds: 2)),
+        throwsA(isA<BlockExecutionException>()),
+      );
+      await entered.future.timeout(const Duration(seconds: 5));
+      executions.cancelExecution(execId);
+      try {
+        await assertion;
+      } finally {
+        release.complete(extracted);
+      }
+      expect(await FileManifest.loadRecords(), isEmpty);
+      expect(
+        await WebFileStore.exists(
+          'tts_audio/${legacyFixtureHash(extracted)}.wav',
+        ),
+        isFalse,
+      );
+      expect(background.state.single.status, isNot(TaskStatus.completed));
+      expect(
+        executions.execution(execId)?.status,
+        FlowExecutionStatus.cancelled,
+      );
+    },
+  );
 
   test('cancellation after audio write removes unreferenced output', () async {
-    final source = await File(
-      '${directory.path}/written.mp4',
-    ).writeAsBytes([1]);
+    final source = await File('${directory.path}/written.mp4')
+        .writeAsBytes([1]);
     final extracted = pcmToWav(Uint8List.fromList([0, 0]));
-    final storageName = '${computeAudioHash(extracted)}.wav';
-    var canceledAfterWrite = false;
-
+    final sibling = await FileManifest.library.save(
+      '',
+      '音频分离_written',
+      'wav',
+      extracted,
+    );
     await expectLater(
       executeAudioSeparationBlock(
         def: BlockTypeDefinition.audioSeparation,
@@ -645,414 +672,33 @@ void main() {
         bgNotifier: background,
         extractAudio: (_, __) async => extracted,
         onAudioFileWritten: () async {
-          expect(await WebFileStore.exists('tts_audio/$storageName'), isTrue);
-          expect(await FileManifest.loadRecords(), isEmpty);
-          canceledAfterWrite = true;
+          expect(await FileManifest.loadRecords(), hasLength(2));
           executions.cancelExecution(execId);
         },
       ),
       throwsA(isA<BlockExecutionException>()),
     );
-
-    expect(canceledAfterWrite, isTrue);
-    expect(await FileManifest.loadRecords(), isEmpty);
-    expect(await WebFileStore.exists('tts_audio/$storageName'), isFalse);
+    expect((await FileManifest.loadRecords()).single.id, sibling.id);
+    expect(await FileManifest.readFile(sibling.id), extracted);
   });
 
   test(
-    'cancellation after audio write keeps output referenced by a record',
+    'folder removal preserves an independent identical audio file',
     () async {
-      final source = await File(
-        '${directory.path}/shared.mp4',
-      ).writeAsBytes([1]);
-      final extracted = pcmToWav(Uint8List.fromList([0, 0]));
-      final storageName = '${computeAudioHash(extracted)}.wav';
-      final existingRecord = AudioRecord(
-        name: 'Existing audio',
-        hash: computeAudioHash(extracted),
-        format: 'wav',
-        createdAt: DateTime.now(),
-        size: extracted.length,
-      );
-      await FileManifest.writeFile(storageName, extracted);
-      await FileManifest.addRecord(existingRecord);
-
-      await expectLater(
-        executeAudioSeparationBlock(
-          def: BlockTypeDefinition.audioSeparation,
-          block: TaskFlowBlock(typeKey: BlockType.audioSeparation),
-          input: source.path,
-          execId: execId,
-          execNotifier: executions,
-          flowSubTask: subTask,
-          bgNotifier: background,
-          extractAudio: (_, __) async => extracted,
-          onAudioFileWritten: () async => executions.cancelExecution(execId),
-        ),
-        throwsA(isA<BlockExecutionException>()),
-      );
-
-      final records = await FileManifest.loadRecords();
-      expect(records, hasLength(1));
-      expect(records.single.id, existingRecord.id);
-      expect(await WebFileStore.read('tts_audio/$storageName'), extracted);
+      final bytes = Uint8List.fromList([3, 4, 5]);
+      await FileManifest.addFolder('to_remove');
+      await FileManifest.library.save('to_remove', 'same', 'wav', bytes);
+      final keep = await FileManifest.library.save('', 'same', 'wav', bytes);
+      await FileManifest.removeFolder('to_remove');
+      expect(await FileManifest.readFile(keep.id), bytes);
+      expect((await FileManifest.loadRecords()).single.id, keep.id);
     },
   );
 
-  test('cancellation keeps output when checking manifest references fails',
-      () async {
-    final source = await File(
-      '${directory.path}/unknown_references.mp4',
-    ).writeAsBytes([1]);
-    final extracted = pcmToWav(Uint8List.fromList([0, 0]));
-    final storageName = '${computeAudioHash(extracted)}.wav';
-
-    await expectLater(
-      executeAudioSeparationBlock(
-        def: BlockTypeDefinition.audioSeparation,
-        block: TaskFlowBlock(typeKey: BlockType.audioSeparation),
-        input: source.path,
-        execId: execId,
-        execNotifier: executions,
-        flowSubTask: subTask,
-        bgNotifier: background,
-        extractAudio: (_, __) async => extracted,
-        onAudioFileWritten: () async => executions.cancelExecution(execId),
-        loadAudioRecordsForCleanup: () async =>
-            throw StateError('manifest unavailable'),
-      ),
-      throwsA(isA<BlockExecutionException>()),
-    );
-
-    expect(await FileManifest.loadRecords(), isEmpty);
-    expect(await WebFileStore.exists('tts_audio/$storageName'), isTrue);
-  });
-
-  test('record insertion failure removes the unreferenced output', () async {
-    final source = await File(
-      '${directory.path}/failed_record_insert.mp4',
-    ).writeAsBytes([1]);
-    final extracted = pcmToWav(Uint8List.fromList([0, 0]));
-    final storageName = '${computeAudioHash(extracted)}.wav';
-
-    await expectLater(
-      executeAudioSeparationBlock(
-        def: BlockTypeDefinition.audioSeparation,
-        block: TaskFlowBlock(typeKey: BlockType.audioSeparation),
-        input: source.path,
-        execId: execId,
-        execNotifier: executions,
-        flowSubTask: subTask,
-        bgNotifier: background,
-        extractAudio: (_, __) async => extracted,
-        addAudioRecord: (_) async => throw StateError('insert failed'),
-      ),
-      throwsA(isA<BlockExecutionException>()),
-    );
-
-    expect(await FileManifest.loadRecords(), isEmpty);
-    expect(await WebFileStore.exists('tts_audio/$storageName'), isFalse);
-  });
-
-  test('folder removal waits for a same-hash save before deleting bytes',
-      () async {
-    final extracted = pcmToWav(Uint8List.fromList([0, 0]));
-    final hash = computeAudioHash(extracted);
-    final storageName = '$hash.wav';
-    final removableRecord = AudioRecord(
-      name: 'Removable audio',
-      hash: hash,
-      format: 'wav',
-      createdAt: DateTime.now(),
-      size: extracted.length,
-      folder: 'to_remove',
-    );
-    await FileManifest.writeFile(storageName, extracted);
-    await FileManifest.addRecord(removableRecord);
-
-    final writeStarted = Completer<void>();
-    final releaseWrite = Completer<void>();
-    final activeRecord = AudioRecord(
-      name: 'Active audio',
-      hash: hash,
-      format: 'wav',
-      createdAt: DateTime.now(),
-      size: extracted.length,
-      folder: 'keep',
-    );
-    final activeSave = FileManifest.withStorageFileSaveLock(
-      storageName,
-      () async {
-        await FileManifest.writeFile(storageName, extracted);
-        writeStarted.complete();
-        await releaseWrite.future;
-        await FileManifest.addRecord(activeRecord);
-      },
-    );
-    await writeStarted.future;
-
-    final removalWaiting = Completer<void>();
-    final removal = FileManifest.removeFolder(
-      'to_remove',
-      onWaitingForSaves: () => removalWaiting.complete(),
-    );
-    await removalWaiting.future.timeout(const Duration(seconds: 5));
-    var removedBeforeSaveFinished = false;
-    unawaited(removal.then((_) => removedBeforeSaveFinished = true));
-    await Future<void>.delayed(Duration.zero);
-    expect(removedBeforeSaveFinished, isFalse);
-    releaseWrite.complete();
-    await activeSave;
-    await removal;
-
-    final records = await FileManifest.loadRecords();
-    expect(records.map((record) => record.id), [activeRecord.id]);
-    expect(await WebFileStore.read('tts_audio/$storageName'), extracted);
-  });
-
-  test('canceled separation waits for a concurrent same-hash save', () async {
-    final firstSource = await File(
-      '${directory.path}/first_shared.mp4',
-    ).writeAsBytes([1]);
-    final secondSource = await File(
-      '${directory.path}/second_shared.mp4',
-    ).writeAsBytes([1]);
-    final extracted = pcmToWav(Uint8List.fromList([0, 0]));
-    final storageName = '${computeAudioHash(extracted)}.wav';
-    final firstWriteFinished = Completer<void>();
-    final releaseFirstWrite = Completer<void>();
-    final secondWriteFinished = Completer<void>();
-    final secondExecId = executions.addExecution(
-      flowId: 'second_flow',
-      flowName: 'Second Flow',
-    );
-    final secondSubTask = FlowSubTask(
-      blockTypeKey: 'audio_separation',
-      blockLabel: 'Audio Separation',
-      subTaskId: 'pending_audio_1',
-      subTaskType: 'background',
-    );
-    executions.addSubTask(secondExecId, secondSubTask);
-
-    final first = executeAudioSeparationBlock(
-      def: BlockTypeDefinition.audioSeparation,
-      block: TaskFlowBlock(typeKey: BlockType.audioSeparation),
-      input: firstSource.path,
-      execId: execId,
-      execNotifier: executions,
-      flowSubTask: subTask,
-      bgNotifier: background,
-      extractAudio: (_, __) async => extracted,
-      onAudioFileWritten: () async {
-        expect(await WebFileStore.exists('tts_audio/$storageName'), isTrue);
-        firstWriteFinished.complete();
-        await releaseFirstWrite.future;
-      },
-    );
-    final firstAssertion = expectLater(
-      first,
-      throwsA(isA<BlockExecutionException>()),
-    );
-    await firstWriteFinished.future;
-
-    final second = executeAudioSeparationBlock(
-      def: BlockTypeDefinition.audioSeparation,
-      block: TaskFlowBlock(typeKey: BlockType.audioSeparation),
-      input: secondSource.path,
-      execId: secondExecId,
-      execNotifier: executions,
-      flowSubTask: secondSubTask,
-      bgNotifier: background,
-      extractAudio: (_, __) async => extracted,
-      onAudioFileWritten: () async => secondWriteFinished.complete(),
-    );
-    final secondAssertion = expectLater(second, completes);
-
-    final secondWroteBeforeFirstReleased = await secondWriteFinished.future
-        .then((_) => true)
-        .timeout(const Duration(seconds: 1), onTimeout: () => false);
-    expect(secondWroteBeforeFirstReleased, isFalse);
-
-    executions.cancelExecution(execId);
-    releaseFirstWrite.complete();
-    await firstAssertion;
-    await secondWriteFinished.future.timeout(const Duration(seconds: 5));
-    await secondAssertion;
-
-    final records = await FileManifest.loadRecords();
-    expect(records, hasLength(1));
-    expect(records.single.hash, computeAudioHash(extracted));
-    expect(await WebFileStore.read('tts_audio/$storageName'), extracted);
-  });
-
-  test('canceled separation preserves a queued external audio save', () async {
-    final source = await File(
-      '${directory.path}/external_shared.mp4',
-    ).writeAsBytes([1]);
-    final extracted = pcmToWav(Uint8List.fromList([0, 0]));
-    final storageName = '${computeAudioHash(extracted)}.wav';
-    final writeFinished = Completer<void>();
-    final releaseWrite = Completer<void>();
-    final externalSaveQueued = Completer<void>();
-
-    final taskFlowSave = executeAudioSeparationBlock(
-      def: BlockTypeDefinition.audioSeparation,
-      block: TaskFlowBlock(typeKey: BlockType.audioSeparation),
-      input: source.path,
-      execId: execId,
-      execNotifier: executions,
-      flowSubTask: subTask,
-      bgNotifier: background,
-      extractAudio: (_, __) async => extracted,
-      onAudioFileWritten: () async {
-        writeFinished.complete();
-        await releaseWrite.future;
-      },
-    );
-    final taskFlowAssertion = expectLater(
-      taskFlowSave,
-      throwsA(isA<BlockExecutionException>()),
-    );
-    await writeFinished.future;
-
-    final externalRecord = AudioRecord(
-      name: 'External audio save',
-      hash: computeAudioHash(extracted),
-      format: 'wav',
-      createdAt: DateTime.now(),
-      size: extracted.length,
-    );
-    final externalSave = FileManifest.withStorageFileSaveLock(
-      storageName,
-      () async {
-        await FileManifest.writeFile(storageName, extracted);
-        await FileManifest.addRecord(externalRecord);
-      },
-      onQueued: () => externalSaveQueued.complete(),
-    );
-    await externalSaveQueued.future.timeout(const Duration(seconds: 5));
-
-    executions.cancelExecution(execId);
-    releaseWrite.complete();
-    await taskFlowAssertion;
-    await externalSave;
-
-    final records = await FileManifest.loadRecords();
-    expect(records, hasLength(1));
-    expect(records.single.id, externalRecord.id);
-    expect(await WebFileStore.read('tts_audio/$storageName'), extracted);
-  });
-
-  test('canceled separation exits while queued on a same-hash save', () async {
-    final firstSource = await File(
-      '${directory.path}/queued_first.mp4',
-    ).writeAsBytes([1]);
-    final secondSource = await File(
-      '${directory.path}/queued_second.mp4',
-    ).writeAsBytes([1]);
-    final extracted = pcmToWav(Uint8List.fromList([0, 0]));
-    final storageName = '${computeAudioHash(extracted)}.wav';
-    final firstWriteFinished = Completer<void>();
-    final releaseFirstWrite = Completer<void>();
-    final secondSaveQueued = Completer<void>();
-    final secondExecId = executions.addExecution(
-      flowId: 'queued_flow',
-      flowName: 'Queued Flow',
-    );
-    final secondSubTask = FlowSubTask(
-      blockTypeKey: 'audio_separation',
-      blockLabel: 'Audio Separation',
-      subTaskId: 'pending_audio_queued',
-      subTaskType: 'background',
-    );
-    executions.addSubTask(secondExecId, secondSubTask);
-
-    final first = executeAudioSeparationBlock(
-      def: BlockTypeDefinition.audioSeparation,
-      block: TaskFlowBlock(typeKey: BlockType.audioSeparation),
-      input: firstSource.path,
-      execId: execId,
-      execNotifier: executions,
-      flowSubTask: subTask,
-      bgNotifier: background,
-      extractAudio: (_, __) async => extracted,
-      onAudioFileWritten: () async {
-        firstWriteFinished.complete();
-        await releaseFirstWrite.future;
-      },
-    );
-    final firstAssertion = expectLater(
-      first,
-      throwsA(isA<BlockExecutionException>()),
-    );
-    await firstWriteFinished.future;
-
-    final second = executeAudioSeparationBlock(
-      def: BlockTypeDefinition.audioSeparation,
-      block: TaskFlowBlock(typeKey: BlockType.audioSeparation),
-      input: secondSource.path,
-      execId: secondExecId,
-      execNotifier: executions,
-      flowSubTask: secondSubTask,
-      bgNotifier: background,
-      extractAudio: (_, __) async => extracted,
-      onAudioFileSaveQueued: () => secondSaveQueued.complete(),
-    );
-    final secondAssertion = expectLater(
-      second,
-      throwsA(isA<BlockExecutionException>()),
-    );
-    await secondSaveQueued.future.timeout(const Duration(seconds: 5));
-
-    executions.cancelExecution(secondExecId);
-    var secondExitedBeforeFirstRelease = false;
-    try {
-      await secondAssertion.timeout(const Duration(seconds: 2));
-      secondExitedBeforeFirstRelease = true;
-      expect(await WebFileStore.read('tts_audio/$storageName'), extracted);
-    } on TimeoutException {
-      // The assertion below reports the stalled queued cancellation.
-    } finally {
-      executions.cancelExecution(execId);
-      releaseFirstWrite.complete();
-      await firstAssertion;
-    }
-    await secondAssertion;
-    expect(secondExitedBeforeFirstRelease, isTrue);
-    expect(await FileManifest.loadRecords(), isEmpty);
-    expect(await WebFileStore.exists('tts_audio/$storageName'), isFalse);
-  });
-
-  test('separation removes its committed record if cancellation lands next',
-      () async {
-    disposeBackground(background);
-    final cancellingBackground = _CancelOnCompletedStepBackground();
-    background = cancellingBackground;
-    backgroundNotifiers.add(background);
-    cancellingBackground.onCompletedStep =
-        () => executions.cancelExecution(execId);
-    final source =
-        await File('${directory.path}/completed.mp4').writeAsBytes([1]);
-    final extracted = pcmToWav(Uint8List.fromList([0, 0]));
-    await expectLater(
-      executeAudioSeparationBlock(
-        def: BlockTypeDefinition.audioSeparation,
-        block: TaskFlowBlock(typeKey: BlockType.audioSeparation),
-        input: source.path,
-        execId: execId,
-        execNotifier: executions,
-        flowSubTask: subTask,
-        bgNotifier: background,
-        extractAudio: (_, __) async => extracted,
-      ),
-      throwsA(isA<BlockExecutionException>()),
-    );
-    expect(await FileManifest.loadRecords(), isEmpty);
-    expect(
-      await WebFileStore.exists('tts_audio/${computeAudioHash(extracted)}.wav'),
-      isFalse,
-    );
-    expect(executions.execution(execId)?.status, FlowExecutionStatus.cancelled);
+  test('text guard refuses a cancelled publication', () async {
+    final path = await saveTextForFlow('cancelled', shouldCommit: () => false);
+    expect(path, isNull);
+    expect(await TextManifest.loadRecords(), isEmpty);
   });
 
   test('text commit guard is checked again after record lookup', () async {
@@ -1064,20 +710,5 @@ void main() {
     expect(path, isNull);
     expect(checks, 2);
     expect(await TextManifest.loadRecords(), isEmpty);
-  });
-
-  test('text commit guard removes a record if cancellation lands during insert',
-      () async {
-    var checks = 0;
-    final path = await saveTextForFlow(
-      'late result',
-      shouldCommit: () => ++checks < 3,
-    );
-    expect(path, isNull);
-    expect(checks, 3);
-    expect(await TextManifest.loadRecords(), isEmpty);
-    final hash =
-        computeTextHash(Uint8List.fromList(utf8.encode('late result')));
-    expect(await WebFileStore.exists('texts/$hash.txt'), isFalse);
   });
 }

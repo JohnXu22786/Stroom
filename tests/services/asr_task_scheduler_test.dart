@@ -1,6 +1,10 @@
+import '../support/directory_fixtures.dart';
+
 import 'dart:async';
+
 import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/services/task_references.dart';
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -13,7 +17,6 @@ import 'package:stroom/models/tts_models.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/providers/background_task_provider.dart';
 import 'package:stroom/providers/task_provider.dart';
-import 'package:stroom/services/asr_result_saver.dart';
 import 'package:stroom/services/asr_retry_storage.dart';
 import 'package:stroom/services/asr_service.dart';
 import 'package:stroom/services/asr_task_scheduler.dart';
@@ -43,7 +46,7 @@ class _ControlledAdapter implements HttpClientAdapter {
   final String Function(int index)? responseBodyForCall;
   final FutureOr<void> Function(int index)? beforeResponse;
   final DioException? Function(RequestOptions options, int index)?
-      exceptionForCall;
+  exceptionForCall;
   final calls = <RequestOptions>[];
   final requestStarted = Completer<void>();
   final cancelObserved = Completer<void>();
@@ -246,7 +249,8 @@ class _FailOnceOnSuccessfulChunkCheckpoint extends BackgroundTaskNotifier {
     Map<String, dynamic>? retryData,
   ) {
     final chunks = retryData?['chunks'];
-    final includesSuccess = chunks is List &&
+    final includesSuccess =
+        chunks is List &&
         chunks.any(
           (chunk) =>
               chunk is Map && chunk['status'] == AsrChunkStatus.succeeded.name,
@@ -270,6 +274,7 @@ class _FailOnceOnSuccessfulChunkCheckpoint extends BackgroundTaskNotifier {
 }
 
 void main() {
+  useTestDirectories();
   late Directory directory;
   late BackgroundTaskNotifier notifier;
   late AsrRetryAudioStore retryStore;
@@ -278,7 +283,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
-    TextManifest.invalidateCache();
+    await TextManifest.addFolder('captured-folder');
     directory = await Directory.systemTemp.createTemp('asr_scheduler_');
     BackgroundTaskNotifier.debugStorageDirectoryOverride = directory.path;
     notifier = BackgroundTaskNotifier();
@@ -324,13 +329,14 @@ void main() {
     _ControlledAdapter adapter, {
     required List<AsrTaskAudio> audios,
     AsrConfig config = _config,
-    AsrTextWriter? writeText,
+    Future<void> Function(String,Uint8List)? writeText,
     void Function()? onSaved,
     String? sourceTaskId,
     BackgroundTaskNotifier? taskNotifier,
   }) {
     final dio = Dio()..httpClientAdapter = adapter;
     addTearDown(() => dio.close(force: true));
+    beforeTextWrite = writeText;
     return AsrTaskScheduler(
       notifier: taskNotifier ?? notifier,
       config: config,
@@ -340,7 +346,6 @@ void main() {
       sourceTaskId: sourceTaskId,
       retryStore: retryStore,
       serviceFactory: (config) => AsrService(config: config, dio: dio),
-      writeText: writeText,
       onSaved: onSaved,
     );
   }
@@ -381,46 +386,47 @@ void main() {
     );
   });
 
-  test(
-    'URL task names keep diagnostic secrets sanitized',
-    () async {
-      const configuredApiKey = 'synthetic-configured-key-for-test';
-      const url =
-          'https://user:synthetic-user-secret@media.example.test/audio/$configuredApiKey?token=synthetic-query-secret';
-      final run = scheduler(
-        _ControlledAdapter(),
-        audios: [AsrTaskAudio(bytes: Uint8List(0), name: url, format: 'url')],
-        config: const AsrConfig(
-          apiKey: configuredApiKey,
-          host: 'https://asr.test/transcribe',
-        ),
-      );
+  test('URL task names keep diagnostic secrets sanitized', () async {
+    const configuredApiKey = 'synthetic-configured-key-for-test';
+    const url =
+        'https://user:synthetic-user-secret@media.example.test/audio/$configuredApiKey?token=synthetic-query-secret';
+    final run = scheduler(
+      _ControlledAdapter(),
+      audios: [AsrTaskAudio(bytes: Uint8List(0), name: url, format: 'url')],
+      config: const AsrConfig(
+        apiKey: configuredApiKey,
+        host: 'https://asr.test/transcribe',
+      ),
+    );
 
-      await run.start();
+    await run.start();
 
-      final task = notifier.state.single;
-      expect(task.title, startsWith('ASR_'));
-      expect(task.title, isNot(contains(configuredApiKey)));
-      expect(task.title, isNot(contains('synthetic-user-secret')));
-      expect(task.title, isNot(contains('synthetic-query-secret')));
-      final persistedTask = jsonEncode(task.toMap());
-      expect(persistedTask, isNot(contains(configuredApiKey)));
-      expect(persistedTask, isNot(contains('synthetic-user-secret')));
-      expect(persistedTask, isNot(contains('synthetic-query-secret')));
-    },
-  );
+    final task = notifier.state.single;
+    expect(task.title, startsWith('ASR_'));
+    expect(task.title, isNot(contains(configuredApiKey)));
+    expect(task.title, isNot(contains('synthetic-user-secret')));
+    expect(task.title, isNot(contains('synthetic-query-secret')));
+    final persistedTask = jsonEncode(task.toMap());
+    expect(persistedTask, isNot(contains(configuredApiKey)));
+    expect(persistedTask, isNot(contains('synthetic-user-secret')));
+    expect(persistedTask, isNot(contains('synthetic-query-secret')));
+  });
 
   test('multi-audio retry uses the current jobs destination', () async {
     DirectoryMode.enabled = true;
     addTearDown(() => DirectoryMode.enabled = false);
     final source = notifier.addTask(
-        type: BackgroundTaskType.asr,
-        title: 'old',
-        retryData: {'saveFolder': 'older'});
+      type: BackgroundTaskType.asr,
+      title: 'old',
+      retryData: {'saveFolder': 'older'},
+    );
     notifier.failTask(source, error: 'retry');
     final adapter = _ControlledAdapter(holdFirstResponse: true);
-    final run = scheduler(adapter,
-        audios: [audio('one.wav'), audio('two.wav')], sourceTaskId: source);
+    final run = scheduler(
+      adapter,
+      audios: [audio('one.wav'), audio('two.wav')],
+      sourceTaskId: source,
+    );
     final done = run.start();
     await adapter.requestStarted.future.timeout(const Duration(seconds: 5));
     final folder = notifier.taskById(source)!.retryData?['saveFolder'];
@@ -432,30 +438,37 @@ void main() {
     expect(folder, 'captured-folder');
   });
 
-  test('ASR submission follows a move after task history is prepared',
-      () async {
-    DirectoryMode.enabled = true;
-    addTearDown(() {
-      DirectoryMode.enabled = false;
-      DirectoryMode.prepareChange = null;
-    });
-    final adapter = _ControlledAdapter(holdFirstResponse: true);
-    final run = scheduler(adapter, audios: [audio('one.wav')]);
-    late Future<void> done;
-    DirectoryMode.prepareChange = (root, from, to) async {
-      await notifier.updateReferences(TaskReferences(root, from, to));
-      done = run.start();
-    };
-    await DirectoryMode.change('texts', 'captured-folder', 'new', () async {});
-    await adapter.requestStarted.future.timeout(const Duration(seconds: 5));
-    final id = run.taskIds.single;
-    final staged = notifier.taskById(id)!;
-    notifier.cancelTask(id);
-    adapter.releaseResponse.complete();
-    await done;
-    expect(staged.resultFolder, 'new');
-    expect(staged.retryData?['saveFolder'], 'new');
-  });
+  test(
+    'ASR submission follows a move after task history is prepared',
+    () async {
+      DirectoryMode.enabled = true;
+      addTearDown(() {
+        DirectoryMode.enabled = false;
+        DirectoryMode.prepareChange = null;
+      });
+      final adapter = _ControlledAdapter(holdFirstResponse: true);
+      final run = scheduler(adapter, audios: [audio('one.wav')]);
+      late Future<void> done;
+      DirectoryMode.prepareChange = (root, from, to) async {
+        await notifier.updateReferences(TaskReferences(root, from, to));
+        done = run.start();
+      };
+      await DirectoryMode.change(
+        'texts',
+        'captured-folder',
+        'new',
+        () async {},
+      );
+      await adapter.requestStarted.future.timeout(const Duration(seconds: 5));
+      final id = run.taskIds.single;
+      final staged = notifier.taskById(id)!;
+      notifier.cancelTask(id);
+      adapter.releaseResponse.complete();
+      await done;
+      expect(staged.resultFolder, 'new');
+      expect(staged.retryData?['saveFolder'], 'new');
+    },
+  );
 
   test('ASR retry waits until failed folder changes roll back', () async {
     DirectoryMode.enabled = true;
@@ -465,9 +478,15 @@ void main() {
     });
     final adapter = _ControlledAdapter(holdFirstResponse: true);
     final load = Completer<Uint8List>();
-    final run = scheduler(adapter, audios: [
-      AsrTaskAudio(name: 'a.wav', loadBytesWithCancellation: (_) => load.future)
-    ]);
+    final run = scheduler(
+      adapter,
+      audios: [
+        AsrTaskAudio(
+          name: 'a.wav',
+          loadBytesWithCancellation: (_) => load.future,
+        ),
+      ],
+    );
     final done = run.start();
     final id = run.taskIds.single;
     DirectoryMode.prepareChange = (root, from, to) async {
@@ -478,9 +497,14 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 100));
     };
     await expectLater(
-        DirectoryMode.change<void>('texts', 'captured-folder', 'taken',
-            () async => throw StateError('conflict')),
-        throwsStateError);
+      DirectoryMode.change<void>(
+        'texts',
+        'captured-folder',
+        'taken',
+        () async => throw StateError('conflict'),
+      ),
+      throwsStateError,
+    );
     await adapter.requestStarted.future.timeout(const Duration(seconds: 5));
     final staged = notifier.taskById(id)!;
     notifier.cancelTask(id);
@@ -489,42 +513,58 @@ void main() {
     expect(staged.retryData?['saveFolder'], 'captured-folder');
   });
 
-  test('waiting ASR job keeps root when its output folder is deleted',
-      () async {
-    DirectoryMode.enabled = true;
-    addTearDown(() => DirectoryMode.enabled = false);
-    final adapter = _ControlledAdapter(holdFirstResponse: true);
-    final gate = Completer<Uint8List>();
-    final run = scheduler(adapter, audios: [
-      AsrTaskAudio(name: 'a.wav', loadBytesWithCancellation: (_) => gate.future)
-    ]);
-    final done = run.start();
-    final id = run.taskIds.single;
-    await notifier
-        .updateReferences(TaskReferences('texts', 'captured-folder', null));
-    gate.complete(Uint8List.fromList([1, 2, 3]));
-    await adapter.requestStarted.future.timeout(const Duration(seconds: 5));
-    final staged = notifier.taskById(id)!;
-    notifier.cancelTask(id);
-    adapter.releaseResponse.complete();
-    await done;
-    // The ASR sanitizer represents the root by omitting saveFolder.
-    expect(staged.retryData, isNotNull);
-    expect(staged.retryData!.containsKey('saveFolder'), isFalse);
-    expect(staged.resultFolder, '');
-  });
+  test(
+    'waiting ASR job keeps root when its output folder is deleted',
+    () async {
+      DirectoryMode.enabled = true;
+      addTearDown(() => DirectoryMode.enabled = false);
+      final adapter = _ControlledAdapter(holdFirstResponse: true);
+      final gate = Completer<Uint8List>();
+      final run = scheduler(
+        adapter,
+        audios: [
+          AsrTaskAudio(
+            name: 'a.wav',
+            loadBytesWithCancellation: (_) => gate.future,
+          ),
+        ],
+      );
+      final done = run.start();
+      final id = run.taskIds.single;
+      await notifier.updateReferences(
+        TaskReferences('texts', 'captured-folder', null),
+      );
+      gate.complete(Uint8List.fromList([1, 2, 3]));
+      await adapter.requestStarted.future.timeout(const Duration(seconds: 5));
+      final staged = notifier.taskById(id)!;
+      notifier.cancelTask(id);
+      adapter.releaseResponse.complete();
+      await done;
+      // The ASR sanitizer represents the root by omitting saveFolder.
+      expect(staged.retryData, isNotNull);
+      expect(staged.retryData!.containsKey('saveFolder'), isFalse);
+      expect(staged.resultFolder, '');
+    },
+  );
 
   test('waiting ASR job follows folder rename during audio load', () async {
     DirectoryMode.enabled = true;
     addTearDown(() => DirectoryMode.enabled = false);
     final gate = Completer<Uint8List>();
-    final run = scheduler(_ControlledAdapter(), audios: [
-      AsrTaskAudio(name: 'a.wav', loadBytesWithCancellation: (_) => gate.future)
-    ]);
+    final run = scheduler(
+      _ControlledAdapter(),
+      audios: [
+        AsrTaskAudio(
+          name: 'a.wav',
+          loadBytesWithCancellation: (_) => gate.future,
+        ),
+      ],
+    );
     final done = run.start();
     final id = run.taskIds.single;
-    await notifier
-        .updateReferences(TaskReferences('texts', 'captured-folder', 'new'));
+    await notifier.updateReferences(
+      TaskReferences('texts', 'captured-folder', 'new'),
+    );
     final folder = notifier.taskById(id)!.resultFolder;
     notifier.cancelTask(id);
     gate.complete(Uint8List.fromList([1]));
@@ -603,25 +643,25 @@ void main() {
       );
 
       AsrTaskAudio lazyAudio(String name) => AsrTaskAudio(
-            bytes: Uint8List(0),
-            name: name,
-            format: 'wav',
-            byteLength: source.length,
-            onSourceReleased: () => releasedSources++,
-            loadBytesWithCancellation: (cancelToken) async {
-              throwIfAsrAudioCanceled(cancelToken);
-              loadCount++;
-              activeLoads++;
-              if (activeLoads > maxActiveLoads) maxActiveLoads = activeLoads;
-              try {
-                await Future<void>.delayed(Duration.zero);
-                throwIfAsrAudioCanceled(cancelToken);
-                return Uint8List.fromList(source);
-              } finally {
-                activeLoads--;
-              }
-            },
-          );
+        bytes: Uint8List(0),
+        name: name,
+        format: 'wav',
+        byteLength: source.length,
+        onSourceReleased: () => releasedSources++,
+        loadBytesWithCancellation: (cancelToken) async {
+          throwIfAsrAudioCanceled(cancelToken);
+          loadCount++;
+          activeLoads++;
+          if (activeLoads > maxActiveLoads) maxActiveLoads = activeLoads;
+          try {
+            await Future<void>.delayed(Duration.zero);
+            throwIfAsrAudioCanceled(cancelToken);
+            return Uint8List.fromList(source);
+          } finally {
+            activeLoads--;
+          }
+        },
+      );
 
       final run = scheduler(
         adapter,
@@ -914,7 +954,8 @@ void main() {
       final wav = pcmToWav(Uint8List(32000));
       final adapter = _ControlledAdapter(
         failures: [null, DioExceptionType.connectionTimeout],
-        responseBodyForCall: (index) => '1\n00:00:00,000 --> 00:00:00,100\n'
+        responseBodyForCall: (index) =>
+            '1\n00:00:00,000 --> 00:00:00,100\n'
             'recognized $configuredApiKey chunk ${index + 1}\n',
       );
       final run = scheduler(
@@ -950,7 +991,7 @@ void main() {
           apiKey: configuredApiKey,
           host: 'https://asr.test/transcribe/$configuredApiKey',
         ),
-        writeText: (fileName, text, {beforeCommit}) async {
+        writeText: (fileName, bytes) async {
           throw StateError(
             'request failed at https://asr.test/transcribe/$configuredApiKey',
           );
@@ -1159,59 +1200,56 @@ void main() {
     },
   );
 
-  test(
-    'removing a queued retry child before preparation updates its source snapshot',
-    () async {
-      const firstAudio = [1, 2, 3];
-      const secondAudio = [4, 5, 6];
-      final sourceTaskId = notifier.addTask(
-        type: BackgroundTaskType.asr,
-        title: 'legacy batch',
-        retryData: {
-          'audios': [
-            {
-              'bytes': base64Encode(firstAudio),
-              'name': 'one.wav',
-              'format': 'wav',
-            },
-            {
-              'bytes': base64Encode(secondAudio),
-              'name': 'two.wav',
-              'format': 'wav',
-            },
-          ],
-        },
-      );
-      notifier.failTask(sourceTaskId, error: 'previous failure');
-      retryFiles.writeEntered = Completer<void>();
-      retryFiles.releaseWrite = Completer<void>();
-      final adapter = _ControlledAdapter(holdFirstResponse: true);
-      final run = scheduler(
-        adapter,
-        audios: [
-          audio('one.wav'),
-          AsrTaskAudio(bytes: Uint8List.fromList(secondAudio), name: 'two.wav'),
+  test('removing a queued retry child before preparation updates its source snapshot', () async {
+    const firstAudio = [1, 2, 3];
+    const secondAudio = [4, 5, 6];
+    final sourceTaskId = notifier.addTask(
+      type: BackgroundTaskType.asr,
+      title: 'legacy batch',
+      retryData: {
+        'audios': [
+          {
+            'bytes': base64Encode(firstAudio),
+            'name': 'one.wav',
+            'format': 'wav',
+          },
+          {
+            'bytes': base64Encode(secondAudio),
+            'name': 'two.wav',
+            'format': 'wav',
+          },
         ],
-        sourceTaskId: sourceTaskId,
-      );
-      final execution = run.start();
-      await retryFiles.writeEntered!.future.timeout(const Duration(seconds: 5));
+      },
+    );
+    notifier.failTask(sourceTaskId, error: 'previous failure');
+    retryFiles.writeEntered = Completer<void>();
+    retryFiles.releaseWrite = Completer<void>();
+    final adapter = _ControlledAdapter(holdFirstResponse: true);
+    final run = scheduler(
+      adapter,
+      audios: [
+        audio('one.wav'),
+        AsrTaskAudio(bytes: Uint8List.fromList(secondAudio), name: 'two.wav'),
+      ],
+      sourceTaskId: sourceTaskId,
+    );
+    final execution = run.start();
+    await retryFiles.writeEntered!.future.timeout(const Duration(seconds: 5));
 
-      notifier.removeTask(run.taskIds[1]);
-      await notifier.pendingPersistence;
-      retryFiles.releaseWrite!.complete();
-      await adapter.requestStarted.future.timeout(const Duration(seconds: 5));
-      adapter.releaseResponse.complete();
-      await execution;
+    notifier.removeTask(run.taskIds[1]);
+    await notifier.pendingPersistence;
+    retryFiles.releaseWrite!.complete();
+    await adapter.requestStarted.future.timeout(const Duration(seconds: 5));
+    adapter.releaseResponse.complete();
+    await execution;
 
-      expect(adapter.calls, hasLength(1));
-      expect(
-        notifier.taskById(sourceTaskId)!.retryData,
-        isNull,
-        reason: 'a removed child must not keep its audio in source retry data',
-      );
-    },
-  );
+    expect(adapter.calls, hasLength(1));
+    expect(
+      notifier.taskById(sourceTaskId)!.retryData,
+      isNull,
+      reason: 'a removed child must not keep its audio in source retry data',
+    );
+  });
 
   test(
     'task and step errors redact credential paths from provider failures',
@@ -1274,59 +1312,53 @@ void main() {
     },
   );
 
-  test(
-    'URL retry records redact credentials and require source reselection',
-    () async {
-      const secrets = [
-        'opaque-userinfo-secret',
-        'opaque-query-secret',
-        'opaque-url-path-secret',
-        'opaque-fragment-secret',
-      ];
-      const url =
-          'https://user:opaque-userinfo-secret@media.example.test/audio/api_key/opaque-url-path-secret?api_key=opaque-query-secret#access_token=opaque-fragment-secret';
-      final adapter = _ControlledAdapter(holdFirstResponse: true);
-      final run = scheduler(
-        adapter,
-        audios: [AsrTaskAudio(bytes: Uint8List(0), name: url, format: 'url')],
-      );
-      final execution = run.start();
-      await adapter.requestStarted.future.timeout(const Duration(seconds: 5));
+  test('URL retry records redact credentials and require source reselection', () async {
+    const secrets = [
+      'opaque-userinfo-secret',
+      'opaque-query-secret',
+      'opaque-url-path-secret',
+      'opaque-fragment-secret',
+    ];
+    const url =
+        'https://user:opaque-userinfo-secret@media.example.test/audio/api_key/opaque-url-path-secret?api_key=opaque-query-secret#access_token=opaque-fragment-secret';
+    final adapter = _ControlledAdapter(holdFirstResponse: true);
+    final run = scheduler(
+      adapter,
+      audios: [AsrTaskAudio(bytes: Uint8List(0), name: url, format: 'url')],
+    );
+    final execution = run.start();
+    await adapter.requestStarted.future.timeout(const Duration(seconds: 5));
 
-      final task = notifier.taskById(run.taskIds.single)!;
-      final reference = AsrAudioReference.fromMap(
-        Map<String, dynamic>.from(task.retryData!['audioReference'] as Map),
-      );
-      final persisted = jsonEncode(task.toMap());
-      for (final secret in secrets) {
-        expect(persisted, isNot(contains(secret)));
-      }
-      expect(reference.requiresSourceReselection, isTrue);
+    final task = notifier.taskById(run.taskIds.single)!;
+    final reference = AsrAudioReference.fromMap(
+      Map<String, dynamic>.from(task.retryData!['audioReference'] as Map),
+    );
+    final persisted = jsonEncode(task.toMap());
+    for (final secret in secrets) {
+      expect(persisted, isNot(contains(secret)));
+    }
+    expect(reference.requiresSourceReselection, isTrue);
 
-      notifier.cancelTask(run.taskIds.single);
-      await adapter.cancelObserved.future.timeout(const Duration(seconds: 5));
-      await execution;
+    notifier.cancelTask(run.taskIds.single);
+    await adapter.cancelObserved.future.timeout(const Duration(seconds: 5));
+    await execution;
 
-      final retryAdapter = _ControlledAdapter();
-      final retry = scheduler(
-        retryAdapter,
-        audios: [
-          AsrTaskAudio(
-            bytes: Uint8List(0),
-            name: reference.url!,
-            format: 'url',
-            audioReference: reference,
-          ),
-        ],
-      );
-      await retry.start();
-      expect(retryAdapter.calls, isEmpty);
-      expect(
-        notifier.taskById(retry.taskIds.single)!.error,
-        contains('请重新选择音频'),
-      );
-    },
-  );
+    final retryAdapter = _ControlledAdapter();
+    final retry = scheduler(
+      retryAdapter,
+      audios: [
+        AsrTaskAudio(
+          bytes: Uint8List(0),
+          name: reference.url!,
+          format: 'url',
+          audioReference: reference,
+        ),
+      ],
+    );
+    await retry.start();
+    expect(retryAdapter.calls, isEmpty);
+    expect(notifier.taskById(retry.taskIds.single)!.error, contains('请重新选择音频'));
+  });
 
   test(
     'URL retry records redact the configured key and require reselection',
@@ -1499,9 +1531,11 @@ void main() {
     );
     notifier.removeTask(taskId);
     await notifier.pendingPersistence;
-    for (var attempt = 0;
-        attempt < 100 && retryFiles.files.isNotEmpty;
-        attempt++) {
+    for (
+      var attempt = 0;
+      attempt < 100 && retryFiles.files.isNotEmpty;
+      attempt++
+    ) {
       await Future<void>.delayed(const Duration(milliseconds: 10));
     }
 
@@ -1780,8 +1814,7 @@ void main() {
       expect(
         changedModelAdapter.calls,
         hasLength(1),
-        reason:
-            'a completed attempt with another stable model identity must not suppress this source audio',
+        reason: 'a completed attempt with another stable model identity must not suppress this source audio',
       );
     },
   );
@@ -1810,15 +1843,9 @@ void main() {
       final run = scheduler(
         adapter,
         audios: [audio('save-cancel.wav')],
-        writeText: (fileName, text, {beforeCommit}) async {
+        writeText: (fileName, bytes) async {
           saveEntered.complete();
           await releaseSave.future;
-          beforeCommit?.call();
-          return TextManifest.writeText(
-            fileName,
-            text,
-            beforeCommit: beforeCommit,
-          );
         },
       );
       final execution = run.start();
@@ -1830,7 +1857,7 @@ void main() {
 
       expect(notifier.state.single.status, TaskStatus.failed);
       expect(await TextManifest.loadRecords(), isEmpty);
-      final hash = computeTextHash(
+      final hash = legacyFixtureHash(
         Uint8List.fromList(utf8.encode('recognized 1')),
       );
       expect(await TextManifest.readFilePath('$hash.txt'), isNull);
@@ -2104,183 +2131,177 @@ void main() {
     },
   );
 
-  test(
-    'repeated checkpoint write failures preserve completed chunks for restart retry',
-    () async {
-      final checkpointNotifier = _FailOnceOnSuccessfulChunkCheckpoint(
-        failureCount: 2,
-      );
-      addTearDown(() async {
-        if (checkpointNotifier.mounted) checkpointNotifier.dispose();
-        await checkpointNotifier.pendingPersistence;
-      });
-      await checkpointNotifier.restoreFromPersistence();
-      final config = _config.copyWith(
-        maxFileSizeBytes: 12000,
-        chunking: 'fixedSize',
-        fallbackMethod: 'generic',
-      );
-      final wav = pcmToWav(Uint8List(32000));
-      final firstAdapter = _ControlledAdapter();
-      final firstDio = Dio()..httpClientAdapter = firstAdapter;
-      addTearDown(() => firstDio.close(force: true));
-      final first = AsrTaskScheduler(
-        notifier: checkpointNotifier,
-        config: config,
-        audios: [AsrTaskAudio(bytes: wav, name: 'checkpoint.wav')],
-        saveFolder: 'captured-folder',
-        modelReference: const {'configId': 'config', 'modelId': 'model'},
-        retryStore: retryStore,
-        serviceFactory: (config) => AsrService(config: config, dio: firstDio),
-      );
-
-      await first.start();
+  test('repeated checkpoint write failures preserve completed chunks for restart retry', () async {
+    final checkpointNotifier = _FailOnceOnSuccessfulChunkCheckpoint(
+      failureCount: 2,
+    );
+    addTearDown(() async {
+      if (checkpointNotifier.mounted) checkpointNotifier.dispose();
       await checkpointNotifier.pendingPersistence;
+    });
+    await checkpointNotifier.restoreFromPersistence();
+    final config = _config.copyWith(
+      maxFileSizeBytes: 12000,
+      chunking: 'fixedSize',
+      fallbackMethod: 'generic',
+    );
+    final wav = pcmToWav(Uint8List(32000));
+    final firstAdapter = _ControlledAdapter();
+    final firstDio = Dio()..httpClientAdapter = firstAdapter;
+    addTearDown(() => firstDio.close(force: true));
+    final first = AsrTaskScheduler(
+      notifier: checkpointNotifier,
+      config: config,
+      audios: [AsrTaskAudio(bytes: wav, name: 'checkpoint.wav')],
+      saveFolder: 'captured-folder',
+      modelReference: const {'configId': 'config', 'modelId': 'model'},
+      retryStore: retryStore,
+      serviceFactory: (config) => AsrService(config: config, dio: firstDio),
+    );
 
-      expect(checkpointNotifier.failedCheckpoints, 2);
-      expect(firstAdapter.calls, hasLength(1));
-      final failedTask = checkpointNotifier.taskById(first.taskIds.single)!;
-      expect(failedTask.status, TaskStatus.failed);
-      expect(failedTask.result, 'recognized 1');
-      expect(failedTask.resultIsComplete, isFalse);
-      final savedRetryData = failedTask.retryData!;
-      final savedChunks = (savedRetryData['chunks'] as List)
-          .map(
-            (chunk) =>
-                AsrChunkResult.fromMap(Map<String, dynamic>.from(chunk as Map)),
-          )
-          .toList();
-      expect(savedChunks, hasLength(1));
-      expect(savedChunks.single.status, AsrChunkStatus.succeeded);
+    await first.start();
+    await checkpointNotifier.pendingPersistence;
 
-      final restored = BackgroundTaskNotifier();
-      addTearDown(() async {
-        if (restored.mounted) restored.dispose();
-        await restored.pendingPersistence;
-      });
-      await restored.restoreFromPersistence();
-      final restoredTask = restored.taskById(failedTask.id)!;
-      final retryData = restoredTask.retryData!;
-      final reference = AsrAudioReference.fromMap(
-        Map<String, dynamic>.from(retryData['audioReference'] as Map),
-      );
-      final priorChunks = (retryData['chunks'] as List)
-          .map(
-            (chunk) =>
-                AsrChunkResult.fromMap(Map<String, dynamic>.from(chunk as Map)),
-          )
-          .toList();
-      final secondAdapter = _ControlledAdapter();
-      final secondDio = Dio()..httpClientAdapter = secondAdapter;
-      addTearDown(() => secondDio.close(force: true));
-      final retry = AsrTaskScheduler(
-        notifier: restored,
-        config: config,
-        audios: [
-          AsrTaskAudio(
-            bytes: await retryStore.load(reference),
-            name: reference.name,
-            format: reference.format,
-            audioReference: reference,
-            priorChunks: priorChunks,
-          ),
-        ],
-        saveFolder: 'captured-folder',
-        modelReference: const {'configId': 'config', 'modelId': 'model'},
-        sourceTaskId: restoredTask.id,
-        retryStore: retryStore,
-        serviceFactory: (config) => AsrService(config: config, dio: secondDio),
-      );
+    expect(checkpointNotifier.failedCheckpoints, 2);
+    expect(firstAdapter.calls, hasLength(1));
+    final failedTask = checkpointNotifier.taskById(first.taskIds.single)!;
+    expect(failedTask.status, TaskStatus.failed);
+    expect(failedTask.result, 'recognized 1');
+    expect(failedTask.resultIsComplete, isFalse);
+    final savedRetryData = failedTask.retryData!;
+    final savedChunks = (savedRetryData['chunks'] as List)
+        .map(
+          (chunk) =>
+              AsrChunkResult.fromMap(Map<String, dynamic>.from(chunk as Map)),
+        )
+        .toList();
+    expect(savedChunks, hasLength(1));
+    expect(savedChunks.single.status, AsrChunkStatus.succeeded);
 
-      await retry.start();
+    final restored = BackgroundTaskNotifier();
+    addTearDown(() async {
+      if (restored.mounted) restored.dispose();
+      await restored.pendingPersistence;
+    });
+    await restored.restoreFromPersistence();
+    final restoredTask = restored.taskById(failedTask.id)!;
+    final retryData = restoredTask.retryData!;
+    final reference = AsrAudioReference.fromMap(
+      Map<String, dynamic>.from(retryData['audioReference'] as Map),
+    );
+    final priorChunks = (retryData['chunks'] as List)
+        .map(
+          (chunk) =>
+              AsrChunkResult.fromMap(Map<String, dynamic>.from(chunk as Map)),
+        )
+        .toList();
+    final secondAdapter = _ControlledAdapter();
+    final secondDio = Dio()..httpClientAdapter = secondAdapter;
+    addTearDown(() => secondDio.close(force: true));
+    final retry = AsrTaskScheduler(
+      notifier: restored,
+      config: config,
+      audios: [
+        AsrTaskAudio(
+          bytes: await retryStore.load(reference),
+          name: reference.name,
+          format: reference.format,
+          audioReference: reference,
+          priorChunks: priorChunks,
+        ),
+      ],
+      saveFolder: 'captured-folder',
+      modelReference: const {'configId': 'config', 'modelId': 'model'},
+      sourceTaskId: restoredTask.id,
+      retryStore: retryStore,
+      serviceFactory: (config) => AsrService(config: config, dio: secondDio),
+    );
 
-      expect(secondAdapter.calls, hasLength(2));
-    },
-  );
+    await retry.start();
 
-  test(
-    'restarted retry does not resend a chunk whose checkpoint could not persist',
-    () async {
-      final blockedRoot = File('${directory.path}/blocked-task-storage');
-      await blockedRoot.writeAsString('not a directory');
-      final config = _config.copyWith(
-        maxFileSizeBytes: 12000,
-        chunking: 'fixedSize',
-        fallbackMethod: 'generic',
-      );
-      final wav = pcmToWav(Uint8List(32000));
-      final firstAdapter = _ControlledAdapter(
-        beforeResponse: (index) async {
-          if (index == 0) {
-            await notifier.pendingPersistence;
-            BackgroundTaskNotifier.debugStorageDirectoryOverride =
-                blockedRoot.path;
-          }
-        },
-      );
-      final first = AsrTaskScheduler(
-        notifier: notifier,
-        config: config,
-        audios: [AsrTaskAudio(bytes: wav, name: 'uncertain.wav')],
-        saveFolder: 'captured-folder',
-        modelReference: const {'configId': 'config', 'modelId': 'model'},
-        retryStore: retryStore,
-        serviceFactory: (config) {
-          final dio = Dio()..httpClientAdapter = firstAdapter;
-          addTearDown(() => dio.close(force: true));
-          return AsrService(config: config, dio: dio);
-        },
-      );
+    expect(secondAdapter.calls, hasLength(2));
+  });
 
-      await first.start();
-      await notifier.pendingPersistence;
-      expect(firstAdapter.calls, hasLength(1));
+  test('restarted retry does not resend a chunk whose checkpoint could not persist', () async {
+    final blockedRoot = File('${directory.path}/blocked-task-storage');
+    await blockedRoot.writeAsString('not a directory');
+    final config = _config.copyWith(
+      maxFileSizeBytes: 12000,
+      chunking: 'fixedSize',
+      fallbackMethod: 'generic',
+    );
+    final wav = pcmToWav(Uint8List(32000));
+    final firstAdapter = _ControlledAdapter(
+      beforeResponse: (index) async {
+        if (index == 0) {
+          await notifier.pendingPersistence;
+          BackgroundTaskNotifier.debugStorageDirectoryOverride =
+              blockedRoot.path;
+        }
+      },
+    );
+    final first = AsrTaskScheduler(
+      notifier: notifier,
+      config: config,
+      audios: [AsrTaskAudio(bytes: wav, name: 'uncertain.wav')],
+      saveFolder: 'captured-folder',
+      modelReference: const {'configId': 'config', 'modelId': 'model'},
+      retryStore: retryStore,
+      serviceFactory: (config) {
+        final dio = Dio()..httpClientAdapter = firstAdapter;
+        addTearDown(() => dio.close(force: true));
+        return AsrService(config: config, dio: dio);
+      },
+    );
 
-      BackgroundTaskNotifier.debugStorageDirectoryOverride = directory.path;
-      final restored = BackgroundTaskNotifier();
-      addTearDown(() async {
-        if (restored.mounted) restored.dispose();
-        await restored.pendingPersistence;
-      });
-      await restored.restoreFromPersistence();
-      final interrupted = restored.taskById(first.taskIds.single)!;
-      final retryData = interrupted.retryData!;
-      final reference = AsrAudioReference.fromMap(
-        Map<String, dynamic>.from(retryData['audioReference'] as Map),
-      );
-      final priorChunks = (retryData['chunks'] as List)
-          .map(
-            (chunk) =>
-                AsrChunkResult.fromMap(Map<String, dynamic>.from(chunk as Map)),
-          )
-          .toList();
-      final retryAdapter = _ControlledAdapter();
-      final retryDio = Dio()..httpClientAdapter = retryAdapter;
-      addTearDown(() => retryDio.close(force: true));
-      final retry = AsrTaskScheduler(
-        notifier: restored,
-        config: config,
-        audios: [
-          AsrTaskAudio(
-            bytes: await retryStore.load(reference),
-            name: reference.name,
-            format: reference.format,
-            audioReference: reference,
-            priorChunks: priorChunks,
-          ),
-        ],
-        saveFolder: 'captured-folder',
-        modelReference: const {'configId': 'config', 'modelId': 'model'},
-        sourceTaskId: interrupted.id,
-        retryStore: retryStore,
-        serviceFactory: (config) => AsrService(config: config, dio: retryDio),
-      );
+    await first.start();
+    await notifier.pendingPersistence;
+    expect(firstAdapter.calls, hasLength(1));
 
-      await retry.start();
+    BackgroundTaskNotifier.debugStorageDirectoryOverride = directory.path;
+    final restored = BackgroundTaskNotifier();
+    addTearDown(() async {
+      if (restored.mounted) restored.dispose();
+      await restored.pendingPersistence;
+    });
+    await restored.restoreFromPersistence();
+    final interrupted = restored.taskById(first.taskIds.single)!;
+    final retryData = interrupted.retryData!;
+    final reference = AsrAudioReference.fromMap(
+      Map<String, dynamic>.from(retryData['audioReference'] as Map),
+    );
+    final priorChunks = (retryData['chunks'] as List)
+        .map(
+          (chunk) =>
+              AsrChunkResult.fromMap(Map<String, dynamic>.from(chunk as Map)),
+        )
+        .toList();
+    final retryAdapter = _ControlledAdapter();
+    final retryDio = Dio()..httpClientAdapter = retryAdapter;
+    addTearDown(() => retryDio.close(force: true));
+    final retry = AsrTaskScheduler(
+      notifier: restored,
+      config: config,
+      audios: [
+        AsrTaskAudio(
+          bytes: await retryStore.load(reference),
+          name: reference.name,
+          format: reference.format,
+          audioReference: reference,
+          priorChunks: priorChunks,
+        ),
+      ],
+      saveFolder: 'captured-folder',
+      modelReference: const {'configId': 'config', 'modelId': 'model'},
+      sourceTaskId: interrupted.id,
+      retryStore: retryStore,
+      serviceFactory: (config) => AsrService(config: config, dio: retryDio),
+    );
 
-      expect(retryAdapter.calls, hasLength(2));
-    },
-  );
+    await retry.start();
+
+    expect(retryAdapter.calls, hasLength(2));
+  });
 
   test(
     'sidecar write failure after response blocks retry after restart',
@@ -2302,9 +2323,9 @@ void main() {
           final retryData = notifier.taskById(first.taskIds.single)?.retryData;
           final referenceId = retryData!['audioReference']['id'] as String;
           final checkpointKey = 'background/asr_retry/$referenceId.chunks';
-          final marker =
-              jsonDecode(utf8.decode(retryFiles.files[checkpointKey]!))
-                  as Map<String, dynamic>;
+          final marker = jsonDecode(
+            utf8.decode(retryFiles.files[checkpointKey]!),
+          ) as Map<String, dynamic>;
           final checkpoint =
               (marker['checkpoints'] as List).single as Map<String, dynamic>;
           expect(
@@ -2437,63 +2458,59 @@ void main() {
     },
   );
 
-  test(
-    'direct fail-closed retry preserves prior successful checkpoint text',
-    () async {
-      final config = _config.copyWith(
-        maxFileSizeBytes: 12000,
-        chunking: 'fixedSize',
-        fallbackMethod: 'generic',
-      );
-      final wav = pcmToWav(Uint8List(32000));
-      final adapter = _ControlledAdapter();
-      final dio = Dio()..httpClientAdapter = adapter;
-      addTearDown(() => dio.close(force: true));
-      final service = AsrService(config: config, dio: dio);
-      const priorChunks = [
-        AsrChunkResult(
-          index: 0,
-          startSeconds: 0,
-          endSeconds: 1,
-          totalChunks: 2,
-          planFingerprint:
-              'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-          status: AsrChunkStatus.succeeded,
-          text: 'durable first chunk',
-        ),
-        AsrChunkResult(
-          index: 1,
-          startSeconds: 1,
-          endSeconds: 2,
-          totalChunks: 2,
-          planFingerprint:
-              'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-          status: AsrChunkStatus.uncertain,
-        ),
-      ];
+  test('direct fail-closed retry preserves prior successful checkpoint text', () async {
+    final config = _config.copyWith(
+      maxFileSizeBytes: 12000,
+      chunking: 'fixedSize',
+      fallbackMethod: 'generic',
+    );
+    final wav = pcmToWav(Uint8List(32000));
+    final adapter = _ControlledAdapter();
+    final dio = Dio()..httpClientAdapter = adapter;
+    addTearDown(() => dio.close(force: true));
+    final service = AsrService(config: config, dio: dio);
+    const priorChunks = [
+      AsrChunkResult(
+        index: 0,
+        startSeconds: 0,
+        endSeconds: 1,
+        totalChunks: 2,
+        planFingerprint:
+            'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        status: AsrChunkStatus.succeeded,
+        text: 'durable first chunk',
+      ),
+      AsrChunkResult(
+        index: 1,
+        startSeconds: 1,
+        endSeconds: 2,
+        totalChunks: 2,
+        planFingerprint:
+            'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        status: AsrChunkStatus.uncertain,
+      ),
+    ];
 
-      await expectLater(
-        service.transcribe(
-          audioBytes: wav,
-          audioFormat: 'wav',
-          priorChunks: priorChunks,
+    await expectLater(
+      service.transcribe(
+        audioBytes: wav,
+        audioFormat: 'wav',
+        priorChunks: priorChunks,
+      ),
+      throwsA(
+        isA<AsrChunkedTranscriptionException>().having(
+          (error) => error.partialText,
+          'partialText',
+          'durable first chunk',
         ),
-        throwsA(
-          isA<AsrChunkedTranscriptionException>().having(
-            (error) => error.partialText,
-            'partialText',
-            'durable first chunk',
-          ),
-        ),
-      );
+      ),
+    );
 
-      expect(adapter.calls, isEmpty);
-      service.close();
-    },
-  );
+    expect(adapter.calls, isEmpty);
+    service.close();
+  });
 
-  test('scheduled fail-closed retry keeps durable partial result text',
-      () async {
+  test('scheduled fail-closed retry keeps durable partial result text', () async {
     final adapter = _ControlledAdapter();
     final wav = pcmToWav(Uint8List(32000));
     const priorChunks = [
@@ -3021,7 +3038,8 @@ void main() {
     final first = scheduler(
       firstAdapter,
       audios: [AsrTaskAudio(bytes: Uint8List(0), name: url, format: 'url')],
-      writeText: (fileName, text, {beforeCommit}) async {
+      writeText: (fileName, bytes) async {
+        beforeTextWrite = null;
         throw StateError('simulated transcript save failure');
       },
     );
@@ -3215,246 +3233,240 @@ void main() {
     },
   );
 
-  test(
-    'durable single-request results are reused after result-save failure and restart',
-    () async {
-      final wav = pcmToWav(Uint8List(32000));
-      final firstAdapter = _ControlledAdapter();
-      final first = scheduler(
-        firstAdapter,
-        audios: [AsrTaskAudio(bytes: wav, name: 'single-success.wav')],
-        writeText: (fileName, text, {beforeCommit}) async {
-          throw StateError('simulated transcript save failure');
-        },
-      );
+  test('durable single-request results are reused after result-save failure and restart', () async {
+    final wav = pcmToWav(Uint8List(32000));
+    final firstAdapter = _ControlledAdapter();
+    final first = scheduler(
+      firstAdapter,
+      audios: [AsrTaskAudio(bytes: wav, name: 'single-success.wav')],
+      writeText: (fileName, bytes) async {
+        beforeTextWrite = null;
+        throw StateError('simulated transcript save failure');
+      },
+    );
 
-      await first.start();
+    await first.start();
 
-      expect(firstAdapter.calls, hasLength(1));
-      final failedTask = notifier.taskById(first.taskIds.single)!;
-      expect(failedTask.status, TaskStatus.failed);
-      expect(
-        (failedTask.retryData!['chunks'] as List).single['status'],
-        AsrChunkStatus.succeeded.name,
-      );
-      await notifier.pendingPersistence;
-      notifier.dispose();
-      notifier = BackgroundTaskNotifier();
-      await notifier.restoreFromPersistence();
-      final restoredTask = notifier.taskById(failedTask.id)!;
-      final retryData = restoredTask.retryData!;
-      final reference = AsrAudioReference.fromMap(
-        Map<String, dynamic>.from(retryData['audioReference'] as Map),
-      );
-      final priorChunks = (retryData['chunks'] as List)
-          .map(
-            (chunk) =>
-                AsrChunkResult.fromMap(Map<String, dynamic>.from(chunk as Map)),
-          )
-          .toList();
-      final retryAdapter = _ControlledAdapter();
-      final retry = AsrTaskScheduler(
-        notifier: notifier,
-        config: _config,
-        audios: [
-          AsrTaskAudio(
-            bytes: await retryStore.load(reference),
-            name: reference.name,
-            format: reference.format,
-            audioReference: reference,
-            priorChunks: priorChunks,
-          ),
-        ],
-        saveFolder: 'captured-folder',
-        modelReference: const {'configId': 'config', 'modelId': 'model'},
-        sourceTaskId: restoredTask.id,
-        retryStore: retryStore,
-        serviceFactory: (config) {
-          final dio = Dio()..httpClientAdapter = retryAdapter;
-          addTearDown(() => dio.close(force: true));
-          return AsrService(config: config, dio: dio);
-        },
-      );
+    expect(firstAdapter.calls, hasLength(1));
+    final failedTask = notifier.taskById(first.taskIds.single)!;
+    expect(failedTask.status, TaskStatus.failed);
+    expect(
+      (failedTask.retryData!['chunks'] as List).single['status'],
+      AsrChunkStatus.succeeded.name,
+    );
+    await notifier.pendingPersistence;
+    notifier.dispose();
+    notifier = BackgroundTaskNotifier();
+    await notifier.restoreFromPersistence();
+    final restoredTask = notifier.taskById(failedTask.id)!;
+    final retryData = restoredTask.retryData!;
+    final reference = AsrAudioReference.fromMap(
+      Map<String, dynamic>.from(retryData['audioReference'] as Map),
+    );
+    final priorChunks = (retryData['chunks'] as List)
+        .map(
+          (chunk) =>
+              AsrChunkResult.fromMap(Map<String, dynamic>.from(chunk as Map)),
+        )
+        .toList();
+    final retryAdapter = _ControlledAdapter();
+    final retry = AsrTaskScheduler(
+      notifier: notifier,
+      config: _config,
+      audios: [
+        AsrTaskAudio(
+          bytes: await retryStore.load(reference),
+          name: reference.name,
+          format: reference.format,
+          audioReference: reference,
+          priorChunks: priorChunks,
+        ),
+      ],
+      saveFolder: 'captured-folder',
+      modelReference: const {'configId': 'config', 'modelId': 'model'},
+      sourceTaskId: restoredTask.id,
+      retryStore: retryStore,
+      serviceFactory: (config) {
+        final dio = Dio()..httpClientAdapter = retryAdapter;
+        addTearDown(() => dio.close(force: true));
+        return AsrService(config: config, dio: dio);
+      },
+    );
 
-      await retry.start();
+    await retry.start();
 
-      expect(retryAdapter.calls, isEmpty);
-      expect(
-        notifier.taskById(retry.taskIds.single)?.status,
-        TaskStatus.completed,
-      );
-      final savedRecords = await TextManifest.loadRecords();
-      expect(savedRecords, hasLength(1));
-      expect(
-        await TextManifest.readText(savedRecords.single.storageFileName),
-        'recognized 1',
-      );
-    },
-  );
+    expect(retryAdapter.calls, isEmpty);
+    expect(
+      notifier.taskById(retry.taskIds.single)?.status,
+      TaskStatus.completed,
+    );
+    final savedRecords = await TextManifest.loadRecords();
+    expect(savedRecords, hasLength(1));
+    expect(
+      await TextManifest.readText(savedRecords.single.storageFileName),
+      'recognized 1',
+    );
+  });
 
-  test(
-    'single-request VTT checkpoint preserves original subtitle after save failure and restart',
-    () async {
-      const originalSubtitle =
-          'WEBVTT\n\ncue-17\n00:00:00.000 --> 00:00:01.000 align:start\n'
-          '<v Speaker><i>Hello</i></v>\n';
-      final config = AsrConfig(
-        apiKey: 'key',
-        host: 'https://asr.test/transcribe',
-        typeConfig: {'enableResponseFormat': true, 'responseFormat': 'vtt'},
-      );
-      final wav = pcmToWav(Uint8List(32000));
-      final firstAdapter = _ControlledAdapter(
-        responseBodyForCall: (_) => originalSubtitle,
-      );
-      final first = scheduler(
-        firstAdapter,
-        audios: [AsrTaskAudio(bytes: wav, name: 'single-subtitle.wav')],
-        config: config,
-        writeText: (fileName, text, {beforeCommit}) async {
-          throw StateError('simulated transcript save failure');
-        },
-      );
+  test('single-request VTT checkpoint preserves original subtitle after save failure and restart', () async {
+    const originalSubtitle =
+        'WEBVTT\n\ncue-17\n00:00:00.000 --> 00:00:01.000 align:start\n'
+        '<v Speaker><i>Hello</i></v>\n';
+    final config = AsrConfig(
+      apiKey: 'key',
+      host: 'https://asr.test/transcribe',
+      typeConfig: {'enableResponseFormat': true, 'responseFormat': 'vtt'},
+    );
+    final wav = pcmToWav(Uint8List(32000));
+    final firstAdapter = _ControlledAdapter(
+      responseBodyForCall: (_) => originalSubtitle,
+    );
+    final first = scheduler(
+      firstAdapter,
+      audios: [AsrTaskAudio(bytes: wav, name: 'single-subtitle.wav')],
+      config: config,
+      writeText: (fileName, bytes) async {
+        beforeTextWrite = null;
+        throw StateError('simulated transcript save failure');
+      },
+    );
 
-      await first.start();
+    await first.start();
 
-      expect(firstAdapter.calls, hasLength(1));
-      final failedTask = notifier.taskById(first.taskIds.single)!;
-      expect(failedTask.status, TaskStatus.failed);
-      await notifier.pendingPersistence;
-      notifier.dispose();
-      notifier = BackgroundTaskNotifier();
-      await notifier.restoreFromPersistence();
-      final restoredTask = notifier.taskById(failedTask.id)!;
-      final retryData = restoredTask.retryData!;
-      final reference = AsrAudioReference.fromMap(
-        Map<String, dynamic>.from(retryData['audioReference'] as Map),
-      );
-      final priorChunks = (retryData['chunks'] as List)
-          .map(
-            (chunk) =>
-                AsrChunkResult.fromMap(Map<String, dynamic>.from(chunk as Map)),
-          )
-          .toList();
-      final retryAdapter = _ControlledAdapter(
-        responseBodyForCall: (_) => 'should not be requested',
-      );
-      final retry = AsrTaskScheduler(
-        notifier: notifier,
-        config: config,
-        audios: [
-          AsrTaskAudio(
-            bytes: await retryStore.load(reference),
-            name: reference.name,
-            format: reference.format,
-            audioReference: reference,
-            priorChunks: priorChunks,
-          ),
-        ],
-        saveFolder: 'captured-folder',
-        modelReference: const {'configId': 'config', 'modelId': 'model'},
-        sourceTaskId: restoredTask.id,
-        retryStore: retryStore,
-        serviceFactory: (config) {
-          final dio = Dio()..httpClientAdapter = retryAdapter;
-          addTearDown(() => dio.close(force: true));
-          return AsrService(config: config, dio: dio);
-        },
-      );
+    expect(firstAdapter.calls, hasLength(1));
+    final failedTask = notifier.taskById(first.taskIds.single)!;
+    expect(failedTask.status, TaskStatus.failed);
+    await notifier.pendingPersistence;
+    notifier.dispose();
+    notifier = BackgroundTaskNotifier();
+    await notifier.restoreFromPersistence();
+    final restoredTask = notifier.taskById(failedTask.id)!;
+    final retryData = restoredTask.retryData!;
+    final reference = AsrAudioReference.fromMap(
+      Map<String, dynamic>.from(retryData['audioReference'] as Map),
+    );
+    final priorChunks = (retryData['chunks'] as List)
+        .map(
+          (chunk) =>
+              AsrChunkResult.fromMap(Map<String, dynamic>.from(chunk as Map)),
+        )
+        .toList();
+    final retryAdapter = _ControlledAdapter(
+      responseBodyForCall: (_) => 'should not be requested',
+    );
+    final retry = AsrTaskScheduler(
+      notifier: notifier,
+      config: config,
+      audios: [
+        AsrTaskAudio(
+          bytes: await retryStore.load(reference),
+          name: reference.name,
+          format: reference.format,
+          audioReference: reference,
+          priorChunks: priorChunks,
+        ),
+      ],
+      saveFolder: 'captured-folder',
+      modelReference: const {'configId': 'config', 'modelId': 'model'},
+      sourceTaskId: restoredTask.id,
+      retryStore: retryStore,
+      serviceFactory: (config) {
+        final dio = Dio()..httpClientAdapter = retryAdapter;
+        addTearDown(() => dio.close(force: true));
+        return AsrService(config: config, dio: dio);
+      },
+    );
 
-      await retry.start();
+    await retry.start();
 
-      expect(retryAdapter.calls, isEmpty);
-      final savedRecords = await TextManifest.loadRecords();
-      expect(savedRecords, hasLength(1));
-      expect(
-        await TextManifest.readText(savedRecords.single.storageFileName),
-        originalSubtitle,
-      );
-    },
-  );
+    expect(retryAdapter.calls, isEmpty);
+    final savedRecords = await TextManifest.loadRecords();
+    expect(savedRecords, hasLength(1));
+    expect(
+      await TextManifest.readText(savedRecords.single.storageFileName),
+      originalSubtitle,
+    );
+  });
 
-  test(
-    'URL VTT checkpoint preserves original subtitle after save failure and restart',
-    () async {
-      const url = 'https://media.example.test/subtitle.wav';
-      const originalSubtitle =
-          'WEBVTT\n\ncue-18\n00:00:00.000 --> 00:00:01.000 align:start\n'
-          '<v Speaker><i>Hello from URL</i></v>\n';
-      final config = AsrConfig(
-        apiKey: 'key',
-        host: 'https://asr.test/transcribe',
-        typeConfig: {'enableResponseFormat': true, 'responseFormat': 'vtt'},
-      );
-      final firstAdapter = _ControlledAdapter(
-        responseBodyForCall: (_) => originalSubtitle,
-      );
-      final first = scheduler(
-        firstAdapter,
-        audios: [AsrTaskAudio(bytes: Uint8List(0), name: url, format: 'url')],
-        config: config,
-        writeText: (fileName, text, {beforeCommit}) async {
-          throw StateError('simulated transcript save failure');
-        },
-      );
+  test('URL VTT checkpoint preserves original subtitle after save failure and restart', () async {
+    const url = 'https://media.example.test/subtitle.wav';
+    const originalSubtitle =
+        'WEBVTT\n\ncue-18\n00:00:00.000 --> 00:00:01.000 align:start\n'
+        '<v Speaker><i>Hello from URL</i></v>\n';
+    final config = AsrConfig(
+      apiKey: 'key',
+      host: 'https://asr.test/transcribe',
+      typeConfig: {'enableResponseFormat': true, 'responseFormat': 'vtt'},
+    );
+    final firstAdapter = _ControlledAdapter(
+      responseBodyForCall: (_) => originalSubtitle,
+    );
+    final first = scheduler(
+      firstAdapter,
+      audios: [AsrTaskAudio(bytes: Uint8List(0), name: url, format: 'url')],
+      config: config,
+      writeText: (fileName, bytes) async {
+        beforeTextWrite = null;
+        throw StateError('simulated transcript save failure');
+      },
+    );
 
-      await first.start();
+    await first.start();
 
-      expect(firstAdapter.calls, hasLength(1));
-      final failedTask = notifier.taskById(first.taskIds.single)!;
-      expect(failedTask.status, TaskStatus.failed);
-      await notifier.pendingPersistence;
-      notifier.dispose();
-      notifier = BackgroundTaskNotifier();
-      await notifier.restoreFromPersistence();
-      final restoredTask = notifier.taskById(failedTask.id)!;
-      final retryData = restoredTask.retryData!;
-      final reference = AsrAudioReference.fromMap(
-        Map<String, dynamic>.from(retryData['audioReference'] as Map),
-      );
-      final priorChunks = (retryData['chunks'] as List)
-          .map(
-            (chunk) =>
-                AsrChunkResult.fromMap(Map<String, dynamic>.from(chunk as Map)),
-          )
-          .toList();
-      final retryAdapter = _ControlledAdapter(
-        responseBodyForCall: (_) => 'should not be requested',
-      );
-      final retry = AsrTaskScheduler(
-        notifier: notifier,
-        config: config,
-        audios: [
-          AsrTaskAudio(
-            bytes: Uint8List(0),
-            name: reference.url!,
-            format: 'url',
-            audioReference: reference,
-            priorChunks: priorChunks,
-          ),
-        ],
-        saveFolder: 'captured-folder',
-        modelReference: const {'configId': 'config', 'modelId': 'model'},
-        sourceTaskId: restoredTask.id,
-        retryStore: retryStore,
-        serviceFactory: (config) {
-          final dio = Dio()..httpClientAdapter = retryAdapter;
-          addTearDown(() => dio.close(force: true));
-          return AsrService(config: config, dio: dio);
-        },
-      );
+    expect(firstAdapter.calls, hasLength(1));
+    final failedTask = notifier.taskById(first.taskIds.single)!;
+    expect(failedTask.status, TaskStatus.failed);
+    await notifier.pendingPersistence;
+    notifier.dispose();
+    notifier = BackgroundTaskNotifier();
+    await notifier.restoreFromPersistence();
+    final restoredTask = notifier.taskById(failedTask.id)!;
+    final retryData = restoredTask.retryData!;
+    final reference = AsrAudioReference.fromMap(
+      Map<String, dynamic>.from(retryData['audioReference'] as Map),
+    );
+    final priorChunks = (retryData['chunks'] as List)
+        .map(
+          (chunk) =>
+              AsrChunkResult.fromMap(Map<String, dynamic>.from(chunk as Map)),
+        )
+        .toList();
+    final retryAdapter = _ControlledAdapter(
+      responseBodyForCall: (_) => 'should not be requested',
+    );
+    final retry = AsrTaskScheduler(
+      notifier: notifier,
+      config: config,
+      audios: [
+        AsrTaskAudio(
+          bytes: Uint8List(0),
+          name: reference.url!,
+          format: 'url',
+          audioReference: reference,
+          priorChunks: priorChunks,
+        ),
+      ],
+      saveFolder: 'captured-folder',
+      modelReference: const {'configId': 'config', 'modelId': 'model'},
+      sourceTaskId: restoredTask.id,
+      retryStore: retryStore,
+      serviceFactory: (config) {
+        final dio = Dio()..httpClientAdapter = retryAdapter;
+        addTearDown(() => dio.close(force: true));
+        return AsrService(config: config, dio: dio);
+      },
+    );
 
-      await retry.start();
+    await retry.start();
 
-      expect(retryAdapter.calls, isEmpty);
-      final savedRecords = await TextManifest.loadRecords();
-      expect(savedRecords, hasLength(1));
-      expect(
-        await TextManifest.readText(savedRecords.single.storageFileName),
-        originalSubtitle,
-      );
-    },
-  );
+    expect(retryAdapter.calls, isEmpty);
+    final savedRecords = await TextManifest.loadRecords();
+    expect(savedRecords, hasLength(1));
+    expect(
+      await TextManifest.readText(savedRecords.single.storageFileName),
+      originalSubtitle,
+    );
+  });
 
   test(
     'connection errors without a response stop further chunk requests',
@@ -3634,8 +3646,7 @@ void main() {
       expect(
         retryAdapter.calls,
         hasLength(3),
-        reason:
-            'sidecar successes from another sanitized config snapshot must not skip requests',
+        reason: 'sidecar successes from another sanitized config snapshot must not skip requests',
       );
       expect(
         notifier.taskById(retry.taskIds.single)!.status,
@@ -3644,83 +3655,80 @@ void main() {
     },
   );
 
-  test(
-    'task chunks from a different config are not reused without a matching sidecar',
-    () async {
-      final previousConfig = _config.copyWith(
-        maxFileSizeBytes: 12000,
-        chunking: 'fixedSize',
-        fallbackMethod: 'generic',
-        language: 'en',
-      );
-      final changedConfig = previousConfig.copyWith(language: 'fr');
-      final wav = pcmToWav(Uint8List(32000));
-      final previousAdapter = _ControlledAdapter();
-      final previousDio = Dio()..httpClientAdapter = previousAdapter;
-      addTearDown(() => previousDio.close(force: true));
-      final previousResult = await AsrService(
-        config: previousConfig,
-        dio: previousDio,
-      ).transcribe(audioBytes: wav, audioFormat: 'wav');
-      expect(previousAdapter.calls, hasLength(3));
-      expect(
-        previousResult.chunks!.every(
-          (chunk) => chunk.status == AsrChunkStatus.succeeded,
-        ),
-        isTrue,
-      );
+  test('task chunks from a different config are not reused without a matching sidecar', () async {
+    final previousConfig = _config.copyWith(
+      maxFileSizeBytes: 12000,
+      chunking: 'fixedSize',
+      fallbackMethod: 'generic',
+      language: 'en',
+    );
+    final changedConfig = previousConfig.copyWith(language: 'fr');
+    final wav = pcmToWav(Uint8List(32000));
+    final previousAdapter = _ControlledAdapter();
+    final previousDio = Dio()..httpClientAdapter = previousAdapter;
+    addTearDown(() => previousDio.close(force: true));
+    final previousResult = await AsrService(
+      config: previousConfig,
+      dio: previousDio,
+    ).transcribe(audioBytes: wav, audioFormat: 'wav');
+    expect(previousAdapter.calls, hasLength(3));
+    expect(
+      previousResult.chunks!.every(
+        (chunk) => chunk.status == AsrChunkStatus.succeeded,
+      ),
+      isTrue,
+    );
 
-      final reference = await retryStore.save(
-        wav,
-        name: 'changed-config-task-chunks.wav',
-        format: 'wav',
-        configuredApiKey: previousConfig.apiKey,
-      );
-      await retryStore.writeChunkCheckpoint(
+    final reference = await retryStore.save(
+      wav,
+      name: 'changed-config-task-chunks.wav',
+      format: 'wav',
+      configuredApiKey: previousConfig.apiKey,
+    );
+    await retryStore.writeChunkCheckpoint(
+      reference,
+      previousResult.chunks!,
+      modelReference: const {'configId': 'config', 'modelId': 'model'},
+      configSnapshotSha256: AsrRetryConfigSnapshot.fingerprintFromConfig(
+        previousConfig,
+      ),
+      configuredApiKey: previousConfig.apiKey,
+    );
+    expect(
+      await retryStore.readChunkCheckpoint(
         reference,
-        previousResult.chunks!,
         modelReference: const {'configId': 'config', 'modelId': 'model'},
         configSnapshotSha256: AsrRetryConfigSnapshot.fingerprintFromConfig(
-          previousConfig,
+          changedConfig,
         ),
-        configuredApiKey: previousConfig.apiKey,
-      );
-      expect(
-        await retryStore.readChunkCheckpoint(
-          reference,
-          modelReference: const {'configId': 'config', 'modelId': 'model'},
-          configSnapshotSha256: AsrRetryConfigSnapshot.fingerprintFromConfig(
-            changedConfig,
-          ),
-          configuredApiKey: changedConfig.apiKey,
+        configuredApiKey: changedConfig.apiKey,
+      ),
+      isNull,
+    );
+
+    final retryAdapter = _ControlledAdapter();
+    final retry = scheduler(
+      retryAdapter,
+      config: changedConfig,
+      audios: [
+        AsrTaskAudio(
+          bytes: wav,
+          name: reference.name,
+          format: reference.format,
+          audioReference: reference,
+          priorChunks: previousResult.chunks!,
         ),
-        isNull,
-      );
+      ],
+    );
 
-      final retryAdapter = _ControlledAdapter();
-      final retry = scheduler(
-        retryAdapter,
-        config: changedConfig,
-        audios: [
-          AsrTaskAudio(
-            bytes: wav,
-            name: reference.name,
-            format: reference.format,
-            audioReference: reference,
-            priorChunks: previousResult.chunks!,
-          ),
-        ],
-      );
+    await retry.start();
 
-      await retry.start();
-
-      expect(
-        retryAdapter.calls,
-        hasLength(3),
-        reason: 'task chunks have no model/config identity of their own',
-      );
-    },
-  );
+    expect(
+      retryAdapter.calls,
+      hasLength(3),
+      reason: 'task chunks have no model/config identity of their own',
+    );
+  });
 
   test(
     'URL retry drops stale chunks from a different plan before checkpointing',
@@ -3921,134 +3929,129 @@ void main() {
     );
   });
 
-  test(
-    'changing stable model identity does not reuse old chunk outputs',
-    () async {
-      final config = _config.copyWith(
-        maxFileSizeBytes: 12000,
-        chunking: 'fixedSize',
-        fallbackMethod: 'generic',
-      );
-      final wav = pcmToWav(Uint8List(32000));
-      final firstAdapter = _ControlledAdapter(
-        failures: [null, DioExceptionType.connectionTimeout, null],
-      );
-      final first = AsrTaskScheduler(
-        notifier: notifier,
-        config: config,
-        audios: [AsrTaskAudio(bytes: wav, name: 'model-change.wav')],
-        saveFolder: 'captured-folder',
-        modelReference: const {'configId': 'provider-a', 'modelId': 'model-a'},
-        retryStore: retryStore,
-        serviceFactory: (config) {
-          final dio = Dio()..httpClientAdapter = firstAdapter;
-          addTearDown(() => dio.close(force: true));
-          return AsrService(config: config, dio: dio);
-        },
-      );
-
-      await first.start();
-
-      expect(
-        notifier.taskById(first.taskIds.single)!.status,
-        TaskStatus.failed,
-      );
-      final sourceTask = notifier.taskById(first.taskIds.single)!;
-      final sourceRetryData = sourceTask.retryData!;
-      final reference = AsrAudioReference.fromMap(
-        Map<String, dynamic>.from(sourceRetryData['audioReference'] as Map),
-      );
-      final retryAdapter = _ControlledAdapter();
-      final retryDio = Dio()..httpClientAdapter = retryAdapter;
-      addTearDown(() => retryDio.close(force: true));
-      final changedModel = AsrTaskScheduler(
-        notifier: notifier,
-        config: config,
-        audios: [
-          AsrTaskAudio(
-            bytes: await retryStore.load(reference),
-            name: reference.name,
-            format: reference.format,
-            audioReference: reference,
-            // The page clears these when the user changes stable model identity.
-            priorChunks: const [],
-          ),
-        ],
-        saveFolder: 'captured-folder',
-        modelReference: const {'configId': 'provider-b', 'modelId': 'model-b'},
-        sourceTaskId: sourceTask.id,
-        retryStore: retryStore,
-        serviceFactory: (config) => AsrService(config: config, dio: retryDio),
-      );
-
-      await changedModel.start();
-
-      expect(retryAdapter.calls, hasLength(3));
-    },
-  );
-
-  test('changing retry config snapshot does not reuse completed audio',
-      () async {
-    final reference = await retryStore.save(
-      Uint8List.fromList([1, 2, 3]),
-      name: 'config-change.wav',
-      format: 'wav',
+  test('changing stable model identity does not reuse old chunk outputs', () async {
+    final config = _config.copyWith(
+      maxFileSizeBytes: 12000,
+      chunking: 'fixedSize',
+      fallbackMethod: 'generic',
     );
-    final oldRetryData = <String, dynamic>{
-      'type': 'asr',
-      'version': 2,
-      'audioReference': reference.toMap(),
-      'modelReference': const {'configId': 'config', 'modelId': 'model'},
-      'configSnapshot': AsrRetryConfigSnapshot.fromConfig(_config).toMap(),
-      'chunks': <dynamic>[],
-      'saveFolder': 'captured-folder',
-    };
-    final sourceTaskId = notifier.addTask(
-      type: BackgroundTaskType.asr,
-      title: 'Retry source with changed configuration',
-      retryData: oldRetryData,
+    final wav = pcmToWav(Uint8List(32000));
+    final firstAdapter = _ControlledAdapter(
+      failures: [null, DioExceptionType.connectionTimeout, null],
     );
-    notifier.failTask(sourceTaskId, error: 'retry needed');
-    final completedTaskId = notifier.addTask(
-      type: BackgroundTaskType.asr,
-      title: 'Previously completed audio',
-      startImmediately: false,
-      retryData: oldRetryData,
-    );
-    notifier.completeTask(completedTaskId);
-    await notifier.pendingPersistence;
-
-    final changedConfig = _config.copyWith(maxFileSizeBytes: 12000);
-    final changedAdapter = _ControlledAdapter();
-    final changedDio = Dio()..httpClientAdapter = changedAdapter;
-    addTearDown(() => changedDio.close(force: true));
-    final retry = AsrTaskScheduler(
+    final first = AsrTaskScheduler(
       notifier: notifier,
-      config: changedConfig,
+      config: config,
+      audios: [AsrTaskAudio(bytes: wav, name: 'model-change.wav')],
+      saveFolder: 'captured-folder',
+      modelReference: const {'configId': 'provider-a', 'modelId': 'model-a'},
+      retryStore: retryStore,
+      serviceFactory: (config) {
+        final dio = Dio()..httpClientAdapter = firstAdapter;
+        addTearDown(() => dio.close(force: true));
+        return AsrService(config: config, dio: dio);
+      },
+    );
+
+    await first.start();
+
+    expect(notifier.taskById(first.taskIds.single)!.status, TaskStatus.failed);
+    final sourceTask = notifier.taskById(first.taskIds.single)!;
+    final sourceRetryData = sourceTask.retryData!;
+    final reference = AsrAudioReference.fromMap(
+      Map<String, dynamic>.from(sourceRetryData['audioReference'] as Map),
+    );
+    final retryAdapter = _ControlledAdapter();
+    final retryDio = Dio()..httpClientAdapter = retryAdapter;
+    addTearDown(() => retryDio.close(force: true));
+    final changedModel = AsrTaskScheduler(
+      notifier: notifier,
+      config: config,
       audios: [
         AsrTaskAudio(
           bytes: await retryStore.load(reference),
           name: reference.name,
           format: reference.format,
           audioReference: reference,
+          // The page clears these when the user changes stable model identity.
+          priorChunks: const [],
         ),
       ],
       saveFolder: 'captured-folder',
-      modelReference: const {'configId': 'config', 'modelId': 'model'},
-      sourceTaskId: sourceTaskId,
+      modelReference: const {'configId': 'provider-b', 'modelId': 'model-b'},
+      sourceTaskId: sourceTask.id,
       retryStore: retryStore,
-      serviceFactory: (config) => AsrService(config: config, dio: changedDio),
+      serviceFactory: (config) => AsrService(config: config, dio: retryDio),
     );
 
-    await retry.start();
+    await changedModel.start();
 
-    expect(
-      changedAdapter.calls,
-      hasLength(1),
-      reason:
-          'a completed task with a stale config snapshot must not suppress retrying this audio',
-    );
+    expect(retryAdapter.calls, hasLength(3));
   });
+
+  test(
+    'changing retry config snapshot does not reuse completed audio',
+    () async {
+      final reference = await retryStore.save(
+        Uint8List.fromList([1, 2, 3]),
+        name: 'config-change.wav',
+        format: 'wav',
+      );
+      final oldRetryData = <String, dynamic>{
+        'type': 'asr',
+        'version': 2,
+        'audioReference': reference.toMap(),
+        'modelReference': const {'configId': 'config', 'modelId': 'model'},
+        'configSnapshot': AsrRetryConfigSnapshot.fromConfig(_config).toMap(),
+        'chunks': <dynamic>[],
+        'saveFolder': 'captured-folder',
+      };
+      final sourceTaskId = notifier.addTask(
+        type: BackgroundTaskType.asr,
+        title: 'Retry source with changed configuration',
+        retryData: oldRetryData,
+      );
+      notifier.failTask(sourceTaskId, error: 'retry needed');
+      final completedTaskId = notifier.addTask(
+        type: BackgroundTaskType.asr,
+        title: 'Previously completed audio',
+        startImmediately: false,
+        retryData: oldRetryData,
+      );
+      notifier.completeTask(completedTaskId);
+      await notifier.pendingPersistence;
+
+      final changedConfig = _config.copyWith(maxFileSizeBytes: 12000);
+      final changedAdapter = _ControlledAdapter();
+      final changedDio = Dio()..httpClientAdapter = changedAdapter;
+      addTearDown(() => changedDio.close(force: true));
+      final retry = AsrTaskScheduler(
+        notifier: notifier,
+        config: changedConfig,
+        audios: [
+          AsrTaskAudio(
+            bytes: await retryStore.load(reference),
+            name: reference.name,
+            format: reference.format,
+            audioReference: reference,
+          ),
+        ],
+        saveFolder: 'captured-folder',
+        modelReference: const {'configId': 'config', 'modelId': 'model'},
+        sourceTaskId: sourceTaskId,
+        retryStore: retryStore,
+        serviceFactory: (config) => AsrService(config: config, dio: changedDio),
+      );
+
+      await retry.start();
+
+      expect(
+        changedAdapter.calls,
+        hasLength(1),
+        reason: 'a completed task with a stale config snapshot must not suppress retrying this audio',
+      );
+    },
+  );
 
   test('chunk results require a complete plan identity before reuse', () async {
     final config = _config.copyWith(
@@ -4099,8 +4102,9 @@ void main() {
     );
     expect(sparseLegacyAdapter.calls, hasLength(3));
 
-    final stalePlanFingerprint =
-        planFingerprints.single == 'f' * 64 ? 'e' * 64 : 'f' * 64;
+    final stalePlanFingerprint = planFingerprints.single == 'f' * 64
+        ? 'e' * 64
+        : 'f' * 64;
     final stalePriorChunks = [
       for (final chunk in firstChunks)
         AsrChunkResult.fromMap({
@@ -4269,7 +4273,9 @@ void main() {
       expect(adapter.calls, hasLength(greaterThan(1)));
       expect(adapter.calls.first.contentType, contains('application/json'));
       expect(
-        adapter.calls.skip(1).every(
+        adapter.calls
+            .skip(1)
+            .every(
               (request) => request.contentType!.contains('multipart/form-data'),
             ),
         isTrue,

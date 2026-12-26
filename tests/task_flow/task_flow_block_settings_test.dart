@@ -1,6 +1,7 @@
+import '../support/directory_fixtures.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/legacy.dart' show StateNotifier;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
@@ -35,32 +36,37 @@ class _FakeAssistantsNotifier extends AssistantsNotifier {
 }
 
 void main() {
+  useTestDirectories(widgets: true);
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('CatCatch policy menu includes downstream-filtered media output',
-      (tester) async {
-    String? selected;
-    await tester.pumpWidget(MaterialApp(
-      locale: const Locale('zh', 'CN'),
-      supportedLocales: AppLocalizations.supportedLocales,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      home: Scaffold(
-        body: CatCatchPolicyMenu(
-          outputPolicy: true,
-          value: 'followDownstream',
-          onSelected: (value) => selected = value,
+  testWidgets(
+    'CatCatch policy menu includes downstream-filtered media output',
+    (tester) async {
+      String? selected;
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh', 'CN'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(
+            body: CatCatchPolicyMenu(
+              outputPolicy: true,
+              value: 'followDownstream',
+              onSelected: (value) => selected = value,
+            ),
+          ),
         ),
-      ),
-    ));
+      );
 
-    await tester.tap(find.byType(PopupMenuButton<String>));
-    await tester.pumpAndSettle();
-    final unionOption = find.text('视频或音频（按下游筛选）');
-    expect(unionOption, findsNWidgets(2));
-    await tester.tap(unionOption.last);
-    await tester.pumpAndSettle();
-    expect(selected, 'followDownstream');
-  });
+      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.pumpAndSettle();
+      final unionOption = find.text('视频或音频（按下游筛选）');
+      expect(unionOption, findsNWidgets(2));
+      await tester.tap(unionOption.last);
+      await tester.pumpAndSettle();
+      expect(selected, 'followDownstream');
+    },
+  );
 
   Future<void> pumpPanel(
     WidgetTester tester, {
@@ -95,8 +101,10 @@ void main() {
               builder: (context) => Center(
                 child: ElevatedButton(
                   onPressed: () async {
-                    final saved =
-                        await showBlockEditorDialog(context, block: block);
+                    final saved = await showBlockEditorDialog(
+                      context,
+                      block: block,
+                    );
                     onSaved?.call(saved);
                   },
                   child: const Text('打开设置'),
@@ -111,8 +119,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('duration fields keep localized units while editing',
-      (tester) async {
+  testWidgets('duration fields keep localized units while editing', (
+    tester,
+  ) async {
     TaskFlowBlock? saved;
     await pumpPanel(
       tester,
@@ -148,69 +157,69 @@ void main() {
     expect(saved?.params['durationSec'], 3723);
   });
 
-  testWidgets('CatCatch output policy PopupMenuButton edits the selected type',
-      (tester) async {
-    TaskFlowBlock? saved;
-    await pumpPanel(
-      tester,
-      block: TaskFlowBlock(
-        typeKey: BlockType.catcatch,
-        params: {
-          'audioOutput': true,
-          'automaticResourceSelection': true,
-        },
-      ),
-      onSaved: (block) => saved = block,
-    );
+  testWidgets(
+    'CatCatch output policy PopupMenuButton edits the selected type',
+    (tester) async {
+      TaskFlowBlock? saved;
+      await pumpPanel(
+        tester,
+        block: TaskFlowBlock(
+          typeKey: BlockType.catcatch,
+          params: {'audioOutput': true, 'automaticResourceSelection': true},
+        ),
+        onSaved: (block) => saved = block,
+      );
 
-    final policyButton = find.byKey(const ValueKey('catcatch-output-policy'));
-    expect(policyButton, findsOneWidget);
-    expect(
-      tester.widget<PopupMenuButton<String>>(policyButton).initialValue,
-      'audio',
-    );
-    expect(
-      tester
-          .widget<PopupMenuButton<String>>(
-            find.byKey(const ValueKey('catcatch-resource-selection-policy')),
-          )
-          .initialValue,
-      'automatic',
-    );
-    expect(find.text('输入: 文本 → 输出: 音频'), findsOneWidget);
+      final policyButton = find.byKey(const ValueKey('catcatch-output-policy'));
+      expect(policyButton, findsOneWidget);
+      expect(
+        tester.widget<PopupMenuButton<String>>(policyButton).initialValue,
+        'audio',
+      );
+      expect(
+        tester
+            .widget<PopupMenuButton<String>>(
+              find.byKey(const ValueKey('catcatch-resource-selection-policy')),
+            )
+            .initialValue,
+        'automatic',
+      );
+      expect(find.text('输入: 文本 → 输出: 音频'), findsOneWidget);
 
-    await tester.tap(policyButton);
-    await tester.pumpAndSettle();
-    expect(find.text('视频或音频（按下游筛选）'), findsOneWidget);
-    await tester.tap(find.text('视频').last);
-    await tester.pumpAndSettle();
-    expect(find.text('输入: 文本 → 输出: 视频'), findsOneWidget);
+      await tester.tap(policyButton);
+      await tester.pumpAndSettle();
+      expect(find.text('视频或音频（按下游筛选）'), findsOneWidget);
+      await tester.tap(find.text('视频').last);
+      await tester.pumpAndSettle();
+      expect(find.text('输入: 文本 → 输出: 视频'), findsOneWidget);
 
-    await tester.tap(policyButton);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('视频或音频（按下游筛选）').last);
-    await tester.pumpAndSettle();
-    expect(find.text('输入: 文本 → 输出: 视频或音频（按下游筛选）'), findsOneWidget);
-    final dialogList = find.byWidgetPredicate(
-      (widget) =>
-          widget is Scrollable && widget.axisDirection == AxisDirection.down,
-    );
-    expect(dialogList, findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('确认'),
-      150,
-      scrollable: dialogList,
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('确认'));
-    await tester.pumpAndSettle();
-    expect(saved?.params['outputPolicy'], 'followDownstream');
-    expect(saved?.possibleOutputTypes, [IOType.video, IOType.audio]);
-    expect(saved?.getDefinition()?.outputType, IOType.video);
-  });
+      await tester.tap(policyButton);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('视频或音频（按下游筛选）').last);
+      await tester.pumpAndSettle();
+      expect(find.text('输入: 文本 → 输出: 视频或音频（按下游筛选）'), findsOneWidget);
+      final dialogList = find.byWidgetPredicate(
+        (widget) =>
+            widget is Scrollable && widget.axisDirection == AxisDirection.down,
+      );
+      expect(dialogList, findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('确认'),
+        150,
+        scrollable: dialogList,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('确认'));
+      await tester.pumpAndSettle();
+      expect(saved?.params['outputPolicy'], 'followDownstream');
+      expect(saved?.possibleOutputTypes, [IOType.video, IOType.audio]);
+      expect(saved?.getDefinition()?.outputType, IOType.video);
+    },
+  );
 
-  testWidgets('Follow downstream output indicator shows a media union',
-      (tester) async {
+  testWidgets('Follow downstream output indicator shows a media union', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       const MaterialApp(
         locale: Locale('zh', 'CN'),
@@ -260,8 +269,9 @@ void main() {
     );
   }
 
-  testWidgets('TTS block panel shows voice dropdown from configured voices',
-      (tester) async {
+  testWidgets('TTS block panel shows voice dropdown from configured voices', (
+    tester,
+  ) async {
     await pumpPanel(
       tester,
       block: TaskFlowBlock(typeKey: BlockType.tts),
@@ -284,150 +294,167 @@ void main() {
   });
 
   testWidgets(
-      'model and stale voice hints keep their full localized labels in narrow scaled controls',
-      (tester) async {
-    final semantics = tester.ensureSemantics();
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+    'model and stale voice hints keep their full localized labels in narrow scaled controls',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    await pumpPanel(
-      tester,
-      block: TaskFlowBlock(
-        typeKey: BlockType.tts,
-        params: {
-          'modelRef': {'configId': 'deleted', 'modelId': 'deleted'},
-          'voice': 'deleted-voice',
-        },
-      ),
-      entries: _ttsEntries(),
-      locale: const Locale('fr', 'FR'),
-      textScaler: TextScaler.linear(2),
-    );
-
-    final modelField = find.byType(DropdownButtonFormField<int>).first;
-    final voiceField = find.byType(DropdownButtonFormField<String>).first;
-    final localization = AppLocalizations.of(tester.element(modelField))!;
-    final modelLabel = localization.taskFlowUiModelUnavailable;
-    final voiceLabel = localization.taskFlowUiVoiceUnavailable;
-    final modelHint = find.descendant(
-      of: modelField,
-      matching: find.byType(ConstrainedText),
-    );
-    final voiceHint = find.descendant(
-      of: voiceField,
-      matching: find.byType(ConstrainedText),
-    );
-    expect(modelHint, findsOneWidget);
-    expect(tester.widget<ConstrainedText>(modelHint).data, modelLabel);
-    expect(voiceHint, findsOneWidget);
-    expect(tester.widget<ConstrainedText>(voiceHint).data, voiceLabel);
-
-    TextPainter measure(String value, Finder finder) {
-      final context = tester.element(finder);
-      final constrained = tester.widget<ConstrainedText>(finder);
-      return TextPainter(
-        text: TextSpan(
-          text: value,
-          style: DefaultTextStyle.of(context).style.merge(constrained.style),
+      await pumpPanel(
+        tester,
+        block: TaskFlowBlock(
+          typeKey: BlockType.tts,
+          params: {
+            'modelRef': {'configId': 'deleted', 'modelId': 'deleted'},
+            'voice': 'deleted-voice',
+          },
         ),
-        textDirection: Directionality.of(context),
-        textScaler: MediaQuery.textScalerOf(context),
-      )..layout();
-    }
+        entries: _ttsEntries(),
+        locale: const Locale('fr', 'FR'),
+        textScaler: TextScaler.linear(2),
+      );
 
-    expect(measure(modelLabel, modelHint).width,
-        greaterThan(tester.getSize(modelHint).width));
-    expect(measure(voiceLabel, voiceHint).width,
-        greaterThan(tester.getSize(voiceHint).width));
-    expect(tester.getSemantics(modelHint).label, contains(modelLabel));
-    expect(tester.getSemantics(voiceHint).label, contains(voiceLabel));
-    semantics.dispose();
-  });
+      final modelField = find.byType(DropdownButtonFormField<int>).first;
+      final voiceField = find.byType(DropdownButtonFormField<String>).first;
+      final localization = AppLocalizations.of(tester.element(modelField))!;
+      final modelLabel = localization.taskFlowUiModelUnavailable;
+      final voiceLabel = localization.taskFlowUiVoiceUnavailable;
+      final modelHint = find.descendant(
+        of: modelField,
+        matching: find.byType(ConstrainedText),
+      );
+      final voiceHint = find.descendant(
+        of: voiceField,
+        matching: find.byType(ConstrainedText),
+      );
+      expect(modelHint, findsOneWidget);
+      expect(tester.widget<ConstrainedText>(modelHint).data, modelLabel);
+      expect(voiceHint, findsOneWidget);
+      expect(tester.widget<ConstrainedText>(voiceHint).data, voiceLabel);
+
+      TextPainter measure(String value, Finder finder) {
+        final context = tester.element(finder);
+        final constrained = tester.widget<ConstrainedText>(finder);
+        return TextPainter(
+          text: TextSpan(
+            text: value,
+            style: DefaultTextStyle.of(context).style.merge(constrained.style),
+          ),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        )..layout();
+      }
+
+      expect(
+        measure(modelLabel, modelHint).width,
+        greaterThan(tester.getSize(modelHint).width),
+      );
+      expect(
+        measure(voiceLabel, voiceHint).width,
+        greaterThan(tester.getSize(voiceHint).width),
+      );
+      expect(tester.getSemantics(modelHint).label, contains(modelLabel));
+      expect(tester.getSemantics(voiceHint).label, contains(voiceLabel));
+      semantics.dispose();
+    },
+  );
 
   group('flowFolderSourceFor', () {
     test('text-output blocks (asr/ocr/chat) list the TEXT page folders', () {
-      expect(flowFolderSourceFor(BlockType.asr, 'saveFolder'),
-          FlowFolderSource.text);
-      expect(flowFolderSourceFor(BlockType.ocr, 'saveFolder'),
-          FlowFolderSource.text);
-      expect(flowFolderSourceFor(BlockType.chat, 'saveFolder'),
-          FlowFolderSource.text);
+      expect(
+        flowFolderSourceFor(BlockType.asr, 'saveFolder'),
+        FlowFolderSource.text,
+      );
+      expect(
+        flowFolderSourceFor(BlockType.ocr, 'saveFolder'),
+        FlowFolderSource.text,
+      );
+      expect(
+        flowFolderSourceFor(BlockType.chat, 'saveFolder'),
+        FlowFolderSource.text,
+      );
     });
 
     test('audio-output blocks list the FILE page folders', () {
-      expect(flowFolderSourceFor(BlockType.tts, 'saveFolder'),
-          FlowFolderSource.file);
-      expect(flowFolderSourceFor(BlockType.audioSeparation, 'saveFolder'),
-          FlowFolderSource.file);
-      expect(flowFolderSourceFor(BlockType.catcatch, 'audioFolder'),
-          FlowFolderSource.file);
+      expect(
+        flowFolderSourceFor(BlockType.tts, 'saveFolder'),
+        FlowFolderSource.file,
+      );
+      expect(
+        flowFolderSourceFor(BlockType.audioSeparation, 'saveFolder'),
+        FlowFolderSource.file,
+      );
+      expect(
+        flowFolderSourceFor(BlockType.catcatch, 'audioFolder'),
+        FlowFolderSource.file,
+      );
     });
 
     test('catcatch video folder lists the VIDEO page folders', () {
-      expect(flowFolderSourceFor(BlockType.catcatch, 'videoFolder'),
-          FlowFolderSource.video);
+      expect(
+        flowFolderSourceFor(BlockType.catcatch, 'videoFolder'),
+        FlowFolderSource.video,
+      );
     });
   });
 
-  testWidgets(
-      'ASR block save-folder picker lists TEXT page folders, not the '
-      'audio/file page ones (records must land where the user sees them)',
-      (tester) async {
+  testWidgets('ASR block save-folder picker lists TEXT page folders, not the '
+      'audio/file page ones (records must land where the user sees them)', (
+    tester,
+  ) async {
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
-    FileManifest.invalidateCache();
-    TextManifest.invalidateCache();
     // A folder that exists ONLY in the text gallery and one that exists
     // ONLY in the file (audio) gallery.
-    await TextManifest.addRecord(TextRecord(
-      name: '笔记',
-      hash: 'txt_dir_hash',
-      format: 'txt',
-      createdAt: DateTime.now(),
-      size: 1,
-      folder: 'text_dir',
-      textLength: 1,
-    ));
-    await FileManifest.addRecord(AudioRecord(
-      name: '音频',
-      hash: 'aud_dir_hash',
-      format: 'mp3',
-      createdAt: DateTime.now(),
-      size: 1,
-      folder: 'audio_dir',
-    ));
-
-    await pumpPanel(
-      tester,
-      block: TaskFlowBlock(typeKey: BlockType.asr),
+    await seedFile(
+      TextManifest.library,
+      TextRecord(
+        name: '笔记',
+        hash: 'txt_dir_hash',
+        format: 'txt',
+        createdAt: DateTime.now(),
+        size: 1,
+        folder: 'text_dir',
+        textLength: 1,
+      ),
     );
+    await seedFile(
+      FileManifest.library,
+      AudioRecord(
+        name: '音频',
+        hash: 'aud_dir_hash',
+        format: 'mp3',
+        createdAt: DateTime.now(),
+        size: 1,
+        folder: 'audio_dir',
+      ),
+    );
+
+    await pumpPanel(tester, block: TaskFlowBlock(typeKey: BlockType.asr));
 
     await tester.tap(find.text('选择'));
     await tester.pumpAndSettle();
 
-    expect(find.text('text_dir'), findsOneWidget,
-        reason: 'text-output blocks must offer the text page folders');
-    expect(find.text('audio_dir'), findsNothing,
-        reason: 'audio/page folders do not exist in the text manifest');
+    expect(
+      find.text('text_dir'),
+      findsOneWidget,
+      reason: 'text-output blocks must offer the text page folders',
+    );
+    expect(
+      find.text('audio_dir'),
+      findsNothing,
+      reason: 'audio/page folders do not exist in the text manifest',
+    );
   });
 
-  testWidgets('chat block panel shows assistant picker and input note',
-      (tester) async {
+  testWidgets('chat block panel shows assistant picker and input note', (
+    tester,
+  ) async {
     final assistants = [
-      Assistant(
-        id: 'a1',
-        name: '翻译助手',
-        prompt: '你是翻译',
-        emoji: '🌐',
-      ),
-      Assistant(
-        id: 'a2',
-        name: '代码助手',
-        prompt: '你是代码',
-        emoji: '💻',
-      ),
+      Assistant(id: 'a1', name: '翻译助手', prompt: '你是翻译', emoji: '🌐'),
+      Assistant(id: 'a2', name: '代码助手', prompt: '你是代码', emoji: '💻'),
     ];
     await pumpPanel(
       tester,
@@ -485,69 +512,69 @@ void main() {
   }
 
   testWidgets(
-      'OCR block settings hide credential custom parameter values but show ordinary values',
-      (tester) async {
-    final entries = ProviderEntriesState(
-      entries: [
-        ProviderEntry(
-          id: 'ocr-1',
-          type: 'ocr',
-          name: 'OCR',
-          configs: [
-            ProviderConfigItem(
-              providerName: 'OpenAI',
-              host: 'https://api.openai.com',
-              key: 'provider-key',
-              models: [
-                ModelConfig(
-                  name: 'vision-model',
-                  modelId: 'vision-model',
-                  customParams: [
-                    CustomParam(
-                      paramName: 'api_key',
-                      defaultValue: 'opaque-custom-ocr-secret',
-                    ),
-                    CustomParam(
-                      paramName: 'accessKey',
-                      defaultValue: 'opaque-access-key-secret',
-                    ),
-                    CustomParam(
-                      paramName: 'jwt',
-                      defaultValue: 'opaque-jwt-secret',
-                    ),
-                    CustomParam(paramName: 'detail', defaultValue: 'high'),
-                  ],
-                ),
-              ],
-            ),
-          ],
-        ),
-      ],
-    );
-    await pumpPanel(
-      tester,
-      block: TaskFlowBlock(
-        typeKey: BlockType.ocr,
-        params: {
-          'modelRef': providerModelReference(
-            flattenProviderModels(entries, 'ocr').single,
+    'OCR block settings hide credential custom parameter values but show ordinary values',
+    (tester) async {
+      final entries = ProviderEntriesState(
+        entries: [
+          ProviderEntry(
+            id: 'ocr-1',
+            type: 'ocr',
+            name: 'OCR',
+            configs: [
+              ProviderConfigItem(
+                providerName: 'OpenAI',
+                host: 'https://api.openai.com',
+                key: 'provider-key',
+                models: [
+                  ModelConfig(
+                    name: 'vision-model',
+                    modelId: 'vision-model',
+                    customParams: [
+                      CustomParam(
+                        paramName: 'api_key',
+                        defaultValue: 'opaque-custom-ocr-secret',
+                      ),
+                      CustomParam(
+                        paramName: 'accessKey',
+                        defaultValue: 'opaque-access-key-secret',
+                      ),
+                      CustomParam(
+                        paramName: 'jwt',
+                        defaultValue: 'opaque-jwt-secret',
+                      ),
+                      CustomParam(paramName: 'detail', defaultValue: 'high'),
+                    ],
+                  ),
+                ],
+              ),
+            ],
           ),
-        },
-      ),
-      entries: entries,
-    );
+        ],
+      );
+      await pumpPanel(
+        tester,
+        block: TaskFlowBlock(
+          typeKey: BlockType.ocr,
+          params: {
+            'modelRef': providerModelReference(
+              flattenProviderModels(entries, 'ocr').single,
+            ),
+          },
+        ),
+        entries: entries,
+      );
 
-    expect(find.textContaining('opaque-custom-ocr-secret'), findsNothing);
-    expect(find.textContaining('opaque-access-key-secret'), findsNothing);
-    expect(find.textContaining('opaque-jwt-secret'), findsNothing);
-    expect(find.text('api_key: ••••••'), findsOneWidget);
-    expect(find.text('accessKey: ••••••'), findsOneWidget);
-    expect(find.text('jwt: ••••••'), findsOneWidget);
-    expect(find.text('detail: high'), findsOneWidget);
-  });
+      expect(find.textContaining('opaque-custom-ocr-secret'), findsNothing);
+      expect(find.textContaining('opaque-access-key-secret'), findsNothing);
+      expect(find.textContaining('opaque-jwt-secret'), findsNothing);
+      expect(find.text('api_key: ••••••'), findsOneWidget);
+      expect(find.text('accessKey: ••••••'), findsOneWidget);
+      expect(find.text('jwt: ••••••'), findsOneWidget);
+      expect(find.text('detail: high'), findsOneWidget);
+    },
+  );
 
-  testWidgets(
-      'ASR block panel lists MODELS as "modelName | providerName" '
+  testWidgets('ASR block panel lists MODELS as "modelName | providerName" '
       '(same granularity as the ASR page)', (tester) async {
     await pumpPanel(
       tester,
@@ -567,8 +594,7 @@ void main() {
     expect(find.text('distil-whisper | Groq'), findsOneWidget);
   });
 
-  testWidgets(
-      'ASR panel excludes models of configs without host/key '
+  testWidgets('ASR panel excludes models of configs without host/key '
       '(index alignment with the executor)', (tester) async {
     final entries = ProviderEntriesState(
       entries: [
@@ -581,9 +607,7 @@ void main() {
               providerName: 'OpenAI',
               host: 'https://api.openai.com',
               key: 'k',
-              models: [
-                ModelConfig(name: 'whisper-1', modelId: 'whisper-1'),
-              ],
+              models: [ModelConfig(name: 'whisper-1', modelId: 'whisper-1')],
             ),
             // Empty host/key — its model must NOT appear in the panel
             // (the executor and the ASR page skip it too; including it
@@ -592,9 +616,7 @@ void main() {
               providerName: '未配置',
               host: '',
               key: '',
-              models: [
-                ModelConfig(name: 'ghost-model', modelId: 'ghost'),
-              ],
+              models: [ModelConfig(name: 'ghost-model', modelId: 'ghost')],
             ),
             ProviderConfigItem(
               providerName: 'Groq',
@@ -625,8 +647,7 @@ void main() {
     expect(find.text('distil-whisper | Groq'), findsOneWidget);
   });
 
-  testWidgets(
-      'chat panel with a DELETED assistant id shows the warning line '
+  testWidgets('chat panel with a DELETED assistant id shows the warning line '
       '(no crash, re-selection works)', (tester) async {
     await pumpPanel(
       tester,
@@ -634,9 +655,7 @@ void main() {
         typeKey: BlockType.chat,
         params: {'assistantId': 'deleted-id'},
       ),
-      assistants: [
-        Assistant(id: 'a1', name: '现存助手', prompt: 'p'),
-      ],
+      assistants: [Assistant(id: 'a1', name: '现存助手', prompt: 'p')],
     );
 
     // The stale id resolves to nothing — the warning line guides
@@ -658,8 +677,9 @@ void main() {
     expect(find.text('配置的助手已删除，请重新选择'), findsNothing);
   });
 
-  testWidgets('new chat block defaults to 未指定 (follows current assistant)',
-      (tester) async {
+  testWidgets('new chat block defaults to 未指定 (follows current assistant)', (
+    tester,
+  ) async {
     await pumpPanel(
       tester,
       block: TaskFlowBlock(typeKey: BlockType.chat),
@@ -672,8 +692,7 @@ void main() {
     expect(find.textContaining('通用助手'), findsNothing);
   });
 
-  testWidgets(
-      'TTS panel with a stale voice id shows 音色已失效 (never the '
+  testWidgets('TTS panel with a stale voice id shows 音色已失效 (never the '
       'raw id string)', (tester) async {
     final entries = ProviderEntriesState(
       entries: [
@@ -690,9 +709,7 @@ void main() {
                 ModelConfig(
                   name: 'edge-a',
                   modelId: 'edge-a',
-                  voices: [
-                    VoiceEntry(name: '晓晓', id: 'zh-CN-XiaoxiaoNeural'),
-                  ],
+                  voices: [VoiceEntry(name: '晓晓', id: 'zh-CN-XiaoxiaoNeural')],
                 ),
               ],
             ),
@@ -715,8 +732,9 @@ void main() {
     expect(find.text('deleted-voice-id'), findsNothing);
   });
 
-  testWidgets('block card shows friendly param names, not raw ids',
-      (tester) async {
+  testWidgets('block card shows friendly param names, not raw ids', (
+    tester,
+  ) async {
     final entries = ProviderEntriesState(
       entries: [
         ProviderEntry(
@@ -732,9 +750,7 @@ void main() {
                 ModelConfig(
                   name: 'edge-a',
                   modelId: 'edge-a',
-                  voices: [
-                    VoiceEntry(name: '晓晓', id: 'zh-CN-XiaoxiaoNeural'),
-                  ],
+                  voices: [VoiceEntry(name: '晓晓', id: 'zh-CN-XiaoxiaoNeural')],
                 ),
               ],
             ),
@@ -767,7 +783,8 @@ void main() {
                     params: {
                       'voice': 'zh-CN-XiaoxiaoNeural',
                       'modelRef': providerModelReference(
-                          flattenProviderModels(entries, 'tts').first),
+                        flattenProviderModels(entries, 'tts').first,
+                      ),
                     },
                   ),
                   index: 1,
@@ -795,54 +812,55 @@ void main() {
   });
 
   testWidgets(
-      'block card shows the save folder even when it is the root folder '
-      '(empty value → 根目录, not hidden)', (tester) async {
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          providerEntriesProvider.overrideWith(
-            (ref) => _FakeEntriesNotifier(_asrEntries()),
-          ),
-          assistantProvider.overrideWith(
-            (ref) => _FakeAssistantsNotifier(const []),
-          ),
-        ],
-        child: MaterialApp(
-          locale: const Locale('zh', 'CN'),
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          home: Scaffold(
-            body: Column(
-              children: [
-                FlowBlockCard(
-                  block: TaskFlowBlock(
-                    typeKey: BlockType.asr,
-                    params: {'saveFolder': ''},
+    'block card shows the save folder even when it is the root folder '
+    '(empty value → 根目录, not hidden)',
+    (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            providerEntriesProvider.overrideWith(
+              (ref) => _FakeEntriesNotifier(_asrEntries()),
+            ),
+            assistantProvider.overrideWith(
+              (ref) => _FakeAssistantsNotifier(const []),
+            ),
+          ],
+          child: MaterialApp(
+            locale: const Locale('zh', 'CN'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: Scaffold(
+              body: Column(
+                children: [
+                  FlowBlockCard(
+                    block: TaskFlowBlock(
+                      typeKey: BlockType.asr,
+                      params: {'saveFolder': ''},
+                    ),
+                    index: 1,
                   ),
-                  index: 1,
-                ),
-                FlowBlockCard(
-                  block: TaskFlowBlock(
-                    typeKey: BlockType.asr,
-                    params: {'saveFolder': 'records/会议'},
+                  FlowBlockCard(
+                    block: TaskFlowBlock(
+                      typeKey: BlockType.asr,
+                      params: {'saveFolder': 'records/会议'},
+                    ),
+                    index: 2,
                   ),
-                  index: 2,
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    // Root folder must appear (it was previously filtered as "default").
-    expect(find.text('保存文件夹: 根目录'), findsOneWidget);
-    expect(find.text('保存文件夹: records/会议'), findsOneWidget);
-  });
+      // Root folder must appear (it was previously filtered as "default").
+      expect(find.text('保存文件夹: 根目录'), findsOneWidget);
+      expect(find.text('保存文件夹: records/会议'), findsOneWidget);
+    },
+  );
 
-  testWidgets(
-      'block card shows the MODEL name for modelSelector params '
+  testWidgets('block card shows the MODEL name for modelSelector params '
       '(no raw index)', (tester) async {
     final entries = _asrEntries();
     await tester.pumpWidget(
@@ -865,7 +883,8 @@ void main() {
                 typeKey: BlockType.asr,
                 params: {
                   'modelRef': providerModelReference(
-                      flattenProviderModels(entries, 'asr')[1])
+                    flattenProviderModels(entries, 'asr')[1],
+                  ),
                 },
               ),
               index: 1,
@@ -897,16 +916,12 @@ void main() {
                 ModelConfig(
                   name: 'edge-a',
                   modelId: 'edge-a',
-                  voices: [
-                    VoiceEntry(name: '晓晓', id: 'zh-CN-XiaoxiaoNeural'),
-                  ],
+                  voices: [VoiceEntry(name: '晓晓', id: 'zh-CN-XiaoxiaoNeural')],
                 ),
                 ModelConfig(
                   name: 'edge-b',
                   modelId: 'edge-b',
-                  voices: [
-                    VoiceEntry(name: '云希', id: 'zh-CN-YunxiNeural'),
-                  ],
+                  voices: [VoiceEntry(name: '云希', id: 'zh-CN-YunxiNeural')],
                 ),
               ],
             ),
@@ -970,13 +985,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(result, isNotNull);
     expect(result!.params['voice'], 'zh-CN-YunxiNeural');
-    expect(result!.params['modelRef'],
-        providerModelReference(flattenProviderModels(entries, 'tts')[1]),
-        reason: 'picking a voice from another model must switch the model');
+    expect(
+      result!.params['modelRef'],
+      providerModelReference(flattenProviderModels(entries, 'tts')[1]),
+      reason: 'picking a voice from another model must switch the model',
+    );
   });
 
-  testWidgets(
-      'a stale voice (not in the selected model) resets on confirm '
+  testWidgets('a stale voice (not in the selected model) resets on confirm '
       '(no invalid id survives)', (tester) async {
     final entries = _ttsEntries();
     TaskFlowBlock? result;
@@ -1006,7 +1022,8 @@ void main() {
                         params: {
                           'voice': 'deleted-voice',
                           'modelRef': providerModelReference(
-                              flattenProviderModels(entries, 'tts').first)
+                            flattenProviderModels(entries, 'tts').first,
+                          ),
                         },
                       ),
                     );
@@ -1027,9 +1044,13 @@ void main() {
     await tester.tap(find.text('确认'));
     await tester.pumpAndSettle();
     expect(result, isNotNull);
-    expect(result!.params['voice'], '',
-        reason: 'a stale voice must reset to the model default, not '
-            'survive confirm');
+    expect(
+      result!.params['voice'],
+      '',
+      reason:
+          'a stale voice must reset to the model default, not '
+          'survive confirm',
+    );
   });
 
   testWidgets('manual voice guidance wraps in a narrow dialog', (tester) async {
@@ -1073,8 +1094,9 @@ void main() {
     expect(find.byType(TextField), findsWidgets);
   });
 
-  testWidgets('manual voice fallback keeps typed input across rebuilds',
-      (tester) async {
+  testWidgets('manual voice fallback keeps typed input across rebuilds', (
+    tester,
+  ) async {
     // A TTS config whose model has NO voices → the panel shows the manual
     // TextField; a typed id must survive unrelated rebuilds and confirm.
     final entries = ProviderEntriesState(
@@ -1088,9 +1110,7 @@ void main() {
               providerName: 'CustomTTS',
               host: 'https://example.com',
               key: 'k',
-              models: [
-                ModelConfig(name: 'custom', modelId: 'custom'),
-              ],
+              models: [ModelConfig(name: 'custom', modelId: 'custom')],
             ),
           ],
         ),
@@ -1134,10 +1154,7 @@ void main() {
 
     // Manual fallback field with the hint.
     expect(find.text('所有TTS模型均未配置音色，可手动输入ID'), findsOneWidget);
-    await tester.enterText(
-      find.byType(TextField).last,
-      'custom-voice-id',
-    );
+    await tester.enterText(find.byType(TextField).last, 'custom-voice-id');
     await tester.pumpAndSettle();
 
     // Confirm — the typed id must survive (no unrelated rebuild wipes it).
@@ -1149,8 +1166,7 @@ void main() {
     expect(result!.params['voice'], 'custom-voice-id');
   });
 
-  testWidgets(
-      'TTS panel with duplicate voice ids within one model does not '
+  testWidgets('TTS panel with duplicate voice ids within one model does not '
       'crash (deduped dropdown)', (tester) async {
     final entries = ProviderEntriesState(
       entries: [
@@ -1185,7 +1201,8 @@ void main() {
         params: {
           'voice': 'shared-voice',
           'modelRef': providerModelReference(
-              flattenProviderModels(entries, 'tts').first)
+            flattenProviderModels(entries, 'tts').first,
+          ),
         },
       ),
       entries: entries,

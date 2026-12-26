@@ -7,7 +7,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path/path.dart' as p;
 
-import '../services/directory_mode.dart';
 import '../utils/file_record.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/tts_state_provider.dart';
@@ -72,8 +71,9 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
           .where((t) => t.status == TaskStatus.running)
           .toList();
       if (runningTasks.isNotEmpty) {
-        final errorMsg =
-            state == AppLifecycleState.detached ? '应用已退出，合成中断' : '应用进入后台，合成中断';
+        final errorMsg = state == AppLifecycleState.detached
+            ? '应用已退出，合成中断'
+            : '应用进入后台，合成中断';
         ref
             .read(taskListProvider.notifier)
             .failAllRunningTasks(error: errorMsg);
@@ -83,22 +83,6 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
 
   String _currentFolder = '';
   bool _isImporting = false;
-
-  String _uniqueAudioName(
-    String baseName,
-    List<AudioRecord> records,
-    Set<String> usedInBatch,
-  ) {
-    bool taken(String name) =>
-        usedInBatch.contains(name) ||
-        records.any((r) => r.name == name && r.folder == _currentFolder);
-    if (!taken(baseName)) return baseName;
-    int i = 2;
-    while (taken('$baseName ($i)')) {
-      i++;
-    }
-    return '$baseName ($i)';
-  }
 
   Future<void> _importAudio() async {
     if (_isImporting) return;
@@ -136,15 +120,13 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
       );
       dialogShown = true;
 
-      final records = ref.read(audioRecordsProvider);
-      final usedInBatch = <String>{};
       count = await importBatchWithPartialRefresh(
         items: files,
         importItem: (file) async {
           final bytes = await file.readAsBytes();
           if (bytes.isEmpty) return false;
 
-          final hash = DirectoryMode.enabled ? '' : computeAudioHash(bytes);
+          final hash = '';
           final rawName = sanitizeFileName(file.name);
           final ext = p.extension(rawName).replaceAll('.', '').toLowerCase();
           final detectedFormat = detectAudioFormat(bytes);
@@ -152,14 +134,7 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
           final format = detectedFormat != 'pcm'
               ? normalizeAudioFormat(detectedFormat)
               : (ext.isNotEmpty ? ext : 'wav');
-          final displayName = DirectoryMode.enabled
-              ? p.basenameWithoutExtension(rawName)
-              : _uniqueAudioName(
-                  p.basenameWithoutExtension(rawName),
-                  records,
-                  usedInBatch,
-                );
-          usedInBatch.add(displayName);
+          final displayName = p.basenameWithoutExtension(rawName);
 
           final record = AudioRecord(
             name: displayName,
@@ -169,14 +144,8 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
             size: bytes.length,
             folder: _currentFolder,
           );
-          if (DirectoryMode.enabled) {
-            await writeTtsAudioAndPublish(record, bytes, null);
-            return true;
-          }
-          await FileManifest.withStorageFileSaveLock(
-            record.storageFileName,
-            () => writeTtsAudioAndPublish(record, bytes, null),
-          );
+
+          await writeTtsAudioAndPublish(record, bytes, null);
           return true;
         },
         refresh: () async {
@@ -235,9 +204,10 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
       context,
       MaterialPageRoute(
         builder: (_) => AudioPlayerPage(
-            filePath: file.storagePath,
-            displayName: file.name,
-            expectedVersion: DirectoryMode.enabled ? file.fileVersion : null),
+          filePath: file.storagePath,
+          displayName: file.name,
+          expectedVersion: file.fileVersion,
+        ),
       ),
     );
   }
@@ -359,21 +329,17 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
     final String sourceText;
     final String? replaceVersion;
     try {
-      replaceVersion = DirectoryMode.enabled
-          ? await FileManifest.library.replacementVersion(file)
-          : null;
+      replaceVersion = await FileManifest.library.replacementVersion(file);
       sourceText = await readRegenerationText(file);
-      if (replaceVersion != null &&
-          await FileManifest.library.replacementVersion(file) !=
-              replaceVersion) {
+      if (await FileManifest.library.replacementVersion(file) !=
+          replaceVersion) {
         throw StateError('Stale regeneration source');
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(DirectoryMode.enabled
-                ? l10n.taskFlowUiSelectedFilesUnavailable(1)
-                : l10n.ttsFileReadFailed)));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.taskFlowUiSelectedFilesUnavailable(1))),
+        );
       }
       return;
     }
@@ -407,35 +373,8 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
   // Copy-file helper (used by onCopyFile callback)
   // ====================================================================
   Future<void> _copyFile(String id, String selectedFolder) async {
-    if (DirectoryMode.enabled) {
-      await FileManifest.library.copyFile(id, selectedFolder);
-      return _refresh();
-    }
-
-    final records = ref.read(audioRecordsProvider);
-    final source = records.firstWhere((r) => r.id == id);
-    String copyName = '${source.name}_副本';
-    int copyIdx = 2;
-    while (records.any(
-      (r) => r.name == copyName && r.folder == selectedFolder,
-    )) {
-      copyName = '${source.name}_副本 ($copyIdx)';
-      copyIdx++;
-    }
-
-    await FileManifest.addRecord(
-      AudioRecord(
-        name: copyName,
-        hash: source.hash,
-        format: source.format,
-        createdAt: DateTime.now(),
-        size: source.size,
-        folder: selectedFolder,
-        sourceText: source.sourceText,
-      ),
-    );
-
-    await _refresh();
+    await FileManifest.library.copyFile(id, selectedFolder);
+    return _refresh();
   }
 
   /// 批量导出文件。返回用户最终使用的导出目录
@@ -641,7 +580,9 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
             files: archiveFiles,
             folders: {
               ...names,
-              ...ref.read(folderListProvider).where(
+              ...ref
+                  .read(folderListProvider)
+                  .where(
                     (folder) => names.any(
                       (name) => folder == name || folder.startsWith('$name/'),
                     ),
@@ -680,7 +621,9 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
 
       final selectedFolders = <String>{
         ...names,
-        ...ref.read(folderListProvider).where(
+        ...ref
+            .read(folderListProvider)
+            .where(
               (folder) => names.any(
                 (name) => folder == name || folder.startsWith('$name/'),
               ),
@@ -927,7 +870,6 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
       folders: folders,
       sortConfig: sortConfig,
       config: config,
-      invalidateRenameCache: FileManifest.invalidateCache,
       onRefresh: _refreshFileList,
       onRenameFile: (id, newName) async {
         await ref.read(audioRecordsProvider.notifier).renameRecord(id, newName);
@@ -989,15 +931,12 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
         await ref.read(folderListProvider.notifier).loadFolders();
       },
       onCopyFolder: (sourceName, targetParent) async {
-        if (DirectoryMode.enabled) {
-          await FileManifest.library
-              .moveFolder(sourceName, targetParent, copy: true);
-          return _refresh();
-        }
-        await ref
-            .read(audioRecordsProvider.notifier)
-            .copyFolder(sourceName, targetParent);
-        await ref.read(folderListProvider.notifier).loadFolders();
+        await FileManifest.library.moveFolder(
+          sourceName,
+          targetParent,
+          copy: true,
+        );
+        return _refresh();
       },
       onDeleteFolder: (name) async {
         await ref.read(audioRecordsProvider.notifier).deleteFolder(name);
@@ -1010,8 +949,7 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
       onToggleSort: (field) {
         ref.read(audioSortConfigProvider.notifier).toggle(field);
       },
-      readBatchCompanions:
-          DirectoryMode.enabled ? FileManifest.library.companionPaths : null,
+      readBatchCompanions: FileManifest.library.companionPaths,
       manifestBridge: ManifestBridge(
         getFolderBaseName: FileManifest.getFolderBaseName,
         getParentFolderPath: FileManifest.getParentFolderPath,

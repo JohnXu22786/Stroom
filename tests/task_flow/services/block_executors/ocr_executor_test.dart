@@ -25,10 +25,8 @@ import 'package:stroom/task_flow/models/task_flow_execution.dart';
 import 'package:stroom/task_flow/models/task_flow_exception.dart';
 import 'package:stroom/task_flow/providers/task_flow_execution_provider.dart';
 import 'package:stroom/task_flow/services/block_executors/ocr_executor.dart';
-import 'package:stroom/utils/file_manifest.dart';
 import 'package:stroom/utils/http_timeout.dart';
 import 'package:stroom/utils/ocr_image_payload.dart';
-import 'package:stroom/utils/text_manifest.dart';
 import 'package:stroom/utils/web_file_store.dart';
 
 Uint8List _validPng() => img.encodePng(img.Image(width: 2, height: 2));
@@ -148,8 +146,6 @@ void main() {
     ManifestDatabase.beforeWebDataReadForTesting = null;
     ManifestDatabase.beforeWebDataSaveForTesting = null;
     WebFileStore.enableTestMode();
-    FileManifest.invalidateCache();
-    TextManifest.invalidateCache();
     executions = TaskFlowExecutionNotifier();
     background = BackgroundTaskNotifier();
     execId = executions.addExecution(flowId: 'flow', flowName: 'Flow');

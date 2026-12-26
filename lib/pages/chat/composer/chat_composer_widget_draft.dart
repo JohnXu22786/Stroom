@@ -19,13 +19,14 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   /// 当前 pending 附件的草稿快照签名：文字未变但附件变了时也要保存。
   /// 含 base64Data 长度——预压缩完成（base64 从原始大字节变为压缩
   /// 产物）也会触发一次保存，把可零等待的载荷落进草稿。
-  List<String> _draftAttSignature([List<Attachment>? attachments]) =>
-      (attachments ?? _pendingAttachments)
-          .map(
-            (a) =>
-                '${a.id}:${AttachmentStorage.directoryMode ? a.storagePath : a.hash}:${a.fileType}:${a.missingOriginal}:${a.base64Data?.length ?? 0}',
-          )
-          .toList();
+  List<String> _draftAttSignature([
+    List<Attachment>? attachments,
+  ]) => (attachments ?? _pendingAttachments)
+      .map(
+        (a) =>
+            '${a.id}:${(a.storagePath)}:${a.fileType}:${a.missingOriginal}:${a.base64Data?.length ?? 0}',
+      )
+      .toList();
 
   /// 生成待保存的附件草稿快照（深拷贝，与 pending 列表无引用共享）。
   ///
@@ -33,9 +34,7 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   /// 发送载荷（≤ 阈值）——未压缩完的原始大 base64 不携带（体积无谓
   /// 膨胀），恢复时重新读文件并触发预压缩。文件附件只存引用，
   /// 恢复时重新读取编码。总携带量受 [_kDraftB64BudgetBytes] 预算约束。
-  List<Attachment> _draftAttachmentSnapshot([
-    ChatComposerWidget? ownerWidget,
-  ]) {
+  List<Attachment> _draftAttachmentSnapshot([ChatComposerWidget? ownerWidget]) {
     final conversationId = (ownerWidget ?? widget).conversationId;
     var budget = _kDraftB64BudgetBytes;
     return _pendingAttachments.map((a) {
@@ -105,19 +104,20 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
         unawaited(
           _conversationsNotifier
               .saveDraftAndWait(
-            convId,
-            textToSave,
-            draftAttachments: draftAttachments,
-          )
+                convId,
+                textToSave,
+                draftAttachments: draftAttachments,
+              )
               .then((saved) {
-            if (!saved) {
-              debugPrint('[ChatComposer] draft save after dispose failed');
-            }
-          }).catchError((Object e) {
-            debugPrint(
-              '[ChatComposer] failed to save draft after dispose: $e',
-            );
-          }),
+                if (!saved) {
+                  debugPrint('[ChatComposer] draft save after dispose failed');
+                }
+              })
+              .catchError((Object e) {
+                debugPrint(
+                  '[ChatComposer] failed to save draft after dispose: $e',
+                );
+              }),
         );
       } catch (e) {
         debugPrint('[ChatComposer] failed to save draft after dispose: $e');
@@ -167,8 +167,10 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
       await _deletePendingAttachmentFile(storagePath, expected: expected);
       return;
     }
-    _conversationsNotifier.queueDraftAttachmentFileDelete(storagePath,
-        expected: expected);
+    _conversationsNotifier.queueDraftAttachmentFileDelete(
+      storagePath,
+      expected: expected,
+    );
   }
 
   /// 附件变化（添加/移除/编辑）后调度一次草稿保存（防抖，与文字
@@ -217,61 +219,10 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   /// 未完成的后台预压缩。
   Future<void> _restoreDraftAttachmentPayload(Attachment att) async {
     if (att.missingOriginal) return;
-    if (AttachmentStorage.directoryMode) {
-      att.base64Data = null;
-      if (att.fileType == 'image') await _loadDraftPreviewFromDisk(att);
-      return;
-    }
-    // 图片且已有可直接发送的压缩载荷：零 IO 恢复
-    if (att.fileType == 'image' &&
-        attachmentHasReadyPayload(att, maxBytes: imageCompressThresholdBytes)) {
-      await _loadDraftPreviewFromDisk(att);
-      return;
-    }
-    if (att.fileType == 'image') {
-      // 磁盘压缩缓存优先（选中时预压缩/发送时压缩的产物）：
-      // 避免每次重进对话都重新压缩；缓存命中即零等待。
-      final cached = await AttachmentStorage.readCompressedImage(
-        conversationId: att.conversationId ?? widget.conversationId,
-        hash: att.hash,
-      );
-      if (cached != null &&
-          cached.bytes.length <= imageCompressThresholdBytes &&
-          mounted) {
-        att.base64Data = base64Encode(cached.bytes);
-        att.compressedCachePersisted = true;
-        await _loadDraftPreviewFromDisk(att);
-        return;
-      }
-    }
-    if (att.storagePath.isEmpty) {
-      // 无法读取（理论上草稿总是带 storagePath）：发送路径兜底
-      if (att.fileType == 'image' && att.base64Data != null) {
-        await _loadDraftPreviewFromDisk(att);
-      }
-      return;
-    }
-    final bytes = await AttachmentStorage.readFile(att.storagePath);
-    if (bytes == null || !mounted) return;
-    if (att.fileType == 'image') {
-      // 重新触发后台预压缩（结果写回 base64Data + 磁盘缓存）
-      await _preCompressPendingImage(
-        att,
-        bytes,
-        conversationId: att.conversationId ?? widget.conversationId,
-      );
-      if (!mounted) return;
-      setState(() {
-        _pendingImageBytes[att.id] = bytes;
-      });
-    } else {
-      // 文件：重新 base64 编码（发送载荷）
-      att.base64Data = base64Encode(bytes);
-      if (!mounted) return;
-      setState(() {
-        _pendingImageBytes[att.id] = bytes;
-      });
-    }
+
+    att.base64Data = null;
+    if (att.fileType == 'image') await _loadDraftPreviewFromDisk(att);
+    return;
   }
 
   /// 从磁盘读取原始字节作为预览（不覆盖已就绪的发送载荷）。
@@ -340,8 +291,7 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
 
   void _handleSubmitted(String text) async {
     if (text.trim().isEmpty && _pendingAttachments.isEmpty) return;
-    if (AttachmentStorage.directoryMode &&
-        _pendingAttachments.any((a) => a.missingOriginal)) {
+    if (_pendingAttachments.any((a) => a.missingOriginal)) {
       final pending = [..._pendingAttachments];
       final generation = _pendingAttachmentDraftGeneration;
       final draft = _textController.text;
@@ -366,9 +316,11 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
     }
     if (_pendingAttachments.any((a) => a.missingOriginal)) {
       final s = AppLocalizations.of(context)!;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('${s.attachmentMissing} · ${s.attachmentHealth}'),
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${s.attachmentMissing} · ${s.attachmentHealth}'),
+        ),
+      );
       return;
     }
 

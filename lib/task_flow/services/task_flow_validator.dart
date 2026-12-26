@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:path/path.dart' as p;
 
 import '../../services/directory_mode.dart';
 import '../../models/assistant.dart';
@@ -52,7 +51,7 @@ class TaskFlowValidationException implements Exception {
 Future<String?> taskFlowInputVersion(FlowRunInput input) async {
   final path = input.manifestStoragePath;
   if (path != null && path.isEmpty) throw const FileSystemException();
-  if (path != null && input.manifestType != null && DirectoryMode.enabled) {
+  if (path != null && input.manifestType != null) {
     final root = switch (input.manifestType!) {
       FlowInputManifestType.audio => 'tts_audio',
       FlowInputManifestType.image => 'pictures',
@@ -60,7 +59,7 @@ Future<String?> taskFlowInputVersion(FlowRunInput input) async {
     };
     return (await DirectoryMode.store(root)).version(path);
   }
-  if (input.ownedStoragePath != null && AttachmentStorage.directoryMode) {
+  if (input.ownedStoragePath != null) {
     final relative = AttachmentStorage.relativePath(input.ownedStoragePath!);
     if (relative != null)
       return (await AttachmentStorage.directory).version(relative);
@@ -84,14 +83,14 @@ Future<String> resolveTaskFlowInputReference(FlowRunInput input) async {
   if (manifestPath != null && manifestType != null) {
     final path = switch (manifestType) {
       FlowInputManifestType.image => await ImageManifest.readFilePath(
-          manifestPath,
-        ),
+        manifestPath,
+      ),
       FlowInputManifestType.audio => await FileManifest.readFilePath(
-          manifestPath,
-        ),
+        manifestPath,
+      ),
       FlowInputManifestType.video => await VideoManifest.readFilePath(
-          manifestPath,
-        ),
+        manifestPath,
+      ),
     };
     if (path == null || path.isEmpty) {
       throw FileSystemException('Manifest input is missing', manifestPath);
@@ -100,21 +99,15 @@ Future<String> resolveTaskFlowInputReference(FlowRunInput input) async {
   }
   final storagePath = input.ownedStoragePath;
   if (storagePath == null) return input.text;
-  if (AttachmentStorage.directoryMode) {
-    if (kIsWeb) {
-      if (await AttachmentStorage.directoryFileSize(storagePath) != null)
-        return storagePath;
-    } else {
-      final path = await AttachmentStorage.nativeFilePath(storagePath);
-      if (path != null) return path;
-    }
-    throw FileSystemException('Picked input is missing', storagePath);
+
+  if (kIsWeb) {
+    if (await AttachmentStorage.directoryFileSize(storagePath) != null)
+      return storagePath;
+  } else {
+    final path = await AttachmentStorage.nativeFilePath(storagePath);
+    if (path != null) return path;
   }
-  if (kIsWeb) return storagePath;
-  return p.join(
-    await AttachmentStorage.getStorageDirPath(),
-    p.basename(storagePath),
-  );
+  throw FileSystemException('Picked input is missing', storagePath);
 }
 
 /// Validate the entire chain and every input before creating execution records.
@@ -134,18 +127,18 @@ Future<void> validateTaskFlow(
     final block = flow.blocks[i];
     final def = block.getDefinition();
     Never fail(String message) => throw TaskFlowValidationException(
-          message,
-          flowId: flow.id,
-          blockId: block.id,
-          blockIndex: i,
-        );
+      message,
+      flowId: flow.id,
+      blockId: block.id,
+      blockIndex: i,
+    );
     if (def == null) fail('功能块已不受支持，请替换此步骤');
     final previousBlock = i == 0 ? null : flow.blocks[i - 1];
     final constrainedOutputs = previousBlock == null
         ? previousOutputs
         : previousBlock.outputTypesForNext(def.inputType);
     final canUseOutput = def.acceptsAnyOutput(constrainedOutputs);
-    if (!canUseOutput) {
+    if (!(canUseOutput)) {
       if (previousBlock?.followsDownstreamOutput == true) {
         fail('下游需要${def.inputType.label}，下载资源可输出音频或视频；请修改下游步骤或输出策略');
       }
@@ -188,21 +181,21 @@ Future<void> validateTaskFlow(
         final modelAvailable = modelId != null && modelId.isNotEmpty
             ? available.any((item) => item.model.modelId == modelId)
             : defaultId != null && defaultId.isNotEmpty
-                ? available.any(
-                    (item) =>
-                        item.model.modelId == defaultId &&
-                        (providerName == null ||
-                            providerName.isEmpty ||
-                            item.config.providerName == providerName),
-                  )
-                : displayName != null && displayName.isNotEmpty
-                    ? available.any(
-                        (item) =>
-                            '${item.model.name.isEmpty ? item.model.modelId : item.model.name} | ${item.config.providerName}' ==
-                            displayName,
-                      )
-                    : true; // An unbound assistant uses the current chat model.
-        if (!modelAvailable) {
+            ? available.any(
+                (item) =>
+                    item.model.modelId == defaultId &&
+                    (providerName == null ||
+                        providerName.isEmpty ||
+                        item.config.providerName == providerName),
+              )
+            : displayName != null && displayName.isNotEmpty
+            ? available.any(
+                (item) =>
+                    '${item.model.name.isEmpty ? item.model.modelId : item.model.name} | ${item.config.providerName}' ==
+                    displayName,
+              )
+            : true; // An unbound assistant uses the current chat model.
+        if (!(modelAvailable)) {
           fail('助手绑定的模型已删除或供应商配置不可用，请在助手设置中重新选择模型');
         }
         final endpointType = flowChatEndpointType(
@@ -302,7 +295,8 @@ Future<void> validateTaskFlow(
           mimeType: mimeType,
           headerBytes: header,
         );
-        checkTextEncoding = error == null &&
+        checkTextEncoding =
+            error == null &&
             actualType == IOType.file &&
             initialChatEndpointType != 'anthropic' &&
             flowChatIsTextFileName(inputName);
@@ -319,7 +313,8 @@ Future<void> validateTaskFlow(
           IOType.file,
         ].contains(inputType)) {
       try {
-        final webStoreReference = kIsWeb ||
+        final webStoreReference =
+            kIsWeb ||
             (WebFileStore.isTestMode && await WebFileStore.exists(text));
         if (webStoreReference) {
           final header = await WebFileStore.readPrefix(text, maxBytes: 32);

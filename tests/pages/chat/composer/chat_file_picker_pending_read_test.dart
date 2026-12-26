@@ -1,3 +1,4 @@
+import '../../../support/directory_fixtures.dart';
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -12,11 +13,11 @@ import 'package:stroom/utils/text_manifest.dart';
 import 'package:stroom/widgets/constrained_text.dart';
 
 void main() {
+  useTestDirectories(widgets: true);
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
-    TextManifest.invalidateCache();
-    TextManifest.readFileOverrideForTesting = null;
+    readTextBytes = null;
   });
 
   testWidgets('confirm waits until a pending file read completes', (
@@ -24,13 +25,13 @@ void main() {
   ) async {
     final pendingRead = Completer<Uint8List?>();
     final pendingReadStarted = Completer<void>();
-    TextManifest.readFileOverrideForTesting = (_) {
+    readTextBytes = (_) {
       pendingReadStarted.complete();
       return pendingRead.future;
     };
 
     await tester.runAsync(() async {
-      await TextManifest.addRecord(
+      await seedFile(TextManifest.library,
         TextRecord(
           name: 'pending',
           hash: 'pending',
@@ -368,13 +369,13 @@ void main() {
   ) async {
     final pendingRead = Completer<Uint8List?>();
     var readCount = 0;
-    TextManifest.readFileOverrideForTesting = (_) {
+    readTextBytes = (_) {
       readCount++;
       return pendingRead.future;
     };
 
     await tester.runAsync(() async {
-      await TextManifest.addRecord(
+      await seedFile(TextManifest.library,
         TextRecord(
           name: 'repeated',
           hash: 'repeated',
@@ -411,13 +412,13 @@ void main() {
     tester,
   ) async {
     var readCount = 0;
-    TextManifest.readFileOverrideForTesting = (_) async {
+    readTextBytes = (_) async {
       readCount++;
       return readCount == 1 ? Uint8List.fromList([1, 2, 3]) : null;
     };
 
     await tester.runAsync(() async {
-      await TextManifest.addRecord(
+      await seedFile(TextManifest.library,
         TextRecord(
           name: 'selected',
           hash: 'selected',
@@ -445,10 +446,10 @@ void main() {
 
   testWidgets('deselecting a selected file removes it', (tester) async {
     final pendingRead = Completer<Uint8List?>();
-    TextManifest.readFileOverrideForTesting = (_) => pendingRead.future;
+    readTextBytes = (_) => pendingRead.future;
 
     await tester.runAsync(() async {
-      await TextManifest.addRecord(
+      await seedFile(TextManifest.library,
         TextRecord(
           name: 'pending',
           hash: 'pending',
@@ -474,11 +475,11 @@ void main() {
   });
 
   testWidgets('preview chip removal removes a selected file', (tester) async {
-    TextManifest.readFileOverrideForTesting =
+    readTextBytes =
         (_) async => Uint8List.fromList([1]);
 
     await tester.runAsync(() async {
-      await TextManifest.addRecord(
+      await seedFile(TextManifest.library,
         TextRecord(
           name: 'pending',
           hash: 'pending',
@@ -512,7 +513,7 @@ void main() {
   ) async {
     final pendingRead = Completer<Uint8List?>();
     final pendingReadStarted = Completer<void>();
-    TextManifest.readFileOverrideForTesting = (fileName) {
+    readTextBytes = (fileName) {
       if (fileName == 'pending.txt') {
         pendingReadStarted.complete();
         return pendingRead.future;
@@ -522,7 +523,7 @@ void main() {
 
     await tester.runAsync(() async {
       for (final name in ['pending', 'selected']) {
-        await TextManifest.addRecord(
+        await seedFile(TextManifest.library,
           TextRecord(
             name: name,
             hash: name,
@@ -563,13 +564,13 @@ void main() {
   testWidgets('closing picker ignores a pending file read', (tester) async {
     final pendingRead = Completer<Uint8List?>();
     final pendingReadStarted = Completer<void>();
-    TextManifest.readFileOverrideForTesting = (_) {
+    readTextBytes = (_) {
       pendingReadStarted.complete();
       return pendingRead.future;
     };
 
     await tester.runAsync(() async {
-      await TextManifest.addRecord(
+      await seedFile(TextManifest.library,
         TextRecord(
           name: 'pending',
           hash: 'pending',
@@ -654,10 +655,10 @@ void _expectOnlyKnownScaleThreeChromeOverflows(WidgetTester tester) {
 
 Future<void> _seedPdf(WidgetTester tester, String name) async {
   // ignore: invalid_use_of_visible_for_testing_member
-  TextManifest.readFileOverrideForTesting =
+  readTextBytes =
       (_) async => Uint8List.fromList([1, 2, 3]);
   await tester.runAsync(() async {
-    await TextManifest.addRecord(
+    await seedFile(TextManifest.library,
       TextRecord(
         name: name,
         format: 'pdf',

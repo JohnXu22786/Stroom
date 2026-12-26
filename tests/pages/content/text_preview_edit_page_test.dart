@@ -1,3 +1,4 @@
+import '../../support/directory_fixtures.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -98,13 +99,13 @@ Future<void> _withPlatform(
 }
 
 void main() {
+  useTestDirectories(widgets: true);
   setUpAll(loadRound14QaFonts);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
-    TextManifest.invalidateCache();
   });
 
   group('TextPreviewEditPage', () {
@@ -115,9 +116,9 @@ void main() {
       // Create a test text file in the manifest
       // Use utf8.encode instead of codeUnits to properly handle non-ASCII text
       final bytes = Uint8List.fromList(utf8.encode(testContent));
-      final hash = computeTextHash(bytes);
+      final hash = legacyFixtureHash(bytes);
       final storageFileName = '$hash.txt';
-      await TextManifest.writeText(storageFileName, testContent);
+      await putText(TextManifest.library, storageFileName, testContent);
 
       testFile = TextRecord(
         name: 'test_file',
@@ -129,7 +130,7 @@ void main() {
       );
       // Insert the record into the manifest database so that save
       // operations can update it via updateRecord.
-      await TextManifest.addRecord(testFile);
+      testFile = await seedFile(TextManifest.library, testFile);
     });
 
     /// 导航到编辑页面
@@ -190,15 +191,15 @@ void main() {
       const htmlSource =
           '<!doctype html><html><body><h1>Rendered</h1></body></html>';
       final bytes = Uint8List.fromList(utf8.encode(htmlSource));
-      final htmlRecord = TextRecord(
+      var htmlRecord = TextRecord(
         name: 'page',
-        hash: computeTextHash(bytes),
+        hash: legacyFixtureHash(bytes),
         format: 'html',
         createdAt: DateTime.utc(2024),
         size: bytes.length,
       );
-      await TextManifest.writeText(htmlRecord.storageFileName, htmlSource);
-      await TextManifest.addRecord(htmlRecord);
+      await putText(TextManifest.library, htmlRecord.storageFileName, htmlSource);
+      htmlRecord = await seedFile(TextManifest.library, htmlRecord);
 
       await tester.pumpWidget(_buildTestApp(htmlRecord, htmlSource));
       await tester.tap(find.text('Open Editor'));
@@ -491,7 +492,7 @@ void main() {
       final externalFile = TextRecord(
         id: 'txt_external_task_output',
         name: 'task_output',
-        hash: computeTextHash(initialBytes),
+        hash: legacyFixtureHash(initialBytes),
         format: 'txt',
         createdAt: DateTime.utc(2025),
         size: initialBytes.length,
@@ -512,15 +513,14 @@ void main() {
       await tester.pumpAndSettle();
 
       final savedRecord = (await TextManifest.loadRecords()).singleWhere(
-        (record) => record.id == externalFile.id,
+        (record) => record.id == 'task_output.txt',
       );
       expect(
           await TextManifest.readText(savedRecord.storagePath), editedContent);
-      expect(savedRecord.hash,
-          computeTextHash(Uint8List.fromList(utf8.encode(editedContent))));
+      expect(savedRecord.hash, isEmpty);
     });
 
-    testWidgets('save writes new content under new hash filename',
+    testWidgets('save changes bytes at the same visible path',
         (tester) async {
       await enterEditMode(tester);
 
@@ -535,16 +535,8 @@ void main() {
       await tester.tap(find.byIcon(Icons.save));
       await tester.pumpAndSettle();
 
-      // The old file should be deleted (no longer exists)
-      final oldContent = await TextManifest.readText(testFile.storagePath);
-      expect(oldContent, isNull);
-
-      // The new content should be saved under the new hash filename
-      // Use utf8.encode to properly compute hash (same as fixed save logic)
-      final newBytes = Uint8List.fromList(utf8.encode(newContent));
-      final newHash = computeTextHash(newBytes);
-      final newStorageFileName = '$newHash.txt';
-      final savedContent = await TextManifest.readText(newStorageFileName);
+      final savedContent = await TextManifest.readText(testFile.id);
+      expect(await TextManifest.loadRecords(), hasLength(1));
       expect(savedContent, equals(newContent));
     });
 
@@ -553,19 +545,19 @@ void main() {
       (tester) async {
         const originalContent = '1\n00:00:00,000 --> 00:00:01,000\nHello';
         final originalBytes = Uint8List.fromList(utf8.encode(originalContent));
-        final subtitleFile = TextRecord(
+        var subtitleFile = TextRecord(
           id: 'txt_srt_edit',
           name: 'subtitle',
-          hash: computeTextHash(originalBytes),
+          hash: legacyFixtureHash(originalBytes),
           format: 'srt',
           createdAt: DateTime.now(),
           size: originalBytes.length,
         );
-        await TextManifest.writeFile(
+        await putBytes(TextManifest.library,
           subtitleFile.storageFileName,
           originalBytes,
         );
-        await TextManifest.addRecord(subtitleFile);
+        subtitleFile = await seedFile(TextManifest.library, subtitleFile);
         await enterEditMode(
           tester,
           file: subtitleFile,
@@ -589,25 +581,25 @@ void main() {
         );
         expect(
           await TextManifest.readText(subtitleFile.storageFileName),
-          isNull,
+          editedContent,
         );
       },
     );
 
-    testWidgets('saving one subtitle preserves a shared source file', (
+    testWidgets('saving one subtitle preserves a separate identical file', (
       tester,
     ) async {
       const originalContent = '1\n00:00:00,000 --> 00:00:01,000\nHello';
       final originalBytes = Uint8List.fromList(utf8.encode(originalContent));
-      final firstRecord = TextRecord(
+      var firstRecord = TextRecord(
         id: 'txt_srt_shared_1',
         name: 'subtitle one',
-        hash: computeTextHash(originalBytes),
+        hash: legacyFixtureHash(originalBytes),
         format: 'srt',
         createdAt: DateTime.now(),
         size: originalBytes.length,
       );
-      final secondRecord = TextRecord(
+      var secondRecord = TextRecord(
         id: 'txt_srt_shared_2',
         name: 'subtitle two',
         hash: firstRecord.hash,
@@ -615,9 +607,10 @@ void main() {
         createdAt: DateTime.now(),
         size: originalBytes.length,
       );
-      await TextManifest.writeFile(firstRecord.storageFileName, originalBytes);
-      await TextManifest.addRecord(firstRecord);
-      await TextManifest.addRecord(secondRecord);
+      await putBytes(TextManifest.library, firstRecord.storageFileName, originalBytes);
+      firstRecord = await seedFile(TextManifest.library, firstRecord);
+      await putBytes(TextManifest.library, secondRecord.id, originalBytes);
+      secondRecord = await seedFile(TextManifest.library, secondRecord);
       await enterEditMode(tester, file: firstRecord, content: originalContent);
 
       const editedContent = '1\n00:00:00,000 --> 00:00:01,000\nUpdated';
@@ -651,30 +644,15 @@ void main() {
       await tester.tap(find.byIcon(Icons.save));
       await tester.pumpAndSettle();
 
-      // Compute expected hash using utf8.encode (same as fixed save logic)
-      final expectedBytes = Uint8List.fromList(utf8.encode(chineseContent));
-      final expectedHash = computeTextHash(expectedBytes);
-      final newStorageFileName = '$expectedHash.txt';
-
-      // Verify the saved content can be read back correctly
-      final savedContent = await TextManifest.readText(newStorageFileName);
+      final expectedBytes = utf8.encode(chineseContent);
+      final savedContent = await TextManifest.readText(testFile.id);
       expect(savedContent, equals(chineseContent),
           reason:
               'Chinese text saved via TextPreviewEditPage must roundtrip correctly. '
               'If this fails, the save logic may still use codeUnits instead of utf8.encode.');
 
-      // Verify the old test file (ASCII only) was deleted
-      final oldContent = await TextManifest.readText(testFile.storagePath);
-      expect(oldContent, isNull);
-
-      // Verify the hash computed by the page matches our expected hash
-      // by comparing the stored file hash from the database
-      final records = await TextManifest.loadRecords();
-      final updatedRecord = records.first;
-      expect(updatedRecord.hash, equals(expectedHash),
-          reason:
-              'Database record hash must match utf8-based hash for Chinese text. '
-              'Bug: codeUnits truncation produces wrong hash for non-ASCII text.');
+      final updatedRecord = (await TextManifest.loadRecords()).single;
+      expect(updatedRecord.id, testFile.id);
       expect(updatedRecord.size, equals(expectedBytes.length),
           reason:
               'Database record size must match utf8 byte count for Chinese text. '
@@ -703,7 +681,7 @@ void main() {
 
     testWidgets('initial page shows correct title', (tester) async {
       final customFile = TextRecord(
-        name: 'my_document',
+        id: 'my_document.txt', name: 'my_document',
         hash: testFile.hash,
         format: 'txt',
         createdAt: DateTime.now(),
@@ -831,7 +809,7 @@ void main() {
 
     testWidgets('renders empty content without error', (tester) async {
       final emptyFile = TextRecord(
-        name: 'empty_file',
+        id: 'empty_file.txt', name: 'empty_file',
         hash: testFile.hash,
         format: 'txt',
         createdAt: DateTime.now(),
@@ -1059,9 +1037,9 @@ void main() {
 
       setUp(() async {
         final bytes = Uint8List.fromList(utf8.encode(mmdContent));
-        final hash = computeTextHash(bytes);
+        final hash = legacyFixtureHash(bytes);
         final storageFileName = '$hash.txt';
-        await TextManifest.writeText(storageFileName, mmdContent);
+        await putText(TextManifest.library, storageFileName, mmdContent);
 
         mmdFile = TextRecord(
           name: 'my_chart',
@@ -1071,7 +1049,7 @@ void main() {
           size: bytes.length,
           textLength: mmdContent.length,
         );
-        await TextManifest.addRecord(mmdFile);
+        mmdFile = await seedFile(TextManifest.library, mmdFile);
       });
 
       testWidgets('renders mmd file content as selectable text in view mode',
@@ -1281,9 +1259,9 @@ void main() {
 
       setUp(() async {
         final bytes = Uint8List.fromList(utf8.encode(mdContent));
-        final hash = computeTextHash(bytes);
+        final hash = legacyFixtureHash(bytes);
         final storageFileName = '$hash.txt';
-        await TextManifest.writeText(storageFileName, mdContent);
+        await putText(TextManifest.library, storageFileName, mdContent);
 
         mdFile = TextRecord(
           name: 'readme',
@@ -1293,7 +1271,7 @@ void main() {
           size: bytes.length,
           textLength: mdContent.length,
         );
-        await TextManifest.addRecord(mdFile);
+        mdFile = await seedFile(TextManifest.library, mdFile);
       });
 
       testWidgets('markdown hides font size button in view and edit mode',

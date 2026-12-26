@@ -1,5 +1,6 @@
 import '../services/task_references.dart';
 import '../utils/file_record.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
@@ -11,7 +12,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:path/path.dart' as p;
+
 import '../services/directory_mode.dart';
+
 import 'package:stroom/widgets/modal_bottom_sheet_constraints.dart';
 
 import '../l10n/app_localizations.dart';
@@ -64,7 +67,7 @@ Future<List<SelectedVideo>?> readPickedVideoFiles(
   final videos = <SelectedVideo>[];
   for (final file in files) {
     final bytes = await file.readAsBytes();
-    if (!isMounted()) return null;
+    if (!(isMounted())) return null;
     if (bytes.isEmpty) continue;
     videos.add(
       SelectedVideo(
@@ -78,37 +81,36 @@ Future<List<SelectedVideo>?> readPickedVideoFiles(
 }
 
 // ====================================================================
-// Worker — runs extraction + hash + format detection in a fresh
+// Worker — runs extraction + format detection in a fresh
 // Isolate per video via Isolate.run.  Each spawn costs ~5–50 ms but
 // Isolate.run's Future-based await reliably yields to the event loop,
 // keeping the GUI responsive during the 5-50 s of CPU work.
 // ====================================================================
 
-/// Runs extraction, MD5 hash, and format detection for one video in a
+/// Runs extraction and format detection for one video in a
 /// single [Isolate.run] call.  Returns the extracted audio bytes and
 /// metadata.  The caller awaits the returned [Future] — during the
 /// isolate's CPU work the main thread is free to process frames.
-Future<({Uint8List audioBytes, String hash, String format})> _workerExtract(
+Future<({Uint8List audioBytes, String format})> _workerExtract(
   Uint8List videoBytes,
   String videoFormat,
 ) {
-  final named = DirectoryMode.enabled;
   if (kIsWeb)
     return web_audio
         .extractAudioFromWebBytes(videoBytes, videoFormat)
-        .then((audioBytes) => (
-              audioBytes: audioBytes,
-              hash: named ? '' : computeAudioHash(audioBytes),
-              format: normalizeAudioFormat(detectAudioFormat(audioBytes))
-            ));
+        .then(
+          (audioBytes) => (
+            audioBytes: audioBytes,
+            format: normalizeAudioFormat(detectAudioFormat(audioBytes)),
+          ),
+        );
   return Isolate.run(() {
     final audioBytes = extractAudioSync(
       videoBytes: videoBytes,
       videoFormat: videoFormat,
     );
-    final hash = named ? '' : computeAudioHash(audioBytes);
     final format = normalizeAudioFormat(detectAudioFormat(audioBytes));
-    return (audioBytes: audioBytes, hash: hash, format: format);
+    return (audioBytes: audioBytes, format: format);
   });
 }
 
@@ -127,14 +129,16 @@ Future<void> _runAudioSeparation({
   required String saveFolder,
   required String errorPrefix,
   Future<void>? transition,
-  Future<({Uint8List audioBytes, String hash, String format})> Function(
-    SelectedVideo video,
-  )? workerExtract,
+  Future<({Uint8List audioBytes, String format})> Function(SelectedVideo video)?
+  workerExtract,
 }) async {
   final throttler = _BgThrottler(bgNotifier);
   var destination = saveFolder;
   final changes = TaskReferences.watchFolder(
-      'tts_audio', () => destination, (value) => destination = value);
+    'tts_audio',
+    () => destination,
+    (value) => destination = value,
+  );
   final taskIds = <String>{};
   try {
     if (transition != null) await transition;
@@ -152,41 +156,38 @@ Future<void> _runAudioSeparation({
         cancelled = true;
         throttler.discardTask(taskId);
       });
-      if (!isTaskLive()) continue;
+      if (!(isTaskLive())) continue;
 
       var activeStepIndex = 0;
       throttler.updateStep(taskId, activeStepIndex, running: true);
 
       try {
         final retryData = await _computeAudioSeparationRetryData(video);
-        if (!isTaskLive()) continue;
-        if (DirectoryMode.enabled) {
-          await DirectoryMode.output(() async {
-            if (!isTaskLive()) return;
-            retryData['saveFolder'] = destination;
-            bgNotifier.setRetryData(taskId, retryData);
-          });
-          if (!isTaskLive()) continue;
-        } else {
-          bgNotifier.setRetryData(taskId, retryData);
-        }
+        if (!(isTaskLive())) continue;
 
-        final result = await (workerExtract?.call(video) ??
-            _workerExtract(video.bytes, video.format));
+        await DirectoryMode.output(() async {
+          if (!(isTaskLive())) return;
+          retryData['saveFolder'] = destination;
+          bgNotifier.setRetryData(taskId, retryData);
+        });
+        if (!(isTaskLive())) continue;
+
+        final result =
+            await (workerExtract?.call(video) ??
+                _workerExtract(video.bytes, video.format));
         // Isolate.run cannot be stopped after it starts, so discard a result
         // whose task was removed before it reaches persistence.
-        if (!isTaskLive()) continue;
+        if (!(isTaskLive())) continue;
 
         throttler.updateStep(taskId, activeStepIndex, completed: true);
         activeStepIndex = 1;
         throttler.updateStep(taskId, activeStepIndex, running: true);
 
-        if (!isTaskLive()) continue;
+        if (!(isTaskLive())) continue;
         await DirectoryMode.publish(() async {
           String? outputVersion;
           final filePath = await saveAudioSeparationFile(
             result.audioBytes,
-            hash: result.hash,
             format: result.format,
             displayName: title,
             videoName: video.name,
@@ -195,19 +196,19 @@ Future<void> _runAudioSeparation({
             onVersion: (value) => outputVersion = value,
             shouldSave: isTaskLive,
           );
-          if (!isTaskLive()) return;
+          if (!(isTaskLive())) return;
 
           throttler.updateStep(taskId, 1, completed: true);
-          if (DirectoryMode.enabled) {
-            throttler._flush();
-            bgNotifier.completeTask(taskId,
-                downloadedFilePath: filePath, outputVersion: outputVersion);
-          } else {
-            throttler.completeTask(taskId, downloadedFilePath: filePath);
-          }
+
+          throttler._flush();
+          bgNotifier.completeTask(
+            taskId,
+            downloadedFilePath: filePath,
+            outputVersion: outputVersion,
+          );
         });
       } catch (e) {
-        if (!isTaskLive()) continue;
+        if (!(isTaskLive())) continue;
         throttler.updateStep(taskId, activeStepIndex, failed: true);
         throttler.failTask(taskId, error: '$errorPrefix$e');
       }
@@ -228,18 +229,16 @@ Future<void> runAudioSeparationForTesting({
   required String saveFolder,
   required String errorPrefix,
   Future<void>? transition,
-  Future<({Uint8List audioBytes, String hash, String format})> Function(
-          SelectedVideo video)?
-      workerExtract,
-}) =>
-    _runAudioSeparation(
-      videos: videos,
-      bgNotifier: bgNotifier,
-      saveFolder: saveFolder,
-      errorPrefix: errorPrefix,
-      transition: transition,
-      workerExtract: workerExtract,
-    );
+  Future<({Uint8List audioBytes, String format})> Function(SelectedVideo video)?
+  workerExtract,
+}) => _runAudioSeparation(
+  videos: videos,
+  bgNotifier: bgNotifier,
+  saveFolder: saveFolder,
+  errorPrefix: errorPrefix,
+  transition: transition,
+  workerExtract: workerExtract,
+);
 
 Future<Map<String, dynamic>> _computeAudioSeparationRetryData(
   SelectedVideo video,
@@ -287,24 +286,23 @@ class _BgThrottler {
     bool? running,
     bool? failed,
     bool? skipped,
-  }) =>
-      _enqueue(
-        taskId,
-        () => _notifier.updateStep(
-          taskId,
-          index,
-          completed: completed,
-          running: running,
-          failed: failed,
-          skipped: skipped,
-        ),
-      );
+  }) => _enqueue(
+    taskId,
+    () => _notifier.updateStep(
+      taskId,
+      index,
+      completed: completed,
+      running: running,
+      failed: failed,
+      skipped: skipped,
+    ),
+  );
 
   void completeTask(String taskId, {String? downloadedFilePath}) => _enqueue(
-        taskId,
-        () => _notifier.completeTask(taskId,
-            downloadedFilePath: downloadedFilePath),
-      );
+    taskId,
+    () =>
+        _notifier.completeTask(taskId, downloadedFilePath: downloadedFilePath),
+  );
 
   void failTask(String taskId, {String? error}) =>
       _enqueue(taskId, () => _notifier.failTask(taskId, error: error));
@@ -344,7 +342,6 @@ class _BgThrottler {
 @visibleForTesting
 Future<String?> saveAudioSeparationFile(
   Uint8List audioBytes, {
-  required String hash,
   required String format,
   String? displayName,
   String? videoName,
@@ -352,125 +349,28 @@ Future<String?> saveAudioSeparationFile(
   bool Function()? shouldSave,
   String Function()? currentFolder,
   void Function(String)? onVersion,
-  Future<void> Function(AudioRecord)? registerRecord,
-  Future<String?> Function(String fileName)? resolveFilePath,
 }) async {
   if (audioBytes.isEmpty) {
     throw Exception('提取的音频数据为空');
   }
 
-  final timestamp = DateTime.now();
   final effectiveVideoName = videoName ?? '视频音频';
   final name =
       displayName ?? '音频分离_${p.basenameWithoutExtension(effectiveVideoName)}';
-  if (DirectoryMode.enabled) {
-    if (shouldSave != null && !shouldSave()) return null;
-    final output = await FileManifest.library.saveOutput(
-        currentFolder ?? () => saveFolder, name, format, audioBytes);
-    if (shouldSave != null && !shouldSave()) {
-      await FileManifest.library.discard(output.record);
-      return null;
-    }
-    onVersion?.call(output.record.fileVersion);
-    return output.path;
-  }
-  final record = AudioRecord(
-    name: name,
-    hash: hash,
-    format: format,
-    createdAt: timestamp,
-    size: audioBytes.length,
-    sourceText: '',
-    folder: saveFolder,
+
+  if (shouldSave != null && !shouldSave()) return null;
+  final output = await FileManifest.library.saveOutput(
+    currentFolder ?? () => saveFolder,
+    name,
+    format,
+    audioBytes,
   );
-
-  var skipped = false;
-  await FileManifest.withStorageFileSaveLock(record.storageFileName, () async {
-    if (shouldSave != null && !shouldSave()) {
-      skipped = true;
-      return;
-    }
-    await FileManifest.writeFile(record.storageFileName, audioBytes);
-    if (shouldSave != null && !shouldSave()) {
-      skipped = true;
-      await _deleteUnreferencedAudioFile(record);
-      return;
-    }
-    try {
-      await (registerRecord ?? FileManifest.addRecord)(record);
-      if (shouldSave != null && !shouldSave()) {
-        skipped = true;
-        try {
-          await FileManifest.deleteRecord(record.id, preserveFiles: true);
-        } catch (cleanupError) {
-          debugPrint(
-            '[AudioSeparation] Failed to remove cancelled record ${record.id}: $cleanupError',
-          );
-        }
-        await _deleteUnreferencedAudioFile(record);
-      }
-    } catch (error, stackTrace) {
-      await _deleteUnreferencedAudioFile(record);
-      Error.throwWithStackTrace(error, stackTrace);
-    }
-  });
-
-  if (skipped) return null;
-
-  final resolvePath = resolveFilePath ?? FileManifest.readFilePath;
-  late final String? filePath;
-  try {
-    filePath = await resolvePath(record.storageFileName);
-  } catch (error, stackTrace) {
-    if (shouldSave != null && !shouldSave()) {
-      try {
-        await _rollbackCancelledAudioSave(record);
-      } catch (cleanupError) {
-        debugPrint(
-          '[AudioSeparation] Failed to clean cancelled save ${record.storageFileName}: $cleanupError',
-        );
-      }
-    }
-    Error.throwWithStackTrace(error, stackTrace);
-  }
   if (shouldSave != null && !shouldSave()) {
-    await _rollbackCancelledAudioSave(record);
+    await FileManifest.library.discard(output.record);
     return null;
   }
-
-  return filePath;
-}
-
-Future<void> _rollbackCancelledAudioSave(AudioRecord record) async {
-  await FileManifest.withStorageFileSaveLock(record.storageFileName, () async {
-    try {
-      await FileManifest.deleteRecord(record.id, preserveFiles: true);
-    } catch (cleanupError) {
-      debugPrint(
-        '[AudioSeparation] Failed to remove cancelled record ${record.id}: $cleanupError',
-      );
-    }
-    await _deleteUnreferencedAudioFile(record);
-  });
-}
-
-Future<void> _deleteUnreferencedAudioFile(AudioRecord record) async {
-  try {
-    final records = await FileManifest.loadRecordsStrict();
-    final isReferenced = records.any(
-      (existing) => existing.storageFileName == record.storageFileName,
-    );
-    if (!isReferenced &&
-        !await FileManifest.deleteFile(record.storageFileName)) {
-      debugPrint(
-        '[AudioSeparation] Failed to remove unregistered audio file: ${record.storageFileName}',
-      );
-    }
-  } catch (cleanupError) {
-    debugPrint(
-      '[AudioSeparation] Failed to check references for ${record.storageFileName}: $cleanupError',
-    );
-  }
+  onVersion?.call(output.record.fileVersion);
+  return output.path;
 }
 
 class _AudioSeparationPageState extends ConsumerState<AudioSeparationPage> {
@@ -497,8 +397,11 @@ class _AudioSeparationPageState extends ConsumerState<AudioSeparationPage> {
   @override
   void initState() {
     super.initState();
-    _saveFolderChanges = TaskReferences.watchFolder('tts_audio',
-        () => _saveFolder, (value) => setState(() => _saveFolder = value));
+    _saveFolderChanges = TaskReferences.watchFolder(
+      'tts_audio',
+      () => _saveFolder,
+      (value) => setState(() => _saveFolder = value),
+    );
     _checkEngine();
     _applyRetryData();
   }
@@ -514,8 +417,7 @@ class _AudioSeparationPageState extends ConsumerState<AudioSeparationPage> {
     final data = widget.retryData;
     if (data == null) return;
 
-    if (DirectoryMode.enabled && data['saveFolder'] is String)
-      _saveFolder = data['saveFolder'];
+    if (data['saveFolder'] is String) _saveFolder = data['saveFolder'];
     final videosData = data['videos'] as List<dynamic>?;
     if (videosData != null) {
       for (final videoData in videosData) {
@@ -562,9 +464,11 @@ class _AudioSeparationPageState extends ConsumerState<AudioSeparationPage> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final appBarActionWidth =
-        (MediaQuery.sizeOf(context).width / 3).clamp(64.0, 120.0).toDouble();
-    final scrollableEmptyState = _selectedVideos.isEmpty &&
+    final appBarActionWidth = (MediaQuery.sizeOf(context).width / 3)
+        .clamp(64.0, 120.0)
+        .toDouble();
+    final scrollableEmptyState =
+        _selectedVideos.isEmpty &&
         MediaQuery.textScalerOf(context).scale(1) > 1;
     final bodyChildren = <Widget>[
       _buildVideoSourceBar(cs),
@@ -604,9 +508,7 @@ class _AudioSeparationPageState extends ConsumerState<AudioSeparationPage> {
         ],
       ),
       body: scrollableEmptyState
-          ? SingleChildScrollView(
-              child: Column(children: bodyChildren),
-            )
+          ? SingleChildScrollView(child: Column(children: bodyChildren))
           : Column(children: bodyChildren),
     );
   }
@@ -667,9 +569,7 @@ class _AudioSeparationPageState extends ConsumerState<AudioSeparationPage> {
               const SizedBox(height: 24),
               Text(
                 _l10n.audioSeparationChooseVideoSource,
-                style: Theme.of(context)
-                    .textTheme
-                    .titleLarge
+                style: Theme.of(context).textTheme.titleLarge
                     ?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 24),
@@ -1056,7 +956,7 @@ class _AudioSeparationPageState extends ConsumerState<AudioSeparationPage> {
 
   Future<void> _pickSaveFolder() async {
     final folders = await FileManifest.getAllFolders();
-    if (!mounted) return;
+    if (!(mounted)) return;
     final result = await FolderPickerDialog.show(
       context,
       currentFolder: _saveFolder,
@@ -1163,7 +1063,7 @@ class _AudioSeparationPageState extends ConsumerState<AudioSeparationPage> {
       return;
     }
 
-    if (!_engineAvailable) {
+    if (!(_engineAvailable)) {
       setState(() {
         _hasError = true;
         _errorMessage = _l10n.audioSeparationEngineUnavailable;

@@ -1,7 +1,12 @@
+import '../../../utils/video_preview.dart';
+
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:stroom/services/directory_mode.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+
+import '../../../utils/file_record.dart';
+
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/utils/video_manifest.dart';
 import 'package:stroom/widgets/app_media_picker_dialog.dart';
@@ -39,13 +44,10 @@ Future<List<VideoPickerResult>?> showAppVideoPickerDialog(
       fileIconColor: Colors.indigo,
       multiSelect: multiSelect,
       loadRecords: () async {
-        VideoManifest.invalidateCache();
         return VideoManifest.loadRecords();
       },
       loadFolders: () => VideoManifest.getAllFolders(),
-      readFile: (record) => DirectoryMode.enabled
-          ? VideoManifest.library.readSelected(record)
-          : VideoManifest.readFile(record.storagePath),
+      readFile: (record) => VideoManifest.library.readSelected(record),
       displayName: (record) => record.name,
       onRecordPicked: (record) async {
         selectedRecords
@@ -57,35 +59,20 @@ Future<List<VideoPickerResult>?> showAppVideoPickerDialog(
           ..clear()
           ..addAll(records);
       },
-      subtitleBuilder: (record) => Row(
-        children: [
-          Flexible(
-            child: ConstrainedText(
-              record.format.toUpperCase(),
-              style: const TextStyle(fontSize: 12, color: Colors.grey),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+      subtitleBuilder: (record) => FutureBuilder<int>(
+        key: ValueKey((record.id, record.fileVersion)),
+        future: kIsWeb ? VideoPreview.webDuration(record) : null,
+        initialData: record.duration,
+        builder: (context, snapshot) => Row(
+          children: [
+            Flexible(
+              child: ConstrainedText(
+                record.format.toUpperCase(),
+                style: const TextStyle(fontSize: 12, color: Colors.grey),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
-          ),
-          const SizedBox(width: 6),
-          Container(
-            width: 3,
-            height: 3,
-            decoration: BoxDecoration(
-              color: Colors.grey[400]!,
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: 6),
-          Flexible(
-            child: ConstrainedText(
-              _formatSize(record.size),
-              style: TextStyle(fontSize: 12, color: Colors.grey[600]),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          if (record.duration > 0) ...[
             const SizedBox(width: 6),
             Container(
               width: 3,
@@ -98,17 +85,37 @@ Future<List<VideoPickerResult>?> showAppVideoPickerDialog(
             const SizedBox(width: 6),
             Flexible(
               child: ConstrainedText(
-                _formatDuration(context, record.duration),
+                _formatSize(record.size),
                 style: TextStyle(fontSize: 12, color: Colors.grey[600]),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
+            if ((snapshot.data ?? 0) > 0) ...[
+              const SizedBox(width: 6),
+              Container(
+                width: 3,
+                height: 3,
+                decoration: BoxDecoration(
+                  color: Colors.grey[400]!,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: ConstrainedText(
+                  _formatDuration(context, snapshot.data!),
+                  style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
       thumbnailBuilder: (record) => FutureBuilder<Uint8List?>(
-        future: VideoManifest.readThumbnail(record.hash),
+        future: VideoPreview.load(record),
         builder: (context, snapshot) {
           final data = snapshot.data;
           if (data != null && data.isNotEmpty) {
@@ -119,11 +126,8 @@ Future<List<VideoPickerResult>?> showAppVideoPickerDialog(
                 fit: BoxFit.cover,
                 width: double.infinity,
                 height: double.infinity,
-                errorBuilder: (_, __, ___) => const Icon(
-                  Icons.videocam,
-                  size: 22,
-                  color: Colors.indigo,
-                ),
+                errorBuilder: (_, __, ___) =>
+                    const Icon(Icons.videocam, size: 22, color: Colors.indigo),
               ),
             );
           }

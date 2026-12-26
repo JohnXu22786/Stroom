@@ -1,3 +1,4 @@
+import '../support/directory_fixtures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -38,12 +39,12 @@ Widget _testApp({
     );
 
 void main() {
+  useTestDirectories(widgets: true);
   testWidgets(
     'Spanish duration labels stay readable while numeric fields retain editing',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       ManifestDatabase.enableTestMode();
-      VideoManifest.invalidateCache();
       tester.view.physicalSize = const Size(320, 640);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
@@ -110,7 +111,6 @@ void main() {
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       ManifestDatabase.enableTestMode();
-      VideoManifest.invalidateCache();
       tester.view.physicalSize = const Size(320, 640);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
@@ -169,7 +169,6 @@ void main() {
   ) async {
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
-    VideoManifest.invalidateCache();
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);

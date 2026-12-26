@@ -11,7 +11,6 @@ import 'task_references.dart';
 import '../providers/background_task_provider.dart';
 import '../providers/task_provider.dart';
 import '../utils/asr_audio_stream.dart';
-import '../utils/text_manifest.dart';
 import 'asr_result_saver.dart';
 import 'asr_retry_storage.dart';
 import 'asr_service.dart';
@@ -21,7 +20,7 @@ class AsrTaskAudio {
   Uint8List bytes;
   Future<Uint8List> Function()? _loadBytes;
   Future<Uint8List> Function(CancelToken? cancelToken)?
-      _loadBytesWithCancellation;
+  _loadBytesWithCancellation;
   final bool hasCustomLoader;
   final int byteLength;
   String Function(Uint8List bytes)? resolveFormat;
@@ -36,7 +35,7 @@ class AsrTaskAudio {
     Uint8List? bytes,
     Future<Uint8List> Function()? loadBytes,
     Future<Uint8List> Function(CancelToken? cancelToken)?
-        loadBytesWithCancellation,
+    loadBytesWithCancellation,
     int? byteLength,
     this.resolveFormat,
     void Function()? onSourceReleased,
@@ -45,14 +44,13 @@ class AsrTaskAudio {
     this.audioReference,
     List<AsrChunkResult> priorChunks = const [],
     this.resetChunkCheckpoint = false,
-  })  : bytes = Uint8List.fromList(bytes ?? Uint8List(0)),
-        _loadBytes = loadBytes,
-        _loadBytesWithCancellation = loadBytesWithCancellation,
-        hasCustomLoader =
-            loadBytes != null || loadBytesWithCancellation != null,
-        _onSourceReleased = onSourceReleased,
-        byteLength = byteLength ?? bytes?.length ?? 0,
-        priorChunks = List.unmodifiable(priorChunks);
+  }) : bytes = Uint8List.fromList(bytes ?? Uint8List(0)),
+       _loadBytes = loadBytes,
+       _loadBytesWithCancellation = loadBytesWithCancellation,
+       hasCustomLoader = loadBytes != null || loadBytesWithCancellation != null,
+       _onSourceReleased = onSourceReleased,
+       byteLength = byteLength ?? bytes?.length ?? 0,
+       priorChunks = List.unmodifiable(priorChunks);
 
   Future<Uint8List> loadBytes() => loadBytesWithCancellation(null);
 
@@ -115,7 +113,7 @@ class _AsrTaskJob {
   AsrService? service;
 
   _AsrTaskJob(this.taskId, this.taskGeneration, this.audio, this.title)
-      : chunks = List.of(audio.priorChunks);
+    : chunks = List.of(audio.priorChunks);
 }
 
 /// Owns one standalone ASR batch and runs its tasks serially after the page
@@ -129,7 +127,6 @@ class AsrTaskScheduler {
   final String? sourceTaskId;
   final AsrRetryAudioStore _retryStore;
   final AsrService Function(AsrConfig) _serviceFactory;
-  final AsrTextWriter _writeText;
   final void Function() _onSaved;
   late final String _configSnapshotSha256 =
       AsrRetryConfigSnapshot.fingerprintFromConfig(config);
@@ -147,66 +144,67 @@ class AsrTaskScheduler {
     this.sourceTaskId,
     AsrRetryAudioStore? retryStore,
     AsrService Function(AsrConfig)? serviceFactory,
-    AsrTextWriter? writeText,
     void Function()? onSaved,
-  })  : config = _snapshotConfig(config),
-        audios = List.unmodifiable(
-          audios.map(
-            (audio) => AsrTaskAudio(
-              bytes: audio.bytes,
-              loadBytesWithCancellation: audio.hasCustomLoader
-                  ? audio.loadBytesWithCancellation
-                  : null,
-              byteLength: audio.byteLength,
-              resolveFormat: audio.resolveFormat,
-              onSourceReleased: audio.releaseSource,
-              name: audio.name,
-              format: audio.format,
-              audioReference: audio.audioReference,
-              priorChunks: audio.priorChunks,
-              resetChunkCheckpoint: audio.resetChunkCheckpoint,
-            ),
-          ),
-        ),
-        modelReference = Map.unmodifiable(modelReference),
-        _retryStore = retryStore ?? AsrRetryAudioStore(),
-        _serviceFactory =
-            serviceFactory ?? ((config) => AsrService(config: config)),
-        _writeText = writeText ?? TextManifest.writeText,
-        _onSaved = onSaved ?? _ignoreSaved;
+  }) : config = _snapshotConfig(config),
+       audios = List.unmodifiable(
+         audios.map(
+           (audio) => AsrTaskAudio(
+             bytes: audio.bytes,
+             loadBytesWithCancellation: audio.hasCustomLoader
+                 ? audio.loadBytesWithCancellation
+                 : null,
+             byteLength: audio.byteLength,
+             resolveFormat: audio.resolveFormat,
+             onSourceReleased: audio.releaseSource,
+             name: audio.name,
+             format: audio.format,
+             audioReference: audio.audioReference,
+             priorChunks: audio.priorChunks,
+             resetChunkCheckpoint: audio.resetChunkCheckpoint,
+           ),
+         ),
+       ),
+       modelReference = Map.unmodifiable(modelReference),
+       _retryStore = retryStore ?? AsrRetryAudioStore(),
+       _serviceFactory =
+           serviceFactory ?? ((config) => AsrService(config: config)),
+       _onSaved = onSaved ?? _ignoreSaved;
 
   static AsrConfig _snapshotConfig(AsrConfig config) => config.copyWith(
-        typeConfig: Map<String, dynamic>.from(
-          jsonDecode(jsonEncode(config.typeConfig)) as Map,
-        ),
-        customParams: config.customParams.map((param) => param.copy()).toList(),
-      );
+    typeConfig: Map<String, dynamic>.from(
+      jsonDecode(jsonEncode(config.typeConfig)) as Map,
+    ),
+    customParams: config.customParams.map((param) => param.copy()).toList(),
+  );
 
   static void _ignoreSaved() {}
 
   List<String> get taskIds => List.unmodifiable(
-        (_jobs ?? const <_AsrTaskJob>[]).map((job) => job.taskId),
-      );
+    (_jobs ?? const <_AsrTaskJob>[]).map((job) => job.taskId),
+  );
 
   /// Creates the waiting tasks once and returns the same execution future for
   /// every later start call.
   Future<void> start() {
     if (_running != null) return _running!;
-    return _running =
-        DirectoryMode.enabled && DirectoryMode.activeChange != null
-            ? _startAfterMove()
-            : _start(saveFolder);
+    return _running = DirectoryMode.activeChange != null
+        ? _startAfterMove()
+        : _start(saveFolder);
   }
 
   Future<void> _startAfterMove() async {
     var folder = saveFolder;
     // A move may have already scanned the notifier. Register after its
     // outcome is known so a rollback never leaves a speculative destination.
-    while (DirectoryMode.enabled && DirectoryMode.activeChange != null) {
+    while (DirectoryMode.activeChange != null) {
       final change = await DirectoryMode.activeChange;
       if (change != null) {
-        folder = TaskReferences(change.root, change.from, change.to)
-                .relative('texts', folder) ??
+        folder =
+            TaskReferences(
+              change.root,
+              change.from,
+              change.to,
+            ).relative('texts', folder) ??
             '';
       }
     }
@@ -295,7 +293,7 @@ class AsrTaskScheduler {
       final taskId = notifier.addTask(
         type: BackgroundTaskType.asr,
         title: title,
-        resultFolder: DirectoryMode.enabled ? folder : '',
+        resultFolder: folder,
         startImmediately: false,
       );
       jobs.add(_AsrTaskJob(taskId, notifier.taskById(taskId)!, audio, title));
@@ -318,7 +316,6 @@ class AsrTaskScheduler {
   }
 
   String _currentFolder(String id) {
-    if (!DirectoryMode.enabled) return saveFolder;
     final task = notifier.taskById(id);
     final current = task?.retryData?['saveFolder'];
     if (current is String) return current;
@@ -326,16 +323,16 @@ class AsrTaskScheduler {
   }
 
   Map<String, dynamic> _buildRetryData(_AsrTaskJob job) => {
-        'type': 'asr',
-        'version': 2,
-        'audioReference': job.audioReference!.toMap(
-          configuredApiKey: config.apiKey,
-        ),
-        'modelReference': modelReference,
-        'configSnapshot': AsrRetryConfigSnapshot.fromConfig(config).toMap(),
-        'chunks': job.chunks.map((chunk) => chunk.toMap()).toList(),
-        'saveFolder': _currentFolder(job.taskId),
-      };
+    'type': 'asr',
+    'version': 2,
+    'audioReference': job.audioReference!.toMap(
+      configuredApiKey: config.apiKey,
+    ),
+    'modelReference': modelReference,
+    'configSnapshot': AsrRetryConfigSnapshot.fromConfig(config).toMap(),
+    'chunks': job.chunks.map((chunk) => chunk.toMap()).toList(),
+    'saveFolder': _currentFolder(job.taskId),
+  };
 
   Map<String, dynamic> _sanitizeRetryDataForPersistence(
     Map<String, dynamic> retryData,
@@ -352,7 +349,7 @@ class AsrTaskScheduler {
 
   Future<void> _prepareRetryData(_AsrTaskJob job) async {
     try {
-      if (!_isCurrentGeneration(job)) return;
+      if (!(_isCurrentGeneration(job))) return;
       if (job.audio.isUrl) {
         final existingReference = job.audio.audioReference;
         final sourceUrl = existingReference?.url ?? job.audio.name;
@@ -365,12 +362,13 @@ class AsrTaskScheduler {
         );
         final requiresReselection =
             AsrRetryConfigSnapshot.urlContainsCredentials(
-                  sourceUrl,
-                  configuredApiKey: config.apiKey,
-                ) ||
-                safeUrl != sourceUrl;
+              sourceUrl,
+              configuredApiKey: config.apiKey,
+            ) ||
+            safeUrl != sourceUrl;
         job.audioReference = AsrAudioReference(
-          id: existingReference?.id ??
+          id:
+              existingReference?.id ??
               const Uuid().v4().replaceAll('-', '').toLowerCase(),
           name: safeUrl,
           format: 'url',
@@ -383,7 +381,7 @@ class AsrTaskScheduler {
         final bytes = await job.audio.loadBytesWithCancellation(
           job.cancelToken,
         );
-        if (!_isCurrentGeneration(job)) return;
+        if (!(_isCurrentGeneration(job))) return;
         final reference = job.audio.audioReference!;
         job.resolvedFormat = reference.format;
         job.audioReference = AsrAudioReference(
@@ -401,7 +399,7 @@ class AsrTaskScheduler {
           requiresSourceReselection: reference.requiresSourceReselection,
         );
         await _retryStore.protectUntilReferenced(job.audioReference!);
-        if (!_isCurrentGeneration(job)) return;
+        if (!(_isCurrentGeneration(job))) return;
         await _retryStore.ensureStored(
           job.audioReference!,
           bytes,
@@ -412,7 +410,7 @@ class AsrTaskScheduler {
         final bytes = await job.audio.loadBytesWithCancellation(
           job.cancelToken,
         );
-        if (!_isCurrentGeneration(job)) return;
+        if (!(_isCurrentGeneration(job))) return;
         final format = job.audio.resolveFormat?.call(bytes) ?? job.audio.format;
         job.resolvedFormat = format;
         job.audioReference = await _retryStore.save(
@@ -426,9 +424,9 @@ class AsrTaskScheduler {
           },
         );
       }
-      if (!_isCurrentGeneration(job)) return;
+      if (!(_isCurrentGeneration(job))) return;
       await _restoreChunkCheckpoint(job);
-      if (!_isCurrentGeneration(job)) return;
+      if (!(_isCurrentGeneration(job))) return;
       await _writeRetryData(job);
     } catch (_) {
       if (_isCurrentGeneration(job) &&
@@ -459,7 +457,7 @@ class AsrTaskScheduler {
       DirectoryMode.publish(() => _persistRetryData(job));
   Future<void> _persistRetryData(_AsrTaskJob job) async {
     if (job.audioReference == null) return;
-    if (!_isCurrentGeneration(job)) return;
+    if (!(_isCurrentGeneration(job))) return;
     final retryData = _sanitizeRetryDataForPersistence(_buildRetryData(job));
     final saved = await notifier.setRetryDataAndWaitForGeneration(
       job.taskId,
@@ -469,9 +467,9 @@ class AsrTaskScheduler {
     if (!saved && _isCurrentGeneration(job)) {
       throw StateError('ASR retry state could not be saved');
     }
-    if (!saved) return;
+    if (!(saved)) return;
     job.audioReferencePersisted = true;
-    if (!_isCurrentGeneration(job)) return;
+    if (!(_isCurrentGeneration(job))) return;
     await _writeSourceRetryData();
   }
 
@@ -497,10 +495,10 @@ class AsrTaskScheduler {
         .where((job) => !job.completed && _isCurrentGeneration(job))
         .toList();
     if (pendingJobs.isEmpty) {
-      if (!await notifier.clearRetryDataForGeneration(
+      if (!(await notifier.clearRetryDataForGeneration(
         sourceId,
         sourceGeneration,
-      )) {
+      ))) {
         throw StateError('ASR source retry state could not be saved');
       }
       return;
@@ -524,11 +522,11 @@ class AsrTaskScheduler {
             'saveFolder': _currentFolder(pendingJobs.first.taskId),
           };
     final sanitizedRetryData = _sanitizeRetryDataForPersistence(retryData);
-    if (!await notifier.setRetryDataAndWaitForGeneration(
+    if (!(await notifier.setRetryDataAndWaitForGeneration(
       sourceId,
       sourceGeneration,
       sanitizedRetryData,
-    )) {
+    ))) {
       if (notifier.taskById(sourceId)?.hasSameGenerationAs(sourceGeneration) !=
           true) {
         return;
@@ -561,7 +559,7 @@ class AsrTaskScheduler {
   }
 
   Future<void> _restoreChunkCheckpoint(_AsrTaskJob job) async {
-    if (!_isCurrentGeneration(job)) return;
+    if (!(_isCurrentGeneration(job))) return;
     final reference = job.audioReference;
     if (reference == null) return;
     if (job.audio.resetChunkCheckpoint) {
@@ -569,7 +567,7 @@ class AsrTaskScheduler {
         reference,
         configuredApiKey: config.apiKey,
       );
-      if (!_isCurrentGeneration(job)) return;
+      if (!(_isCurrentGeneration(job))) return;
       job.chunks = [];
       return;
     }
@@ -579,13 +577,13 @@ class AsrTaskScheduler {
       configSnapshotSha256: _configSnapshotSha256,
       configuredApiKey: config.apiKey,
     );
-    if (!_isCurrentGeneration(job)) return;
+    if (!(_isCurrentGeneration(job))) return;
     final merged = _mergeChunks(job.chunks, checkpoint?.chunks ?? const []);
     final oldCheckpoint = checkpoint?.chunks ?? const <AsrChunkResult>[];
     if (jsonEncode(merged.map((chunk) => chunk.toMap()).toList()) !=
         jsonEncode(oldCheckpoint.map((chunk) => chunk.toMap()).toList())) {
       if (merged.isNotEmpty) {
-        if (!_isCurrentGeneration(job)) return;
+        if (!(_isCurrentGeneration(job))) return;
         await _retryStore.writeChunkCheckpoint(
           reference,
           merged,
@@ -817,7 +815,7 @@ class AsrTaskScheduler {
   }
 
   Future<void> _cleanupAllJobAudio() async {
-    if (!notifier.retryAudioCleanupSafe) return;
+    if (!(notifier.retryAudioCleanupSafe)) return;
     final references = <String, AsrAudioReference>{};
     for (final audio in audios) {
       final reference = audio.audioReference;
@@ -835,10 +833,10 @@ class AsrTaskScheduler {
   Future<void> _releaseCompletedRetryData(_AsrTaskJob job) async {
     job.completed = true;
     await _writeSourceRetryData();
-    if (!await notifier.clearRetryDataForGeneration(
+    if (!(await notifier.clearRetryDataForGeneration(
       job.taskId,
       job.taskGeneration,
-    )) {
+    ))) {
       return;
     }
     await _pruneUnusedAudio();
@@ -861,7 +859,7 @@ class AsrTaskScheduler {
   }
 
   void _cancel(_AsrTaskJob job) {
-    if (!job.cancelToken.isCancelled) {
+    if (!(job.cancelToken.isCancelled)) {
       job.cancelToken.cancel(notifier.localizations.bgTaskCancelled);
     }
     job.service?.close(force: true);
@@ -896,13 +894,13 @@ class AsrTaskScheduler {
     // audio inside task JSON.
     final prepared = <String>{};
     for (final job in jobs) {
-      if (!_isCurrentGeneration(job)) continue;
+      if (!(_isCurrentGeneration(job))) continue;
       try {
         await _prepareRetryData(job);
         job.audio.releaseSource();
         if (_isCurrentGeneration(job)) prepared.add(job.taskId);
       } catch (error) {
-        if (!_isCurrentGeneration(job)) {
+        if (!(_isCurrentGeneration(job))) {
           job.audio.releaseSource();
           continue;
         }
@@ -927,7 +925,7 @@ class AsrTaskScheduler {
     final activeJobs = jobs.where(_isCurrentGeneration).toList();
     if (sourceTaskId != null && prepared.length != activeJobs.length) {
       for (final job in activeJobs) {
-        if (!job.audioReferencePersisted) continue;
+        if (!(job.audioReferencePersisted)) continue;
         final reference = job.audioReference;
         if (await notifier.clearRetryDataForGeneration(
           job.taskId,
@@ -953,10 +951,10 @@ class AsrTaskScheduler {
       if (!prepared.contains(job.taskId) || !_isCurrentGeneration(job)) {
         continue;
       }
-      if (!notifier.startTaskIfWaitingForGeneration(
+      if (!(notifier.startTaskIfWaitingForGeneration(
         job.taskId,
         job.taskGeneration,
-      )) {
+      ))) {
         _unregisterCancellation(job);
         notifier.unregisterTaskCleanup(
           job.taskId,
@@ -1010,8 +1008,11 @@ class AsrTaskScheduler {
             );
       _checkActive(job);
       hasResult = true;
-      notifier.setResult(job.taskId, result.text,
-          folder: _currentFolder(job.taskId));
+      notifier.setResult(
+        job.taskId,
+        result.text,
+        folder: _currentFolder(job.taskId),
+      );
       _checkActive(job);
       for (var index = 0; index < 4; index++) {
         notifier.updateStep(job.taskId, index, completed: true);
@@ -1024,7 +1025,6 @@ class AsrTaskScheduler {
         folder: _currentFolder(job.taskId),
         cancelToken: job.cancelToken,
         onSaved: _onSaved,
-        writeText: _writeText,
       ).saveResult(result.subtitle ?? result.text, format: result.outputFormat);
       try {
         await _releaseCompletedRetryData(job);
@@ -1056,8 +1056,10 @@ class AsrTaskScheduler {
           await _writeRetryData(job);
         } catch (_) {}
       }
-      final formattedError =
-          formatAsrTaskFailure(error, notifier.localizations);
+      final formattedError = formatAsrTaskFailure(
+        error,
+        notifier.localizations,
+      );
       final safeError = AsrRetryConfigSnapshot.sanitizeDiagnosticText(
         formattedError,
         configuredApiKey: config.apiKey,

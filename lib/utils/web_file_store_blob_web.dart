@@ -19,13 +19,17 @@ int? blobByteLength(Object? value) => _blobFromStoredValue(value)?.size.toInt();
 // A File is a Blob with a modification time. The IndexedDB key remains
 // authoritative after a move, so do not use File.name for lookup.
 Object createLibraryFile(Uint8List bytes, {DateTime? modified}) =>
-    IdbNativeValue(web.File(
+    IdbNativeValue(
+      web.File(
         [bytes.toJS].toJS,
         '',
         modified == null
             ? web.FilePropertyBag()
             : web.FilePropertyBag(
-                lastModified: modified.millisecondsSinceEpoch)));
+                lastModified: modified.millisecondsSinceEpoch,
+              ),
+      ),
+    );
 
 DateTime libraryFileModified(Object? value) {
   final file = (value as IdbNativeValue).jsObject as web.File;
@@ -157,4 +161,47 @@ Future<({Object? value, bool converted})> _migrateThroughShim(
   final blob = createBlob(bytes);
   await store.put(blob, key);
   return (value: blob, converted: true);
+}
+
+/// Probe the stored Blob directly so metadata never requires a second
+/// full video buffer. Release the browser resource even on decode errors.
+Future<int> videoDurationMillis(Object? value) async {
+  final blob = _blobFromStoredValue(value);
+  if (blob == null) return 0;
+  final element = web.HTMLVideoElement()..preload = 'metadata';
+  final url = web.URL.createObjectURL(blob);
+  final ready = Completer<int>();
+  void finish(int value) {
+    if (!ready.isCompleted) ready.complete(value);
+  }
+
+  try {
+    element.onloadedmetadata = ((web.Event _) {
+      final seconds = element.duration;
+      finish(seconds.isFinite && seconds > 0 ? (seconds * 1000).round() : 0);
+    }).toJS;
+    element.onerror = ((web.Event _) => finish(0)).toJS;
+    element.src = url;
+    return await ready.future.timeout(
+      const Duration(seconds: 10),
+      onTimeout: () => 0,
+    );
+  } finally {
+    element.onloadedmetadata = null;
+    element.onerror = null;
+    element.removeAttribute('src');
+    element.load();
+    web.URL.revokeObjectURL(url);
+  }
+}
+
+Future<T?> withFileUrl<T>(Object? value, Future<T?> Function(String) use) async {
+  final blob = _blobFromStoredValue(value);
+  if (blob == null) return null;
+  final url = web.URL.createObjectURL(blob);
+  try {
+    return await use(url);
+  } finally {
+    web.URL.revokeObjectURL(url);
+  }
 }

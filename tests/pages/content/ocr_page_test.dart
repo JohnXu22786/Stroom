@@ -1,4 +1,5 @@
 // Merged from: ocr_page_test.dart, ocr_page_preview_edit_test.dart
+import '../../support/directory_fixtures.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -448,8 +449,8 @@ Future<void> _storeAppAlbumImage({
     createdAt: DateTime.now(),
     size: bytes.length,
   );
-  await ImageManifest.writeFile(record.storagePath, bytes);
-  await ImageManifest.addRecord(record);
+  await putBytes(ImageManifest.library, record.storagePath, bytes);
+  await seedFile(ImageManifest.library, record);
 }
 
 Map<String, dynamic> _createVersionedRetryData({
@@ -521,14 +522,13 @@ class _CompletablePickerFile extends XFile {
 }
 
 void main() {
+  useTestDirectories(widgets: true);
   setUpAll(loadRound14QaFonts);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
-    ImageManifest.invalidateCache();
-    TextManifest.invalidateCache();
   });
 
   testWidgets('OCR source buttons grow for large text scaling', (
@@ -6194,12 +6194,11 @@ void main() {
       await TextManifest.addFolder('destination');
       final folderLoadStarted = Completer<void>();
       final finishFolderLoad = Completer<void>();
-      TextManifest.beforeFolderLoadForTesting = () async {
+      beforeFolderLoad = () async {
         folderLoadStarted.complete();
         await finishFolderLoad.future;
       };
-      TextManifest.invalidateCache();
-      addTearDown(() => TextManifest.beforeFolderLoadForTesting = null);
+      addTearDown(() => beforeFolderLoad = null);
 
       final preflightStarted = Completer<void>();
       final finishPreflight = Completer<int?>();
@@ -7401,7 +7400,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Add a record so the dialog can open (not empty state)
-      await ImageManifest.addRecord(
+      await seedFile(ImageManifest.library,
         ImageRecord(
           name: '测试图片',
           hash: 'test_hash_abc',
@@ -7452,7 +7451,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Add a test image record to the manifest
-      await ImageManifest.addRecord(
+      await seedFile(ImageManifest.library,
         ImageRecord(
           name: '测试图片',
           hash: 'test_hash_123',
@@ -7483,7 +7482,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Add a test image record (file won't exist in test environment)
-        await ImageManifest.addRecord(
+        await seedFile(ImageManifest.library,
           ImageRecord(
             name: '缺失图片',
             hash: 'missing_hash',
@@ -7523,7 +7522,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Add a record so the dialog opens
-      await ImageManifest.addRecord(
+      await seedFile(ImageManifest.library,
         ImageRecord(
           name: '测试图片',
           hash: 'test_hash_close',

@@ -40,7 +40,7 @@ class _HealthState extends ConsumerState<AttachmentHealthPage> {
     try {
       final notifier = ref.read(conversationsProvider.notifier);
       await notifier.ready;
-      if (mounted && AttachmentStorage.directoryMode) {
+      if (mounted) {
         await notifier.recoverAttachments();
       }
       if (!mounted) return;
@@ -53,10 +53,9 @@ class _HealthState extends ConsumerState<AttachmentHealthPage> {
             (title: c.title, file: a, draft: true),
         ],
       ];
-      final available = AttachmentStorage.directoryMode
-          ? await AttachmentRecovery.availablePaths(
-              entries.map((entry) => entry.file.storagePath))
-          : null;
+      final available = (await AttachmentRecovery.availablePaths(
+        entries.map((entry) => entry.file.storagePath),
+      ));
       final missing = <_Entry>[];
       for (final entry in entries) {
         if (!mounted) return;
@@ -84,8 +83,9 @@ class _HealthState extends ConsumerState<AttachmentHealthPage> {
     setState(() => _busy = true);
     try {
       final data = file.toMap();
-      final files =
-          pick ? await FilePicker.pickFiles(type: FileType.any) : null;
+      final files = pick
+          ? await FilePicker.pickFiles(type: FileType.any)
+          : null;
       if (files != null && files.isEmpty) return;
       if (files != null && await files.first.length() != file.fileSize) {
         throw const FormatException();
@@ -95,8 +95,9 @@ class _HealthState extends ConsumerState<AttachmentHealthPage> {
           : await files.first.readAsBytes();
       if (bytes == null) {
         if (mounted) {
-          messenger
-              .showSnackBar(SnackBar(content: Text(strings.attachmentMissing)));
+          messenger.showSnackBar(
+            SnackBar(content: Text(strings.attachmentMissing)),
+          );
         }
         return;
       }
@@ -113,10 +114,15 @@ class _HealthState extends ConsumerState<AttachmentHealthPage> {
       await _scan();
     } catch (error) {
       if (mounted) {
-        messenger.showSnackBar(SnackBar(
-            content: Text(error is FormatException
-                ? strings.attachmentMismatch
-                : strings.attachmentCheckFailed)));
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              error is FormatException
+                  ? strings.attachmentMismatch
+                  : strings.attachmentCheckFailed,
+            ),
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -128,79 +134,106 @@ class _HealthState extends ConsumerState<AttachmentHealthPage> {
     final s = AppLocalizations.of(context)!;
     return Scaffold(
       appBar: AppBar(
-          title: ConstrainedText(s.attachmentHealth,
-              maxLines: 1, overflow: TextOverflow.ellipsis),
-          scrolledUnderElevation: 0),
+        title: ConstrainedText(
+          s.attachmentHealth,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        scrolledUnderElevation: 0,
+      ),
       body: SafeArea(
-          child: Center(
-              child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 720),
-        child: ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: _busy || _error ? 1 : _missing.length + 1,
-            itemBuilder: (context, index) {
-              if (_busy) {
-                return LinearProgressIndicator(
-                    semanticsLabel: s.attachmentScan);
-              }
-              if (index == 0) {
-                return Column(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: _busy || _error ? 1 : _missing.length + 1,
+              itemBuilder: (context, index) {
+                if (_busy) {
+                  return LinearProgressIndicator(
+                    semanticsLabel: s.attachmentScan,
+                  );
+                }
+                if (index == 0) {
+                  return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                          _error
-                              ? s.attachmentCheckFailed
-                              : '${s.attachmentTotal}  $_total\n${s.attachmentMissing}  ${_missing.length}',
-                          style: Theme.of(context).textTheme.titleMedium),
+                        _error
+                            ? s.attachmentCheckFailed
+                            : '${s.attachmentTotal}  $_total\n${s.attachmentMissing}  ${_missing.length}',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
                       TextButton.icon(
-                          onPressed: _scan,
-                          icon: const Icon(Icons.refresh),
-                          label: Text(s.attachmentScan)),
-                    ]);
-              }
-              final entry = _missing[index - 1];
-              final file = entry.file;
-              final thumb = file.thumbnailPath;
-              return Card(
+                        onPressed: _scan,
+                        icon: const Icon(Icons.refresh),
+                        label: Text(s.attachmentScan),
+                      ),
+                    ],
+                  );
+                }
+                final entry = _missing[index - 1];
+                final file = entry.file;
+                final thumb = file.thumbnailPath;
+                return Card(
                   child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          file.fileName,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        Text(
+                          [
+                            entry.title,
+                            if (entry.draft) s.attachmentDraft,
+                            MaterialLocalizations.of(context)
+                                .formatMediumDate(file.createdAt),
+                            formatFileSize(file.fileSize),
+                          ].join(' · '),
+                        ),
+                        if (thumb != null &&
+                            AttachmentRecovery.key(thumb) != null) ...[
+                          Text(s.attachmentPreviewOnly),
+                          FutureBuilder(
+                            future: AttachmentStorage.readFile(
+                              thumb,
+                              maxBytes: 8 * 1024 * 1024,
+                            ),
+                            builder: (context, snapshot) => snapshot.hasData
+                                ? Image.memory(
+                                    snapshot.data!,
+                                    height: 112,
+                                    errorBuilder: (_, _, _) =>
+                                        const Icon(Icons.broken_image_outlined),
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                        ],
+                        Wrap(
+                          spacing: 8,
                           children: [
-                            Text(file.fileName,
-                                style: Theme.of(context).textTheme.titleMedium),
-                            Text([
-                              entry.title,
-                              if (entry.draft) s.attachmentDraft,
-                              MaterialLocalizations.of(context)
-                                  .formatMediumDate(file.createdAt),
-                              formatFileSize(file.fileSize)
-                            ].join(' · ')),
-                            if (thumb != null &&
-                                AttachmentRecovery.key(thumb) != null) ...[
-                              Text(s.attachmentPreviewOnly),
-                              FutureBuilder(
-                                  future: AttachmentStorage.readFile(thumb,
-                                      maxBytes: 8 * 1024 * 1024),
-                                  builder: (context, snapshot) => snapshot
-                                          .hasData
-                                      ? Image.memory(snapshot.data!,
-                                          height: 112,
-                                          errorBuilder: (_, _, _) => const Icon(
-                                              Icons.broken_image_outlined))
-                                      : const SizedBox.shrink()),
-                            ],
-                            Wrap(spacing: 8, children: [
-                              TextButton(
-                                  onPressed: () => _repair(file, pick: false),
-                                  child: Text(s.attachmentRepair)),
-                              OutlinedButton(
-                                  onPressed: () => _repair(file, pick: true),
-                                  child: Text(s.attachmentRelink)),
-                            ]),
-                          ])));
-            }),
-      ))),
+                            TextButton(
+                              onPressed: () => _repair(file, pick: false),
+                              child: Text(s.attachmentRepair),
+                            ),
+                            OutlinedButton(
+                              onPressed: () => _repair(file, pick: true),
+                              child: Text(s.attachmentRelink),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

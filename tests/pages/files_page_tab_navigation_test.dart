@@ -1,3 +1,4 @@
+import '../support/directory_fixtures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,7 +7,6 @@ import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/files_page.dart';
 import 'package:stroom/pages/files_page_shared.dart';
 import 'package:stroom/services/manifest_database.dart';
-import 'package:stroom/utils/text_manifest.dart';
 
 Widget _buildTestApp() {
   return const ProviderScope(
@@ -20,12 +20,12 @@ Widget _buildTestApp() {
 }
 
 void main() {
+  useTestDirectories(widgets: true);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
-    TextManifest.invalidateCache();
   });
 
   group('FilesPage tab navigation - widget tests', () {

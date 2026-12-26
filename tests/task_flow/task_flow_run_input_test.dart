@@ -1,3 +1,4 @@
+import '../support/directory_fixtures.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:stroom/services/directory_mode.dart';
@@ -48,6 +49,7 @@ catcatch.CatCatchTask _failedTask(String id) => catcatch.CatCatchTask(
     );
 
 void main() {
+  useTestDirectories();
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('TaskFlowExecution inputDurationSec serialization', () {
@@ -100,7 +102,6 @@ void main() {
         () async {
       SharedPreferences.setMockInitialValues({});
       ManifestDatabase.enableTestMode();
-      ImageManifest.invalidateCache();
       final previous = PathProviderPlatform.instance;
       final directory =
           await Directory.systemTemp.createTemp('flow_manifest_input_');
@@ -114,8 +115,8 @@ void main() {
         size: 4,
       );
       try {
-        await ImageManifest.addRecord(record);
-        await ImageManifest.writeFile(
+        await seedFile(ImageManifest.library, record);
+        await putBytes(ImageManifest.library,
           record.storagePath,
           Uint8List.fromList([1, 2, 3, 4]),
         );
@@ -133,9 +134,8 @@ void main() {
 
         expect(resolved, manifestPath);
       } finally {
-        await ImageManifest.deleteFile(record.storagePath);
+        await ImageManifest.library.delete(record.storagePath);
         await ManifestDatabase.clearAllData();
-        ImageManifest.invalidateCache();
         PathProviderPlatform.instance = previous;
         await directory.delete(recursive: true);
       }
@@ -387,7 +387,6 @@ void main() {
     test('retry re-resolves and persists an app media manifest identity',
         () async {
       ManifestDatabase.enableTestMode();
-      ImageManifest.invalidateCache();
       final previous = PathProviderPlatform.instance;
       final directory =
           await Directory.systemTemp.createTemp('flow_manifest_retry_');
@@ -401,8 +400,8 @@ void main() {
         size: 8,
       );
       try {
-        await ImageManifest.addRecord(record);
-        await ImageManifest.writeFile(
+        await seedFile(ImageManifest.library, record);
+        await putBytes(ImageManifest.library,
           record.storagePath,
           Uint8List.fromList([137, 80, 78, 71, 13, 10, 26, 10]),
         );
@@ -449,9 +448,8 @@ void main() {
         expect(restored.inputManifestType, FlowInputManifestType.image);
         expect(restored.inputStoragePath, isNull);
       } finally {
-        await ImageManifest.deleteFile(record.storagePath);
+        await ImageManifest.library.delete(record.storagePath);
         await ManifestDatabase.clearAllData();
-        ImageManifest.invalidateCache();
         PathProviderPlatform.instance = previous;
         await directory.delete(recursive: true);
       }

@@ -20,7 +20,6 @@ import 'package:stroom/services/asr_service.dart';
 import 'package:stroom/services/asr_retry_storage.dart';
 import 'package:stroom/services/manifest_database.dart';
 import 'package:stroom/providers/task_provider.dart';
-import 'package:stroom/utils/text_manifest.dart';
 import 'package:stroom/widgets/constrained_text.dart';
 
 class _AudioSelectionPicker extends FilePickerPlatform {
@@ -245,7 +244,6 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
-    TextManifest.invalidateCache();
     directory = await Directory.systemTemp.createTemp('asr_page_owned_');
     BackgroundTaskNotifier.debugStorageDirectoryOverride = directory.path;
     BackgroundTaskNotifier.debugDisablePersistence = true;
