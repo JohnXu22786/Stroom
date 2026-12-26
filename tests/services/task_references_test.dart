@@ -105,6 +105,132 @@ void main() {
         'attachments/new.png');
   });
 
+  test('unified files changes update all library-specific relative schemas', () {
+    final synthesis = <String, dynamic>{
+      'folder': 'old/sub',
+      'replaceRecordId': 'old/item.wav',
+      'customParams': {'saveFolder': 'old'},
+      'downloadedFilePath': 'files/old/item.wav',
+    };
+    final background = <String, dynamic>{
+      'resultFolder': 'old/sub',
+      'retryData': {'saveFolder': 'old'},
+      'downloadedFilePath': 'files/old/result.txt',
+    };
+    final catcatch = <String, dynamic>{
+      'metadata': {'videoFolder': 'old', 'audioFolder': 'old/sub'},
+    };
+    final flow = <String, dynamic>{
+      'blocks': [
+        {'typeKey': 'ocr', 'params': {'saveFolder': 'old'}},
+        {'typeKey': 'tts', 'params': {'saveFolder': 'old/sub'}},
+      ],
+    };
+    final change = TaskReferences('files', 'old', 'new');
+
+    expect(change.synthesis(synthesis), isTrue);
+    expect(change.background(background), isTrue);
+    expect(change.catcatch(catcatch), isTrue);
+    expect(change.flow(flow), isTrue);
+    expect(synthesis, {
+      'folder': 'new/sub',
+      'replaceRecordId': 'new/item.wav',
+      'customParams': {'saveFolder': 'new'},
+      'downloadedFilePath': 'files/new/item.wav',
+    });
+    expect(background['resultFolder'], 'new/sub');
+    expect(background['retryData']['saveFolder'], 'new');
+    expect(background['downloadedFilePath'], 'files/new/result.txt');
+    expect(catcatch['metadata'], {
+      'videoFolder': 'new',
+      'audioFolder': 'new/sub',
+    });
+    expect(flow['blocks'].map((b) => b['params']['saveFolder']),
+        ['new', 'new/sub']);
+  });
+
+  test('destination root rewrite is scoped to matching old root paths', () {
+    final row = <String, dynamic>{
+      'resultFolder': 'old/sub',
+      'downloadedFilePath': 'texts/old/sub/result.txt',
+      'unrelatedPath': 'videos/old/sub/result.txt',
+      'text': 'texts/old/sub/result.txt',
+    };
+    final change = TaskReferences('texts', 'old', 'new',
+        destinationRoot: 'files');
+
+    expect(change.background(row), isTrue);
+    expect(row['resultFolder'], 'new/sub');
+    expect(row['downloadedFilePath'], 'files/new/sub/result.txt');
+    expect(row['unrelatedPath'], 'videos/old/sub/result.txt');
+    expect(row['text'], 'texts/old/sub/result.txt');
+  });
+
+  test('destination root rewrite updates execution input text paths', () {
+    final row = <String, dynamic>{
+      'inputManifestType': 'audio',
+      'inputManifestStoragePath': 'old/song.mp3',
+      'inputText': 'tts_audio/old/song.mp3',
+    };
+    final change = TaskReferences('tts_audio', 'old', 'new',
+        destinationRoot: 'files');
+
+    expect(change.execution(row), isTrue);
+    expect(row['inputManifestStoragePath'], 'new/song.mp3');
+    expect(row['inputText'], 'files/new/song.mp3');
+  });
+
+  test('destination root changes execution text paths for unchanged relative path',
+      () {
+    final row = <String, dynamic>{
+      'inputManifestType': 'audio',
+      'inputManifestStoragePath': 'same/song.mp3',
+      'inputText': 'tts_audio/same/song.mp3',
+    };
+    final change = TaskReferences('tts_audio', 'same', 'same',
+        destinationRoot: 'files');
+
+    expect(change.execution(row), isTrue);
+    expect(row['inputManifestStoragePath'], 'same/song.mp3');
+    expect(row['inputText'], 'files/same/song.mp3');
+  });
+
+  test('destination root handles native absolute paths and exact boundaries',
+      () {
+    const documents = '/documents';
+    final change = TaskReferences('texts', 'old', 'new',
+        documentsPath: documents, destinationRoot: 'files');
+
+    expect(change.resolved('/documents/texts/old/a.txt'),
+        '/documents/files/new/a.txt');
+    expect(change.resolved('/documents/texts/older/a.txt'),
+        '/documents/texts/older/a.txt');
+    expect(change.resolved('/other/texts/old/a.txt'),
+        '/other/texts/old/a.txt');
+  });
+
+  test('most specific reference mapping wins over parent folder mapping', () {
+    final mappings = [
+      TaskReferences('texts', 'old', 'moved'),
+      TaskReferences('videos', 'old/clip.mp4', 'special/clip.mp4'),
+      TaskReferences('texts', 'old/child', 'child-target'),
+    ];
+
+    expect(
+        TaskReferences.remapRelative('texts', 'old/child/item.txt', mappings),
+        'child-target/item.txt');
+    expect(TaskReferences.remapRelative('texts', 'old/other.txt', mappings),
+        'moved/other.txt');
+    expect(TaskReferences.remapRelative('videos', 'old/clip.mp4', mappings),
+        'special/clip.mp4');
+    expect(TaskReferences.remapRelative('pictures', 'old/clip.mp4', mappings),
+        'old/clip.mp4');
+    expect(
+        TaskReferences.remapRelative(
+            'texts', 'old/child/item.txt', [TaskReferences('texts', 'old', null)]),
+        isNull);
+  });
+
   if (kIsWeb) {
     test('early Web snapshots upgrade once without replacing newer tasks', () async {
       const key = 'synthesis/tasks.json';

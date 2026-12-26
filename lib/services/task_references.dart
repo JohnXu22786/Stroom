@@ -15,6 +15,7 @@ class TaskReferences {
     this.from,
     this.to, {
     this.documentsPath,
+    this.destinationRoot,
     this.edit,
   });
   final ({String before, String after})? edit;
@@ -22,7 +23,35 @@ class TaskReferences {
   final String from;
   final String? to;
   final String? documentsPath;
+
+  /// Optional storage root used when a migration moves a library into another
+  /// root. Relative schema fields still contain paths relative to [root].
+  final String? destinationRoot;
   final _undo = <Future<void> Function()>[];
+
+  static const _unifiedLibraries = {'texts', 'tts_audio', 'videos', 'pictures'};
+
+  /// Applies only the most specific matching mapping to one schema path.
+  /// This keeps a parent folder mapping from consuming a more precise mapping
+  /// for one of its descendants.
+  static String? remapRelative(
+    String library,
+    String? value,
+    Iterable<TaskReferences> mappings,
+  ) {
+    if (value == null) return null;
+    TaskReferences? selected;
+    for (final mapping in mappings) {
+      final applies =
+          library == mapping.root ||
+          (mapping.root == 'files' && _unifiedLibraries.contains(library));
+      if (!applies || !mapping._matches(value)) continue;
+      if (selected == null || mapping.from.length > selected.from.length) {
+        selected = mapping;
+      }
+    }
+    return selected == null ? value : selected.relative(library, value);
+  }
 
   /// Keep a picker selection current until a notifier owns the task.
   static StreamSubscription<DirectoryChange>? watchFolder(
@@ -44,12 +73,14 @@ class TaskReferences {
   }
 
   String? relative(String library, String? value) {
-    if (library != root ||
-        value == null ||
-        (value != from && !value.startsWith('$from/')))
-      return value;
+    final applies =
+        library == root ||
+        (root == 'files' && _unifiedLibraries.contains(library));
+    if (!applies || value == null || !_matches(value)) return value;
     return to == null ? null : '$to${value.substring(from.length)}';
   }
+
+  bool _matches(String value) => value == from || value.startsWith('$from/');
 
   String? resolved(String? value) {
     if (value == null) return null;
@@ -58,19 +89,25 @@ class TaskReferences {
       return path == null ? null : '$root/$path';
     }
     if (value.startsWith('$root/')) {
-      final path = relative(root, value.substring(root.length + 1));
-      return path == null ? null : '$root/$path';
+      final oldPath = value.substring(root.length + 1);
+      if (!_matches(oldPath)) return value;
+      final path = relative(root, oldPath);
+      if (path == null) return null;
+      return '${destinationRoot ?? root}/$path';
     }
     if (documentsPath != null) {
       final prefix = '${p.join(documentsPath!, root)}${p.separator}';
       if (value.startsWith(prefix)) {
-        final path = relative(
-          root,
-          value.substring(prefix.length).replaceAll(p.separator, '/'),
-        );
-        return path == null
-            ? null
-            : '$prefix${path.replaceAll('/', p.separator)}';
+        final oldPath = value
+            .substring(prefix.length)
+            .replaceAll(p.separator, '/');
+        if (!_matches(oldPath)) return value;
+        final path = relative(root, oldPath);
+        if (path == null) return null;
+        final targetRoot = destinationRoot ?? root;
+        final targetPrefix =
+            '${p.join(documentsPath!, targetRoot)}${p.separator}';
+        return '$targetPrefix${path.replaceAll('/', p.separator)}';
       }
     }
     return value;
@@ -185,14 +222,21 @@ class TaskReferences {
     var changed = false;
     if (library != null) {
       final key = top ? 'inputManifestStoragePath' : 'manifestStoragePath';
-      if (_relative(map, key, library, required: true)) {
+      final oldPath = map[key];
+      final rootChanged =
+          destinationRoot != null &&
+          library == root &&
+          oldPath is String &&
+          _matches(oldPath);
+      if (_relative(map, key, library, required: true) || rootChanged) {
         changed = true;
         final path = map[key] as String;
+        final targetRoot = destinationRoot ?? root;
         map[text] = path.isEmpty
             ? ''
             : documentsPath == null
-            ? '$root/$path'
-            : p.joinAll([documentsPath!, root, ...path.split('/')]);
+            ? '$targetRoot/$path'
+            : p.joinAll([documentsPath!, targetRoot, ...path.split('/')]);
         if (path.isNotEmpty)
           map[top ? 'inputFileName' : 'fileName'] = p.posix.basename(path);
       }
