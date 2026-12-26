@@ -225,11 +225,12 @@ class TaskReferences {
       if (_relative(map, key, library, required: true)) {
         changed = true;
         final path = map[key] as String;
+        final targetRoot = destinationRoot ?? root;
         map[text] = path.isEmpty
             ? ''
             : documentsPath == null
-            ? '$root/$path'
-            : p.joinAll([documentsPath!, root, ...path.split('/')]);
+            ? '$targetRoot/$path'
+            : p.joinAll([documentsPath!, targetRoot, ...path.split('/')]);
         if (path.isNotEmpty)
           map[top ? 'inputFileName' : 'fileName'] = p.posix.basename(path);
       }

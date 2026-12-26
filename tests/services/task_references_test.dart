@@ -166,6 +166,20 @@ void main() {
     expect(row['text'], 'texts/old/sub/result.txt');
   });
 
+  test('destination root rewrite updates execution input text paths', () {
+    final row = <String, dynamic>{
+      'inputManifestType': 'audio',
+      'inputManifestStoragePath': 'old/song.mp3',
+      'inputText': 'tts_audio/old/song.mp3',
+    };
+    final change = TaskReferences('tts_audio', 'old', 'new',
+        destinationRoot: 'files');
+
+    expect(change.execution(row), isTrue);
+    expect(row['inputManifestStoragePath'], 'new/song.mp3');
+    expect(row['inputText'], 'files/new/song.mp3');
+  });
+
   test('destination root handles native absolute paths and exact boundaries',
       () {
     const documents = '/documents';
