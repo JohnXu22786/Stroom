@@ -734,11 +734,9 @@ class _OcrPageState extends ConsumerState<OcrPage> {
 
           // Error message
           if (_errorMessage != null) _buildErrorBanner(cs),
-
-          // Processing indicator or action button
-          _buildBottomBar(cs),
         ],
       ),
+      bottomNavigationBar: _buildBottomBar(cs),
     );
   }
 
@@ -2025,6 +2023,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
     return SafeArea(
       top: false,
       child: Container(
+        key: const Key('ocr_bottom_bar'),
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
         decoration: BoxDecoration(

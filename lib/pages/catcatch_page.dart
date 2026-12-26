@@ -323,9 +323,9 @@ class _CatCatchPageState extends ConsumerState<CatCatchPage> {
                 ? _buildEmptyState(colorScheme)
                 : _buildTaskList(colorScheme),
           ),
-          _buildBottomBar(colorScheme),
         ],
       ),
+      bottomNavigationBar: _buildBottomBar(colorScheme),
     );
   }
 
