@@ -222,7 +222,13 @@ class TaskReferences {
     var changed = false;
     if (library != null) {
       final key = top ? 'inputManifestStoragePath' : 'manifestStoragePath';
-      if (_relative(map, key, library, required: true)) {
+      final oldPath = map[key];
+      final rootChanged =
+          destinationRoot != null &&
+          library == root &&
+          oldPath is String &&
+          _matches(oldPath);
+      if (_relative(map, key, library, required: true) || rootChanged) {
         changed = true;
         final path = map[key] as String;
         final targetRoot = destinationRoot ?? root;
