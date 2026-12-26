@@ -108,9 +108,9 @@ class _ModelPickerState extends State<_ModelPicker> {
       final favorite = favorites.contains(id);
       return ListTile(
         key: ValueKey(id),
-        contentPadding: EdgeInsets.zero,
+        contentPadding: const EdgeInsetsDirectional.only(start: 10),
         selected: selected,
-        selectedTileColor: cs.surfaceContainerLow,
+        selectedTileColor: cs.onSurface.withValues(alpha: .045),
         selectedColor: cs.onSurface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         leading: starred
@@ -125,7 +125,10 @@ class _ModelPickerState extends State<_ModelPicker> {
                             height: 48,
                             child: Icon(Icons.pause_rounded)))))
             : null,
-        title: ConstrainedText(_modelLabel(model), maxLines: 1),
+        title: ConstrainedText(_modelLabel(model),
+            maxLines: 1,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400)),
         subtitle: search || starred
             ? ConstrainedText(model.providerName, maxLines: 1)
             : null,
@@ -155,8 +158,8 @@ class _ModelPickerState extends State<_ModelPicker> {
               showCheckmark: false,
               shape: const StadiumBorder(side: BorderSide.none),
               side: BorderSide.none,
-              selectedColor: cs.surfaceContainerHighest,
-              backgroundColor: cs.surface,
+              selectedColor: cs.onSurface.withValues(alpha: .07),
+              backgroundColor: Colors.transparent,
               labelStyle: TextStyle(
                   fontWeight:
                       provider == id ? FontWeight.bold : FontWeight.normal),
@@ -181,6 +184,8 @@ class _ModelPickerState extends State<_ModelPicker> {
               },
               icon: const Icon(Icons.sort),
               tooltip: l.ocrReorderAction),
+        if (!search && !list && MediaQuery.sizeOf(context).width >= 360)
+          const SizedBox(width: 48),
         Expanded(
             child: search
                 ? TextField(
@@ -195,17 +200,20 @@ class _ModelPickerState extends State<_ModelPicker> {
                 : ConstrainedText(list ? l.chatAllProviders : l.chatSelectModel,
                     textAlign: TextAlign.center,
                     maxLines: 1,
-                    style: Theme.of(context).textTheme.titleMedium)),
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w600))),
         if (!search && !list)
           IconButton(
               key: const ValueKey('model-search'),
               onPressed: () => setState(() => view = _ModelView.search),
               tooltip: l.conversationSearch,
-              icon: const Icon(Icons.search)),
+              icon: Icon(Icons.search, color: cs.primary, size: 20)),
         IconButton(
             onPressed: () => Navigator.pop(context),
             tooltip: l.actionClose,
-            icon: const Icon(Icons.close)),
+            icon: Icon(Icons.close, color: cs.primary, size: 19)),
       ]),
       if (!search && !list)
         Row(children: [
@@ -222,6 +230,10 @@ class _ModelPickerState extends State<_ModelPicker> {
               tooltip: l.chatAllProviders,
               icon: const Icon(Icons.expand_more)),
         ]),
+      Divider(
+          height: 10,
+          thickness: .6,
+          color: cs.outlineVariant.withValues(alpha: .65)),
       Flexible(
           child: list
               ? ListView(shrinkWrap: true, children: [

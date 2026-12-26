@@ -115,7 +115,7 @@ void main() {
     await tester.enterText(find.byType(TextField).last, 'wait for deletion');
     await tester.pumpAndSettle();
     IconButton send() => tester.widget<IconButton>(find.ancestor(
-        of: find.byIcon(Icons.send_rounded),
+        of: find.byIcon(Icons.arrow_upward_rounded),
         matching: find.byType(IconButton)));
     expect(send().onPressed, isNull);
     finishDeletion.complete(true);

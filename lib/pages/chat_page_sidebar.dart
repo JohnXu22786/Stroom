@@ -407,18 +407,20 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                     )),
               ));
         });
-    final panel = Material(
-        color: cs.surfaceContainerLow,
+    final body = Material(
+        color:
+            Color.alphaBlend(cs.onSurface.withValues(alpha: .025), cs.surface),
         child: Row(children: [
           if (widget.rail && !showNames)
             Container(
                 width: 64,
-                color: cs.surfaceContainer,
+                color: Color.alphaBlend(
+                    cs.onSurface.withValues(alpha: .045), cs.surface),
                 child: Column(children: [
                   Semantics(
                       expanded: !widget.compact,
                       child: IconButton(
-                          icon: const Icon(Icons.view_sidebar_outlined),
+                          icon: const Icon(CupertinoIcons.sidebar_left),
                           tooltip: widget.compact
                               ? l.chatAssistantNames
                               : l.chatAssistantRail,
@@ -432,7 +434,7 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                   Semantics(
                       expanded: false,
                       child: IconButton(
-                          icon: const Icon(Icons.people_outline),
+                          icon: const Icon(CupertinoIcons.person_2),
                           tooltip: l.chatAssistantNames,
                           onPressed: toggleNames)),
                   IconButton(
@@ -440,7 +442,7 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                       tooltip: l.assistantCreateNew,
                       onPressed: widget.onCreate),
                   IconButton(
-                      icon: const Icon(Icons.settings_outlined),
+                      icon: const Icon(CupertinoIcons.gear_alt),
                       tooltip: l.assistantSelectionTitle,
                       onPressed: widget.manageAssistants),
                 ])),
@@ -457,7 +459,7 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                                   onPressed: widget.onRail,
                                   tooltip: l.chatAssistantRail,
                                   icon:
-                                      const Icon(Icons.view_sidebar_outlined))),
+                                      const Icon(CupertinoIcons.sidebar_left))),
                         Expanded(
                             child: Semantics(
                                 expanded: showNames,
@@ -492,7 +494,7 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                               shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14)),
                               tileColor: cs.surface,
-                              leading: Icon(Icons.edit_square,
+                              leading: Icon(CupertinoIcons.square_pencil,
                                   color: cs.primary, size: 19),
                               title: ConstrainedText(l.topicSelectionNewTopic,
                                   maxLines: 1),
@@ -640,6 +642,11 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                       ])
                     ])))
         ]));
+    final panel = IconButtonTheme(
+        data: IconButtonThemeData(
+            style: IconButton.styleFrom(
+                iconSize: 20, foregroundColor: cs.primary)),
+        child: body);
     if (widget.compact) return panel;
     // Opening names temporarily expands the rail without changing the user's
     // topic visibility preference. Closing or selecting restores its width.

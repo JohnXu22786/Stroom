@@ -17,6 +17,7 @@
 // the truncated _history, and deleting such an orphan message works too.
 import 'dart:async';
 
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_chat_ui/flutter_chat_ui.dart' show ChatAnimatedList;
 import 'package:flutter_test/flutter_test.dart';
@@ -304,10 +305,11 @@ void main() {
     await tester.enterText(find.byType(TextField).last, 'pending request');
     await tester.pump();
     final send = tester.widget<IconButton>(find.ancestor(
-        of: find.byIcon(Icons.send_rounded),
+        of: find.byIcon(Icons.arrow_upward_rounded),
         matching: find.byType(IconButton)));
     final create = tester.widget<IconButton>(find.ancestor(
-        of: find.byIcon(Icons.edit_square), matching: find.byType(IconButton)));
+        of: find.byIcon(CupertinoIcons.square_pencil),
+        matching: find.byType(IconButton)));
     send.onPressed!();
     create.onPressed!();
     expect(scope.read(activeConversationIdProvider), 'test-conv');
@@ -350,7 +352,7 @@ void main() {
     await tester.enterText(find.byType(TextField).last, 'pending request');
     await tester.pump();
     final send = tester.widget<IconButton>(find.ancestor(
-        of: find.byIcon(Icons.send_rounded),
+        of: find.byIcon(Icons.arrow_upward_rounded),
         matching: find.byType(IconButton)));
     final open = tester.widget<ListTile>(find.ancestor(
         of: find.text('Expires'), matching: find.byType(ListTile)));
@@ -394,7 +396,7 @@ void main() {
         findsOneWidget);
     await tester.enterText(find.byType(TextField).last, 'destination draft');
     await tester.pump();
-    final send = find.byIcon(Icons.send_rounded);
+    final send = find.byIcon(Icons.arrow_upward_rounded);
     expect(find.text('destination draft'), findsOneWidget);
     expect(
         scope
@@ -495,7 +497,7 @@ void main() {
     await tester.pump();
     final sendButtons = tester
         .widgetList<IconButton>(
-          find.widgetWithIcon(IconButton, Icons.send_rounded),
+          find.widgetWithIcon(IconButton, Icons.arrow_upward_rounded),
         )
         .where((b) => b.onPressed != null)
         .toList();
@@ -571,7 +573,7 @@ void main() {
     await tester.pump();
     final sendButtons = tester
         .widgetList<IconButton>(
-          find.widgetWithIcon(IconButton, Icons.send_rounded),
+          find.widgetWithIcon(IconButton, Icons.arrow_upward_rounded),
         )
         .where((b) => b.onPressed != null)
         .toList();
@@ -883,7 +885,7 @@ void main() {
     await tester.pump();
     final sendButtons = tester
         .widgetList<IconButton>(
-          find.widgetWithIcon(IconButton, Icons.send_rounded),
+          find.widgetWithIcon(IconButton, Icons.arrow_upward_rounded),
         )
         .where((b) => b.onPressed != null)
         .toList();
@@ -947,7 +949,7 @@ void main() {
     await tester.pump();
     final sendButtons2 = tester
         .widgetList<IconButton>(
-          find.widgetWithIcon(IconButton, Icons.send_rounded),
+          find.widgetWithIcon(IconButton, Icons.arrow_upward_rounded),
         )
         .where((b) => b.onPressed != null)
         .toList();
@@ -1077,7 +1079,7 @@ void main() {
     await tester.pump();
     final sendButtons = tester
         .widgetList<IconButton>(
-          find.widgetWithIcon(IconButton, Icons.send_rounded),
+          find.widgetWithIcon(IconButton, Icons.arrow_upward_rounded),
         )
         .where((b) => b.onPressed != null)
         .toList();
@@ -1245,7 +1247,7 @@ void main() {
     await tester.pump();
     final sendButtons = tester
         .widgetList<IconButton>(
-          find.widgetWithIcon(IconButton, Icons.send_rounded),
+          find.widgetWithIcon(IconButton, Icons.arrow_upward_rounded),
         )
         .where((b) => b.onPressed != null)
         .toList();

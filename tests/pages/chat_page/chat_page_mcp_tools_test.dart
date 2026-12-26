@@ -188,7 +188,7 @@ void main() {
     // 本断言）。
     await tester.enterText(find.byType(TextField).first, '你好');
     await tester.pump();
-    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 

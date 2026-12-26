@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -278,7 +279,7 @@ Future<void> _startReply(
   await tester.pump();
   final sendButtons = tester
       .widgetList<IconButton>(
-        find.widgetWithIcon(IconButton, Icons.send_rounded),
+        find.widgetWithIcon(IconButton, Icons.arrow_upward_rounded),
       )
       .where((button) => button.onPressed != null)
       .toList();
@@ -352,7 +353,8 @@ void main() {
       expect(lastRead(), isNot(manager.completedMessageId));
       if (switchTopic) {
         await tester.tap(find.descendant(
-            of: find.byType(Drawer), matching: find.byIcon(Icons.edit_square)));
+            of: find.byType(Drawer),
+            matching: find.byIcon(CupertinoIcons.square_pencil)));
       } else {
         await tester.binding.handlePopRoute();
       }

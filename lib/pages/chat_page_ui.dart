@@ -631,20 +631,81 @@ extension _ChatPageUiExt on _ChatPageState {
     final temporaryPausedRemaining =
         isTemporary ? conversation!.temporaryPausedRemainingMilliseconds : null;
     final l = AppLocalizations.of(context)!;
-    Widget pill(Widget child) => Material(
-        color: cs.surface,
-        elevation: 1,
-        shadowColor: cs.shadow.withValues(alpha: .22),
-        borderRadius: BorderRadius.circular(28),
-        child: child);
-    void revealTitle() {
+    final divider = SizedBox(
+        height: 18,
+        child: VerticalDivider(
+            width: 1,
+            thickness: .7,
+            color: cs.outlineVariant.withValues(alpha: .7)));
+    Widget pill(Widget child) => DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(28),
+          boxShadow: [
+            BoxShadow(
+                color: cs.shadow.withValues(alpha: .09),
+                blurRadius: 10,
+                offset: const Offset(0, 3))
+          ],
+        ),
+        child: Material(
+            color: cs.brightness == Brightness.light
+                ? cs.surfaceContainerLowest
+                : cs.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(28),
+            child: child));
+    void revealTitle(BuildContext anchor) {
+      final box = anchor.findRenderObject() as RenderBox;
+      final overlayOwner =
+          Navigator.of(context, rootNavigator: true).overlay!.context;
+      final overlay = overlayOwner.findRenderObject() as RenderBox;
+      final origin = box.localToGlobal(Offset.zero, ancestor: overlay);
+      final center = origin.dx + box.size.width / 2;
+      final extra = overlay.size.width - 28 - 460;
+      final alignment = extra > 0
+          ? ((2 * center - overlay.size.width) / extra).clamp(-1.0, 1.0)
+          : 0.0;
+      final top = origin.dy +
+          box.size.height -
+          MediaQuery.paddingOf(overlayOwner).top +
+          14;
       showDialog<void>(
           context: context,
+          barrierColor: cs.scrim.withValues(alpha: .12),
           builder: (ctx) => AlertDialog(
                   scrollable: true,
-                  content: Text(title,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(ctx).textTheme.titleMedium),
+                  alignment: Alignment(alignment, -1),
+                  constraints: const BoxConstraints.tightFor(width: 460),
+                  backgroundColor: cs.brightness == Brightness.light
+                      ? cs.surfaceContainerLowest
+                      : cs.surfaceContainerHigh,
+                  surfaceTintColor: Colors.transparent,
+                  insetPadding: EdgeInsets.fromLTRB(
+                      14, top.clamp(0.0, overlay.size.height / 4), 14, 12),
+                  contentPadding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
+                  content: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text(l.searchCurrentConversation,
+                        style: Theme.of(ctx)
+                            .textTheme
+                            .bodySmall
+                            ?.copyWith(color: cs.onSurfaceVariant),
+                        textAlign: TextAlign.center),
+                    const SizedBox(height: 10),
+                    Text(title,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(ctx)
+                            .textTheme
+                            .titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w600)),
+                    if (showAssistant && assistant != null) ...[
+                      const SizedBox(height: 10),
+                      Text('${assistant.emoji} ${assistant.name}',
+                          style: Theme.of(ctx)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: cs.onSurfaceVariant),
+                          textAlign: TextAlign.center),
+                    ]
+                  ]),
                   actions: [
                     if (conversation != null)
                       TextButton.icon(
@@ -667,33 +728,35 @@ extension _ChatPageUiExt on _ChatPageState {
     final titleWidget = Tooltip(
         message: title,
         triggerMode: TooltipTriggerMode.manual,
-        child: InkWell(
-            key: const ValueKey('chat-title'),
-            onTap: revealTitle,
-            onLongPress: () => setState(() => _developerMode = !_developerMode),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text(title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleSmall
-                      ?.copyWith(fontWeight: FontWeight.bold)),
-              if (showAssistant && assistant != null)
-                ConstrainedText('${assistant.emoji} ${assistant.name}',
-                    maxLines: 1,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context)
-                        .textTheme
-                        .labelSmall
-                        ?.copyWith(color: cs.onSurfaceVariant)),
-              if (_developerMode) const Text('DEV'),
-            ])));
+        child: Builder(
+            builder: (anchor) => InkWell(
+                key: const ValueKey('chat-title'),
+                onTap: () => revealTitle(anchor),
+                onLongPress: () =>
+                    setState(() => _developerMode = !_developerMode),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w600)),
+                  if (showAssistant && assistant != null)
+                    ConstrainedText('${assistant.emoji} ${assistant.name}',
+                        maxLines: 1,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context)
+                            .textTheme
+                            .labelSmall
+                            ?.copyWith(color: cs.onSurfaceVariant)),
+                  if (_developerMode) const Text('DEV'),
+                ]))));
     // A drawer adds a local history entry, not another chat route.
     final back = ModalRoute.of(context)?.impliesAppBarDismissal == true;
     final newTopic = IconButton(
-        icon: const Icon(Icons.edit_square),
+        icon: const Icon(CupertinoIcons.square_pencil),
         tooltip: l.topicSelectionNewTopic,
         onPressed: () => _newTopic(assistant));
     void toggleTemporary() {
@@ -715,7 +778,7 @@ extension _ChatPageUiExt on _ChatPageState {
           expanded: _railVisible,
           child: IconButton(
             key: const ValueKey('chat-toggle-rail'),
-            icon: const Icon(Icons.smart_toy_outlined),
+            icon: const Icon(CupertinoIcons.person_crop_circle),
             isSelected: _railVisible,
             tooltip: l.chatAssistants,
             onPressed: () => setState(() => _railVisible = !_railVisible),
@@ -726,7 +789,7 @@ extension _ChatPageUiExt on _ChatPageState {
           icon: const Icon(Icons.menu),
           tooltip: l.chatTopics,
           onPressed: _toggleNavigation),
-      if (!wide) newTopic,
+      if (!wide) ...[divider, newTopic],
     ]));
     final status =
         conversation == null ? null : _buildContextStatusLine(conversation.id);
@@ -748,8 +811,10 @@ extension _ChatPageUiExt on _ChatPageState {
                 }
               })),
       if (wide) newTopic,
+      divider,
       PopupMenuButton<String>(
         key: const ValueKey('chat-more'),
+        iconColor: cs.primary,
         tooltip: l.assistantMoreActions,
         icon: Icon(!wide && isTemporary ? Icons.timer : Icons.more_horiz),
         onSelected: (value) {
@@ -785,15 +850,18 @@ extension _ChatPageUiExt on _ChatPageState {
     return IconButtonTheme(
         data: IconButtonThemeData(
             style: IconButton.styleFrom(
-                foregroundColor: cs.primary, iconSize: 20)),
+                foregroundColor: cs.primary,
+                iconSize: 19,
+                minimumSize: const Size(46, 44),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap)),
         child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             child: LayoutBuilder(builder: (context, constraints) {
               final side = wide
-                  ? 192.0
+                  ? 193.0
                   : back
-                      ? 144.0
-                      : 96.0;
+                      ? 145.0
+                      : 97.0;
               final stacked = constraints.maxWidth < side * 2 + 76;
               return Column(mainAxisSize: MainAxisSize.min, children: [
                 if (stacked) ...[

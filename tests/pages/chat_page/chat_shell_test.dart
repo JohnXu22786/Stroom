@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,10 +14,13 @@ import 'package:stroom/pages/message_search_page.dart';
 import 'package:stroom/pages/assistant_selection_page.dart'
     show ChatTabVisibility;
 import 'package:stroom/pages/chat_page.dart';
+import 'package:stroom/pages/chat/composer/chat_composer_widget.dart';
+import 'package:stroom/pages/chat/chat_types.dart';
 import 'package:stroom/providers/assistant_provider.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/utils/provider_model_identity.dart';
+import 'package:stroom/services/attachment_storage.dart';
 import 'package:stroom/widgets/constrained_text.dart';
 
 const title = 'Planning an extended field research visit to the mountains';
@@ -24,6 +29,8 @@ Widget shell(
         bool fresh = false,
         bool ensureTopic = false,
         bool duplicateModel = false,
+        bool customGroups = false,
+        List<ChatMessage> initialMessages = const [],
         Future<void>? replay,
         Locale locale = const Locale('en')}) =>
     ProviderScope(
@@ -43,7 +50,7 @@ Widget shell(
                       id: 'current',
                       assistantId: 'a',
                       title: title,
-                      messages: []),
+                      messages: initialMessages),
                 ]),
         activeConversationIdProvider
             .overrideWith((ref) => fresh ? null : 'current'),
@@ -66,15 +73,21 @@ Widget shell(
                       for (final name in provider == 'OpenAI'
                           ? ['GPT-5', 'GPT-5 mini']
                           : ['DeepSeek R1'])
-                        ModelConfig(
-                            name: name,
-                            modelId: name,
-                            reasoningParams: [
-                              ReasoningParam(
-                                  paramName: 'effort',
-                                  isEffortParam: true,
-                                  options: ['low', 'medium', 'high']),
-                            ]),
+                        ModelConfig(name: name, modelId: name, customParams: [
+                          if (customGroups)
+                            CustomParam(
+                                paramName: 'temperature',
+                                options: ['0.2', '0.5', '0.8']),
+                        ], reasoningParams: [
+                          if (customGroups)
+                            ReasoningParam(
+                                paramName: 'budget_tokens',
+                                options: ['1024', '4096', '8192']),
+                          ReasoningParam(
+                              paramName: 'effort',
+                              isEffortParam: true,
+                              options: ['low', 'medium', 'high']),
+                        ]),
                       if (duplicateModel && provider == 'OpenAI')
                         ModelConfig(name: 'Custom GPT', modelId: 'GPT-5'),
                     ]),
@@ -131,14 +144,14 @@ void main() {
             .singleWhere((c) => c.id == added)
             .assistantId,
         'b');
-    await tester.tap(find.byIcon(Icons.people_outline));
+    await tester.tap(find.byIcon(CupertinoIcons.person_2));
     await tester.pumpAndSettle();
     expect(find.text(title), findsOneWidget);
     await tester.tap(find.text('Research'));
     await tester.pumpAndSettle();
     expect(scope.read(activeConversationIdProvider), 'current');
     expect(scope.read(conversationsProvider), hasLength(3));
-    await tester.tap(find.byIcon(Icons.view_sidebar_outlined));
+    await tester.tap(find.byIcon(CupertinoIcons.sidebar_left));
     await tester.pumpAndSettle();
     expect(rail, findsNothing);
     expect(find.text('Old notes'), findsOneWidget);
@@ -174,7 +187,7 @@ void main() {
       scope.read(conversationsProvider.notifier).createConversation(
           id: 'background', assistantId: 'b', activate: false);
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.people_outline));
+      await tester.tap(find.byIcon(CupertinoIcons.person_2));
       await tester.pumpAndSettle();
       expect(find.text('No conversations yet'), findsNothing);
       await tester.tap(find.byIcon(Icons.expand_less));
@@ -252,7 +265,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Old notes'), findsNothing);
     for (final select in [false, true]) {
-      await tester.tap(find.byIcon(Icons.people_outline));
+      await tester.tap(find.byIcon(CupertinoIcons.person_2));
       await tester.pumpAndSettle();
       expect(find.byIcon(Icons.search_rounded), findsOneWidget);
       await tester.tap(find.byIcon(Icons.search_rounded));
@@ -266,7 +279,7 @@ void main() {
         await tester.tap(find.byIcon(Icons.close_rounded).first);
       }
       await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.people_outline), findsOneWidget);
+      expect(find.byIcon(CupertinoIcons.person_2), findsOneWidget);
       expect(find.byIcon(Icons.search_rounded), findsNothing);
     }
   });
@@ -274,15 +287,9 @@ void main() {
   testWidgets('the send arrow points up in RTL too', (tester) async {
     await tester.pumpWidget(shell(locale: const Locale('ar')));
     await tester.pumpAndSettle();
-    final send = find.byIcon(Icons.send_rounded);
+    final send = find.byIcon(Icons.arrow_upward_rounded);
     expect(Directionality.of(tester.element(send)), TextDirection.rtl);
-    expect(tester.widget<Icon>(send).textDirection, TextDirection.ltr);
-    expect(
-        tester
-            .widget<RotatedBox>(
-                find.ancestor(of: send, matching: find.byType(RotatedBox)))
-            .quarterTurns,
-        3);
+    expect(tester.widget<Icon>(send).icon!.matchTextDirection, isFalse);
   });
 
   testWidgets(
@@ -296,8 +303,8 @@ void main() {
         .widgetList<Semantics>(
             find.ancestor(of: icon, matching: find.byType(Semantics)))
         .any((s) => s.properties.expanded == true);
-    expect(expanded(find.byIcon(Icons.view_sidebar_outlined)), isTrue);
-    await tester.tap(find.byIcon(Icons.people_outline));
+    expect(expanded(find.byIcon(CupertinoIcons.sidebar_left)), isTrue);
+    await tester.tap(find.byIcon(CupertinoIcons.person_2));
     await tester.pumpAndSettle();
     expect(expanded(find.byIcon(Icons.expand_less)), isTrue);
   });
@@ -325,6 +332,12 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('chat-title')));
     await tester.pumpAndSettle();
     expect(find.descendant(of: find.byType(Dialog), matching: label),
+        findsOneWidget);
+    final caption = find.text('Current conversation');
+    expect(tester.getRect(caption).top, inInclusiveRange(52, 135));
+    expect(
+        find.descendant(
+            of: find.byType(Dialog), matching: find.textContaining('Research')),
         findsOneWidget);
   });
   testWidgets(
@@ -459,7 +472,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(390, 160));
     await tester.pumpAndSettle();
     expect(find.text('first draft'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.edit_square).first);
+    await tester.tap(find.byIcon(CupertinoIcons.square_pencil).first);
     await tester.pumpAndSettle();
     expect(scope.read(conversationsProvider).first.assistantId, 'a');
     expect(
@@ -635,6 +648,154 @@ void main() {
     expect(scope.read(conversationsProvider), hasLength(1));
   });
 
+  testWidgets('effort follows the composer when a pending file arrives',
+      (tester) async {
+    final save = Completer<String>();
+    AttachmentStorage.saveFileOverrideForTesting = (_, __) => save.future;
+    addTearDown(AttachmentStorage.resetOverridesForTesting);
+    await tester.pumpWidget(shell());
+    await tester.pumpAndSettle();
+    final composer = find.byType(ChatComposerWidget);
+    final state = tester.state<ChatComposerWidgetState>(composer);
+    final attachment = state.addPendingAttachmentForTesting(
+        'note.txt', Uint8List.fromList([1]),
+        scheduleDraftSave: false);
+    await tester.tap(find.text('low'));
+    await tester.pumpAndSettle();
+    final top = tester.getRect(composer).top;
+    save.complete('attachments/note.txt');
+    await tester.pump();
+    await attachment;
+    await tester.pumpAndSettle();
+    expect(tester.getRect(composer).top, lessThan(top));
+    expect(tester.getRect(find.byType(BackdropFilter)).bottom,
+        closeTo(tester.getRect(composer).top, 1));
+  });
+
+  testWidgets('short editor leaves a scrollable effort slider', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(shell(initialMessages: [
+      ChatMessage(
+          id: 'user',
+          role: 'user',
+          content: 'Edit me',
+          createdAt: DateTime(2026)),
+    ]));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.edit_outlined).first);
+    await tester.pumpAndSettle();
+    await tester.binding.setSurfaceSize(const Size(390, 160));
+    await tester.pumpAndSettle();
+    final effort = find.text('low');
+    await tester.ensureVisible(effort);
+    await tester.pumpAndSettle();
+    await tester.tap(effort);
+    await tester.pumpAndSettle();
+    final slider = find.byType(Slider);
+    final scroll = find
+        .ancestor(of: slider, matching: find.byType(SingleChildScrollView))
+        .first;
+    expect(tester.getSize(scroll).height, greaterThanOrEqualTo(40));
+    await tester.ensureVisible(slider);
+    await tester.pumpAndSettle();
+    await tester.tapAt(tester.getCenter(slider));
+    await tester.pumpAndSettle();
+    expect(find.text('medium'), findsWidgets);
+  });
+
+  testWidgets('model search stays usable when the keyboard opens',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(shell());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-model')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('model-search')));
+    await tester.pumpAndSettle();
+    tester.view.viewInsets =
+        FakeViewPadding(bottom: 640 * tester.view.devicePixelRatio);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    final field = find.descendant(
+        of: find.byType(Dialog), matching: find.byType(TextField));
+    await tester.ensureVisible(field);
+    await tester.pumpAndSettle();
+    expect(field.hitTestable(), findsOneWidget);
+    await tester.enterText(field, 'mini');
+    await tester.pumpAndSettle();
+    final result = find.text('GPT-5 mini');
+    await tester.ensureVisible(result);
+    await tester.pumpAndSettle();
+    await tester.tap(result);
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+    expect(result, findsOneWidget);
+  });
+
+  testWidgets('custom parameters distinguish reasoning and general settings',
+      (tester) async {
+    await tester.pumpWidget(shell(customGroups: true));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Custom parameters'));
+    await tester.pumpAndSettle();
+    final reasoning = tester.getRect(find.text('budget_tokens'));
+    final general = tester.getRect(find.text('temperature'));
+    expect(tester.getRect(find.text('Reasoning settings')).bottom,
+        lessThanOrEqualTo(reasoning.top));
+    expect(tester.getRect(find.text('General')).top,
+        greaterThan(reasoning.bottom));
+    expect(tester.getRect(find.text('General')).bottom,
+        lessThanOrEqualTo(general.top));
+    expect(
+        tester.getSemantics(find.byType(Switch).last).getSemanticsData().label,
+        contains('temperature'));
+    bool selected(String option) => tester
+        .widgetList<Semantics>(find.ancestor(
+            of: find.text(option), matching: find.byType(Semantics)))
+        .any((s) => s.properties.selected == true);
+    expect(selected('0.2'), isTrue);
+    await tester.tap(find.text('0.5'));
+    await tester.pumpAndSettle();
+    expect(selected('0.2'), isFalse);
+    expect(selected('0.5'), isTrue);
+  });
+
+  testWidgets('disabled reasoning keeps saved choices visible but read only',
+      (tester) async {
+    await tester.pumpWidget(shell(customGroups: true));
+    await tester.pumpAndSettle();
+    final scope =
+        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+    scope.read(reasoningEnabledProvider.notifier).state = false;
+    scope.read(reasoningParamValuesProvider.notifier).state = {
+      'budget_tokens': '4096',
+      'effort': 'low'
+    };
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Custom parameters'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Disabled'), findsOneWidget);
+    expect(find.text('4096'), findsOneWidget);
+    final retained = tester.widget<Switch>(find.byType(Switch).first);
+    expect(retained.value, isTrue);
+    expect(retained.onChanged, isNull);
+    expect(
+        tester
+            .widget<InkWell>(find
+                .ancestor(of: find.text('4096'), matching: find.byType(InkWell))
+                .first)
+            .onTap,
+        isNull);
+    expect(
+        tester.widget<Switch>(find.byType(Switch).last).onChanged, isNotNull);
+  });
+
   testWidgets('short empty parameters panel supports Back and Close',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 160));
@@ -745,7 +906,7 @@ void main() {
     scope.read(activeConversationIdProvider.notifier).state = null;
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byIcon(Icons.send_rounded), findsNothing);
+    expect(find.byIcon(Icons.arrow_upward_rounded), findsNothing);
     expect(find.text('Copy'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pump();
@@ -843,44 +1004,119 @@ void main() {
     expect(scope.read(assistantProvider).any((a) => a.name == 'New helper'),
         isTrue);
   });
-  testWidgets(
-      'multiline draft with attachment fits just above the short layout',
-      (tester) async {
-    await tester.binding.setSurfaceSize(const Size(390, 300));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(shell(fresh: true));
-    await tester.pumpAndSettle();
-    final scope =
-        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
-    scope.read(conversationsProvider.notifier).state = [
-      ...scope.read(conversationsProvider),
-      Conversation(
-          id: 'draft',
-          assistantId: 'a',
-          title: 'Attached',
-          messages: [],
-          draftText: 'one\ntwo\nthree\nfour',
-          draftAttachments: [
-            Attachment(
-                id: 'file',
-                fileName: 'note.txt',
-                mimeType: 'text/plain',
-                fileType: 'document',
-                hash: 'hash-file',
-                storagePath: 'attachments/file.txt',
-                fileSize: 1024,
-                conversationId: 'draft')
-          ]),
-    ];
-    scope.read(conversationsProvider.notifier).selectConversation('draft');
-    await tester.pumpAndSettle();
-    expect(find.text('one\ntwo\nthree\nfour'), findsOneWidget);
-    expect(find.text('note.txt'), findsOneWidget);
-    final send = find.byIcon(Icons.send_rounded);
-    await tester.ensureVisible(send);
-    await tester.pumpAndSettle();
-    expect(send.hitTestable(), findsOneWidget);
-  });
+  for (final height in [300.0, 160.0]) {
+    testWidgets(
+        'multiline draft with attachment leaves effort reachable at $height',
+        (tester) async {
+      await tester.binding.setSurfaceSize(Size(390, height));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(shell(fresh: true));
+      await tester.pumpAndSettle();
+      final scope =
+          ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+      scope.read(conversationsProvider.notifier).state = [
+        ...scope.read(conversationsProvider),
+        Conversation(
+            id: 'draft',
+            assistantId: 'a',
+            title: 'Attached',
+            messages: [],
+            draftText: 'one\ntwo\nthree\nfour',
+            draftAttachments: [
+              Attachment(
+                  id: 'file',
+                  fileName: 'note.txt',
+                  mimeType: 'text/plain',
+                  fileType: 'document',
+                  hash: 'hash-file',
+                  storagePath: 'attachments/file.txt',
+                  fileSize: 1024,
+                  conversationId: 'draft')
+            ]),
+      ];
+      scope.read(conversationsProvider.notifier).selectConversation('draft');
+      await tester.pumpAndSettle();
+      expect(find.text('one\ntwo\nthree\nfour'), findsOneWidget);
+      expect(find.text('note.txt'), findsOneWidget);
+      final send = find.byIcon(Icons.arrow_upward_rounded);
+      await tester.ensureVisible(send);
+      await tester.pumpAndSettle();
+      expect(send.hitTestable(), findsOneWidget);
+      await tester.tap(find.text('low'));
+      await tester.pumpAndSettle();
+      final composer = find.byType(ChatComposerWidget);
+      final blur = find.byType(BackdropFilter);
+      if (height == 160) {
+        final viewport =
+            find.byKey(const ValueKey('chat-page-composer-scroll'));
+        expect(tester.getRect(blur).bottom,
+            closeTo(tester.getRect(viewport).top, 1));
+        final slider = find.byType(Slider);
+        await tester.ensureVisible(slider);
+        await tester.pumpAndSettle();
+        await tester.tapAt(tester.getCenter(slider));
+        await tester.pumpAndSettle();
+        expect(find.text('medium'), findsWidgets);
+        return;
+      }
+      expect(tester.getRect(blur).bottom,
+          lessThanOrEqualTo(tester.getRect(composer).top + 1));
+      await tester.binding.setSurfaceSize(const Size(390, 680));
+      await tester.pumpAndSettle();
+      tester.view.viewInsets =
+          FakeViewPadding(bottom: 240 * tester.view.devicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(blur).bottom,
+          closeTo(tester.getRect(composer).top, 1));
+    });
+  }
+  for (final width in [390.0, 1200.0]) {
+    testWidgets('effort blur follows only the panel at $width', (tester) async {
+      await tester.binding.setSurfaceSize(Size(width, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      if (width < 600) {
+        tester.view.viewInsets =
+            FakeViewPadding(bottom: 240 * tester.view.devicePixelRatio);
+        addTearDown(tester.view.resetViewInsets);
+      }
+      await tester.pumpWidget(shell());
+      await tester.pumpAndSettle();
+      final chip = find.byKey(const ValueKey('chat-model'));
+      final field = find.byType(TextField).last;
+      final top = tester.getRect(field).top;
+      await tester.tap(find.text('low'));
+      await tester.pumpAndSettle();
+      final slider = find.byType(Slider);
+      final bounds = tester.getRect(slider);
+      final semantics = tester.getSemantics(slider).getSemanticsData();
+      expect(semantics.label, 'Reasoning effort');
+      expect(semantics.value, 'low');
+      expect(semantics.increasedValue, 'medium');
+      final route = ModalRoute.of(tester.element(slider))!;
+      expect(route.barrierColor, Colors.transparent);
+      final blur = tester.getRect(find.byType(BackdropFilter));
+      expect(
+          blur.top,
+          greaterThan(
+              tester.getRect(find.byKey(const ValueKey('chat-title'))).bottom));
+      expect(blur.bottom, lessThanOrEqualTo(top));
+      expect(blur.contains(bounds.center), isTrue);
+      expect(blur.center.dx, closeTo(bounds.center.dx, 1));
+      if (width > 600) {
+        expect(
+            blur.left,
+            greaterThan(
+                tester.getRect(find.byKey(const ValueKey('rail-a'))).right));
+        expect(blur.width, lessThan(width / 2));
+      }
+      await tester.tapAt(const Offset(20, 120));
+      await tester.pumpAndSettle();
+      expect(slider, findsNothing);
+      expect(chip, findsOneWidget);
+      expect(find.text('low'), findsOneWidget);
+    });
+  }
 
   for (final width in [320.0, 390.0]) {
     testWidgets('seven effort dots select both endpoints at $width',
@@ -1013,7 +1249,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.menu));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.people_outline));
+    await tester.tap(find.byIcon(CupertinoIcons.person_2));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.search_rounded));
     await tester.pumpAndSettle();

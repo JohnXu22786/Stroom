@@ -625,7 +625,8 @@ class _FullscreenComposerEditorDialogState
                     : FutureBuilder<List<void>>(
                         future: widget.pending,
                         builder: (_, snapshot) => FilledButton.icon(
-                          icon: const Icon(Icons.send_rounded, size: 18),
+                          icon:
+                              const Icon(Icons.arrow_upward_rounded, size: 18),
                           label: ConstrainedText(
                             l10n.actionSend,
                             maxLines: 1,

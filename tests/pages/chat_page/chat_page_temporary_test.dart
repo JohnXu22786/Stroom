@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'chat_icon_font.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -132,6 +133,7 @@ List<String> _chatPageOverflowMessages(WidgetTester tester) {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  setUpAll(loadChatIconFont);
   setUpAll(() async {
     final flutterRoot = Platform.environment['FLUTTER_ROOT'];
     if (flutterRoot == null) return;

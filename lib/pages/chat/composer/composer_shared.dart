@@ -8,7 +8,7 @@ import '../../../widgets/constrained_text.dart';
 // ═══════════════════════════════════════════════════════════════
 
 /// A small chip button for the settings row above the composer input.
-/// Optionally shows a circular [badgeCount] badge (e.g. for enabled tools count).
+/// An optional [badgeCount] shows the active tool or parameter count.
 class SettingsChip extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -16,8 +16,7 @@ class SettingsChip extends StatelessWidget {
   final VoidCallback? onTap;
   final bool enabled;
 
-  /// When > 0, a small circular badge with this number is shown next to the
-  /// label. When 0 or null, no badge is displayed.
+  /// Positive counts appear as muted text beside the chevron.
   final int? badgeCount;
   final bool dropdown;
   final String? status;
@@ -42,14 +41,16 @@ class SettingsChip extends StatelessWidget {
         onPressed: enabled ? onTap : null,
         style: TextButton.styleFrom(
             foregroundColor: cs.onSurface,
-            backgroundColor: cs.surfaceContainerLow,
+            backgroundColor: cs.onSurface.withValues(alpha: .05),
             padding: const EdgeInsets.symmetric(horizontal: 8),
             minimumSize: const Size(0, 36)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Flexible(
               child: ConstrainedText(label,
-                  maxLines: 1, style: Theme.of(context).textTheme.labelLarge)),
-          const Icon(Icons.expand_more, size: 16),
+                  maxLines: 1,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w600, color: cs.onSurface))),
+          Icon(Icons.expand_more, size: 16, color: cs.primary),
         ]),
       );
     }
@@ -60,34 +61,25 @@ class SettingsChip extends StatelessWidget {
       onTap: isDisabled ? null : onTap,
       borderRadius: BorderRadius.circular(8),
       child: Container(
-        constraints: const BoxConstraints(minHeight: 44),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: isDisabled
-              ? Colors.grey.withValues(alpha: 0.08)
-              : color.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: isDisabled
-                ? Colors.grey.withValues(alpha: 0.1)
-                : color.withValues(alpha: 0.2),
-            width: 1,
-          ),
-        ),
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
         child: Row(
-          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              icon,
-              size: 16,
-              color: isDisabled ? Colors.grey.withValues(alpha: 0.4) : color,
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                  color: color.withValues(alpha: .1),
+                  borderRadius: BorderRadius.circular(11)),
+              child:
+                  Icon(icon, size: 19, color: isDisabled ? cs.outline : color),
             ),
-            const SizedBox(width: 4),
-            Flexible(
+            const SizedBox(width: 12),
+            Expanded(
               child: ConstrainedText(
                 label,
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: 14,
                   fontWeight: FontWeight.w500,
                   color: isDisabled
                       ? Colors.grey.withValues(alpha: 0.4)
@@ -99,15 +91,25 @@ class SettingsChip extends StatelessWidget {
             ),
             if (status != null) ...[
               const SizedBox(width: 8),
-              Flexible(
+              Expanded(
                   child: ConstrainedText(status!,
+                      textAlign: TextAlign.end,
                       maxLines: 1,
-                      style: Theme.of(context).textTheme.labelSmall)),
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodySmall
+                          ?.copyWith(color: cs.onSurfaceVariant))),
             ],
             if (showBadge) ...[
               const SizedBox(width: 6),
-              ChipBadge(count: badgeCount!, color: color),
+              Text(badgeCount! > 99 ? '99+' : badgeCount.toString(),
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodySmall
+                      ?.copyWith(color: cs.onSurfaceVariant)),
             ],
+            const SizedBox(width: 6),
+            Icon(Icons.chevron_right, size: 17, color: cs.primary),
           ],
         ),
       ),

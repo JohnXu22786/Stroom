@@ -186,6 +186,9 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
         });
     return Row(children: [
       IconButton.filledTonal(
+        style: IconButton.styleFrom(
+            backgroundColor: cs.onSurface.withValues(alpha: .055),
+            foregroundColor: cs.primary),
         key: const ValueKey('chat-add'),
         tooltip: l.chatAddMenu,
         icon: const Icon(Icons.add),
@@ -223,10 +226,10 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
         )
       else
         IconButton.filled(
-          icon: const RotatedBox(
-              quarterTurns: 3,
-              child: Icon(Icons.send_rounded,
-                  size: 20, textDirection: TextDirection.ltr)),
+          icon: const Icon(Icons.arrow_upward_rounded, size: 21),
+          style: IconButton.styleFrom(
+              disabledBackgroundColor: cs.primary.withValues(alpha: .58),
+              disabledForegroundColor: cs.onPrimary),
           tooltip: AppLocalizations.of(context)!.actionSend,
           onPressed: widget.canSubmit?.call() != false &&
                   _savingImages.isEmpty &&
@@ -272,7 +275,7 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.edit, size: 16, color: cs.primary),
+                        Icon(Icons.edit_outlined, size: 16, color: cs.primary),
                         const SizedBox(width: 6),
                         Flexible(
                           child: ConstrainedText(

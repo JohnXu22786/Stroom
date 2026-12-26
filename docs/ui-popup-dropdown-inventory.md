@@ -33,7 +33,7 @@ Line links below are source locations at this inventory baseline. Refresh them a
 | Screen / component | Source call sites |
 |---|---|
 | anki page | [`396`](../lib/pages/anki_page.dart#L396) |
-| chat toolbar | [Conversation actions](../lib/pages/chat_page_ui.dart#L720) |
+| chat toolbar | [Conversation actions](../lib/pages/chat_page_ui.dart#L815) |
 | conversations page | [`496`](../lib/pages/conversations_page.dart#L496) |
 | ocr page | [`609`](../lib/pages/ocr_page.dart#L609), [`1269`](../lib/pages/ocr_page.dart#L1269) |
 | provider config page | [`1372`](../lib/pages/provider_config_page.dart#L1372) |

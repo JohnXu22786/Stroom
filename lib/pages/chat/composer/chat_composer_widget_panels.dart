@@ -9,6 +9,8 @@ class _ComposerPanelRoute extends DialogRoute<void> {
       required super.themes,
       required super.barrierColor});
 
+  VoidCallback? remeasure;
+
   @override
   Widget buildModalBarrier() => AnimatedModalBarrier(
         color: animation!.drive(
@@ -49,6 +51,71 @@ class _EffortTrack extends RoundedRectSliderTrackShape {
   }
 }
 
+// Only the area immediately behind the effort control loses focus. Keep
+// this layer behind the text and slider, never on the full-screen barrier.
+class _EffortBackdrop extends StatelessWidget {
+  const _EffortBackdrop({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Stack(clipBehavior: Clip.none, children: [
+      Positioned.fill(
+        top: -100,
+        left: -68,
+        right: -68,
+        bottom: 0,
+        child: IgnorePointer(
+          child: ClipRect(
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
+              child: CustomPaint(
+                painter: _EffortFade(cs.surface.withValues(alpha: .8)),
+              ),
+            ),
+          ),
+        ),
+      ),
+      child,
+    ]);
+  }
+}
+
+// Paint directly into the filter's layer so the opacity gradient masks
+// the blurred pixels together with their tint. A surrounding ShaderMask
+// isolates the filter from the chat content it needs to sample.
+class _EffortFade extends CustomPainter {
+  const _EffortFade(this.tint);
+  final Color tint;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    const clear = Colors.transparent;
+    const opaque = Colors.white;
+    canvas.drawRect(rect, Paint()..color = tint);
+    final mask = Paint()..blendMode = BlendMode.dstIn;
+    for (final gradient in const [
+      LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [clear, Color(0x33ffffff), opaque, opaque, clear],
+        stops: [0, .16, .44, .85, 1],
+      ),
+      LinearGradient(
+        colors: [clear, opaque, opaque, clear],
+        stops: [0, .16, .84, 1],
+      ),
+    ]) {
+      canvas.drawRect(rect, mask..shader = gradient.createShader(rect));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_EffortFade oldDelegate) => oldDelegate.tint != tint;
+}
+
 extension _ChatComposerPanelsExt on ChatComposerWidgetState {
   // ═══════════════════════════════════════════════════════════════
   // Settings panels
@@ -61,15 +128,41 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
         Navigator.of(context).overlay!.context.findRenderObject() as RenderBox;
     final origin = box.localToGlobal(Offset.zero, ancestor: overlay);
     final x = (origin.dx + box.size.width / 2);
-    final bottom = (overlay.size.height - origin.dy)
-        .clamp(12.0, overlay.size.height * .32);
     final navigator = Navigator.of(context);
     double? anchorWidth;
-    final route = _ComposerPanelRoute(
+    // DialogRoute supplies SafeArea, Dialog supplies the keyboard inset.
+    // Tall drafts can take more than half the viewport. Let the slider
+    // scroll within the space above them instead of overlapping the draft.
+    double composerInset() {
+      final viewport = Scrollable.maybeOf(context, axis: Axis.vertical)
+          ?.context
+          .findRenderObject() as RenderBox?;
+      final media = MediaQuery.of(navigator.context);
+      final available = (overlay.size.height -
+              media.viewInsets.bottom -
+              media.padding.vertical)
+          .clamp(0.0, overlay.size.height);
+      var top = box.localToGlobal(Offset.zero, ancestor: overlay).dy;
+      if (viewport != null && viewport.attached) {
+        // In a short window the draft can scroll above its visible area.
+        final visibleTop =
+            viewport.localToGlobal(Offset.zero, ancestor: overlay).dy;
+        if (top < visibleTop) top = visibleTop;
+      }
+      final space = top - media.padding.top;
+      // A standalone composer at the very top has no space above it.
+      if (space <= 0) return available / 2;
+      return (available - space)
+          .clamp(0.0, transparent ? available : available / 2);
+    }
+
+    var bottom = composerInset();
+    late final _ComposerPanelRoute route;
+    route = _ComposerPanelRoute(
         context: context,
         themes: InheritedTheme.capture(from: context, to: navigator.context),
         barrierColor: transparent
-            ? Theme.of(context).colorScheme.surface.withValues(alpha: .86)
+            ? Colors.transparent
             : Theme.of(context).colorScheme.scrim.withValues(alpha: .12),
         builder: (ctx) {
           return LayoutBuilder(builder: (ctx, constraints) {
@@ -80,45 +173,73 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
                 _panelRoutes.contains(ModalRoute.of(ctx))) {
               _dismissOwnedPanels();
             }
-            final extra = constraints.maxWidth - width;
+            final extra = constraints.maxWidth - 28 - width;
             final alignment = extra > 0
                 ? ((2 * x - constraints.maxWidth) / extra).clamp(-1.0, 1.0)
                 : 0.0;
-            return PopScope(
-                canPop: back == null,
-                onPopInvokedWithResult: (didPop, _) {
-                  if (!didPop && back != null && mounted) {
-                    Navigator.pop(ctx);
-                    back();
-                  }
-                },
-                child: Dialog(
-                  alignment: Alignment(alignment, 1),
-                  backgroundColor: transparent
-                      ? Colors.transparent
-                      : Theme.of(ctx).colorScheme.surface,
-                  elevation: transparent ? 0 : null,
-                  surfaceTintColor: transparent ? Colors.transparent : null,
-                  insetPadding: EdgeInsets.fromLTRB(14, 12, 14,
-                      MediaQuery.viewInsetsOf(ctx).bottom > 0 ? 12 : bottom),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(24)),
-                  constraints: BoxConstraints(
-                      maxWidth: width,
-                      maxHeight:
-                          (constraints.maxHeight * .72).clamp(0.0, 560.0)),
-                  child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: LayoutBuilder(
-                        builder: (ctx, bounds) {
-                          if (bounds.maxHeight >= 210) return child;
-                          // Keep settings headers, empty states and controls
-                          // reachable in landscape keyboard viewports.
-                          return SingleChildScrollView(
-                              child: SizedBox(height: 280, child: child));
-                        },
-                      )),
-                ));
+            final cs = Theme.of(ctx).colorScheme;
+            return StatefulBuilder(builder: (ctx, refresh) {
+              // The overlay may lay out before the page as the keyboard
+              // moves. Remeasure all panels after both finish the frame.
+              final available =
+                  constraints.maxHeight - MediaQuery.viewInsetsOf(ctx).bottom;
+              route.remeasure = () {
+                if (!mounted ||
+                    !ctx.mounted ||
+                    !box.attached ||
+                    !overlay.attached) {
+                  return;
+                }
+                final next = composerInset();
+                if (next != bottom) refresh(() => bottom = next);
+              };
+              WidgetsBinding.instance
+                  .addPostFrameCallback((_) => route.remeasure?.call());
+              // Short editing layouts leave only the header visible above
+              // the composer. Give the slider all of that space to scroll.
+              final compact = transparent && available - bottom < 108;
+              final content = Padding(
+                padding: EdgeInsets.symmetric(
+                    horizontal: 12, vertical: compact ? 0 : 12),
+                child: LayoutBuilder(builder: (ctx, bounds) {
+                  if (transparent || bounds.maxHeight >= 210) return child;
+                  return SingleChildScrollView(
+                      child: SizedBox(height: 280, child: child));
+                }),
+              );
+              return PopScope(
+                  canPop: back == null,
+                  onPopInvokedWithResult: (didPop, _) {
+                    if (!didPop && back != null && mounted) {
+                      Navigator.pop(ctx);
+                      back();
+                    }
+                  },
+                  child: Dialog(
+                    alignment: Alignment(alignment, 1),
+                    backgroundColor: transparent
+                        ? Colors.transparent
+                        : cs.brightness == Brightness.light
+                            ? cs.surfaceContainerLowest
+                            : cs.surfaceContainerHigh,
+                    elevation: transparent ? 0 : 5,
+                    shadowColor: cs.shadow.withValues(alpha: .25),
+                    surfaceTintColor: Colors.transparent,
+                    insetAnimationDuration: transparent
+                        ? Duration.zero
+                        : const Duration(milliseconds: 100),
+                    insetPadding:
+                        EdgeInsets.fromLTRB(14, compact ? 0 : 12, 14, bottom),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(24)),
+                    constraints: BoxConstraints(
+                        maxWidth: width,
+                        maxHeight:
+                            (constraints.maxHeight * .72).clamp(0.0, 560.0)),
+                    child:
+                        transparent ? _EffortBackdrop(child: content) : content,
+                  ));
+            });
           });
         });
     _panelRoutes.add(route);
@@ -179,7 +300,8 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
         Container(
             decoration: ShapeDecoration(
                 shape: const StadiumBorder(),
-                color: cs.surfaceContainerHighest),
+                color: Color.alphaBlend(
+                    cs.onSurface.withValues(alpha: .08), cs.surface)),
             padding: const EdgeInsets.all(10),
             child: LayoutBuilder(builder: (ctx, bounds) {
               // Flutter suppresses every tick if spacing is below three
@@ -193,34 +315,44 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
                     trackHeight: height,
                     trackShape: const _EffortTrack(),
                     thumbShape: const RoundSliderThumbShape(
-                        enabledThumbRadius: 20, elevation: 1),
+                        enabledThumbRadius: 20,
+                        elevation: 0,
+                        pressedElevation: 0),
                     activeTrackColor: cs.primary,
                     inactiveTrackColor: Colors.transparent,
-                    activeTickMarkColor: cs.onPrimary.withValues(alpha: .5),
-                    inactiveTickMarkColor: cs.outline,
+                    activeTickMarkColor: cs.onPrimary.withValues(alpha: .36),
+                    inactiveTickMarkColor: cs.onSurface.withValues(alpha: .24),
                     tickMarkShape:
                         RoundSliderTickMarkShape(tickMarkRadius: tickRadius),
-                    thumbColor: cs.onPrimary,
+                    thumbColor: Colors.white,
+                    thumbSize: const WidgetStatePropertyAll(Size.square(40)),
                     showValueIndicator: ShowValueIndicator.never,
                   ),
-                  child: Slider(
-                    padding: EdgeInsets.zero,
-                    value: index.toDouble(),
-                    max: (values.length - 1).toDouble(),
-                    divisions: values.length - 1,
-                    semanticFormatterCallback: (v) => values[v.round()],
-                    onChanged: (v) {
-                      if (!mounted ||
-                          !_panelRoutes.contains(ModalRoute.of(ctx))) return;
-                      setLocal(() => index = v.round());
-                      ref.read(reasoningParamValuesProvider.notifier).state = {
-                        ...ref.read(reasoningParamValuesProvider),
-                        param.paramName: values[index]
-                      };
-                      ref.read(reasoningEffortProvider.notifier).state =
-                          values[index];
-                    },
-                  ));
+                  child: MergeSemantics(
+                      child: Semantics(
+                          label: AppLocalizations.of(ctx)!.chatReasoningEffort,
+                          child: Slider(
+                            padding: EdgeInsets.zero,
+                            value: index.toDouble(),
+                            max: (values.length - 1).toDouble(),
+                            divisions: values.length - 1,
+                            semanticFormatterCallback: (v) => values[v.round()],
+                            onChanged: (v) {
+                              if (!mounted ||
+                                  !_panelRoutes.contains(ModalRoute.of(ctx))) {
+                                return;
+                              }
+                              setLocal(() => index = v.round());
+                              ref
+                                  .read(reasoningParamValuesProvider.notifier)
+                                  .state = {
+                                ...ref.read(reasoningParamValuesProvider),
+                                param.paramName: values[index]
+                              };
+                              ref.read(reasoningEffortProvider.notifier).state =
+                                  values[index];
+                            },
+                          ))));
             })),
         const SizedBox(height: 6),
         TextButton.icon(
@@ -246,7 +378,7 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
                 AppLocalizations.of(ctx)!.chatReasoningSettings,
                 maxLines: 1)),
       ]));
-    }), width: 340, transparent: true, back: returnToSettings);
+    }), width: 354, transparent: true, back: returnToSettings);
   }
 
   void _showModelOrder() {

@@ -228,7 +228,8 @@ void main() {
       await tester.tap(find.byIcon(Icons.fullscreen));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
-      final fullSend = find.widgetWithIcon(FilledButton, Icons.send_rounded);
+      final fullSend =
+          find.widgetWithIcon(FilledButton, Icons.arrow_upward_rounded);
       expect(tester.widget<FilledButton>(fullSend).onPressed, isNull);
       await tester.tap(fullSend);
       await tester.pump();

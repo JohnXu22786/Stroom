@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart'
     show kIsWeb, listEquals, visibleForTesting;
@@ -162,7 +163,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   final Map<String, Uint8List> _pendingImageBytes = {};
   final GlobalKey _composerKey = GlobalKey();
   late VoidCallback _openAddMenu;
-  final _panelRoutes = <DialogRoute<void>>{};
+  final _panelRoutes = <_ComposerPanelRoute>{};
   List<String>? _pendingModelOrder;
   Completer<void>? _fullscreenInvalidation;
 
@@ -730,7 +731,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     final hasAttachments = _pendingAttachments.isNotEmpty;
     final cs = Theme.of(context).colorScheme;
 
-    return LayoutBuilder(
+    final composer = LayoutBuilder(
       builder: (context, constraints) {
         final shortHeightViewport =
             constraints.hasBoundedHeight && constraints.maxHeight < 700;
@@ -799,15 +800,17 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
                     ? EdgeInsets.zero
                     : const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: cs.surface,
-                  borderRadius: BorderRadius.circular(24),
+                  color: cs.brightness == Brightness.light
+                      ? cs.surfaceContainerLowest
+                      : cs.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(28),
                   border: Border.all(
-                      color: cs.outlineVariant.withValues(alpha: .55),
+                      color: cs.outlineVariant.withValues(alpha: .36),
                       width: .5),
                   boxShadow: [
                     BoxShadow(
-                        color: cs.shadow.withValues(alpha: .08),
-                        blurRadius: 14,
+                        color: cs.shadow.withValues(alpha: .09),
+                        blurRadius: 12,
                         offset: const Offset(0, 3))
                   ],
                 ),
@@ -832,6 +835,21 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
           ),
         );
       },
+    );
+    // An async import can add a row while a floating panel is open.
+    // Its overlay does not receive a new viewport constraint in that case.
+    return NotificationListener<SizeChangedLayoutNotification>(
+      onNotification: (_) {
+        if (_panelRoutes.isNotEmpty) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            for (final route in _panelRoutes) {
+              route.remeasure?.call();
+            }
+          });
+        }
+        return false;
+      },
+      child: SizeChangedLayoutNotifier(child: composer),
     );
   }
 }

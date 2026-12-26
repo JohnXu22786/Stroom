@@ -4,6 +4,7 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, listEquals, setEquals, visibleForTesting;
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
@@ -821,6 +822,12 @@ class _ChatPageState extends ConsumerState<ChatPage>
             }).check(assistant));
       });
     }
+    final scheme = Theme.of(context).colorScheme;
+    final canvas = scheme.brightness == Brightness.light
+        ? Color.alphaBlend(scheme.onSurface.withValues(alpha: .025),
+            scheme.surfaceContainerLowest)
+        : scheme.surface;
+
     Widget buildPageLayout(
       bool shortKeyboardViewport, {
       required bool scrollConstrainedChrome,
@@ -918,8 +925,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
                         _pendingInitialScrollAdjustment)
                       Positioned.fill(
                         child: ColoredBox(
-                          color:
-                              Theme.of(context).colorScheme.surfaceContainerLow,
+                          color: canvas,
                           child: TickerMode(
                             enabled: TickerMode.of(context) &&
                                 ChatTabVisibility.of(context),
@@ -932,8 +938,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
                     else if (_initialMessageLoadFailed && _history.isEmpty)
                       Positioned.fill(
                         child: ColoredBox(
-                          color:
-                              Theme.of(context).colorScheme.surfaceContainerLow,
+                          color: canvas,
                           child: ChatConversationStateView(
                             state: ChatConversationState.loadFailed,
                             onRetry: _retryConversationLoad,
@@ -943,8 +948,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
                     else if (_history.isEmpty && !isStreaming)
                       Positioned.fill(
                         child: ColoredBox(
-                          color:
-                              Theme.of(context).colorScheme.surfaceContainerLow,
+                          color: canvas,
                           child: ChatConversationStateView(
                             state: currentConversation == null
                                 ? ChatConversationState.noConversation
@@ -972,7 +976,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
       return RepaintBoundary(
         key: const ValueKey('chat-page-layout'),
         child: Container(
-          color: Theme.of(context).colorScheme.surfaceContainerLow,
+          color: canvas,
           child: scrollConstrainedChrome && !shortKeyboardViewport
               ? Column(
                   children: [

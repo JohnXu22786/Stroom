@@ -336,7 +336,7 @@ void main() {
       expect(find.byIcon(Icons.stop_circle_outlined), findsOneWidget);
 
       // Send button should NOT be visible during streaming
-      expect(find.byIcon(Icons.send_rounded), findsNothing);
+      expect(find.byIcon(Icons.arrow_upward_rounded), findsNothing);
     });
   });
 
@@ -392,7 +392,7 @@ void main() {
         expect(tester.takeException(), isNull);
 
         // The current conversation is NOT streaming — should show send button
-        expect(find.byIcon(Icons.send_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.arrow_upward_rounded), findsOneWidget);
         // Should NOT show stop button
         expect(find.byIcon(Icons.stop_circle_outlined), findsNothing);
       },
