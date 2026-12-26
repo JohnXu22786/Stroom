@@ -36,11 +36,11 @@ mixin ProcessExpansion<T extends StatefulWidget> on State<T> {
   }
 }
 
-/// Timeline headers are static. Keep the start of a long thought or tool
-/// argument readable and fade the last 40 logical pixels only on overflow.
-/// No marquee or ellipsis: the entire content is accessible by expanding.
+/// Thoughts fade at the reading edge. Tool previews use an ellipsis.
+/// Both are static with full details available by expanding.
 class _Preview extends StatelessWidget {
-  const _Preview(this.text, this.style);
+  const _Preview(this.text, this.style, this.ellipsis);
+  final bool ellipsis;
   final String text;
   final TextStyle style;
   @override
@@ -50,8 +50,8 @@ class _Preview extends StatelessWidget {
             style: style,
             maxLines: 1,
             softWrap: false,
-            overflow: TextOverflow.clip);
-        if (box.maxWidth <= 0 || !box.hasBoundedWidth) return line;
+            overflow: ellipsis ? TextOverflow.ellipsis : TextOverflow.clip);
+        if (ellipsis || box.maxWidth <= 0 || !box.hasBoundedWidth) return line;
         final painter = TextPainter(
             text: TextSpan(
                 text: text,
@@ -85,11 +85,12 @@ class ProcessRow extends StatelessWidget {
       required this.child,
       this.preview = '',
       this.error = false,
+      this.ellipsis = false,
       this.badge});
   final String label, preview;
   final Widget icon, child;
   final Widget? badge;
-  final bool expanded, error;
+  final bool expanded, error, ellipsis;
   final VoidCallback? onToggle;
   @override
   Widget build(BuildContext context) {
@@ -157,14 +158,14 @@ class ProcessRow extends StatelessWidget {
 
   Widget _title(TextStyle style, Color color) {
     if (expanded) return Text(label, style: style);
-    if (preview.isEmpty) return _Preview(label, style);
+    if (preview.isEmpty) return _Preview(label, style, ellipsis);
     return LayoutBuilder(builder: (context, box) {
       const gap = 15.0;
-      if (box.maxWidth < gap) return _Preview(label, style);
+      if (box.maxWidth < gap) return _Preview(label, style, ellipsis);
       return Row(children: [
         ConstrainedBox(
             constraints: BoxConstraints(maxWidth: box.maxWidth - gap),
-            child: _Preview(label, style)),
+            child: _Preview(label, style, ellipsis)),
         Container(
             margin: const EdgeInsets.symmetric(horizontal: 6),
             width: 3,
@@ -177,7 +178,8 @@ class ProcessRow extends StatelessWidget {
                 TextStyle(
                     color: color.withValues(alpha: .78),
                     fontSize: 13,
-                    height: 1.3))),
+                    height: 1.3),
+                ellipsis)),
       ]);
     });
   }

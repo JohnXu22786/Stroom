@@ -905,6 +905,7 @@ extension _ChatPageBubblesExt on _ChatPageState {
   /// textStream bubble so both render tool calls and reasoning identically
   /// during streaming.
   List<Widget> _buildSegmentWidgets({
+    MessageActionRow? actions,
     required String messageId,
     required List<MessageSegment> segments,
     required bool isDark,
@@ -961,6 +962,10 @@ extension _ChatPageBubblesExt on _ChatPageState {
       final widgets = segmentIndex == plan?.answerIndex ? answer : process;
       switch (seg) {
         case TextSegment s:
+          // Keep independent selection in adjacent reasoning and error rows.
+          void addReply(Widget child) =>
+              widgets.add(actions?.replyTarget(context, child) ?? child);
+
           if (s.liveMarkdownAppend != null) {
             final seed = s.liveMarkdownSeed ?? '';
             final append = s.liveMarkdownAppend!;
@@ -1082,7 +1087,7 @@ extension _ChatPageBubblesExt on _ChatPageState {
                 },
               );
               if (searchPreview.exceedsBudget) {
-                widgets.add(
+                addReply(
                   Padding(
                     padding: const EdgeInsets.only(bottom: 4),
                     child: SelectableText.rich(
@@ -1098,7 +1103,7 @@ extension _ChatPageBubblesExt on _ChatPageState {
                 );
               } else {
                 final fullText = materializeMarkdownChunk();
-                widgets.add(
+                addReply(
                   Padding(
                     padding: const EdgeInsets.only(bottom: 4),
                     child: MarkdownWidget(
@@ -1125,7 +1130,7 @@ extension _ChatPageBubblesExt on _ChatPageState {
                 );
               }
             } else {
-              widgets.add(
+              addReply(
                 Padding(
                   padding: const EdgeInsets.only(bottom: 4),
                   child: MarkdownWidget(
@@ -1182,7 +1187,7 @@ extension _ChatPageBubblesExt on _ChatPageState {
                   .putIfAbsent(cacheKey, _StreamingSearchOccurrenceCount.new)
                   .countLiveFragmentsFor(s.liveTextFragments!, lowerQuery);
             }
-            widgets.add(
+            addReply(
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
                 child: SelectableText.rich(
@@ -1307,7 +1312,7 @@ extension _ChatPageBubblesExt on _ChatPageState {
               identical(cached.text, s.text) &&
               cached.isDark == isDark &&
               cached.isStreaming == isStreaming) {
-            widgets.add(cached.widget);
+            addReply(cached.widget);
           } else {
             final textWidget = Padding(
               padding: const EdgeInsets.only(bottom: 4),
@@ -1381,7 +1386,7 @@ extension _ChatPageBubblesExt on _ChatPageState {
                           markdownGenerator: markdownGenerator,
                         ),
             );
-            widgets.add(textWidget);
+            addReply(textWidget);
             if (cacheKey != null) {
               _streamingMarkdownCache[cacheKey] = _CachedStreamingMarkdown(
                 text: s.text,
@@ -1506,6 +1511,7 @@ extension _ChatPageBubblesExt on _ChatPageState {
 
   /// Bubble for a normal AI message with reasoning sections and segments.
   Widget _buildAiMessageBubble({
+    required MessageActionRow actions,
     required TextMessage message,
     required bool isDark,
     required bool isStreaming,
@@ -1577,6 +1583,7 @@ extension _ChatPageBubblesExt on _ChatPageState {
             )
           else if (segments != null && segments.isNotEmpty)
             ..._buildSegmentWidgets(
+              actions: actions,
               messageId: message.id,
               segments: segments,
               isDark: isDark,
@@ -1586,6 +1593,7 @@ extension _ChatPageBubblesExt on _ChatPageState {
             )
           else if (reasoningSections != null && reasoningSections.isNotEmpty)
             ..._buildSegmentWidgets(
+              actions: actions,
               messageId: message.id,
               segments: [
                 for (var i = 0; i < reasoningSections.length; i++)
@@ -1597,30 +1605,25 @@ extension _ChatPageBubblesExt on _ChatPageState {
               hasSearchMatch: hasSearchMatch,
               canFold: canFold,
             )
-          else if (hasSearchMatch)
-            MarkdownWidget(
-              data: message.text,
-              selectable: true,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              config: markdownConfig,
-              markdownGenerator: buildSearchMarkdownGenerator(
-                query: _searchQuery,
-                messageFirstMatchIndex:
-                    _searchMatchFirstIndexByMessageId[message.id]!,
-                occurrenceOffset: 0,
-                currentMatchIndex: _currentMatchIndex,
-              ),
-            )
           else
-            MarkdownWidget(
-              data: message.text,
-              selectable: true,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              config: markdownConfig,
-              markdownGenerator: markdownGenerator,
-            ),
+            actions.replyTarget(
+                context,
+                MarkdownWidget(
+                  data: message.text,
+                  selectable: true,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  config: markdownConfig,
+                  markdownGenerator: hasSearchMatch
+                      ? buildSearchMarkdownGenerator(
+                          query: _searchQuery,
+                          messageFirstMatchIndex:
+                              _searchMatchFirstIndexByMessageId[message.id]!,
+                          occurrenceOffset: 0,
+                          currentMatchIndex: _currentMatchIndex,
+                        )
+                      : markdownGenerator,
+                )),
           if (assistantAttachments.isNotEmpty)
             Padding(
               key: const ValueKey('assistant-message-attachment-area'),
@@ -1644,7 +1647,7 @@ extension _ChatPageBubblesExt on _ChatPageState {
   }
 
   /// Bubble for a user message with optional attachment previews.
-  Widget _buildUserMessageBubble({
+  Widget? _buildUserMessageBubble({
     required TextMessage message,
     required int index,
     required bool isSentByMe,
@@ -1657,14 +1660,7 @@ extension _ChatPageBubblesExt on _ChatPageState {
     // treated as no text (the composer already trims before sending).
     final hasText = message.text.trim().isNotEmpty;
     // A legacy empty record has no bubble or attachment to long-press.
-    if (!hasText && !hasAttachments) {
-      return Builder(
-          builder: (context) => IconButton(
-                icon: const Icon(Icons.more_horiz),
-                tooltip: AppLocalizations.of(context)!.assistantMoreActions,
-                onPressed: () => MenuController.maybeOf(context)?.open(),
-              ));
-    }
+    if (!hasText && !hasAttachments) return null;
     final hasSearchMatch = _isSearching &&
         _searchQuery.isNotEmpty &&
         _searchMatchFirstIndexByMessageId.containsKey(message.id);

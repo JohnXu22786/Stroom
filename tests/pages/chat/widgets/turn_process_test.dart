@@ -49,9 +49,20 @@ void main() {
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       home: Scaffold(body: SizedBox(width: 260, child: child)));
   testWidgets(
-      'overflow fades without scrolling and expanded header hides preview',
+      'thought overflow fades and tool previews use ellipsis until expanded',
       (tester) async {
     final preview = 'long ' * 45;
+    await tester.pumpWidget(page(ProcessRow(
+        label: 'Thinking',
+        icon: const Icon(Icons.psychology_outlined),
+        expanded: false,
+        onToggle: () {},
+        preview: preview,
+        child: const SizedBox.shrink())));
+    expect(
+        find.descendant(
+            of: find.byType(ProcessRow), matching: find.byType(ShaderMask)),
+        findsOneWidget);
     await tester.pumpWidget(page(ToolGroup(tools: [
       for (final id in ['a', 'b', 'c']) tool(id).data
     ])));
@@ -73,7 +84,12 @@ void main() {
     expect(
         find.descendant(
             of: find.byType(ProcessRow), matching: find.byType(ShaderMask)),
-        findsNWidgets(3));
+        findsNothing);
+    final previews = tester.widgetList<Text>(find.text(preview.trim()));
+    expect(previews, hasLength(3));
+    for (final line in previews) {
+      expect(line.overflow, TextOverflow.ellipsis);
+    }
     await tester.tap(find.text('reada'));
     await tester.pumpAndSettle();
     expect(find.text(preview.trim()), findsNWidgets(2));

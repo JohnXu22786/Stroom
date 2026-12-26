@@ -1599,6 +1599,40 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatSelectText => '选择文字';
 
   @override
+  String get chatToolRead => '读取';
+
+  @override
+  String get chatToolWrite => '写入';
+
+  @override
+  String get chatToolRun => '运行';
+
+  @override
+  String get chatToolFetch => '获取';
+
+  @override
+  String get chatToolUpdateTasks => '更新待办';
+
+  @override
+  String get chatToolViewTasks => '查看待办';
+
+  @override
+  String chatTurnSteps(int count) {
+    return '$count 步';
+  }
+
+  @override
+  String chatTurnTokens(int count, String value) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$value 个 token',
+      one: '$value 个 token',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String chatTurnToolCalls(int count) {
     return '$count 次工具调用';
   }
@@ -13200,6 +13234,40 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get chatSelectText => '选择文字';
+
+  @override
+  String get chatToolRead => '读取';
+
+  @override
+  String get chatToolWrite => '写入';
+
+  @override
+  String get chatToolRun => '运行';
+
+  @override
+  String get chatToolFetch => '获取';
+
+  @override
+  String get chatToolUpdateTasks => '更新待办';
+
+  @override
+  String get chatToolViewTasks => '查看待办';
+
+  @override
+  String chatTurnSteps(int count) {
+    return '$count 步';
+  }
+
+  @override
+  String chatTurnTokens(int count, String value) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$value 个 token',
+      one: '$value 个 token',
+    );
+    return '$_temp0';
+  }
 
   @override
   String chatTurnToolCalls(int count) {

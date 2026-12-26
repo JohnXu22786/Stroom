@@ -9,7 +9,7 @@
 // each ReasoningSectionEndEvent — and never rendered the live segments
 // (which carry the tool call cards).
 import 'package:stroom/pages/chat/widgets/message_action_row.dart'
-    show UserMessageMenu;
+    show MessageActionRow, UserMessageMenu;
 import 'dart:async';
 import 'package:markdown_widget/markdown_widget.dart' show MarkdownWidget;
 
@@ -44,6 +44,11 @@ import 'package:visibility_detector/visibility_detector.dart';
 class _HangingStreamManager extends ChatStreamManager {
   final pending = <Completer<StreamResult>>[];
   List<String> liveReasoning = [];
+  List<String> chunks = [];
+  @override
+  List<String> textChunksFor(String convId) => chunks;
+  @override
+  String fullReplyFor(String convId) => chunks.join();
   @override
   List<String> reasoningSectionsFor(String convId) => liveReasoning;
 
@@ -317,6 +322,110 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(seconds: 1));
     });
+    for (final rendered in [true, false]) {
+      testWidgets(
+          'stopping before a plain-text flush keeps pending text, rendered=$rendered',
+          (tester) async {
+        final manager = _HangingStreamManager();
+        await tester.pumpWidget(_buildTestApp(manager));
+        for (var i = 0; i < 30; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        await _sendMessage(tester, 'question');
+        final c =
+            ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+        const id = 'test-conv';
+        c.read(isStreamingProvider(id).notifier).state = true;
+        c.read(streamingConversationsProvider.notifier).state = {id};
+        c.read(streamingHasFirstTokenProvider(id).notifier).state = true;
+        c.read(streamingTextSectionsProvider(id).notifier).state = [
+          'first',
+          ''
+        ];
+        c.read(streamingToolCallRoundStartsProvider(id).notifier).state = [0];
+        c.read(streamingToolCallsProvider(id).notifier).state = const [
+          ToolCallData(
+              id: 'query',
+              name: 'search',
+              arguments: {},
+              status: ToolCallStatus.completed)
+        ];
+        await tester.pump();
+        if (rendered)
+          c.read(streamingTextAppendProvider(id).notifier).state =
+              const StreamingTextAppend(
+                  sequence: 1,
+                  chunkIndex: 1,
+                  text: 'hel',
+                  hasMarkdownSyntax: false);
+        await tester.pump();
+        manager.chunks = ['first', 'hello'];
+        await tester.tap(find.byIcon(Icons.stop_circle_outlined));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.descendant(
+            of: find.byType(MessageActionRow),
+            matching: find.byIcon(Icons.more_horiz)));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('first\nhello'), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(seconds: 1));
+      });
+    }
+    for (final legacy in [false, true]) {
+      testWidgets('reply commands follow nonblank deltas legacy=$legacy',
+          (tester) async {
+        final manager = _HangingStreamManager();
+        await tester.pumpWidget(_buildTestApp(manager));
+        for (var i = 0; i < 30; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        await _sendMessage(tester, 'question');
+        final c =
+            ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+        const id = 'test-conv';
+        c.read(isStreamingProvider(id).notifier).state = true;
+        c.read(streamingHasFirstTokenProvider(id).notifier).state = true;
+        var sequence = 0;
+        var snapshot = '';
+        Future<void> publish(String delta, bool available) async {
+          if (legacy) {
+            snapshot = delta.isEmpty ? '' : snapshot + delta;
+            c.read(streamingFullReplyProvider(id).notifier).state = snapshot;
+          } else {
+            c.read(streamingTextAppendProvider(id).notifier).state =
+                StreamingTextAppend(
+                    sequence: sequence++,
+                    chunkIndex: 0,
+                    text: delta,
+                    hasMarkdownSyntax: false);
+          }
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+          for (final icon in [Icons.copy, Icons.more_horiz]) {
+            expect(
+                find.descendant(
+                    of: find.byType(MessageActionRow),
+                    matching: find.byIcon(icon)),
+                available ? findsOneWidget : findsNothing);
+          }
+        }
+
+        await publish('   ', false);
+        if (!legacy) {
+          await tester.longPress(find.byType(SelectableText).last);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+          expect(find.byType(BottomSheet), findsNothing);
+        }
+        await publish('answer', true);
+        await publish('  ', true);
+        if (legacy) await publish('', false);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(seconds: 1));
+      });
+    }
     testWidgets('second thought stays live after an earlier reply and tool',
         (tester) async {
       final manager = _HangingStreamManager();
@@ -487,7 +596,12 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       }
 
-      await tester.tap(find.byIcon(Icons.refresh).first);
+      await tester.tap(find.descendant(
+          of: find.byType(MessageActionRow).first,
+          matching: find.byIcon(Icons.more_horiz)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('重试'));
       await tester.pump();
       await tester.tap(find.text('确定'));
       for (int i = 0; i < 10; i++) {
@@ -810,6 +924,18 @@ void main() {
       expect(find.text('思考'), findsOneWidget);
       expect(find.text(errorText), findsOneWidget);
       expect(find.text('发送失败'), findsNothing);
+
+      // Nested error text is not part of the assistant response body.
+      // A long press there must start selection rather than the reply menu.
+      await tester.longPress(find.text(errorText));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(BottomSheet), findsNothing);
+      final errorField = tester.widget<EditableText>(find.descendant(
+          of: find.byType(SelectableText),
+          matching: find.byType(EditableText)));
+      expect(errorField.controller.selection.isCollapsed, isFalse);
+      await tester.pumpWidget(const SizedBox.shrink());
 
       await _flushPendingTimers(tester);
     });

@@ -1729,6 +1729,40 @@ class AppLocalizationsAr extends AppLocalizations {
   String get chatSelectText => 'تحديد النص';
 
   @override
+  String get chatToolRead => 'قراءة';
+
+  @override
+  String get chatToolWrite => 'كتابة';
+
+  @override
+  String get chatToolRun => 'تشغيل';
+
+  @override
+  String get chatToolFetch => 'جلب';
+
+  @override
+  String get chatToolUpdateTasks => 'تحديث المهام';
+
+  @override
+  String get chatToolViewTasks => 'عرض المهام';
+
+  @override
+  String chatTurnSteps(int count) {
+    return 'الخطوات $count';
+  }
+
+  @override
+  String chatTurnTokens(int count, String value) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$value رموز',
+      one: '$value رمز',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String chatTurnToolCalls(int count) {
     return 'استدعاءات الأدوات $count';
   }
@@ -14084,6 +14118,40 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get chatSelectText => 'تحديد النص';
+
+  @override
+  String get chatToolRead => 'قراءة';
+
+  @override
+  String get chatToolWrite => 'كتابة';
+
+  @override
+  String get chatToolRun => 'تشغيل';
+
+  @override
+  String get chatToolFetch => 'جلب';
+
+  @override
+  String get chatToolUpdateTasks => 'تحديث المهام';
+
+  @override
+  String get chatToolViewTasks => 'عرض المهام';
+
+  @override
+  String chatTurnSteps(int count) {
+    return 'الخطوات $count';
+  }
+
+  @override
+  String chatTurnTokens(int count, String value) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$value رموز',
+      one: '$value رمز',
+    );
+    return '$_temp0';
+  }
 
   @override
   String chatTurnToolCalls(int count) {

@@ -1699,6 +1699,46 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatSelectText => 'Select text';
 
   @override
+  String get chatToolRead => 'Read';
+
+  @override
+  String get chatToolWrite => 'Write';
+
+  @override
+  String get chatToolRun => 'Run';
+
+  @override
+  String get chatToolFetch => 'Fetch';
+
+  @override
+  String get chatToolUpdateTasks => 'Update tasks';
+
+  @override
+  String get chatToolViewTasks => 'View tasks';
+
+  @override
+  String chatTurnSteps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count steps',
+      one: '1 step',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnTokens(int count, String value) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$value tokens',
+      one: '$value token',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String chatTurnToolCalls(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -13962,6 +14002,46 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get chatSelectText => 'Select text';
+
+  @override
+  String get chatToolRead => 'Read';
+
+  @override
+  String get chatToolWrite => 'Write';
+
+  @override
+  String get chatToolRun => 'Run';
+
+  @override
+  String get chatToolFetch => 'Fetch';
+
+  @override
+  String get chatToolUpdateTasks => 'Update tasks';
+
+  @override
+  String get chatToolViewTasks => 'View tasks';
+
+  @override
+  String chatTurnSteps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count steps',
+      one: '1 step',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnTokens(int count, String value) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$value tokens',
+      one: '$value token',
+    );
+    return '$_temp0';
+  }
 
   @override
   String chatTurnToolCalls(int count) {

@@ -765,7 +765,6 @@ extension _ChatPageUiExt on _ChatPageState {
                             .textTheme
                             .labelSmall
                             ?.copyWith(color: cs.onSurfaceVariant)),
-                  if (_developerMode) const Text('DEV'),
                 ]))));
     // A drawer adds a local history entry, not another chat route.
     final back = ModalRoute.of(context)?.impliesAppBarDismissal == true;
@@ -1030,35 +1029,82 @@ extension _ChatPageUiExt on _ChatPageState {
     required BuildContext context,
     required TextMessage message,
     required bool isAi,
-    required bool isDark,
+    required bool isStreaming,
   }) {
-    final hasRawData = _history.any(
-      (m) =>
-          m.id == message.id && (m.rawRequest != null || m.rawResponse != null),
-    );
-    String currentText() {
-      if (_streamingMsgId != message.id) return message.text;
-      final liveConvId = ref.read(activeConversationIdProvider);
-      if (liveConvId == null) return message.text;
-      final manager = ref.read(chatStreamManagerProvider);
-      if (manager.isStreamingFor(liveConvId)) {
-        return manager.fullReplyFor(liveConvId);
+    final index = _history.indexWhere((m) => m.id == message.id);
+    final stored = index < 0 ? null : _history[index];
+    // Retry resends the immediately preceding message. A deleted prompt or
+    // stopped placeholder must not leave a dead button or resend a reply.
+    bool hasPrompt(int i) =>
+        i > 0 &&
+        _history[i].role == 'assistant' &&
+        _history[i - 1].role == 'user';
+    bool latestRetry() {
+      for (var i = _history.length - 1; i >= index && i > 0; i--) {
+        if (hasPrompt(i)) return i == index;
       }
-      return _chatSegments[message.id]
-              ?.whereType<TextSegment>()
-              .map((segment) => segment.text)
-              .join() ??
+      return false;
+    }
+
+    final hasRawData =
+        stored?.rawRequest != null || stored?.rawResponse != null;
+    final busy =
+        _isStreamingActive || isStreaming || _streamingMsgId == message.id;
+    String currentText() {
+      if (!isAi) return message.text;
+      // The sheet may stay open through completion. Read the latest segments
+      // at invocation, including intermediate output omitted from content.
+      if (_streamingMsgId == message.id) {
+        final id = ref.read(activeConversationIdProvider);
+        if (id != null) {
+          final manager = ref.read(chatStreamManagerProvider);
+          if (manager.isStreamingFor(id)) {
+            final chunks = manager
+                .textChunksFor(id)
+                .where((text) => text.trim().isNotEmpty);
+            return chunks.isEmpty
+                ? manager.fullReplyFor(id)
+                : chunks.join('\n\n');
+          }
+          final snapshot = _legacyFullReplySnapshots['$id:${message.id}'];
+          if (snapshot != null) return snapshot;
+        }
+      }
+      final parts = mergeConsecutiveTextSegments(
+              _chatSegments[message.id] ?? const <MessageSegment>[])
+          .whereType<TextSegment>()
+          .map((s) => s.liveTextFragments?.join() ?? s.text)
+          .where((text) => text.trim().isNotEmpty);
+      if (parts.isNotEmpty) return parts.join('\n\n');
+      return _controller?.messages
+              .whereType<TextMessage>()
+              .where((m) => m.id == message.id)
+              .firstOrNull
+              ?.text ??
           message.text;
     }
 
+    final hasSegments = isAi &&
+        (_chatSegments[message.id]
+                ?.whereType<TextSegment>()
+                .any((s) => s.hasVisibleText) ??
+            false);
     return MessageActionRow(
       messageText: message.text,
       readText: isAi ? currentText : null,
+      hasSegmentText: hasSegments,
+      inlineRetry: isAi && latestRetry(),
+      trailing: isAi && stored != null && _streamingMsgId != message.id
+          ? replyFootnote(context, stored,
+              hasRawData ? () => _showRawDataDialog(context, message.id) : null)
+          : null,
       isAi: isAi,
       showRawData: isAi && hasRawData,
       showJsonInspection: isAi && hasRawData && _developerMode,
       onCopy: () {
+        HapticFeedback.lightImpact();
         Clipboard.setData(ClipboardData(text: currentText()));
+        if (isAi) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(AppLocalizations.of(context)!.chatCopied),
@@ -1066,19 +1112,25 @@ extension _ChatPageUiExt on _ChatPageState {
           ),
         );
       },
-      onRetryOrEdit: _viewingArchive
+      onRetryOrEdit: stored == null ||
+              _viewingArchive ||
+              busy ||
+              (isAi && !hasPrompt(index))
           ? null
           : () => isAi
               ? _confirmRetryOrEdit(message.id)
               : _startEditMessage(message.id),
-      onSave: isAi ? () => _saveMessageAsMarkdown(context, message) : null,
+      // Live text is still held in incremental renderer fragments.
+      onSave: isAi && _streamingMsgId != message.id
+          ? () => _saveMessageAsMarkdown(context, message)
+          : null,
       onViewRawData: isAi && hasRawData
           ? () => _showRawDataDialog(context, message.id)
           : null,
       onJsonInspection: isAi && hasRawData && _developerMode
           ? () => _showJsonInspection(message.id)
           : null,
-      onDelete: () => _confirmDeleteMessage(message.id),
+      onDelete: busy ? null : () => _confirmDeleteMessage(message.id),
     );
   }
 
@@ -1094,7 +1146,8 @@ extension _ChatPageUiExt on _ChatPageState {
     _isSavingMarkdown = true;
     try {
       final plan = buildMessageSavePlan(
-        segments: _chatSegments[message.id] ?? const <MessageSegment>[],
+        segments: mergeConsecutiveTextSegments(
+            _chatSegments[message.id] ?? const <MessageSegment>[]),
         fallbackText: message.text,
       );
       if (plan == null) {

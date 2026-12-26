@@ -1655,6 +1655,40 @@ class AppLocalizationsKo extends AppLocalizations {
   String get chatSelectText => '텍스트 선택';
 
   @override
+  String get chatToolRead => '읽기';
+
+  @override
+  String get chatToolWrite => '쓰기';
+
+  @override
+  String get chatToolRun => '실행';
+
+  @override
+  String get chatToolFetch => '가져오기';
+
+  @override
+  String get chatToolUpdateTasks => '작업 업데이트';
+
+  @override
+  String get chatToolViewTasks => '작업 보기';
+
+  @override
+  String chatTurnSteps(int count) {
+    return '$count단계';
+  }
+
+  @override
+  String chatTurnTokens(int count, String value) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$value 토큰',
+      one: '$value 토큰',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String chatTurnToolCalls(int count) {
     return '도구 호출 $count회';
   }
@@ -13575,6 +13609,40 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get chatSelectText => '텍스트 선택';
+
+  @override
+  String get chatToolRead => '읽기';
+
+  @override
+  String get chatToolWrite => '쓰기';
+
+  @override
+  String get chatToolRun => '실행';
+
+  @override
+  String get chatToolFetch => '가져오기';
+
+  @override
+  String get chatToolUpdateTasks => '작업 업데이트';
+
+  @override
+  String get chatToolViewTasks => '작업 보기';
+
+  @override
+  String chatTurnSteps(int count) {
+    return '$count단계';
+  }
+
+  @override
+  String chatTurnTokens(int count, String value) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$value 토큰',
+      one: '$value 토큰',
+    );
+    return '$_temp0';
+  }
 
   @override
   String chatTurnToolCalls(int count) {

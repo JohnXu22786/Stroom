@@ -291,7 +291,12 @@ extension _ChatPageBuildersExt on _ChatPageState {
   }) {
     final isAi = message.authorId == _aiUser.id;
 
-    Widget messageBubble;
+    final actions = _buildMessageActionButtons(
+        context: context,
+        message: message,
+        isAi: isAi,
+        isStreaming: isStreaming);
+    Widget? messageBubble;
     if (isAi) {
       final chatMsg = _history.where((m) => m.id == message.id).firstOrNull;
       final hasStructuredPartialError = chatMsg?.isError == true &&
@@ -306,6 +311,7 @@ extension _ChatPageBuildersExt on _ChatPageState {
         );
       } else {
         messageBubble = _buildAiMessageBubble(
+          actions: actions,
           message: message,
           isDark: isDark,
           isStreaming: isStreaming,
@@ -320,8 +326,6 @@ extension _ChatPageBuildersExt on _ChatPageState {
       );
     }
 
-    final actions = _buildMessageActionButtons(
-        context: context, message: message, isAi: isAi, isDark: isDark);
     return Container(
       key: _messageKeys.putIfAbsent(message.id, () => GlobalKey()),
       child: isAi
@@ -329,7 +333,7 @@ extension _ChatPageBuildersExt on _ChatPageState {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                messageBubble,
+                messageBubble!,
                 Padding(
                     padding: const EdgeInsets.only(left: 4, top: 2, bottom: 4),
                     child: actions),

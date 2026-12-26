@@ -82,6 +82,7 @@ import 'chat/utils/message_save_plan.dart';
 export 'chat/utils/format_chat_error.dart' show formatChatErrorMessage;
 import 'chat/utils/format_chat_error.dart' show formatErrorValueForDisplay;
 import 'chat/widgets/message_action_row.dart';
+import 'chat/widgets/reply_footnote.dart';
 import 'chat/widgets/reasoning_section.dart';
 import 'chat/widgets/turn_process.dart';
 import 'chat/dialogs/error_detail_dialog.dart' show showDataDetailDialog;

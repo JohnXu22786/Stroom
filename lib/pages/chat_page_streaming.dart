@@ -748,17 +748,23 @@ extension _ChatPageStreamingExt on _ChatPageState {
             ref.read(chatStreamManagerProvider).textChunksFor(convId);
         final segments =
             List<MessageSegment>.from(_chatSegments[stoppedMsgId] ?? const []);
+        // Stop can precede the next throttled delta, including the first
+        // one after a tool. Keep the rendered reply and its actions in sync.
         for (var i = 0; i < segments.length; i++) {
           final segment = segments[i];
-          if (segment is TextSegment &&
-              segment.liveMarkdownAppend != null &&
-              segment.chunkIndex != null &&
-              segment.chunkIndex! < textChunks.length) {
-            segments[i] = TextSegment(
-              textChunks[segment.chunkIndex!],
-              chunkIndex: segment.chunkIndex,
-            );
+          if (segment is! TextSegment) continue;
+          final index = segment.chunkIndex;
+          if (index != null && index < textChunks.length) {
+            segments[i] = TextSegment(textChunks[index], chunkIndex: index);
           }
+        }
+        if (textChunks.isNotEmpty &&
+            textChunks.last.isNotEmpty &&
+            !segments
+                .whereType<TextSegment>()
+                .any((s) => s.chunkIndex == textChunks.length - 1)) {
+          segments.add(
+              TextSegment(textChunks.last, chunkIndex: textChunks.length - 1));
         }
         final legacyKey = '$convId:$stoppedMsgId';
         final legacySnapshot = _legacyFullReplySnapshots[legacyKey];

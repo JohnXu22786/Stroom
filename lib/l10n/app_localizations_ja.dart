@@ -1641,6 +1641,40 @@ class AppLocalizationsJa extends AppLocalizations {
   String get chatSelectText => 'テキストを選択';
 
   @override
+  String get chatToolRead => '読み込み';
+
+  @override
+  String get chatToolWrite => '書き込み';
+
+  @override
+  String get chatToolRun => '実行';
+
+  @override
+  String get chatToolFetch => '取得';
+
+  @override
+  String get chatToolUpdateTasks => 'タスクを更新';
+
+  @override
+  String get chatToolViewTasks => 'タスクを表示';
+
+  @override
+  String chatTurnSteps(int count) {
+    return '$count ステップ';
+  }
+
+  @override
+  String chatTurnTokens(int count, String value) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$value トークン',
+      one: '$value トークン',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String chatTurnToolCalls(int count) {
     return 'ツール呼び出し $count 回';
   }
@@ -13570,6 +13604,40 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get chatSelectText => 'テキストを選択';
+
+  @override
+  String get chatToolRead => '読み込み';
+
+  @override
+  String get chatToolWrite => '書き込み';
+
+  @override
+  String get chatToolRun => '実行';
+
+  @override
+  String get chatToolFetch => '取得';
+
+  @override
+  String get chatToolUpdateTasks => 'タスクを更新';
+
+  @override
+  String get chatToolViewTasks => 'タスクを表示';
+
+  @override
+  String chatTurnSteps(int count) {
+    return '$count ステップ';
+  }
+
+  @override
+  String chatTurnTokens(int count, String value) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$value トークン',
+      one: '$value トークン',
+    );
+    return '$_temp0';
+  }
 
   @override
   String chatTurnToolCalls(int count) {

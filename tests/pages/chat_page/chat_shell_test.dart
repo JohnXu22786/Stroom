@@ -310,6 +310,49 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 2));
   });
+  for (final (content, expected) in [
+    ('', 'answer'),
+    ('answer', 'answer'),
+    ('introanswer!', 'answer!')
+  ]) {
+    testWidgets(
+        'restored reply selects all text blocks with content "$content"',
+        (tester) async {
+      await tester.pumpWidget(shell(initialMessages: [
+        ChatMessage(
+            id: 'restored',
+            role: 'assistant',
+            content: content,
+            blocks: const [
+              TextBlock(text: 'intro'),
+              ToolCallBlock(
+                  id: 'lookup',
+                  name: 'search',
+                  status: ToolCallStatus.completed),
+              TextBlock(text: 'answer'),
+            ])
+      ]));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(TurnProcess));
+      await tester.pumpAndSettle();
+      await tester.longPress(find.text('intro', findRichText: true).first);
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.save_outlined), findsOneWidget);
+      await tester.tap(find.text('Select text'));
+      await tester.pumpAndSettle();
+      expect(
+          find.descendant(
+              of: find.byType(BottomSheet),
+              matching: find.byWidgetPredicate((w) =>
+                  w is MarkdownWidget &&
+                  w.selectable &&
+                  w.data == 'intro\n\n$expected')),
+          findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 1));
+    });
+  }
+
   testWidgets('revealing a long process keeps its header in view when pinned',
       (tester) async {
     await tester.pumpWidget(shell(initialMessages: [
@@ -758,6 +801,116 @@ void main() {
         closeTo(tester.getRect(composer).top, 1));
   });
 
+  testWidgets(
+      'reply footnote shows recorded usage only and opens response details',
+      (tester) async {
+    await tester.pumpWidget(shell(initialMessages: [
+      ChatMessage(
+          id: 'b',
+          role: 'assistant',
+          content: 'No stats',
+          rawResponse: const {
+            'durationMs': -3,
+            'data': {
+              'usage': {'cost': -5, 'total_tokens': 'invalid'}
+            }
+          }),
+      ChatMessage(
+          id: 'a',
+          role: 'assistant',
+          content: 'Recorded',
+          rawResponse: const {
+            'durationMs': 23000,
+            'data': {
+              'usage': {'cost': 0.03, 'total_tokens': 460}
+            }
+          })
+    ]));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('tokens'), findsOneWidget);
+    final stats = find.text(r'23 sec · $0.03 · 460 tokens');
+    await tester.tap(stats);
+    await tester.pumpAndSettle();
+    expect(find.text('Data details'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('response families and rounds keep their own recorded metrics',
+      (tester) async {
+    await tester.pumpWidget(shell(initialMessages: [
+      ChatMessage(
+          id: 'b',
+          role: 'assistant',
+          content: 'tool round answer',
+          textSections: const [
+            'tool round ',
+            'answer'
+          ],
+          rawResponse: const {
+            'data': {
+              'usage': {'cost': 1, 'total_tokens': 900}
+            }
+          }),
+      ChatMessage(
+          id: 'a',
+          role: 'assistant',
+          content: '**Recorded**',
+          rawResponse: const {
+            'data': {
+              'response': {
+                'usage': {
+                  'total_cost': '0.12',
+                  'input_tokens': 400,
+                  'output_tokens': 90
+                }
+              }
+            }
+          })
+    ]));
+    await tester.pumpAndSettle();
+    expect(find.text('2 steps'), findsOneWidget);
+    expect(find.textContaining('900 tokens'), findsNothing);
+    expect(find.text(r'$0.12 · 490 tokens'), findsOneWidget);
+    await tester.tap(find.descendant(
+        of: find.byType(MessageActionRow).last,
+        matching: find.byIcon(Icons.more_horiz)));
+    await tester.pumpAndSettle();
+    expect(
+        find.descendant(
+            of: find.byType(BottomSheet), matching: find.text('Recorded')),
+        findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('only replies with a preceding prompt can retry', (tester) async {
+    await tester.pumpWidget(shell(initialMessages: [
+      ChatMessage(id: 'orphan', role: 'assistant', content: 'Missing prompt'),
+      ChatMessage(id: 'user', role: 'user', content: 'Current prompt'),
+      ChatMessage(id: 'answer', role: 'assistant', content: 'Actual reply'),
+      ChatMessage(
+          id: 'unpaired', role: 'assistant', content: 'No longer paired'),
+    ]));
+    await tester.pumpAndSettle();
+    final row = find.byType(MessageActionRow);
+    expect(find.descendant(of: row.at(1), matching: find.byIcon(Icons.refresh)),
+        findsOneWidget);
+    for (final target in [row.first, row.last]) {
+      expect(find.descendant(of: target, matching: find.byIcon(Icons.refresh)),
+          findsNothing);
+      await tester.tap(
+          find.descendant(of: target, matching: find.byIcon(Icons.more_horiz)));
+      await tester.pumpAndSettle();
+      expect(find.text('Retry'), findsNothing);
+      expect(find.text('Select text'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('assistant overflow opens stored response and gated JSON',
       (tester) async {
     await tester.pumpWidget(shell(initialMessages: [
@@ -775,6 +928,13 @@ void main() {
         of: find.byType(MessageActionRow),
         matching: find.byIcon(Icons.more_horiz));
     expect(find.byIcon(Icons.delete_outline), findsNothing);
+    await tester.longPress(find.text('result', findRichText: true).first);
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.text('Select text'), findsOneWidget);
+    expect(find.text('View response data'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
     await tester.tap(more);
     await tester.pumpAndSettle();
     expect(find.text('Inspect JSON'), findsNothing);
@@ -786,7 +946,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.longPress(find.byKey(const ValueKey('chat-title')));
     await tester.pumpAndSettle();
-    expect(find.text('DEV'), findsOneWidget);
+    expect(find.text('DEV'), findsNothing);
     await tester.tap(more);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Inspect JSON'));

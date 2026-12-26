@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:markdown_widget/markdown_widget.dart' show MarkdownWidget;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -10,6 +11,7 @@ import 'package:stroom/models/chat_message.dart';
 import 'package:stroom/models/tool_call.dart' show ToolCallData;
 import 'package:stroom/pages/chat_page.dart';
 import 'package:stroom/providers/conversation_provider.dart';
+import 'package:stroom/providers/chat_stream_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/services/chat_stream_manager.dart';
 import 'package:stroom/providers/chat_manager_provider.dart';
@@ -58,8 +60,9 @@ class _TestChatStreamManager extends ChatStreamManager {
   List<ChatMessage> historyFor(String convId) =>
       convId == _convId ? List.unmodifiable(_history) : const [];
 
+  List<String> chunks = const [''];
   @override
-  List<String> textChunksFor(String convId) => const [''];
+  List<String> textChunksFor(String convId) => chunks;
 
   @override
   List<ToolCallData> toolCallsFor(String convId) => [];
@@ -164,8 +167,8 @@ void main() {
     // the new controller). The post-frame restore callback then runs and
     // must skip insertion (alreadyInController) instead of doubling the
     // streaming bubble.
-    Future<void> verifyReentry(
-        WidgetTester tester, String testFullReply) async {
+    Future<void> verifyReentry(WidgetTester tester, String testFullReply,
+        {bool multi = false}) async {
       SharedPreferences.setMockInitialValues({});
 
       const testConvId = 'conv-stream-1';
@@ -260,17 +263,30 @@ void main() {
 
       // The controller retains its original snapshot as new tokens arrive.
       testManager._fullReply += ' updated';
+      // Notify the renderer about the first token just like a real stream.
+      ProviderScope.containerOf(tester.element(chatFinder), listen: false)
+          .read(streamingFullReplyProvider(testConvId).notifier)
+          .state = testManager._fullReply;
+      await tester.pump();
       await tester.tap(find.byTooltip('更多操作').last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
-      testManager._fullReply += ' while open';
+      var expected = '$testFullReply updated while open';
+      if (multi) {
+        testManager.chunks = [testManager._fullReply, '', '## Results'];
+        testManager._fullReply = testManager.chunks.join();
+        expected = '$testFullReply updated\n\n## Results';
+      } else {
+        testManager._fullReply += ' while open';
+      }
       await tester.tap(find.text('选择文字'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(
-          find.byWidgetPredicate((w) =>
-              w is SelectableText &&
-              w.data == '$testFullReply updated while open'),
+          find.descendant(
+              of: find.byType(BottomSheet),
+              matching: find.byWidgetPredicate((w) =>
+                  w is MarkdownWidget && w.selectable && w.data == expected)),
           findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(seconds: 1));
@@ -281,6 +297,8 @@ void main() {
         'TextMessage on the primary load path, without duplicate insert',
         (tester) =>
             verifyReentry(tester, 'This is the partially streamed reply'));
+    testWidgets('live selection preserves headings after tool rounds',
+        (tester) => verifyReentry(tester, 'Status', multi: true));
     testWidgets('re-entry with live history selects text after the first token',
         (tester) => verifyReentry(tester, ''));
   });

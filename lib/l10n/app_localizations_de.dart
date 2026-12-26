@@ -1724,6 +1724,46 @@ class AppLocalizationsDe extends AppLocalizations {
   String get chatSelectText => 'Text auswählen';
 
   @override
+  String get chatToolRead => 'Lesen';
+
+  @override
+  String get chatToolWrite => 'Schreiben';
+
+  @override
+  String get chatToolRun => 'Ausführen';
+
+  @override
+  String get chatToolFetch => 'Abrufen';
+
+  @override
+  String get chatToolUpdateTasks => 'Aufgaben aktualisieren';
+
+  @override
+  String get chatToolViewTasks => 'Aufgaben anzeigen';
+
+  @override
+  String chatTurnSteps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Schritte',
+      one: '1 Schritt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnTokens(int count, String value) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$value Token',
+      one: '$value Token',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String chatTurnToolCalls(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -14157,6 +14197,46 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
 
   @override
   String get chatSelectText => 'Text auswählen';
+
+  @override
+  String get chatToolRead => 'Lesen';
+
+  @override
+  String get chatToolWrite => 'Schreiben';
+
+  @override
+  String get chatToolRun => 'Ausführen';
+
+  @override
+  String get chatToolFetch => 'Abrufen';
+
+  @override
+  String get chatToolUpdateTasks => 'Aufgaben aktualisieren';
+
+  @override
+  String get chatToolViewTasks => 'Aufgaben anzeigen';
+
+  @override
+  String chatTurnSteps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Schritte',
+      one: '1 Schritt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnTokens(int count, String value) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$value Token',
+      one: '$value Token',
+    );
+    return '$_temp0';
+  }
 
   @override
   String chatTurnToolCalls(int count) {

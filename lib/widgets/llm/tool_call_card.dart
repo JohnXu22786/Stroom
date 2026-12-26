@@ -6,13 +6,8 @@ import '../../services/context_manager.dart'
     show kCompactedToolResultPlaceholder;
 import 'process_row.dart';
 
-/// 工具调用卡片。
-///
-/// 折叠交互：
-/// - 调用进行中（[ToolCallStatus.pending] / [ToolCallStatus.running]）：
-///   始终展开显示参数与结果，不可折叠；
-/// - 调用完成（[ToolCallStatus.completed] / [ToolCallStatus.error]）：
-///   自动收起为一行（名称及参数预览），失败时名称使用主题错误色，点击可展开/收起。
+/// Tool rows start folded, including running tools. Keep the reader's
+/// choice when new results arrive for this call.
 class ToolCallCard extends StatefulWidget {
   final ToolCallData data;
 
@@ -24,34 +19,15 @@ class ToolCallCard extends StatefulWidget {
 
 class _ToolCallCardState extends State<ToolCallCard>
     with ProcessExpansion<ToolCallCard> {
-  /// 调用结束后才可折叠。进行中时点击为 no-op（见 [_toggle]），
-  /// 且状态退回进行中时 [didUpdateWidget] 会重置 expanded，
-  /// 因此状态一转为 completed/error 即自动收起。
-  bool get _collapsible =>
-      widget.data.status == ToolCallStatus.completed ||
-      widget.data.status == ToolCallStatus.error;
-
-  bool get _showDetails => expanded || !_collapsible;
-
+  bool _finished(ToolCallStatus status) =>
+      status == ToolCallStatus.completed || status == ToolCallStatus.error;
   @override
   void didUpdateWidget(ToolCallCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // 重置展开状态：
-    // - 新工具调用复用同一 element（例如列表原地替换）时；
-    // - 状态从可折叠（completed/error）退回进行中（pending/running）时
-    //   （同 id 重跑场景），保证"完成后自动收起"的不变量始终成立。
-    final oldCollapsible = oldWidget.data.status == ToolCallStatus.completed ||
-        oldWidget.data.status == ToolCallStatus.error;
     if (oldWidget.data.id != widget.data.id ||
-        (oldCollapsible && !_collapsible)) {
+        (_finished(oldWidget.data.status) && !_finished(widget.data.status))) {
       saveExpansion(false);
     }
-  }
-
-  void _toggle() {
-    // 进行中（pending/running）卡片点击为 no-op，绝不收起。
-    if (!_collapsible) return;
-    toggleExpansion();
   }
 
   @override
@@ -60,41 +36,36 @@ class _ToolCallCardState extends State<ToolCallCard>
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final borderColor = colorScheme.outlineVariant;
-    final preview = data.arguments.values.firstOrNull
-            ?.toString()
-            .trim()
-            .split('\n')
-            .first
-            .replaceAll('**', '') ??
-        '';
+    final l = AppLocalizations.of(context)!;
+    final (icon, label, summary) = _toolSummary(data, l);
     return ProcessRow(
-      // A running card finishes already collapsed. Only deliberate toggles
-      // animate its details.
-      key: ValueKey(_collapsible),
-      label: data.name,
-      preview: preview,
-      expanded: _showDetails,
+      label: label,
+      preview:
+          summary.trim().replaceAll(RegExp(r'\s+'), ' ').replaceAll('**', ''),
+      ellipsis: true,
+      expanded: expanded,
       error: data.status == ToolCallStatus.error,
-      onToggle: _collapsible ? _toggle : null,
-      icon: data.status == ToolCallStatus.running
+      onToggle: toggleExpansion,
+      icon: data.status == ToolCallStatus.error
+          ? Icon(Icons.error_outline, semanticLabel: l.statusFailed)
+          : Icon(icon),
+      badge: data.status == ToolCallStatus.running
           ? const SizedBox.square(
               dimension: 14, child: CircularProgressIndicator(strokeWidth: 2))
-          : data.status == ToolCallStatus.error
-              ? Icon(Icons.error_outline,
-                  semanticLabel: AppLocalizations.of(context)!.statusFailed)
-              : const Icon(Icons.troubleshoot),
-      badge: data.compactedAt == null
-          ? null
-          : Text(AppLocalizations.of(context)!.toolCallCompacted,
-              style:
-                  TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant)),
+          : data.compactedAt == null
+              ? null
+              : Text(l.toolCallCompacted,
+                  style: TextStyle(
+                      fontSize: 11, color: colorScheme.onSurfaceVariant)),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: _toggle,
+        onTap: toggleExpansion,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (label != data.name)
+              Text(data.name, style: theme.textTheme.labelMedium),
             if (data.arguments.isNotEmpty) ...[
               const SizedBox(height: 4),
               Text(
@@ -142,5 +113,73 @@ class _ToolCallCardState extends State<ToolCallCard>
 
   String _formatArgs(Map<String, dynamic> args) {
     return args.entries.map((e) => '${e.key}: ${e.value}').join(', ');
+  }
+}
+
+/// Prefer the subject of the operation over argument insertion order.
+/// Keep unknown MCP tool names and all original details on expansion.
+(IconData, String, String) _toolSummary(ToolCallData tool, AppLocalizations l) {
+  final args = tool.arguments;
+  String value(List<String> keys) {
+    for (final key in keys) {
+      final v = args[key];
+      if (v is String && v.trim().isNotEmpty) return v;
+    }
+    return args.values.whereType<String>().firstOrNull ?? '';
+  }
+
+  final name = tool.name.split('__').last.toLowerCase();
+  switch (name) {
+    case 'web_search' ||
+          'bocha_web_search' ||
+          'brave_web_search' ||
+          'querit_search' ||
+          'searxng_search' ||
+          'search' ||
+          'grep':
+      return (
+        Icons.search,
+        l.conversationSearch,
+        value(['query', 'q', 'pattern'])
+      );
+    case 'read_file' ||
+          'read' ||
+          'write_file' ||
+          'write' ||
+          'edit_file' ||
+          'edit':
+      final path = value(['path', 'file_path', 'filePath', 'filename']);
+      if (name.startsWith('read'))
+        return (Icons.description_outlined, l.chatToolRead, path);
+      if (name.startsWith('write'))
+        return (Icons.save_outlined, l.chatToolWrite, path);
+      return (Icons.edit_outlined, l.actionEdit, path);
+    case 'bash' || 'shell' || 'run_command' || 'exec':
+      return (
+        Icons.terminal,
+        l.chatToolRun,
+        value(['command', 'cmd', 'script'])
+      );
+    case 'web_fetch' || 'fetch' || 'fetch_url':
+      return (Icons.language, l.chatToolFetch, value(['url', 'uri']));
+    case 'todowrite':
+      final todos = args['todos'];
+      if (todos is! List) return (Icons.checklist, l.chatToolViewTasks, '');
+      final tasks = todos.whereType<Map>();
+      final active =
+          tasks.where((t) => t['status'] == 'in_progress').firstOrNull ??
+              tasks.where((t) => t['status'] == 'pending').firstOrNull ??
+              tasks.firstOrNull;
+      return (
+        Icons.checklist,
+        l.chatToolUpdateTasks,
+        active?['content']?.toString() ?? ''
+      );
+    default:
+      return (
+        Icons.build_outlined,
+        tool.name,
+        value(['query', 'path', 'url', 'title', 'name'])
+      );
   }
 }

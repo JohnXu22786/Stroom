@@ -1728,6 +1728,46 @@ class AppLocalizationsEs extends AppLocalizations {
   String get chatSelectText => 'Seleccionar texto';
 
   @override
+  String get chatToolRead => 'Leer';
+
+  @override
+  String get chatToolWrite => 'Escribir';
+
+  @override
+  String get chatToolRun => 'Ejecutar';
+
+  @override
+  String get chatToolFetch => 'Obtener';
+
+  @override
+  String get chatToolUpdateTasks => 'Actualizar tareas';
+
+  @override
+  String get chatToolViewTasks => 'Ver tareas';
+
+  @override
+  String chatTurnSteps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pasos',
+      one: '1 paso',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnTokens(int count, String value) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$value tokens',
+      one: '$value token',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String chatTurnToolCalls(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -14190,6 +14230,46 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
 
   @override
   String get chatSelectText => 'Seleccionar texto';
+
+  @override
+  String get chatToolRead => 'Leer';
+
+  @override
+  String get chatToolWrite => 'Escribir';
+
+  @override
+  String get chatToolRun => 'Ejecutar';
+
+  @override
+  String get chatToolFetch => 'Obtener';
+
+  @override
+  String get chatToolUpdateTasks => 'Actualizar tareas';
+
+  @override
+  String get chatToolViewTasks => 'Ver tareas';
+
+  @override
+  String chatTurnSteps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pasos',
+      one: '1 paso',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnTokens(int count, String value) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$value tokens',
+      one: '$value token',
+    );
+    return '$_temp0';
+  }
 
   @override
   String chatTurnToolCalls(int count) {

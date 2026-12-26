@@ -2947,6 +2947,54 @@ abstract class AppLocalizations {
   /// **'Select text'**
   String get chatSelectText;
 
+  /// No description provided for @chatToolRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get chatToolRead;
+
+  /// No description provided for @chatToolWrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Write'**
+  String get chatToolWrite;
+
+  /// No description provided for @chatToolRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Run'**
+  String get chatToolRun;
+
+  /// No description provided for @chatToolFetch.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetch'**
+  String get chatToolFetch;
+
+  /// No description provided for @chatToolUpdateTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'Update tasks'**
+  String get chatToolUpdateTasks;
+
+  /// No description provided for @chatToolViewTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'View tasks'**
+  String get chatToolViewTasks;
+
+  /// No description provided for @chatTurnSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 step} other{{count} steps}}'**
+  String chatTurnSteps(int count);
+
+  /// No description provided for @chatTurnTokens.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{value} token} other{{value} tokens}}'**
+  String chatTurnTokens(int count, String value);
+
   /// No description provided for @chatTurnToolCalls.
   ///
   /// In en, this message translates to:

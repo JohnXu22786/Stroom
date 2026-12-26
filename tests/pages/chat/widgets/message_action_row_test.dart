@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:markdown_widget/markdown_widget.dart' show MarkdownWidget;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:stroom/pages/chat/widgets/action_button.dart';
+import 'package:stroom/models/chat_message.dart';
+import 'package:stroom/models/tool_call.dart' show ToolCallData, ToolCallStatus;
+import 'package:stroom/pages/chat/widgets/reply_footnote.dart';
 import 'package:stroom/pages/chat/widgets/message_action_row.dart';
 
 /// Helper to find the button [Row] inside a [MessageActionRow].
@@ -68,6 +72,168 @@ Future<void> pumpRow(WidgetTester tester, Widget app) async {
 }
 
 void main() {
+  Future<void> footnote(WidgetTester tester, ChatMessage message) async {
+    await tester.pumpWidget(MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: Scaffold(
+            body: Builder(
+                builder: (context) =>
+                    replyFootnote(context, message, null) ??
+                    const SizedBox.shrink()))));
+  }
+
+  testWidgets('legacy or malformed tool rounds use tool count, not sparse text',
+      (tester) async {
+    for (final boundaries in [
+      null,
+      [0, 0],
+      [1, 2],
+      [0, 3]
+    ]) {
+      final message = ChatMessage(
+          role: 'assistant',
+          content: 'AB',
+          textSections: ['A', '', 'B'],
+          toolCallRoundStarts: boundaries,
+          toolCalls: [
+            for (final id in ['a', 'b', 'c'])
+              ToolCallData(
+                  id: id,
+                  name: 'search',
+                  arguments: const {},
+                  status: ToolCallStatus.completed)
+          ]);
+      await footnote(tester, ChatMessage.fromMap(message.toMap()));
+      expect(find.text('3 tool calls'), findsOneWidget);
+    }
+  });
+  testWidgets(
+      'silent tool rounds count as steps and skip the trailing placeholder',
+      (tester) async {
+    for (final thinking in [false, true]) {
+      await footnote(
+          tester,
+          ChatMessage(
+              role: 'assistant',
+              content: 'AB',
+              textSections: const ['A', 'B', '', ''],
+              toolCallRoundStarts: const [0, 1, 2],
+              reasoningSections:
+                  thinking ? const ['', '', '', 'Conclusion'] : null,
+              toolCalls: [
+                for (final id in ['a', 'b', 'c'])
+                  ToolCallData(
+                      id: id,
+                      name: 'search',
+                      arguments: const {},
+                      status: ToolCallStatus.completed)
+              ]));
+      expect(find.text(thinking ? '4 steps' : '3 steps'), findsOneWidget);
+    }
+  });
+
+  testWidgets(
+      'cached input counts once without overriding explicit usage totals',
+      (tester) async {
+    for (final total in [null, 150]) {
+      await footnote(
+          tester,
+          ChatMessage(role: 'assistant', content: 'OK', rawResponse: {
+            'data': {
+              'usage': {
+                'input_tokens': 10,
+                'cache_read_input_tokens': 100,
+                'cache_creation_input_tokens': 5,
+                'output_tokens': 20,
+                if (total != null) 'total_tokens': total
+              }
+            }
+          }));
+      expect(find.text('${total ?? 135} tokens'), findsOneWidget);
+    }
+  });
+
+  testWidgets('select text offers rendered Markdown for replies',
+      (tester) async {
+    await pumpRow(
+        tester,
+        buildApp(
+            messageText: 'visit **West Lake** today',
+            isAi: true,
+            showRawData: false,
+            showJsonInspection: false));
+    await tester.tap(find.byIcon(Icons.more_horiz));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.text_fields));
+    await tester.pumpAndSettle();
+    expect(
+        find.descendant(
+            of: find.byType(SelectionArea),
+            matching: find.text('visit West Lake today', findRichText: true)),
+        findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('Spanish durations use the shared seconds label', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+        locale: const Locale('es'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: Scaffold(
+            body: Builder(
+                builder: (context) => replyFootnote(
+                    context,
+                    ChatMessage(
+                        role: 'assistant',
+                        content: 'OK',
+                        rawResponse: const {'durationMs': 23000}),
+                    null)!))));
+    expect(find.text('23 seg.'), findsOneWidget);
+  });
+
+  testWidgets('preview marks omissions across hard breaks', (tester) async {
+    await pumpRow(
+        tester,
+        buildApp(
+            messageText: 'one\ntwo\nthree\nfour',
+            isAi: true,
+            showRawData: false,
+            showJsonInspection: false));
+    await tester.tap(find.byIcon(Icons.more_horiz));
+    await tester.pumpAndSettle();
+    expect(find.text('one\ntwo\nthree…'), findsOneWidget);
+  });
+
+  for (final narrow in [true, false]) {
+    testWidgets('turn usage keeps cost ahead of steps, narrow=$narrow',
+        (tester) async {
+      final reply =
+          ChatMessage(role: 'assistant', content: 'OK', textSections: const [
+        'OK'
+      ], rawResponse: const {
+        'durationMs': 23000,
+        'data': {
+          'usage': {'total_cost': 0.03, 'total_tokens': 1}
+        }
+      });
+      await tester.pumpWidget(MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(
+              body: Builder(
+                  builder: (context) => SizedBox(
+                      width: narrow ? 182 : 640,
+                      child: replyFootnote(context, reply, null))))));
+      expect(
+          find.text(narrow
+              ? r'23 sec · $0.03'
+              : r'23 sec · 1 step · $0.03 · 1 token'),
+          findsOneWidget);
+    });
+  }
+
   for (final short in [false, true]) {
     testWidgets('text selection respects panel limits, short=$short',
         (tester) async {
@@ -103,13 +269,14 @@ void main() {
       if (short) {
         for (final item in [
           find.text('2026-10-01 10:55'),
-          find.byType(MenuItemButton).at(1)
+          find.byIcon(Icons.text_fields)
         ]) {
           final rect = tester.getRect(item);
           expect(rect.left, greaterThanOrEqualTo(0));
           expect(rect.right, lessThanOrEqualTo(320));
         }
       }
+      await tester.ensureVisible(find.byIcon(Icons.text_fields));
       await tester.tap(find.byIcon(Icons.text_fields));
       await tester.pumpAndSettle();
       if (short) {
@@ -191,6 +358,8 @@ void main() {
         await tester.tap(find.byIcon(Icons.more_horiz));
         await tester.pumpAndSettle();
         expect(find.text('选择文字'), findsOneWidget);
+        expect(find.byType(BottomSheet), findsOneWidget);
+        expect(tester.widget<Text>(find.text('AI response')).maxLines, 3);
         expect(find.text('查看响应数据'), raw ? findsOneWidget : findsNothing);
         expect(find.text('JSON 审查'), json ? findsOneWidget : findsNothing);
         final deletion = find.byIcon(Icons.delete_outline);
@@ -199,7 +368,7 @@ void main() {
             Theme.of(deleteContext).colorScheme.error);
         expect(
             find.descendant(
-                of: find.byType(MenuItemButton).last, matching: deletion),
+                of: find.byType(TextButton).last, matching: deletion),
             findsOneWidget);
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
@@ -228,10 +397,14 @@ void main() {
       expect(find.byIcon(Icons.refresh), findsNothing);
       await tester.tap(find.byIcon(Icons.more_horiz));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byIcon(Icons.text_fields));
       await tester.tap(find.byIcon(Icons.text_fields));
       await tester.pumpAndSettle();
-      expect(tester.widget<SelectableText>(find.byType(SelectableText)).data,
-          'stored answer');
+      final reply = tester.widget<MarkdownWidget>(find.byType(MarkdownWidget));
+      expect(reply.selectable, isTrue);
+      expect(reply.data, 'stored answer');
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 1));
     });
 
     testWidgets(
@@ -366,44 +539,121 @@ void main() {
     );
   });
 
+  testWidgets('building a live footer never reads the entire stream',
+      (tester) async {
+    var reads = 0;
+    await tester.pumpWidget(MaterialApp(
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: Scaffold(
+            body: MessageActionRow(
+                messageText: '',
+                hasSegmentText: true,
+                readText: () {
+                  reads++;
+                  return 'live';
+                },
+                isAi: true,
+                showRawData: false,
+                showJsonInspection: false,
+                onCopy: () {},
+                onRetryOrEdit: null,
+                onDelete: null))));
+    expect(reads, 0);
+    await tester.tap(find.byIcon(Icons.more_horiz));
+    await tester.pumpAndSettle();
+    expect(reads, 1);
+    expect(find.text('live'), findsOneWidget);
+  });
+
+  testWidgets('busy attachment has no empty menu and keeps tap',
+      (tester) async {
+    var tapped = false;
+    await tester.pumpWidget(MaterialApp(
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: Scaffold(
+            body: UserMessageMenu(
+                timestamp: '12:35',
+                actions: MessageActionRow(
+                    messageText: '',
+                    isAi: false,
+                    showRawData: false,
+                    showJsonInspection: false,
+                    onCopy: () {},
+                    onRetryOrEdit: null,
+                    onDelete: null),
+                child: TextButton(
+                    onPressed: () => tapped = true,
+                    child: const Text('attachment'))))));
+    expect(find.byKey(const ValueKey('message-actions-focus')), findsNothing);
+    await tester.tap(find.text('attachment'));
+    expect(tapped, isTrue);
+  });
+
+  testWidgets('empty answer keeps diagnostics without copy or save',
+      (tester) async {
+    await pumpRow(
+        tester,
+        buildApp(
+            messageText: '  ',
+            isAi: true,
+            showRawData: true,
+            showJsonInspection: false,
+            onSave: () {}));
+    expect(find.byIcon(Icons.copy), findsNothing);
+    await tester.tap(find.byIcon(Icons.more_horiz));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.save_outlined), findsNothing);
+    expect(find.byIcon(Icons.data_exploration), findsOneWidget);
+    expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+  });
+
   group('MessageActionRow save button', () {
     testWidgets(
-      'AI message with onSave: save button shown in second position',
+      'AI save is grouped after selection and closes the sheet on invocation',
       (tester) async {
         var savePressed = false;
         await pumpRow(
-          tester,
-          buildApp(
-            messageText: 'AI response',
-            isAi: true,
-            showRawData: false,
-            showJsonInspection: false,
-            onSave: () => savePressed = true,
-          ),
-        );
-
-        final row = findButtonRow(tester);
-        expect(row, isNotNull);
-        expect(countButtons(row!), 4); // copy + save + retry + more
-        expect(countSpacers(row), 3);
-
-        expect(find.byIcon(Icons.save_outlined), findsOneWidget);
-        expect(find.byIcon(Icons.copy), findsOneWidget);
-        expect(find.byIcon(Icons.refresh), findsOneWidget);
-        expect(find.byIcon(Icons.more_horiz), findsOneWidget);
-        expect(find.byIcon(Icons.delete_outline), findsNothing);
-
-        // Save sits in the second position: copy, spacer, save, spacer, ...
-        expect(row.children[0], isA<ActionButton>());
-        expect((row.children[0] as ActionButton).icon, Icons.copy);
-        expect(row.children[2], isA<ActionButton>());
-        expect((row.children[2] as ActionButton).icon, Icons.save_outlined);
-
-        // Tapping the save button invokes the callback.
+            tester,
+            buildApp(
+                messageText: 'AI response',
+                isAi: true,
+                showRawData: false,
+                showJsonInspection: false,
+                onSave: () => savePressed = true));
+        final row = findButtonRow(tester)!;
+        expect(countButtons(row), 3);
+        expect(find.byIcon(Icons.save_outlined), findsNothing);
+        await tester.tap(find.byIcon(Icons.more_horiz));
+        await tester.pumpAndSettle();
+        expect(tester.getCenter(find.byIcon(Icons.save_outlined)).dy,
+            greaterThan(tester.getCenter(find.byIcon(Icons.text_fields)).dy));
         await tester.tap(find.byIcon(Icons.save_outlined));
+        await tester.pumpAndSettle();
         expect(savePressed, isTrue);
+        expect(find.byType(BottomSheet), findsNothing);
       },
     );
+
+    testWidgets('repeat copy restarts the 1400 ms check', (tester) async {
+      await pumpRow(
+          tester,
+          buildApp(
+              messageText: 'AI response',
+              isAi: true,
+              showRawData: false,
+              showJsonInspection: false));
+      await tester.tap(find.byIcon(Icons.copy));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1000));
+      await tester.tap(find.byIcon(Icons.check));
+      await tester.pump(const Duration(milliseconds: 1399));
+      expect(find.byIcon(Icons.check), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(find.byIcon(Icons.copy), findsOneWidget);
+      await tester.pumpAndSettle();
+    });
 
     testWidgets(
       'user message with onSave: save button hidden',
@@ -427,7 +677,7 @@ void main() {
     );
 
     testWidgets(
-      'AI message with onSave and raw data: 4 buttons, no orphaned spacers',
+      'AI message with onSave and raw data: 3 buttons, no orphaned spacers',
       (tester) async {
         await pumpRow(
           tester,
@@ -442,9 +692,9 @@ void main() {
 
         final row = findButtonRow(tester);
         expect(row, isNotNull);
-        expect(countButtons(row!), 4); // copy+save+retry+more
-        expect(countSpacers(row), 3); // (buttons - 1)
-        expect(find.byIcon(Icons.save_outlined), findsOneWidget);
+        expect(countButtons(row!), 3); // copy+retry+more
+        expect(countSpacers(row), 2); // (buttons - 1)
+        expect(find.byIcon(Icons.save_outlined), findsNothing);
       },
     );
   });

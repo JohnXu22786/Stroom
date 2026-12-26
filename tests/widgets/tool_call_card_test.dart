@@ -1,5 +1,5 @@
 // Widget tests for ToolCallCard's collapsible display behavior:
-//   - running / pending: always expanded (arguments + result visible)
+//   - running / pending: collapsed until opened, stays open on completion
 //   - completed / error: collapsed to a single line (tool name only),
 //     tap toggles expand / collapse
 //   - error: tool name rendered in red
@@ -37,59 +37,68 @@ Widget _wrap(ToolCallData data) => MaterialApp(
 
 void main() {
   group('ToolCallCard - collapsible display', () {
+    testWidgets('multiline tool preview keeps all command lines',
+        (tester) async {
+      await tester.pumpWidget(_wrap(_tc(
+          name: 'bash',
+          status: ToolCallStatus.completed,
+          arguments: {'command': 'cd app\nflutter test'})));
+      await tester.tap(find.text('cd app flutter test'));
+      await tester.pumpAndSettle();
+      expect(find.text('command: cd app\nflutter test'), findsOneWidget);
+    });
+
     testWidgets('short running tool arguments align with the title',
         (tester) async {
       await tester.pumpWidget(
         _wrap(_tc(
             name: 'web_search', status: ToolCallStatus.running, result: null)),
       );
+      await tester.tap(find.text('搜索'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
       expect(tester.getTopLeft(find.text('query: 天气')).dx,
-          closeTo(tester.getTopLeft(find.text('web_search')).dx, 2));
+          closeTo(tester.getTopLeft(find.text('搜索')).dx, 2));
     });
 
-    testWidgets('running 状态保持展开：参数与结果可见，且无折叠箭头', (tester) async {
-      await tester.pumpWidget(
-        _wrap(_tc(name: 'web_search', status: ToolCallStatus.running)),
-      );
-
-      expect(find.text('web_search'), findsOneWidget);
-      expect(find.text('query: 天气'), findsOneWidget, reason: '调用进行中应显示参数');
-      expect(find.text('搜索结果'), findsOneWidget, reason: '调用进行中应显示结果');
-      expect(find.byType(CircularProgressIndicator), findsOneWidget,
-          reason: '调用进行中应显示加载 spinner');
-      expect(find.byIcon(Icons.expand_more), findsNothing,
-          reason: '调用进行中不应显示折叠箭头');
-      expect(find.byIcon(Icons.expand_less), findsNothing,
-          reason: '调用进行中不应显示展开箭头');
-    });
-
-    testWidgets('pending 状态保持展开：参数与结果可见，且无箭头', (tester) async {
-      await tester.pumpWidget(
-        _wrap(_tc(name: 'todo_add', status: ToolCallStatus.pending)),
-      );
-
-      expect(find.text('query: 天气'), findsOneWidget, reason: '待执行阶段应保持展开显示参数');
-      expect(find.text('搜索结果'), findsOneWidget, reason: '待执行阶段应显示结果');
-      expect(find.byIcon(Icons.expand_more), findsNothing,
-          reason: '待执行阶段不应显示箭头');
-      expect(find.byType(CircularProgressIndicator), findsNothing,
-          reason: 'pending 阶段不显示 spinner（spinner 仅 running 显示）');
-    });
-
-    testWidgets('pending 状态点击为 no-op：点击后转为完成仍自动收起', (tester) async {
-      await tester.pumpWidget(
-        _wrap(_tc(name: 'todo_add', status: ToolCallStatus.pending)),
-      );
-      await tester.tap(find.byType(ToolCallCard));
-      await tester.pump();
-      expect(find.text('query: 天气'), findsOneWidget, reason: '待执行卡片点击后仍应展开');
-
-      await tester.pumpWidget(
-        _wrap(_tc(name: 'todo_add', status: ToolCallStatus.completed)),
-      );
-      await tester.pump();
-      expect(find.text('query: 天气'), findsNothing,
-          reason: '待执行点击应为 no-op，转为完成后仍应自动收起');
+    for (final status in [ToolCallStatus.running, ToolCallStatus.pending]) {
+      testWidgets(
+          '$status is collapsed, expandable and preserves an explicit open',
+          (tester) async {
+        await tester.pumpWidget(_wrap(_tc(
+            name: 'web_search',
+            status: status,
+            arguments: {'count': 10, 'query': '天气'})));
+        expect(find.text('天气'), findsOneWidget);
+        expect(find.byIcon(Icons.search), findsOneWidget);
+        expect(find.text('搜索结果'), findsNothing);
+        expect(find.byIcon(Icons.expand_more), findsOneWidget);
+        expect(find.byType(CircularProgressIndicator),
+            status == ToolCallStatus.running ? findsOneWidget : findsNothing);
+        await tester.tap(find.text('搜索'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('搜索结果'), findsOneWidget);
+        await tester.pumpWidget(
+            _wrap(_tc(name: 'web_search', status: ToolCallStatus.completed)));
+        await tester.pumpAndSettle();
+        expect(find.text('query: 天气'), findsOneWidget);
+        await tester.tap(find.text('搜索'));
+        await tester.pumpAndSettle();
+        expect(find.text('query: 天气'), findsNothing);
+      });
+    }
+    testWidgets('pending task updates summarize the item in progress',
+        (tester) async {
+      await tester.pumpWidget(_wrap(
+          _tc(name: 'todowrite', status: ToolCallStatus.pending, arguments: {
+        'todos': [
+          {'content': 'old', 'status': 'completed'},
+          {'content': 'current', 'status': 'in_progress'}
+        ]
+      })));
+      expect(find.text('current'), findsOneWidget);
+      expect(find.byIcon(Icons.checklist), findsOneWidget);
     });
 
     testWidgets('completed 状态默认收起为一行：名称可见，参数与结果隐藏', (tester) async {
@@ -97,7 +106,7 @@ void main() {
         _wrap(_tc(name: 'web_search', status: ToolCallStatus.completed)),
       );
 
-      expect(find.text('web_search'), findsOneWidget);
+      expect(find.text('搜索'), findsOneWidget);
       expect(find.text('query: 天气'), findsNothing, reason: '调用完成后应自动收起参数');
       expect(find.text('搜索结果'), findsNothing, reason: '调用完成后应自动收起结果');
       expect(find.byIcon(Icons.expand_more), findsOneWidget,
@@ -178,7 +187,7 @@ void main() {
           tester.widget<Icon>(find.byIcon(Icons.error_outline)).semanticLabel,
           '失败');
       // Collapsed: name uses the theme error color, details hidden.
-      final collapsedName = tester.widget<Text>(find.text('web_search'));
+      final collapsedName = tester.widget<Text>(find.text('搜索'));
       expect(collapsedName.style?.color, errorColor,
           reason: '失败的调用收起后工具名称应为红色');
       expect(find.text('query: 天气'), findsNothing);
@@ -186,7 +195,7 @@ void main() {
       // Expand: name keeps the theme error color.
       await tester.tap(find.byType(ToolCallCard));
       await tester.pump();
-      final expandedName = tester.widget<Text>(find.text('web_search'));
+      final expandedName = tester.widget<Text>(find.text('搜索'));
       expect(expandedName.style?.color, errorColor,
           reason: '失败调用展开后工具名称仍应为主题错误色');
 
@@ -201,7 +210,7 @@ void main() {
         _wrap(_tc(name: 'read_file', status: ToolCallStatus.completed)),
       );
 
-      final okName = tester.widget<Text>(find.text('read_file'));
+      final okName = tester.widget<Text>(find.text('读取'));
       expect(okName.style?.color, isNot(Colors.red), reason: '成功的调用名称不应为红色');
     });
 
@@ -241,13 +250,10 @@ void main() {
     });
 
     testWidgets('运行中→完成的状态转换自动收起', (tester) async {
-      // Same element position, data switches running → completed: the card
-      // must collapse automatically (regression: 完成前不可折叠，完成后应
-      // 立即收起，而不是保持展开直到用户手动操作).
       await tester.pumpWidget(
         _wrap(_tc(name: 'web_search', status: ToolCallStatus.running)),
       );
-      expect(find.text('query: 天气'), findsOneWidget);
+      expect(find.text('query: 天气'), findsNothing);
 
       await tester.pumpWidget(
         _wrap(_tc(name: 'web_search', status: ToolCallStatus.completed)),
@@ -255,7 +261,7 @@ void main() {
       await tester.pump();
 
       expect(find.text('query: 天气'), findsNothing, reason: '状态转为完成后应自动收起为一行');
-      expect(find.text('web_search'), findsOneWidget);
+      expect(find.text('搜索'), findsOneWidget);
     });
 
     testWidgets('同 id 完成(已展开)→重新进行中→再次完成时自动收起', (tester) async {
@@ -273,7 +279,8 @@ void main() {
         _wrap(_tc(name: 'web_search', status: ToolCallStatus.running)),
       );
       await tester.pump();
-      expect(find.text('query: 天气'), findsOneWidget, reason: '进行中仍应展开显示');
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('query: 天气'), findsNothing, reason: '重新运行默认收起');
 
       // 再次完成：应自动收起，而不是残留展开状态。
       await tester.pumpWidget(
@@ -284,23 +291,16 @@ void main() {
       expect(find.byIcon(Icons.expand_more), findsOneWidget);
     });
 
-    testWidgets('running 状态点击为 no-op：点击后转为完成仍自动收起', (tester) async {
+    testWidgets('running tool can be closed again before completion',
+        (tester) async {
       await tester.pumpWidget(
-        _wrap(_tc(name: 'web_search', status: ToolCallStatus.running)),
-      );
-
-      await tester.tap(find.byType(ToolCallCard));
-      await tester.pump();
-      expect(find.text('query: 天气'), findsOneWidget, reason: '进行中卡片点击后仍应展开');
-
-      // 判别性断言：若点击曾把 _expanded 置 true（守卫失效），
-      // 转为完成后会残留展开状态，此断言即失败。
-      await tester.pumpWidget(
-        _wrap(_tc(name: 'web_search', status: ToolCallStatus.completed)),
-      );
-      await tester.pump();
-      expect(find.text('query: 天气'), findsNothing,
-          reason: '进行中点击应为 no-op，转为完成后仍应自动收起');
+          _wrap(_tc(name: 'web_search', status: ToolCallStatus.running)));
+      for (final opening in [true, false]) {
+        await tester.tap(find.text('搜索'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('query: 天气'), opening ? findsOneWidget : findsNothing);
+      }
     });
 
     testWidgets('同一位置替换为新工具调用（不同 id）时重置展开状态', (tester) async {
@@ -351,7 +351,7 @@ void main() {
       expect(collapsedWidth, expandedWidth, reason: '收起/展开切换时卡片宽度不应跳动');
     });
 
-    testWidgets('长工具名收起时不换行、不溢出（渐隐）', (tester) async {
+    testWidgets('长工具名收起时不换行、不溢出（省略号）', (tester) async {
       // Regression: 收起为一行后长名称（如 MCP 工具）在窄屏会撑破
       // 卡片（RenderFlex overflow）或换行成两行。
       tester.view.physicalSize = const Size(360, 800);
@@ -380,7 +380,8 @@ void main() {
       // 布局若溢出会抛出 RenderFlex overflow，测试框架自动判失败。
       await tester.pump();
       final name = tester.widget<Text>(find.text(longName));
-      expect(name.maxLines, 1, reason: '长名称应单行渐隐显示');
+      expect(name.maxLines, 1);
+      expect(name.overflow, TextOverflow.ellipsis);
     });
   });
 }

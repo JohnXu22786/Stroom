@@ -499,6 +499,9 @@ extension _ChatPageListenersExt on _ChatPageState {
     final segment = TextSegment(
       '',
       chunkIndex: next.chunkIndex,
+      // A legacy reset or replacement clears the append count.
+      hadMarkdownText: (legacySnapshot == null || priorAppendCount > 0) &&
+          (existingText?.hasVisibleText ?? false),
       liveMarkdownAppend: next.text,
       liveMarkdownSequence: next.sequence,
       liveMarkdownSeed: seed,

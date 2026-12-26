@@ -28,8 +28,19 @@ class TextSegment extends MessageSegment {
   /// or plain-text view into incremental Markdown rendering.
   final String? liveMarkdownSeed;
 
+  // Markdown deltas replace their predecessor in the renderer. Keep just
+  // this bit for footer actions, even when a later delta is whitespace.
+  final bool hadMarkdownText;
+  static final _nonBlank = RegExp(r'\S');
+  bool get hasVisibleText =>
+      hadMarkdownText ||
+      _nonBlank.hasMatch(text) ||
+      _nonBlank.hasMatch(liveMarkdownAppend ?? '') ||
+      (liveTextFragments?.any(_nonBlank.hasMatch) ?? false);
+
   TextSegment(this.text,
-      {this.chunkIndex,
+      {this.hadMarkdownText = false,
+      this.chunkIndex,
       this.liveTextFragments,
       this.liveMarkdownAppend,
       this.liveMarkdownSequence,
@@ -207,7 +218,7 @@ List<MessageSegment> buildAgentChainSegments({
   // round-based algorithm that correctly groups consecutive tool calls.
   // When not known (historical data), fall back to the legacy 1:1 pairing.
   if (toolCallRoundStarts != null &&
-      _hasValidToolCallRoundStarts(toolCalls, toolCallRoundStarts)) {
+      hasValidToolCallRoundStarts(toolCalls.length, toolCallRoundStarts)) {
     return _buildWithRounds(
       reasoningSections,
       textChunks,
@@ -224,13 +235,12 @@ List<MessageSegment> buildAgentChainSegments({
   );
 }
 
-bool _hasValidToolCallRoundStarts(
-    List<ToolCallData> toolCalls, List<int> roundStarts) {
+bool hasValidToolCallRoundStarts(int toolCount, List<int> roundStarts) {
   if (roundStarts.isEmpty) return false;
-  if (toolCalls.isEmpty || roundStarts.first != 0) return false;
+  if (toolCount == 0 || roundStarts.first != 0) return false;
   for (var i = 0; i < roundStarts.length; i++) {
     final start = roundStarts[i];
-    if (start < 0 || start >= toolCalls.length) return false;
+    if (start < 0 || start >= toolCount) return false;
     if (i > 0 && start <= roundStarts[i - 1]) return false;
   }
   return true;
@@ -413,7 +423,7 @@ List<MessageBlock> legacyToBlocks({
 }) {
   final blocks = <MessageBlock>[];
   final hasValidRoundStarts =
-      _hasValidToolCallRoundStarts(toolCalls, toolCallRoundStarts);
+      hasValidToolCallRoundStarts(toolCalls.length, toolCallRoundStarts);
   final numRounds = hasValidRoundStarts
       ? toolCallRoundStarts.length
       : (toolCalls.isNotEmpty ? 1 : 0);
