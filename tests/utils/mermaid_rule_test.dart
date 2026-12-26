@@ -190,6 +190,27 @@ void main() {
       }
     }
   });
+  test('Railroad references can acquire a declaration exactly once', () {
+    final doc = ChartDocument(chartTemplate('railroad', AppLocalizationsEn()));
+    final next = ChartDocument(doc.apply(doc.rules.first, ['query', '"q"']));
+    expect(next.code, contains('query = "q" ;'));
+    final query = next.entries.last;
+    expect(next.readOnlyField(query), 'Rule name');
+    expect(next.canDelete(query), isFalse);
+    expect(() => next.apply(next.rules.first, ['query', '"q"']),
+        throwsFormatException);
+  });
+  test('Railroad recursive references protect names but quoted text does not',
+      () {
+    final doc = ChartDocument('railroad\nexpr = "n" | "(" expr ")" ;');
+    final expr = doc.entries.single;
+    expect(doc.supportsVisual, isTrue);
+    expect(doc.readOnlyField(expr), 'Rule name');
+    expect(() => doc.apply(expr.rule, ['term', expr.values.last], entry: expr),
+        throwsFormatException);
+    final text = ChartDocument('railroad\nword = "word" ;\nname = "word" ;');
+    expect(text.readOnlyField(text.entries.first), isNull);
+  });
   test('Railroad grammar names cannot turn into title directives', () {
     final doc = ChartDocument(chartTemplate('railroad', AppLocalizationsEn()));
     expect(() => doc.apply(doc.rules.first, ['title', 'path']),

@@ -10,187 +10,6 @@ class AppLocalizationsPt extends AppLocalizations {
   AppLocalizationsPt([String locale = 'pt']) : super(locale);
 
   @override
-  String mermaidWorkspace(String key) {
-    String _temp0 = intl.Intl.selectLogic(key, {
-      'xychart': 'Gráfico XY',
-      'architecture': 'Arquitetura',
-      'c4': 'C4',
-      'kanban': 'Kanban',
-      'radar': 'Gráfico de radar',
-      'sankey': 'Sankey',
-      'quadrant': 'Quadrantes',
-      'treemap': 'Mapa de árvore',
-      'venn': 'Diagrama de Venn',
-      'packet': 'Pacote',
-      'ishikawa': 'Diagrama de Ishikawa',
-      'cynefin': 'Cynefin',
-      'eventModeling': 'Modelagem de eventos',
-      'railroad': 'Diagrama de sintaxe',
-      'wardley': 'Mapa de Wardley',
-      'Newchart': 'Novo diagrama',
-      'Pastecode': 'Colar código',
-      'Searchcharts': 'Buscar diagramas',
-      'All': 'Todos',
-      'Logic': 'Lógica',
-      'Data': 'Dados',
-      'Software': 'Software',
-      'Planning': 'Planejamento',
-      'Analysis': 'Análise',
-      'Recent': 'Recentes',
-      'Allcharts': 'Todos os diagramas',
-      'Nomatches': 'Sem resultados',
-      'View': 'Exibição',
-      'Visualeditor': 'Editor visual',
-      'Automatic': 'Automático',
-      'Stacked': 'Empilhados',
-      'Sidebyside': 'Lado a lado',
-      'Resizepanels': 'Redimensionar',
-      'Codeonly': 'Editar no código',
-      'Lastvalidpreview': 'Última prévia válida',
-      'Referencedvalue': 'Somente leitura porque o valor está em uso',
-      'RenametaskID': 'Renomeie este ID de tarefa no código primeiro',
-      'Protecteditem':
-          'Não é possível excluir para preservar a estrutura do diagrama',
-      'Checksource': 'Verifique o código',
-      'Checkfields': 'Verifique os campos',
-      'Addstep': 'Adicionar etapa',
-      'Adddecision': 'Adicionar decisão',
-      'Connect': 'Conectar',
-      'Style': 'Estilo',
-      'Node': 'Nó',
-      'Editnode': 'Editar nó',
-      'Nodename': 'Nome do nó',
-      'Nodetype': 'Tipo de nó',
-      'Step': 'Etapa',
-      'Decision': 'Decisão',
-      'Start': 'Início',
-      'End': 'Fim',
-      'From': 'De',
-      'To': 'Para',
-      'Edge': 'Conexão',
-      'Label': 'Rótulo',
-      'Direction': 'Direção',
-      'Toptobottom': 'Para baixo',
-      'Bottomtotop': 'Para cima',
-      'Lefttoright': 'Para a direita',
-      'Righttoleft': 'Para a esquerda',
-      'Undo': 'Desfazer',
-      'Redo': 'Refazer',
-      'Edititems': 'Editar itens',
-      'Sort': 'Ordenar',
-      'Hidevalues': 'Ocultar valores',
-      'Showvalues': 'Mostrar valores',
-      'Adddata': 'Adicionar dados',
-      'Title': 'Título',
-      'Name': 'Nome',
-      'Section': 'Seção',
-      'Message': 'Mensagem',
-      'Reply': 'Resposta',
-      'Participant': 'Participante',
-      'Class': 'Classe',
-      'Inheritance': 'Herança',
-      'Child': 'Filho',
-      'Parent': 'Pai',
-      'State': 'Estado',
-      'Onetomany': 'Um para muitos',
-      'Relation': 'Relação',
-      'Entity': 'Entidade',
-      'Task': 'Tarefa',
-      'ID': 'ID',
-      'Days': 'Dias',
-      'Milestone': 'Marco',
-      'Date': 'Data',
-      'Value': 'Valor',
-      'Score': 'Pontuação',
-      'Actor': 'Ator',
-      'Commit': 'Commit',
-      'Branch': 'Ramificação',
-      'Period': 'Período',
-      'Event': 'Evento',
-      'Block': 'Bloco',
-      'Requirement': 'Requisito',
-      'Description': 'Descrição',
-      'Dataseries': 'Série de dados',
-      'Kind': 'Categoria',
-      'Seriesname': 'Nome da série',
-      'Values': 'Valores',
-      'Service': 'Serviço',
-      'ServiceID': 'ID do serviço',
-      'Icon': 'Ícone',
-      'Group': 'Grupo',
-      'Connection': 'Conexão',
-      'Fromservice': 'Serviço de origem',
-      'Fromside': 'Lado de origem',
-      'Toside': 'Lado de destino',
-      'Toservice': 'Serviço de destino',
-      'Person': 'Pessoa',
-      'Relationship': 'Relação',
-      'FromID': 'ID de origem',
-      'ToID': 'ID de destino',
-      'Taskcard': 'Cartão de tarefa',
-      'TaskID': 'ID da tarefa',
-      'Capabilitycurve': 'Curva de capacidade',
-      'Curvename': 'Nome da curva',
-      'Axis': 'Eixo',
-      'Flow': 'Fluxo',
-      'Source': 'Origem',
-      'Target': 'Destino',
-      'Amount': 'Quantidade',
-      'Point': 'Ponto',
-      'Xposition': 'Posição X',
-      'Yposition': 'Posição Y',
-      'Treemapitem': 'Item do mapa',
-      'Item': 'Item',
-      'Set': 'Conjunto',
-      'SetID': 'ID do conjunto',
-      'Size': 'Tamanho',
-      'Packetfield': 'Campo do pacote',
-      'Startbit': 'Bit inicial',
-      'Endbit': 'Bit final',
-      'Cause': 'Causa',
-      'Domainitem': 'Item do domínio',
-      'Eventframe': 'Quadro de evento',
-      'Frame': 'Quadro',
-      'Type': 'Tipo',
-      'Grammarrule': 'Regra gramatical',
-      'Rulename': 'Nome da regra',
-      'Expression': 'Expressão',
-      'Component': 'Componente',
-      'Evolution': 'Evolução',
-      'Visibility': 'Visibilidade',
-      'Edit': 'Editar',
-      'Legend': 'Legenda',
-      'Color': 'Cor',
-      'Blue': 'Azul',
-      'Green': 'Verde',
-      'Orange': 'Laranja',
-      'Purple': 'Roxo',
-      'Fit': 'Ajustar',
-      'Addbranch': 'Adicionar ramo',
-      'Optional': 'Opcional',
-      'Owner': 'Proprietário',
-      'Attribute': 'Atributo',
-      'Method': 'Método',
-      'Sibling': 'Mesmo nível',
-      'left': 'Esquerda',
-      'right': 'Direita',
-      'top': 'Acima',
-      'bottom': 'Abaixo',
-      'default': 'Padrão',
-      'forest': 'Floresta',
-      'neutral': 'Neutro',
-      'dark': 'Escuro',
-      'Line': 'Linha',
-      'Bar': 'Barra',
-      'Command': 'Comando',
-      'Processor': 'Processador',
-      'Readmodel': 'Modelo de leitura',
-      'other': '?',
-    });
-    return '$_temp0';
-  }
-
-  @override
   String get galleryPermissionTitle =>
       'Acesso à biblioteca de fotos necessário';
 
@@ -12546,6 +12365,525 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get attachmentExportContinue => 'Continuar backup';
+
+  @override
+  String get mermaidWorkspaceXychart => 'Gráfico XY';
+
+  @override
+  String get mermaidWorkspaceArchitecture => 'Arquitetura';
+
+  @override
+  String get mermaidWorkspaceC4 => 'C4';
+
+  @override
+  String get mermaidWorkspaceKanban => 'Kanban';
+
+  @override
+  String get mermaidWorkspaceRadar => 'Gráfico de radar';
+
+  @override
+  String get mermaidWorkspaceSankey => 'Sankey';
+
+  @override
+  String get mermaidWorkspaceQuadrant => 'Quadrantes';
+
+  @override
+  String get mermaidWorkspaceTreemap => 'Mapa de árvore';
+
+  @override
+  String get mermaidWorkspaceVenn => 'Diagrama de Venn';
+
+  @override
+  String get mermaidWorkspacePacket => 'Pacote';
+
+  @override
+  String get mermaidWorkspaceIshikawa => 'Diagrama de Ishikawa';
+
+  @override
+  String get mermaidWorkspaceCynefin => 'Cynefin';
+
+  @override
+  String get mermaidWorkspaceEventModeling => 'Modelagem de eventos';
+
+  @override
+  String get mermaidWorkspaceRailroad => 'Diagrama de sintaxe';
+
+  @override
+  String get mermaidWorkspaceWardley => 'Mapa de Wardley';
+
+  @override
+  String get mermaidWorkspaceNewchart => 'Novo diagrama';
+
+  @override
+  String get mermaidWorkspacePastecode => 'Colar código';
+
+  @override
+  String get mermaidWorkspaceSearchcharts => 'Buscar diagramas';
+
+  @override
+  String get mermaidWorkspaceAll => 'Todos';
+
+  @override
+  String get mermaidWorkspaceLogic => 'Lógica';
+
+  @override
+  String get mermaidWorkspaceData => 'Dados';
+
+  @override
+  String get mermaidWorkspaceSoftware => 'Software';
+
+  @override
+  String get mermaidWorkspacePlanning => 'Planejamento';
+
+  @override
+  String get mermaidWorkspaceAnalysis => 'Análise';
+
+  @override
+  String get mermaidWorkspaceRecent => 'Recentes';
+
+  @override
+  String get mermaidWorkspaceAllcharts => 'Todos os diagramas';
+
+  @override
+  String get mermaidWorkspaceNomatches => 'Sem resultados';
+
+  @override
+  String get mermaidWorkspaceView => 'Exibição';
+
+  @override
+  String get mermaidWorkspaceVisualeditor => 'Editor visual';
+
+  @override
+  String get mermaidWorkspaceAutomatic => 'Automático';
+
+  @override
+  String get mermaidWorkspaceStacked => 'Empilhados';
+
+  @override
+  String get mermaidWorkspaceSidebyside => 'Lado a lado';
+
+  @override
+  String get mermaidWorkspaceResizepanels => 'Redimensionar';
+
+  @override
+  String get mermaidWorkspaceCodeonly => 'Editar no código';
+
+  @override
+  String get mermaidWorkspaceLastvalidpreview => 'Última prévia válida';
+
+  @override
+  String get mermaidWorkspaceReferencedvalue =>
+      'Somente leitura porque o valor está em uso';
+
+  @override
+  String get mermaidWorkspaceRenametaskID =>
+      'Renomeie este ID de tarefa no código primeiro';
+
+  @override
+  String get mermaidWorkspaceProtecteditem =>
+      'Não é possível excluir para preservar a estrutura do diagrama';
+
+  @override
+  String get mermaidWorkspaceChecksource => 'Verifique o código';
+
+  @override
+  String get mermaidWorkspaceCheckfields => 'Verifique os campos';
+
+  @override
+  String get mermaidWorkspaceAddstep => 'Adicionar etapa';
+
+  @override
+  String get mermaidWorkspaceAdddecision => 'Adicionar decisão';
+
+  @override
+  String get mermaidWorkspaceConnect => 'Conectar';
+
+  @override
+  String get mermaidWorkspaceStyle => 'Estilo';
+
+  @override
+  String get mermaidWorkspaceNode => 'Nó';
+
+  @override
+  String get mermaidWorkspaceEditnode => 'Editar nó';
+
+  @override
+  String get mermaidWorkspaceNodename => 'Nome do nó';
+
+  @override
+  String get mermaidWorkspaceNodetype => 'Tipo de nó';
+
+  @override
+  String get mermaidWorkspaceStep => 'Etapa';
+
+  @override
+  String get mermaidWorkspaceDecision => 'Decisão';
+
+  @override
+  String get mermaidWorkspaceStart => 'Início';
+
+  @override
+  String get mermaidWorkspaceEnd => 'Fim';
+
+  @override
+  String get mermaidWorkspaceFrom => 'De';
+
+  @override
+  String get mermaidWorkspaceTo => 'Para';
+
+  @override
+  String get mermaidWorkspaceEdge => 'Conexão';
+
+  @override
+  String get mermaidWorkspaceLabel => 'Rótulo';
+
+  @override
+  String get mermaidWorkspaceDirection => 'Direção';
+
+  @override
+  String get mermaidWorkspaceToptobottom => 'Para baixo';
+
+  @override
+  String get mermaidWorkspaceBottomtotop => 'Para cima';
+
+  @override
+  String get mermaidWorkspaceLefttoright => 'Para a direita';
+
+  @override
+  String get mermaidWorkspaceRighttoleft => 'Para a esquerda';
+
+  @override
+  String get mermaidWorkspaceUndo => 'Desfazer';
+
+  @override
+  String get mermaidWorkspaceRedo => 'Refazer';
+
+  @override
+  String get mermaidWorkspaceEdititems => 'Editar itens';
+
+  @override
+  String get mermaidWorkspaceSort => 'Ordenar';
+
+  @override
+  String get mermaidWorkspaceHidevalues => 'Ocultar valores';
+
+  @override
+  String get mermaidWorkspaceShowvalues => 'Mostrar valores';
+
+  @override
+  String get mermaidWorkspaceAdddata => 'Adicionar dados';
+
+  @override
+  String get mermaidWorkspaceTitle => 'Título';
+
+  @override
+  String get mermaidWorkspaceName => 'Nome';
+
+  @override
+  String get mermaidWorkspaceSection => 'Seção';
+
+  @override
+  String get mermaidWorkspaceMessage => 'Mensagem';
+
+  @override
+  String get mermaidWorkspaceReply => 'Resposta';
+
+  @override
+  String get mermaidWorkspaceParticipant => 'Participante';
+
+  @override
+  String get mermaidWorkspaceClass => 'Classe';
+
+  @override
+  String get mermaidWorkspaceInheritance => 'Herança';
+
+  @override
+  String get mermaidWorkspaceChild => 'Filho';
+
+  @override
+  String get mermaidWorkspaceParent => 'Pai';
+
+  @override
+  String get mermaidWorkspaceState => 'Estado';
+
+  @override
+  String get mermaidWorkspaceOnetomany => 'Um para muitos';
+
+  @override
+  String get mermaidWorkspaceRelation => 'Relação';
+
+  @override
+  String get mermaidWorkspaceEntity => 'Entidade';
+
+  @override
+  String get mermaidWorkspaceTask => 'Tarefa';
+
+  @override
+  String get mermaidWorkspaceID => 'ID';
+
+  @override
+  String get mermaidWorkspaceDays => 'Dias';
+
+  @override
+  String get mermaidWorkspaceMilestone => 'Marco';
+
+  @override
+  String get mermaidWorkspaceDate => 'Data';
+
+  @override
+  String get mermaidWorkspaceValue => 'Valor';
+
+  @override
+  String get mermaidWorkspaceScore => 'Pontuação';
+
+  @override
+  String get mermaidWorkspaceActor => 'Ator';
+
+  @override
+  String get mermaidWorkspaceCommit => 'Commit';
+
+  @override
+  String get mermaidWorkspaceBranch => 'Ramificação';
+
+  @override
+  String get mermaidWorkspacePeriod => 'Período';
+
+  @override
+  String get mermaidWorkspaceEvent => 'Evento';
+
+  @override
+  String get mermaidWorkspaceBlock => 'Bloco';
+
+  @override
+  String get mermaidWorkspaceRequirement => 'Requisito';
+
+  @override
+  String get mermaidWorkspaceDescription => 'Descrição';
+
+  @override
+  String get mermaidWorkspaceDataseries => 'Série de dados';
+
+  @override
+  String get mermaidWorkspaceKind => 'Categoria';
+
+  @override
+  String get mermaidWorkspaceSeriesname => 'Nome da série';
+
+  @override
+  String get mermaidWorkspaceValues => 'Valores';
+
+  @override
+  String get mermaidWorkspaceService => 'Serviço';
+
+  @override
+  String get mermaidWorkspaceServiceID => 'ID do serviço';
+
+  @override
+  String get mermaidWorkspaceIcon => 'Ícone';
+
+  @override
+  String get mermaidWorkspaceGroup => 'Grupo';
+
+  @override
+  String get mermaidWorkspaceConnection => 'Conexão';
+
+  @override
+  String get mermaidWorkspaceFromservice => 'Serviço de origem';
+
+  @override
+  String get mermaidWorkspaceFromside => 'Lado de origem';
+
+  @override
+  String get mermaidWorkspaceToside => 'Lado de destino';
+
+  @override
+  String get mermaidWorkspaceToservice => 'Serviço de destino';
+
+  @override
+  String get mermaidWorkspacePerson => 'Pessoa';
+
+  @override
+  String get mermaidWorkspaceRelationship => 'Relação';
+
+  @override
+  String get mermaidWorkspaceFromID => 'ID de origem';
+
+  @override
+  String get mermaidWorkspaceToID => 'ID de destino';
+
+  @override
+  String get mermaidWorkspaceTaskcard => 'Cartão de tarefa';
+
+  @override
+  String get mermaidWorkspaceTaskID => 'ID da tarefa';
+
+  @override
+  String get mermaidWorkspaceCapabilitycurve => 'Curva de capacidade';
+
+  @override
+  String get mermaidWorkspaceCurvename => 'Nome da curva';
+
+  @override
+  String get mermaidWorkspaceAxis => 'Eixo';
+
+  @override
+  String get mermaidWorkspaceFlow => 'Fluxo';
+
+  @override
+  String get mermaidWorkspaceSource => 'Origem';
+
+  @override
+  String get mermaidWorkspaceTarget => 'Destino';
+
+  @override
+  String get mermaidWorkspaceAmount => 'Quantidade';
+
+  @override
+  String get mermaidWorkspacePoint => 'Ponto';
+
+  @override
+  String get mermaidWorkspaceXposition => 'Posição X';
+
+  @override
+  String get mermaidWorkspaceYposition => 'Posição Y';
+
+  @override
+  String get mermaidWorkspaceTreemapitem => 'Item do mapa';
+
+  @override
+  String get mermaidWorkspaceItem => 'Item';
+
+  @override
+  String get mermaidWorkspaceSet => 'Conjunto';
+
+  @override
+  String get mermaidWorkspaceSetID => 'ID do conjunto';
+
+  @override
+  String get mermaidWorkspaceSize => 'Tamanho';
+
+  @override
+  String get mermaidWorkspacePacketfield => 'Campo do pacote';
+
+  @override
+  String get mermaidWorkspaceStartbit => 'Bit inicial';
+
+  @override
+  String get mermaidWorkspaceEndbit => 'Bit final';
+
+  @override
+  String get mermaidWorkspaceCause => 'Causa';
+
+  @override
+  String get mermaidWorkspaceDomainitem => 'Item do domínio';
+
+  @override
+  String get mermaidWorkspaceEventframe => 'Quadro de evento';
+
+  @override
+  String get mermaidWorkspaceFrame => 'Quadro';
+
+  @override
+  String get mermaidWorkspaceType => 'Tipo';
+
+  @override
+  String get mermaidWorkspaceGrammarrule => 'Regra gramatical';
+
+  @override
+  String get mermaidWorkspaceRulename => 'Nome da regra';
+
+  @override
+  String get mermaidWorkspaceExpression => 'Expressão';
+
+  @override
+  String get mermaidWorkspaceComponent => 'Componente';
+
+  @override
+  String get mermaidWorkspaceEvolution => 'Evolução';
+
+  @override
+  String get mermaidWorkspaceVisibility => 'Visibilidade';
+
+  @override
+  String get mermaidWorkspaceEdit => 'Editar';
+
+  @override
+  String get mermaidWorkspaceLegend => 'Legenda';
+
+  @override
+  String get mermaidWorkspaceColor => 'Cor';
+
+  @override
+  String get mermaidWorkspaceBlue => 'Azul';
+
+  @override
+  String get mermaidWorkspaceGreen => 'Verde';
+
+  @override
+  String get mermaidWorkspaceOrange => 'Laranja';
+
+  @override
+  String get mermaidWorkspacePurple => 'Roxo';
+
+  @override
+  String get mermaidWorkspaceFit => 'Ajustar';
+
+  @override
+  String get mermaidWorkspaceAddbranch => 'Adicionar ramo';
+
+  @override
+  String get mermaidWorkspaceOptional => 'Opcional';
+
+  @override
+  String get mermaidWorkspaceOwner => 'Proprietário';
+
+  @override
+  String get mermaidWorkspaceAttribute => 'Atributo';
+
+  @override
+  String get mermaidWorkspaceMethod => 'Método';
+
+  @override
+  String get mermaidWorkspaceSibling => 'Mesmo nível';
+
+  @override
+  String get mermaidWorkspaceLeft => 'Esquerda';
+
+  @override
+  String get mermaidWorkspaceRight => 'Direita';
+
+  @override
+  String get mermaidWorkspaceTop => 'Acima';
+
+  @override
+  String get mermaidWorkspaceBottom => 'Abaixo';
+
+  @override
+  String get mermaidWorkspaceDefault => 'Padrão';
+
+  @override
+  String get mermaidWorkspaceForest => 'Floresta';
+
+  @override
+  String get mermaidWorkspaceNeutral => 'Neutro';
+
+  @override
+  String get mermaidWorkspaceDark => 'Escuro';
+
+  @override
+  String get mermaidWorkspaceLine => 'Linha';
+
+  @override
+  String get mermaidWorkspaceBar => 'Barra';
+
+  @override
+  String get mermaidWorkspaceCommand => 'Comando';
+
+  @override
+  String get mermaidWorkspaceProcessor => 'Processador';
+
+  @override
+  String get mermaidWorkspaceReadmodel => 'Modelo de leitura';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -24909,4 +25247,523 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get attachmentExportContinue => 'Continuar backup';
+
+  @override
+  String get mermaidWorkspaceXychart => 'Gráfico XY';
+
+  @override
+  String get mermaidWorkspaceArchitecture => 'Arquitetura';
+
+  @override
+  String get mermaidWorkspaceC4 => 'C4';
+
+  @override
+  String get mermaidWorkspaceKanban => 'Kanban';
+
+  @override
+  String get mermaidWorkspaceRadar => 'Gráfico de radar';
+
+  @override
+  String get mermaidWorkspaceSankey => 'Sankey';
+
+  @override
+  String get mermaidWorkspaceQuadrant => 'Quadrantes';
+
+  @override
+  String get mermaidWorkspaceTreemap => 'Mapa de árvore';
+
+  @override
+  String get mermaidWorkspaceVenn => 'Diagrama de Venn';
+
+  @override
+  String get mermaidWorkspacePacket => 'Pacote';
+
+  @override
+  String get mermaidWorkspaceIshikawa => 'Diagrama de Ishikawa';
+
+  @override
+  String get mermaidWorkspaceCynefin => 'Cynefin';
+
+  @override
+  String get mermaidWorkspaceEventModeling => 'Modelagem de eventos';
+
+  @override
+  String get mermaidWorkspaceRailroad => 'Diagrama de sintaxe';
+
+  @override
+  String get mermaidWorkspaceWardley => 'Mapa de Wardley';
+
+  @override
+  String get mermaidWorkspaceNewchart => 'Novo diagrama';
+
+  @override
+  String get mermaidWorkspacePastecode => 'Colar código';
+
+  @override
+  String get mermaidWorkspaceSearchcharts => 'Buscar diagramas';
+
+  @override
+  String get mermaidWorkspaceAll => 'Todos';
+
+  @override
+  String get mermaidWorkspaceLogic => 'Lógica';
+
+  @override
+  String get mermaidWorkspaceData => 'Dados';
+
+  @override
+  String get mermaidWorkspaceSoftware => 'Software';
+
+  @override
+  String get mermaidWorkspacePlanning => 'Planejamento';
+
+  @override
+  String get mermaidWorkspaceAnalysis => 'Análise';
+
+  @override
+  String get mermaidWorkspaceRecent => 'Recentes';
+
+  @override
+  String get mermaidWorkspaceAllcharts => 'Todos os diagramas';
+
+  @override
+  String get mermaidWorkspaceNomatches => 'Sem resultados';
+
+  @override
+  String get mermaidWorkspaceView => 'Exibição';
+
+  @override
+  String get mermaidWorkspaceVisualeditor => 'Editor visual';
+
+  @override
+  String get mermaidWorkspaceAutomatic => 'Automático';
+
+  @override
+  String get mermaidWorkspaceStacked => 'Empilhados';
+
+  @override
+  String get mermaidWorkspaceSidebyside => 'Lado a lado';
+
+  @override
+  String get mermaidWorkspaceResizepanels => 'Redimensionar';
+
+  @override
+  String get mermaidWorkspaceCodeonly => 'Editar no código';
+
+  @override
+  String get mermaidWorkspaceLastvalidpreview => 'Última prévia válida';
+
+  @override
+  String get mermaidWorkspaceReferencedvalue =>
+      'Somente leitura porque o valor está em uso';
+
+  @override
+  String get mermaidWorkspaceRenametaskID =>
+      'Renomeie este ID de tarefa no código primeiro';
+
+  @override
+  String get mermaidWorkspaceProtecteditem =>
+      'Não é possível excluir para preservar a estrutura do diagrama';
+
+  @override
+  String get mermaidWorkspaceChecksource => 'Verifique o código';
+
+  @override
+  String get mermaidWorkspaceCheckfields => 'Verifique os campos';
+
+  @override
+  String get mermaidWorkspaceAddstep => 'Adicionar etapa';
+
+  @override
+  String get mermaidWorkspaceAdddecision => 'Adicionar decisão';
+
+  @override
+  String get mermaidWorkspaceConnect => 'Conectar';
+
+  @override
+  String get mermaidWorkspaceStyle => 'Estilo';
+
+  @override
+  String get mermaidWorkspaceNode => 'Nó';
+
+  @override
+  String get mermaidWorkspaceEditnode => 'Editar nó';
+
+  @override
+  String get mermaidWorkspaceNodename => 'Nome do nó';
+
+  @override
+  String get mermaidWorkspaceNodetype => 'Tipo de nó';
+
+  @override
+  String get mermaidWorkspaceStep => 'Etapa';
+
+  @override
+  String get mermaidWorkspaceDecision => 'Decisão';
+
+  @override
+  String get mermaidWorkspaceStart => 'Início';
+
+  @override
+  String get mermaidWorkspaceEnd => 'Fim';
+
+  @override
+  String get mermaidWorkspaceFrom => 'De';
+
+  @override
+  String get mermaidWorkspaceTo => 'Para';
+
+  @override
+  String get mermaidWorkspaceEdge => 'Conexão';
+
+  @override
+  String get mermaidWorkspaceLabel => 'Rótulo';
+
+  @override
+  String get mermaidWorkspaceDirection => 'Direção';
+
+  @override
+  String get mermaidWorkspaceToptobottom => 'Para baixo';
+
+  @override
+  String get mermaidWorkspaceBottomtotop => 'Para cima';
+
+  @override
+  String get mermaidWorkspaceLefttoright => 'Para a direita';
+
+  @override
+  String get mermaidWorkspaceRighttoleft => 'Para a esquerda';
+
+  @override
+  String get mermaidWorkspaceUndo => 'Desfazer';
+
+  @override
+  String get mermaidWorkspaceRedo => 'Refazer';
+
+  @override
+  String get mermaidWorkspaceEdititems => 'Editar itens';
+
+  @override
+  String get mermaidWorkspaceSort => 'Ordenar';
+
+  @override
+  String get mermaidWorkspaceHidevalues => 'Ocultar valores';
+
+  @override
+  String get mermaidWorkspaceShowvalues => 'Mostrar valores';
+
+  @override
+  String get mermaidWorkspaceAdddata => 'Adicionar dados';
+
+  @override
+  String get mermaidWorkspaceTitle => 'Título';
+
+  @override
+  String get mermaidWorkspaceName => 'Nome';
+
+  @override
+  String get mermaidWorkspaceSection => 'Seção';
+
+  @override
+  String get mermaidWorkspaceMessage => 'Mensagem';
+
+  @override
+  String get mermaidWorkspaceReply => 'Resposta';
+
+  @override
+  String get mermaidWorkspaceParticipant => 'Participante';
+
+  @override
+  String get mermaidWorkspaceClass => 'Classe';
+
+  @override
+  String get mermaidWorkspaceInheritance => 'Herança';
+
+  @override
+  String get mermaidWorkspaceChild => 'Filho';
+
+  @override
+  String get mermaidWorkspaceParent => 'Pai';
+
+  @override
+  String get mermaidWorkspaceState => 'Estado';
+
+  @override
+  String get mermaidWorkspaceOnetomany => 'Um para muitos';
+
+  @override
+  String get mermaidWorkspaceRelation => 'Relação';
+
+  @override
+  String get mermaidWorkspaceEntity => 'Entidade';
+
+  @override
+  String get mermaidWorkspaceTask => 'Tarefa';
+
+  @override
+  String get mermaidWorkspaceID => 'ID';
+
+  @override
+  String get mermaidWorkspaceDays => 'Dias';
+
+  @override
+  String get mermaidWorkspaceMilestone => 'Marco';
+
+  @override
+  String get mermaidWorkspaceDate => 'Data';
+
+  @override
+  String get mermaidWorkspaceValue => 'Valor';
+
+  @override
+  String get mermaidWorkspaceScore => 'Pontuação';
+
+  @override
+  String get mermaidWorkspaceActor => 'Ator';
+
+  @override
+  String get mermaidWorkspaceCommit => 'Commit';
+
+  @override
+  String get mermaidWorkspaceBranch => 'Ramificação';
+
+  @override
+  String get mermaidWorkspacePeriod => 'Período';
+
+  @override
+  String get mermaidWorkspaceEvent => 'Evento';
+
+  @override
+  String get mermaidWorkspaceBlock => 'Bloco';
+
+  @override
+  String get mermaidWorkspaceRequirement => 'Requisito';
+
+  @override
+  String get mermaidWorkspaceDescription => 'Descrição';
+
+  @override
+  String get mermaidWorkspaceDataseries => 'Série de dados';
+
+  @override
+  String get mermaidWorkspaceKind => 'Categoria';
+
+  @override
+  String get mermaidWorkspaceSeriesname => 'Nome da série';
+
+  @override
+  String get mermaidWorkspaceValues => 'Valores';
+
+  @override
+  String get mermaidWorkspaceService => 'Serviço';
+
+  @override
+  String get mermaidWorkspaceServiceID => 'ID do serviço';
+
+  @override
+  String get mermaidWorkspaceIcon => 'Ícone';
+
+  @override
+  String get mermaidWorkspaceGroup => 'Grupo';
+
+  @override
+  String get mermaidWorkspaceConnection => 'Conexão';
+
+  @override
+  String get mermaidWorkspaceFromservice => 'Serviço de origem';
+
+  @override
+  String get mermaidWorkspaceFromside => 'Lado de origem';
+
+  @override
+  String get mermaidWorkspaceToside => 'Lado de destino';
+
+  @override
+  String get mermaidWorkspaceToservice => 'Serviço de destino';
+
+  @override
+  String get mermaidWorkspacePerson => 'Pessoa';
+
+  @override
+  String get mermaidWorkspaceRelationship => 'Relação';
+
+  @override
+  String get mermaidWorkspaceFromID => 'ID de origem';
+
+  @override
+  String get mermaidWorkspaceToID => 'ID de destino';
+
+  @override
+  String get mermaidWorkspaceTaskcard => 'Cartão de tarefa';
+
+  @override
+  String get mermaidWorkspaceTaskID => 'ID da tarefa';
+
+  @override
+  String get mermaidWorkspaceCapabilitycurve => 'Curva de capacidade';
+
+  @override
+  String get mermaidWorkspaceCurvename => 'Nome da curva';
+
+  @override
+  String get mermaidWorkspaceAxis => 'Eixo';
+
+  @override
+  String get mermaidWorkspaceFlow => 'Fluxo';
+
+  @override
+  String get mermaidWorkspaceSource => 'Origem';
+
+  @override
+  String get mermaidWorkspaceTarget => 'Destino';
+
+  @override
+  String get mermaidWorkspaceAmount => 'Quantidade';
+
+  @override
+  String get mermaidWorkspacePoint => 'Ponto';
+
+  @override
+  String get mermaidWorkspaceXposition => 'Posição X';
+
+  @override
+  String get mermaidWorkspaceYposition => 'Posição Y';
+
+  @override
+  String get mermaidWorkspaceTreemapitem => 'Item do mapa';
+
+  @override
+  String get mermaidWorkspaceItem => 'Item';
+
+  @override
+  String get mermaidWorkspaceSet => 'Conjunto';
+
+  @override
+  String get mermaidWorkspaceSetID => 'ID do conjunto';
+
+  @override
+  String get mermaidWorkspaceSize => 'Tamanho';
+
+  @override
+  String get mermaidWorkspacePacketfield => 'Campo do pacote';
+
+  @override
+  String get mermaidWorkspaceStartbit => 'Bit inicial';
+
+  @override
+  String get mermaidWorkspaceEndbit => 'Bit final';
+
+  @override
+  String get mermaidWorkspaceCause => 'Causa';
+
+  @override
+  String get mermaidWorkspaceDomainitem => 'Item do domínio';
+
+  @override
+  String get mermaidWorkspaceEventframe => 'Quadro de evento';
+
+  @override
+  String get mermaidWorkspaceFrame => 'Quadro';
+
+  @override
+  String get mermaidWorkspaceType => 'Tipo';
+
+  @override
+  String get mermaidWorkspaceGrammarrule => 'Regra gramatical';
+
+  @override
+  String get mermaidWorkspaceRulename => 'Nome da regra';
+
+  @override
+  String get mermaidWorkspaceExpression => 'Expressão';
+
+  @override
+  String get mermaidWorkspaceComponent => 'Componente';
+
+  @override
+  String get mermaidWorkspaceEvolution => 'Evolução';
+
+  @override
+  String get mermaidWorkspaceVisibility => 'Visibilidade';
+
+  @override
+  String get mermaidWorkspaceEdit => 'Editar';
+
+  @override
+  String get mermaidWorkspaceLegend => 'Legenda';
+
+  @override
+  String get mermaidWorkspaceColor => 'Cor';
+
+  @override
+  String get mermaidWorkspaceBlue => 'Azul';
+
+  @override
+  String get mermaidWorkspaceGreen => 'Verde';
+
+  @override
+  String get mermaidWorkspaceOrange => 'Laranja';
+
+  @override
+  String get mermaidWorkspacePurple => 'Roxo';
+
+  @override
+  String get mermaidWorkspaceFit => 'Ajustar';
+
+  @override
+  String get mermaidWorkspaceAddbranch => 'Adicionar ramo';
+
+  @override
+  String get mermaidWorkspaceOptional => 'Opcional';
+
+  @override
+  String get mermaidWorkspaceOwner => 'Proprietário';
+
+  @override
+  String get mermaidWorkspaceAttribute => 'Atributo';
+
+  @override
+  String get mermaidWorkspaceMethod => 'Método';
+
+  @override
+  String get mermaidWorkspaceSibling => 'Mesmo nível';
+
+  @override
+  String get mermaidWorkspaceLeft => 'Esquerda';
+
+  @override
+  String get mermaidWorkspaceRight => 'Direita';
+
+  @override
+  String get mermaidWorkspaceTop => 'Acima';
+
+  @override
+  String get mermaidWorkspaceBottom => 'Abaixo';
+
+  @override
+  String get mermaidWorkspaceDefault => 'Padrão';
+
+  @override
+  String get mermaidWorkspaceForest => 'Floresta';
+
+  @override
+  String get mermaidWorkspaceNeutral => 'Neutro';
+
+  @override
+  String get mermaidWorkspaceDark => 'Escuro';
+
+  @override
+  String get mermaidWorkspaceLine => 'Linha';
+
+  @override
+  String get mermaidWorkspaceBar => 'Barra';
+
+  @override
+  String get mermaidWorkspaceCommand => 'Comando';
+
+  @override
+  String get mermaidWorkspaceProcessor => 'Processador';
+
+  @override
+  String get mermaidWorkspaceReadmodel => 'Modelo de leitura';
 }
