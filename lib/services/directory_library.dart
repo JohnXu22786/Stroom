@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 
 import '../widgets/file_manager_utils.dart';
 import '../utils/directory_store.dart';
+import '../utils/directory_file_kind.dart';
 import '../utils/file_record.dart';
 import '../utils/folder_path_utils.dart';
 import 'directory_mode.dart';
@@ -18,6 +19,13 @@ class DirectoryLibrary<T extends FileRecord> {
   final String root;
   final T Function(Map<String, dynamic>) fromMap;
   bool get _audio => root == 'tts_audio';
+  DirectoryFileKind? get _kind => switch (root) {
+        'pictures' => DirectoryFileKind.image,
+        'videos' => DirectoryFileKind.video,
+        'tts_audio' => DirectoryFileKind.audio,
+        'texts' => DirectoryFileKind.text,
+        _ => null,
+      };
   Future<DirectoryStore> get store => DirectoryMode.store(root);
 
   // Keep companion and primary operations together within the app isolate.
@@ -68,9 +76,22 @@ class DirectoryLibrary<T extends FileRecord> {
 
   Future<List<T>> records() => _run((s) async {
         final files = await s.scanFiles();
+        final audioPaths = DirectoryMode.unified
+            ? files.keys
+                .where((path) => DirectoryFileKindClassifier.matches(
+                    path, DirectoryFileKind.audio))
+                .toSet()
+            : <String>{};
+        final kind = DirectoryMode.unified ? _kind : null;
         return [
           for (final file in files.entries)
-            if (!_audio || !file.key.toLowerCase().endsWith('.txt'))
+            if (kind == null
+                ? (!_audio || !file.key.toLowerCase().endsWith('.txt'))
+                :
+                (DirectoryFileKindClassifier.matches(file.key, kind) &&
+                    (kind != DirectoryFileKind.text ||
+                        !DirectoryFileKindClassifier.isAudioCompanion(
+                            file.key, audioPaths))))
               await _record(s, file.key, stat: file.value),
         ];
       });
@@ -417,6 +438,17 @@ class DirectoryLibrary<T extends FileRecord> {
       T? expected,
       String? version,
       String? sourceVersion}) async {
+    if (DirectoryMode.unified && !folder && _kind != null) {
+      if (!DirectoryFileKindClassifier.matches(path, _kind!) ||
+          (_kind == DirectoryFileKind.text &&
+              await _isAudioCompanion(path))) {
+        throw DirectoryEntryUnavailable(path);
+      }
+    }
+    if (DirectoryMode.unified && folder && _kind != null) {
+      await _deleteProjectedFolder(path, _kind!);
+      return;
+    }
     Future<void> remove() => _run((s) async {
           if (version != null &&
               await s.version(path) != version.split('|').first)
@@ -457,6 +489,73 @@ class DirectoryLibrary<T extends FileRecord> {
     // A cancelled output was never published to a task.
     if (expected != null) return DirectoryMode.output(remove);
     return DirectoryMode.change(root, path, null, remove);
+  }
+
+  Future<bool> _isAudioCompanion(String path) async {
+    if (!path.toLowerCase().endsWith('.txt')) return false;
+    final audioPath = path.substring(0, path.length - 4);
+    if (!DirectoryFileKindClassifier.matches(
+      audioPath,
+      DirectoryFileKind.audio,
+    )) {
+      return false;
+    }
+    try {
+      await (await store).stat(audioPath);
+      return true;
+    } on DirectoryEntryUnavailable {
+      return false;
+    }
+  }
+
+  /// Removes only this typed projection from a shared folder tree. Other file
+  /// kinds keep their files and any directories that still contain them.
+  Future<void> _deleteProjectedFolder(
+    String path,
+    DirectoryFileKind kind,
+  ) async {
+    final s = await store;
+    final folders = <String>[];
+    final pending = <String>[path];
+    final audioPaths = <String>{};
+    final files = await s.scanFiles();
+    if (kind == DirectoryFileKind.text) {
+      audioPaths.addAll(
+        files.keys.where(
+          (file) =>
+              DirectoryFileKindClassifier.matches(
+                file,
+                DirectoryFileKind.audio,
+              ),
+        ),
+      );
+    }
+    while (pending.isNotEmpty) {
+      final current = pending.removeLast();
+      folders.add(current);
+      for (final entry in await s.list(current)) {
+        if (entry.isFolder) pending.add(entry.path);
+      }
+    }
+    final prefix = '$path/';
+    for (final file in files.keys.where((file) => file.startsWith(prefix))) {
+      if (!DirectoryFileKindClassifier.matches(file, kind) ||
+          (kind == DirectoryFileKind.text &&
+              DirectoryFileKindClassifier.isAudioCompanion(file, audioPaths))) {
+        continue;
+      }
+      await delete(file);
+    }
+    folders.sort((a, b) => b.length.compareTo(a.length));
+    for (final candidate in folders) {
+      if ((await s.list(candidate)).isEmpty) {
+        await DirectoryMode.change(root, candidate, null, () async {
+          await _run((store) async {
+            await store.delete(candidate, folderOnly: true);
+          });
+        });
+      }
+    }
   }
 
   Future<void> deleteFiles(List<String> paths) async {
