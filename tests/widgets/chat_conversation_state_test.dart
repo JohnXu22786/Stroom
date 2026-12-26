@@ -35,6 +35,60 @@ Widget _app(
 
 void main() {
   testWidgets(
+    'loading label uses the available phone width at normal and large text scales',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      for (final textScale in [1.0, 2.0]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('en'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: TextScaler.linear(textScale),
+              ),
+              child: child!,
+            ),
+            home: const Scaffold(
+              body: SizedBox(
+                width: 320,
+                height: 120,
+                child: ChatConversationStateView(
+                  state: ChatConversationState.loading,
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final labelSize = tester.getSize(
+          find
+              .ancestor(
+                of: find.byKey(const ValueKey('chat-loading-label')),
+                matching: find.byType(SizedBox),
+              )
+              .first,
+        );
+        final viewportSize = tester.getSize(
+          find.byType(ChatConversationStateView),
+        );
+        expect(labelSize.width, viewportSize.width);
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
+
+  testWidgets(
     'loading indicator remains square when the chat viewport is narrow',
     (tester) async {
       await tester.pumpWidget(

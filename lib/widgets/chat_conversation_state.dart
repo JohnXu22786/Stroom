@@ -50,7 +50,14 @@ class ChatConversationStateView extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          Text(l10n.chatLoadingConversation),
+          SizedBox(
+            width: double.infinity,
+            child: Text(
+              l10n.chatLoadingConversation,
+              key: const ValueKey('chat-loading-label'),
+              textAlign: TextAlign.center,
+            ),
+          ),
         ],
       );
     }
