@@ -351,26 +351,16 @@
   "ocrImageOrientationFailed": "이미지 방향을 바로잡을 수 없습니다. PNG, JPEG 또는 WebP로 변환한 뒤 다시 시도하세요.",
   "ocrImagePreparationFailed": "이미지를 처리할 수 없습니다. 다시 선택한 뒤 재시도하세요.",
   "homeTitle": "홈",
-  "homeWelcome": "Stroom에 오신 것을 환영합니다",
-  "homeChooseModule": "시작하려면 모듈을 선택하세요",
-  "homeOcrSubtitle": "텍스트 인식",
-  "homeAsrTitle": "음성 인식",
-  "homeAsrSubtitle": "음성을 텍스트로 변환",
+  "homeAllTools": "모든 도구",
+  "homeOcrTitle": "문자 인식",
+  "homeAsrTitle": "음성을 텍스트로",
   "homeWebDownloadTitle": "웹 미디어 다운로드",
-  "homeWebDownloadSubtitle": "웹페이지에서 오디오와 동영상 다운로드",
-  "homeAudioSeparationTitle": "오디오 분리",
-  "homeAudioSeparationSubtitle": "동영상에서 오디오 추출",
+  "homeAudioSeparationTitle": "오디오 추출",
   "homeTtsTitle": "텍스트 음성 변환",
-  "homeTtsSubtitle": "텍스트를 음성으로 변환",
   "homeChartsTitle": "차트 만들기",
-  "homeChartsSubtitle": "Mermaid 차트 편집기",
-  "homeMathTitle": "수학 그래프",
-  "homeMathSubtitle": "함수 그래프 그리기",
+  "homeMathTitle": "함수 그래프",
   "homeAnkiTitle": "Anki 플래시카드",
-  "homeAnkiSubtitle": "기억 보조 시스템",
   "homeTaskFlowTitle": "작업 흐름",
-  "homeTaskFlowEmpty": "여러 모듈을 차례로 실행하는 자동화 흐름을 만드세요",
-  "homeTaskFlowManage": "작업 흐름 {count, plural, one{{count}개 · 관리} other{{count}개 · 관리}}",
   "homeRecentTasks": "최근 작업",
   "homeViewAll": "모두 보기",
   "statusInProgress": "진행 중",
@@ -496,14 +486,6 @@
     "placeholders": {
       "error": {
         "type": "String"
-      }
-    }
-  },
-  "@homeTaskFlowManage": {
-    "description": "Number of task flows on the home screen",
-    "placeholders": {
-      "count": {
-        "type": "int"
       }
     }
   },

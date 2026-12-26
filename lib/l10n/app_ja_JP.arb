@@ -343,26 +343,16 @@
   "ocrImageOrientationFailed": "画像の向きを補正できませんでした。 PNG、JPEG、または WebP に変換して、再試行してください。",
   "ocrImagePreparationFailed": "画像を処理できませんでした。もう一度選択して、もう一度試してください。",
   "homeTitle": "家",
-  "homeWelcome": "スルームへようこそ",
-  "homeChooseModule": "開始するにはモジュールを選択してください",
-  "homeOcrSubtitle": "テキスト認識",
-  "homeAsrTitle": "音声認識",
-  "homeAsrSubtitle": "音声をテキストに変換",
-  "homeWebDownloadTitle": "ウェブメディアをダウンロードする",
-  "homeWebDownloadSubtitle": "Webページからオーディオとビデオをダウンロードする",
-  "homeAudioSeparationTitle": "音声の分離",
-  "homeAudioSeparationSubtitle": "ビデオから音声を抽出する",
-  "homeTtsTitle": "テキスト読み上げ",
-  "homeTtsSubtitle": "テキストを音声に変換する",
-  "homeChartsTitle": "チャートメーカー",
-  "homeChartsSubtitle": "マーメイドチャートエディター",
-  "homeMathTitle": "数学的なプロット",
-  "homeMathSubtitle": "プロット関数",
-  "homeAnkiTitle": "アンキのフラッシュカード",
-  "homeAnkiSubtitle": "記憶補助システム",
+  "homeAllTools": "すべてのツール",
+  "homeOcrTitle": "文字認識",
+  "homeAsrTitle": "音声文字起こし",
+  "homeWebDownloadTitle": "Webメディア保存",
+  "homeAudioSeparationTitle": "音声抽出",
+  "homeTtsTitle": "読み上げ",
+  "homeChartsTitle": "図表作成",
+  "homeMathTitle": "関数グラフ",
+  "homeAnkiTitle": "Anki カード",
   "homeTaskFlowTitle": "タスクフロー",
-  "homeTaskFlowEmpty": "複数のモジュールを順番に実行する自動フローを作成する",
-  "homeTaskFlowManage": "{count, plural, one{{count} 件のタスクフロー · 管理} other{{count} 件のタスクフロー · 管理}}",
   "homeRecentTasks": "最近のタスク",
   "homeViewAll": "すべて見る",
   "statusInProgress": "進行中",
@@ -3341,14 +3331,6 @@
     "placeholders": {
       "error": {
         "type": "String"
-      }
-    }
-  },
-  "@homeTaskFlowManage": {
-    "description": "Number of task flows on the home screen",
-    "placeholders": {
-      "count": {
-        "type": "int"
       }
     }
   },

@@ -1224,72 +1224,34 @@ class AppLocalizationsJa extends AppLocalizations {
   String get homeTitle => '家';
 
   @override
-  String get homeWelcome => 'スルームへようこそ';
+  String get homeAllTools => 'すべてのツール';
 
   @override
-  String get homeChooseModule => '開始するにはモジュールを選択してください';
+  String get homeOcrTitle => '文字認識';
 
   @override
-  String get homeOcrSubtitle => 'テキスト認識';
+  String get homeAsrTitle => '音声文字起こし';
 
   @override
-  String get homeAsrTitle => '音声認識';
+  String get homeWebDownloadTitle => 'Webメディア保存';
 
   @override
-  String get homeAsrSubtitle => '音声をテキストに変換';
+  String get homeAudioSeparationTitle => '音声抽出';
 
   @override
-  String get homeWebDownloadTitle => 'ウェブメディアをダウンロードする';
+  String get homeTtsTitle => '読み上げ';
 
   @override
-  String get homeWebDownloadSubtitle => 'Webページからオーディオとビデオをダウンロードする';
+  String get homeChartsTitle => '図表作成';
 
   @override
-  String get homeAudioSeparationTitle => '音声の分離';
+  String get homeMathTitle => '関数グラフ';
 
   @override
-  String get homeAudioSeparationSubtitle => 'ビデオから音声を抽出する';
-
-  @override
-  String get homeTtsTitle => 'テキスト読み上げ';
-
-  @override
-  String get homeTtsSubtitle => 'テキストを音声に変換する';
-
-  @override
-  String get homeChartsTitle => 'チャートメーカー';
-
-  @override
-  String get homeChartsSubtitle => 'マーメイドチャートエディター';
-
-  @override
-  String get homeMathTitle => '数学的なプロット';
-
-  @override
-  String get homeMathSubtitle => 'プロット関数';
-
-  @override
-  String get homeAnkiTitle => 'アンキのフラッシュカード';
-
-  @override
-  String get homeAnkiSubtitle => '記憶補助システム';
+  String get homeAnkiTitle => 'Anki カード';
 
   @override
   String get homeTaskFlowTitle => 'タスクフロー';
-
-  @override
-  String get homeTaskFlowEmpty => '複数のモジュールを順番に実行する自動フローを作成する';
-
-  @override
-  String homeTaskFlowManage(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count 件のタスクフロー · 管理',
-      one: '$count 件のタスクフロー · 管理',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get homeRecentTasks => '最近のタスク';
@@ -13144,72 +13106,34 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get homeTitle => '家';
 
   @override
-  String get homeWelcome => 'スルームへようこそ';
+  String get homeAllTools => 'すべてのツール';
 
   @override
-  String get homeChooseModule => '開始するにはモジュールを選択してください';
+  String get homeOcrTitle => '文字認識';
 
   @override
-  String get homeOcrSubtitle => 'テキスト認識';
+  String get homeAsrTitle => '音声文字起こし';
 
   @override
-  String get homeAsrTitle => '音声認識';
+  String get homeWebDownloadTitle => 'Webメディア保存';
 
   @override
-  String get homeAsrSubtitle => '音声をテキストに変換';
+  String get homeAudioSeparationTitle => '音声抽出';
 
   @override
-  String get homeWebDownloadTitle => 'ウェブメディアをダウンロードする';
+  String get homeTtsTitle => '読み上げ';
 
   @override
-  String get homeWebDownloadSubtitle => 'Webページからオーディオとビデオをダウンロードする';
+  String get homeChartsTitle => '図表作成';
 
   @override
-  String get homeAudioSeparationTitle => '音声の分離';
+  String get homeMathTitle => '関数グラフ';
 
   @override
-  String get homeAudioSeparationSubtitle => 'ビデオから音声を抽出する';
-
-  @override
-  String get homeTtsTitle => 'テキスト読み上げ';
-
-  @override
-  String get homeTtsSubtitle => 'テキストを音声に変換する';
-
-  @override
-  String get homeChartsTitle => 'チャートメーカー';
-
-  @override
-  String get homeChartsSubtitle => 'マーメイドチャートエディター';
-
-  @override
-  String get homeMathTitle => '数学的なプロット';
-
-  @override
-  String get homeMathSubtitle => 'プロット関数';
-
-  @override
-  String get homeAnkiTitle => 'アンキのフラッシュカード';
-
-  @override
-  String get homeAnkiSubtitle => '記憶補助システム';
+  String get homeAnkiTitle => 'Anki カード';
 
   @override
   String get homeTaskFlowTitle => 'タスクフロー';
-
-  @override
-  String get homeTaskFlowEmpty => '複数のモジュールを順番に実行する自動フローを作成する';
-
-  @override
-  String homeTaskFlowManage(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count 件のタスクフロー · 管理',
-      one: '$count 件のタスクフロー · 管理',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get homeRecentTasks => '最近のタスク';

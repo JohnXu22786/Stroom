@@ -1,11 +1,110 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:stroom/widgets/constrained_text.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/home_page.dart';
 
 void main() {
+  Finder icon(String name) => find.byWidgetPredicate((widget) =>
+      widget is SvgPicture &&
+      widget.bytesLoader is SvgAssetLoader &&
+      (widget.bytesLoader as SvgAssetLoader).assetName ==
+          'assets/icons/phosphor/$name.svg');
+
+  void expectDestination(WidgetTester tester, String name, bool selected) {
+    final svg = icon('${name}_${selected ? 'fill' : 'regular'}');
+    expect(svg, findsOneWidget);
+    final colors = Theme.of(tester.element(svg)).colorScheme;
+    expect(
+        tester.widget<SvgPicture>(svg).colorFilter,
+        ColorFilter.mode(selected ? colors.onSurface : colors.onSurfaceVariant,
+            BlendMode.srcIn));
+    final pill =
+        find.ancestor(of: svg, matching: find.byType(AnimatedContainer)).first;
+    expect(tester.getSize(pill), const Size(66, 40));
+    final decoration =
+        tester.widget<AnimatedContainer>(pill).decoration! as BoxDecoration;
+    expect(decoration.color,
+        selected ? colors.surfaceContainerHighest : Colors.transparent);
+  }
+
+  Future<void> pumpNavigation(WidgetTester tester, Size size,
+      {bool reduced = false}) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ProviderScope(
+        child: MaterialApp(
+      locale: const Locale('en'),
+      theme: reduced ? ThemeData.dark() : ThemeData.light(),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: reduced),
+          child: child!),
+      home: const HomePage(),
+    )));
+    await tester.pump();
+  }
+
+  testWidgets(
+      'rail and bottom bar only animate changed destinations across rotation',
+      (tester) async {
+    await pumpNavigation(tester, const Size(844, 390));
+    expectDestination(tester, 'home', true);
+    expectDestination(tester, 'chat', false);
+    expectDestination(tester, 'files', false);
+    expectDestination(tester, 'settings', false);
+    await tester.tap(icon('files_regular'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(icon('home_fill'), findsOneWidget);
+    expect(icon('home_regular'), findsOneWidget);
+    expect(icon('files_fill'), findsOneWidget);
+    expect(icon('files_regular'), findsOneWidget);
+    expect(icon('chat_regular'), findsOneWidget);
+    expect(icon('settings_regular'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pump();
+    expectDestination(tester, 'files', true);
+    expectDestination(tester, 'home', false);
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pump();
+    expect(find.byType(NavigationRail), findsNothing);
+    expectDestination(tester, 'files', true);
+    await tester.tap(icon('home_regular'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(icon('chat_regular'), findsOneWidget);
+    expect(icon('settings_regular'), findsOneWidget);
+    tester.view.physicalSize = const Size(844, 390);
+    await tester.pump();
+    expect(find.byType(NavigationRail), findsOneWidget);
+    expectDestination(tester, 'home', true);
+    expectDestination(tester, 'files', false);
+  });
+
+  testWidgets('short dark rail scrolls to Settings and respects reduced motion',
+      (tester) async {
+    await pumpNavigation(tester, const Size(640, 240), reduced: true);
+    await tester.ensureVisible(icon('settings_regular'));
+    await tester.pump();
+    await tester.tap(icon('settings_regular'));
+    await tester.pump();
+    expect(icon('settings_regular'), findsNothing);
+    expect(icon('home_fill'), findsNothing);
+    expectDestination(tester, 'settings', true);
+    expectDestination(tester, 'home', false);
+    final pill = find
+        .ancestor(
+            of: icon('settings_fill'), matching: find.byType(AnimatedContainer))
+        .first;
+    expect(tester.widget<AnimatedContainer>(pill).duration, Duration.zero);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('icon-only bottom navigation exposes localized tab labels', (
     tester,
   ) async {
@@ -113,5 +212,19 @@ void main() {
       tester.getSemantics(settingsLabel).label,
       'Einstellungen\nTab 4 von 4',
     );
+
+    // Enlarged translations on a small landscape screen must leave room
+    // for the Home controls and reveal the full label inside the rail.
+    tester.view.physicalSize = const Size(320, 280);
+    tester.platformDispatcher.textScaleFactorTestValue = 3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pump();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(find.descendant(of: settingsLabel, matching: find.byType(ClipRect)),
+        findsWidgets);
+    await tester.ensureVisible(settingsLabel);
+    await tester.pump();
+    expect(tester.getSemantics(settingsLabel).label, contains('Einstellungen'));
   });
 }

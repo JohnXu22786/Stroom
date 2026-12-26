@@ -1293,74 +1293,34 @@ class AppLocalizationsEs extends AppLocalizations {
   String get homeTitle => 'Hogar';
 
   @override
-  String get homeWelcome => 'Bienvenido a Stroom';
+  String get homeAllTools => 'Todas las herramientas';
 
   @override
-  String get homeChooseModule => 'Elija un módulo para comenzar';
+  String get homeOcrTitle => 'Reconocer texto';
 
   @override
-  String get homeOcrSubtitle => 'Reconocimiento de texto';
-
-  @override
-  String get homeAsrTitle => 'reconocimiento de voz';
-
-  @override
-  String get homeAsrSubtitle => 'Discurso a texto';
+  String get homeAsrTitle => 'Voz a texto';
 
   @override
   String get homeWebDownloadTitle => 'Descargar medios web';
 
   @override
-  String get homeWebDownloadSubtitle =>
-      'Descargar audio y vídeo de páginas web.';
-
-  @override
-  String get homeAudioSeparationTitle => 'Separación de audio';
-
-  @override
-  String get homeAudioSeparationSubtitle => 'Extraer audio de vídeo';
+  String get homeAudioSeparationTitle => 'Extraer audio';
 
   @override
   String get homeTtsTitle => 'Texto a voz';
 
   @override
-  String get homeTtsSubtitle => 'Convertir texto a voz';
+  String get homeChartsTitle => 'Crear gráficos';
 
   @override
-  String get homeChartsTitle => 'Creador de gráficos';
+  String get homeMathTitle => 'Graficar funciones';
 
   @override
-  String get homeChartsSubtitle => 'Editor de gráficos de sirena';
-
-  @override
-  String get homeMathTitle => 'trazado matemático';
-
-  @override
-  String get homeMathSubtitle => 'Funciones de trazado';
-
-  @override
-  String get homeAnkiTitle => 'Tarjetas didácticas de Anki';
-
-  @override
-  String get homeAnkiSubtitle => 'Sistema de ayuda a la memoria';
+  String get homeAnkiTitle => 'Tarjetas Anki';
 
   @override
   String get homeTaskFlowTitle => 'Flujos de tareas';
-
-  @override
-  String get homeTaskFlowEmpty =>
-      'Cree un flujo automatizado para ejecutar varios módulos en secuencia';
-
-  @override
-  String homeTaskFlowManage(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count flujos de tareas · Administrar',
-      one: '$count flujo de tareas · Administrar',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get homeRecentTasks => 'Tareas recientes';
@@ -13728,74 +13688,34 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   String get homeTitle => 'Hogar';
 
   @override
-  String get homeWelcome => 'Bienvenido a Stroom';
+  String get homeAllTools => 'Todas las herramientas';
 
   @override
-  String get homeChooseModule => 'Elija un módulo para comenzar';
+  String get homeOcrTitle => 'Reconocer texto';
 
   @override
-  String get homeOcrSubtitle => 'Reconocimiento de texto';
-
-  @override
-  String get homeAsrTitle => 'reconocimiento de voz';
-
-  @override
-  String get homeAsrSubtitle => 'Discurso a texto';
+  String get homeAsrTitle => 'Voz a texto';
 
   @override
   String get homeWebDownloadTitle => 'Descargar medios web';
 
   @override
-  String get homeWebDownloadSubtitle =>
-      'Descargar audio y vídeo de páginas web.';
-
-  @override
-  String get homeAudioSeparationTitle => 'Separación de audio';
-
-  @override
-  String get homeAudioSeparationSubtitle => 'Extraer audio de vídeo';
+  String get homeAudioSeparationTitle => 'Extraer audio';
 
   @override
   String get homeTtsTitle => 'Texto a voz';
 
   @override
-  String get homeTtsSubtitle => 'Convertir texto a voz';
+  String get homeChartsTitle => 'Crear gráficos';
 
   @override
-  String get homeChartsTitle => 'Creador de gráficos';
+  String get homeMathTitle => 'Graficar funciones';
 
   @override
-  String get homeChartsSubtitle => 'Editor de gráficos de sirena';
-
-  @override
-  String get homeMathTitle => 'trazado matemático';
-
-  @override
-  String get homeMathSubtitle => 'Funciones de trazado';
-
-  @override
-  String get homeAnkiTitle => 'Tarjetas didácticas de Anki';
-
-  @override
-  String get homeAnkiSubtitle => 'Sistema de ayuda a la memoria';
+  String get homeAnkiTitle => 'Tarjetas Anki';
 
   @override
   String get homeTaskFlowTitle => 'Flujos de tareas';
-
-  @override
-  String get homeTaskFlowEmpty =>
-      'Cree un flujo automatizado para ejecutar varios módulos en secuencia';
-
-  @override
-  String homeTaskFlowManage(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count flujos de tareas · Administrar',
-      one: '$count flujo de tareas · Administrar',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get homeRecentTasks => 'Tareas recientes';

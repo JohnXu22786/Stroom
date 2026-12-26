@@ -343,26 +343,16 @@
   "ocrImageOrientationFailed": "No se pudo corregir la orientación de la imagen. Conviértelo a PNG, JPEG o WebP e inténtalo de nuevo.",
   "ocrImagePreparationFailed": "La imagen no se pudo procesar. Selecciónelo nuevamente e inténtelo nuevamente.",
   "homeTitle": "Hogar",
-  "homeWelcome": "Bienvenido a Stroom",
-  "homeChooseModule": "Elija un módulo para comenzar",
-  "homeOcrSubtitle": "Reconocimiento de texto",
-  "homeAsrTitle": "reconocimiento de voz",
-  "homeAsrSubtitle": "Discurso a texto",
+  "homeAllTools": "Todas las herramientas",
+  "homeOcrTitle": "Reconocer texto",
+  "homeAsrTitle": "Voz a texto",
   "homeWebDownloadTitle": "Descargar medios web",
-  "homeWebDownloadSubtitle": "Descargar audio y vídeo de páginas web.",
-  "homeAudioSeparationTitle": "Separación de audio",
-  "homeAudioSeparationSubtitle": "Extraer audio de vídeo",
+  "homeAudioSeparationTitle": "Extraer audio",
   "homeTtsTitle": "Texto a voz",
-  "homeTtsSubtitle": "Convertir texto a voz",
-  "homeChartsTitle": "Creador de gráficos",
-  "homeChartsSubtitle": "Editor de gráficos de sirena",
-  "homeMathTitle": "trazado matemático",
-  "homeMathSubtitle": "Funciones de trazado",
-  "homeAnkiTitle": "Tarjetas didácticas de Anki",
-  "homeAnkiSubtitle": "Sistema de ayuda a la memoria",
+  "homeChartsTitle": "Crear gráficos",
+  "homeMathTitle": "Graficar funciones",
+  "homeAnkiTitle": "Tarjetas Anki",
   "homeTaskFlowTitle": "Flujos de tareas",
-  "homeTaskFlowEmpty": "Cree un flujo automatizado para ejecutar varios módulos en secuencia",
-  "homeTaskFlowManage": "{count, plural, one{{count} flujo de tareas · Administrar} other{{count} flujos de tareas · Administrar}}",
   "homeRecentTasks": "Tareas recientes",
   "homeViewAll": "Ver todo",
   "statusInProgress": "En curso",
@@ -3341,14 +3331,6 @@
     "placeholders": {
       "error": {
         "type": "String"
-      }
-    }
-  },
-  "@homeTaskFlowManage": {
-    "description": "Number of task flows on the home screen",
-    "placeholders": {
-      "count": {
-        "type": "int"
       }
     }
   },

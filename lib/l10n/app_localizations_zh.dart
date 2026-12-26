@@ -1190,71 +1190,34 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeTitle => '主页';
 
   @override
-  String get homeWelcome => '欢迎使用 Stroom';
+  String get homeAllTools => '全部工具';
 
   @override
-  String get homeChooseModule => '选择一个功能模块开始使用';
+  String get homeOcrTitle => '文字识别';
 
   @override
-  String get homeOcrSubtitle => '文字识别';
-
-  @override
-  String get homeAsrTitle => '语音识别';
-
-  @override
-  String get homeAsrSubtitle => '语音转文字';
+  String get homeAsrTitle => '语音转文字';
 
   @override
   String get homeWebDownloadTitle => '下载网页资源';
 
   @override
-  String get homeWebDownloadSubtitle => '下载网页中的音视频';
+  String get homeAudioSeparationTitle => '提取音频';
 
   @override
-  String get homeAudioSeparationTitle => '音频分离';
-
-  @override
-  String get homeAudioSeparationSubtitle => '从视频中提取音频';
-
-  @override
-  String get homeTtsTitle => '语音合成';
-
-  @override
-  String get homeTtsSubtitle => '文字转语音';
+  String get homeTtsTitle => '文字转语音';
 
   @override
   String get homeChartsTitle => '图表制作';
 
   @override
-  String get homeChartsSubtitle => 'Mermaid 图表编辑';
-
-  @override
-  String get homeMathTitle => '数学绘图';
-
-  @override
-  String get homeMathSubtitle => '函数绘图';
+  String get homeMathTitle => '函数绘图';
 
   @override
   String get homeAnkiTitle => 'Anki 闪卡';
 
   @override
-  String get homeAnkiSubtitle => '记忆辅助系统';
-
-  @override
   String get homeTaskFlowTitle => '任务流';
-
-  @override
-  String get homeTaskFlowEmpty => '创建一个自动化任务流，依次执行多个功能';
-
-  @override
-  String homeTaskFlowManage(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count 个任务流 · 点击管理',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get homeRecentTasks => '最近任务';
@@ -12781,71 +12744,34 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get homeTitle => '主页';
 
   @override
-  String get homeWelcome => '欢迎使用 Stroom';
+  String get homeAllTools => '全部工具';
 
   @override
-  String get homeChooseModule => '选择一个功能模块开始使用';
+  String get homeOcrTitle => '文字识别';
 
   @override
-  String get homeOcrSubtitle => '文字识别';
-
-  @override
-  String get homeAsrTitle => '语音识别';
-
-  @override
-  String get homeAsrSubtitle => '语音转文字';
+  String get homeAsrTitle => '语音转文字';
 
   @override
   String get homeWebDownloadTitle => '下载网页资源';
 
   @override
-  String get homeWebDownloadSubtitle => '下载网页中的音视频';
+  String get homeAudioSeparationTitle => '提取音频';
 
   @override
-  String get homeAudioSeparationTitle => '音频分离';
-
-  @override
-  String get homeAudioSeparationSubtitle => '从视频中提取音频';
-
-  @override
-  String get homeTtsTitle => '语音合成';
-
-  @override
-  String get homeTtsSubtitle => '文字转语音';
+  String get homeTtsTitle => '文字转语音';
 
   @override
   String get homeChartsTitle => '图表制作';
 
   @override
-  String get homeChartsSubtitle => 'Mermaid 图表编辑';
-
-  @override
-  String get homeMathTitle => '数学绘图';
-
-  @override
-  String get homeMathSubtitle => '函数绘图';
+  String get homeMathTitle => '函数绘图';
 
   @override
   String get homeAnkiTitle => 'Anki 闪卡';
 
   @override
-  String get homeAnkiSubtitle => '记忆辅助系统';
-
-  @override
   String get homeTaskFlowTitle => '任务流';
-
-  @override
-  String get homeTaskFlowEmpty => '创建一个自动化任务流，依次执行多个功能';
-
-  @override
-  String homeTaskFlowManage(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count 个任务流 · 点击管理',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get homeRecentTasks => '最近任务';
