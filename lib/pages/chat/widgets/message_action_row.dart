@@ -145,6 +145,7 @@ class MessageActionRow extends StatelessWidget {
     children.add(
       ActionButton(
         icon: Icons.delete_outline,
+        destructive: true,
         tooltip: AppLocalizations.of(context)!.actionDelete,
         onPressed: onDelete,
       ),
@@ -182,11 +183,11 @@ class UserMessageMenu extends StatelessWidget {
         constraints: modalBottomSheetWidthConstraints(context),
         useSafeArea: true,
         isScrollControlled: true,
-        builder: (context) => SafeArea(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                    maxHeight:
-                        (MediaQuery.sizeOf(context).height * .8).clamp(0, 640)),
+        builder: (context) => ConstrainedBox(
+              constraints: BoxConstraints(
+                  maxHeight:
+                      (MediaQuery.sizeOf(context).height * .8).clamp(0, 640)),
+              child: SafeArea(
                 child: SingleChildScrollView(
                     child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -229,6 +230,7 @@ class UserMessageMenu extends StatelessWidget {
           child: ConstrainedText(label, maxLines: 1),
         );
     return MenuAnchor(
+      crossAxisUnconstrained: false,
       style: StroomMenuStyle.dropdownMenu(theme.colorScheme),
       menuChildren: [
         Padding(
@@ -250,7 +252,7 @@ class UserMessageMenu extends StatelessWidget {
       ],
       builder: (context, menu, child) {
         void open() => menu.open();
-        return CallbackShortcuts(
+        final shortcuts = CallbackShortcuts(
             bindings: {
               const SingleActivator(LogicalKeyboardKey.contextMenu): open,
               const SingleActivator(LogicalKeyboardKey.f10, shift: true): open,
@@ -280,6 +282,15 @@ class UserMessageMenu extends StatelessWidget {
                 ),
               );
             })));
+        // MenuAnchor is an overlay, so the nested chat navigator needs an
+        // explicit back handler while it is open.
+        return PopScope(
+          canPop: !menu.isOpen,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop && menu.isOpen) menu.close();
+          },
+          child: shortcuts,
+        );
       },
       child: child,
     );

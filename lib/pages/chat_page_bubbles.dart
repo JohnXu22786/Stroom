@@ -938,7 +938,11 @@ extension _ChatPageBubblesExt on _ChatPageState {
         .where((seg) =>
             seg is! ReasoningSegment ||
             (seg.sectionIndex < reasoning.length &&
-                reasoning[seg.sectionIndex].isNotEmpty))
+                // The live marker is a space until the manager supplies
+                // a snapshot. Blank settled thoughts do not count as steps.
+                (seg.isStreaming
+                    ? reasoning[seg.sectionIndex].isNotEmpty
+                    : reasoning[seg.sectionIndex].trim().isNotEmpty)))
         .toList();
     var toolIndex = 0;
     final plan = !canFold ||
@@ -1652,6 +1656,15 @@ extension _ChatPageBubblesExt on _ChatPageState {
     // otherwise show an empty blue bubble. Whitespace-only content is
     // treated as no text (the composer already trims before sending).
     final hasText = message.text.trim().isNotEmpty;
+    // A legacy empty record has no bubble or attachment to long-press.
+    if (!hasText && !hasAttachments) {
+      return Builder(
+          builder: (context) => IconButton(
+                icon: const Icon(Icons.more_horiz),
+                tooltip: AppLocalizations.of(context)!.assistantMoreActions,
+                onPressed: () => MenuController.maybeOf(context)?.open(),
+              ));
+    }
     final hasSearchMatch = _isSearching &&
         _searchQuery.isNotEmpty &&
         _searchMatchFirstIndexByMessageId.containsKey(message.id);

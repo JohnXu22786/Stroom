@@ -255,9 +255,7 @@ void main() {
             StreamingReasoningAppend(
                 sequence: 0,
                 sectionIndex: 0,
-                text: restored
-                    ? '\nfull reasoning'
-                    : manager.liveReasoning.single);
+                text: restored ? '\nfull reasoning' : 'heading\n\n');
         await tester.pump();
         if (stop) {
           await tester.tap(find.byIcon(Icons.stop_circle_outlined));
@@ -271,6 +269,15 @@ void main() {
         }
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
+        if (!restored) {
+          // Finalization drains the throttled tail after the first answer
+          // token but before persistence completes.
+          c.read(streamingReasoningAppendProvider('test-conv').notifier).state =
+              const StreamingReasoningAppend(
+                  sequence: 1, sectionIndex: 0, text: 'full reasoning');
+          await tester.pump();
+          expect(find.text('思考中'), findsNothing);
+        }
         expect(find.text('heading'), findsOneWidget);
         await tester.tap(find.text('思考'));
         await tester.pump();

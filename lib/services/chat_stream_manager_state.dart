@@ -190,7 +190,13 @@ class _ConversationStreamState {
   }
 
   void endReasoningSection() {
-    if (_reasoningSectionActive) _reasoningSections.add(_reasoningSnapshot);
+    // Keep one slot per completed tool round, even if the first round
+    // contained only text. Later empty rounds already have a placeholder
+    // from the previous boundary. appendReasoning replaces only the last
+    // (next round) placeholder.
+    if (_reasoningSectionActive || _reasoningSections.isEmpty) {
+      _reasoningSections.add(_reasoningSnapshot);
+    }
     _reasoningSections.add('');
     _reasoningBuffer.clear();
     _reasoningBufferSnapshot = null;

@@ -10,6 +10,33 @@ import 'package:stroom/providers/conversation_provider.dart';
 
 void main() {
   group('ReasoningSection (Single section)', () {
+    testWidgets('expanded status wraps the French label at large scale',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 1000);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 4;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(ProviderScope(
+          child: MaterialApp(
+        locale: const Locale('fr'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: Scaffold(
+            body: ReasoningSection(
+          sections: ReasoningSectionData(texts: ['body'], streaming: false),
+          messageId: 'wide-status',
+        )),
+      )));
+      final label = find.text('Réflexion terminée');
+      final height = tester.getSize(label).height;
+      await tester.tap(label);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(label).height, greaterThan(height));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 1));
+    });
+
     testWidgets('shows reasoning button with label when content exists', (
       tester,
     ) async {

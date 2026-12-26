@@ -85,12 +85,11 @@ class ProcessRow extends StatelessWidget {
       required this.child,
       this.preview = '',
       this.error = false,
-      this.badge,
-      this.wrapLabel = false});
+      this.badge});
   final String label, preview;
   final Widget icon, child;
   final Widget? badge;
-  final bool expanded, error, wrapLabel;
+  final bool expanded, error;
   final VoidCallback? onToggle;
   @override
   Widget build(BuildContext context) {
@@ -157,8 +156,8 @@ class ProcessRow extends StatelessWidget {
   }
 
   Widget _title(TextStyle style, Color color) {
-    if (expanded && wrapLabel) return Text(label, style: style);
-    if (expanded || preview.isEmpty) return _Preview(label, style);
+    if (expanded) return Text(label, style: style);
+    if (preview.isEmpty) return _Preview(label, style);
     return LayoutBuilder(builder: (context, box) {
       const gap = 15.0;
       if (box.maxWidth < gap) return _Preview(label, style);

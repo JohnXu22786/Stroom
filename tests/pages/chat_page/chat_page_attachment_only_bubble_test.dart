@@ -176,6 +176,12 @@ void main() {
         ]);
 
         expect(find.byType(SimpleTextMessage), findsNothing);
+        await tester.tap(find.descendant(
+            of: find.byType(UserMessageMenu),
+            matching: find.byIcon(Icons.more_horiz)));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
+        expect(find.byIcon(Icons.delete_outline), findsOneWidget);
       },
     );
 

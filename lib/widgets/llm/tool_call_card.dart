@@ -73,7 +73,6 @@ class _ToolCallCardState extends State<ToolCallCard>
       key: ValueKey(_collapsible),
       label: data.name,
       preview: preview,
-      wrapLabel: true,
       expanded: _showDetails,
       error: data.status == ToolCallStatus.error,
       onToggle: _collapsible ? _toggle : null,

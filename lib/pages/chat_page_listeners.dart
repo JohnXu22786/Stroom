@@ -137,6 +137,11 @@ extension _ChatPageListenersExt on _ChatPageState {
         shouldRebuild = true;
       }
       if (_isReasoningCompletedForMsg[msgId] ?? false) {
+        // Finalization can publish a throttled tail already included in
+        // the snapshot taken when this section's answer began.
+        if (!shouldRebuild && _restoredThoughtComplete(convId, updated)) {
+          return;
+        }
         _isReasoningCompletedForMsg[msgId] = false;
         shouldRebuild = true;
       }

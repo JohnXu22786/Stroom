@@ -264,6 +264,23 @@ void main() {
     });
   }
 
+  testWidgets('whitespace thoughts do not create a completed group',
+      (tester) async {
+    await tester.pumpWidget(shell(initialMessages: [
+      ChatMessage(
+          id: 'history',
+          role: 'assistant',
+          content: 'answer',
+          reasoningSections: const [' \n', 'real thought'],
+          textSections: const ['', 'answer'])
+    ]));
+    await tester.pumpAndSettle();
+    expect(find.byType(TurnProcess), findsNothing);
+    expect(find.text('real thought'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 2));
+  });
+
   testWidgets('block-only history keeps its thought and one trailing answer',
       (tester) async {
     await tester.pumpWidget(shell(initialMessages: [
@@ -769,6 +786,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
     expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.delete_outline), findsNothing);
+    expect(target, findsOneWidget);
   });
 
   testWidgets('short editor leaves a scrollable effort slider', (tester) async {

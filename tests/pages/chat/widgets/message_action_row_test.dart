@@ -72,7 +72,15 @@ void main() {
     testWidgets('text selection respects panel limits, short=$short',
         (tester) async {
       tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(600, 1000);
+      tester.view.physicalSize =
+          short ? const Size(320, 1000) : const Size(600, 1000);
+      if (short) {
+        tester.platformDispatcher.textScaleFactorTestValue = 4;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      } else {
+        tester.view.padding = const FakeViewPadding(bottom: 34);
+        tester.view.viewPadding = const FakeViewPadding(bottom: 34);
+      }
       addTearDown(tester.view.reset);
       await tester.pumpWidget(MaterialApp(
           locale: Locale(short ? 'fr' : 'en'),
@@ -80,7 +88,7 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           home: Scaffold(
               body: UserMessageMenu(
-                  timestamp: 'today',
+                  timestamp: '2026-10-01 10:55',
                   actions: MessageActionRow(
                       isAi: false,
                       messageText: 'message ' * 1000,
@@ -92,12 +100,20 @@ void main() {
                   child: const Text('message')))));
       await tester.longPress(find.text('message'));
       await tester.pumpAndSettle();
+      if (short) {
+        for (final item in [
+          find.text('2026-10-01 10:55'),
+          find.byType(MenuItemButton).at(1)
+        ]) {
+          final rect = tester.getRect(item);
+          expect(rect.left, greaterThanOrEqualTo(0));
+          expect(rect.right, lessThanOrEqualTo(320));
+        }
+      }
       await tester.tap(find.byIcon(Icons.text_fields));
       await tester.pumpAndSettle();
       if (short) {
         tester.view.physicalSize = const Size(320, 160);
-        tester.platformDispatcher.textScaleFactorTestValue = 4;
-        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
         expect(tester.takeException(), isNull);
@@ -170,6 +186,10 @@ void main() {
         expect(find.byIcon(Icons.copy), findsOneWidget);
         expect(find.byIcon(Icons.refresh), findsOneWidget);
         expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+        final deleteContext = tester.element(find.byIcon(Icons.delete_outline));
+        expect(IconTheme.of(deleteContext).color,
+            Theme.of(deleteContext).colorScheme.error);
+
         expect(find.byIcon(Icons.edit_outlined), findsNothing);
       },
     );

@@ -142,7 +142,6 @@ class _GroupState extends State<_Group> with ProcessExpansion<_Group> {
   @override
   Widget build(BuildContext context) => ProcessRow(
       label: widget.label,
-      wrapLabel: true,
       icon: Icon(widget.icon),
       expanded: expanded,
       onToggle: toggleExpansion,
