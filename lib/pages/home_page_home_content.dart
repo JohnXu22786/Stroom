@@ -109,357 +109,296 @@ final homeStatusCountsProvider =
 });
 
 extension _HomePageHomeContentExt on _HomePageState {
-  /// 构建模块化首页内容
   Widget _buildHomeContent() {
-    final cs = Theme.of(context).colorScheme;
+    final size = MediaQuery.sizeOf(context);
+    final wide = size.width >= 680;
+    final compact = wide && size.height < 500;
+    final columns = switch (size.width) { < 320 => 2, < 360 => 3, _ => 4 };
+    final theme = Theme.of(context);
     final counts = ref.watch(homeStatusCountsProvider);
-    final inProgressCount = counts.inProgress;
-    final completedCount = counts.completed;
-    final failedCount = counts.failed;
+    final flows = _buildTaskFlowCard(context, showShortcuts: wide && !compact);
+    final gap = wide && !compact ? 24.0 : 12.0;
+    final inset = wide && !compact
+        ? 40.0
+        : size.width < 360
+            ? 12.0
+            : 16.0;
 
     return SafeArea(
-      top: true,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-        // Whole content scrolls so short/landscape screens don't overflow
-        // (the module grid is shrink-wrapped — a fixed handful of cards,
-        // no perf concern).
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header — no notification button (replaced by status card)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Row(
-                  children: [
-                    Icon(Icons.auto_awesome, size: 24, color: cs.primary),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: ConstrainedText(
-                        AppLocalizations.of(context)!.homeWelcome,
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                          color: cs.onSurface,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
+      child: SingleChildScrollView(
+        padding: EdgeInsets.all(inset),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1120),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Icon(Icons.auto_awesome, color: theme.colorScheme.primary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                      child: ConstrainedText('Stroom',
+                          maxLines: 1,
+                          style: theme.textTheme.headlineSmall
+                              ?.copyWith(fontWeight: FontWeight.bold))),
+                ]),
+                SizedBox(height: gap),
+                LayoutBuilder(builder: (context, constraints) {
+                  // The navigation rail can grow substantially at large text scales.
+                  final split = wide && constraints.maxWidth >= 480;
+                  final available = constraints.maxWidth - gap;
+                  final taskWidth =
+                      split ? available * 10 / 17 : constraints.maxWidth;
+                  final tasks = _buildStatusCard(context, counts.inProgress,
+                      counts.completed, counts.failed,
+                      compact: compact, width: taskWidth);
+                  if (!split) {
+                    return Column(
+                        children: [tasks, SizedBox(height: gap), flows]);
+                  }
+                  return IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SizedBox(width: taskWidth, child: tasks),
+                        SizedBox(width: gap),
+                        Expanded(child: flows)
+                      ],
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                AppLocalizations.of(context)!.homeChooseModule,
-                style: TextStyle(fontSize: 14, color: cs.onSurfaceVariant),
-              ),
-              const SizedBox(height: 16),
-              // Status card — shows task counts by status
-              _buildStatusCard(
-                context,
-                inProgressCount,
-                completedCount,
-                failedCount,
-              ),
-              const SizedBox(height: 16),
-              // Full-width task flow entry below recent tasks
-              _buildTaskFlowCard(context),
-              const SizedBox(height: 16),
-              // Module grid — a Wrap (NOT a GridView): a scrollable grid
-              // registers its own drag recognizer even with
-              // NeverScrollableScrollPhysics and swallows page swipes that
-              // start on it (deepest recognizer wins the gesture arena).
-              // Fixed handful of cards — no perf concern.
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final width = constraints.maxWidth;
-                  // Same column math as the old
-                  // SliverGridDelegateWithMaxCrossAxisExtent(180, spacing 12):
-                  // ceil(width / (180 + 12)) — floor(width/180) would give
-                  // fewer, much wider columns on phones.
-                  final cols = math.max(1, (width / 192).ceil());
-                  final cardWidth = (width - (cols - 1) * 12) / cols;
-                  return Wrap(
-                    spacing: 12,
-                    runSpacing: 12,
-                    children: [
-                      for (final card in _moduleCards())
-                        SizedBox(
-                          width: cardWidth,
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(
-                              minHeight: cardWidth / 1.2,
-                            ),
-                            child: card,
-                          ),
-                        ),
-                    ],
                   );
-                },
-              ),
-            ],
+                }),
+                SizedBox(height: gap),
+                if (wide && !compact) ...[
+                  ConstrainedText(AppLocalizations.of(context)!.homeAllTools,
+                      maxLines: 2,
+                      style: theme.textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 16),
+                ],
+                _buildTools(columns, wide: wide, compact: compact),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  List<Widget> _moduleCards() {
-    return [
-      _buildModuleCard(
-        icon: Icons.text_snippet,
-        label: 'OCR',
-        subtitle: AppLocalizations.of(context)!.homeOcrSubtitle,
-        color: Colors.teal,
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const OcrPage()),
-          );
-        },
+  // Keep a single scrollable so drags starting on tools scroll the whole page.
+  Widget _buildTools(int columns, {required bool wide, required bool compact}) {
+    final strings = AppLocalizations.of(context)!;
+    final tools = [
+      (Icons.text_snippet, strings.homeOcrTitle, Colors.teal, const OcrPage()),
+      (
+        Icons.multitrack_audio,
+        strings.homeAsrTitle,
+        Colors.deepPurple,
+        const AsrPage()
       ),
-      _buildModuleCard(
-        icon: Icons.multitrack_audio,
-        label: AppLocalizations.of(context)!.homeAsrTitle,
-        subtitle: AppLocalizations.of(context)!.homeAsrSubtitle,
-        color: Colors.deepPurple,
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const AsrPage()),
-          );
-        },
+      (
+        Icons.language,
+        strings.homeWebDownloadTitle,
+        Colors.purple,
+        const CatCatchPage()
       ),
-      _buildModuleCard(
-        icon: Icons.language,
-        label: AppLocalizations.of(context)!.homeWebDownloadTitle,
-        subtitle: AppLocalizations.of(context)!.homeWebDownloadSubtitle,
-        subtitleSpeed: 24,
-        color: Colors.purple,
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const CatCatchPage()),
-          );
-        },
+      (
+        Icons.music_note,
+        strings.homeAudioSeparationTitle,
+        Colors.indigo,
+        const AudioSeparationPage()
       ),
-      _buildModuleCard(
-        icon: Icons.music_note,
-        label: AppLocalizations.of(context)!.homeAudioSeparationTitle,
-        subtitle: AppLocalizations.of(context)!.homeAudioSeparationSubtitle,
-        color: Colors.indigo,
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const AudioSeparationPage()),
-          );
-        },
+      (
+        Icons.record_voice_over,
+        strings.homeTtsTitle,
+        Colors.cyan,
+        const TTSCreatePage()
       ),
-      _buildModuleCard(
-        icon: Icons.record_voice_over,
-        label: AppLocalizations.of(context)!.homeTtsTitle,
-        subtitle: AppLocalizations.of(context)!.homeTtsSubtitle,
-        color: Colors.cyan,
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const TTSCreatePage()),
-          );
-        },
+      (
+        Icons.account_tree,
+        strings.homeChartsTitle,
+        Colors.orange,
+        const MermaidChartPage()
       ),
-      _buildModuleCard(
-        icon: Icons.account_tree,
-        label: AppLocalizations.of(context)!.homeChartsTitle,
-        subtitle: AppLocalizations.of(context)!.homeChartsSubtitle,
-        color: Colors.orange,
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const MermaidChartPage()),
-          );
-        },
+      (
+        Icons.functions,
+        strings.homeMathTitle,
+        Colors.blue,
+        const MathDrawingPage()
       ),
-      _buildModuleCard(
-        icon: Icons.functions,
-        label: AppLocalizations.of(context)!.homeMathTitle,
-        subtitle: AppLocalizations.of(context)!.homeMathSubtitle,
-        color: Colors.blue,
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const MathDrawingPage()),
-          );
-        },
-      ),
-      _buildModuleCard(
-        icon: Icons.auto_stories,
-        label: AppLocalizations.of(context)!.homeAnkiTitle,
-        subtitle: AppLocalizations.of(context)!.homeAnkiSubtitle,
-        // blueGrey: 与 OCR 的 teal 区分，同时贴近 Anki 品牌蓝
-        color: Colors.blueGrey,
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const AnkiDroidPage()),
-          );
-        },
+      (
+        Icons.auto_stories,
+        strings.homeAnkiTitle,
+        Colors.blueGrey,
+        const AnkiDroidPage()
       ),
     ];
+    final theme = Theme.of(context);
+    final surface = theme.brightness == Brightness.dark
+        ? theme.colorScheme.surfaceContainer
+        : theme.colorScheme.surfaceContainerLowest;
+    final radius = BorderRadius.circular(16);
+    Widget tile(int index) {
+      final (icon, label, accent, page) = tools[index];
+      final color = theme.brightness == Brightness.dark
+          ? accent.shade200
+          : accent.shade800;
+      final plate = Container(
+        width: compact ? 36 : 52,
+        height: compact ? 36 : 52,
+        decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(compact ? 8 : 12)),
+        child: Icon(icon, color: color, size: compact ? 20 : 24),
+      );
+      final title = ConstrainedText(label,
+          maxLines: 2,
+          softWrap: true,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.labelLarge
+              ?.copyWith(color: theme.colorScheme.onSurface));
+      final button = InkWell(
+        borderRadius: radius,
+        onTap: () =>
+            Navigator.push(context, MaterialPageRoute(builder: (_) => page)),
+        child: Container(
+          constraints: BoxConstraints(
+              minHeight: compact
+                  ? 76
+                  : wide
+                      ? 160
+                      : 116),
+          padding: EdgeInsets.symmetric(
+              horizontal: wide ? 8 : 2,
+              vertical: compact
+                  ? 8
+                  : wide
+                      ? 32
+                      : 12),
+          child: compact
+              ? Row(children: [
+                  plate,
+                  const SizedBox(width: 8),
+                  Expanded(child: title)
+                ])
+              : Column(children: [plate, const SizedBox(height: 10), title]),
+        ),
+      );
+      return wide
+          ? Padding(
+              padding: const EdgeInsets.all(6),
+              child:
+                  Material(color: surface, borderRadius: radius, child: button))
+          : button;
+    }
+
+    final grid = Column(
+      children: [
+        for (var start = 0; start < tools.length; start += columns)
+          IntrinsicHeight(
+              child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                for (var i = start; i < start + columns; i++)
+                  Expanded(
+                      child:
+                          i < tools.length ? tile(i) : const SizedBox.shrink()),
+              ])),
+      ],
+    );
+    if (wide) return grid;
+    return Material(
+        color: surface,
+        borderRadius: radius,
+        child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8), child: grid));
   }
 
-  /// 构建模块卡片
-  Widget _buildModuleCard({
-    required IconData icon,
-    required String label,
-    required String subtitle,
-    double subtitleSpeed = 24,
-    required Color color,
-    required VoidCallback onTap,
-  }) {
-    final cs = Theme.of(context).colorScheme;
-
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: cs.outlineVariant, width: 0.5),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(8),
+  Widget _buildTaskFlowCard(BuildContext context,
+      {required bool showShortcuts}) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final flows = ref.watch(taskFlowListProvider);
+    final shortcuts =
+        flows.where((flow) => flow.name.trim().isNotEmpty).take(2);
+    final header = InkWell(
+      onTap: () => Navigator.push(
+          context, MaterialPageRoute(builder: (_) => const TaskFlowListPage())),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 60),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Row(children: [
+          Icon(Icons.account_tree, size: 22, color: cs.onPrimaryContainer),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              children: [
+                ConstrainedText(
+                  AppLocalizations.of(context)!.homeTaskFlowTitle,
+                  maxLines: 2,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                      color: cs.onPrimaryContainer,
+                      fontWeight: FontWeight.bold),
                 ),
-                child: Icon(icon, color: color, size: 20),
-              ),
-              const SizedBox(height: 4),
-              ConstrainedText.home(
-                text: label,
-                marqueeTextAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: cs.onSurface,
-                ),
-              ),
-              const SizedBox(height: 1),
-              ConstrainedText.home(
-                text: subtitle,
-                style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
-                textAlign: TextAlign.center,
-                speed: subtitleSpeed,
-              ),
-            ],
+                ConstrainedText('${flows.length}',
+                    maxLines: 1,
+                    style: theme.textTheme.titleMedium
+                        ?.copyWith(color: cs.onPrimaryContainer)),
+              ],
+            ),
           ),
-        ),
+          const SizedBox(width: 4),
+          Icon(Icons.chevron_right, color: cs.onPrimaryContainer, size: 20),
+        ]),
       ),
     );
-  }
-
-  /// Full-width entry to the task flow system, shown below the recent
-  /// tasks status card (original design: full-width card with flow count).
-  Widget _buildTaskFlowCard(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final taskFlows = ref.watch(taskFlowListProvider);
-
-    return Container(
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const TaskFlowListPage()),
-          );
-        },
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-          child: Row(
-            children: [
-              // Icon
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: cs.tertiary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(8),
+    return Material(
+      color: cs.primaryContainer,
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: !showShortcuts || shortcuts.isEmpty
+          ? header
+          : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              header,
+              for (final flow in shortcuts) ...[
+                Divider(
+                    height: 1,
+                    indent: 16,
+                    endIndent: 16,
+                    color: cs.onPrimaryContainer.withValues(alpha: 0.12)),
+                InkWell(
+                  onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => TaskFlowBuilderPage(
+                              flowId: flow.id, startInRunMode: true))),
+                  child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 14),
+                      child: Row(children: [
+                        Expanded(
+                            child: ConstrainedText(flow.name,
+                                maxLines: 1,
+                                style: theme.textTheme.bodyMedium
+                                    ?.copyWith(color: cs.onPrimaryContainer))),
+                        Icon(Icons.play_arrow,
+                            size: 20, color: cs.onPrimaryContainer),
+                      ])),
                 ),
-                child: Icon(Icons.account_tree, size: 22, color: cs.tertiary),
-              ),
-              const SizedBox(width: 12),
-              // Text content
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ConstrainedText.home(
-                      text: AppLocalizations.of(context)!.homeTaskFlowTitle,
-                      maxLines: null,
-                      overflow: TextOverflow.clip,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: cs.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    ConstrainedText.home(
-                      maxLines: null,
-                      overflow: TextOverflow.clip,
-                      text: taskFlows.isEmpty
-                          ? AppLocalizations.of(context)!.homeTaskFlowEmpty
-                          : AppLocalizations.of(context)!
-                              .homeTaskFlowManage(taskFlows.length),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: cs.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              // Add button (chevron always — the home navigation test
-              // asserts no standalone plus icon on the home page)
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: cs.tertiary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(Icons.chevron_right, size: 18, color: cs.tertiary),
-              ),
-            ],
-          ),
-        ),
-      ),
+              ],
+            ]),
     );
   }
 
   /// 构建扁平圆角框状态卡片
-  Widget _buildStatusCard(
-    BuildContext context,
-    int inProgressCount,
-    int completedCount,
-    int failedCount,
-  ) {
+  Widget _buildStatusCard(BuildContext context, int inProgressCount,
+      int completedCount, int failedCount,
+      {required bool compact, required double width}) {
     final cs = Theme.of(context).colorScheme;
 
-    Widget _statusItem({
+    Widget statusItem({
       required int count,
       required String label,
       required Color dotColor,
@@ -477,7 +416,7 @@ extension _HomePageHomeContentExt on _HomePageState {
             );
           },
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
+            padding: EdgeInsets.symmetric(vertical: compact ? 4 : 10),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -489,7 +428,7 @@ extension _HomePageHomeContentExt on _HomePageState {
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 30,
+                      fontSize: compact ? 22 : 30,
                       fontWeight: FontWeight.bold,
                       color: cs.onSurface,
                       height: 1.1,
@@ -497,7 +436,9 @@ extension _HomePageHomeContentExt on _HomePageState {
                   ),
                 ),
                 const SizedBox(height: 6),
-                HomeStatusLabel(label: label, dotColor: dotColor),
+                Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: HomeStatusLabel(label: label, dotColor: dotColor)),
               ],
             ),
           ),
@@ -505,138 +446,90 @@ extension _HomePageHomeContentExt on _HomePageState {
       );
     }
 
-    return Container(
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
-      ),
+    return Material(
+      color: cs.surfaceContainer,
+      borderRadius: BorderRadius.circular(16),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+        padding: EdgeInsets.fromLTRB(8, compact ? 6 : 12, 8, 8),
         child: Column(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
-            // Header row: "最近任务" on left, "查看全部 >" on right
             Padding(
-              padding: const EdgeInsets.only(left: 4, right: 6),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final minHeadingWidth = math.min(48.0, constraints.maxWidth);
-                  final viewAll = AppLocalizations.of(context)!.homeViewAll;
-                  final actionStyle = DefaultTextStyle.of(context).style.merge(
-                        TextStyle(
-                          fontSize: 12,
-                          color: cs.primary,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      );
-                  final textDirection = Directionality.of(context);
-                  final textScaler = MediaQuery.textScalerOf(context);
-                  final locale = Localizations.localeOf(context);
-                  final labelPainter = TextPainter(
-                    text: TextSpan(text: viewAll, style: actionStyle),
-                    textDirection: textDirection,
-                    textScaler: textScaler,
-                    locale: locale,
-                  )..layout();
-                  final arrowPainter = TextPainter(
-                    text: TextSpan(text: '>', style: actionStyle),
-                    textDirection: textDirection,
-                    textScaler: textScaler,
-                    locale: locale,
-                  )..layout();
-                  final naturalActionWidth =
-                      labelPainter.width + arrowPainter.width + 13;
-                  final actionWidth = math.min(
-                    constraints.maxWidth - minHeadingWidth,
-                    naturalActionWidth,
-                  );
-                  return Row(
-                    children: [
-                      Expanded(
-                        child: ConstrainedText.home(
-                          text: AppLocalizations.of(context)!.homeRecentTasks,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: cs.onSurfaceVariant,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
+              padding: const EdgeInsetsDirectional.only(start: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                      child: ConstrainedText(
+                    AppLocalizations.of(context)!.homeRecentTasks,
+                    maxLines: 1,
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(fontWeight: FontWeight.bold),
+                  )),
+                  // Let the action use its natural width, reserving at least
+                  // 48 dp for the heading after the card and header insets.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                        maxWidth:
+                            (width - 20 - 48).clamp(0.0, double.infinity)),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) =>
+                                  const UnifiedTaskListPage(initialTab: 0))),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 4, vertical: 6),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Flexible(
+                              child: ConstrainedText.home(
+                            text: AppLocalizations.of(context)!.homeViewAll,
+                            textAlign: TextAlign.end,
+                            marqueeTextAlign: TextAlign.end,
+                            style: Theme.of(context)
+                                .textTheme
+                                .labelMedium
+                                ?.copyWith(color: cs.primary),
+                          )),
+                          Icon(Icons.chevron_right,
+                              size: 18, color: cs.primary),
+                        ]),
                       ),
-                      SizedBox(
-                        width: actionWidth,
-                        child: Align(
-                          alignment: AlignmentDirectional.centerEnd,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(8),
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) =>
-                                      const UnifiedTaskListPage(initialTab: 0),
-                                ),
-                              );
-                            },
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 4,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Flexible(
-                                    child: ConstrainedText.home(
-                                      text: AppLocalizations.of(context)!
-                                          .homeViewAll,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      textAlign: TextAlign.end,
-                                      marqueeTextAlign: TextAlign.end,
-                                      style: actionStyle,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 1),
-                                  Text(
-                                    '>',
-                                    style: actionStyle.copyWith(height: 1.2),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  );
-                },
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 4),
-            // Status items row — 等分三列
-            Row(
+            IntrinsicHeight(
+                child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _statusItem(
+                statusItem(
                   count: inProgressCount,
                   label: AppLocalizations.of(context)!.statusInProgress,
                   dotColor: const Color(0xFFFF9800), // orange
                   tabIndex: 1,
                 ),
-                _statusItem(
+                const VerticalDivider(width: 1, indent: 8, endIndent: 8),
+                statusItem(
                   count: completedCount,
                   label: AppLocalizations.of(context)!.statusCompleted,
                   dotColor: const Color(0xFF4CAF50), // green
                   tabIndex: 2,
                 ),
-                _statusItem(
+                const VerticalDivider(width: 1, indent: 8, endIndent: 8),
+                statusItem(
                   count: failedCount,
                   label: AppLocalizations.of(context)!.statusFailed,
                   dotColor: const Color(0xFFF44336), // red
                   tabIndex: 3,
                 ),
               ],
-            ),
+            )),
           ],
         ),
       ),

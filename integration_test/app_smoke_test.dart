@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/application.dart';
+import 'package:stroom/providers/locale_provider.dart';
 import 'package:stroom/providers/theme_provider.dart';
 import 'package:stroom/services/manifest_database.dart';
 import 'package:stroom/startup/startup_app.dart';
@@ -18,7 +19,7 @@ import 'package:stroom/utils/text_manifest.dart';
 /// Coverage:
 ///   1. `app launches and shows startup or home page`
 ///      Pumps [StartupApp] (the real app entry widget) and verifies that
-///      the splash text or the home welcome text appears within a few
+///      the splash text or the home recent tasks heading appears within a few
 ///      frames.
 ///
 ///   2. `app can navigate from home to settings`
@@ -41,7 +42,7 @@ void main() {
     //    Android/iOS/desktop. Substitute an in-memory implementation so
     //    the providers (theme, task list, settings, ...) do not throw
     //    `MissingPluginException` during the test.
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({localePreferenceKey: 'zh_CN'});
 
     // 2. ManifestDatabase defaults to sqflite (native). Enable the
     //    in-memory JSON store so the test does not need the SQLite
@@ -90,9 +91,9 @@ void main() {
     // The startup sequence runs asynchronously; depending on timing we
     // either see the splash ("Stroom" app name + tagline) or — if the
     // startup check completes very fast in the sandbox — the home
-    // welcome text. Accept either outcome.
+    // recent tasks heading. Accept either outcome.
     final hasSplashText = find.text('Stroom').evaluate().isNotEmpty;
-    final hasHomeText = find.text('欢迎使用 Stroom').evaluate().isNotEmpty;
+    final hasHomeText = find.text('最近任务').evaluate().isNotEmpty;
 
     expect(
       hasSplashText || hasHomeText,
@@ -127,47 +128,34 @@ void main() {
     // Step 1: home page must be visible.
     // -----------------------------------------------------------------
     expect(
-      find.text('欢迎使用 Stroom'),
+      find.text('最近任务'),
       findsOneWidget,
-      reason: 'Home page welcome text should be visible after launch.',
+      reason: 'Home page recent tasks heading should be visible after launch.',
     );
 
-    // The four bottom navigation tabs should all be present.
-    expect(find.text('主页'), findsOneWidget);
-    expect(find.text('对话'), findsOneWidget);
-    expect(find.text('文件'), findsOneWidget);
-    expect(find.text('设置'), findsOneWidget);
-
-    // -----------------------------------------------------------------
-    // Step 2: tap the "设置" tab in the custom bottom navigation bar.
-    // -----------------------------------------------------------------
-    // The portrait bar exposes each tab as a labeled Semantics tab around
-    // an InkWell, rather than using Material's NavigationDestination. Scope
-    // the finder to the bar's semantic container and locate its tappable
-    // Settings item so the AppBar title cannot match.
+    // The portrait bar uses icon-only destinations with accessible labels.
     final bottomNavigation = find.byKey(
       const ValueKey('home-bottom-navigation'),
     );
-    final settingsTab = find.descendant(
-      of: bottomNavigation,
-      matching: find.widgetWithText(InkWell, '设置'),
-    );
-    expect(
-      settingsTab,
-      findsOneWidget,
-      reason: 'Settings destination should be present in the '
-          'bottom NavigationBar.',
-    );
-    await tester.tap(settingsTab);
+    Finder tab(String label) => find.descendant(
+          of: bottomNavigation,
+          matching: find.bySemanticsLabel(label),
+        );
+    for (final title in ['主页', '对话', '文件', '设置']) {
+      expect(tab(title), findsOneWidget);
+    }
+
+    // Step 2: tap Settings in the bottom navigation bar.
+    await tester.tap(tab('设置'));
     await tester.pumpAndSettle();
 
     // -----------------------------------------------------------------
     // Step 3: settings page must be visible.
     // -----------------------------------------------------------------
-    // `主题` is a section header on the settings page only, so it is
+    // `主题与显示` is a menu entry on the settings page only, so it is
     // a strong, unambiguous signal that the navigation succeeded.
     expect(
-      find.text('主题'),
+      find.text('主题与显示'),
       findsOneWidget,
       reason: 'Settings page should be visible after tapping the '
           'settings tab.',

@@ -348,26 +348,16 @@
   "ocrImageOrientationFailed": "无法校正图片方向，请转换为 PNG、JPEG 或 WebP 后重试。",
   "ocrImagePreparationFailed": "无法处理图片，请重新选择后重试。",
   "homeTitle": "主页",
-  "homeWelcome": "欢迎使用 Stroom",
-  "homeChooseModule": "选择一个功能模块开始使用",
-  "homeOcrSubtitle": "文字识别",
-  "homeAsrTitle": "语音识别",
-  "homeAsrSubtitle": "语音转文字",
+  "homeAllTools": "全部工具",
+  "homeOcrTitle": "文字识别",
+  "homeAsrTitle": "语音转文字",
   "homeWebDownloadTitle": "下载网页资源",
-  "homeWebDownloadSubtitle": "下载网页中的音视频",
-  "homeAudioSeparationTitle": "音频分离",
-  "homeAudioSeparationSubtitle": "从视频中提取音频",
-  "homeTtsTitle": "语音合成",
-  "homeTtsSubtitle": "文字转语音",
+  "homeAudioSeparationTitle": "提取音频",
+  "homeTtsTitle": "文字转语音",
   "homeChartsTitle": "图表制作",
-  "homeChartsSubtitle": "Mermaid 图表编辑",
-  "homeMathTitle": "数学绘图",
-  "homeMathSubtitle": "函数绘图",
+  "homeMathTitle": "函数绘图",
   "homeAnkiTitle": "Anki 闪卡",
-  "homeAnkiSubtitle": "记忆辅助系统",
   "homeTaskFlowTitle": "任务流",
-  "homeTaskFlowEmpty": "创建一个自动化任务流，依次执行多个功能",
-  "homeTaskFlowManage": "{count, plural, other{{count} 个任务流 · 点击管理}}",
   "homeRecentTasks": "最近任务",
   "homeViewAll": "查看全部",
   "statusInProgress": "进行中",
@@ -493,14 +483,6 @@
     "placeholders": {
       "error": {
         "type": "String"
-      }
-    }
-  },
-  "@homeTaskFlowManage": {
-    "description": "Number of task flows on the home screen",
-    "placeholders": {
-      "count": {
-        "type": "int"
       }
     }
   },

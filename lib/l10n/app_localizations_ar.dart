@@ -1300,76 +1300,34 @@ class AppLocalizationsAr extends AppLocalizations {
   String get homeTitle => 'الرئيسية';
 
   @override
-  String get homeWelcome => 'مرحبًا بك في Stroom';
+  String get homeAllTools => 'كل الأدوات';
 
   @override
-  String get homeChooseModule => 'اختر وحدة للبدء';
+  String get homeOcrTitle => 'التعرّف على النص';
 
   @override
-  String get homeOcrSubtitle => 'التعرّف على النص';
-
-  @override
-  String get homeAsrTitle => 'التعرّف على الكلام';
-
-  @override
-  String get homeAsrSubtitle => 'تحويل الكلام إلى نص';
+  String get homeAsrTitle => 'تحويل الكلام إلى نص';
 
   @override
   String get homeWebDownloadTitle => 'تنزيل وسائط من الويب';
 
   @override
-  String get homeWebDownloadSubtitle => 'تنزيل الصوت والفيديو من صفحات الويب';
-
-  @override
-  String get homeAudioSeparationTitle => 'فصل الصوت';
-
-  @override
-  String get homeAudioSeparationSubtitle => 'استخراج الصوت من الفيديو';
+  String get homeAudioSeparationTitle => 'استخراج الصوت';
 
   @override
   String get homeTtsTitle => 'تحويل النص إلى كلام';
 
   @override
-  String get homeTtsSubtitle => 'تحويل النص إلى كلام مسموع';
-
-  @override
   String get homeChartsTitle => 'إنشاء مخططات';
 
   @override
-  String get homeChartsSubtitle => 'محرّر مخططات Mermaid';
+  String get homeMathTitle => 'رسم الدوال';
 
   @override
-  String get homeMathTitle => 'رسم المعادلات';
-
-  @override
-  String get homeMathSubtitle => 'رسم الدوال';
-
-  @override
-  String get homeAnkiTitle => 'بطاقات Anki التعليمية';
-
-  @override
-  String get homeAnkiSubtitle => 'نظام للمساعدة على التذكر';
+  String get homeAnkiTitle => 'بطاقات Anki';
 
   @override
   String get homeTaskFlowTitle => 'مسارات المهام';
-
-  @override
-  String get homeTaskFlowEmpty => 'أنشئ مسارًا آليًا لتشغيل عدة وحدات بالتتابع';
-
-  @override
-  String homeTaskFlowManage(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count مسار مهام · إدارة',
-      many: '$count مسار مهمة · إدارة',
-      few: '$count مسارات مهام · إدارة',
-      two: 'مسارا مهام · إدارة',
-      one: '$count مسار مهام · إدارة',
-      zero: 'لا مسارات مهام · إدارة',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get homeRecentTasks => 'المهام الأخيرة';
@@ -13648,76 +13606,34 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String get homeTitle => 'الرئيسية';
 
   @override
-  String get homeWelcome => 'مرحبًا بك في Stroom';
+  String get homeAllTools => 'كل الأدوات';
 
   @override
-  String get homeChooseModule => 'اختر وحدة للبدء';
+  String get homeOcrTitle => 'التعرّف على النص';
 
   @override
-  String get homeOcrSubtitle => 'التعرّف على النص';
-
-  @override
-  String get homeAsrTitle => 'التعرّف على الكلام';
-
-  @override
-  String get homeAsrSubtitle => 'تحويل الكلام إلى نص';
+  String get homeAsrTitle => 'تحويل الكلام إلى نص';
 
   @override
   String get homeWebDownloadTitle => 'تنزيل وسائط من الويب';
 
   @override
-  String get homeWebDownloadSubtitle => 'تنزيل الصوت والفيديو من صفحات الويب';
-
-  @override
-  String get homeAudioSeparationTitle => 'فصل الصوت';
-
-  @override
-  String get homeAudioSeparationSubtitle => 'استخراج الصوت من الفيديو';
+  String get homeAudioSeparationTitle => 'استخراج الصوت';
 
   @override
   String get homeTtsTitle => 'تحويل النص إلى كلام';
 
   @override
-  String get homeTtsSubtitle => 'تحويل النص إلى كلام مسموع';
-
-  @override
   String get homeChartsTitle => 'إنشاء مخططات';
 
   @override
-  String get homeChartsSubtitle => 'محرّر مخططات Mermaid';
+  String get homeMathTitle => 'رسم الدوال';
 
   @override
-  String get homeMathTitle => 'رسم المعادلات';
-
-  @override
-  String get homeMathSubtitle => 'رسم الدوال';
-
-  @override
-  String get homeAnkiTitle => 'بطاقات Anki التعليمية';
-
-  @override
-  String get homeAnkiSubtitle => 'نظام للمساعدة على التذكر';
+  String get homeAnkiTitle => 'بطاقات Anki';
 
   @override
   String get homeTaskFlowTitle => 'مسارات المهام';
-
-  @override
-  String get homeTaskFlowEmpty => 'أنشئ مسارًا آليًا لتشغيل عدة وحدات بالتتابع';
-
-  @override
-  String homeTaskFlowManage(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count مسار مهام · إدارة',
-      many: '$count مسار مهمة · إدارة',
-      few: '$count مسارات مهام · إدارة',
-      two: 'مسارا مهام · إدارة',
-      one: '$count مسار مهام · إدارة',
-      zero: 'لا مسارات مهام · إدارة',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get homeRecentTasks => 'المهام الأخيرة';
