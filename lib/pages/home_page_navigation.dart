@@ -1,5 +1,44 @@
 part of 'home_page.dart';
 
+/// Both navigation layouts use the same Phosphor assets and selection state.
+class _HomeDestinationIcon extends StatelessWidget {
+  const _HomeDestinationIcon({required this.page, required this.selected});
+
+  final AppPage page;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    const duration = Duration(milliseconds: 200);
+    final icon = SvgPicture.asset(
+      'assets/icons/phosphor/${page.name}_${selected ? 'fill' : 'regular'}.svg',
+      key: ValueKey(selected),
+      width: 24,
+      height: 24,
+      colorFilter: ColorFilter.mode(
+          selected ? colors.onSurface : colors.onSurfaceVariant,
+          BlendMode.srcIn),
+      excludeFromSemantics: true,
+    );
+    return AnimatedContainer(
+      duration: reduceMotion ? Duration.zero : duration,
+      width: 66,
+      height: 40,
+      decoration: BoxDecoration(
+        color: selected ? colors.surfaceContainerHighest : Colors.transparent,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Center(
+        child: reduceMotion
+            ? icon
+            : AnimatedSwitcher(duration: duration, child: icon),
+      ),
+    );
+  }
+}
+
 /// Icon-only bottom navigation using the Phosphor regular and fill designs.
 class _HomeBottomNavigationBar extends StatelessWidget {
   const _HomeBottomNavigationBar({
@@ -12,15 +51,9 @@ class _HomeBottomNavigationBar extends StatelessWidget {
   final List<String> labels;
   final ValueChanged<int> onDestinationSelected;
 
-  static const _iconNames = ['home', 'chat', 'files', 'settings'];
-
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final duration =
-        reduceMotion ? Duration.zero : const Duration(milliseconds: 200);
-
     return Material(
       color: colors.surface,
       elevation: 0,
@@ -49,35 +82,9 @@ class _HomeBottomNavigationBar extends StatelessWidget {
                         radius: 36,
                         onTap: () => onDestinationSelected(index),
                         child: Center(
-                          child: AnimatedContainer(
-                            duration: duration,
-                            width: 66,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: selectedIndex == index
-                                  ? colors.surfaceContainerHighest
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Center(
-                              child: AnimatedSwitcher(
-                                duration: duration,
-                                child: SvgPicture.asset(
-                                  'assets/icons/phosphor/${_iconNames[index]}_${selectedIndex == index ? 'fill' : 'regular'}.svg',
-                                  key: ValueKey('$index-$selectedIndex'),
-                                  width: 24,
-                                  height: 24,
-                                  colorFilter: ColorFilter.mode(
-                                    selectedIndex == index
-                                        ? colors.onSurface
-                                        : colors.onSurfaceVariant,
-                                    BlendMode.srcIn,
-                                  ),
-                                  semanticsLabel: labels[index],
-                                ),
-                              ),
-                            ),
-                          ),
+                          child: _HomeDestinationIcon(
+                              page: AppPage.values[index],
+                              selected: selectedIndex == index),
                         ),
                       ),
                     ),
@@ -92,20 +99,6 @@ class _HomeBottomNavigationBar extends StatelessWidget {
 }
 
 extension _HomePageNavigationExt on _HomePageState {
-  /// 获取页面对应的图标
-  IconData _getPageIcon(AppPage page) {
-    switch (page) {
-      case AppPage.home:
-        return Icons.home;
-      case AppPage.chat:
-        return Icons.chat_bubble_outline;
-      case AppPage.files:
-        return Icons.folder_outlined;
-      case AppPage.settings:
-        return Icons.settings;
-    }
-  }
-
   /// 获取页面对应的标题
   String _getPageTitle(AppPage page) {
     switch (page) {
@@ -128,96 +121,57 @@ extension _HomePageNavigationExt on _HomePageState {
     }
   }
 
-  /// 构建侧边栏导航（用于较宽的横向屏幕）
+  void _selectDestination(int index) {
+    final page = AppPage.values[index];
+    if (page == ref.read(selectedPageProvider)) {
+      if (page == AppPage.chat) {
+        _resetChatNavigator();
+      } else if (page == AppPage.files) {
+        _resetFilesFolders();
+      }
+      return;
+    }
+    ref.read(selectedPageProvider.notifier).state = page;
+    if (page == AppPage.files) {
+      ref.read(filesRefreshSignalProvider.notifier).state++;
+    }
+  }
+
   Widget _buildNavigationRail(BuildContext context) {
     final selectedPage = ref.watch(selectedPageProvider);
-
+    final colors = Theme.of(context).colorScheme;
     return NavigationRail(
-      groupAlignment: 0.0,
+      groupAlignment: 0,
+      scrollable: true,
+      useIndicator: false,
+      backgroundColor: colors.surface,
+      selectedLabelTextStyle: Theme.of(context)
+          .textTheme
+          .labelMedium
+          ?.copyWith(color: colors.onSurface),
+      unselectedLabelTextStyle: Theme.of(context)
+          .textTheme
+          .labelMedium
+          ?.copyWith(color: colors.onSurfaceVariant),
       selectedIndex: selectedPage.index,
-      onDestinationSelected: (index) {
-        final newPage = AppPage.values[index];
-        final currentPage = ref.read(selectedPageProvider);
-        if (newPage == currentPage) {
-          // Double-tap on same page → go to page's home/main state
-          if (newPage == AppPage.chat) {
-            _resetChatNavigator();
-          } else if (newPage == AppPage.files) {
-            _resetFilesFolders();
-          }
-        } else {
-          // Different page → switch, preserving state
-          ref.read(selectedPageProvider.notifier).state = newPage;
-          // Auto-refresh when entering files page
-          if (newPage == AppPage.files) {
-            ref.read(filesRefreshSignalProvider.notifier).state++;
-          }
-        }
-      },
+      onDestinationSelected: _selectDestination,
       labelType: NavigationRailLabelType.all,
       destinations: [
-        NavigationRailDestination(
-          icon: Icon(_getPageIcon(AppPage.home)),
-          selectedIcon: Icon(
-            _getPageIcon(AppPage.home),
-            color: Theme.of(context).colorScheme.primary,
+        for (final page in AppPage.values)
+          NavigationRailDestination(
+            icon: _HomeDestinationIcon(
+                page: page, selected: page == selectedPage),
+            label: _buildNavigationLabel(page),
           ),
-          label: _buildNavigationLabel(AppPage.home),
-        ),
-        NavigationRailDestination(
-          icon: Icon(_getPageIcon(AppPage.chat)),
-          selectedIcon: Icon(
-            _getPageIcon(AppPage.chat),
-            color: Theme.of(context).colorScheme.primary,
-          ),
-          label: _buildNavigationLabel(AppPage.chat),
-        ),
-        NavigationRailDestination(
-          icon: Icon(_getPageIcon(AppPage.files)),
-          selectedIcon: Icon(
-            _getPageIcon(AppPage.files),
-            color: Theme.of(context).colorScheme.primary,
-          ),
-          label: _buildNavigationLabel(AppPage.files),
-        ),
-        NavigationRailDestination(
-          icon: Icon(_getPageIcon(AppPage.settings)),
-          selectedIcon: Icon(
-            _getPageIcon(AppPage.settings),
-            color: Theme.of(context).colorScheme.primary,
-          ),
-          label: _buildNavigationLabel(AppPage.settings),
-        ),
       ],
     );
   }
 
-  /// 构建底部导航栏（用于较高的竖向屏幕）
   Widget _buildBottomNavigationBar(BuildContext context) {
-    final selectedPage = ref.watch(selectedPageProvider);
-
     return _HomeBottomNavigationBar(
-      selectedIndex: selectedPage.index,
+      selectedIndex: ref.watch(selectedPageProvider).index,
       labels: AppPage.values.map(_getPageTitle).toList(),
-      onDestinationSelected: (index) {
-        final newPage = AppPage.values[index];
-        final currentPage = ref.read(selectedPageProvider);
-        if (newPage == currentPage) {
-          // Double-tap on same page → go to page's home/main state
-          if (newPage == AppPage.chat) {
-            _resetChatNavigator();
-          } else if (newPage == AppPage.files) {
-            _resetFilesFolders();
-          }
-        } else {
-          // Different page → switch, preserving state
-          ref.read(selectedPageProvider.notifier).state = newPage;
-          // Auto-refresh when entering files page
-          if (newPage == AppPage.files) {
-            ref.read(filesRefreshSignalProvider.notifier).state++;
-          }
-        }
-      },
+      onDestinationSelected: _selectDestination,
     );
   }
 
@@ -226,11 +180,17 @@ extension _HomePageNavigationExt on _HomePageState {
     return Semantics(
       label: title,
       excludeSemantics: true,
-      child: ConstrainedText(
-        title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        textAlign: TextAlign.center,
+      // The rail gets unbounded width from the shell Row. Keep scaled
+      // translations from squeezing the active page out of the viewport.
+      child: ConstrainedBox(
+        constraints:
+            BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width / 3),
+        child: ConstrainedText(
+          title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+        ),
       ),
     );
   }
