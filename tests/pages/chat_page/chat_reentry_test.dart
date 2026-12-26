@@ -28,7 +28,7 @@ ChatMessage _message({
 class _TestChatStreamManager extends ChatStreamManager {
   final String _convId;
   final String _msgId;
-  final String _fullReply;
+  String _fullReply;
   final List<ChatMessage> _history;
 
   _TestChatStreamManager({
@@ -164,15 +164,12 @@ void main() {
     // the new controller). The post-frame restore callback then runs and
     // must skip insertion (alreadyInController) instead of doubling the
     // streaming bubble.
-    testWidgets(
-        're-entry with live history restores streaming message as '
-        'TextMessage on the primary load path, without duplicate insert',
-        (tester) async {
+    Future<void> verifyReentry(
+        WidgetTester tester, String testFullReply) async {
       SharedPreferences.setMockInitialValues({});
 
       const testConvId = 'conv-stream-1';
       const testMsgId = 'a-streaming-1';
-      const testFullReply = 'This is the partially streamed reply';
 
       final testManager = _TestChatStreamManager(
         convId: testConvId,
@@ -260,6 +257,31 @@ void main() {
       expect(textContent, testFullReply,
           reason: 'Restored message should preserve the streaming '
               'fullReply content');
-    });
+
+      // The controller retains its original snapshot as new tokens arrive.
+      testManager._fullReply += ' updated';
+      await tester.tap(find.byTooltip('更多操作').last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      testManager._fullReply += ' while open';
+      await tester.tap(find.text('选择文字'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(
+          find.byWidgetPredicate((w) =>
+              w is SelectableText &&
+              w.data == '$testFullReply updated while open'),
+          findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    testWidgets(
+        're-entry with live history restores streaming message as '
+        'TextMessage on the primary load path, without duplicate insert',
+        (tester) =>
+            verifyReentry(tester, 'This is the partially streamed reply'));
+    testWidgets('re-entry with live history selects text after the first token',
+        (tester) => verifyReentry(tester, ''));
   });
 }

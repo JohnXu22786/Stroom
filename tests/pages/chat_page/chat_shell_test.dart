@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:stroom/pages/chat/widgets/message_action_row.dart'
-    show UserMessageMenu;
+    show MessageActionRow, UserMessageMenu;
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -756,6 +756,52 @@ void main() {
     expect(tester.getRect(composer).top, lessThan(top));
     expect(tester.getRect(find.byType(BackdropFilter)).bottom,
         closeTo(tester.getRect(composer).top, 1));
+  });
+
+  testWidgets('assistant overflow opens stored response and gated JSON',
+      (tester) async {
+    await tester.pumpWidget(shell(initialMessages: [
+      ChatMessage(
+          id: 'a',
+          role: 'assistant',
+          content: 'result',
+          rawResponse: const {
+            'statusCode': 200,
+            'data': {'detail': 'result'}
+          })
+    ]));
+    await tester.pumpAndSettle();
+    final more = find.descendant(
+        of: find.byType(MessageActionRow),
+        matching: find.byIcon(Icons.more_horiz));
+    expect(find.byIcon(Icons.delete_outline), findsNothing);
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    expect(find.text('Inspect JSON'), findsNothing);
+    await tester.tap(find.text('View response data'));
+    await tester.pumpAndSettle();
+    expect(find.text('Data details'), findsOneWidget);
+    expect(find.text('Response Body'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.longPress(find.byKey(const ValueKey('chat-title')));
+    await tester.pumpAndSettle();
+    expect(find.text('DEV'), findsOneWidget);
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Inspect JSON'));
+    await tester.pumpAndSettle();
+    expect(find.text('JSON inspection'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Inspect JSON'), findsNothing);
+    expect(more, findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
   });
 
   testWidgets('sent messages expose a keyboard and secondary-click menu',

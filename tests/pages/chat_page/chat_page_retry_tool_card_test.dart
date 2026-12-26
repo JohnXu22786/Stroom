@@ -16,7 +16,7 @@
 // The fix: truncation also sweeps controller messages that are not part of
 // the truncated _history, and deleting such an orphan message works too.
 import 'package:stroom/pages/chat/widgets/message_action_row.dart'
-    show UserMessageMenu;
+    show MessageActionRow, UserMessageMenu;
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
@@ -1354,9 +1354,13 @@ void main() {
     expect(find.text('web_search'), findsOneWidget,
         reason: '停止后的部分回复应保留其折叠工具卡片');
 
-    // Delete the stopped partial reply (its delete button is the LAST
-    // delete icon — the stopped message is the newest AI message).
-    await tester.tap(find.byIcon(Icons.delete_outline).last);
+    // The stopped reply still offers the original confirmation via More.
+    await tester.tap(find.descendant(
+        of: find.byType(MessageActionRow).last,
+        matching: find.byIcon(Icons.more_horiz)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byIcon(Icons.delete_outline));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('确定要删除这条消息吗？此操作无法撤销。'), findsOneWidget,

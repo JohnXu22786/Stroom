@@ -1036,26 +1036,29 @@ extension _ChatPageUiExt on _ChatPageState {
       (m) =>
           m.id == message.id && (m.rawRequest != null || m.rawResponse != null),
     );
+    String currentText() {
+      if (_streamingMsgId != message.id) return message.text;
+      final liveConvId = ref.read(activeConversationIdProvider);
+      if (liveConvId == null) return message.text;
+      final manager = ref.read(chatStreamManagerProvider);
+      if (manager.isStreamingFor(liveConvId)) {
+        return manager.fullReplyFor(liveConvId);
+      }
+      return _chatSegments[message.id]
+              ?.whereType<TextSegment>()
+              .map((segment) => segment.text)
+              .join() ??
+          message.text;
+    }
+
     return MessageActionRow(
       messageText: message.text,
+      readText: isAi ? currentText : null,
       isAi: isAi,
       showRawData: isAi && hasRawData,
       showJsonInspection: isAi && hasRawData && _developerMode,
       onCopy: () {
-        final liveConvId = ref.read(activeConversationIdProvider);
-        final manager = ref.read(chatStreamManagerProvider);
-        final isCurrentStream =
-            liveConvId != null && _streamingMsgId == message.id;
-        final copyText = !isCurrentStream
-            ? message.text
-            : manager.isStreamingFor(liveConvId!)
-                ? manager.fullReplyFor(liveConvId!)
-                : _chatSegments[message.id]
-                        ?.whereType<TextSegment>()
-                        .map((segment) => segment.text)
-                        .join() ??
-                    message.text;
-        Clipboard.setData(ClipboardData(text: copyText));
+        Clipboard.setData(ClipboardData(text: currentText()));
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(AppLocalizations.of(context)!.chatCopied),
