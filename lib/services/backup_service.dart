@@ -30,6 +30,7 @@ import 'task_references.dart';
 import '../utils/file_picker_utils.dart';
 import '../utils/file_manifest.dart' show AudioRecord;
 import '../utils/directory_store.dart';
+import '../utils/directory_file_kind.dart';
 import 'directory_mode.dart';
 import 'manifest_database.dart';
 import 'startup_preferences.dart';
@@ -116,6 +117,60 @@ typedef _RestoreCollisionCandidate = ({
   bool isAttachment,
   bool normalizationInsensitive,
 });
+
+class _RestorePathOverlapIndex {
+  final Map<String, String> originalPathsByComparablePath;
+  final List<String> sortedComparablePaths;
+
+  _RestorePathOverlapIndex(Iterable<String> paths, String Function(String) key)
+    : originalPathsByComparablePath = {
+        for (final path in paths) key(path): path,
+      },
+      sortedComparablePaths = [] {
+    sortedComparablePaths.addAll(originalPathsByComparablePath.keys);
+    sortedComparablePaths.sort();
+  }
+
+  String? exactOrAncestor(String path) {
+    final exact = originalPathsByComparablePath[path];
+    if (exact != null) return exact;
+    final segments = path.split('/');
+    for (var length = segments.length - 1; length > 0; length--) {
+      final ancestor = segments.take(length).join('/');
+      final original = originalPathsByComparablePath[ancestor];
+      if (original != null) return original;
+    }
+    return null;
+  }
+
+  bool hasDescendant(String path) {
+    final prefix = '$path/';
+    var low = 0;
+    var high = sortedComparablePaths.length;
+    while (low < high) {
+      final middle = (low + high) >> 1;
+      if (sortedComparablePaths[middle].compareTo(prefix) < 0) {
+        low = middle + 1;
+      } else {
+        high = middle;
+      }
+    }
+    return low < sortedComparablePaths.length &&
+        sortedComparablePaths[low].startsWith(prefix);
+  }
+
+  bool hasEqualOrDescendant(String path) =>
+      originalPathsByComparablePath.containsKey(path) || hasDescendant(path);
+}
+
+class _UnifiedLibraryFilesSnapshot {
+  Future<Map<String, DirectoryFileStat>>? _scan;
+
+  Future<Map<String, DirectoryFileStat>> scan() => _scan ??= _scanStore();
+
+  Future<Map<String, DirectoryFileStat>> _scanStore() async =>
+      (await DirectoryMode.store('files')).scanFiles();
+}
 
 // ====================================================================
 // BackupSelection — 选择性备份/恢复的数据类别
@@ -254,6 +309,7 @@ class BackupService {
   static const _startupPreferenceRestoreMarker = 'startup-preferences';
   static const _sharedPreferenceRestoreMarker = 'shared-preferences';
   static const _audioDraftsDirectory = 'audio_drafts';
+  static const _unifiedUnknownFilesArchivePrefix = 'unclassified_files';
   static final _audioRecordingDraftFileName = RegExp(
     r'^recording_\d+\.m4a$',
     caseSensitive: false,
@@ -1021,6 +1077,10 @@ class BackupService {
     final memoryFiles = <String, Uint8List>{};
     final diskFiles = <List<String>>[];
     final useStreaming = !kIsWeb && !WebFileStore.isTestMode;
+    final unifiedFilesSnapshot =
+        DirectoryMode.unified && selection.includeMediaFiles
+        ? _UnifiedLibraryFilesSnapshot()
+        : null;
 
     final browserCookieSnapshot = selection.browserCookies && useStreaming
         ? await BrowserCookieService.snapshotCookiesForBackup()
@@ -1261,6 +1321,7 @@ class BackupService {
           archivePrefix: 'pictures',
           sourcePath: p.join(appDir, 'pictures'),
           useStreaming: useStreaming,
+          unifiedFilesSnapshot: unifiedFilesSnapshot,
         );
       }
     }
@@ -1277,6 +1338,7 @@ class BackupService {
           archivePrefix: 'tts_audio',
           sourcePath: p.join(appDir, 'tts_audio'),
           useStreaming: useStreaming,
+          unifiedFilesSnapshot: unifiedFilesSnapshot,
         );
         await _addAudioRecordingDraftsToPlan(
           diskFiles,
@@ -1299,6 +1361,7 @@ class BackupService {
           archivePrefix: 'videos',
           sourcePath: p.join(appDir, 'videos'),
           useStreaming: useStreaming,
+          unifiedFilesSnapshot: unifiedFilesSnapshot,
         );
       }
     }
@@ -1315,8 +1378,21 @@ class BackupService {
           archivePrefix: 'texts',
           sourcePath: p.join(appDir, 'texts'),
           useStreaming: useStreaming,
+          unifiedFilesSnapshot: unifiedFilesSnapshot,
         );
       }
+    }
+    if (DirectoryMode.unified &&
+        selection.includeMediaFiles &&
+        _unifiedSelectionIncludesAllLibraries(selection)) {
+      await _addDirectoryPlanFiles(
+        diskFiles,
+        memoryFiles,
+        archivePrefix: _unifiedUnknownFilesArchivePrefix,
+        sourcePath: p.join(appDir, 'files'),
+        useStreaming: useStreaming,
+        unifiedFilesSnapshot: unifiedFilesSnapshot,
+      );
     }
     onProgress?.call(0.85);
     await _yieldToEventLoop();
@@ -1579,6 +1655,10 @@ class BackupService {
     if (selection.audio) DataParts.audio: <Map<String, dynamic>>[],
     if (selection.videos) DataParts.videos: <Map<String, dynamic>>[],
     if (selection.texts) DataParts.texts: <Map<String, dynamic>>[],
+    if (DirectoryMode.unified &&
+        selection.includeMediaFiles &&
+        _unifiedSelectionIncludesAllLibraries(selection))
+      _unifiedUnknownFilesArchivePrefix: <Map<String, dynamic>>[],
     if (selection.tasks) DataParts.tasks: <Map<String, dynamic>>[],
     if (selection.ankiData) DataParts.anki: <Map<String, dynamic>>[],
   };
@@ -1601,6 +1681,8 @@ class BackupService {
         return const ['videos/'];
       case DataParts.texts:
         return const ['texts/'];
+      case _unifiedUnknownFilesArchivePrefix:
+        return const [_unifiedUnknownFilesArchivePrefix + '/'];
       case DataParts.tasks:
         return [
           'task_state/',
@@ -1833,6 +1915,7 @@ class BackupService {
     required String sourcePath,
     required bool useStreaming,
     bool Function(String relativePath)? includeRelativePath,
+    _UnifiedLibraryFilesSnapshot? unifiedFilesSnapshot,
   }) async {
     final archived = <String>{
       ...memoryFiles.keys,
@@ -1844,17 +1927,34 @@ class BackupService {
       'texts',
       'tts_audio',
       'attachments',
+      _unifiedUnknownFilesArchivePrefix,
     }.contains(archivePrefix)) {
-      final store = await DirectoryMode.store(archivePrefix);
-      final files = await store.scanFiles();
+      final store = await DirectoryMode.store(
+        archivePrefix == _unifiedUnknownFilesArchivePrefix
+            ? 'files'
+            : archivePrefix,
+      );
+      final files = DirectoryMode.unified && unifiedFilesSnapshot != null
+          ? await unifiedFilesSnapshot.scan()
+          : await store.scanFiles();
+      final audioPaths = _unifiedAudioPaths(files.keys);
       for (final relative in files.keys) {
         final archiveName = '$archivePrefix/$relative';
         if (excluded.contains(archiveName) ||
             archived.contains(archiveName) ||
+            (DirectoryMode.unified &&
+                archivePrefix != 'attachments' &&
+                (archivePrefix == _unifiedUnknownFilesArchivePrefix
+                    ? _unifiedPathIsKnownType(relative, audioPaths: audioPaths)
+                    : !_unifiedPathBelongsToRoot(
+                        relative,
+                        archivePrefix,
+                        audioPaths: audioPaths,
+                      ))) ||
             (includeRelativePath != null && !includeRelativePath(relative))) {
           continue;
         }
-        if (kIsWeb) {
+        if (kIsWeb || WebFileStore.isTestMode) {
           memoryFiles[archiveName] = await store.read(relative);
         } else {
           final sourcePath = await store.nativePath(relative);
@@ -1969,6 +2069,10 @@ class BackupService {
         _ => selection.chatRecordsAndAttachments,
       };
       if (!selected || !selection.includeMediaFiles) continue;
+      if (DirectoryMode.unified && root != 'attachments') {
+        result[root] = <String>[];
+        continue;
+      }
       final store = await DirectoryMode.store(root);
       final folders = <String>[];
       final pending = <String>[''];
@@ -1982,8 +2086,102 @@ class BackupService {
       }
       result[root] = folders;
     }
+    if (DirectoryMode.unified &&
+        selection.includeMediaFiles &&
+        _unifiedSelectionIncludesAllLibraries(selection)) {
+      final store = await DirectoryMode.store('files');
+      final folders = <String>[];
+      final pending = <String>[''];
+      while (pending.isNotEmpty) {
+        final parent = pending.removeLast();
+        for (final entry in await store.list(parent)) {
+          if (!entry.isFolder) continue;
+          if ((await store.list(entry.path)).isEmpty) folders.add(entry.path);
+          pending.add(entry.path);
+        }
+      }
+      result[_unifiedUnknownFilesArchivePrefix] = folders;
+    }
     return result;
   }
+
+  static bool _unifiedPathBelongsToRoot(
+    String path,
+    String root, {
+    required Set<String> audioPaths,
+  }) {
+    final companion = DirectoryFileKindClassifier.isAudioCompanion(
+      _unifiedAudioCompanionPath(path),
+      audioPaths,
+    );
+    return switch (root) {
+      'pictures' => DirectoryFileKindClassifier.matches(
+        path,
+        DirectoryFileKind.image,
+      ),
+      'videos' => DirectoryFileKindClassifier.matches(
+        path,
+        DirectoryFileKind.video,
+      ),
+      'tts_audio' =>
+        DirectoryFileKindClassifier.matches(path, DirectoryFileKind.audio) ||
+            companion,
+      'texts' =>
+        !companion &&
+            DirectoryFileKindClassifier.matches(path, DirectoryFileKind.text),
+      _ => false,
+    };
+  }
+
+  static Set<String> _unifiedAudioPaths(Iterable<String> paths) => paths
+      .where(
+        (path) =>
+            DirectoryFileKindClassifier.matches(path, DirectoryFileKind.audio),
+      )
+      .map(_unifiedAudioCompanionPath)
+      .toSet();
+
+  static String _unifiedAudioCompanionPath(String path) =>
+      _expandedCaseInsensitiveRestorePath(unorm.nfc(path.toLowerCase()));
+
+  static bool _unifiedSelectionIncludesPath(
+    String path,
+    BackupSelection selection, {
+    required Set<String> audioPaths,
+  }) =>
+      (selection.pictures &&
+          _unifiedPathBelongsToRoot(
+            path,
+            'pictures',
+            audioPaths: audioPaths,
+          )) ||
+      (selection.audio &&
+          _unifiedPathBelongsToRoot(
+            path,
+            'tts_audio',
+            audioPaths: audioPaths,
+          )) ||
+      (selection.videos &&
+          _unifiedPathBelongsToRoot(path, 'videos', audioPaths: audioPaths)) ||
+      (selection.texts &&
+          _unifiedPathBelongsToRoot(path, 'texts', audioPaths: audioPaths));
+
+  static bool _unifiedSelectionIncludesAllLibraries(
+    BackupSelection selection,
+  ) =>
+      selection.pictures &&
+      selection.audio &&
+      selection.videos &&
+      selection.texts;
+
+  static bool _unifiedPathIsKnownType(
+    String path, {
+    required Set<String> audioPaths,
+  }) =>
+      _unifiedPathBelongsToRoot(path, 'pictures', audioPaths: audioPaths) ||
+      _unifiedPathBelongsToRoot(path, 'videos', audioPaths: audioPaths) ||
+      _unifiedPathBelongsToRoot(path, 'tts_audio', audioPaths: audioPaths) ||
+      _unifiedPathBelongsToRoot(path, 'texts', audioPaths: audioPaths);
 
   static Future<void> _addPortableTaskFileToArchive(
     Archive archive,
@@ -2044,6 +2242,7 @@ class BackupService {
     Set<String> excluded = const {},
     required String archivePrefix,
     required String sourcePath,
+    _UnifiedLibraryFilesSnapshot? unifiedFilesSnapshot,
   }) async {
     final archived = archive.files.map((file) => file.name).toSet();
 
@@ -2053,11 +2252,30 @@ class BackupService {
       'texts',
       'tts_audio',
       'attachments',
+      _unifiedUnknownFilesArchivePrefix,
     }.contains(archivePrefix)) {
-      final store = await DirectoryMode.store(archivePrefix);
-      for (final relative in (await store.scanFiles()).keys) {
+      final store = await DirectoryMode.store(
+        archivePrefix == _unifiedUnknownFilesArchivePrefix
+            ? 'files'
+            : archivePrefix,
+      );
+      final files = DirectoryMode.unified && unifiedFilesSnapshot != null
+          ? await unifiedFilesSnapshot.scan()
+          : await store.scanFiles();
+      final audioPaths = _unifiedAudioPaths(files.keys);
+      for (final relative in files.keys) {
         final archiveName = '$archivePrefix/$relative';
-        if (excluded.contains(archiveName) || archived.contains(archiveName)) {
+        if (excluded.contains(archiveName) ||
+            archived.contains(archiveName) ||
+            (DirectoryMode.unified &&
+                archivePrefix != 'attachments' &&
+                (archivePrefix == _unifiedUnknownFilesArchivePrefix
+                    ? _unifiedPathIsKnownType(relative, audioPaths: audioPaths)
+                    : !_unifiedPathBelongsToRoot(
+                        relative,
+                        archivePrefix,
+                        audioPaths: audioPaths,
+                      )))) {
           continue;
         }
         final data = await store.read(relative);
@@ -2441,6 +2659,10 @@ class BackupService {
     await _yieldToEventLoop();
     checkCancelled();
     final archive = Archive();
+    final unifiedFilesSnapshot =
+        DirectoryMode.unified && selection.includeMediaFiles
+        ? _UnifiedLibraryFilesSnapshot()
+        : null;
     final browserCookieSnapshot =
         selection.browserCookies && !kIsWeb && !WebFileStore.isTestMode
         ? await BrowserCookieService.snapshotCookiesForBackup()
@@ -2692,6 +2914,7 @@ class BackupService {
         archive,
         archivePrefix: 'pictures',
         sourcePath: await _appDataDirectoryPath('pictures'),
+        unifiedFilesSnapshot: unifiedFilesSnapshot,
       );
     }
     onProgress?.call(0.5);
@@ -2703,6 +2926,7 @@ class BackupService {
         archive,
         archivePrefix: 'tts_audio',
         sourcePath: await _appDataDirectoryPath('tts_audio'),
+        unifiedFilesSnapshot: unifiedFilesSnapshot,
       );
       if (!kIsWeb && !WebFileStore.isTestMode) {
         await _addAudioRecordingDraftsToArchive(
@@ -2720,6 +2944,7 @@ class BackupService {
         archive,
         archivePrefix: 'videos',
         sourcePath: await _appDataDirectoryPath('videos'),
+        unifiedFilesSnapshot: unifiedFilesSnapshot,
       );
     }
     onProgress?.call(0.75);
@@ -2731,6 +2956,17 @@ class BackupService {
         archive,
         archivePrefix: 'texts',
         sourcePath: await _appDataDirectoryPath('texts'),
+        unifiedFilesSnapshot: unifiedFilesSnapshot,
+      );
+    }
+    if (DirectoryMode.unified &&
+        selection.includeMediaFiles &&
+        _unifiedSelectionIncludesAllLibraries(selection)) {
+      await _addDirectoryToArchive(
+        archive,
+        archivePrefix: _unifiedUnknownFilesArchivePrefix,
+        sourcePath: await _appDataDirectoryPath('files'),
+        unifiedFilesSnapshot: unifiedFilesSnapshot,
       );
     }
     onProgress?.call(0.8);
@@ -2916,6 +3152,8 @@ class BackupService {
         final data = fileMap[name];
         return data == null ? null : sha256.convert(data).toString();
       },
+      completeFileInventories: metadata.completeFileInventories,
+      directoryFolders: _restoreFolderDestinations(metadata, restoreSelection),
     );
     if (restoreSelection.browserCookies) {
       try {
@@ -3211,6 +3449,11 @@ class BackupService {
         restoreSelection,
         reader.entries.map((entry) => entry.name),
         entryFingerprint: reader.entryFingerprint,
+        completeFileInventories: metadata.completeFileInventories,
+        directoryFolders: _restoreFolderDestinations(
+          metadata,
+          restoreSelection,
+        ),
       );
       if (restoreSelection.browserCookies) {
         try {
@@ -3596,6 +3839,7 @@ class BackupService {
                 'texts',
                 'tts_audio',
                 'attachments',
+                _unifiedUnknownFilesArchivePrefix,
               }.contains(entry.key) ||
               entry.value is! List)
             throw const FormatException('目录根或文件夹列表无效');
@@ -4021,6 +4265,33 @@ class BackupService {
         }
       }
     }
+    if (DirectoryMode.unified &&
+        restoreSelection.includeMediaFiles &&
+        _unifiedSelectionIncludesAllLibraries(restoreSelection)) {
+      final unknownFilesPresent = archiveEntries.any(
+        (path) => path.startsWith('$_unifiedUnknownFilesArchivePrefix/'),
+      );
+      final rawFileInventories = manifest['fileInventories'];
+      final hasDeclaredUnknownInventory =
+          manifest['fileInventoryVersion'] == 1 &&
+          rawFileInventories is Map &&
+          rawFileInventories.containsKey(_unifiedUnknownFilesArchivePrefix);
+      if (unknownFilesPresent && !hasDeclaredUnknownInventory) {
+        throw const BackupValidationException('无效的备份文件：未知目录文件清单不完整。');
+      }
+      if (unknownFilesPresent || hasDeclaredUnknownInventory) {
+        if (!_hasCompleteFileInventory(
+          manifest: manifest,
+          category: _unifiedUnknownFilesArchivePrefix,
+          archiveEntries: archiveEntries,
+          archiveEntrySizes: archiveEntrySizes,
+          requireMediaFiles: true,
+        )) {
+          throw const BackupValidationException('无效的备份文件：未知目录文件清单不完整。');
+        }
+        completeFileInventories.add(_unifiedUnknownFilesArchivePrefix);
+      }
+    }
 
     // Clear every known task payload only when a current archive proves its
     // task file inventory is complete. Older backups replace only files they
@@ -4256,6 +4527,13 @@ class BackupService {
       return selection.browserCookies;
     }
     if (!(_isSafeRelativeArchivePath(rawKey))) return false;
+
+    if (DirectoryMode.unified &&
+        selection.includeMediaFiles &&
+        _unifiedSelectionIncludesAllLibraries(selection) &&
+        rawKey.startsWith('$_unifiedUnknownFilesArchivePrefix/')) {
+      return true;
+    }
 
     var key = rawKey;
     if (key.startsWith('files/')) {
@@ -5143,12 +5421,45 @@ class BackupService {
         : normalized;
   }
 
+  static Map<String, List<String>> _restoreFolderDestinations(
+    _RestoreMetadata metadata,
+    BackupSelection selection,
+  ) {
+    final result = <String, List<String>>{
+      for (final entry in metadata.directoryFolders.entries)
+        entry.key: entry.value,
+    };
+    final dbData = metadata.dbData;
+    if (metadata.isDirectoryArchive || dbData == null) return result;
+    const roots = <({String root, String table, bool selected})>[
+      (root: 'pictures', table: ManifestTables.imageFolders, selected: false),
+      (root: 'videos', table: ManifestTables.videoFolders, selected: false),
+      (root: 'texts', table: ManifestTables.textFolders, selected: false),
+      (root: 'tts_audio', table: ManifestTables.audioFolders, selected: false),
+    ];
+    for (final item in roots) {
+      final selected = switch (item.root) {
+        'pictures' => selection.pictures,
+        'videos' => selection.videos,
+        'texts' => selection.texts,
+        _ => selection.audio,
+      };
+      if (!selected) continue;
+      final values = dbData[item.table];
+      if (values is List)
+        result[item.root] = values.whereType<String>().toList();
+    }
+    return result;
+  }
+
   /// Reject selected media paths that resolve to the same destination on
   /// case-insensitive filesystems before restore preparation deletes data.
   static Future<void> _validateMediaRestoreTargetCollisions(
     BackupSelection selection,
     Iterable<String> archiveEntries, {
     required String? Function(String name) entryFingerprint,
+    Set<String> completeFileInventories = const {},
+    Map<String, List<String>> directoryFolders = const {},
   }) async {
     if (!(selection.includeMediaFiles)) return;
 
@@ -5337,6 +5648,23 @@ class BackupService {
     for (final sourcePath in archiveEntries) {
       var archivePath = sourcePath;
       if (!(_isSafeRelativeArchivePath(archivePath))) continue;
+      if (DirectoryMode.unified &&
+          selection.includeMediaFiles &&
+          _unifiedSelectionIncludesAllLibraries(selection) &&
+          archivePath.startsWith('$_unifiedUnknownFilesArchivePrefix/')) {
+        final relativePath = archivePath.substring(
+          '$_unifiedUnknownFilesArchivePrefix/'.length,
+        );
+        if (_isSafeRelativeArchivePath(relativePath)) {
+          await addDestination(
+            directory: 'files',
+            relativePath: relativePath,
+            sourcePath: sourcePath,
+            normalizedSourcePath: archivePath,
+          );
+        }
+        continue;
+      }
       if (archivePath.startsWith('files/')) {
         archivePath = archivePath.substring('files/'.length);
       }
@@ -5414,13 +5742,228 @@ class BackupService {
                 !relativePath.startsWith('collection.media/'))) {
           break;
         }
+        final targetDirectory =
+            DirectoryMode.unified &&
+                const {
+                  'pictures',
+                  'videos',
+                  'texts',
+                  'tts_audio',
+                }.contains(directory)
+            ? 'files'
+            : directory;
         await addDestination(
-          directory: directory,
+          directory: targetDirectory,
           relativePath: relativePath,
           sourcePath: sourcePath,
           normalizedSourcePath: archivePath,
         );
         break;
+      }
+    }
+
+    final hasUnifiedFileDestinations = destinations.values.any(
+      (candidates) => candidates.any(
+        (candidate) => candidate.destination.startsWith('files/'),
+      ),
+    );
+    final selectedFolderRoots = <String>[
+      if (selection.pictures) 'pictures',
+      if (selection.videos) 'videos',
+      if (selection.texts) 'texts',
+      if (selection.audio) 'tts_audio',
+      if (_unifiedSelectionIncludesAllLibraries(selection))
+        _unifiedUnknownFilesArchivePrefix,
+    ];
+    final hasUnifiedFolderDestinations = selectedFolderRoots.any(
+      (root) => directoryFolders[root]?.isNotEmpty == true,
+    );
+    if (DirectoryMode.unified &&
+        selection.includeMediaFiles &&
+        (hasUnifiedFileDestinations || hasUnifiedFolderDestinations)) {
+      final store = await DirectoryMode.store('files');
+      final currentFiles = await store.scanFiles();
+      final currentFolders = <String>{};
+      final pendingFolders = <String>[''];
+      while (pendingFolders.isNotEmpty) {
+        final parent = pendingFolders.removeLast();
+        for (final entry in await store.list(parent)) {
+          if (!entry.isFolder) continue;
+          currentFolders.add(entry.path);
+          pendingFolders.add(entry.path);
+        }
+      }
+      final audioPaths = _unifiedAudioPaths(currentFiles.keys);
+      final windowsNameNormalization =
+          restorePathsWindowsNameNormalizationInsensitiveForTesting == true ||
+          (restorePathsWindowsNameNormalizationInsensitiveForTesting == null &&
+              !kIsWeb &&
+              Platform.isWindows);
+      final unknownInventoryComplete = completeFileInventories.contains(
+        _unifiedUnknownFilesArchivePrefix,
+      );
+      final fullLibraryRestoreWillClearCurrentFiles =
+          _unifiedSelectionIncludesAllLibraries(selection) &&
+          unknownInventoryComplete;
+      bool currentPathWillBeRemoved(String path) =>
+          fullLibraryRestoreWillClearCurrentFiles ||
+          _unifiedSelectionIncludesPath(
+            path,
+            selection,
+            audioPaths: audioPaths,
+          ) ||
+          (unknownInventoryComplete &&
+              !_unifiedPathIsKnownType(path, audioPaths: audioPaths));
+      final remainingFiles = currentFiles.keys
+          .where((path) => !currentPathWillBeRemoved(path))
+          .toList();
+      final filesThatRemainUntilFolderPruning =
+          fullLibraryRestoreWillClearCurrentFiles
+          ? const <String>[]
+          : currentFiles.keys
+                .where(
+                  (path) =>
+                      !(unknownInventoryComplete &&
+                          !_unifiedPathIsKnownType(
+                            path,
+                            audioPaths: audioPaths,
+                          )),
+                )
+                .toList();
+      final remainingFolders = fullLibraryRestoreWillClearCurrentFiles
+          ? const <String>[]
+          : currentFolders.toList();
+      final indexes = <String, _RestorePathOverlapIndex>{};
+      for (final candidates in destinations.values) {
+        for (final candidate in candidates) {
+          if (!candidate.destination.startsWith('files/')) {
+            continue;
+          }
+          final rules = restorePathsCaseInsensitiveForTesting != null
+              ? (
+                  restorePathsCaseInsensitiveForTesting!,
+                  restorePathsNormalizationInsensitiveForTesting ?? false,
+                )
+              : kIsWeb || WebFileStore.isTestMode
+              ? (false, false)
+              : nameRulesByDirectory[candidate.targetDirectory] ??
+                    await _restoreTargetDirectoryNameRules(
+                      candidate.targetDirectory,
+                    );
+          String comparablePath(String path) {
+            var value = path.replaceAll('\\', '/');
+            if (rules.$2) value = unorm.nfc(value);
+            if (windowsNameNormalization) {
+              value = _windowsNormalizedCaseInsensitiveRestorePath(value);
+            } else if (rules.$1) {
+              value = _caseInsensitiveRestorePath(value);
+            }
+            if (windowsNameNormalization || rules.$1) {
+              value = _expandedCaseInsensitiveRestorePath(value);
+            }
+            return value;
+          }
+
+          final rulesKey = '${rules.$1}:${rules.$2}:$windowsNameNormalization';
+          _RestorePathOverlapIndex indexFor(
+            String name,
+            Iterable<String> paths,
+          ) => indexes.putIfAbsent(
+            '$rulesKey:$name',
+            () => _RestorePathOverlapIndex(paths, comparablePath),
+          );
+
+          final candidatePath = comparablePath(candidate.relativePath);
+          final unselectedFileIndex = indexFor(
+            'unselected-files',
+            remainingFiles,
+          );
+          final remainingFileIndex = indexFor(
+            'remaining-files',
+            filesThatRemainUntilFolderPruning,
+          );
+          if (unselectedFileIndex.exactOrAncestor(candidatePath) != null ||
+              remainingFileIndex.hasDescendant(candidatePath)) {
+            throw const DataManagementPreflightException(
+              '恢复文件会覆盖未选中的共享目录文件。为避免数据丢失，已取消导入。',
+            );
+          }
+          if (indexFor(
+            'remaining-folders',
+            remainingFolders,
+          ).hasEqualOrDescendant(candidatePath)) {
+            throw const DataManagementPreflightException(
+              '恢复文件与共享目录中的文件夹冲突。为避免数据丢失，已取消导入。',
+            );
+          }
+        }
+      }
+      if (hasUnifiedFolderDestinations) {
+        final folderNameRules = restorePathsCaseInsensitiveForTesting != null
+            ? (
+                restorePathsCaseInsensitiveForTesting!,
+                restorePathsNormalizationInsensitiveForTesting ?? false,
+              )
+            : kIsWeb || WebFileStore.isTestMode
+            ? (false, false)
+            : await _restoreTargetDirectoryNameRules(
+                p.join(appDirectory!, 'files'),
+              );
+        final folderWindowsNormalization =
+            restorePathsWindowsNameNormalizationInsensitiveForTesting == true ||
+            (restorePathsWindowsNameNormalizationInsensitiveForTesting ==
+                    null &&
+                !kIsWeb &&
+                Platform.isWindows);
+        String comparableFolderPath(String path) {
+          var value = path.replaceAll('\\', '/');
+          if (folderNameRules.$2) value = unorm.nfc(value);
+          if (folderWindowsNormalization) {
+            value = _windowsNormalizedCaseInsensitiveRestorePath(value);
+          } else if (folderNameRules.$1) {
+            value = _caseInsensitiveRestorePath(value);
+          }
+          if (folderNameRules.$1 || folderWindowsNormalization) {
+            value = _expandedCaseInsensitiveRestorePath(value);
+          }
+          return value;
+        }
+
+        final folderIndexes = <String, _RestorePathOverlapIndex>{};
+        _RestorePathOverlapIndex folderIndex(
+          String name,
+          Iterable<String> paths,
+        ) => folderIndexes.putIfAbsent(
+          name,
+          () => _RestorePathOverlapIndex(paths, comparableFolderPath),
+        );
+        final unselectedFileIndex = folderIndex(
+          'unselected-files',
+          currentFiles.keys.where((path) => !currentPathWillBeRemoved(path)),
+        );
+        final archiveFileIndex = folderIndex(
+          'archive-files',
+          destinations.values
+              .expand((candidates) => candidates)
+              .where((candidate) => candidate.destination.startsWith('files/'))
+              .map((candidate) => candidate.relativePath),
+        );
+        for (final folderRoot in selectedFolderRoots) {
+          for (final folder in directoryFolders[folderRoot] ?? const []) {
+            final candidateFolderPath = comparableFolderPath(folder);
+            if (archiveFileIndex.exactOrAncestor(candidateFolderPath) != null) {
+              throw const DataManagementPreflightException(
+                '备份中的文件路径与目录路径冲突。为避免覆盖文件，已取消导入。',
+              );
+            }
+            if (unselectedFileIndex.exactOrAncestor(candidateFolderPath) !=
+                null) {
+              throw const DataManagementPreflightException(
+                '恢复目录与共享目录中的文件冲突。为避免数据丢失，已取消导入。',
+              );
+            }
+          }
+        }
       }
     }
   }
@@ -6468,6 +7011,7 @@ class BackupService {
       'texts',
       'tts_audio',
       'attachments',
+      'files',
     }.contains(subDir))) {
       await writeBackupFile(subDir, fileName, bytes);
       return;
@@ -6525,12 +7069,17 @@ class BackupService {
         table: ManifestTables.audioFolders,
         selected: selection.audio,
       ),
+      if (DirectoryMode.unified &&
+          _unifiedSelectionIncludesAllLibraries(selection))
+        (root: 'files', table: '', selected: true),
     ];
     for (final item in roots) {
       if (!(item.selected)) continue;
       final store = await DirectoryMode.store(item.root);
       final values = metadata.isDirectoryArchive
-          ? metadata.directoryFolders[item.root]
+          ? metadata.directoryFolders[item.root == 'files'
+                ? _unifiedUnknownFilesArchivePrefix
+                : item.root]
           : metadata.dbData![item.table] as List?;
       if (values == null) continue;
       final folders = values.whereType<String>().toList()
@@ -6917,6 +7466,21 @@ class BackupService {
 
     // 跳过元数据文件
     if (_restoreSkipFiles.contains(key)) return false;
+
+    // Unified backups preserve unclassified files under files/. Restore that
+    // namespace only with a complete library selection, so selective restores
+    // cannot replace files whose type is unknown.
+    if (DirectoryMode.unified &&
+        key.startsWith('$_unifiedUnknownFilesArchivePrefix/') &&
+        selection.includeMediaFiles &&
+        _unifiedSelectionIncludesAllLibraries(selection)) {
+      final relative = key.substring(
+        '$_unifiedUnknownFilesArchivePrefix/'.length,
+      );
+      if (!(_isSafeRelativeArchivePath(relative))) return false;
+      await writeEntry('files', relative);
+      return true;
+    }
 
     // 旧格式 binary: 去掉 files/ 前缀
     if (key.startsWith('files/')) {
@@ -8095,24 +8659,74 @@ class BackupService {
     var deleteFailed = false;
 
     if (selection.includeMediaFiles) {
-      for (final root in [
-        if (selection.pictures) 'pictures',
-        if (selection.audio) 'tts_audio',
-        if (selection.videos) 'videos',
-        if (selection.texts) 'texts',
-      ]) {
+      if (DirectoryMode.unified) {
         try {
-          final store = await DirectoryMode.store(root);
-          for (final entry in await store.list('')) {
-            await store.delete(
-              entry.path,
-              fileOnly: !entry.isFolder,
-              folderOnly: entry.isFolder,
+          final store = await DirectoryMode.store('files');
+          final files = await store.scanFiles();
+          final audioPaths = _unifiedAudioPaths(files.keys);
+          for (final relative in files.keys) {
+            final selected =
+                _unifiedSelectionIncludesPath(
+                  relative,
+                  selection,
+                  audioPaths: audioPaths,
+                ) ||
+                (completeFileInventories?.contains(
+                          _unifiedUnknownFilesArchivePrefix,
+                        ) ==
+                        true &&
+                    !_unifiedPathIsKnownType(relative, audioPaths: audioPaths));
+            if (selected) await store.delete(relative, fileOnly: true);
+          }
+          if (_unifiedSelectionIncludesAllLibraries(selection) &&
+              (completeFileInventories == null ||
+                  completeFileInventories.contains(
+                    _unifiedUnknownFilesArchivePrefix,
+                  ))) {
+            final folders = <String>[];
+            final pending = <String>[''];
+            while (pending.isNotEmpty) {
+              final parent = pending.removeLast();
+              for (final entry in await store.list(parent)) {
+                if (!entry.isFolder) continue;
+                folders.add(entry.path);
+                pending.add(entry.path);
+              }
+            }
+            folders.sort(
+              (left, right) =>
+                  right.split('/').length.compareTo(left.split('/').length),
             );
+            for (final folder in folders) {
+              if ((await store.list(folder)).isEmpty) {
+                await store.delete(folder, folderOnly: true);
+              }
+            }
           }
         } catch (error) {
-          debugPrint('Could not clear directory library $root: $error');
+          debugPrint('Could not clear unified directory library: $error');
           deleteFailed = true;
+        }
+      } else {
+        for (final root in [
+          if (selection.pictures) 'pictures',
+          if (selection.audio) 'tts_audio',
+          if (selection.videos) 'videos',
+          if (selection.texts) 'texts',
+        ]) {
+          try {
+            final store = await DirectoryMode.store(root);
+            for (final entry in await store.list('')) {
+              await store.delete(
+                entry.path,
+                fileOnly: !entry.isFolder,
+                folderOnly: entry.isFolder,
+              );
+            }
+          } catch (error) {
+            debugPrint('Could not clear directory library $root: $error');
+            deleteFailed = true;
+          }
         }
       }
       if (selection.chatRecordsAndAttachments) {
