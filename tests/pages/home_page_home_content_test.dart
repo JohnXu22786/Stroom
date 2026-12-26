@@ -150,6 +150,18 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+      'compact tiles stack when a scaled title cannot fit beside its icon',
+      (tester) async {
+    await _home(tester, const Size(680, 499), const Locale('de'), scale: 3);
+    final title = tester.getRect(find.byWidgetPredicate((widget) =>
+        widget is ConstrainedText && widget.data == 'Webmedien herunterladen'));
+    final icon = tester.getRect(find.byIcon(Icons.language));
+    expect(title.width, greaterThanOrEqualTo(42));
+    expect(title.top, greaterThanOrEqualTo(icon.bottom));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('wide shortcut opens saved flow setup without starting a run',
       (tester) async {
     final flows = _Flows();

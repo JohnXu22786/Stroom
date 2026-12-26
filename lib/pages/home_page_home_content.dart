@@ -175,7 +175,12 @@ extension _HomePageHomeContentExt on _HomePageState {
                           ?.copyWith(fontWeight: FontWeight.bold)),
                   const SizedBox(height: 16),
                 ],
-                _buildTools(columns, wide: wide, compact: compact),
+                LayoutBuilder(builder: (context, constraints) {
+                  return _buildTools(columns,
+                      wide: wide,
+                      compact: compact,
+                      cellWidth: constraints.maxWidth / columns);
+                }),
               ],
             ),
           ),
@@ -185,7 +190,8 @@ extension _HomePageHomeContentExt on _HomePageState {
   }
 
   // Keep a single scrollable so drags starting on tools scroll the whole page.
-  Widget _buildTools(int columns, {required bool wide, required bool compact}) {
+  Widget _buildTools(int columns,
+      {required bool wide, required bool compact, required double cellWidth}) {
     final strings = AppLocalizations.of(context)!;
     final tools = [
       (Icons.text_snippet, strings.homeOcrTitle, Colors.teal, const OcrPage()),
@@ -237,6 +243,12 @@ extension _HomePageHomeContentExt on _HomePageState {
         ? theme.colorScheme.surfaceContainer
         : theme.colorScheme.surfaceContainerLowest;
     final radius = BorderRadius.circular(16);
+    // Reserve at least three scaled ems beside the icon. If the rail
+    // leaves less room, stack the contents without changing the columns.
+    final em = MediaQuery.textScalerOf(context)
+        .scale(theme.textTheme.labelLarge!.fontSize!);
+    const horizontalInsets = 2 * (6 + 8) + 36 + 8;
+    final inline = compact && cellWidth >= horizontalInsets + 3 * em;
     Widget tile(int index) {
       final (icon, label, accent, page) = tools[index];
       final color = theme.brightness == Brightness.dark
@@ -274,7 +286,7 @@ extension _HomePageHomeContentExt on _HomePageState {
                   : wide
                       ? 32
                       : 12),
-          child: compact
+          child: inline
               ? Row(children: [
                   plate,
                   const SizedBox(width: 8),
