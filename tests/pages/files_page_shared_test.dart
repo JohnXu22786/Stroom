@@ -140,6 +140,67 @@ void main() {
     expect(calls, 3);
   });
 
+  testWidgets('simultaneous internal and native events share one reload', (
+    tester,
+  ) async {
+    var calls = 0;
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
+          home: _RefreshHarness(load: () async => calls++),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(calls, 1);
+
+    final controller = tester
+        .state<_RefreshHarnessState>(find.byType(_RefreshHarness))
+        ._controller;
+    await DirectoryMode.change(
+      'texts',
+      'shared.txt',
+      'shared.txt',
+      () async {},
+    );
+    controller.notifyNativeEventForTesting('shared.txt');
+    // Both notifications enter the same trailing debounce.
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pumpAndSettle();
+
+    expect(calls, 2);
+  });
+
+  testWidgets('native event for an internally named path still refreshes', (
+    tester,
+  ) async {
+    var calls = 0;
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
+          home: _RefreshHarness(load: () async => calls++),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(calls, 1);
+
+    final controller = tester
+        .state<_RefreshHarnessState>(find.byType(_RefreshHarness))
+        ._controller;
+    controller.notifyNativeEventForTesting('shared.txt');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+
+    expect(calls, 2);
+  });
+
   test(
     'native directory watch reports create edit rename and delete',
     () async {

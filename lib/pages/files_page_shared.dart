@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show mapEquals, setEquals;
+import 'package:flutter/foundation.dart'
+    show mapEquals, setEquals, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -74,7 +75,6 @@ class LibraryRefreshController with WidgetsBindingObserver {
   Timer? _metadataDebounce;
   Timer? _reconcile;
   final Set<String> _nativeWatchRoots = {};
-  bool _pendingNativeChange = false;
   StreamSubscription<DirectoryChange>? _internalChanges;
   final List<StreamSubscription<dynamic>> _nativeWatchers = [];
   late final ProviderSubscription<int> _entrySubscription;
@@ -173,7 +173,22 @@ class LibraryRefreshController with WidgetsBindingObserver {
         generation != _monitorGeneration) {
       return;
     }
-    final String? path = event.path as String?;
+    _recordNativeEvent(event.path as String?, generation);
+  }
+
+  @visibleForTesting
+  void notifyNativeEventForTesting(String path) {
+    _recordNativeEvent(path, _monitorGeneration);
+  }
+
+  void _recordNativeEvent(String? path, int generation) {
+    if (!_active ||
+        !_foreground ||
+        !_started ||
+        _disposed ||
+        generation != _monitorGeneration) {
+      return;
+    }
     if (path != null &&
         path
             .replaceAll('\\', '/')
@@ -182,34 +197,8 @@ class LibraryRefreshController with WidgetsBindingObserver {
       return;
     }
     _nativeNoticeGeneration++;
-    _pendingNativeChange = true;
-    _metadataDebounce?.cancel();
-    _metadataDebounce = Timer(const Duration(milliseconds: 300), () {
-      _metadataDebounce = null;
-      final hasChange = _pendingNativeChange;
-      _pendingNativeChange = false;
-      _processNativeEvents(
-        hasExternalChange: hasChange,
-        generation: generation,
-      );
-    });
-  }
-
-  void _processNativeEvents({
-    required bool hasExternalChange,
-    required int generation,
-  }) {
-    if (!_active ||
-        !_foreground ||
-        !_started ||
-        _disposed ||
-        generation != _monitorGeneration) {
-      return;
-    }
-    if (hasExternalChange) {
-      _nativeChangeGeneration++;
-      _scheduleRefresh(external: true);
-    }
+    _nativeChangeGeneration++;
+    _scheduleRefresh(external: true);
   }
 
   void _scheduleRefresh({bool external = false}) {
@@ -394,7 +383,6 @@ class LibraryRefreshController with WidgetsBindingObserver {
     _monitorGeneration++;
     _debounce?.cancel();
     _metadataDebounce?.cancel();
-    _pendingNativeChange = false;
     final scanCursor = _metadataScanCursor;
     _metadataScanCursor = null;
     if (scanCursor != null) unawaited(scanCursor.dispose());
