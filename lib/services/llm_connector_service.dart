@@ -2863,7 +2863,13 @@ class LlmAccountConnectorService {
 
   Future<void> _checkCookieDeadline(LlmAccount account, bool Function() active) async {
     final ref = account.credentialRef!;
+    final base = account.endpointConfig['baseUrl'];
+    final homepage = const {
+      claudeWebBase, grokBase, perplexityBase, arenaBase, blackboxBase,
+      yuanbaoBase, t3Base, vercelBase, hyperAgentBase, notrackBase,
+    }.contains(base);
     int? due;
+    var scoped = <String>{};
     final lease = await LlmAccountMigrationService.acquireCredentialTransaction();
     try {
       final deadlines = await _deadlines(ref);
@@ -2875,13 +2881,13 @@ class LlmAccountConnectorService {
         noteRejectedCookie(account);
         return;
       }
-      final base = account.endpointConfig['baseUrl'];
       if (deadlines.isNotEmpty && session == null &&
-          (base == geminiWebBase || (deadlines.length == 1 &&
+          (homepage || base == geminiWebBase || (deadlines.length == 1 &&
               const {conolBase, huggingChatBase}.contains(base)))) {
         final end = deadlines.values.reduce((a, b) => a < b ? a : b);
         if (end > now && end - now <= 120000 && _cookieMaintenanceAttempt[ref] != end) {
           due = end;
+          scoped = deadlines.keys.toSet();
         }
       }
     } finally {
@@ -2890,23 +2896,34 @@ class LlmAccountConnectorService {
     if (due == null || !active()) return;
     // Never hold the credential transaction during network I/O.
     final deadline = due;
-    if (account.endpointConfig['baseUrl'] == geminiWebBase) {
+    if (homepage || base == geminiWebBase) {
       final cookie = await readCookieCredential(account);
       final current = await getAccount(account.id);
       if (!active() || current == null || current.status != LlmAccountStatus.ready ||
           current.authType != 'cookie' || current.credentialRef != ref ||
-          current.endpointConfig['baseUrl'] != geminiWebBase || !geminiCookie(cookie)) return;
-      final turn = WebsiteCookieTurn(geminiWebBase, cookie);
-      final client = _dio.clone()..interceptors.add(turn);
+          current.endpointConfig['baseUrl'] != base ||
+          (base == geminiWebBase && !geminiCookie(cookie))) return;
+      final origin = _CookieAuth.origin(current).origin;
+      final turn = WebsiteCookieTurn(origin, cookie);
+      final header = homepage ? turn.requestCookie.split(';').map((s) => s.trim())
+          .where((s) => scoped.contains(s.split('=').first)).join('; ') : cookie;
+      if (header.isEmpty) return;
+      final client = _dio.clone();
       _cookieMaintenanceAttempt[ref] = deadline;
       try {
-        final page = await client.get<ResponseBody>('$geminiWebBase/app',
+        final target = Uri.parse(homepage ? '$origin/' : '$origin/app');
+        final page = await client.getUri<ResponseBody>(target,
           options: Options(responseType: ResponseType.stream, followRedirects: false,
-            receiveTimeout: const Duration(seconds: 15), headers: {'Cookie': cookie}),
+            receiveTimeout: const Duration(seconds: 15), headers: {'Cookie': header}),
         );
+        final status = page.statusCode ?? 0;
+        if (status >= 200 && status < 300 && page.redirects.isEmpty &&
+            page.requestOptions.uri == target && page.requestOptions.headers['Cookie'] == header) {
+          turn.absorbResponse(target, page.headers['set-cookie'] ?? const <String>[]);
+        }
         await page.data?.stream.listen(null).cancel();
       } on DioException catch (error) {
-        if (error.response?.statusCode == 401) turn.revoked = true;
+        if (!homepage && error.response?.statusCode == 401) turn.revoked = true;
       } finally {
         if (turn.touched) await finishCookieTurn(account, turn);
       }
