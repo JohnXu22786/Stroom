@@ -151,6 +151,121 @@ void main() {
     expect(changes.single.root, 'files');
   });
 
+  test('same-path content edits notify visible library views', () async {
+    final changes = <DirectoryChange>[];
+    final subscription = DirectoryMode.changes.listen(changes.add);
+    addTearDown(subscription.cancel);
+
+    await DirectoryMode.change('texts', 'notes.txt', 'notes.txt', () async {});
+
+    expect(changes, [(root: 'files', from: 'notes.txt', to: 'notes.txt')]);
+  });
+
+  test('failed directory changes preserve the original exception', () async {
+    await expectLater(
+      DirectoryMode.change('texts', 'source.txt', 'target.txt', () async {
+        throw StateError('write failed');
+      }),
+      throwsA(
+        isA<StateError>().having(
+          (error) => error.message,
+          'message',
+          'write failed',
+        ),
+      ),
+    );
+    expect(DirectoryMode.activeChange, isNull);
+  });
+
+  test(
+    'published writes notify views when the output path is not known',
+    () async {
+      final changes = <DirectoryChange>[];
+      final subscription = DirectoryMode.changes.listen(changes.add);
+      addTearDown(subscription.cancel);
+
+      await DirectoryMode.output(() async {});
+
+      expect(changes, [(root: '*', from: '', to: null)]);
+    },
+  );
+
+  test('serialized reads do not notify visible library views', () async {
+    final changes = <DirectoryChange>[];
+    final subscription = DirectoryMode.changes.listen(changes.add);
+    addTearDown(subscription.cancel);
+
+    expect(await DirectoryMode.read(() async => 7), 7);
+    expect(changes, isEmpty);
+  });
+
+  test('metadata snapshots include empty folders for reconciliation', () async {
+    final files = await DirectoryMode.store('files');
+    await files.createFolder('empty');
+
+    final created = await files.scanSnapshot();
+    expect(created.files, isEmpty);
+    expect(created.folders, {'empty'});
+
+    await files.move('empty', 'renamed', folder: true);
+    final renamed = await files.scanSnapshot();
+    expect(renamed.folders, {'renamed'});
+
+    await files.delete('renamed', folderOnly: true);
+    expect((await files.scanSnapshot()).folders, isEmpty);
+  });
+
+  test('metadata snapshots continue across bounded pages', () async {
+    final files = await DirectoryMode.store('files');
+    await files.createFolder('nested');
+    await files.createFolder('empty');
+    for (var index = 0; index < 5; index++) {
+      await files.write('nested/file-$index.txt', Uint8List.fromList([index]));
+    }
+
+    DirectorySnapshotScanCursor? cursor;
+    late DirectorySnapshotPage page;
+    var pages = 0;
+    do {
+      page = await files.scanSnapshotPage(cursor: cursor, maxEntries: 2);
+      cursor = page.cursor;
+      pages++;
+    } while (cursor != null);
+
+    expect(pages, greaterThan(1));
+    expect(page.snapshot.files.keys, hasLength(5));
+    expect(page.snapshot.folders, {'nested', 'empty'});
+  });
+
+  test(
+    'metadata snapshots skip externally created invalid directories',
+    () async {
+      final files = await DirectoryMode.store('files');
+      if (kIsWeb) {
+        await files.list();
+        final database = await idbFactoryBrowser.open(
+          'unified_projection_test',
+        );
+        try {
+          final transaction = database.transaction('entries', idbModeReadWrite);
+          await transaction.objectStore('entries').put(true, 'files/bad:name/');
+          await transaction.completed;
+        } finally {
+          database.close();
+        }
+      } else if (Platform.isWindows) {
+        return;
+      } else {
+        await Directory('${base.path}/files/bad:name').create(recursive: true);
+      }
+
+      final snapshot = await files.scanSnapshot();
+
+      expect(snapshot.folders, isNot(contains('bad:name')));
+      expect(snapshot.files.keys, isNot(contains('bad:name')));
+    },
+  );
+
   test('locate maps physical shared paths to typed adapters', () async {
     final path = kIsWeb
         ? 'files/notes.txt'

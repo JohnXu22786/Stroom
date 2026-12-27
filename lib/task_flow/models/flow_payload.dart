@@ -164,7 +164,7 @@ class FlowPayload {
   Future<Uint8List> readCurrent(
     Future<FlowPayload> Function() current, {
     int? maxBytes,
-  }) => DirectoryMode.output(() async {
+  }) => DirectoryMode.read(() async {
     final latest = await current();
     if (fileVersion == null ||
         latest.fileVersion != fileVersion ||

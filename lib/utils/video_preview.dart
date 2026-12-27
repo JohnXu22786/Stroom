@@ -14,9 +14,10 @@ import 'file_record.dart';
 /// create files in the user's video directory.
 abstract final class VideoPreview {
   static final _durations = <String, Future<int>>{};
+  static int _generation = 0;
 
   static Future<int> webDuration(VideoRecord record) {
-    final key = '${record.id}\x00${record.fileVersion}';
+    final key = '$_generation\x00${record.id}\x00${record.fileVersion}';
     if (_durations.length >= 128 && !_durations.containsKey(key)) {
       _durations.remove(_durations.keys.first);
     }
@@ -40,20 +41,30 @@ abstract final class VideoPreview {
   );
   static final _pending = <String, Future<Uint8List?>>{};
   static Future<Uint8List?> load(VideoRecord record) {
-    final key = '${record.id}\x00${record.fileVersion}';
+    final generation = _generation;
+    final key = '$generation\x00${record.id}\x00${record.fileVersion}';
     final hit = _cache.get(key);
     if (hit != null) return Future.value(hit);
     return _pending.putIfAbsent(
       key,
       () => _load(record)
           .then((preview) {
-            if (preview != null) _cache.put(key, preview);
+            if (preview != null && generation == _generation) {
+              _cache.put(key, preview);
+            }
             return preview;
           })
           .whenComplete(() {
             _pending.remove(key);
           }),
     );
+  }
+
+  static void clear() {
+    _generation++;
+    _durations.clear();
+    _pending.clear();
+    _cache.clear();
   }
 
   static Future<Uint8List?> _load(VideoRecord record) async {

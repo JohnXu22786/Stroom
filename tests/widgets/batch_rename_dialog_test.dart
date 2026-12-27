@@ -281,11 +281,15 @@ void main() {
       DirectoryMode.enabled = true;
       addTearDown(() => DirectoryMode.enabled = false);
       var folders = {'a'};
-      await tester.pumpWidget(_buildTestApp(_buildFileManagerView(
+      Widget page() => _buildTestApp(
+        _buildFileManagerView(
           records: [],
           folders: folders,
           refreshedFolders: () => folders,
-          onRenameFolder: (_, name) async => folders = {name})));
+          onRenameFolder: (_, name) async => folders = {name},
+        ),
+      );
+      await tester.pumpWidget(page());
       await tester.longPress(find.byKey(const Key('fm_folder_a')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('fm_selection_rename_btn')));
@@ -308,21 +312,24 @@ void main() {
         await tester.pumpAndSettle();
       }
       folders = {};
-      await tester.tap(find.byKey(Key(switch (scan) {
-        'history' => 'fm_batch_rename_history',
-        'undo' => 'batch_run_undo',
-        _ => 'fm_refresh_btn',
-      })));
+      if (scan == 'history') {
+        await tester.tap(history);
+        await tester.pumpAndSettle();
+      } else if (scan == 'undo') {
+        await tester.tap(find.byKey(const Key('batch_run_undo')));
+        await tester.pumpAndSettle();
+      }
+      await tester.pumpWidget(page());
       await tester.pumpAndSettle();
       folders = {'1_a'};
+      await tester.pumpWidget(page());
+      await tester.pumpAndSettle();
       expect(find.byKey(const Key('batch_run_undo')), findsNothing);
       if (scan == 'undo') {
         await tester.tap(find.byKey(const Key('batch_run_close')));
         await tester.pumpAndSettle();
       }
       expect(find.byKey(const Key('fm_back_item')), findsNothing);
-      await tester.tap(find.byKey(const Key('fm_refresh_btn')));
-      await tester.pumpAndSettle();
       expect(history, findsNothing);
     });
   }
