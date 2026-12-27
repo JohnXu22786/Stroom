@@ -100,6 +100,16 @@ install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}
 install(FILES "${FLUTTER_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
   COMPONENT Runtime)
 
+# The Dart SQLite hook opens libsqlite3.so, but runtime-only distributions
+# install just the versioned library. Bundle the target library, not its symlink.
+find_library(SQLITE3_LIBRARY NAMES libsqlite3.so.0 sqlite3)
+if(NOT SQLITE3_LIBRARY)
+  message(FATAL_ERROR "SQLite 3 runtime library is required")
+endif()
+get_filename_component(SQLITE3_REAL_PATH "${SQLITE3_LIBRARY}" REALPATH)
+install(FILES "${SQLITE3_REAL_PATH}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+  RENAME libsqlite3.so COMPONENT Runtime)
+
 foreach(bundled_library ${PLUGIN_BUNDLED_LIBRARIES})
   install(FILES "${bundled_library}"
     DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
