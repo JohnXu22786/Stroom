@@ -84,6 +84,24 @@ def main(folder):
           window.resetScience();
           return rendering.then(() => false, () => true);
         }""", EXAMPLES["tikz"])
+        # Exercise cold startup under a slow, local bundle load. Time spent
+        # initializing trusted assets must not consume the TeX input budget.
+        assert frame.evaluate("""async source => {
+          const original = engine.toString();
+          engine.toString = () => `function engine() {
+            (${original})();
+            const load = self.tex.load;
+            self.tex.load = async (...args) => {
+              const delay = new Promise(resolve => setTimeout(resolve, 8100));
+              await load(...args);
+              await delay;
+            };
+          }`;
+          try {
+            const result = await window.renderScience({language: "tikz", source, dark: false});
+            return !!result.svg;
+          } finally { window.resetScience(); delete engine.toString; }
+        }""", EXAMPLES["tikz"])
         for dark in [False, True]:
             for kind, source in EXAMPLES.items():
                 name = kind + ("-dark" if dark else "")

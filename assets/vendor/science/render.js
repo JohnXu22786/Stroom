@@ -19,12 +19,16 @@ function load(path) {
   return libraries.get(path);
 }
 
-function texWorker() {
-  engine();
-  const started = self.tex.load("memory");
+async function texWorker() {
+  try {
+    engine();
+    await self.tex.load("memory");
+  } catch {
+    self.postMessage(null);
+    return;
+  }
   self.onmessage = async ({data}) => {
     try {
-      await started;
       const result = await self.tex.texify(data.source, {texPackages: data.packages, tikzLibraries: data.libraries});
       if (result.length > 1000000) throw Error();
       self.postMessage(result);
@@ -32,12 +36,16 @@ function texWorker() {
       self.postMessage(null);
     }
   };
+  self.postMessage(true);
 }
 
 let worker;
+let workerUrl;
 let cancelCompile;
 let idleTimer;
 function stopWorker() {
+  if (workerUrl) URL.revokeObjectURL(workerUrl);
+  workerUrl = null;
   worker?.terminate();
   worker = null;
   clearTimeout(idleTimer);
@@ -48,14 +56,16 @@ async function compile(source, packages, libraries) {
   await Promise.all([load("engine.js"), load("glyphs.js")]);
   if (job !== busy) throw Error("Renderer reset");
   clearTimeout(idleTimer);
-  if (!worker) {
-    const url = URL.createObjectURL(new Blob([
+  const cold = !worker;
+  if (cold) {
+    workerUrl = URL.createObjectURL(new Blob([
       engine.toString(), "\n(", texWorker.toString(), ")();"
     ], {type: "text/javascript"}));
     try {
-      worker = new Worker(url);
-    } finally {
-      URL.revokeObjectURL(url);
+      worker = new Worker(workerUrl);
+    } catch (error) {
+      stopWorker();
+      throw error;
     }
   }
   return new Promise((resolve, reject) => {
@@ -66,18 +76,32 @@ async function compile(source, packages, libraries) {
       stopWorker();
       reject(Error(reason));
     };
-    const timer = setTimeout(() => fail("TeX timeout"), 8000);
+    // On phones, loading the bundled WASM snapshot can take longer than
+    // compiling a picture. Only send input once the compiler is ready.
+    let timer;
+    const send = () => {
+      timer = setTimeout(() => fail("TeX timeout"), 8000);
+      worker.postMessage({source, packages, libraries});
+    };
     cancelCompile = fail;
     worker.onerror = () => fail("TeX worker failed");
     worker.onmessage = ({data}) => {
       if (job !== busy) return;
+      if (data === true && workerUrl) {
+        URL.revokeObjectURL(workerUrl);
+        workerUrl = null;
+        clearTimeout(timer);
+        send();
+        return;
+      }
       cancelCompile = null;
       if (!data) return fail();
       clearTimeout(timer);
       idleTimer = setTimeout(stopWorker, 15000);
       resolve(data);
     };
-    worker.postMessage({source, packages, libraries});
+    if (cold) timer = setTimeout(() => fail("TeX startup timeout"), 11000);
+    else send();
   });
 }
 

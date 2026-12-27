@@ -185,6 +185,7 @@ Future<Object?> render(String language, String source, bool dark) async {
     for (final reason in [
       'Renderer reset',
       'Missing library',
+      'TeX startup timeout',
       'TeX timeout',
       'TeX worker failed',
       'TeX compilation failed',
