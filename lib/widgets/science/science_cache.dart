@@ -1,9 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show Platform;
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 
 import 'science_cache_native.dart'
     if (dart.library.js_interop) 'science_cache_web.dart';
@@ -13,9 +14,13 @@ import 'science_cache_native.dart'
 class ScienceCache {
   ScienceCache({
     ScienceStore? store,
-    this.revision = 'science-v1-1600',
+    String? revision,
     this.maxBytes = 100 * 1024 * 1024,
-  }) : _store = store ?? ScienceStore();
+  })  : revision = revision ??
+            (!kIsWeb && Platform.isLinux
+                ? 'science-linux-aot-v1-1600'
+                : 'science-v1-1600'),
+        _store = store ?? ScienceStore();
 
   static ScienceCache? application() =>
       ScienceStore.enabled ? ScienceCache() : null;

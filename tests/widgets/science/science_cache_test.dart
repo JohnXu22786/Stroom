@@ -104,6 +104,15 @@ void main() {
     await restart().render(job, conversation: 'a/../one');
     expect(calls, 7);
   });
+  test('Linux ignores WebKit images and reuses newly rendered images', () async {
+    await restart(revision: 'science-v1-1600').render(job, conversation: 'one');
+    ScienceRenderer current() => ScienceRenderer(draw,
+        disk: ScienceCache(store: ScienceStore(folder.path)));
+    await current().render(job, conversation: 'one');
+    await current().render(job, conversation: 'one');
+    expect(calls, Platform.isLinux ? 2 : 1);
+  });
+
   test('memory cap evicts a large entry before the 32 entry limit', () async {
     final heavy = '<svg>' + (' ' * (2 * 1024 * 1024 - 20)) + '</svg>';
     final renderer = ScienceRenderer((_) async {
