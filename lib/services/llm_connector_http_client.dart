@@ -1301,6 +1301,7 @@ class LlmConnectorHttpClient {
           // The Studio URI contains a session token. Do not forward arbitrary
           // headers that can echo the request target.
           final mime = response.headers.value('content-type')?.split(';').first.trim().toLowerCase();
+          final updates = response.headers['set-cookie']?.toList();
           response.headers.clear();
           if (status >= 200 && status < 300) {
             if (status != 200 || mime != 'text/event-stream') {
@@ -1308,6 +1309,13 @@ class LlmConnectorHttpClient {
               throw const LlmConnectorHttpException();
             }
             response.headers.set('content-type', 'text/event-stream');
+            if (updates != null && updates.isNotEmpty && !requestCancelToken.isCancelled &&
+                response.redirects.isEmpty && response.requestOptions.uri == subscription!.uri &&
+                response.requestOptions.headers['Cookie'] == prepared.headers['Cookie']) {
+              final turn = WebsiteCookieTurn(prepared.uri.origin, prepared.headers['Cookie'] as String);
+              turn.absorbResponse(prepared.uri, updates);
+              await accountService.finishCookieTurn(storedAccount, turn);
+            }
           }
         } else if (storedAccount.authType == 'cookie') {
           // Even successful responses can echo session URLs in metadata.

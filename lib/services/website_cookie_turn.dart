@@ -26,6 +26,7 @@ class WebsiteCookieTurn extends Interceptor {
     'www.perplexity.ai': {'__Secure-next-auth.session-token'},
     'www.poe.com': {'p-b'},
     'arena.ai': {'arena-auth-prod-v1'},
+    'zenmux.ai': {'ctoken'},
     'app.blackbox.ai': {'__Secure-next-auth.session-token', 'next-auth.session-token'},
     'app.notion.com': {'token_v2'},
   };
@@ -71,11 +72,36 @@ class WebsiteCookieTurn extends Interceptor {
     if (status >= 200 && status < 300 && !request.followRedirects &&
         response.redirects.isEmpty && request.uri.origin == origin &&
         request.uri.userInfo.isEmpty && request.headers['Cookie'] == requestCookie) {
-      for (final line in response.headers['set-cookie'] ?? const <String>[]) {
-        absorb(request.uri, line);
-      }
+      absorbResponse(request.uri, response.headers['set-cookie'] ?? const <String>[]);
     }
     handler.next(response);
+  }
+
+  void absorbResponse(Uri uri, List<String> lines) {
+    if (origin == 'https://www.perplexity.ai' && _fields.length > 1) {
+      // Never combine chunks from two generations. Retain the old session
+      // if a response supplies only part of the replacement.
+      final candidate = WebsiteCookieTurn(origin, current);
+      final expected = _fields.map((pair) => pair.split('=').first).toSet();
+      for (final line in lines) {
+        final name = line.split('=').first.trim();
+        if (name.startsWith('__Secure-next-auth.session-token') && !expected.remove(name)) return;
+        candidate.absorb(uri, line);
+      }
+      if (candidate.revoked) {
+        revoked = true;
+        return;
+      }
+      if (candidate.temporary.length != _fields.length &&
+          candidate._expires.length != _fields.length) return;
+      _fields.setAll(0, candidate._fields);
+      temporary..clear()..addAll(candidate.temporary);
+      _expires..clear()..addAll(candidate._expires);
+      return;
+    }
+    for (final line in lines) {
+      absorb(uri, line);
+    }
   }
 
   void absorb(Uri uri, String line) {
@@ -91,7 +117,9 @@ class WebsiteCookieTurn extends Interceptor {
           !(uri.host == 'app.blackbox.ai' && domain == 'blackbox.ai') &&
           !(uri.host == 'www.poe.com' && domain == 'poe.com')) return;
       final name = cookie.name;
-      if (allowed[uri.host]?.contains(name) != true) return;
+      final chunk = uri.host == 'www.perplexity.ai' &&
+          RegExp(r'^__Secure-next-auth\.session-token\.[0-9]+$').hasMatch(name);
+      if (!chunk && allowed[uri.host]?.contains(name) != true) return;
       if ((name.startsWith('__Secure-') || name.startsWith('__Host-')) &&
           !cookie.secure || name.startsWith('__Host-') && domain != null ||
           RegExp(r';\s*Partitioned(?:;|$)', caseSensitive: false).hasMatch(line)) return;
