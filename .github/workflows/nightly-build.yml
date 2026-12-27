@@ -29,8 +29,78 @@ jobs:
           sudo apt-get update -y
           sudo apt-get install -y pkg-config libgtk-3-dev libx11-dev libxi-dev
       - run: flutter pub get
-      - name: Run all tests with coverage
-        run: flutter test tests --coverage
+      - uses: browser-actions/setup-chrome@v1
+        id: setup-chrome
+      - name: Expose test fixtures to Flutter Web's test server
+        run: ln -s tests test
+      - name: Run VM tests with coverage
+        run: |
+          mapfile -t vm_tests < <(
+            find tests -type f -name '*_test.dart' \
+              ! -path 'tests/services/sse_client_web_connect_test.dart' \
+              ! -path 'tests/services/userscript_http_web_test.dart' \
+              ! -path 'tests/services/assistant_catalog_transport_web_test.dart' \
+              ! -path 'tests/task_flow/task_flow_scheduler_web_test.dart' \
+              ! -path 'tests/utils/tts_storage_service_test.dart' \
+              ! -path 'tests/utils/audio_playback_web_test.dart' \
+              ! -path 'tests/utils/web_file_store_blob_web_test.dart' \
+              | sort
+          )
+          flutter test "${vm_tests[@]}" --coverage
+      - name: Run Web MCP SSE connection tests in Chrome
+        run: flutter test --reporter expanded --platform chrome test/services/sse_client_web_connect_test.dart
+        env:
+          CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
+      - name: Run Web userscript HTTP adapter tests in Chrome
+        run: flutter test --reporter expanded --platform chrome test/services/userscript_http_web_test.dart
+        env:
+          CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
+      - name: Run Web assistant catalog transport tests in Chrome
+        run: |
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
+            -keyout "$RUNNER_TEMP/catalog-test.key" \
+            -out "$RUNNER_TEMP/catalog-test.crt" \
+            -subj '/CN=catalog.example' \
+            -addext 'subjectAltName=DNS:catalog.example'
+          cat > "$RUNNER_TEMP/chrome-with-catalog-fixture" <<'EOF'
+          #!/bin/sh
+          exec "${CHROME_EXECUTABLE_ORIGINAL}" \
+            --no-proxy-server \
+            --ignore-certificate-errors \
+            --host-resolver-rules='MAP catalog.example 127.0.0.1' "$@"
+          EOF
+          chmod +x "$RUNNER_TEMP/chrome-with-catalog-fixture"
+          CATALOG_TLS_KEY="$RUNNER_TEMP/catalog-test.key" \
+          CATALOG_TLS_CERT="$RUNNER_TEMP/catalog-test.crt" \
+            node tests/fixtures/assistant_catalog_transport_server.cjs \
+            > "$RUNNER_TEMP/catalog-test-server.log" 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl --noproxy '*' --silent --insecure \
+              --resolve catalog.example:8443:127.0.0.1 \
+              https://catalog.example:8443/stats >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          CHROME_EXECUTABLE_ORIGINAL="${{ steps.setup-chrome.outputs.chrome-path }}" \
+          CHROME_EXECUTABLE="$RUNNER_TEMP/chrome-with-catalog-fixture" \
+            flutter test --reporter expanded --platform chrome test/services/assistant_catalog_transport_web_test.dart
+      - name: Run Web task scheduler tests in Chrome
+        run: flutter test --reporter expanded --platform chrome test/task_flow/task_flow_scheduler_web_test.dart
+        env:
+          CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
+      - name: Run Web audio playback tests in Chrome
+        run: flutter test --reporter expanded --platform chrome test/utils/audio_playback_web_test.dart
+        env:
+          CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
+      - name: Run Web TTS storage tests in Chrome
+        run: flutter test --reporter expanded --platform chrome test/utils/tts_storage_service_test.dart
+        env:
+          CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
+      - name: Run Web attachment Blob migration tests in Chrome
+        run: flutter test --reporter expanded --platform chrome test/utils/web_file_store_blob_web_test.dart
+        env:
+          CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
       - name: Install lcov
         run: sudo apt-get install -y lcov
       - name: Generate HTML coverage report
@@ -52,8 +122,10 @@ jobs:
           cache: true
           pub-cache: true
       - run: flutter pub get
-      - name: Install xvfb for headless display
-        run: sudo apt-get install -y xvfb
+      - name: Install Linux integration test dependencies
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libmpv-dev libsecret-1-dev xvfb
       - name: Run integration tests
         run: |
           set -o pipefail
