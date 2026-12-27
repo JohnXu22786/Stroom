@@ -119,7 +119,13 @@ class WebsiteCookieTurn extends Interceptor {
       final name = cookie.name;
       final chunk = uri.host == 'www.perplexity.ai' &&
           RegExp(r'^__Secure-next-auth\.session-token\.[0-9]+$').hasMatch(name);
-      if (!chunk && allowed[uri.host]?.contains(name) != true) return;
+      // These adapters forward the supplied header unchanged. With one
+      // field, its name is unambiguous even when the site changes naming.
+      final single = _fields.length == 1 && const {
+        'conol.ai', 'yuanbao.tencent.com', 'huggingface.co', 't3.chat',
+        'v0.dev', 'hyperagent.com', 'notrack.ai',
+      }.contains(uri.host);
+      if (!single && !chunk && allowed[uri.host]?.contains(name) != true) return;
       if ((name.startsWith('__Secure-') || name.startsWith('__Host-')) &&
           !cookie.secure || name.startsWith('__Host-') && domain != null ||
           RegExp(r';\s*Partitioned(?:;|$)', caseSensitive: false).hasMatch(line)) return;

@@ -2810,6 +2810,8 @@ class LlmAccountConnectorService {
   static const rotatingCookieSites = {
     geminiWebBase, claudeWebBase, grokBase, perplexityBase,
     arenaBase, poeWebBase, blackboxBase, notionBase, zenMuxStudioBase,
+    conolBase, yuanbaoBase, huggingChatBase, t3Base, vercelBase,
+    hyperAgentBase, notrackBase,
   };
 
   final _cookieSessions = <String, ({String stored, String value, Set<String> temporary})>{};
