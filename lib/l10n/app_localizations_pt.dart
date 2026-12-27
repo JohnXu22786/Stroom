@@ -98,6 +98,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get llmWebsiteManualReturn => 'Após entrar, volte aqui, insira as credenciais manualmente e salve.';
 
   @override
+  String get llmGeminiCookieScope => 'Esses cookies também podem dar acesso a outros serviços do Google. O Stroom só os envia para gemini.google.com.';
+
+  @override
   String get llmTwinMindRecovery => 'Use um token de atualização do mesmo projeto e usuário do Firebase. Se a credencial antiga não identificar o usuário, adicione uma nova conta.';
 
   @override
@@ -14798,6 +14801,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get llmWebsiteManualReturn => 'Após entrar, volte aqui, insira as credenciais manualmente e salve.';
+
+  @override
+  String get llmGeminiCookieScope => 'Esses cookies também podem dar acesso a outros serviços do Google. O Stroom só os envia para gemini.google.com.';
 
   @override
   String get llmTwinMindRecovery => 'Use um token de atualização do mesmo projeto e usuário do Firebase. Se a credencial antiga não identificar o usuário, adicione uma nova conta.';

@@ -3,6 +3,7 @@
   "llmWebsiteImportGuide": "Melde dich im integrierten Browser an und prüfe das Konto. Falls verfügbar, importiere die Daten und speichere hier. Du kannst sie auch manuell eingeben.",
   "llmWebsiteImported": "Anmeldedaten importiert. Prüfe das Konto und speichere es.",
   "llmWebsiteManualReturn": "Kehre nach der Anmeldung hierher zurück, gib die Zugangsdaten manuell ein und speichere sie.",
+  "llmGeminiCookieScope": "Diese Cookies können auch Zugriff auf andere Google-Dienste gewähren. Stroom sendet sie nur an gemini.google.com.",
   "llmTwinMindRecovery": "Verwende ein Aktualisierungstoken für dasselbe Firebase-Projekt und denselben Benutzer. Wenn die alten Anmeldedaten den Benutzer nicht identifizieren, füge ein neues Konto hinzu.",
   "llmRouteSignIn": "Anmeldung",
   "llmRouteImport": "Import",

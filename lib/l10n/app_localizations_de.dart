@@ -98,6 +98,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get llmWebsiteManualReturn => 'Kehre nach der Anmeldung hierher zurück, gib die Zugangsdaten manuell ein und speichere sie.';
 
   @override
+  String get llmGeminiCookieScope => 'Diese Cookies können auch Zugriff auf andere Google-Dienste gewähren. Stroom sendet sie nur an gemini.google.com.';
+
+  @override
   String get llmTwinMindRecovery => 'Verwende ein Aktualisierungstoken für dasselbe Firebase-Projekt und denselben Benutzer. Wenn die alten Anmeldedaten den Benutzer nicht identifizieren, füge ein neues Konto hinzu.';
 
   @override
@@ -14813,6 +14816,9 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
 
   @override
   String get llmWebsiteManualReturn => 'Kehre nach der Anmeldung hierher zurück, gib die Zugangsdaten manuell ein und speichere sie.';
+
+  @override
+  String get llmGeminiCookieScope => 'Diese Cookies können auch Zugriff auf andere Google-Dienste gewähren. Stroom sendet sie nur an gemini.google.com.';
 
   @override
   String get llmTwinMindRecovery => 'Verwende ein Aktualisierungstoken für dasselbe Firebase-Projekt und denselben Benutzer. Wenn die alten Anmeldedaten den Benutzer nicht identifizieren, füge ein neues Konto hinzu.';

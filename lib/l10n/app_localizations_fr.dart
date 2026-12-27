@@ -98,6 +98,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get llmWebsiteManualReturn => 'Après la connexion, revenez ici pour saisir vos identifiants manuellement et enregistrer.';
 
   @override
+  String get llmGeminiCookieScope => 'Ces cookies peuvent aussi donner accès à d’autres services Google. Stroom les envoie uniquement à gemini.google.com.';
+
+  @override
   String get llmTwinMindRecovery => 'Utilisez un jeton de renouvellement du même projet Firebase et du même utilisateur. Si les anciens identifiants ne permettent pas de reconnaître cet utilisateur, ajoutez un compte.';
 
   @override
@@ -14885,6 +14888,9 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
 
   @override
   String get llmWebsiteManualReturn => 'Après la connexion, revenez ici pour saisir vos identifiants manuellement et enregistrer.';
+
+  @override
+  String get llmGeminiCookieScope => 'Ces cookies peuvent aussi donner accès à d’autres services Google. Stroom les envoie uniquement à gemini.google.com.';
 
   @override
   String get llmTwinMindRecovery => 'Utilisez un jeton de renouvellement du même projet Firebase et du même utilisateur. Si les anciens identifiants ne permettent pas de reconnaître cet utilisateur, ajoutez un compte.';
