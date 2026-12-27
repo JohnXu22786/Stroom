@@ -34,6 +34,15 @@ void main() {
     const input = '{"refresh_token":"original"}';
     final grant = await auth.connect(client, input);
     expect(jsonDecode(grant.stored), {'project': 'project', 'subject': 'a', 'refresh': 'original'});
+    String expired(String subject, {String audience = 'project'}) => jwt({
+      'sub': subject, 'aud': audience, 'iss': 'https://securetoken.google.com/$audience',
+      'exp': 1,
+    });
+    expect(auth.matchesPrevious(expired('a'), grant), isTrue);
+    expect(auth.matchesPrevious(expired('b'), grant), isFalse);
+    expect(auth.matchesPrevious(expired('a', audience: 'other'), grant), isFalse);
+    expect(auth.matchesPrevious('opaque', grant), isFalse);
+    expect(auth.matchesPrevious(grant.stored, grant), isTrue);
     user = 'b';
     await expectLater(auth.connect(client, input), throwsA(isA<WebsiteReauthorization>()));
     user = 'a';

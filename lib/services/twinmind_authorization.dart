@@ -12,6 +12,22 @@ class TwinMindAuthorization {
 
   bool get configured => project.isNotEmpty && apiKey.isNotEmpty;
 
+  // The previous ID token may have expired. Its claims only constrain the
+  // replacement returned by the token endpoint, never authorize a request.
+  bool matchesPrevious(String previous, WebsiteGrant replacement) {
+    final next = jsonDecode(replacement.stored);
+    if (next is! Map || next['project'] != project || next['subject'] is! String ||
+        (next['subject'] as String).isEmpty) return false;
+    if (previous.startsWith('{')) {
+      final old = jsonDecode(previous);
+      return old is Map && old['project'] == project && old['subject'] == next['subject'];
+    }
+    final claims = websiteJwtClaims(previous);
+    return claims != null && claims['aud'] == project &&
+        claims['iss'] == 'https://securetoken.google.com/$project' &&
+        claims['sub'] == next['subject'];
+  }
+
   Future<WebsiteGrant> renew(http.Client client, String stored) async {
     if (!configured) throw const LlmOAuthFlowException();
     final input = jsonDecode(stored);

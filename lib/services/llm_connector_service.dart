@@ -7487,14 +7487,8 @@ class LlmAccountConnectorService {
           throw const LlmAccountConnectorException();
         }
         final prior = await credentialStore.read(ref);
-        if (prior == null) throw const LlmAccountConnectorException();
-        if (prior.startsWith('{')) {
-          final old = jsonDecode(prior);
-          final next = jsonDecode(webGrant.stored);
-          if (old is! Map || next is! Map || old['subject'] != next['subject'] ||
-              old['project'] != next['project']) {
-            throw const LlmAccountConnectorException();
-          }
+        if (prior == null || !twinAuthorization.matchesPrevious(prior, webGrant)) {
+          throw const LlmAccountConnectorException();
         }
       }
       final reconnectWeb = webGrant != null && account.connectorType == 'copilot-m365-web' &&
