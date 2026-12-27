@@ -1626,7 +1626,7 @@ void main() {
         exchanges++;
         return graph_http.Response(jsonEncode({
           'id_token': exchanges == 1 ? initial : exchanges == 3 ? access(3600, subject: 'other') : renewed,
-          'refresh_token': 'refresh-$exchanges',
+          'refresh_token': exchanges == 5 ? 'refresh-4' : 'refresh-$exchanges',
         }), 200, headers: {'content-type': 'application/json'});
       }),
     );
@@ -1663,6 +1663,13 @@ void main() {
     await expectLater(service.readWebsiteSession(account),
         throwsA(isA<LlmConnectorAuthenticationRequired>()));
     expect(exchanges, 4);
+    final recovered = await service.saveAccount(account,
+        secret: jsonEncode({'refresh_token': 'refresh-4'}));
+    expect(recovered.credentialRef, isNot(account.credentialRef));
+    expect(recovered.status, LlmAccountStatus.ready);
+    lateFailure();
+    expect(await service.readWebsiteSession(recovered), renewed);
+    expect(exchanges, 5);
   });
 
   test('Website Cookie rejection follows the affected credential', () async {
