@@ -29,6 +29,10 @@ target_include_directories(renderer PRIVATE "${WAMR_ROOT_DIR}/core/iwasm/include
 target_link_libraries(renderer PRIVATE qjs zlibstatic)
 if(WIN32)
   target_link_libraries(renderer PRIVATE ntdll ws2_32)
+  if(MSVC)
+    # Match QuickJS's CLI stack allowance in the embedding executable.
+    target_link_options(renderer PRIVATE /STACK:8388608)
+  endif()
 elseif(ANDROID)
   target_link_libraries(renderer PRIVATE android log)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")

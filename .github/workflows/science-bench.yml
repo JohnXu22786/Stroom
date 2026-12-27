@@ -7,6 +7,10 @@ on:
       - 'tools/science/bench/**'
   workflow_dispatch:
 
+concurrency:
+  group: science-bench-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -43,13 +47,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        target: [linux, windows, macos, ios, android]
+        mode: [interp, aot]
         include:
-          - { target: linux, os: ubuntu-latest, module: tex.aot }
+          - { target: linux, os: ubuntu-24.04, module: tex.aot }
           - { target: windows, os: windows-latest, module: windows.aot }
           - { target: macos, os: macos-15, module: arm.aot }
           - { target: ios, os: macos-26, module: arm.aot }
           - { target: android, os: ubuntu-latest, module: tex.aot }
     runs-on: ${{ matrix.os }}
+    env:
+      MODE: ${{ matrix.mode }}
+      MODULE: ${{ matrix.mode == 'aot' && matrix.module || 'tex.wasm' }}
     defaults:
       run:
         shell: bash
@@ -62,35 +71,31 @@ jobs:
         with:
           name: tex-fixtures
           path: bundle
-      - name: Build both standalone hosts
+      - name: Build standalone host
         run: |
           bash tools/science/bench/deps.sh deps
           args=()
           case "${{ matrix.target }}" in
+            linux) args+=(-DCMAKE_C_COMPILER=gcc-14 -DCMAKE_CXX_COMPILER=g++-14) ;;
             android) args+=("-DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
                            -DANDROID_ABI=x86_64 -DANDROID_PLATFORM=android-26) ;;
             ios) args+=(-DCMAKE_SYSTEM_NAME=iOS -DCMAKE_SYSTEM_PROCESSOR=arm64
                        -DCMAKE_MACOSX_BUNDLE=OFF -DCMAKE_OSX_SYSROOT=iphonesimulator
                        -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0) ;;
           esac
-          for mode in interp aot; do
-            aot=OFF
-            if [ "$mode" = aot ]; then aot=ON; fi
-            cmake -S tools/science/bench -B "$mode" -DDEPS="$PWD/deps" -DAOT="$aot" \
-              -DCMAKE_BUILD_TYPE=MinSizeRel "${args[@]}"
-            cmake --build "$mode" --config MinSizeRel --target renderer --parallel 3
-            if [ "$RUNNER_OS" = Windows ]; then
-              cp "$mode/MinSizeRel/renderer.exe" "bundle/$mode.exe"
-            else
-              cp "$mode/renderer" "bundle/$mode"
-            fi
-          done
-      - name: Compare desktop output to Chromium
-        if: matrix.target != 'android' && matrix.target != 'ios'
-        run: |
-          python tools/science/bench/verify.py bundle "$PWD/bundle/interp" tex.wasm
-          python tools/science/bench/verify.py bundle "$PWD/bundle/aot" ${{ matrix.module }}
-      - name: Compare iOS simulator output to Chromium
+          cmake -S tools/science/bench -B "$MODE" -DDEPS="$PWD/deps" -DAOT=${{ matrix.mode == 'aot' }} \
+            -DCMAKE_BUILD_TYPE=MinSizeRel "${args[@]}"
+          if ! cmake --build "$MODE" --config MinSizeRel --target renderer --parallel 3 2>&1 | tee build.log; then
+            grep -im3 -E 'error:|undefined reference|fatal error|error [A-Z]+[0-9]+' build.log |
+              sed 's/^/::error title=Build failed::/'
+            exit 1
+          fi
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp "$MODE/MinSizeRel/renderer.exe" "bundle/$MODE.exe"
+          else
+            cp "$MODE/renderer" "bundle/$MODE"
+          fi
+      - name: Boot iOS simulator
         if: matrix.target == 'ios'
         run: |
           id=$(xcrun simctl list devices available -j | python -c '
@@ -98,12 +103,19 @@ jobs:
           devices = json.load(sys.stdin)["devices"]
           print(next(d["udid"] for ds in devices.values() for d in ds if d["name"].startswith("iPhone")))')
           xcrun simctl bootstatus "$id" -b
-          for mode in interp aot; do
-            module=tex.wasm
-            if [ "$mode" = aot ]; then module=arm.aot; fi
-            codesign --force --sign - "bundle/$mode"
-            python tools/science/bench/verify.py bundle xcrun simctl spawn "$id" "$PWD/bundle/$mode" "$module" "$PWD/bundle"
-          done
+          codesign --force --sign - "bundle/$MODE"
+          echo "SIMULATOR=$id" >> "$GITHUB_ENV"
+      - name: Compare desktop or simulator output to Chromium
+        if: matrix.target != 'android'
+        run: |
+          command=("$PWD/bundle/$MODE" "$MODULE")
+          if [ -n "$SIMULATOR" ]; then
+            command=(xcrun simctl spawn "$SIMULATOR" "${command[@]}" "$PWD/bundle")
+          fi
+          if ! python tools/science/bench/verify.py bundle "${command[@]}" 2>&1 | tee compare.log; then
+            head -c 1500 compare.log | tr '\n' ' ' | sed 's/^/::error title=Comparison failed::/'
+            exit 1
+          fi
       - name: Enable Android emulator acceleration
         if: matrix.target == 'android'
         run: |
@@ -116,6 +128,5 @@ jobs:
           arch: x86_64
           script: |
             adb push bundle /data/local/tmp/
-            adb shell chmod 755 /data/local/tmp/bundle/interp /data/local/tmp/bundle/aot
-            python tools/science/bench/verify.py bundle adb shell -T "cd /data/local/tmp/bundle && ./interp tex.wasm"
-            python tools/science/bench/verify.py bundle adb shell -T "cd /data/local/tmp/bundle && ./aot tex.aot"
+            adb shell chmod 755 /data/local/tmp/bundle/$MODE
+            python tools/science/bench/verify.py bundle adb shell -T "cd /data/local/tmp/bundle && ./$MODE $MODULE"
