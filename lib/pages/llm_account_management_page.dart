@@ -2508,6 +2508,7 @@ Future<AccountBrowser?> _loginBrowser(
   bool embedded = false,
 }) => chooseAccountBrowser(
   platform: Theme.of(context).platform,
+  windowsVersion: () => WebViewEnvironment.getAvailableVersion(),
   embedded: embedded,
   // Zed completes via a custom scheme intercepted inside BrowserPage.
   embeddedOnly: connectorType == 'zed-hosted',

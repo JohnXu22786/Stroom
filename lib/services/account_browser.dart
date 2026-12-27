@@ -22,9 +22,19 @@ Future<AccountBrowser?> chooseAccountBrowser({
   required bool embeddedOnly,
   required Future<bool> Function() supportsTab,
   required Future<bool?> Function() chooseInApp,
+  Future<String?> Function()? windowsVersion,
   bool web = kIsWeb,
 }) async {
-  final available = hasAccountWebView(platform, web: web);
+  var available = hasAccountWebView(platform, web: web);
+  if (available && platform == TargetPlatform.windows &&
+      (embedded || embeddedOnly) && windowsVersion != null) {
+    try {
+      final version = await windowsVersion().timeout(const Duration(seconds: 3));
+      available = version != null && version.trim().isNotEmpty;
+    } catch (_) {
+      available = false;
+    }
+  }
   // A callback intercepted inside BrowserPage cannot return via an OS tab.
   if (embeddedOnly) return available ? AccountBrowser.embedded : null;
   final useView = embedded && available;

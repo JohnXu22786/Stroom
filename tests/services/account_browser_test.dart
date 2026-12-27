@@ -11,6 +11,7 @@ void main() {
     bool? tab,
     bool? choice,
     bool ask = false,
+    Future<String?> Function()? version,
   }) async {
     var prompts = 0;
     final browser = await chooseAccountBrowser(
@@ -18,6 +19,7 @@ void main() {
       web: web,
       embedded: embedded,
       embeddedOnly: only,
+      windowsVersion: version,
       supportsTab: () async {
         if (tab == null) throw UnsupportedError('no tab');
         return tab;
@@ -30,6 +32,20 @@ void main() {
     expect(prompts, ask ? 1 : 0);
     return browser;
   }
+
+  test('Windows checks the runtime before offering embedded login', () async {
+    const windows = TargetPlatform.windows;
+    for (final probe in <Future<String?> Function()>[
+      () async => null,
+      () async => ' ',
+      () async => throw UnsupportedError('WebView2'),
+    ]) {
+      expect(await resolve(windows, embedded: true, version: probe), AccountBrowser.systemOnly);
+      expect(await resolve(windows, only: true, version: probe), isNull);
+    }
+    expect(await resolve(windows, embedded: true, version: () async => '130.0',
+        ask: true, choice: true), AccountBrowser.embedded);
+  });
 
   for (final platform in TargetPlatform.values) {
     test('Web on $platform never offers a native view', () async {
