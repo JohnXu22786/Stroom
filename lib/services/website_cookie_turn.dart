@@ -26,12 +26,28 @@ class WebsiteCookieTurn extends Interceptor {
     'www.perplexity.ai': {'__Secure-next-auth.session-token'},
     'www.poe.com': {'p-b'},
     'arena.ai': {'arena-auth-prod-v1'},
+    'app.blackbox.ai': {'__Secure-next-auth.session-token', 'next-auth.session-token'},
+    'app.notion.com': {'token_v2'},
   };
 
   String get current => _fields.join(initial.contains('; ') ? '; ' : ';');
+
+  // Some account records also contain routing or validation fields. Only
+  // compare and replace the portion the provider sends as a Cookie header.
+  String _header(String value) {
+    if (origin == 'https://claude.ai') return value.split(RegExp(r'; ?')).join('; ');
+    if (origin != 'https://app.blackbox.ai' && origin != 'https://app.notion.com') {
+      return value;
+    }
+    final names = allowed[Uri.parse(origin).host]!;
+    return value.split(RegExp(r'; ?')).where((pair) =>
+        names.contains(pair.split('=').first)).join('; ');
+  }
+
+  String get requestCookie => _header(current);
   bool _matches(RequestOptions options) => options.uri.origin == origin &&
       options.uri.userInfo.isEmpty && !options.followRedirects &&
-      options.headers['Cookie'] == initial;
+      options.headers['Cookie'] == _header(initial);
 
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
@@ -43,7 +59,7 @@ class WebsiteCookieTurn extends Interceptor {
         handler.reject(DioException(requestOptions: options));
         return;
       }
-      options.headers['Cookie'] = current;
+      options.headers['Cookie'] = requestCookie;
     }
     handler.next(options);
   }
@@ -54,7 +70,7 @@ class WebsiteCookieTurn extends Interceptor {
     final status = response.statusCode ?? 0;
     if (status >= 200 && status < 300 && !request.followRedirects &&
         response.redirects.isEmpty && request.uri.origin == origin &&
-        request.uri.userInfo.isEmpty && request.headers['Cookie'] == current) {
+        request.uri.userInfo.isEmpty && request.headers['Cookie'] == requestCookie) {
       for (final line in response.headers['set-cookie'] ?? const <String>[]) {
         absorb(request.uri, line);
       }
@@ -71,6 +87,8 @@ class WebsiteCookieTurn extends Interceptor {
       if (cookie.path != '/' || domain != null && domain != uri.host &&
           !(uri.host == 'gemini.google.com' && domain == 'google.com') &&
           !(uri.host == 'www.perplexity.ai' && domain == 'perplexity.ai') &&
+          !(uri.host == 'app.notion.com' && domain == 'notion.com') &&
+          !(uri.host == 'app.blackbox.ai' && domain == 'blackbox.ai') &&
           !(uri.host == 'www.poe.com' && domain == 'poe.com')) return;
       final name = cookie.name;
       if (allowed[uri.host]?.contains(name) != true) return;

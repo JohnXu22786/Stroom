@@ -2807,6 +2807,11 @@ class LlmAccountConnectorService {
         _ => null,
       };
 
+  static const rotatingCookieSites = {
+    geminiWebBase, claudeWebBase, grokBase, perplexityBase,
+    arenaBase, poeWebBase, blackboxBase, notionBase,
+  };
+
   final _cookieSessions = <String, ({String stored, String value, Set<String> temporary})>{};
 
   // Cache only expiry times outside secure storage. Each credential reference
@@ -2967,8 +2972,7 @@ class LlmAccountConnectorService {
       for (final account in accounts) {
         if (!active()) return;
         if (account.authType == 'cookie' && account.status == LlmAccountStatus.ready &&
-            account.credentialRef != null && const {geminiWebBase, claudeWebBase,
-              grokBase, perplexityBase, arenaBase, poeWebBase}.contains(account.endpointConfig['baseUrl'])) {
+            account.credentialRef != null && rotatingCookieSites.contains(account.endpointConfig['baseUrl'])) {
           try {
             await _checkCookieDeadline(account, active);
           } catch (_) {

@@ -582,8 +582,7 @@ class LlmConnectorHttpClient {
         WebsiteCookieTurn? turn;
         final client = _dio.clone();
         try {
-          if (const {geminiWebBase, claudeWebBase, grokBase, perplexityBase,
-              arenaBase, poeWebBase}.contains(cookieBase)) {
+          if (LlmAccountConnectorService.rotatingCookieSites.contains(cookieBase)) {
             final raw = (await headers())['Cookie']!;
             turn = WebsiteCookieTurn(Uri.parse(cookieBase as String).origin, raw);
             client.interceptors.add(turn);
