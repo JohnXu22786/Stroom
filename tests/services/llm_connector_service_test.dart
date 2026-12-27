@@ -1523,12 +1523,15 @@ void main() {
         throwsA(isA<LlmAccountConnectorException>()));
     expect(exchanges, 3);
     expect(await service.readWebsiteSession(account), renewed);
-    service.noteRejectedWebsiteSession(account, rejectedAccess: renewed);
-    service.noteRejectedWebsiteSession(account, rejectedAccess: renewed);
+    final lateFailure = service.websiteRejectionHandler(account, renewed);
+    lateFailure();
+    lateFailure();
     expect(exchanges, 3);
     expect(await service.readWebsiteSession(account), renewed);
     expect(exchanges, 4);
-    service.noteRejectedWebsiteSession(account, rejectedAccess: renewed);
+    lateFailure();
+    expect(await service.readWebsiteSession(account), renewed);
+    service.websiteRejectionHandler(account, renewed)();
     await expectLater(service.readWebsiteSession(account),
         throwsA(isA<LlmConnectorAuthenticationRequired>()));
     expect(exchanges, 4);
