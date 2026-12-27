@@ -2922,12 +2922,9 @@ class LlmAccountConnectorService {
     }
     if (homepage || base == geminiWebBase) {
       final cookie = await readCookieCredential(account);
-      final current = await getAccount(account.id);
-      if (!active() || current == null || current.status != LlmAccountStatus.ready ||
-          current.authType != 'cookie' || current.credentialRef != ref ||
-          current.endpointConfig['baseUrl'] != base ||
+      if (!await _maintenanceCurrent(account, cookie, snapshot) || !active() ||
           (base == geminiWebBase && !geminiCookie(cookie))) return;
-      final origin = _CookieAuth.origin(current).origin;
+      final origin = _CookieAuth.origin(account).origin;
       final turn = WebsiteCookieTurn(origin, cookie);
       final header = homepage ? turn.homepageCookie(snapshot) : cookie;
       if (header.isEmpty) return;
@@ -2955,6 +2952,27 @@ class LlmAccountConnectorService {
     }
     await _discoverModels(account, refreshRemote: true, maintenance: active,
         onDispatch: dispatched, onMaintenanceError: failed, expectedDeadlines: snapshot);
+  }
+
+  Future<bool> _maintenanceCurrent(LlmAccount account, String cookie, Map<String, int> snapshot) async {
+    final ref = account.credentialRef;
+    if (ref == null) return false;
+    final lease = await LlmAccountMigrationService.acquireCredentialTransaction();
+    try {
+      final record = (await _readAccounts()).where((r) => r['id'] == account.id).firstOrNull;
+      if (record == null || record['credentialRef'] != ref || record['authType'] != 'cookie' ||
+          record['status'] != LlmAccountStatus.ready.name || _cookieSessions.containsKey(ref) ||
+          _rejectedWebsiteCredentials.contains(ref)) return false;
+      final current = LlmAccount.fromMap(record);
+      if (current.connectorType != account.connectorType ||
+          current.endpointConfig['baseUrl'] != account.endpointConfig['baseUrl'] ||
+          _CookieAuth.value(await credentialStore.read(ref)) != cookie) return false;
+      final deadlines = await _deadlines(ref, current);
+      final now = DateTime.now().millisecondsSinceEpoch;
+      return mapEquals(snapshot, deadlines) && deadlines.values.every((end) => end > now);
+    } finally {
+      lease.release();
+    }
   }
 
   // Share the transport without inheriting default credentials or URL parameters.
@@ -3433,7 +3451,10 @@ class LlmAccountConnectorService {
             }
           }
           Future<Map<String, String>> headers() async {
-            if (maintenance != null && !maintenance()) throw const LlmAccountConnectorException();
+            if (maintenance != null && (expectedDeadlines == null ||
+                !await _maintenanceCurrent(account, turn!.initial, expectedDeadlines) || !maintenance())) {
+              throw const LlmAccountConnectorException();
+            }
             onDispatch?.call();
             return {'Cookie': turn!.initial};
           }
