@@ -356,9 +356,12 @@ void main() {
     },
   );
 
-  test('stop keeps one control slot when 64 requests are waiting', () async {
+  test('worker and runtime stops both retain control slots beside 64 requests',
+      () async {
     final directory = await _newBrokerTestDirectory();
-    final broker = _FakeMobileNode()..holdEchoRequests = true;
+    final broker = _FakeMobileNode()
+      ..holdEchoRequests = true
+      ..holdMcpStopAcknowledgement = true;
     final runtime = MobileNodeRuntime(
       supportedOverride: true,
       launcher: broker.start,
@@ -367,8 +370,12 @@ void main() {
     await runtime.start();
     final requests = List.generate(64, (_) => runtime.echo('waiting'));
     await Future<void>.delayed(const Duration(milliseconds: 20));
+    final mobileStop = runtime.request('mcp.stop', {'serverId': 'mcp-test'});
+    await Future<void>.delayed(const Duration(milliseconds: 20));
     await runtime.stop();
     expect(runtime.isRunning, isFalse);
+    broker.releaseMcpStopAcknowledgement();
+    expect((await mobileStop)['stopped'], isTrue);
     broker.releaseHeldEchoes();
     await Future.wait(requests);
     await runtime.shutdown();
@@ -396,7 +403,9 @@ void main() {
     },
   );
 
-  test('stale cleanup recognizes token-qualified shutdown markers', () async {
+  test(
+      'stale cleanup recognizes token-qualified shutdown markers and worker shims',
+      () async {
     final directory = await Directory.systemTemp.createTemp(
       'stroom-node-cleanup-',
     );
@@ -406,11 +415,17 @@ void main() {
     final expired = File(
       '${directory.path}/mobile-node-broker-$scriptToken.cjs.$launchToken.shutdown',
     );
+    final workerShim = File(
+      '${directory.path}/mobile-node-broker-$scriptToken.cjs.$launchToken.worker.cjs',
+    );
     await expired.writeAsString('shutdown');
+    await workerShim.writeAsString('shim');
     final now = DateTime.now();
     await expired.setLastModified(now.subtract(const Duration(hours: 25)));
+    await workerShim.setLastModified(now.subtract(const Duration(hours: 25)));
     await MobileNodeRuntime.cleanupStaleBrokerArtifacts(directory, now: now);
     expect(await expired.exists(), isFalse);
+    expect(await workerShim.exists(), isFalse);
   });
 
   test(
@@ -448,6 +463,7 @@ class _FakeMobileNode {
   bool disconnectBeforeStart = false;
   bool disconnectAfterStartBeforeAck = false;
   bool holdEchoRequests = false;
+  bool holdMcpStopAcknowledgement = false;
   bool holdStopAcknowledgement = false;
   bool _shutdown = false;
   String? _host;
@@ -457,6 +473,7 @@ class _FakeMobileNode {
   Socket? _socket;
   final List<(Socket, String, String)> _heldEchoRequests = [];
   (Socket, String)? _heldStop;
+  (Socket, String)? _heldMcpStop;
 
   Future<void> start({
     required String scriptPath,
@@ -497,6 +514,18 @@ class _FakeMobileNode {
       );
       _heldStop = null;
     }
+  }
+
+  void releaseMcpStopAcknowledgement() {
+    final held = _heldMcpStop;
+    if (held == null) return;
+    held.$1.write(
+      '${jsonEncode({
+            'id': held.$2,
+            'result': {'stopped': true},
+          })}\n',
+    );
+    _heldMcpStop = null;
   }
 
   Future<void> _connect() async {
@@ -597,6 +626,13 @@ class _FakeMobileNode {
             active = false;
             if (holdStopAcknowledgement) {
               _heldStop = (socket, frame['id'] as String);
+              return;
+            }
+            result = {'stopped': true};
+            break;
+          case 'mcp.stop':
+            if (holdMcpStopAcknowledgement) {
+              _heldMcpStop = (socket, frame['id'] as String);
               return;
             }
             result = {'stopped': true};
