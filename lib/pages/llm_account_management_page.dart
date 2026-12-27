@@ -6143,6 +6143,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       final result = await Navigator.of(context, rootNavigator: true).push<bool>(
         MaterialPageRoute<bool>(builder: (_) => BrowserPage(
           initialUrl: uri.toString(),
+          websiteLogin: true,
           sensitiveNavigation: true,
           closeOnInitialUrlFailure: true,
         )),
