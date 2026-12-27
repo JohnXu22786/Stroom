@@ -17,6 +17,7 @@ import 'notrack_chat.dart';
 import 'arena_web.dart';
 import 'claude_web.dart';
 import 'gemini_web.dart';
+import 'website_cookie_turn.dart';
 import 'muse_web.dart';
 import 'blackbox_web.dart';
 import '../providers/m365_graph_chat_provider.dart';
@@ -578,7 +579,15 @@ class LlmConnectorHttpClient {
         await checkedCookie();
         if (token.isCancelled) throw const LlmConnectorRequestCancelled();
         await onRequestSent?.call();
+        WebsiteCookieTurn? turn;
+        final client = _dio.clone();
         try {
+          if (const {geminiWebBase, claudeWebBase, grokBase, perplexityBase,
+              arenaBase, poeWebBase}.contains(cookieBase)) {
+            final raw = (await headers())['Cookie']!;
+            turn = WebsiteCookieTurn(Uri.parse(cookieBase as String).origin, raw);
+            client.interceptors.add(turn);
+          }
           if (cookieBase == museBase) {
             if (modelId != museModel) throw const LlmConnectorHttpException();
             Future<String> credential() async => (await headers())['Cookie']!;
@@ -589,20 +598,20 @@ class LlmConnectorHttpClient {
             return;
           }
           if (cookieBase == geminiWebBase) {
-            await for (final event in sendGeminiWeb(client: _dio, headers: headers, prompt: prompt, model: modelId, token: token)) {
+            await for (final event in sendGeminiWeb(client: client, headers: headers, prompt: prompt, model: modelId, token: token)) {
               yield event;
             }
             return;
           }
           if (cookieBase == claudeWebBase) {
-            await for (final event in sendClaudeWeb(client: _dio, cookie: (await headers())['Cookie']!,
+            await for (final event in sendClaudeWeb(client: client, cookie: (await headers())['Cookie']!,
               token: token, model: modelId, prompt: prompt)) {
               yield event;
             }
             return;
           }
           if (cookieBase == arenaBase) {
-            await for (final event in sendArena(client: _dio, cookie: (await headers())['Cookie']!,
+            await for (final event in sendArena(client: client, cookie: (await headers())['Cookie']!,
               token: token, model: modelId, prompt: prompt)) {
               yield event;
             }
@@ -610,14 +619,14 @@ class LlmConnectorHttpClient {
           }
           if (cookieBase == blackboxBase) {
             if (modelId != blackboxModel) throw const LlmConnectorHttpException();
-            await for (final event in sendBlackbox(client: _dio, secret: (await headers())['Cookie']!,
+            await for (final event in sendBlackbox(client: client, secret: (await headers())['Cookie']!,
               token: token, messages: t3Messages!)) {
               yield event;
             }
             return;
           }
           if (cookieBase == hyperAgentBase) {
-            await for (final event in sendHyperAgent(client: _dio, headers: headers, token: token,
+            await for (final event in sendHyperAgent(client: client, headers: headers, token: token,
               prompt: prompt, model: modelId,
               selectedModels: saved.models.map((m) => m.upstreamModelId).toSet())) {
               yield event;
@@ -628,7 +637,7 @@ class LlmConnectorHttpClient {
             if (modelId != poeWebModel) throw const LlmConnectorHttpException();
             try {
               final text = await sendPoeWeb(
-                client: _dio, cookie: (await headers())['Cookie']!, token: token,
+                client: client, cookie: (await headers())['Cookie']!, token: token,
                 bot: 'Assistant', grantedBots: const {'Assistant'}, completedState: 'complete',
                 messages: [{'role': 'user', 'content': prompt}],
               );
@@ -645,7 +654,7 @@ class LlmConnectorHttpClient {
             if (session == null) throw const LlmConnectorAuthenticationRequired();
             final String text;
             try {
-              text = await sendFreshNotionThread(client: _dio, cookie: cookie,
+              text = await sendFreshNotionThread(client: client, cookie: cookie,
                 spaceId: session.space, userId: session.user, routeId: modelId,
                 grantedModels: const {'notion-ai'}, text: prompt, token: token);
             } on LlmConnectorAuthenticationRequired {
@@ -659,7 +668,7 @@ class LlmConnectorHttpClient {
           if (cookieBase == dolaBase) {
             final session = dolaSession((await headers())['Cookie']!);
             if (session == null) throw const LlmConnectorAuthenticationRequired();
-            await for (final event in sendDolaWeb(client: _dio, token: token,
+            await for (final event in sendDolaWeb(client: client, token: token,
                 model: modelId, query: prompt, deviceId: session.deviceId,
                 onUnauthorized: () => accountService.noteRejectedCookie(saved),
                 cookie: () async {
@@ -671,34 +680,34 @@ class LlmConnectorHttpClient {
             return;
           }
           final hugging = cookieBase == huggingChatBase
-              ? HuggingChatClient(_dio, token, headers, onUnauthorized: () {
+              ? HuggingChatClient(client, token, headers, onUnauthorized: () {
                   if (!token.isCancelled) accountService.noteRejectedCookie(saved);
                 }) : null;
           final replies = hugging != null
               ? sendHuggingChat(hugging, cleanup: hugging.cleanup,
                   model: modelId, text: prompt, cancelled: () => token.isCancelled)
               : cookieBase == innerAiBase
-              ? InnerAiChat(_dio, token, () async => innerAiToken((await headers())['Cookie']!)!)
+              ? InnerAiChat(client, token, () async => innerAiToken((await headers())['Cookie']!)!)
                   .send(modelId, prompt)
               : t3Messages != null
-              ? sendT3Web(vercelV0: cookieBase == vercelBase, client: _dio, token: token, model: modelId, messages: t3Messages,
+              ? sendT3Web(vercelV0: cookieBase == vercelBase, client: client, token: token, model: modelId, messages: t3Messages,
                   onUnauthorized: () => accountService.noteRejectedCookie(saved),
                   cookie: () async => (await headers())['Cookie']!)
               : cookieBase == grokBase
-              ? sendGrokWeb(client: _dio, token: token, model: modelId, query: prompt,
+              ? sendGrokWeb(client: client, token: token, model: modelId, query: prompt,
                   onUnauthorized: () => accountService.noteRejectedCookie(saved),
                   cookie: () async => (await headers())['Cookie']!)
               : cookieBase == perplexityBase
-              ? sendPerplexityWeb(client: _dio, token: token, model: modelId, query: prompt,
+              ? sendPerplexityWeb(client: client, token: token, model: modelId, query: prompt,
                   onUnauthorized: () => accountService.noteRejectedCookie(saved),
                   cookie: () async => (await headers())['Cookie']!)
               : cookieBase == notrackBase
-              ? sendNotrack(client: _dio, headers: headers, token: token, prompt: prompt)
+              ? sendNotrack(client: client, headers: headers, token: token, prompt: prompt)
               : cookieBase == yuanbaoBase
-              ? sendYuanbao(client: _dio, headers: headers, model: modelId,
+              ? sendYuanbao(client: client, headers: headers, model: modelId,
                   prompt: prompt, token: token)
               : sendConol(
-            authorizedClient: _dio, headers: headers, prompt: prompt,
+            authorizedClient: client, headers: headers, prompt: prompt,
             model: modelId, effort: effort == 'none' ? null : effort as String?,
             cancelToken: token,
           );
@@ -719,6 +728,10 @@ class LlmConnectorHttpClient {
         } catch (_) {
           if (token.isCancelled) throw const LlmConnectorRequestCancelled();
           throw const LlmConnectorHttpException();
+        } finally {
+          if (turn != null && turn.touched && !token.isCancelled) {
+            await accountService.finishCookieTurn(saved, turn);
+          }
         }
       }
       return LlmConnectorResponse(statusCode: 200, body: events(), observation: LlmConnectorObservation());

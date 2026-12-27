@@ -3,6 +3,7 @@ import 'package:stroom/services/visible_chat.dart' show visibleSites;
 import 'dart:async' show unawaited;
 import 'dart:convert';
 import 'dart:io';
+import 'website_cookie_turn.dart';
 
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:dio/dio.dart';
@@ -2806,6 +2807,82 @@ class LlmAccountConnectorService {
         _ => null,
       };
 
+  final _cookieSessions = <String, ({String stored, String value, Set<String> temporary})>{};
+
+  // Cache only expiry times outside secure storage. Each credential reference
+  // identifies one login generation. Session-only values stay in memory.
+  String _deadlineKey(String ref) => 'website.expiry.$ref';
+
+  Future<Map<String, int>> _deadlines(String ref) async {
+    final raw = await preferences.getString(_deadlineKey(ref));
+    return raw == null ? {} : Map<String, int>.from(jsonDecode(raw) as Map);
+  }
+
+  Future<void> finishCookieTurn(LlmAccount account, WebsiteCookieTurn turn) async {
+    final ref = account.credentialRef;
+    if (ref == null || !turn.touched || account.authType != 'cookie') return;
+    try {
+      final lease = await LlmAccountMigrationService.acquireCredentialTransaction();
+      try {
+        final record = (await _readAccounts()).where((r) => r['id'] == account.id).firstOrNull;
+        if (record == null || record['credentialRef'] != ref ||
+            record['authType'] != 'cookie' || record['status'] != LlmAccountStatus.ready.name ||
+            _rejectedWebsiteCredentials.contains(ref)) return;
+        final active = LlmAccount.fromMap(record);
+        if (active.endpointConfig['baseUrl'] != account.endpointConfig['baseUrl'] ||
+            _CookieAuth.origin(active).origin != turn.origin ||
+            !ref.startsWith(_CookieAuth.referencePrefix(active))) return;
+        final old = await credentialStore.read(ref);
+        final session = _cookieSessions[ref];
+        if (old == null || (session != null && session.stored != old) ||
+            (session?.value ?? old) != turn.initial) return;
+        var stored = old;
+        final temporary = {...?session?.temporary, ...turn.temporary};
+        if (turn.revoked) {
+          noteRejectedCookie(active);
+          return;
+        }
+        _validateCredential(active, turn.current);
+        final deadlines = await _deadlines(ref);
+        final updates = turn.deadlines;
+        if (updates.isNotEmpty || turn.temporary.isNotEmpty) {
+          final fields = {for (final pair in turn.current.split(RegExp(r'; ?')))
+            pair.split('=').first: pair};
+          final value = old.split(RegExp(r'; ?')).map((pair) {
+            final key = pair.split('=').first;
+            return updates.containsKey(key) ? fields[key]! : pair;
+          }).join('; ');
+          _validateCredential(active, value);
+          temporary.removeAll(updates.keys);
+          final previous = jsonEncode(deadlines);
+          // Do not resurrect a persistent login after a session-only replacement.
+          for (final name in turn.temporary) {
+            deadlines[name] = 0;
+          }
+          deadlines.addAll(updates);
+          if (!await preferences.setString(_deadlineKey(ref), jsonEncode(deadlines))) return;
+          try {
+            if (value != old) await credentialStore.write(ref, value);
+            stored = value;
+          } catch (_) {
+            await preferences.setString(_deadlineKey(ref), previous);
+            rethrow;
+          }
+          _websiteCheckAfter.remove(ref);
+        }
+        if (temporary.isEmpty) {
+          _cookieSessions.remove(ref);
+        } else {
+          _cookieSessions[ref] = (stored: stored, value: turn.current, temporary: temporary);
+        }
+      } finally {
+        lease.release();
+      }
+    } catch (_) {
+      // Storage failure must never trigger replay of a dispatched turn.
+    }
+  }
+
   Future<String> readCookieCredential(LlmAccount account) async {
     final ref = account.credentialRef;
     if (account.authType != 'cookie' ||
@@ -2814,12 +2891,24 @@ class LlmAccountConnectorService {
       throw const LlmAccountConnectorException();
     }
     try {
-      final value = _CookieAuth.value(await credentialStore.read(ref));
+      final stored = _CookieAuth.value(await credentialStore.read(ref));
+      final deadlines = await _deadlines(ref);
       final current = await getAccount(account.id);
       if (current == null || current.credentialRef != ref ||
           current.authType != 'cookie' ||
           !ref.startsWith(_CookieAuth.referencePrefix(current))) {
         throw const LlmAccountConnectorException();
+      }
+      final session = _cookieSessions[ref];
+      if (session != null && session.stored == stored) {
+        deadlines.removeWhere((key, _) => session.temporary.contains(key));
+      } else {
+        _cookieSessions.remove(ref);
+      }
+      final value = _cookieSessions[ref]?.value ?? stored;
+      if (deadlines.values.any((end) => end <= DateTime.now().millisecondsSinceEpoch)) {
+        noteRejectedCookie(current);
+        throw const LlmConnectorAuthenticationRequired();
       }
       final token = _cookieAccess(current, value);
       if (token != null && websiteJwtExpired(token)) {
@@ -2843,6 +2932,7 @@ class LlmAccountConnectorService {
     try {
       final accounts = await listAccounts();
       final refs = accounts.map((a) => a.credentialRef).toSet();
+      _cookieSessions.removeWhere((ref, _) => !refs.contains(ref));
       _websiteCheckAfter.removeWhere((ref, _) => !refs.contains(ref));
       _webAccess.removeWhere((ref, _) => !refs.contains(ref));
       for (final account in accounts) {

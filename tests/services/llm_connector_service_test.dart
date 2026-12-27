@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:stroom/services/website_cookie_turn.dart';
 import 'package:stroom/services/visible_chat.dart';
 import 'package:flutter/foundation.dart' as platform;
 import 'dart:convert';
@@ -645,6 +646,47 @@ void main() {
       localModelId: saved.models.single.id, endpointType: 'openai.chat_completions');
     final events = route.chatStream(const [{'role':'user','content':'hello'}]);
     expect(await events.map((event) => event.text).join(), 'reply');
+  });
+
+  test('Site cookie rotations respect account, scope and lifetime', () async {
+    const origin = 'https://gemini.google.com';
+    const name = '__Secure-1PSID';
+    final uri = Uri.parse('$origin/app');
+    final prefs = _MemoryPreferences();
+    final store = _MemoryCredentials();
+    LlmAccountConnectorService service() => LlmAccountConnectorService(
+        preferences: prefs, credentialStore: store);
+    final accounts = service();
+    final saved = await accounts.saveAccount(LlmAccount(
+      id: 'web', displayName: 'Web', connectorType: 'openai-compatibility',
+      authType: 'cookie', status: LlmAccountStatus.ready,
+      endpointConfig: const {'baseUrl': origin}, models: [_upstreamModel('gemini-web-default')],
+    ), secret: '$name=first');
+    final turn = WebsiteCookieTurn(origin, '$name=first');
+    turn.absorb(uri, '$name=evil; Secure; Path=/; Domain=example.org');
+    turn.absorb(uri, '$name=evil; Secure; Path=/private');
+    turn.absorb(uri, '$name=evil; Path=/');
+    turn.absorb(Uri.parse('https://other.example'), '$name=evil; Secure; Path=/');
+    turn.absorb(uri, 'other=evil; Secure; Path=/');
+    expect(turn.touched, isFalse);
+    turn.absorb(uri, '$name=second; Secure; HttpOnly; Domain=.google.com; Path=/; Max-Age=3600');
+    await accounts.finishCookieTurn(saved, turn);
+    expect(await service().readCookieCredential(saved), '$name=second');
+    final session = WebsiteCookieTurn(origin, '$name=second')
+      ..absorb(uri, '$name=temp; Secure; Path=/');
+    await accounts.finishCookieTurn(saved, session);
+    expect(await accounts.readCookieCredential(saved), '$name=temp');
+    final stale = WebsiteCookieTurn(origin, '$name=first')
+      ..absorb(uri, '$name=stale; Secure; Path=/; Max-Age=3600');
+    await accounts.finishCookieTurn(saved, stale);
+    expect(await accounts.readCookieCredential(saved), '$name=temp');
+    await expectLater(service().readCookieCredential(saved),
+        throwsA(isA<LlmConnectorAuthenticationRequired>()));
+    final logout = WebsiteCookieTurn(origin, '$name=temp')
+      ..absorb(uri, '$name=; Secure; Path=/; Max-Age=0');
+    expect(logout.revoked, isTrue);
+    await accounts.finishCookieTurn(saved, logout);
+    expect((await accounts.getAccount(saved.id))!.status, LlmAccountStatus.needsAttention);
   });
 
   test('Gemini Web routes temporary chat', () async {
