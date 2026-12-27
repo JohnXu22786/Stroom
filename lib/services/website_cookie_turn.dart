@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 
+import 'perplexity_web_chat.dart' show validPerplexityCookie;
+
 /// Private to one native conversation turn. Provider adapters may clone Dio
 /// and reuse the original header across multiple requests in the same turn.
 class WebsiteCookieTurn extends Interceptor {
@@ -9,7 +11,7 @@ class WebsiteCookieTurn extends Interceptor {
 
   final String origin;
   final String initial;
-  late final _fields = initial.split(RegExp(r'; ?'));
+  late final _fields = initial.split(RegExp(r'; ?')).toList();
   final temporary = <String>{};
   final _expires = <String, DateTime>{};
   bool revoked = false;
@@ -78,31 +80,47 @@ class WebsiteCookieTurn extends Interceptor {
   }
 
   void absorbResponse(Uri uri, List<String> lines) {
-    if (origin == 'https://www.perplexity.ai' && _fields.length > 1) {
-      // Never combine chunks from two generations. Retain the old session
-      // if a response supplies only part of the replacement.
-      final candidate = WebsiteCookieTurn(origin, current);
-      final expected = _fields.map((pair) => pair.split('=').first).toSet();
+    if (origin == 'https://www.perplexity.ai') {
+      const key = '__Secure-next-auth.session-token';
+      final existing = _fields.map((pair) => pair.split('=').first).toSet();
+      final seen = <String>{};
+      final deleted = <String>{};
+      final replacements = <String, WebsiteCookieTurn>{};
       var ambiguous = false;
       for (final line in lines) {
         final name = line.split('=').first.trim();
-        if (name.startsWith('__Secure-next-auth.session-token') &&
-            !expected.remove(name)) {
-          // Continue checking for valid deletions of existing chunks.
+        if (!name.startsWith(key)) continue;
+        if (!seen.add(name)) ambiguous = true;
+        final part = WebsiteCookieTurn(origin, '$name=placeholder')..absorb(uri, line);
+        if (part.revoked) {
+          if (existing.contains(name)) deleted.add(name);
+        } else if (part.touched) {
+          replacements[name] = part;
+        } else {
           ambiguous = true;
         }
-        candidate.absorb(uri, line);
       }
-      if (candidate.revoked) {
-        revoked = true;
+      // Every prior field must be replaced or explicitly retired.
+      final complete = existing.every((name) =>
+          replacements.containsKey(name) || deleted.contains(name));
+      final ordered = [for (var i = 0; i < replacements.length; i++)
+        replacements[replacements.length == 1 ? key : '$key.$i']];
+      final parts = ordered.whereType<WebsiteCookieTurn>().toList();
+      final values = parts.map((part) => part.current).toList();
+      if (ambiguous || !complete || parts.length != replacements.length ||
+          !validPerplexityCookie(values.join('; ')) ||
+          !(parts.every((p) => p.temporary.isNotEmpty) ||
+              parts.every((p) => p._expires.isNotEmpty))) {
+        if (deleted.isNotEmpty) revoked = true;
         return;
       }
-      if (ambiguous || expected.isNotEmpty) return;
-      if (candidate.temporary.length != _fields.length &&
-          candidate._expires.length != _fields.length) return;
-      _fields.setAll(0, candidate._fields);
-      temporary..clear()..addAll(candidate.temporary);
-      _expires..clear()..addAll(candidate._expires);
+      _fields..clear()..addAll(values);
+      temporary.clear();
+      _expires.clear();
+      for (final part in parts) {
+        temporary.addAll(part.temporary);
+        _expires.addAll(part._expires);
+      }
       return;
     }
     for (final line in lines) {

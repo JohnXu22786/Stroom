@@ -2909,13 +2909,19 @@ class LlmAccountConnectorService {
         if (updates.isNotEmpty || turn.temporary.isNotEmpty) {
           final fields = {for (final pair in turn.current.split(RegExp(r'; ?')))
             pair.split('=').first: pair};
-          final value = old.split(RegExp(r'; ?')).map((pair) {
+          final whole = turn.origin == 'https://www.perplexity.ai';
+          final value = whole ? (updates.isEmpty ? old : turn.current)
+            : old.split(RegExp(r'; ?')).map((pair) {
             final key = pair.split('=').first;
             return updates.containsKey(key) ? fields[key]! : pair;
           }).join('; ');
           _validateCredential(active, value);
           temporary.removeAll(updates.keys);
           final previous = jsonEncode(deadlines);
+          if (whole) {
+            deadlines.clear();
+            temporary..clear()..addAll(turn.temporary);
+          }
           // Do not resurrect a persistent login after a session-only replacement.
           for (final name in turn.temporary) {
             deadlines[name] = 0;
