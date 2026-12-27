@@ -1,0 +1,121 @@
+name: TeX engine validation
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/science-bench.yml'
+      - 'tools/science/bench/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fixtures:
+    name: Generate Chromium SVG references and TeX modules
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install pillow playwright
+          mkdir bundle
+          python tools/science/bench/prepare.py bundle
+          python tools/science/bench/verify.py bundle
+          bash tools/science/bench/aot.sh bundle cross
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tex-fixtures
+          retention-days: 2
+          path: |
+            bundle/worker.js
+            bundle/files.bin
+            bundle/fixtures.json
+            bundle/tex.wasm
+            bundle/*.aot
+
+  compare:
+    needs: fixtures
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: linux, os: ubuntu-latest, module: tex.aot }
+          - { target: windows, os: windows-latest, module: windows.aot }
+          - { target: macos, os: macos-15, module: arm.aot }
+          - { target: ios, os: macos-26, module: arm.aot }
+          - { target: android, os: ubuntu-latest, module: tex.aot }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: tex-fixtures
+          path: bundle
+      - name: Build both standalone hosts
+        run: |
+          bash tools/science/bench/deps.sh deps
+          args=()
+          case "${{ matrix.target }}" in
+            android) args+=("-DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
+                           -DANDROID_ABI=x86_64 -DANDROID_PLATFORM=android-26) ;;
+            ios) args+=(-DCMAKE_SYSTEM_NAME=iOS -DCMAKE_SYSTEM_PROCESSOR=arm64
+                       -DCMAKE_MACOSX_BUNDLE=OFF -DCMAKE_OSX_SYSROOT=iphonesimulator
+                       -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0) ;;
+          esac
+          for mode in interp aot; do
+            aot=OFF
+            if [ "$mode" = aot ]; then aot=ON; fi
+            cmake -S tools/science/bench -B "$mode" -DDEPS="$PWD/deps" -DAOT="$aot" \
+              -DCMAKE_BUILD_TYPE=MinSizeRel "${args[@]}"
+            cmake --build "$mode" --config MinSizeRel --target renderer --parallel 3
+            if [ "$RUNNER_OS" = Windows ]; then
+              cp "$mode/MinSizeRel/renderer.exe" "bundle/$mode.exe"
+            else
+              cp "$mode/renderer" "bundle/$mode"
+            fi
+          done
+      - name: Compare desktop output to Chromium
+        if: matrix.target != 'android' && matrix.target != 'ios'
+        run: |
+          python tools/science/bench/verify.py bundle "$PWD/bundle/interp" tex.wasm
+          python tools/science/bench/verify.py bundle "$PWD/bundle/aot" ${{ matrix.module }}
+      - name: Compare iOS simulator output to Chromium
+        if: matrix.target == 'ios'
+        run: |
+          id=$(xcrun simctl list devices available -j | python -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          print(next(d["udid"] for ds in devices.values() for d in ds if d["name"].startswith("iPhone")))')
+          xcrun simctl bootstatus "$id" -b
+          for mode in interp aot; do
+            module=tex.wasm
+            if [ "$mode" = aot ]; then module=arm.aot; fi
+            codesign --force --sign - "bundle/$mode"
+            python tools/science/bench/verify.py bundle xcrun simctl spawn "$id" "$PWD/bundle/$mode" "$module" "$PWD/bundle"
+          done
+      - name: Enable Android emulator acceleration
+        if: matrix.target == 'android'
+        run: |
+          sudo chgrp "$(id -g)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        if: matrix.target == 'android'
+        with:
+          api-level: 35
+          arch: x86_64
+          script: |
+            adb push bundle /data/local/tmp/
+            adb shell chmod 755 /data/local/tmp/bundle/interp /data/local/tmp/bundle/aot
+            python tools/science/bench/verify.py bundle adb shell -T "cd /data/local/tmp/bundle && ./interp tex.wasm"
+            python tools/science/bench/verify.py bundle adb shell -T "cd /data/local/tmp/bundle && ./aot tex.aot"
