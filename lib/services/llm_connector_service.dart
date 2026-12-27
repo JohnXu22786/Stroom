@@ -7319,6 +7319,25 @@ class LlmAccountConnectorService {
         (record) => record['id'] == account.id,
       );
       final previous = index < 0 ? null : currentRecords[index];
+      if (webGrant != null && account.connectorType == 'twinmind' &&
+          (previous != null || account.credentialRef != null)) {
+        final ref = account.credentialRef;
+        if (previous == null || ref == null || previous['credentialRef'] != ref ||
+            previous['connectorType'] != 'twinmind' || previous['authType'] != 'session_token' ||
+            !ref.startsWith(_websiteSessionBinding(account))) {
+          throw const LlmAccountConnectorException();
+        }
+        final prior = await credentialStore.read(ref);
+        if (prior == null) throw const LlmAccountConnectorException();
+        if (prior.startsWith('{')) {
+          final old = jsonDecode(prior);
+          final next = jsonDecode(webGrant.stored);
+          if (old is! Map || next is! Map || old['subject'] != next['subject'] ||
+              old['project'] != next['project']) {
+            throw const LlmAccountConnectorException();
+          }
+        }
+      }
       final reconnectWeb = webGrant != null && account.connectorType == 'copilot-m365-web' &&
           account.credentialRef != null;
       if (webGrant != null && account.connectorType == 'copilot-m365-web') {
