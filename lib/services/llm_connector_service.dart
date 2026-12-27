@@ -2867,7 +2867,7 @@ class LlmAccountConnectorService {
     final homepage = const {
       claudeWebBase, grokBase, perplexityBase, arenaBase, blackboxBase,
       yuanbaoBase, t3Base, vercelBase, hyperAgentBase, notrackBase,
-      poeWebBase, notionBase,
+      poeWebBase, notionBase, zenMuxStudioBase,
     }.contains(base);
     int? due;
     var scoped = <String>{};
