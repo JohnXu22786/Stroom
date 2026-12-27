@@ -10,8 +10,10 @@ class MainFlutterWindow: NSWindow {
 
     (NSApp.delegate as? AppDelegate)?.registerFlutterViewController(flutterViewController)
     RegisterGeneratedPlugins(registry: flutterViewController)
-    let registrar = flutterViewController.registrar(forPlugin: "ClaudeLogin")
-    registrar.register(ClaudeLoginFactory(registrar.messenger), withId: "stroom/claude-login")
+    let registrar = flutterViewController.registrar(forPlugin: "SiteLogin")
+    for host in ["claude.ai", "grok.com", "arena.ai", "www.poe.com", "www.perplexity.ai", "zenmux.ai"] {
+      registrar.register(SiteLoginFactory(registrar.messenger, host: host), withId: "stroom/site-login/\(host)")
+    }
     ZedKeychainBridge.register(with: flutterViewController)
 
     super.awakeFromNib()
@@ -20,20 +22,25 @@ class MainFlutterWindow: NSWindow {
 
 import WebKit
 
-private final class ClaudeLoginFactory: NSObject, FlutterPlatformViewFactory {
+private final class SiteLoginFactory: NSObject, FlutterPlatformViewFactory {
   private let messenger: FlutterBinaryMessenger
-  init(_ messenger: FlutterBinaryMessenger) { self.messenger = messenger }
+  private let host: String
+  init(_ messenger: FlutterBinaryMessenger, host: String) {
+    self.messenger = messenger
+    self.host = host
+  }
 
   func create(withViewIdentifier viewId: Int64, arguments args: Any?) -> NSView {
     let config = WKWebViewConfiguration()
     config.websiteDataStore = .nonPersistent()
-    let login = ClaudeLoginView(frame: .zero, configuration: config)
-    login.start(viewId, messenger)
+    let login = SiteLoginView(frame: .zero, configuration: config)
+    login.start(viewId, messenger, host)
     return login
   }
 }
 
-private final class ClaudeLoginView: WKWebView {
+private final class SiteLoginView: WKWebView {
+  private var loginHost = ""
   private var bridge: FlutterMethodChannel?
   private var locationObserver: NSKeyValueObservation?
   private var loadingObserver: NSKeyValueObservation?
@@ -49,13 +56,28 @@ private final class ClaudeLoginView: WKWebView {
 
   private var canImport: Bool {
     guard !isLoading, !configuration.websiteDataStore.isPersistent,
-          let page = url, page.scheme == "https", page.host == "claude.ai",
+          let page = url, page.scheme == "https", page.host == loginHost,
           page.port == nil || page.port == 443 else { return false }
     return true
   }
 
-  func start(_ id: Int64, _ messenger: FlutterBinaryMessenger) {
-    let channel = FlutterMethodChannel(name: "stroom/claude-login/\(id)", binaryMessenger: messenger)
+  private func accepts(_ cookie: HTTPCookie) -> Bool {
+    switch loginHost {
+    case "claude.ai": return ["sessionKey", "lastActiveOrg"].contains(cookie.name)
+    case "grok.com": return ["sso", "sso-rw"].contains(cookie.name)
+    case "arena.ai": return cookie.name == "arena-auth-prod-v1"
+    case "www.poe.com": return cookie.name == "p-b"
+    case "www.perplexity.ai":
+      let name = "__Secure-next-auth.session-token"
+      return cookie.name == name || cookie.name.hasPrefix(name + ".")
+    case "zenmux.ai": return cookie.name == "ctoken"
+    default: return false
+    }
+  }
+
+  func start(_ id: Int64, _ messenger: FlutterBinaryMessenger, _ host: String) {
+    loginHost = host
+    let channel = FlutterMethodChannel(name: "stroom/site-login/\(host)/\(id)", binaryMessenger: messenger)
     bridge = channel
     channel.setMethodCallHandler { [weak self] call, result in
       if call.method == "observe" { result(self?.location); return }
@@ -64,19 +86,22 @@ private final class ClaudeLoginView: WKWebView {
       login.configuration.websiteDataStore.httpCookieStore.getAllCookies { [weak self] cookies in
         guard let current = self, current.canImport, current.url == page else { result(nil); return }
         var fields: [String: String] = [:]
-        for cookie in cookies where ["sessionKey", "lastActiveOrg"].contains(cookie.name) {
-          guard ["claude.ai", ".claude.ai"].contains(cookie.domain.lowercased()),
+        var domains = [host, "." + host]
+        if host.hasPrefix("www.") { domains.append("." + String(host.dropFirst(4))) }
+        for cookie in cookies where current.accepts(cookie) {
+          guard domains.contains(cookie.domain.lowercased()),
                 cookie.path == "/", cookie.isSecure,
                 cookie.expiresDate.map({ $0 > Date() }) ?? true,
                 fields[cookie.name] == nil else { result(nil); return }
           fields[cookie.name] = cookie.value
         }
-        if fields.count == 2 { result(fields) } else { result(nil) }
+        result(fields)
       }
     }
     locationObserver = observe(\.url) { [weak self] _, _ in self?.notifyLocation() }
     loadingObserver = observe(\.isLoading) { [weak self] _, _ in self?.notifyLocation() }
-    load(URLRequest(url: URL(string: "https://claude.ai/login")!))
+    let path = host == "claude.ai" ? "/login" : "/"
+    load(URLRequest(url: URL(string: "https://" + host + path)!))
   }
 
   deinit { bridge?.setMethodCallHandler(nil) }

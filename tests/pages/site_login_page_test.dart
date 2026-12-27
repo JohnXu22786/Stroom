@@ -3,23 +3,39 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stroom/pages/claude_login_page.dart';
+import 'package:stroom/pages/site_login_page.dart';
 
 void main() {
   const org = '00000000-0000-4000-8000-000000000001';
   const fields = {'sessionKey': 'mock', 'lastActiveOrg': org};
   test('only a complete Claude login can populate the draft', () {
-    expect(claudeLoginCookie(fields), 'sessionKey=mock; lastActiveOrg=$org');
-    expect(claudeLoginCookie(null), isNull);
-    expect(claudeLoginCookie({'sessionKey': 'mock'}), isNull);
-    expect(claudeLoginCookie({...fields, 'extra': 'x'}), isNull);
-    expect(claudeLoginCookie({...fields, 'sessionKey': 'mock; other=value'}), isNull);
-    expect(claudeLoginCookie({...fields, 'lastActiveOrg': 'unknown'}), isNull);
+    expect(siteLoginCookie('claude.ai', fields), 'sessionKey=mock; lastActiveOrg=$org');
+    expect(siteLoginCookie('claude.ai', null), isNull);
+    expect(siteLoginCookie('claude.ai', {'sessionKey': 'mock'}), isNull);
+    expect(siteLoginCookie('claude.ai', {...fields, 'extra': 'x'}), isNull);
+    expect(siteLoginCookie('claude.ai', {...fields, 'sessionKey': 'mock; other=value'}), isNull);
+    expect(siteLoginCookie('claude.ai', {...fields, 'lastActiveOrg': 'unknown'}), isNull);
+  });
+
+  test('private sign-in accepts only the selected site format', () {
+    for (final entry in const {
+      'grok.com': 'sso', 'arena.ai': 'arena-auth-prod-v1', 'www.poe.com': 'p-b',
+      'www.perplexity.ai': '__Secure-next-auth.session-token', 'zenmux.ai': 'ctoken',
+    }.entries) {
+      final input = {entry.value: 'mock'};
+      expect(siteLoginCookie(entry.key, input), '${entry.value}=mock');
+      expect(siteLoginCookie('claude.ai', input), isNull);
+      expect(siteLoginCookie(entry.key, fields), isNull);
+      expect(siteLoginCookie(entry.key, {...input, 'unexpected': 'value'}), isNull);
+    }
+    const key = '__Secure-next-auth.session-token';
+    expect(siteLoginCookie('www.perplexity.ai', {'$key.0': 'a', '$key.2': 'b'}), isNull);
+    expect(siteLoginCookie('www.perplexity.ai', {'$key.0': 'a', '$key.1': 'b'}), isNotNull);
   });
 
   for (final cancel in [true, false]) {
     testWidgets('import requires a live login page (cancel=$cancel)', (tester) async {
-      const channel = MethodChannel('stroom/claude-login/42');
+      const channel = MethodChannel('stroom/site-login/claude.ai/42');
       final messenger = tester.binding.defaultBinaryMessenger;
       final reply = Completer<Map<String, String>>();
       final calls = <String>[];
@@ -33,7 +49,7 @@ void main() {
       late ValueChanged<int> created;
       await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) =>
           TextButton(onPressed: () => Navigator.of(context).push<void>(
-            MaterialPageRoute<void>(builder: (_) => ClaudeLoginPage(
+            MaterialPageRoute<void>(builder: (_) => SiteLoginPage(host: 'claude.ai',
               onImport: imports.add,
               testView: (ready) {
                 created = ready;
