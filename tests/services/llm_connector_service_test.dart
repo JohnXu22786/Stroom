@@ -740,6 +740,37 @@ void main() {
     expect(await restarted.readCookieCredential(replaced), '$name=fresh');
   });
 
+  for (final notion in [false, true]) {
+    final origin = notion ? 'https://app.notion.com' : 'https://www.poe.com';
+    test('$origin refresh uses the chat host and preserves routing fields', () async {
+      final key = notion ? 'token_v2' : 'p-b';
+      final extra = notion ? '; space_id=00000000-0000-4000-8000-000000000001; notion_user_id=00000000-0000-4000-8000-000000000002' : '';
+      final initial = '$key=mock$extra';
+      final dio = Dio()..httpClientAdapter = _FunctionalAdapter((options) async {
+        expect(options.uri.toString(), '$origin/');
+        expect(options.method, 'GET');
+        expect(options.followRedirects, isFalse);
+        expect(options.headers['Cookie'], '$key=mock');
+        return ResponseBody.fromString('', 200, headers: {
+          'set-cookie': ['$key=new; Secure; Path=/; Max-Age=900'],
+        });
+      });
+      final service = LlmAccountConnectorService(preferences: _MemoryPreferences(),
+          credentialStore: _MemoryCredentials(), dio: dio);
+      final account = await service.saveAccount(LlmAccount(
+        id: 'site', displayName: 'Site', connectorType: 'openai-compatibility',
+        authType: 'cookie', status: LlmAccountStatus.ready,
+        endpointConfig: {'baseUrl': notion ? notionBase : '$origin/api'},
+        models: [_upstreamModel(notion ? notionSession(initial)!.route : 'poe-default')],
+      ), secret: initial);
+      final turn = WebsiteCookieTurn(origin, initial)
+        ..absorb(Uri.parse(origin), '$key=mock; Secure; Path=/; Max-Age=90');
+      await service.finishCookieTurn(account, turn);
+      await service.maintainWebsiteSessions(active: () => true);
+      expect(await service.readCookieCredential(account), '$key=new$extra');
+    });
+  }
+
   test('Claude homepage renewal omits the saved organization', () async {
     const origin = 'https://claude.ai';
     const org = 'lastActiveOrg=11111111-2222-4333-8444-555555555555';
