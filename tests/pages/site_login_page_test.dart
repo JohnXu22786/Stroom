@@ -37,7 +37,8 @@ void main() {
     testWidgets('import requires a live login page (cancel=$cancel, reconnect=$reconnect)', (tester) async {
       const channel = MethodChannel('stroom/site-login/claude.ai/42');
       final messenger = tester.binding.defaultBinaryMessenger;
-      final reply = Completer<Map<String, String>>();
+      final reply = Completer<Map<String, Object>>();
+      final deadlines = {'sessionKey': DateTime.now().millisecondsSinceEpoch + 60000};
       final calls = <String>[];
       final imports = <String>[];
       messenger.setMockMethodCallHandler(channel, (call) async {
@@ -51,7 +52,10 @@ void main() {
           TextButton(onPressed: () => Navigator.of(context).push<void>(
             MaterialPageRoute<void>(builder: (_) => SiteLoginPage(host: 'claude.ai',
               reconnectName: reconnect ? 'Work account' : null,
-              onImport: imports.add,
+              onImport: (cookie, expiry) {
+                expect(expiry, deadlines);
+                imports.add(cookie);
+              },
               testView: (ready) {
                 created = ready;
                 return const SizedBox();
@@ -71,7 +75,7 @@ void main() {
         await tester.pageBack();
         await tester.pumpAndSettle();
       }
-      reply.complete(fields);
+      reply.complete({'fields': fields, 'deadlines': deadlines});
       await tester.pumpAndSettle();
       expect(imports, [if (!cancel) 'sessionKey=mock; lastActiveOrg=$org']);
     });

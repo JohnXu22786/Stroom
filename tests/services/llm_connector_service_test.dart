@@ -684,6 +684,30 @@ void main() {
     });
   }
 
+  test('imported deadlines follow the new credential transaction', () async {
+    final prefs = _MemoryPreferences();
+    final service = LlmAccountConnectorService(
+        preferences: prefs, credentialStore: _MemoryCredentials());
+    final draft = LlmAccount(
+      id: 'web', displayName: 'Web', connectorType: 'openai-compatibility',
+      authType: 'cookie', status: LlmAccountStatus.ready,
+      endpointConfig: const {'baseUrl': 'https://gemini.google.com'},
+      models: [_upstreamModel('gemini-web-default')],
+    );
+    const name = '__Secure-1PSID';
+    final expiry = DateTime.now().millisecondsSinceEpoch + 60000;
+    Future<LlmAccount> save(String field, int end) => service.saveAccount(
+      draft, secret: '$name=example', cookieDeadlines: {field: end},
+    );
+    await expectLater(save('other', expiry), throwsA(isA<LlmAccountConnectorException>()));
+    await expectLater(save(name, 1), throwsA(isA<LlmAccountConnectorException>()));
+    prefs.failNextWriteKey = LlmAccountMigrationService.accountsPreferenceKey;
+    await expectLater(save(name, expiry), throwsA(isA<LlmAccountConnectorException>()));
+    expect(prefs.values.keys.where((key) => key.startsWith('website.expiry.')), isEmpty);
+    final saved = await save(name, expiry);
+    expect(jsonDecode(prefs.values['website.expiry.${saved.credentialRef}']!), {name: expiry});
+  });
+
   test('Site cookie rotations respect account, scope and lifetime', () async {
     const origin = 'https://gemini.google.com';
     const name = '__Secure-1PSID';

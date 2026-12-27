@@ -86,6 +86,7 @@ private final class SiteLoginView: WKWebView {
       login.configuration.websiteDataStore.httpCookieStore.getAllCookies { [weak self] cookies in
         guard let current = self, current.canImport, current.url == page else { result(nil); return }
         var fields: [String: String] = [:]
+        var deadlines: [String: Int64] = [:]
         var domains = [host, "." + host]
         if host.hasPrefix("www.") { domains.append("." + String(host.dropFirst(4))) }
         for cookie in cookies where current.accepts(cookie) {
@@ -94,8 +95,11 @@ private final class SiteLoginView: WKWebView {
                 cookie.expiresDate.map({ $0 > Date() }) ?? true,
                 fields[cookie.name] == nil else { result(nil); return }
           fields[cookie.name] = cookie.value
+          if let expiry = cookie.expiresDate, !cookie.isSessionOnly {
+            deadlines[cookie.name] = Int64(expiry.timeIntervalSince1970 * 1000)
+          }
         }
-        result(fields)
+        result(["fields": fields, "deadlines": deadlines] as [String: Any])
       }
     }
     locationObserver = observe(\.url) { [weak self] _, _ in self?.notifyLocation() }

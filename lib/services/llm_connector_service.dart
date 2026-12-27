@@ -7348,6 +7348,7 @@ class LlmAccountConnectorService {
   /// omit it to retain the existing value. API/OAuth/service-account secrets
   /// never enter the account's endpoint configuration or preference record.
   Future<LlmAccount> saveAccount(LlmAccount account, {
+    Map<String, int> cookieDeadlines = const {},
     String? secret, bool traeCallbackIssued = false,
   }) {
     if (account.authType == 'personal' &&
@@ -7373,7 +7374,8 @@ class LlmAccountConnectorService {
         secret != null && secret.startsWith('{')) {
       return _importTwinMind(account, secret);
     }
-    return _saveAccount(account, secret: secret, traeCallbackIssued: traeCallbackIssued);
+    return _saveAccount(account, secret: secret, traeCallbackIssued: traeCallbackIssued,
+        cookieDeadlines: Map.unmodifiable(cookieDeadlines));
   }
 
   Future<LlmAccount> _importTwinMind(LlmAccount account, String secret) async {
@@ -7392,6 +7394,7 @@ class LlmAccountConnectorService {
 
   Future<LlmAccount> _saveAccount(
     LlmAccount account, {
+    Map<String, int> cookieDeadlines = const {},
     String? graphReference,
     WebsiteGrant? webGrant,
     PersonalAccess? catalogGrant,
@@ -7405,6 +7408,7 @@ class LlmAccountConnectorService {
     String? credentialToDelete;
     String? oldCredential;
     String? rotatedCredential;
+    String? importedDeadlineKey;
     var credentialWasChanged = false;
     var credentialValueChanged = false;
     String? oldAccountJson;
@@ -7728,6 +7732,26 @@ class LlmAccountConnectorService {
       if (grantCurrent != null && !grantCurrent()) {
         throw const LlmAccountConnectorException();
       }
+      if (cookieDeadlines.isNotEmpty) {
+        if (secret == null || account.authType != 'cookie' ||
+            !rotatingCookieSites.contains(account.endpointConfig['baseUrl'])) {
+          throw const LlmAccountConnectorException();
+        }
+        final names = secret.split(';').map((pair) => pair.trim().split('=').first).toSet();
+        final now = DateTime.now().millisecondsSinceEpoch;
+        if (cookieDeadlines.entries.any((item) => !names.contains(item.key) || item.value <= now)) {
+          throw const LlmAccountConnectorException();
+        }
+        // Identical credentials retain their existing rejection and expiry state.
+        if (reference != previousReference) {
+          final key = _deadlineKey(reference);
+          final encoded = jsonEncode(cookieDeadlines);
+          importedDeadlineKey = key;
+          if (!await preferences.setString(key, encoded) || await preferences.getString(key) != encoded) {
+            throw const LlmAccountConnectorException();
+          }
+        }
+      }
       final savedRecord = <String, dynamic>{...?previous, ...account.toMap()};
       if (previous != null) {
         // A stale editor cannot clear a rejection by saving settings alone.
@@ -7837,6 +7861,7 @@ class LlmAccountConnectorService {
           oldAccountJson,
         );
       }
+      if (importedDeadlineKey != null) await _restorePreference(importedDeadlineKey, null);
       if (credentialWasChanged && reference != null) {
         await _restoreCredential(reference, oldCredential);
         if (rotatedCredential != null && credentialToDelete != null) {

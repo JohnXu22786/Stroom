@@ -473,6 +473,7 @@ abstract interface class AiGatewayAccountManagement {
   Future<List<AiGatewayModelGroup>> listModelGroups();
   Future<AiGatewayAccount> saveAccount(
     AiGatewayAccount account, {
+    Map<String, int> cookieDeadlines = const {},
     String? secret,
     bool traeCallbackIssued = false,
   });
