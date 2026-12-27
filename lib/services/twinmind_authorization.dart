@@ -65,13 +65,19 @@ class TwinMindAuthorization {
     if (result.status != 200 || access is! String || refresh is! String ||
         refresh.isEmpty) throw const LlmOAuthFlowException();
     final claims = websiteJwtClaims(access);
-    if (claims == null || claims['aud'] != project ||
-        claims['iss'] != 'https://securetoken.google.com/$project' ||
-        claims['sub'] is! String || (claims['sub'] as String).isEmpty ||
+    // An unusable replacement does not prove the stored grant was revoked.
+    if (claims == null || claims['aud'] is! String || claims['iss'] is! String ||
+        claims['sub'] is! String || (claims['sub'] as String).isEmpty) {
+      throw const LlmOAuthFlowException();
+    }
+    if (claims['aud'] != project || claims['iss'] != 'https://securetoken.google.com/$project' ||
         (subject != null && claims['sub'] != subject) ||
-        (data.containsKey('user_id') && data['user_id'] != claims['sub']) ||
-        claims['exp'] is! int ||
-        websiteJwtExpired(access, skew: 30)) throw const WebsiteReauthorization();
+        (data.containsKey('user_id') && data['user_id'] != claims['sub'])) {
+      throw const WebsiteReauthorization();
+    }
+    if (claims['exp'] is! int || websiteJwtExpired(access, skew: 30)) {
+      throw const LlmOAuthFlowException();
+    }
     return WebsiteGrant(access, jsonEncode({
       'project': project, 'subject': claims['sub'], 'refresh': refresh,
     }));

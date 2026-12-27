@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:stroom/services/llm_oauth_flow.dart' show LlmOAuthFlowException;
 import 'package:stroom/services/m365_web_authorization.dart';
 import 'package:stroom/services/twinmind_authorization.dart';
 import 'package:stroom/services/website_grant.dart';
@@ -48,6 +49,21 @@ void main() {
     user = 'a';
     project = 'another';
     await expectLater(auth.connect(client, input), throwsA(isA<WebsiteReauthorization>()));
+  });
+
+  test('TwinMind keeps a grant retryable after unusable replacements', () async {
+    const auth = TwinMindAuthorization('project', 'test');
+    final stored = jsonEncode({'subject': 'a', 'project': 'project', 'refresh': 'old'});
+    final claims = <String, Object>{'sub': 'a', 'aud': 'project',
+      'iss': 'https://securetoken.google.com/project'};
+    for (final token in ['broken', jwt(claims), jwt({...claims, 'exp': 1})]) {
+      final client = MockClient((_) async => reply({'id_token': token}));
+      await expectLater(auth.renew(client, stored), throwsA(isA<LlmOAuthFlowException>()));
+    }
+    final revoked = MockClient((_) async => http.Response(
+      jsonEncode({'error': {'message': 'INVALID_REFRESH_TOKEN'}}), 400,
+      headers: {'content-type': 'application/json'}));
+    await expectLater(auth.renew(revoked, stored), throwsA(isA<WebsiteReauthorization>()));
   });
 
   test('TwinMind rotation pins the Firebase subject', () async {
