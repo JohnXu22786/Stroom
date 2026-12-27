@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:path/path.dart' as paths;
 
 @visibleForTesting
 typedef MobileNodeLauncher = Future<void> Function({
@@ -22,7 +23,35 @@ typedef MobileNodeLauncher = Future<void> Function({
 /// for development/simulator builds with `--dart-define=STROOM_NODE_MOBILE=true`
 /// and the matching native build setting.
 class MobileNodeRuntime {
-  MobileNodeRuntime({
+  static final MobileNodeRuntime shared = MobileNodeRuntime._();
+
+  factory MobileNodeRuntime({
+    MethodChannel? channel,
+    bool? supportedOverride,
+    MobileNodeLauncher? launcher,
+    Future<File> Function()? brokerFileProvider,
+    Duration startupTimeout = const Duration(seconds: 60),
+    Duration requestTimeout = const Duration(seconds: 15),
+  }) {
+    if (channel == null &&
+        supportedOverride == null &&
+        launcher == null &&
+        brokerFileProvider == null &&
+        startupTimeout == const Duration(seconds: 60) &&
+        requestTimeout == const Duration(seconds: 15)) {
+      return shared;
+    }
+    return MobileNodeRuntime._(
+      channel: channel,
+      supportedOverride: supportedOverride,
+      launcher: launcher,
+      brokerFileProvider: brokerFileProvider,
+      startupTimeout: startupTimeout,
+      requestTimeout: requestTimeout,
+    );
+  }
+
+  MobileNodeRuntime._({
     MethodChannel? channel,
     bool? supportedOverride,
     MobileNodeLauncher? launcher,
@@ -52,6 +81,10 @@ class MobileNodeRuntime {
   Socket? _socket;
   StreamSubscription<List<int>>? _socketSubscription;
   final Map<String, Completer<Map<String, dynamic>>> _pending = {};
+  final Set<String> _mcpServerIds = {};
+  Future<void> _mcpStopQueue = Future<void>.value();
+  final StreamController<MobileNodeEvent> _events =
+      StreamController<MobileNodeEvent>.broadcast();
   final Set<Socket> _handshaking = {};
   Completer<void>? _connectionReady;
   Future<void>? _starting;
@@ -74,6 +107,70 @@ class MobileNodeRuntime {
           (defaultTargetPlatform == TargetPlatform.android ||
               defaultTargetPlatform == TargetPlatform.iOS));
   bool get isRunning => _started && _connected;
+  Stream<MobileNodeEvent> get events => _events.stream;
+
+  /// Stable app-private root used by the mobile MCP package installer.
+  Future<Directory> get packageRoot async {
+    final support = await getApplicationSupportDirectory();
+    final root = Directory(paths.join(support.path, 'mcp-packages'));
+    await root.create(recursive: true);
+    return root;
+  }
+
+  Future<String> startMcpServerAt({
+    required String command,
+    required List<String> args,
+    required Map<String, String> env,
+    required String packageRoot,
+  }) async {
+    await start();
+    final serverId = 'mcp-${_newNonce()}';
+    _mcpServerIds.add(serverId);
+    try {
+      final result = await request('mcp.start', {
+        'serverId': serverId,
+        'command': command,
+        'args': args,
+        'env': env,
+        'packageRoot': packageRoot,
+      });
+      if (result['serverId'] != serverId) {
+        throw const FormatException(
+            'Node broker returned an invalid MCP server id.');
+      }
+      return serverId;
+    } catch (_) {
+      try {
+        await stopMcpServer(serverId);
+      } catch (_) {}
+      rethrow;
+    }
+  }
+
+  Future<void> writeMcpServer(String serverId, String line) async {
+    await request('mcp.write', {'serverId': serverId, 'line': line});
+  }
+
+  Future<void> stopMcpServer(String serverId) async {
+    final stopping = _mcpStopQueue.then((_) async {
+      if (!isRunning) {
+        _mcpServerIds.remove(serverId);
+        return;
+      }
+      try {
+        await request('mcp.stop', {'serverId': serverId});
+      } catch (_) {
+        if (!isRunning) {
+          _mcpServerIds.remove(serverId);
+          return;
+        }
+        await request('mcp.stop', {'serverId': serverId});
+      }
+      _mcpServerIds.remove(serverId);
+    });
+    _mcpStopQueue = stopping.catchError((_) {});
+    return stopping;
+  }
 
   /// Starts the embedded Node broker once and waits for its authenticated
   /// loopback handshake. Repeated calls while healthy are harmless.
@@ -311,6 +408,10 @@ class MobileNodeRuntime {
     final ready = _connectionReady;
     if (ready != null && !ready.isCompleted) ready.completeError(error);
     _connectionReady = null;
+    for (final id in _mcpServerIds.toList()) {
+      _events.add(MobileNodeEvent(serverId: id, kind: 'exit'));
+    }
+    _mcpServerIds.clear();
     _failPending(error);
     socket.destroy();
   }
@@ -345,13 +446,12 @@ class MobileNodeRuntime {
     if (!_connected || _socket == null) {
       throw StateError('Node Mobile broker is disconnected.');
     }
-    final isLifecycleRequest = const {
-      'runtime.start',
-      'runtime.stop',
-      'runtime.shutdown',
-    }.contains(method);
-    if (_pending.length >=
-        _maxInFlightRequests + (isLifecycleRequest ? 1 : 0)) {
+    final reservedSlots = switch (method) {
+      'mcp.stop' || 'runtime.start' => 1,
+      'runtime.stop' || 'runtime.shutdown' => 2,
+      _ => 0,
+    };
+    if (_pending.length >= _maxInFlightRequests + reservedSlots) {
       throw StateError('Too many in-flight Node Mobile requests.');
     }
     final socket = _socket!;
@@ -476,6 +576,17 @@ class MobileNodeRuntime {
   }
 
   void _handleResponse(Map<String, dynamic> frame) {
+    if (frame['event'] == 'mcp.server' || frame['event'] == 'mcp.exit') {
+      final id = frame['id'];
+      if (id is String) {
+        final event = MobileNodeEvent.fromFrame(id, frame);
+        if (event.kind == 'exit' || event.kind == 'error') {
+          _mcpServerIds.remove(id);
+        }
+        _events.add(event);
+      }
+      return;
+    }
     if (frame['type'] == 'ready') return;
     final id = frame['id']?.toString();
     final completer = id == null ? null : _pending[id];
@@ -555,7 +666,7 @@ class MobileNodeRuntime {
   }) async {
     final currentTime = now ?? DateTime.now();
     final artifactPattern = RegExp(
-      r'^mobile-node-broker-[0-9a-f]{64}\.cjs(?:\.shutdown|\.[0-9a-f]{64}\.shutdown|\.[0-9a-f]{64}\.tmp)?$',
+      r'^mobile-node-broker-[0-9a-f]{64}\.cjs(?:\.shutdown|\.[0-9a-f]{64}\.shutdown|\.[0-9a-f]{64}\.tmp|\.[0-9a-f]{64}\.worker\.cjs)?$',
     );
     try {
       await for (final entity in directory.list(followLinks: false)) {
@@ -581,6 +692,31 @@ class MobileNodeRuntime {
       (_) => random.nextInt(256),
     ).map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
   }
+}
+
+/// A line or lifecycle event from a mobile MCP worker thread.
+class MobileNodeEvent {
+  const MobileNodeEvent({
+    required this.serverId,
+    required this.kind,
+    this.value,
+    this.exitCode,
+  });
+
+  final String serverId;
+  final String kind;
+  final String? value;
+  final int? exitCode;
+
+  factory MobileNodeEvent.fromFrame(String id, Map<String, dynamic> frame) =>
+      MobileNodeEvent(
+        serverId: id,
+        kind: frame['event'] == 'mcp.exit'
+            ? 'exit'
+            : frame['type'] as String? ?? 'error',
+        value: frame['value'] as String?,
+        exitCode: frame['code'] as int?,
+      );
 }
 
 /// Decodes UTF-8 JSON-line frames while enforcing a byte limit before parsing.
