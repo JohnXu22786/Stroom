@@ -18,6 +18,25 @@ bool geminiCookie(String value) {
   return seen.contains('__Secure-1PSID');
 }
 
+const _generatePath = '/_/BardChatUi/data/assistant.lamda.BardFrontendService/StreamGenerate';
+
+// Run last so an inherited Dio interceptor cannot redirect the session.
+Interceptor geminiRequestGuard({required bool maintenance}) =>
+    InterceptorsWrapper(onRequest: (options, handler) {
+      final uri = options.uri;
+      final cookie = options.headers['Cookie'];
+      final page = options.method == 'GET' && uri.path == '/app' && !uri.hasQuery;
+      final chat = !maintenance && options.method == 'POST' && uri.path == _generatePath;
+      if (uri.scheme != 'https' || uri.origin != geminiWebBase || uri.userInfo.isNotEmpty ||
+          uri.hasFragment || options.followRedirects || (!page && !chat) ||
+          options.headers.keys.any((key) => key.toLowerCase() == 'host') ||
+          cookie is! String || !geminiCookie(cookie)) {
+        handler.reject(DioException(requestOptions: options));
+        return;
+      }
+      handler.next(options);
+    });
+
 Stream<AIStreamEvent> sendGeminiWeb({
   required Dio client,
   required Future<Map<String, String>> Function() headers,
@@ -41,6 +60,7 @@ Stream<AIStreamEvent> sendGeminiWeb({
       },
     ),
   );
+  http.interceptors.add(geminiRequestGuard(maintenance: false));
   final page = await http.get<ResponseBody>(
     '$geminiWebBase/app',
     options: Options(responseType: ResponseType.stream),
@@ -90,7 +110,7 @@ Stream<AIStreamEvent> sendGeminiWeb({
     throw StateError('Gemini session changed during page load');
   }
   final reply = await http.post<ResponseBody>(
-    '$geminiWebBase/_/BardChatUi/data/assistant.lamda.BardFrontendService/StreamGenerate',
+    '$geminiWebBase$_generatePath',
     queryParameters: params,
     data: {
       'at': field('SNlM0e'),

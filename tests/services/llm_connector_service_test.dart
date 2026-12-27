@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:stroom/services/website_cookie_turn.dart';
-import 'package:stroom/services/gemini_web.dart' show sendGeminiWeb;
+import 'package:stroom/services/gemini_web.dart' show geminiRequestGuard, sendGeminiWeb;
 import 'package:stroom/services/visible_chat.dart';
 import 'package:flutter/foundation.dart' as platform;
 import 'dart:convert';
@@ -941,6 +941,27 @@ void main() {
     expect(await service.readCookieCredential(account), initial);
     await service.maintainWebsiteSessions(active: () => true);
     expect(await service.readCookieCredential(account), 'sessionKey=new; $org');
+  });
+
+  test('Gemini maintenance rejects rewritten requests before transport', () async {
+    const base = 'https://gemini.google.com';
+    var sent = 0;
+    final dio = Dio(BaseOptions(followRedirects: false, headers: {'Cookie': '__Secure-1PSID=mock'}))
+      ..httpClientAdapter = _FunctionalAdapter((_) async {
+        sent++;
+        return ResponseBody.fromString('', 200);
+      });
+    dio.interceptors.add(geminiRequestGuard(maintenance: true));
+    for (final url in ['https://accounts.google.com/app', '$base/app?extra=1', '$base/other']) {
+      await expectLater(dio.get<String>(url), throwsA(isA<DioException>()));
+    }
+    await expectLater(dio.get<String>('$base/app', options: Options(followRedirects: true)),
+        throwsA(isA<DioException>()));
+    await expectLater(dio.get<String>('$base/app', options: Options(headers: {'Host': 'example.org'})),
+        throwsA(isA<DioException>()));
+    expect(sent, 0);
+    await dio.get<String>('$base/app');
+    expect(sent, 1);
   });
 
   test('Gemini skips a maintenance request superseded before dispatch', () async {
