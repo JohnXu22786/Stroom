@@ -496,9 +496,16 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
   }) async {
     final gateway = await _gatewayFuture;
     if (!mounted) return false;
-    if (account.authType == 'personal') {
+    final recovery = gateway.oauthAuthorization;
+    final reconnectWeb = account.connectorType == 'copilot-m365-web' &&
+        account.authType == 'session_token' && account.credentialRef != null &&
+        account.status == AiGatewayAccountStatus.needsAttention &&
+        recovery is M365WebRecovery &&
+        await (recovery as M365WebRecovery).canReconnectM365Web(account.id, account.credentialRef!);
+    if (!mounted) return false;
+    if (account.authType == 'personal' || reconnectWeb) {
       final l10n = AppLocalizations.of(context);
-      if (!_canAuthorizePersonal(gateway, account.connectorType)) {
+      if (!reconnectWeb && !_canAuthorizePersonal(gateway, account.connectorType)) {
         _showError(l10n?.llmPersonalUnavailable ??
             '当前版本暂不支持个人账号登录。API 密钥无法续期此账号。');
         return false;
@@ -507,7 +514,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
       _renewals.add(token);
       try {
         final auth = gateway.oauthAuthorization;
-        final settings = auth is PersonalClientConfiguration
+        final settings = !reconnectWeb && auth is PersonalClientConfiguration
             ? await (auth as PersonalClientConfiguration).personalLoginSettings(account.id, account.connectorType)
             : const <String, String>{};
         if (!mounted || token.isCancelled) return false;

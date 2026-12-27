@@ -1924,19 +1924,50 @@ class LlmAccountConnectorService {
   final _webAccess = <String, WebsiteGrant>{};
   final _webRenewals = <String, Future<String>>{};
 
+  Future<String?> _delegatedSubject(String id, String ref) async {
+    if (kIsWeb || !webAuthorization.configured) return null;
+    final account = await getAccount(id);
+    if (account == null || account.connectorType != 'copilot-m365-web' ||
+        account.credentialRef != ref || account.status == LlmAccountStatus.paused ||
+        !ref.startsWith(_websiteSessionBinding(account))) return null;
+    final raw = await credentialStore.read(ref);
+    if (raw == null || !raw.startsWith('{')) return null;
+    final data = jsonDecode(raw);
+    if (data is! Map || data['tenant'] != webAuthorization.tenant ||
+        data['client'] != webAuthorization.clientId || data['subject'] is! String) return null;
+    return data['subject'] as String;
+  }
+
+  Future<bool> canReconnectM365Web(String id, String ref) async {
+    try {
+      return await _delegatedSubject(id, ref) != null;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<LlmAccount?> connectM365Web({
+    String? expectedReference,
     required String id,
     required String name,
     required Uri redirect,
     required Future<Uri?> Function(Uri) open,
     CancelToken? cancelToken,
   }) async {
-    if (kIsWeb || await getAccount(id) != null) throw const LlmAccountConnectorException();
+    if (kIsWeb) throw const LlmAccountConnectorException();
+    final existing = await getAccount(id);
+    final subject = expectedReference == null ? null : await _delegatedSubject(id, expectedReference);
+    if (expectedReference == null ? existing != null : existing == null || existing.credentialRef != expectedReference || subject == null) {
+      throw const LlmAccountConnectorException();
+    }
     final client = graphHttp();
     try {
       final grant = await webAuthorization.authorize(client, redirect, open);
       if (grant == null || cancelToken?.isCancelled == true) return null;
-      final saved = await _saveAccount(LlmAccount(
+      if (subject != null && m365Route(grant.access) != subject) {
+        throw const LlmAccountConnectorException();
+      }
+      final saved = await _saveAccount(existing ?? LlmAccount(
         id: id, displayName: name, connectorType: 'copilot-m365-web',
         authType: 'session_token', status: LlmAccountStatus.ready,
         models: [LlmUpstreamModel(
@@ -7126,7 +7157,20 @@ class LlmAccountConnectorService {
         (record) => record['id'] == account.id,
       );
       final previous = index < 0 ? null : currentRecords[index];
-      if (webGrant != null && account.connectorType == 'copilot-m365-web' && previous != null) throw const LlmAccountConnectorException();
+      final reconnectWeb = webGrant != null && account.connectorType == 'copilot-m365-web' &&
+          account.credentialRef != null;
+      if (webGrant != null && account.connectorType == 'copilot-m365-web') {
+        if (reconnectWeb) {
+          if (previous == null || previous['credentialRef'] != account.credentialRef ||
+              previous['connectorType'] != account.connectorType || previous['authType'] != 'session_token' ||
+              previous['status'] == LlmAccountStatus.paused.name) {
+            throw const LlmAccountConnectorException();
+          }
+          account = LlmAccount.fromMap({...previous, 'status': LlmAccountStatus.ready.name});
+        } else if (previous != null) {
+          throw const LlmAccountConnectorException();
+        }
+      }
       if (account.authType == 'personal') {
         if (secret == null) {
           if (previous == null || previous['credentialRef'] != account.credentialRef ||
@@ -7295,7 +7339,7 @@ class LlmAccountConnectorService {
         }
         // Previously routed turns must never inherit a replacement Cookie.
         if (secret != null &&
-            (binding == null || !reference.startsWith(binding) ||
+            (reconnectWeb || binding == null || !reference.startsWith(binding) ||
                 ((account.authType == 'cookie' || _websiteSessions.contains(account.connectorType)) && previousReference != null &&
                     await credentialStore.read(previousReference) != secret))) {
           if (previousReference != null && otherOwners.isEmpty) {

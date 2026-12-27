@@ -658,7 +658,11 @@ class LlmChatRoutingRuntime implements AiGatewayFacade {
 }
 
 class _LlmGatewayOAuthAuthorization
-    implements AiGatewayOAuthAuthorization, PersonalGrantAvailability, GraphGrantAvailability, M365WebGrantAvailability, PersonalClientConfiguration {
+    implements AiGatewayOAuthAuthorization, PersonalGrantAvailability, GraphGrantAvailability, M365WebGrantAvailability, M365WebRecovery, PersonalClientConfiguration {
+  @override
+  Future<bool> canReconnectM365Web(String id, String reference) =>
+      _accounts.canReconnectM365Web(id, reference);
+
   @override
   bool needsPersonalClient(String provider) => _accounts.needsPersonalClient(provider);
 
@@ -733,15 +737,18 @@ class _LlmGatewayOAuthAuthorization
         listener = loopback;
         final closed = Completer<void>();
         cancelBrowser = closed;
-        final connect = web ? _accounts.connectM365Web : _accounts.connectGraph;
-        final saved = await connect(id: account.id, name: account.displayName,
-          cancelToken: personalCancelToken,
-          redirect: loopback.redirectUri, open: (uri) async {
-            final callback = loopback.nextCallback().timeout(const Duration(minutes: 5));
-            callback.ignore();
-            final result = await openExternalAuthorization(uri, callback, closed.future);
-            return personalCancelToken?.isCancelled == true ? null : result;
-          });
+        Future<Uri?> open(Uri uri) async {
+          final callback = loopback.nextCallback().timeout(const Duration(minutes: 5));
+          callback.ignore();
+          final result = await openExternalAuthorization(uri, callback, closed.future);
+          return personalCancelToken?.isCancelled == true ? null : result;
+        }
+        final saved = web
+            ? await _accounts.connectM365Web(id: account.id, name: account.displayName,
+                expectedReference: account.credentialRef, cancelToken: personalCancelToken,
+                redirect: loopback.redirectUri, open: open)
+            : await _accounts.connectGraph(id: account.id, name: account.displayName,
+                cancelToken: personalCancelToken, redirect: loopback.redirectUri, open: open);
         if (saved == null) throw const AiGatewayOAuthException();
         await loopback.respond(accepted: true);
         return _gatewayAccount(saved);
