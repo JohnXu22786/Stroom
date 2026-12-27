@@ -181,7 +181,7 @@ class SelectedAudio {
       byteLength: record.size,
       resolveFormat: resolveFormat,
       loadBytesWithCancellation: (token) =>
-          DirectoryMode.output(() => read(token)),
+          DirectoryMode.read(() => read(token)),
       onSourceReleased: () => changes.cancel(),
     );
   }

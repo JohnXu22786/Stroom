@@ -15,6 +15,35 @@ import 'web_file_store_blob_stub.dart'
     as blobs;
 
 typedef DirectoryFileStat = ({int size, DateTime modified});
+typedef DirectorySnapshot = ({
+  Map<String, DirectoryFileStat> files,
+  Set<String> folders,
+});
+
+/// Mutable traversal state for one bounded metadata snapshot pass.
+class DirectorySnapshotScanCursor {
+  DirectorySnapshotScanCursor._() : _pendingFolders = [''];
+
+  final List<String> _pendingFolders;
+  final Map<String, DirectoryFileStat> _files = {};
+  final Set<String> _folders = {};
+  String? _currentFolder;
+  String? _webAfterKey;
+  StreamIterator<FileSystemEntity>? _nativeChildren;
+
+  Future<void> dispose() async {
+    final children = _nativeChildren;
+    _nativeChildren = null;
+    await children?.cancel();
+  }
+}
+
+class DirectorySnapshotPage {
+  const DirectorySnapshotPage({required this.snapshot, required this.cursor});
+
+  final DirectorySnapshot snapshot;
+  final DirectorySnapshotScanCursor? cursor;
+}
 
 typedef DirectoryEntry = ({String path, bool isFolder});
 
@@ -75,6 +104,18 @@ class DirectoryStore {
   final String root;
   final String? _directory;
   final String? _database;
+
+  /// Watches changes below this library root on native filesystems. Web
+  /// storage has no reliable external watcher and returns null.
+  Stream<FileSystemEvent>? watch() {
+    final directory = _directory;
+    if (directory == null) return null;
+    try {
+      return Directory(directory).watch(recursive: true);
+    } on FileSystemException {
+      return null;
+    }
+  }
 
   static bool isValidPath(String path) =>
       path.split('/').every(_Session._valid);
@@ -371,21 +412,97 @@ class DirectoryStore {
     await s.web!.delete(key);
   }, write: true);
 
-  Future<Map<String, DirectoryFileStat>> scanFiles() => _run((s) async {
-    final result = <String, DirectoryFileStat>{};
-    final pending = [''];
-    while (pending.isNotEmpty) {
-      final folder = pending.removeLast();
-      if (folder.isNotEmpty) await s.require(folder, folder: true);
-      for (final entry in (await s.children(folder)).entries) {
-        if (entry.value == _Kind.folder) pending.add(entry.key);
-        if (entry.value == _Kind.file) {
-          result[entry.key] = await s.stat(entry.key);
+  /// Visits at most [maxEntries] entries and returns continuation state so
+  /// large trees are enumerated over multiple bounded passes.
+  Future<DirectorySnapshotPage> scanSnapshotPage({
+    DirectorySnapshotScanCursor? cursor,
+    int maxEntries = 256,
+  }) async {
+    if (maxEntries <= 0) throw ArgumentError.value(maxEntries, 'maxEntries');
+    final scan = cursor ?? DirectorySnapshotScanCursor._();
+    try {
+      return await _run((s) async {
+        var visited = 0;
+        while (visited < maxEntries) {
+          var folder = scan._currentFolder;
+          if (folder == null) {
+            if (scan._pendingFolders.isEmpty) {
+              return DirectorySnapshotPage(
+                snapshot: (files: scan._files, folders: scan._folders),
+                cursor: null,
+              );
+            }
+            folder = scan._pendingFolders.removeLast();
+            if (folder.isNotEmpty) {
+              try {
+                await s.require(folder, folder: true);
+              } on DirectoryEntryUnavailable {
+                scan._folders.remove(folder);
+                scan._files.removeWhere(
+                  (path, _) => path.startsWith('$folder/'),
+                );
+                scan._folders.removeWhere(
+                  (path) => path.startsWith('$folder/'),
+                );
+                continue;
+              }
+            }
+            scan._currentFolder = folder;
+            scan._webAfterKey = null;
+          }
+
+          final children = await s.snapshotChildrenPage(
+            folder,
+            afterKey: scan._webAfterKey,
+            nativeIterator: scan._nativeChildren,
+            limit: maxEntries - visited,
+          );
+          scan._nativeChildren = children.nativeIterator;
+          scan._webAfterKey = children.nextKey;
+          for (final entry in children.entries) {
+            if (entry.kind == _Kind.folder) {
+              if (scan._folders.add(entry.path)) {
+                scan._pendingFolders.add(entry.path);
+              }
+            } else if (entry.kind == _Kind.file) {
+              try {
+                scan._files[entry.path] = await s.stat(entry.path);
+              } on DirectoryEntryUnavailable {
+                scan._files.remove(entry.path);
+              }
+            }
+          }
+          visited += children.visited;
+          if (children.done) {
+            scan._currentFolder = null;
+            scan._webAfterKey = null;
+            scan._nativeChildren = null;
+          } else if (children.visited == 0) {
+            break;
+          }
         }
-      }
+        return DirectorySnapshotPage(
+          snapshot: (files: scan._files, folders: scan._folders),
+          cursor: scan,
+        );
+      });
+    } catch (_) {
+      await scan.dispose();
+      rethrow;
     }
-    return result;
-  });
+  }
+
+  Future<DirectorySnapshot> scanSnapshot() async {
+    DirectorySnapshotScanCursor? cursor;
+    while (true) {
+      final page = await scanSnapshotPage(cursor: cursor);
+      if (page.cursor == null) return page.snapshot;
+      cursor = page.cursor;
+    }
+  }
+
+  Future<Map<String, DirectoryFileStat>> scanFiles() async =>
+      (await scanSnapshot()).files;
 
   Future<String?> nativePath(String path) => _run((s) async {
     await s.require(path, folder: false);
@@ -706,6 +823,15 @@ class DirectoryStore {
 
 enum _Kind { file, folder, unsafe }
 
+typedef _SnapshotEntry = ({String path, _Kind kind});
+typedef _SnapshotChildrenPage = ({
+  List<_SnapshotEntry> entries,
+  String? nextKey,
+  StreamIterator<FileSystemEntity>? nativeIterator,
+  int visited,
+  bool done,
+});
+
 class _Session {
   _Session(this.root, this.web);
   final String root;
@@ -792,6 +918,84 @@ class _Session {
       }
     }
     return result;
+  }
+
+  Future<_SnapshotChildrenPage> snapshotChildrenPage(
+    String folder, {
+    required String? afterKey,
+    required StreamIterator<FileSystemEntity>? nativeIterator,
+    required int limit,
+  }) async {
+    final prefix = folder.isEmpty ? '' : '$folder/';
+    if (web == null) {
+      final iterator =
+          nativeIterator ??
+          StreamIterator(Directory(local(folder)).list(followLinks: false));
+      final entries = <_SnapshotEntry>[];
+      while (entries.length < limit && await iterator.moveNext()) {
+        final entity = iterator.current;
+        final name = p.basename(entity.path);
+        final path = '$prefix$name';
+        final kind = entity is Directory
+            ? (name.startsWith(_temporary) || !_valid(name)
+                  ? _Kind.unsafe
+                  : _Kind.folder)
+            : entity is File
+            ? (_valid(name) ? _Kind.file : _Kind.unsafe)
+            : _Kind.unsafe;
+        entries.add((path: path, kind: kind));
+      }
+      final done = entries.length < limit;
+      if (done) await iterator.cancel();
+      return (
+        entries: entries,
+        nextKey: null,
+        nativeIterator: done ? null : iterator,
+        visited: entries.length,
+        done: done,
+      );
+    }
+
+    final start = '$root/$prefix';
+    final upper = '${start.substring(0, start.length - 1)}0';
+    final lower = afterKey ?? start;
+    final range = KeyRange.bound(lower, upper, afterKey != null, true);
+    final entries = <String, _Kind>{};
+    var nextKey = afterKey;
+    var visited = 0;
+    await for (final keyCursor in web!.openKeyCursor(
+      range: range,
+      autoAdvance: true,
+    )) {
+      nextKey = keyCursor.key as String;
+      visited++;
+      if (nextKey == start) continue;
+      final relative = nextKey.substring(root.length + 1);
+      if (!relative.startsWith(prefix)) continue;
+      final child = relative.substring(prefix.length);
+      final separator = child.indexOf('/');
+      final directName = separator < 0 ? child : child.substring(0, separator);
+      if (directName.isEmpty || !_valid(directName)) continue;
+      final path = '$prefix$directName';
+      final isFolder = separator >= 0 || nextKey.endsWith('/');
+      if (isFolder &&
+          (directName.startsWith(_folderOwnershipPrefix) ||
+              directName.startsWith(_temporary))) {
+        continue;
+      }
+      entries[path] = isFolder ? _Kind.folder : _Kind.file;
+      if (visited >= limit) break;
+    }
+    return (
+      entries: [
+        for (final entry in entries.entries)
+          (path: entry.key, kind: entry.value),
+      ],
+      nextKey: nextKey,
+      nativeIterator: null,
+      visited: visited,
+      done: visited < limit,
+    );
   }
 
   Future<_Kind> _nativeKind(String path) async =>

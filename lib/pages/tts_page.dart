@@ -42,24 +42,39 @@ class TtsPage extends ConsumerStatefulWidget {
 }
 
 class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
-  late final Future<void> Function() _refresh;
+  late final LibraryRefreshController _refresh;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _refresh = listenForLibraryRefresh(context, ref, () async {
-      await Future.wait([
-        ref.read(audioRecordsProvider.notifier).loadRecords(),
-        ref.read(folderListProvider.notifier).loadFolders(),
-      ]);
-    });
+    _refresh = listenForLibraryRefresh(
+      context,
+      ref,
+      () async {
+        await Future.wait([
+          ref.read(audioRecordsProvider.notifier).loadRecords(),
+          ref.read(folderListProvider.notifier).loadFolders(),
+        ]);
+      },
+      roots: const {'tts_audio'},
+      isActiveTab: widget.isActiveTab,
+    );
   }
 
   @override
   void dispose() {
+    _refresh.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(covariant TtsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isActiveTab != widget.isActiveTab) {
+      _refresh.setTabActive(widget.isActiveTab);
+    }
   }
 
   @override
@@ -159,7 +174,7 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
         dialogShown = false;
       }
 
-      await _refresh();
+      await _refresh.refresh();
       // 没有任何文件被导入（如全部跳过）时不显示成功提示
       if (mounted && count > 0) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -362,19 +377,12 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
     );
   }
 
-  Future<void> _refreshFileList() async {
-    await ref.read(audioRecordsProvider.notifier).loadRecords();
-    await ref.read(folderListProvider.notifier).loadFolders();
-    // 刷新成功的 SnackBar 由 FileManagerView._refreshFileList 统一提示，
-    // 避免与其他标签页行为不一致（重复提示）
-  }
-
   // ====================================================================
   // Copy-file helper (used by onCopyFile callback)
   // ====================================================================
   Future<void> _copyFile(String id, String selectedFolder) async {
     await FileManifest.library.copyFile(id, selectedFolder);
-    return _refresh();
+    return _refresh.refresh();
   }
 
   /// 批量导出文件。返回用户最终使用的导出目录
@@ -870,30 +878,39 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
       folders: folders,
       sortConfig: sortConfig,
       config: config,
-      onRefresh: _refreshFileList,
+      onRefresh: () async {
+        await ref.read(audioRecordsProvider.notifier).loadRecords();
+        await ref.read(folderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
+      },
       onRenameFile: (id, newName) async {
         await ref.read(audioRecordsProvider.notifier).renameRecord(id, newName);
+        _refresh.acknowledgeChanges();
       },
       onMoveFile: (id, targetFolder) async {
         await ref
             .read(audioRecordsProvider.notifier)
             .moveRecord(id, targetFolder);
         await ref.read(folderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onCopyFile: _copyFile,
       onDeleteFile: (id) async {
         await ref.read(audioRecordsProvider.notifier).deleteRecord(id);
         await ref.read(folderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onDeleteFiles: (ids) async {
         await ref.read(audioRecordsProvider.notifier).deleteRecords(ids);
         await ref.read(folderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onDeleteFolders: (names) async {
         for (final name in names) {
           await ref.read(audioRecordsProvider.notifier).deleteFolder(name);
         }
         await ref.read(folderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onMoveFiles: (ids, targetFolder) async {
         for (final id in ids) {
@@ -902,6 +919,7 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
               .moveRecord(id, targetFolder);
         }
         await ref.read(folderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onMoveFolders: (names, targetFolder) async {
         for (final name in names) {
@@ -910,6 +928,7 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
               .moveFolder(name, targetFolder);
         }
         await ref.read(folderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onExportFile: _exportFile,
       onExportFilesWithFolders: (ids, targetDirectory, folders) =>
@@ -923,12 +942,14 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
             .read(audioRecordsProvider.notifier)
             .renameFolder(oldName, newName);
         await ref.read(folderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onMoveFolder: (sourceName, targetParent) async {
         await ref
             .read(audioRecordsProvider.notifier)
             .moveFolder(sourceName, targetParent);
         await ref.read(folderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onCopyFolder: (sourceName, targetParent) async {
         await FileManifest.library.moveFolder(
@@ -936,15 +957,17 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
           targetParent,
           copy: true,
         );
-        return _refresh();
+        return _refresh.refresh();
       },
       onDeleteFolder: (name) async {
         await ref.read(audioRecordsProvider.notifier).deleteFolder(name);
         await ref.read(folderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onCreateFolder: (name) async {
         await ref.read(audioRecordsProvider.notifier).createFolder(name);
         await ref.read(folderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onToggleSort: (field) {
         ref.read(audioSortConfigProvider.notifier).toggle(field);

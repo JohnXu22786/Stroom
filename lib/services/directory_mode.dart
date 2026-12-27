@@ -9,6 +9,7 @@ import 'storage_service.dart';
 import '../utils/directory_file_kind.dart';
 import '../utils/directory_store.dart';
 
+/// Equal paths signal content edits; root `*` signals an unknown publication.
 typedef DirectoryChange = ({String root, String from, String? to});
 
 /// Startup enables this only after the entire installation has been converted.
@@ -21,7 +22,7 @@ abstract final class DirectoryMode {
   /// Override for isolated roots in tests.
   static DirectoryStore Function(String root)? open;
 
-  /// A null destination signals deletion. Folder paths cover their descendants.
+  /// A null destination signals deletion. Folder paths cover descendants.
   static Future<void> Function(String root, String from, String? to)? onChange;
 
   /// Prepare durable task rows before a destructive operation. The callback
@@ -53,7 +54,20 @@ abstract final class DirectoryMode {
   static Future<T> output<T>(Future<T> Function() write) {
     if ((Zone.current[_publication] as bool Function()?)?.call() == true)
       return write();
-    return _enqueue(write);
+    return _enqueue(() async {
+      final result = await write();
+      // Task output can affect several roots and its path may be unknown here.
+      if (enabled) _changes.add((root: '*', from: '', to: null));
+      return result;
+    });
+  }
+
+  /// Serializes a read behind queued writes without publishing a change event.
+  static Future<T> read<T>(Future<T> Function() action) {
+    if ((Zone.current[_publication] as bool Function()?)?.call() == true) {
+      return action();
+    }
+    return _enqueue(action);
   }
 
   static Future<T> _enqueue<T>(Future<T> Function() write) {
@@ -86,7 +100,7 @@ abstract final class DirectoryMode {
     try {
       if (from != to) await prepareChange?.call(root, from, to);
       result = await commit();
-      if (from != to) committed = (root: root, from: from, to: to);
+      committed = (root: root, from: from, to: to);
     } catch (_) {
       await rollback?.call();
       rethrow;
@@ -95,8 +109,8 @@ abstract final class DirectoryMode {
       _active!.complete(committed);
       _active = null;
     }
-    if (committed == null) return result;
-    _changes.add(committed);
+    final event = committed;
+    _changes.add(event);
     await onChange?.call(root, from, to);
     return result;
   });

@@ -2411,27 +2411,11 @@ void main() {
       expect(current, '');
     });
 
-    testWidgets('refresh leaves a folder removed outside the app',
-        (tester) async {
-      DirectoryMode.enabled = true;
-      addTearDown(() => DirectoryMode.enabled = false);
-      var folders = {'subfolder'};
-      var current = '';
-      await tester.pumpWidget(_buildTestApp(StatefulBuilder(
-          builder: (context, rebuild) => buildBatchFM(
-              records: [],
-              folders: folders,
-              onCurrentFolderChanged: (f) => current = f,
-              onRefresh: () async {
-                rebuild(() => folders = <String>{});
-              }))));
-      await tester.tap(find.text('subfolder'));
-      await tester.pumpAndSettle();
-      expect(current, 'subfolder');
-      await tester.tap(find.byKey(const Key('fm_refresh_btn')));
-      await tester.pumpAndSettle();
-      expect(current, '');
-      expect(find.text('subfolder'), findsNothing);
+    testWidgets('manual refresh action is absent', (tester) async {
+      await tester.pumpWidget(
+        _buildTestApp(buildBatchFM(records: [], folders: {})),
+      );
+      expect(find.byKey(const Key('fm_refresh_btn')), findsNothing);
     });
 
     testWidgets('provider refresh drops a removed folder', (tester) async {
@@ -2533,23 +2517,6 @@ void main() {
       expect(find.byKey(const Key('fm_file_a.txt')), findsNothing);
       expect(find.byKey(const Key('fm_file_b.txt')), findsOneWidget);
       expect(find.textContaining('failed after first item'), findsOneWidget);
-    });
-
-    testWidgets('refresh failure shows an error snackbar', (tester) async {
-      await tester.pumpWidget(
-        _buildTestApp(
-          buildBatchFM(
-            records: [],
-            folders: {},
-            onRefresh: () async => throw Exception('disk error'),
-          ),
-        ),
-      );
-
-      await tester.tap(find.byKey(const Key('fm_refresh_btn')));
-      await tester.pumpAndSettle();
-
-      expect(find.textContaining('刷新失败'), findsOneWidget);
     });
 
     testWidgets('batch copy aborts files when a folder copy fails', (

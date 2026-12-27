@@ -68,7 +68,7 @@ class AudioPlayerPage extends ConsumerStatefulWidget {
     final artifact = checkpoint;
     if (artifact == null) {
       if (expectedVersion == null) return FileManifest.readFile(filePath);
-      return DirectoryMode.output(() async {
+      return DirectoryMode.read(() async {
         final store = await FileManifest.library.store;
         if (await store.version(filePath) != expectedVersion)
           throw DirectoryEntryUnavailable(filePath);

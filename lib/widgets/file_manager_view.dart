@@ -262,11 +262,6 @@ class _FileManagerViewState<T extends FileRecord>
     super.dispose();
   }
 
-  /// 通知缩略图缓存失效（在数据刷新后调用）
-  void _invalidateThumbnailCache() {
-    _thumbnailCache.clear();
-  }
-
   /// 向缩略图缓存中添加条目，达到 [_maxThumbnailCache] 上限时淘汰最旧的条目。
   Widget _thumbnail(T file) {
     // Sorting retains record identity. Scans replace it even when an external
@@ -720,13 +715,6 @@ class _FileManagerViewState<T extends FileRecord>
             icon: const Icon(Icons.create_new_folder),
             tooltip: AppLocalizations.of(context)!.fileManagerCreateFolder,
             onPressed: _createFolder,
-          ),
-          // Refresh
-          IconButton(
-            key: const Key('fm_refresh_btn'),
-            icon: const Icon(Icons.refresh),
-            tooltip: AppLocalizations.of(context)!.fileManagerRefresh,
-            onPressed: _refreshFileList,
           ),
         ],
       ],
@@ -3111,34 +3099,6 @@ class _FileManagerViewState<T extends FileRecord>
           widget.manifestBridge.getParentFolderPath(folderName),
         );
       }
-    }
-  }
-
-  Future<void> _refreshFileList() async {
-    try {
-      await widget.onRefresh();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!
-                  .fileManagerRefreshFailed(e.toString()),
-            ),
-            duration: const Duration(seconds: 3),
-          ),
-        );
-      }
-      return;
-    }
-    _invalidateThumbnailCache();
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.fileManagerRefreshed),
-          duration: Duration(seconds: 2),
-        ),
-      );
     }
   }
 

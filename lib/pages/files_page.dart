@@ -17,7 +17,11 @@ final fileTabOrderProvider = StateProvider<List<int>>((ref) => [0, 1, 2, 3]);
 /// 文件页面 - 包含文本、图片、视频和音频四个标签页，支持标签排序
 /// 使用 IndexedStack 保持各标签页的导航状态（如已打开的文件夹）在切换时不变。
 class FilesPage extends ConsumerStatefulWidget {
-  const FilesPage({super.key});
+  const FilesPage({super.key, this.isVisible = true});
+
+  /// Standalone `/files` routes are visible by default; the home shell passes
+  /// its selected-page state so hidden IndexedStack children pause watchers.
+  final bool isVisible;
 
   @override
   ConsumerState<FilesPage> createState() => _FilesPageState();
@@ -125,11 +129,12 @@ class _FilesPageState extends ConsumerState<FilesPage>
             child: IndexedStack(
               index: _tabController.index,
               children: tabOrder.map((i) {
-                final isActiveTab = tabOrder[_tabController.index] == i;
+                final isActiveTab =
+                    widget.isVisible && tabOrder[_tabController.index] == i;
                 // 按键仅包含逻辑标签索引（不含 filesRefreshSignalProvider）：
                 // 标签排序后各页面的 State（如已打开的文件夹）按逻辑标签保留，
-                // 重新进入文件页时的自动刷新只重载数据（由各子页面监听
-                // filesRefreshSignalProvider 完成），不重建页面，因此
+                // 重新进入文件页时的自动刷新只重载数据（由可见性监听器
+                // 与目录变化通知完成），不重建页面，因此
                 // 已打开的文件夹层级在切换底部导航后保持不变。
                 switch (i) {
                   case 0:

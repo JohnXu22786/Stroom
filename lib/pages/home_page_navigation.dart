@@ -18,8 +18,9 @@ class _HomeBottomNavigationBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final duration =
-        reduceMotion ? Duration.zero : const Duration(milliseconds: 200);
+    final duration = reduceMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 200);
 
     return Material(
       color: colors.surface,
@@ -148,10 +149,6 @@ extension _HomePageNavigationExt on _HomePageState {
         } else {
           // Different page → switch, preserving state
           ref.read(selectedPageProvider.notifier).state = newPage;
-          // Auto-refresh when entering files page
-          if (newPage == AppPage.files) {
-            ref.read(filesRefreshSignalProvider.notifier).state++;
-          }
         }
       },
       labelType: NavigationRailLabelType.all,
@@ -212,10 +209,6 @@ extension _HomePageNavigationExt on _HomePageState {
         } else {
           // Different page → switch, preserving state
           ref.read(selectedPageProvider.notifier).state = newPage;
-          // Auto-refresh when entering files page
-          if (newPage == AppPage.files) {
-            ref.read(filesRefreshSignalProvider.notifier).state++;
-          }
         }
       },
     );
@@ -301,14 +294,17 @@ extension _HomePageNavigationExt on _HomePageState {
     switch (page) {
       case AppPage.home:
         return TickerMode(
-          enabled: ref.read(selectedPageProvider) == AppPage.home &&
+          enabled:
+              ref.read(selectedPageProvider) == AppPage.home &&
               TickerMode.of(context),
           child: _buildHomeContent(),
         );
       case AppPage.chat:
         return _buildChatOrAssistantPage();
       case AppPage.files:
-        return const FilesPage();
+        return FilesPage(
+          isVisible: ref.read(selectedPageProvider) == AppPage.files,
+        );
       case AppPage.settings:
         return const SettingsPage();
     }

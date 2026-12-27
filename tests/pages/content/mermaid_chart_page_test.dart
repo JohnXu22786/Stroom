@@ -177,6 +177,14 @@ class _ChartDirectory extends Fake implements DirectoryStore {
           path: await stat(path),
       };
   @override
+  Future<DirectorySnapshot> scanSnapshot() async => (
+    files: {
+      for (final path in ['diagram.md', 'diagram.mmd', 'diagram.mmd.MMD'])
+        path: await stat(path),
+    },
+    folders: const <String>{},
+  );
+  @override
   Future<String> write(String path, Uint8List bytes,
       {bool replace = false, bool exact = false}) async {
     writes.add(path);

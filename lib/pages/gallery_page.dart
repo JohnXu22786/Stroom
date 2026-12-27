@@ -198,17 +198,38 @@ class GalleryPage extends ConsumerStatefulWidget {
 }
 
 class _GalleryPageState extends ConsumerState<GalleryPage> {
-  late final Future<void> Function() _refresh;
+  late final LibraryRefreshController _refresh;
 
   @override
   void initState() {
     super.initState();
-    _refresh = listenForLibraryRefresh(context, ref, () async {
-      await Future.wait([
-        ref.read(imageRecordsProvider.notifier).loadRecords(),
-        ref.read(imageFolderListProvider.notifier).loadFolders(),
-      ]);
-    });
+    _refresh = listenForLibraryRefresh(
+      context,
+      ref,
+      () async {
+        _invalidateThumbnails(ref.read(imageRecordsProvider));
+        await Future.wait([
+          ref.read(imageRecordsProvider.notifier).loadRecords(),
+          ref.read(imageFolderListProvider.notifier).loadFolders(),
+        ]);
+      },
+      roots: const {'pictures'},
+      isActiveTab: widget.isActiveTab,
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant GalleryPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isActiveTab != widget.isActiveTab) {
+      _refresh.setTabActive(widget.isActiveTab);
+    }
+  }
+
+  @override
+  void dispose() {
+    _refresh.dispose();
+    super.dispose();
   }
 
   /// Formats whose thumbnails / preview are rendered via `ExtendedImage`.
@@ -275,6 +296,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
           .toList();
       final initialIndex = folderImages.indexWhere((r) => r.id == file.id);
 
+      final changeGeneration = _refresh.changeGeneration;
       await Navigator.push(
         context,
         MaterialPageRoute(
@@ -285,10 +307,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
         ),
       );
 
-      // Refresh records after returning from viewer — edits (overwrite / save-as)
-      // create new records with new hashes, and the gallery grid needs to reflect
-      // these changes immediately.
-      await _refresh();
+      await _refresh.refreshOnReturn(changeGeneration);
     } finally {
       _isPreviewing = false;
     }
@@ -350,7 +369,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
       }
     }
 
-    await _refresh();
+    await _refresh.refresh();
     if (mounted && success) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -446,7 +465,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
         dialogShown = false;
       }
 
-      await _refresh();
+      await _refresh.refresh();
       // 没有任何文件被导入（如全部跳过）时不显示成功提示
       if (mounted && count > 0) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -996,8 +1015,10 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
       sortConfig: sortConfig,
       config: config,
       onRefresh: () async {
+        _invalidateThumbnails(ref.read(imageRecordsProvider));
         await ref.read(imageRecordsProvider.notifier).loadRecords();
         await ref.read(imageFolderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onRenameFile: (id, newName) async {
         final source = ref
@@ -1033,6 +1054,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
           },
         );
         if (!renamed) throw StateError(conflictMessage);
+        _refresh.acknowledgeChanges();
       },
       onMoveFile: (id, targetFolder) async {
         final conflictMessage = AppLocalizations.of(context)!
@@ -1067,21 +1089,24 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
         );
         if (!moved) throw StateError(conflictMessage);
         await ref.read(imageFolderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onCopyFile: (id, selectedFolder) async {
         await ImageManifest.library.copyFile(id, selectedFolder);
-        return _refresh();
+        return _refresh.refresh();
       },
       onDeleteFile: (id) async {
         _invalidateThumbnails(records.where((r) => r.id == id));
         await ref.read(imageRecordsProvider.notifier).deleteRecord(id);
         await ref.read(imageFolderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onDeleteFiles: (ids) async {
         final idSet = ids.toSet();
         _invalidateThumbnails(records.where((r) => idSet.contains(r.id)));
         await ref.read(imageRecordsProvider.notifier).deleteRecords(ids);
         await ref.read(imageFolderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onDeleteFolders: (names) async {
         for (final name in names) {
@@ -1093,6 +1118,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
           await ref.read(imageRecordsProvider.notifier).deleteFolder(name);
         }
         await ref.read(imageFolderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onMoveFiles: (ids, targetFolder) async {
         final conflictMessage = AppLocalizations.of(context)!
@@ -1129,6 +1155,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
           if (!moved) throw StateError(conflictMessage);
         }
         await ref.read(imageFolderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onMoveFolders: (names, targetFolder) async {
         final conflictMessage = AppLocalizations.of(context)!
@@ -1146,6 +1173,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
           if (!moved) throw StateError(conflictMessage);
         }
         await ref.read(imageFolderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onExportFile: _exportFile,
       onExportFiles: _exportFiles,
@@ -1169,6 +1197,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
         );
         if (!renamed) throw StateError(conflictMessage);
         await ref.read(imageFolderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onMoveFolder: (sourceName, targetParent) async {
         final conflictMessage = AppLocalizations.of(context)!
@@ -1187,6 +1216,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
         );
         if (!moved) throw StateError(conflictMessage);
         await ref.read(imageFolderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onCopyFolder: (sourceName, targetParent) async {
         final conflictMessage = AppLocalizations.of(context)!
@@ -1206,7 +1236,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
           ),
         );
         if (!copied) throw StateError(conflictMessage);
-        return _refresh();
+        return _refresh.refresh();
       },
       onDeleteFolder: (name) async {
         _invalidateThumbnails(
@@ -1216,6 +1246,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
         );
         await ref.read(imageRecordsProvider.notifier).deleteFolder(name);
         await ref.read(imageFolderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onCreateFolder: (name) async {
         final conflictMessage = AppLocalizations.of(context)!
@@ -1228,6 +1259,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
           throw StateError(conflictMessage);
         }
         await ref.read(imageFolderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onToggleSort: (field) {
         ref.read(imageSortConfigProvider.notifier).toggle(field);

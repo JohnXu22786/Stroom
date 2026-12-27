@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:convert';
+
 import 'package:crypto/crypto.dart';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -211,7 +212,13 @@ class _WidgetDirectory extends DirectoryStore {
   }
 
   @override
-  Future<String> createFolder(String name, {bool exact = false}) async {
+  Future<String> createFolder(
+    String name, {
+    bool exact = false,
+    String? webReceiptKey,
+    Future<Uint8List> Function(String targetPath)? webReceipt,
+    String? ownershipToken,
+  }) async {
     final dir = Directory(_path(name));
     if (dir.existsSync()) throw DirectoryConflict(name);
     dir.createSync();

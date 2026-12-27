@@ -2023,7 +2023,7 @@ class TaskFlowExecutionService {
         // The scheduler can wait through a move. Re-read the actual input
         // and destination from the execution that owns this slot.
         while (true) {
-          await DirectoryMode.output(() async {
+          await DirectoryMode.read(() async {
             if (!(_live(id))) return;
             final latest = _execution(id)!;
             block = latest.snapshot!.flow.blocks[i];
@@ -2415,7 +2415,7 @@ class TaskFlowExecutionService {
               .firstOrNull;
           if (existing?.outcome == FlowStepOutcome.succeeded &&
               existing?.result != null) {
-            await DirectoryMode.output(() async {
+            await DirectoryMode.read(() async {
               final live = _execution(execId)!;
               final operation = live.subTasks
                   .firstWhere((step) => step.id == flowSubTask.id)

@@ -43,17 +43,37 @@ class TextStoragePage extends ConsumerStatefulWidget {
 }
 
 class _TextStoragePageState extends ConsumerState<TextStoragePage> {
-  late final Future<void> Function() _refresh;
+  late final LibraryRefreshController _refresh;
 
   @override
   void initState() {
     super.initState();
-    _refresh = listenForLibraryRefresh(context, ref, () async {
-      await Future.wait([
-        ref.read(textRecordsProvider.notifier).loadRecords(),
-        ref.read(textFolderListProvider.notifier).loadFolders(),
-      ]);
-    });
+    _refresh = listenForLibraryRefresh(
+      context,
+      ref,
+      () async {
+        await Future.wait([
+          ref.read(textRecordsProvider.notifier).loadRecords(),
+          ref.read(textFolderListProvider.notifier).loadFolders(),
+        ]);
+      },
+      roots: const {'texts'},
+      isActiveTab: widget.isActiveTab,
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant TextStoragePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isActiveTab != widget.isActiveTab) {
+      _refresh.setTabActive(widget.isActiveTab);
+    }
+  }
+
+  @override
+  void dispose() {
+    _refresh.dispose();
+    super.dispose();
   }
 
   String _currentFolder = '';
@@ -153,7 +173,7 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
         dialogShown = false;
       }
 
-      await _refresh();
+      await _refresh.refresh();
       // 没有任何文件被导入（如全部跳过）时不显示成功提示
       if (mounted && importedCount > 0) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -207,7 +227,7 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
     );
 
     if (result != null && mounted) {
-      await _refresh();
+      await _refresh.refresh();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -239,6 +259,7 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
       return;
     }
 
+    final changeGeneration = _refresh.changeGeneration;
     // .mmd 文件直接打开图表制作页面（三态编辑模式），无需经过普通文本预览
     if (file.format == 'mmd') {
       await Navigator.push(
@@ -257,10 +278,7 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
         ),
       );
     }
-
-    if (mounted) {
-      await _refresh();
-    }
+    if (mounted) await _refresh.refreshOnReturn(changeGeneration);
   }
 
   // ====================================================================
@@ -618,7 +636,7 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
 
   Future<void> _copyFile(String id, String selectedFolder) async {
     await TextManifest.library.copyFile(id, selectedFolder);
-    return _refresh();
+    return _refresh.refresh();
   }
 
   // ====================================================================
@@ -772,36 +790,43 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
       onRefresh: () async {
         await ref.read(textRecordsProvider.notifier).loadRecords();
         await ref.read(textFolderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onRenameFile: (id, newName) async {
         await ref.read(textRecordsProvider.notifier).renameRecord(id, newName);
+        _refresh.acknowledgeChanges();
       },
       // 文本类型文件通过下拉框切换格式时同步修改后缀
       onRenameFileWithFormat: (id, newName, format) async {
         await ref
             .read(textRecordsProvider.notifier)
             .renameRecord(id, newName, format: format);
+        _refresh.acknowledgeChanges();
       },
       onMoveFile: (id, targetFolder) async {
         await ref
             .read(textRecordsProvider.notifier)
             .moveRecord(id, targetFolder);
         await ref.read(textFolderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onCopyFile: _copyFile,
       onDeleteFile: (id) async {
         await ref.read(textRecordsProvider.notifier).deleteRecord(id);
         await ref.read(textFolderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onDeleteFiles: (ids) async {
         await ref.read(textRecordsProvider.notifier).deleteRecords(ids);
         await ref.read(textFolderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onDeleteFolders: (names) async {
         for (final name in names) {
           await ref.read(textRecordsProvider.notifier).deleteFolder(name);
         }
         await ref.read(textFolderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onMoveFiles: (ids, targetFolder) async {
         for (final id in ids) {
@@ -810,6 +835,7 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
               .moveRecord(id, targetFolder);
         }
         await ref.read(textFolderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onMoveFolders: (names, targetFolder) async {
         for (final name in names) {
@@ -818,6 +844,7 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
               .moveFolder(name, targetFolder);
         }
         await ref.read(textFolderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onExportFile: _exportFile,
       onExportFiles: _exportFiles,
@@ -830,12 +857,14 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
             .read(textRecordsProvider.notifier)
             .renameFolder(oldName, newName);
         await ref.read(textFolderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onMoveFolder: (sourceName, targetParent) async {
         await ref
             .read(textRecordsProvider.notifier)
             .moveFolder(sourceName, targetParent);
         await ref.read(textFolderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onCopyFolder: (sourceName, targetParent) async {
         await TextManifest.library.moveFolder(
@@ -843,15 +872,17 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
           targetParent,
           copy: true,
         );
-        return _refresh();
+        return _refresh.refresh();
       },
       onDeleteFolder: (name) async {
         await ref.read(textRecordsProvider.notifier).deleteFolder(name);
         await ref.read(textFolderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onCreateFolder: (name) async {
         await ref.read(textRecordsProvider.notifier).createFolder(name);
         await ref.read(textFolderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onToggleSort: (field) {
         ref.read(textSortConfigProvider.notifier).toggle(field);

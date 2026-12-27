@@ -4,8 +4,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart'
-    show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -67,17 +66,38 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
     }
   }
 
-  late final Future<void> Function() _refresh;
+  late final LibraryRefreshController _refresh;
 
   @override
   void initState() {
     super.initState();
-    _refresh = listenForLibraryRefresh(context, ref, () async {
-      await Future.wait([
-        ref.read(videoRecordsProvider.notifier).loadRecords(),
-        ref.read(videoFolderListProvider.notifier).loadFolders(),
-      ]);
-    });
+    _refresh = listenForLibraryRefresh(
+      context,
+      ref,
+      () async {
+        VideoPreview.clear();
+        await Future.wait([
+          ref.read(videoRecordsProvider.notifier).loadRecords(),
+          ref.read(videoFolderListProvider.notifier).loadFolders(),
+        ]);
+      },
+      roots: const {'videos'},
+      isActiveTab: widget.isActiveTab,
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant VideoGalleryPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isActiveTab != widget.isActiveTab) {
+      _refresh.setTabActive(widget.isActiveTab);
+    }
+  }
+
+  @override
+  void dispose() {
+    _refresh.dispose();
+    super.dispose();
   }
 
   /// Tracks the currently-active folder (synced from FileManagerView).
@@ -152,7 +172,7 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
         dialogShown = false;
       }
 
-      await _refresh();
+      await _refresh.refresh();
       // 只有真正保存了记录才提示成功（空字节时没有保存任何内容）
       if (mounted && videoSaved) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -259,7 +279,7 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
         dialogShown = false;
       }
 
-      await _refresh();
+      await _refresh.refresh();
       // 没有任何视频被导入（如全部跳过）时不显示成功提示
       if (mounted && count > 0) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -830,7 +850,8 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
         future: kIsWeb
             ? VideoPreview.webDuration(file)
             : VideoManifest.readFilePath(file.id).then(
-                (path) async => path == null ? 0 : await _probeVideoDuration(path),
+                (path) async =>
+                    path == null ? 0 : await _probeVideoDuration(path),
               ),
         builder: (context, snapshot) =>
             thumbnail(file.copyWith(duration: snapshot.data ?? 0)),
@@ -881,35 +902,42 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
       sortConfig: sortConfig,
       config: config,
       onRefresh: () async {
+        VideoPreview.clear();
         await ref.read(videoRecordsProvider.notifier).loadRecords();
         await ref.read(videoFolderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onRenameFile: (id, newName) async {
         await ref.read(videoRecordsProvider.notifier).renameRecord(id, newName);
+        _refresh.acknowledgeChanges();
       },
       onMoveFile: (id, targetFolder) async {
         await ref
             .read(videoRecordsProvider.notifier)
             .moveRecord(id, targetFolder);
         await ref.read(videoFolderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onCopyFile: (id, selectedFolder) async {
         await VideoManifest.library.copyFile(id, selectedFolder);
-        return _refresh();
+        return _refresh.refresh();
       },
       onDeleteFile: (id) async {
         await ref.read(videoRecordsProvider.notifier).deleteRecord(id);
         await ref.read(videoFolderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onDeleteFiles: (ids) async {
         await ref.read(videoRecordsProvider.notifier).deleteRecords(ids);
         await ref.read(videoFolderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onDeleteFolders: (names) async {
         for (final name in names) {
           await ref.read(videoRecordsProvider.notifier).deleteFolder(name);
         }
         await ref.read(videoFolderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onMoveFiles: (ids, targetFolder) async {
         for (final id in ids) {
@@ -918,6 +946,7 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
               .moveRecord(id, targetFolder);
         }
         await ref.read(videoFolderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onMoveFolders: (names, targetFolder) async {
         for (final name in names) {
@@ -926,6 +955,7 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
               .moveFolder(name, targetFolder);
         }
         await ref.read(videoFolderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onExportFile: _exportFile,
       onExportFiles: _exportFiles,
@@ -938,12 +968,14 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
             .read(videoRecordsProvider.notifier)
             .renameFolder(oldName, newName);
         await ref.read(videoFolderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onMoveFolder: (sourceName, targetParent) async {
         await ref
             .read(videoRecordsProvider.notifier)
             .moveFolder(sourceName, targetParent);
         await ref.read(videoFolderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onCopyFolder: (sourceName, targetParent) async {
         await VideoManifest.library.moveFolder(
@@ -951,15 +983,17 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
           targetParent,
           copy: true,
         );
-        return _refresh();
+        return _refresh.refresh();
       },
       onDeleteFolder: (name) async {
         await ref.read(videoRecordsProvider.notifier).deleteFolder(name);
         await ref.read(videoFolderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onCreateFolder: (name) async {
         await ref.read(videoRecordsProvider.notifier).createFolder(name);
         await ref.read(videoFolderListProvider.notifier).loadFolders();
+        _refresh.acknowledgeChanges();
       },
       onToggleSort: (field) {
         ref.read(videoSortConfigProvider.notifier).toggle(field);
