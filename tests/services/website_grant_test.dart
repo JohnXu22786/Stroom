@@ -19,6 +19,28 @@ void main() {
     expect(websiteJwtExpired(jwt({'exp': 1})), isTrue);
   });
 
+  test('TwinMind binds the initial refresh exchange to its project and user', () async {
+    const auth = TwinMindAuthorization('project', 'test');
+    var user = 'a';
+    var project = 'project';
+    final client = MockClient((request) async {
+      expect(request.url.host, 'securetoken.googleapis.com');
+      expect(request.bodyFields['refresh_token'], 'original');
+      return reply({'user_id': user, 'id_token': jwt({
+        'sub': 'a', 'aud': project, 'iss': 'https://securetoken.google.com/$project',
+        'exp': 4102444800,
+      })});
+    });
+    const input = '{"refresh_token":"original"}';
+    final grant = await auth.connect(client, input);
+    expect(jsonDecode(grant.stored), {'project': 'project', 'subject': 'a', 'refresh': 'original'});
+    user = 'b';
+    await expectLater(auth.connect(client, input), throwsA(isA<WebsiteReauthorization>()));
+    user = 'a';
+    project = 'another';
+    await expectLater(auth.connect(client, input), throwsA(isA<WebsiteReauthorization>()));
+  });
+
   test('TwinMind rotation pins the Firebase subject', () async {
     const auth = TwinMindAuthorization('project', 'test');
     String token(String sub) => jwt({

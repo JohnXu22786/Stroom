@@ -19,9 +19,25 @@ class TwinMindAuthorization {
         input['subject'] is! String || input['refresh'] is! String) {
       throw const WebsiteReauthorization();
     }
+    return _exchange(client, input['refresh'] as String, subject: input['subject'] as String);
+  }
+
+  Future<WebsiteGrant> connect(http.Client client, String raw) async {
+    final input = jsonDecode(raw);
+    if (!configured || input is! Map) throw const LlmOAuthFlowException();
+    if (input.containsKey('id_token')) return renew(client, importGrant(raw));
+    final refresh = input['refresh_token'];
+    if (input.length != 1 || refresh is! String) throw const LlmOAuthFlowException();
+    return _exchange(client, refresh);
+  }
+
+  Future<WebsiteGrant> _exchange(http.Client client, String previous, {String? subject}) async {
+    if (previous.isEmpty || previous.length > 16384 || RegExp(r'\s').hasMatch(previous)) {
+      throw const LlmOAuthFlowException();
+    }
     final request = http.Request('POST', Uri.https(
         'securetoken.googleapis.com', '/v1/token', {'key': apiKey}))
-      ..bodyFields = {'grant_type': 'refresh_token', 'refresh_token': input['refresh'] as String};
+      ..bodyFields = {'grant_type': 'refresh_token', 'refresh_token': previous};
     final result = await exchangeWebsiteGrant(client, request);
     final data = result.data;
     final error = data['error'];
@@ -29,13 +45,16 @@ class TwinMindAuthorization {
         const {'TOKEN_EXPIRED', 'USER_DISABLED', 'USER_NOT_FOUND', 'INVALID_REFRESH_TOKEN'}
             .contains(error['message'])) throw const WebsiteReauthorization();
     final access = data['id_token'];
-    final refresh = data['refresh_token'] ?? input['refresh'];
+    final refresh = data['refresh_token'] ?? previous;
     if (result.status != 200 || access is! String || refresh is! String ||
         refresh.isEmpty) throw const LlmOAuthFlowException();
     final claims = websiteJwtClaims(access);
     if (claims == null || claims['aud'] != project ||
         claims['iss'] != 'https://securetoken.google.com/$project' ||
-        claims['sub'] != input['subject'] || claims['exp'] is! int ||
+        claims['sub'] is! String || (claims['sub'] as String).isEmpty ||
+        (subject != null && claims['sub'] != subject) ||
+        (data.containsKey('user_id') && data['user_id'] != claims['sub']) ||
+        claims['exp'] is! int ||
         websiteJwtExpired(access, skew: 30)) throw const WebsiteReauthorization();
     return WebsiteGrant(access, jsonEncode({
       'project': project, 'subject': claims['sub'], 'refresh': refresh,

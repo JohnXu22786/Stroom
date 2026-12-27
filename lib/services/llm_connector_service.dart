@@ -7027,7 +7027,7 @@ class LlmAccountConnectorService {
   Future<LlmAccount> _importTwinMind(LlmAccount account, String secret) async {
       final client = graphHttp();
       try {
-        final grant = await twinAuthorization.renew(client, twinAuthorization.importGrant(secret));
+        final grant = await twinAuthorization.connect(client, secret);
         final saved = await _saveAccount(account, secret: grant.stored, webGrant: grant);
         _webAccess[saved.credentialRef!] = grant;
         return saved;
