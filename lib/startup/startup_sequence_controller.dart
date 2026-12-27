@@ -13,6 +13,7 @@ import '../services/data_migration_service.dart';
 import '../services/data_safety_manager.dart';
 import '../services/directory_cutover_migration.dart';
 import '../services/directory_mode.dart';
+import '../services/unified_directory_cutover.dart';
 import '../utils/web_file_store.dart';
 import '../services/storage_service.dart';
 import '../services/startup_data_validation_unavailable.dart';
@@ -190,25 +191,31 @@ class StartupSequenceController {
       // Run recovery inside the retryable startup sequence. A failure here is
       // shown by the localized safety block instead of a pre-runApp error page.
       if (_enableDirectoryCutover && !kIsWeb) {
+        await UnifiedDirectoryCutover.recover(
+          documentsPath: await AppStorage.directory,
+        );
         await DirectoryCutoverCoordinator.recoverInterruptedNative(
           await AppStorage.directory,
         );
       }
       if (_enableDirectoryCutover && kIsWeb) {
+        await UnifiedDirectoryCutover.recover();
         await WebFileStore.migrateTaskSnapshots();
       }
-      await BackupService.recoverInterruptedRestores();
 
-      // A completed installation must enter directory mode before the safety
-      // scan. Otherwise the old manifest checker would look for hash-named
-      // payloads under roots that were replaced during cutover.
+      // Restore recovery may read or write library files, so it must use the
+      // completed v2 routing mode before replaying a saved backup snapshot.
       if (_enableDirectoryCutover &&
           await DirectoryCutoverCoordinator.completed(
             documentsPath: kIsWeb ? null : await AppStorage.directory,
           )) {
         DirectoryMode.enabled = true;
         AttachmentStorage.directoryMode = true;
+        DirectoryMode.unified = await UnifiedDirectoryCutover.completed(
+          documentsPath: kIsWeb ? null : await AppStorage.directory,
+        );
       }
+      await BackupService.recoverInterruptedRestores();
 
       final versionAhead = await StartupCheckService.checkVersionAhead();
       if (versionAhead != null) {
@@ -376,6 +383,9 @@ class StartupSequenceController {
         }
         DirectoryMode.enabled = true;
         AttachmentStorage.directoryMode = true;
+        await UnifiedDirectoryCutover.migrate(
+          documentsPath: kIsWeb ? null : await AppStorage.directory,
+        );
       }
 
       _publish(l10n.startupProgressDataFormat, '2/5');

@@ -94,10 +94,16 @@ class PlannedDirectoryFile {
 }
 
 class DirectoryReferenceMapping {
-  const DirectoryReferenceMapping(this.root, this.from, this.to);
+  const DirectoryReferenceMapping(
+    this.root,
+    this.from,
+    this.to, {
+    this.destinationRoot,
+  });
   final String root;
   final String from;
   final String to;
+  final String? destinationRoot;
 }
 
 /// Pure, preflightable conversion from indexed records to ordinary paths.
@@ -871,11 +877,20 @@ abstract final class DirectoryReferenceMigration {
     final mappings = [
       for (final plan in plans.values) ...plan.referenceMappings,
     ];
+    await rewriteMappings(mappings, documentsPath: documentsPath);
+  }
+
+  static Future<void> rewriteMappings(
+    List<DirectoryReferenceMapping> mappings, {
+    String? documentsPath,
+  }) async {
+    final orderedMappings = [...mappings]
+      ..sort((a, b) => b.from.length.compareTo(a.from.length));
     for (final taskFile in _taskFiles) {
       await _rewriteFile(
         taskFile.path,
         taskFile.kind,
-        mappings,
+        orderedMappings,
         documentsPath: documentsPath,
       );
     }
@@ -890,13 +905,14 @@ abstract final class DirectoryReferenceMigration {
         throw const FormatException('Invalid conversation');
       }
       final original = _copyJsonMap(conversation);
-      for (final mapping in mappings) {
+      for (final mapping in orderedMappings) {
         final candidate = _copyJsonMap(original);
         changed |= TaskReferences(
           mapping.root,
           mapping.from,
           mapping.to,
           documentsPath: documentsPath,
+          destinationRoot: mapping.destinationRoot,
         ).conversation(candidate);
         _mergeMappingChanges(original, candidate, conversation);
       }
@@ -906,6 +922,11 @@ abstract final class DirectoryReferenceMigration {
       throw StateError('Could not persist migrated conversation references');
     }
   }
+
+  static Future<void> backupReferences(
+    String documentsPath,
+    String recoveryPath,
+  ) => _backupNativeReferences(documentsPath, recoveryPath);
 
   static Future<void> _backupNativeReferences(
     String documentsPath,
@@ -987,6 +1008,7 @@ abstract final class DirectoryReferenceMigration {
           mapping.from,
           mapping.to,
           documentsPath: documentsPath,
+          destinationRoot: mapping.destinationRoot,
         );
         changed |= switch (kind) {
           'synthesis' => references.synthesis(candidate),

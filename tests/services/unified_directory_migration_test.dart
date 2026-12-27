@@ -281,6 +281,98 @@ void main() {
     expect(await filesStore.read('guard.wav'), [7]);
   });
 
+  test('retry reuses a journaled audio primary when its sidecar was not yet published', () async {
+    final documents = await Directory.systemTemp.createTemp();
+    addTearDown(() => documents.delete(recursive: true));
+    final audio = DirectoryStore.native(
+      'tts_audio',
+      documentsPath: documents.path,
+    );
+    final files = DirectoryStore.native('files', documentsPath: documents.path);
+    await audio.write('clip.wav', Uint8List.fromList([1]), exact: true);
+    await audio.write('clip.wav.txt', Uint8List.fromList([2]), exact: true);
+    await files.write('clip.wav', Uint8List.fromList([1]), exact: true);
+
+    final plan = await UnifiedDirectoryMigrationPlan.fromStores(
+      sources: {'tts_audio': audio},
+      destination: files,
+      retryTargets: {(root: 'tts_audio', from: 'clip.wav'): 'clip.wav'},
+    );
+    await UnifiedDirectoryMigrationStager.stage(plan, files);
+
+    expect(plan.files.single.path, 'clip.wav');
+    expect(plan.files.single.companionPath, 'clip.wav.txt');
+    expect(await files.read('clip.wav'), [1]);
+    expect(await files.read('clip.wav.txt'), [2]);
+    expect((await files.scanFiles()).keys.toSet(), {
+      'clip.wav',
+      'clip.wav.txt',
+    });
+  });
+
+  test(
+    'retry stops when an unowned audio sidecar slot becomes occupied',
+    () async {
+      final documents = await Directory.systemTemp.createTemp();
+      addTearDown(() => documents.delete(recursive: true));
+      final audio = DirectoryStore.native(
+        'tts_audio',
+        documentsPath: documents.path,
+      );
+      final files = DirectoryStore.native(
+        'files',
+        documentsPath: documents.path,
+      );
+      await audio.write('clip.wav', Uint8List.fromList([1]), exact: true);
+      await audio.write('clip.wav.txt', Uint8List.fromList([2]), exact: true);
+      await files.write('clip.wav', Uint8List.fromList([1]), exact: true);
+      await files.write('clip.wav.txt', Uint8List.fromList([9]), exact: true);
+
+      await expectLater(
+        UnifiedDirectoryMigrationPlan.fromStores(
+          sources: {'tts_audio': audio},
+          destination: files,
+          retryTargets: {(root: 'tts_audio', from: 'clip.wav'): 'clip.wav'},
+        ),
+        throwsA(isA<DirectoryConflict>()),
+      );
+
+      expect((await files.scanFiles()).keys.toSet(), {
+        'clip.wav',
+        'clip.wav.txt',
+      });
+      expect(await files.read('clip.wav'), [1]);
+      expect(await files.read('clip.wav.txt'), [9]);
+    },
+  );
+
+  test('retry does not reuse an empty folder without its ownership marker', () async {
+    final documents = await Directory.systemTemp.createTemp();
+    addTearDown(() => documents.delete(recursive: true));
+    final pictures = DirectoryStore.native(
+      'pictures',
+      documentsPath: documents.path,
+    );
+    final files = DirectoryStore.native('files', documentsPath: documents.path);
+    await pictures.createFolder('library', exact: true);
+    await pictures.write(
+      'library/new.txt',
+      Uint8List.fromList([1]),
+      exact: true,
+    );
+    // Model a user deleting the prior migration folder and recreating it empty.
+    await files.createFolder('library', exact: true);
+
+    final plan = await UnifiedDirectoryMigrationPlan.fromStores(
+      sources: {'pictures': pictures},
+      destination: files,
+      retryTargets: {(root: 'pictures', from: 'library'): 'library'},
+    );
+
+    expect(plan.folders, contains('library (2)'));
+    expect(plan.files.single.path, 'library (2)/new.txt');
+  });
+
   test('stages exact bytes, empty directories, and never overwrites existing files', () async {
     final documents = await Directory.systemTemp.createTemp();
     addTearDown(() => documents.delete(recursive: true));
