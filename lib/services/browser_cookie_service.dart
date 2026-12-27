@@ -194,7 +194,7 @@ class BrowserCookieService {
   ///
   /// Queuing this with preference writes ensures the final selected mode is
   /// applied before cookies are persisted or cleared.
-  static Future<void> handleBrowserClose() {
+  static Future<void> handleBrowserClose({bool sensitive = false}) {
     return _serializeRetentionOperation(() async {
       if (await BrowserProfileService.hasPendingAction()) {
         // The live WebView still uses the old profile; leave the imported
@@ -202,6 +202,7 @@ class BrowserCookieService {
         return;
       }
       if (await getRetentionMode()) {
+        if (sensitive) return;
         await _persistCookiesToFile();
         await clearBackupRestorePending();
       } else if (await consumeBackupRestorePending()) {
