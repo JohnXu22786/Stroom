@@ -1852,6 +1852,47 @@ void main() {
   });
   }
 
+  for (final hugging in [true, false]) {
+    final base = hugging ? 'https://huggingface.co/chat' : 'https://conol.ai/api';
+    test('$base model refresh follows cookie rotation and ignores stale 401', () async {
+      var calls = 0;
+      late LlmAccountConnectorService service;
+      late LlmAccount saved;
+      final dio = Dio()..httpClientAdapter = _FunctionalAdapter((options) async {
+        calls++;
+        expect(options.headers['Cookie'], calls == 1 ? 'sid=old' : 'sid=new');
+        if (calls == 2) {
+          final turn = WebsiteCookieTurn(options.uri.origin, 'sid=new')
+            ..absorb(options.uri, 'sid=latest; Secure; Path=/; Max-Age=900');
+          await service.finishCookieTurn(saved, turn);
+          return ResponseBody.fromString('{}', 401);
+        }
+        return ResponseBody.fromString(jsonEncode(hugging
+            ? {'json': [{'id': 'model', 'displayName': 'Demo'}]}
+            : [{'models': ['model']}]), 200, headers: {
+          'content-type': ['application/json'],
+          'set-cookie': ['sid=new; Secure; Path=/; Max-Age=900'],
+        });
+      });
+      service = LlmAccountConnectorService(preferences: _MemoryPreferences(),
+          credentialStore: _MemoryCredentials(), dio: dio);
+      saved = await service.saveAccount(LlmAccount(
+        id: 'catalog', displayName: 'Catalog', connectorType: 'openai-compatibility',
+        authType: 'cookie', status: LlmAccountStatus.ready,
+        endpointConfig: {'baseUrl': base, 'apiProtocol': 'openai.chat_completions'},
+        models: [_upstreamModel('model')],
+      ), secret: 'sid=old');
+      await service.discoverModels(saved, refreshRemote: false);
+      expect(calls, 0);
+      await service.discoverModels(saved, refreshRemote: true);
+      expect(await service.readCookieCredential(saved), 'sid=new');
+      await expectLater(service.discoverModels(saved, refreshRemote: true),
+          throwsA(isA<LlmAccountConnectorException>()));
+      expect(await service.readCookieCredential(saved), 'sid=latest');
+      expect((await service.getAccount(saved.id))!.status, LlmAccountStatus.ready);
+    });
+  }
+
   test('Perplexity restores resized persistent chunks but never temporary ones', () async {
     final preferences = _MemoryPreferences();
     final credentials = _MemoryCredentials();
