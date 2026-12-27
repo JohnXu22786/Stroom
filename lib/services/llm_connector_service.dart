@@ -2818,6 +2818,35 @@ class LlmAccountConnectorService {
     return raw == null ? {} : Map<String, int>.from(jsonDecode(raw) as Map);
   }
 
+  Future<void> _forgetCookieSession(String ref) async {
+    if (!ref.startsWith(_CookieAuth.prefix)) return;
+    _cookieSessions.remove(ref);
+    _websiteCheckAfter.remove(ref);
+    try {
+      await preferences.remove(_deadlineKey(ref));
+    } catch (_) {
+      // An obsolete deadline cannot apply to a new credential reference.
+    }
+  }
+
+  Future<void> _checkCookieDeadline(LlmAccount account, bool Function() active) async {
+    final ref = account.credentialRef!;
+    final lease = await LlmAccountMigrationService.acquireCredentialTransaction();
+    try {
+      final deadlines = await _deadlines(ref);
+      if (!active()) return;
+      final session = _cookieSessions[ref];
+      final now = DateTime.now().millisecondsSinceEpoch;
+      for (final entry in deadlines.entries) {
+        if (entry.value > now || session?.temporary.contains(entry.key) == true) continue;
+        noteRejectedCookie(account);
+        return;
+      }
+    } finally {
+      lease.release();
+    }
+  }
+
   Future<void> finishCookieTurn(LlmAccount account, WebsiteCookieTurn turn) async {
     final ref = account.credentialRef;
     if (ref == null || !turn.touched || account.authType != 'cookie') return;
@@ -2937,6 +2966,16 @@ class LlmAccountConnectorService {
       _webAccess.removeWhere((ref, _) => !refs.contains(ref));
       for (final account in accounts) {
         if (!active()) return;
+        if (account.authType == 'cookie' && account.status == LlmAccountStatus.ready &&
+            account.credentialRef != null && const {geminiWebBase, claudeWebBase,
+              grokBase, perplexityBase, arenaBase, poeWebBase}.contains(account.endpointConfig['baseUrl'])) {
+          try {
+            await _checkCookieDeadline(account, active);
+          } catch (_) {
+            // A temporary failure reading one deadline must not stop other accounts.
+          }
+          continue;
+        }
         final cookie = account.authType == 'cookie' &&
             const {innerAiBase, museBase}.contains(account.endpointConfig['baseUrl']);
         final session = account.authType == 'session_token' &&
@@ -7592,6 +7631,7 @@ class LlmAccountConnectorService {
         throw const LlmAccountConnectorException();
       }
       if (credentialToDelete != null) {
+        await _forgetCookieSession(credentialToDelete);
         _rejectedWebsiteCredentials.remove(credentialToDelete);
         _webAccess.remove(credentialToDelete);
       }
@@ -7863,6 +7903,9 @@ class LlmAccountConnectorService {
       final site = removed['connectorType'];
       if (site is String && visibleSites.containsKey(site)) {
         await removeForegroundProfile(site, accountId);
+      }
+      if (credentialReference != null && !hasRemainingOwner) {
+        await _forgetCookieSession(credentialReference);
       }
     } catch (_) {
       if (preferenceWriteAttempted) {

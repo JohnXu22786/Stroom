@@ -680,13 +680,24 @@ void main() {
       ..absorb(uri, '$name=stale; Secure; Path=/; Max-Age=3600');
     await accounts.finishCookieTurn(saved, stale);
     expect(await accounts.readCookieCredential(saved), '$name=temp');
-    await expectLater(service().readCookieCredential(saved),
+    await accounts.maintainWebsiteSessions(active: () => true);
+    expect((await accounts.getAccount(saved.id))!.status, LlmAccountStatus.ready);
+    final restarted = service();
+    await restarted.maintainWebsiteSessions(active: () => false);
+    expect((await restarted.getAccount(saved.id))!.status, LlmAccountStatus.ready);
+    await restarted.maintainWebsiteSessions(active: () => true);
+    expect((await restarted.getAccount(saved.id))!.status, LlmAccountStatus.needsAttention);
+    await expectLater(restarted.readCookieCredential(saved),
         throwsA(isA<LlmConnectorAuthenticationRequired>()));
     final logout = WebsiteCookieTurn(origin, '$name=temp')
       ..absorb(uri, '$name=; Secure; Path=/; Max-Age=0');
     expect(logout.revoked, isTrue);
+    final replaced = await restarted.saveAccount(saved, secret: '$name=fresh');
+    expect(await prefs.getString('website.expiry.${saved.credentialRef}'), isNull);
     await accounts.finishCookieTurn(saved, logout);
-    expect((await accounts.getAccount(saved.id))!.status, LlmAccountStatus.needsAttention);
+    await restarted.maintainWebsiteSessions(active: () => true);
+    expect((await restarted.getAccount(saved.id))!.status, LlmAccountStatus.ready);
+    expect(await restarted.readCookieCredential(replaced), '$name=fresh');
   });
 
   test('Gemini Web routes temporary chat', () async {
