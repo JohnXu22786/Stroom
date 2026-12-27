@@ -18,6 +18,10 @@ let retryDelayMs = 100;
 let retryTimer = null;
 let currentSocket = null;
 const servers = new Map();
+// Keep the entry registered until actual exit, even after mcp.stop removes
+// the server from the message routing table.
+const runningEntries = new Map();
+let changingPackages = false;
 const startingServers = new Set();
 const cancelledStarts = new Set();
 const wiredServerSockets = new WeakSet();
@@ -107,6 +111,19 @@ function write(socket, frame) {
   socket.write(`${text}\n`);
 }
 
+function packageDirectory(root) {
+  // iOS may supply /var/... as the script path while __dirname resolves
+  // through /private/var. Accept only the original or canonical app path.
+  const directory = path.join(__dirname, 'mcp-packages');
+  if (root !== directory && root !== path.join(path.dirname(process.argv[1]), 'mcp-packages')) {
+    throw new Error('Invalid package root');
+  }
+  const stat = fs.lstatSync(directory, { throwIfNoEntry: false });
+  if (!stat) fs.mkdirSync(directory, { mode: 0o700 });
+  else if (!stat.isDirectory()) throw new Error('Invalid package directory');
+  return directory;
+}
+
 function handle(request, socket) {
   if (!request || typeof request !== 'object' || typeof request.id !== 'string' ||
       typeof request.method !== 'string' || !request.params || typeof request.params !== 'object') {
@@ -127,7 +144,26 @@ function handle(request, socket) {
       if (!active) throw new Error('Broker session is stopped');
       if (typeof request.params.value !== 'string') throw new Error('echo.value must be a string');
       return { value: request.params.value };
+    case 'package.manage': {
+      if (!active || changingPackages) throw new Error('Package manager unavailable');
+      const { action, spec } = request.params;
+      const root = packageDirectory(request.params.root);
+      const { manage } = require('./packages.bundle.cjs');
+      if (action === 'status') return manage({ action, root, spec });
+      const split = spec.lastIndexOf('@');
+      const name = split > 0 ? spec.slice(0, split) : spec;
+      const prefix = path.join(root, name).toLowerCase() + path.sep;
+      for (const entry of runningEntries.values()) {
+        if (entry.toLowerCase().startsWith(prefix)) {
+          throw new Error('MCP_PACKAGE_IN_USE');
+        }
+      }
+      changingPackages = true;
+      return Promise.resolve().then(() => manage({ action, root, spec }))
+        .finally(() => { changingPackages = false; });
+    }
     case 'mcp.start': {
+      if (changingPackages) throw new Error('Package operation pending');
       if (!active) throw new Error('Broker session is stopped');
       const { serverId, command, args = [], env = {}, packageRoot } = request.params;
       if (typeof command !== 'string' || !Array.isArray(args) ||
@@ -138,12 +174,7 @@ function handle(request, socket) {
           servers.has(serverId) || startingServers.has(serverId)) throw new Error('Invalid or duplicate MCP server id');
       const id = serverId;
       startingServers.add(id);
-      const requestedRoot = path.resolve(packageRoot);
-      const supportRoot = path.dirname(path.resolve(__filename));
-      if (!fs.existsSync(requestedRoot)) throw new Error('MCP package root does not exist');
-      const root = fs.realpathSync(requestedRoot);
-      const realSupportRoot = fs.realpathSync(supportRoot);
-      if (!root.startsWith(realSupportRoot + path.sep)) throw new Error('MCP package root must be inside app-private storage');
+      const root = packageDirectory(packageRoot);
       let entry = command;
       let workerArgs = args;
       if (command.split(/[\\/]/).pop() === 'npx') {
@@ -200,6 +231,8 @@ function handle(request, socket) {
         resolveReady = resolve;
         rejectReady = reject;
       });
+      runningEntries.set(worker, entry);
+      worker.once('exit', () => runningEntries.delete(worker));
       const server = { worker, socket, outputBuffer: Buffer.alloc(0), ready: false };
       servers.set(id, server);
       if (!wiredServerSockets.has(socket)) {
@@ -393,7 +426,8 @@ function connect() {
         }
         if (request && typeof request.id === 'string') {
           try {
-            write(socket, { id: request.id.slice(0, 128), error: 'Broker request failed' });
+            const inUse = request.method === 'package.manage' && error.message === 'MCP_PACKAGE_IN_USE';
+            write(socket, { id: request.id.slice(0, 128), error: inUse ? 'MCP_PACKAGE_IN_USE' : 'Broker request failed' });
           } catch (_) {
             socket.destroy();
             return;

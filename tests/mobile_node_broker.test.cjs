@@ -206,6 +206,16 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
   const stagedBroker = path.join(directory, 'broker.cjs');
   fs.copyFileSync(brokerPath, stagedBroker);
   const packageRoot = path.join(directory, 'mcp-packages');
+  fs.writeFileSync(path.join(directory, 'packages.bundle.cjs'), `
+    exports.manage = async ({ root, spec, action }) => {
+      if (!require('node:fs').statSync(root).isDirectory()) throw Error('missing root');
+      if (action === 'update') {
+        while (!require('node:fs').existsSync(root + '/release')) {
+          await new Promise(resolve => setTimeout(resolve, 10));
+        }
+      }
+      return { name: spec, version: null, bytes: 0 };
+    };`);
   fs.mkdirSync(packageRoot);
   const fixture = path.join(packageRoot, 'fixture.cjs');
   fs.writeFileSync(fixture, "#!/usr/bin/env node\n'use strict';\nif (require.main !== module) throw new Error('entrypoint was not loaded as main');\nlet input = '';\nprocess.stdin.on('data', chunk => { input += chunk.toString('utf8'); let newline; while ((newline = input.indexOf('\\n')) >= 0) { const output = Buffer.from(input.slice(0, newline) + '\\n'); const emoji = output.indexOf(Buffer.from('🙂')); const split = emoji < 0 ? output.length : emoji + 2; process.stdout.write(output.subarray(0, split)); process.stdout.write(output.subarray(split)); input = input.slice(newline + 1); } });\n");
@@ -222,6 +232,17 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
     fs.rmSync(directory, { recursive: true, force: true });
   });
   await host.brokerAuthenticated;
+  const manage = (action, root = packageRoot) =>
+    host.request('package.manage', { action, root, spec: '@scope/fixture' });
+  assert.ok((await manage('status', directory)).error);
+  assert.ok((await manage('status', packageRoot + '/../mcp-packages')).error);
+  fs.renameSync(packageRoot, packageRoot + '-real');
+  fs.symlinkSync(packageRoot + '-real', packageRoot);
+  assert.ok((await manage('status')).error);
+  fs.unlinkSync(packageRoot);
+  assert.deepEqual((await manage('status')).result,
+    { name: '@scope/fixture', version: null, bytes: 0 });
+  fs.renameSync(path.join(packageRoot + '-real', 'fixture.cjs'), fixture);
   const started = await host.request('mcp.start', {
     serverId: serverId(),
     command: 'node', args: [fixture], env: {}, packageRoot,
@@ -244,6 +265,12 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
     name: '@scope/fixture', version: '1.2.3', bin: { 'alternate-cli-name': 'dist/server.cjs' },
   }));
   fs.copyFileSync(fixture, path.join(packagePath, 'dist/server.cjs'));
+  const updating = manage('update');
+  assert.ok((await host.request('mcp.start', {
+    serverId: serverId(), command: 'npx', args: ['@scope/fixture'], packageRoot,
+  })).error);
+  fs.writeFileSync(path.join(packageRoot, 'release'), '');
+  assert.ok((await updating).result);
   const npxStarted = await host.request('mcp.start', {
     serverId: serverId(),
     command: 'npx',
@@ -252,12 +279,16 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
     packageRoot,
   });
   const npxId = npxStarted.result.serverId;
+  for (const action of ['install', 'update', 'remove']) {
+    assert.equal((await manage(action)).error, 'MCP_PACKAGE_IN_USE');
+  }
   await host.request('mcp.write', { serverId: npxId, line: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'echo', params: { value } }) });
   const npxResponse = await host.nextEvent('npx worker response');
   assert.equal(npxResponse.id, npxId);
   assert.equal(JSON.parse(npxResponse.value).params.value, value);
   await host.request('mcp.stop', { serverId: npxId });
   assert.equal((await host.nextEvent('npx worker exit')).event, 'mcp.exit');
+  assert.ok((await manage('remove')).result);
   fs.writeFileSync(path.join(packagePath, 'package.json'), JSON.stringify({
     name: '@scope/fixture', version: '2.0.0', bin: { 'alternate-cli-name': 'dist/server.cjs' },
   }));

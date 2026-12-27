@@ -4,7 +4,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:stroom/models/mcp.dart';
+import 'package:stroom/providers/provider_config.dart';
+import 'package:stroom/services/chat_adapter.dart';
+import 'package:stroom/services/chat_service.dart';
 import 'package:stroom/services/mcp_client.dart';
+import 'package:stroom/services/mcp_import_service.dart';
+import 'package:stroom/services/mobile_mcp_packages.dart';
 import 'package:stroom/services/mobile_node_runtime.dart';
 
 void main() {
@@ -84,6 +89,7 @@ process.stdin.on('data', chunk => {
       await runtime.stop();
       await runtime.start();
       expect((await runtime.health())['version'], 'v26.15.1');
+      await _verifyImportedPackage(runtime);
       debugPrint(
         'MOBILE_NODE_RUNTIME_METRICS platform=$defaultTargetPlatform '
         'first_start_to_probe_ms=$firstStartMs',
@@ -92,4 +98,56 @@ process.stdin.on('data', chunk => {
       await runtime.shutdown();
     }
   });
+}
+
+Future<void> _verifyImportedPackage(MobileNodeRuntime runtime) async {
+  final server = McpImportService.parse(
+    '{"mcpServers":{"everything":{"command":"npx","args":["-y","@modelcontextprotocol/server-everything@2025.12.18"]}}}',
+  ).single;
+  final group = McpProviderGroup.custom('Imported').copyWith(enabled: false);
+  final entry = ProviderEntry(
+    type: 'mcp',
+    name: 'MCP',
+    enabled: true,
+    configs: [
+      ProviderConfigItem(
+        providerName: server.name,
+        groupId: group.id,
+        models: [
+          ModelConfig(
+              name: server.name, modelId: 'stdio', typeConfig: server.toMap())
+        ],
+      ),
+    ],
+  );
+  ProviderEntriesState state(bool enabled) => ProviderEntriesState(
+        entries: [entry],
+        mcpGroups: [group.copyWith(enabled: enabled)],
+      );
+  final adapter = ChatAdapter();
+  adapter.initializeBuiltinTools(state(false));
+  await adapter.initializeMcpServers(state(false));
+  final manager = ChatService.mcpClientManager!;
+  expect(manager.clients, isEmpty);
+  final spec = mobilePackageSpec(server.command, server.args!)!;
+  final installed = await manageMobilePackage('install', spec);
+  expect(installed.version, '2025.12.18');
+  expect(installed.bytes, greaterThan(0));
+  try {
+    expect(manager.clients, isEmpty);
+    await adapter.initializeMcpServers(state(true));
+    final client = manager.getClient(server.name)!;
+    final tools = await client.listTools();
+    expect(tools.map((tool) => tool.name), contains('echo'));
+    manager.routeToolsToClient(server.name, tools.map((tool) => tool.name));
+    final published = manager.getPublishedToolName(server.name, 'echo');
+    expect(manager.getToolClientName(published), server.name);
+    final result = await client
+        .callTool(manager.getActualToolName(published), {'message': '学习 🙂'});
+    expect(result, contains('学习 🙂'));
+  } finally {
+    await adapter.initializeMcpServers(state(false));
+    await runtime.stop();
+    expect((await manageMobilePackage('remove', spec)).version, isNull);
+  }
 }

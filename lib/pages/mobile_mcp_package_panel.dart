@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../services/mobile_mcp_packages.dart';
 import '../utils/format_file_size.dart';
@@ -50,6 +51,7 @@ class _PackageActions extends StatefulWidget {
 class _PackageActionsState extends State<_PackageActions>
     with AutomaticKeepAliveClientMixin {
   String? _busy;
+  bool _inUse = false;
   MobilePackageStatus? _status;
 
   @override
@@ -67,7 +69,10 @@ class _PackageActionsState extends State<_PackageActions>
     MobilePackageStatus? result;
     try {
       result = await widget.manage(action, widget.spec);
+    } on PlatformException catch (error) {
+      _inUse = error.message == 'MCP_PACKAGE_IN_USE';
     } catch (_) {
+      _inUse = false;
       // Broker errors can contain local paths or private registry details.
     }
     if (!mounted) return;
@@ -110,7 +115,10 @@ class _PackageActionsState extends State<_PackageActions>
     }
     if (status == null) {
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('无法确认包状态。请检查网络和本地 Node.js 环境，重试将重新读取状态。',
+        Text(
+            _inUse
+                ? '此包正在使用中。请先停用使用它的配置组，再重试。'
+                : '无法确认包状态。请检查网络和本地 Node.js 环境，重试将重新读取状态。',
             style: TextStyle(color: Theme.of(context).colorScheme.error)),
         TextButton(
             onPressed: () => _run('status', '读取'), child: const Text('重试')),

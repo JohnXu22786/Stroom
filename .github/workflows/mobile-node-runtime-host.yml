@@ -15,6 +15,9 @@ on:
       - ios/Runner/Runner-Bridging-Header.h
       - integration_test/mobile/mobile_node_runtime_test.dart
       - tests/mobile_node_broker.test.cjs
+      - tests/mobile_node_packages.test.cjs
+      - lib/services/mobile_mcp_packages.dart
+      - lib/pages/mobile_mcp_package_panel.dart
       - tests/services/mobile_node_protocol_test.dart
       - lib/services/mobile_node_runtime.dart
       - assets/mobile-node/**
@@ -35,6 +38,9 @@ on:
       - ios/Runner/Runner-Bridging-Header.h
       - integration_test/mobile/mobile_node_runtime_test.dart
       - tests/mobile_node_broker.test.cjs
+      - tests/mobile_node_packages.test.cjs
+      - lib/services/mobile_mcp_packages.dart
+      - lib/pages/mobile_mcp_package_panel.dart
       - tests/services/mobile_node_protocol_test.dart
       - lib/services/mobile_node_runtime.dart
       - assets/mobile-node/**
@@ -117,6 +123,7 @@ jobs:
           fi
       - name: Stage checksum-verified Node runtime
         run: python3 tools/mobile-runtime/stage_node_mobile.py android --android-abis x86_64
+      - run: node --test tests/mobile_node_packages.test.cjs
       - run: flutter pub get
       - name: Run embedded runtime probes on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
@@ -146,6 +153,7 @@ jobs:
           pub-cache: true
       - name: Stage checksum-verified Node runtime
         run: python3 tools/mobile-runtime/stage_node_mobile.py ios-simulator
+      - run: node --test tests/mobile_node_packages.test.cjs
       - run: flutter pub get
       - name: Run embedded runtime probes on iOS simulator
         env:

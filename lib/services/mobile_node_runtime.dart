@@ -567,9 +567,14 @@ class MobileNodeRuntime {
     await cleanupStaleBrokerArtifacts(directory);
     final target = File('${directory.path}/mobile-node-broker-$_token.cjs');
     await target.parent.create(recursive: true);
-    final content = await rootBundle.loadString(
-      'assets/mobile-node/broker.cjs',
-    );
+    await _stageAsset('packages.bundle.cjs',
+        File(paths.join(directory.path, 'packages.bundle.cjs')));
+    await _stageAsset('broker.cjs', target);
+    return target;
+  }
+
+  Future<void> _stageAsset(String name, File target) async {
+    final content = await rootBundle.loadString('assets/mobile-node/$name');
     final staged = File('${target.path}.${_newNonce()}.tmp');
     try {
       await staged.writeAsString(content, flush: true);
@@ -578,7 +583,6 @@ class MobileNodeRuntime {
       if (await staged.exists()) await staged.delete();
       rethrow;
     }
-    return target;
   }
 
   void _handleResponse(Map<String, dynamic> frame) {
