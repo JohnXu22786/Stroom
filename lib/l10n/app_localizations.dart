@@ -254,6 +254,7 @@ abstract class AppLocalizations {
   String get llmCliLogin;
 
   String get llmWebsiteManualReturn;
+  String get llmTwinMindRecovery;
 
   /// No description provided for @llmCliWaiting.
   ///

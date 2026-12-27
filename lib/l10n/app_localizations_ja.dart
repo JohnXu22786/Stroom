@@ -91,6 +91,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get llmWebsiteManualReturn => 'ログイン後にここに戻り、認証情報を手動で入力して保存してください。';
 
   @override
+  String get llmTwinMindRecovery => '同じ Firebase プロジェクトとユーザーの更新トークンを使用してください。以前の認証情報でユーザーを特定できない場合は、新しいアカウントを追加してください。';
+
+  @override
   String get llmCliLogin => 'ブラウザでログイン';
 
   @override
@@ -14205,6 +14208,9 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get llmWebsiteManualReturn => 'ログイン後にここに戻り、認証情報を手動で入力して保存してください。';
+
+  @override
+  String get llmTwinMindRecovery => '同じ Firebase プロジェクトとユーザーの更新トークンを使用してください。以前の認証情報でユーザーを特定できない場合は、新しいアカウントを追加してください。';
 
   @override
   String get llmCliLogin => 'ブラウザでログイン';

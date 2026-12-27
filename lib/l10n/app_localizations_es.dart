@@ -92,6 +92,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get llmWebsiteManualReturn => 'Después de iniciar sesión, vuelve aquí, introduce las credenciales manualmente y guarda los cambios.';
 
   @override
+  String get llmTwinMindRecovery => 'Usa un token de actualización del mismo proyecto y usuario de Firebase. Si la credencial anterior no identifica al usuario, añade una cuenta nueva.';
+
+  @override
   String get llmCliLogin => 'Iniciar sesión en el navegador';
 
   @override
@@ -14825,6 +14828,9 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
 
   @override
   String get llmWebsiteManualReturn => 'Después de iniciar sesión, vuelve aquí, introduce las credenciales manualmente y guarda los cambios.';
+
+  @override
+  String get llmTwinMindRecovery => 'Usa un token de actualización del mismo proyecto y usuario de Firebase. Si la credencial anterior no identifica al usuario, añade una cuenta nueva.';
 
   @override
   String get llmCliLogin => 'Iniciar sesión en el navegador';

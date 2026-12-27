@@ -84,6 +84,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get llmWebsiteManualReturn => '登录后请返回此处，手动填写凭据并保存。';
 
   @override
+  String get llmTwinMindRecovery => '请使用同一 Firebase 项目和用户的刷新令牌。若旧凭据无法识别用户，请新增账号。';
+
+  @override
   String get llmCliLogin => '通过浏览器登录';
 
   @override
@@ -13765,6 +13768,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get llmWebsiteManualReturn => '登录后请返回此处，手动填写凭据并保存。';
+
+  @override
+  String get llmTwinMindRecovery => '请使用同一 Firebase 项目和用户的刷新令牌。若旧凭据无法识别用户，请新增账号。';
 
   @override
   String get llmCliLogin => '通过浏览器登录';

@@ -1,6 +1,7 @@
 {
   "llmCliLogin": "Im Browser anmelden",
   "llmWebsiteManualReturn": "Kehre nach der Anmeldung hierher zurück, gib die Zugangsdaten manuell ein und speichere sie.",
+  "llmTwinMindRecovery": "Verwende ein Aktualisierungstoken für dasselbe Firebase-Projekt und denselben Benutzer. Wenn die alten Anmeldedaten den Benutzer nicht identifizieren, füge ein neues Konto hinzu.",
   "llmRouteSignIn": "Anmeldung",
   "llmRouteImport": "Import",
   "llmRouteGateway": "Gateway",

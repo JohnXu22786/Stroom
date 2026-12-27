@@ -92,6 +92,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get llmWebsiteManualReturn => 'Après la connexion, revenez ici pour saisir vos identifiants manuellement et enregistrer.';
 
   @override
+  String get llmTwinMindRecovery => 'Utilisez un jeton de renouvellement du même projet Firebase et du même utilisateur. Si les anciens identifiants ne permettent pas de reconnaître cet utilisateur, ajoutez un compte.';
+
+  @override
   String get llmCliLogin => 'Se connecter avec le navigateur';
 
   @override
@@ -14870,6 +14873,9 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
 
   @override
   String get llmWebsiteManualReturn => 'Après la connexion, revenez ici pour saisir vos identifiants manuellement et enregistrer.';
+
+  @override
+  String get llmTwinMindRecovery => 'Utilisez un jeton de renouvellement du même projet Firebase et du même utilisateur. Si les anciens identifiants ne permettent pas de reconnaître cet utilisateur, ajoutez un compte.';
 
   @override
   String get llmCliLogin => 'Se connecter avec le navigateur';

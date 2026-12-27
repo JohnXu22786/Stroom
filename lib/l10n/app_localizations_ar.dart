@@ -92,6 +92,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get llmWebsiteManualReturn => 'بعد تسجيل الدخول، عُد إلى هنا وأدخل بيانات الاعتماد يدويًا ثم احفظها.';
 
   @override
+  String get llmTwinMindRecovery => 'استخدم رمز تحديث لنفس مشروع Firebase والمستخدم نفسه. إذا تعذّر تحديد المستخدم من بيانات الاعتماد السابقة، فأضف حسابًا جديدًا.';
+
+  @override
   String get llmCliLogin => 'تسجيل الدخول عبر المتصفح';
 
   @override
@@ -14713,6 +14716,9 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get llmWebsiteManualReturn => 'بعد تسجيل الدخول، عُد إلى هنا وأدخل بيانات الاعتماد يدويًا ثم احفظها.';
+
+  @override
+  String get llmTwinMindRecovery => 'استخدم رمز تحديث لنفس مشروع Firebase والمستخدم نفسه. إذا تعذّر تحديد المستخدم من بيانات الاعتماد السابقة، فأضف حسابًا جديدًا.';
 
   @override
   String get llmCliLogin => 'تسجيل الدخول عبر المتصفح';
