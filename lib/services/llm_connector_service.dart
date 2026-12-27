@@ -2799,6 +2799,13 @@ class LlmAccountConnectorService {
     }
   }
 
+  static String? _cookieAccess(LlmAccount account, String raw) =>
+      switch (account.endpointConfig['baseUrl']) {
+        innerAiBase => innerAiToken(raw),
+        museBase => museSession(raw)?.auth,
+        _ => null,
+      };
+
   Future<String> readCookieCredential(LlmAccount account) async {
     final ref = account.credentialRef;
     if (account.authType != 'cookie' ||
@@ -2814,7 +2821,14 @@ class LlmAccountConnectorService {
           !ref.startsWith(_CookieAuth.referencePrefix(current))) {
         throw const LlmAccountConnectorException();
       }
+      final token = _cookieAccess(current, value);
+      if (token != null && websiteJwtExpired(token)) {
+        noteRejectedCookie(current);
+        throw const LlmConnectorAuthenticationRequired();
+      }
       return value;
+    } on LlmConnectorAuthenticationRequired {
+      rethrow;
     } catch (_) {
       throw const LlmAccountConnectorException();
     }
@@ -2833,9 +2847,12 @@ class LlmAccountConnectorService {
       _webAccess.removeWhere((ref, _) => !refs.contains(ref));
       for (final account in accounts) {
         if (!active()) return;
-        if (account.authType != 'session_token' ||
-            !_websiteSessions.contains(account.connectorType) ||
-            account.status != LlmAccountStatus.ready || account.credentialRef == null) {
+        final cookie = account.authType == 'cookie' &&
+            const {innerAiBase, museBase}.contains(account.endpointConfig['baseUrl']);
+        final session = account.authType == 'session_token' &&
+            _websiteSessions.contains(account.connectorType);
+        if ((!cookie && !session) || account.status != LlmAccountStatus.ready ||
+            account.credentialRef == null) {
           continue;
         }
         final ref = account.credentialRef!;
@@ -2844,7 +2861,9 @@ class LlmAccountConnectorService {
         final cached = _webAccess[ref];
         if (cached != null && !websiteJwtExpired(cached.access, skew: 120)) continue;
         try {
-          final access = await readWebsiteSession(account, maintenance: active);
+          final access = cookie
+              ? _cookieAccess(account, await readCookieCredential(account)) ?? ''
+              : await readWebsiteSession(account, maintenance: active);
           if (!_webAccess.containsKey(ref)) {
             // Manual credentials cannot be renewed. Keep only the next check time.
             final exp = websiteJwtClaims(access)?['exp'];

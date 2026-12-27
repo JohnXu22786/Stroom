@@ -585,6 +585,34 @@ void main() {
     expect(store.values,isEmpty);
   });
 
+  for (final meta in [true, false]) {
+    test('Only the website access field determines local expiry (Meta: $meta)', () async {
+      final accounts = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(),
+      );
+      final draft = LlmAccount(
+        id: 'web', displayName: 'Web', connectorType: 'openai-compatibility',
+        authType: 'cookie', status: LlmAccountStatus.ready,
+        endpointConfig: {'baseUrl': meta ? 'https://gateway.meta.ai' : 'https://platformapi.innerai.com/api/v1'},
+        models: [_upstreamModel(meta ? 'muse-spark' : 'model')],
+      );
+      const expired = 'e30.eyJleHAiOjF9.sig';
+      String credential(String access) => meta
+          ? 'ecto_1_sess=$expired; Authorization=$access' : 'token=$access';
+      final saved = await accounts.saveAccount(draft, secret: credential(expired));
+      await accounts.maintainWebsiteSessions(active: () => false);
+      expect((await accounts.getAccount(saved.id))!.status, LlmAccountStatus.ready);
+      await accounts.maintainWebsiteSessions(active: () => true);
+      expect((await accounts.getAccount(saved.id))!.status, LlmAccountStatus.needsAttention);
+      await expectLater(accounts.readCookieCredential(saved),
+          throwsA(isA<LlmConnectorAuthenticationRequired>()));
+      final restored = await accounts.saveAccount(saved, secret: credential('opaque'));
+      await accounts.maintainWebsiteSessions(active: () => true);
+      expect((await accounts.getAccount(saved.id))!.status, LlmAccountStatus.ready);
+      expect(await accounts.readCookieCredential(restored), credential('opaque'));
+    });
+  }
+
   test('Meta AI Web routes an isolated socket turn', () async {
     final dio = Dio();
     final accounts = LlmAccountConnectorService(preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(), dio: dio);
