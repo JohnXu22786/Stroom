@@ -740,6 +740,40 @@ void main() {
     expect(await restarted.readCookieCredential(replaced), '$name=fresh');
   });
 
+  test('Gemini foreground expiry check only reads the app page', () async {
+    var calls = 0;
+    const base = 'https://gemini.google.com';
+    const initial = '__Secure-1PSID=mock; __Secure-1PSIDTS=old';
+    final dio = Dio()..httpClientAdapter = _FunctionalAdapter((options) async {
+      calls++;
+      expect(options.uri.toString(), '$base/app');
+      expect(options.method, 'GET');
+      expect(options.followRedirects, isFalse);
+      expect(options.headers['Cookie'], initial);
+      return ResponseBody.fromString('', 200, headers: const {
+        'set-cookie': ['__Secure-1PSIDTS=new; Secure; Path=/; Max-Age=900'],
+      });
+    });
+    final service = LlmAccountConnectorService(preferences: _MemoryPreferences(),
+        credentialStore: _MemoryCredentials(), dio: dio);
+    final account = await service.saveAccount(LlmAccount(
+      id: 'gemini-web', displayName: 'Gemini Web', connectorType: 'openai-compatibility',
+      authType: 'cookie', status: LlmAccountStatus.ready,
+      endpointConfig: const {'baseUrl': base}, models: [_upstreamModel('gemini-web-default')],
+    ), secret: initial);
+    final turn = WebsiteCookieTurn(base, initial)..absorbResponse(Uri.parse(base), [
+      '__Secure-1PSID=mock; Secure; Path=/; Max-Age=3600',
+      '__Secure-1PSIDTS=old; Secure; Path=/; Max-Age=90',
+    ]);
+    await service.finishCookieTurn(account, turn);
+    await service.maintainWebsiteSessions(active: () => false);
+    expect(calls, 0);
+    await service.maintainWebsiteSessions(active: () => true);
+    await service.maintainWebsiteSessions(active: () => true);
+    expect(calls, 1);
+    expect(await service.readCookieCredential(account), '__Secure-1PSID=mock; __Secure-1PSIDTS=new');
+  });
+
   test('Gemini Web routes temporary chat', () async {
     final dio = Dio();
     final accounts = LlmAccountConnectorService(preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(), dio: dio);
