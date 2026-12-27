@@ -17,6 +17,8 @@ import 'package:stroom/models/chat_message.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/services/storage_service.dart';
 import 'package:stroom/widgets/science/science_renderer.dart';
+import 'package:stroom/widgets/science/science_cache_native.dart';
+import 'package:stroom/widgets/science/science_cache.dart';
 
 class _GatedDocumentsPathProvider extends PathProviderPlatform {
   _GatedDocumentsPathProvider(this.path);
@@ -25,9 +27,6 @@ class _GatedDocumentsPathProvider extends PathProviderPlatform {
 
   @override
   Future<String?> getApplicationDocumentsPath() => path;
-
-  @override
-  Future<String?> getApplicationCachePath() => path;
 }
 
 /// Helper: create a ProviderContainer with a ConversationsNotifier that has
@@ -59,11 +58,16 @@ void main() {
 
   test('science cache follows conversation privacy and deletion', () async {
     final root = await Directory.systemTemp.createTemp('science-privacy-');
+    ScienceRenderer.testRenderer = ScienceRenderer(
+        (_) async => fail('unexpected engine startup'),
+        disk:
+            ScienceCache(store: ScienceStore('${root.path}/science-results')));
     final previous = PathProviderPlatform.instance;
     PathProviderPlatform.instance =
         _GatedDocumentsPathProvider(Future.value(root.path));
     AppStorage.resetCache();
     addTearDown(() async {
+      ScienceRenderer.testRenderer = null;
       PathProviderPlatform.instance = previous;
       AppStorage.resetCache();
       await root.delete(recursive: true);

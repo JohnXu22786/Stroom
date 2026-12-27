@@ -7,6 +7,7 @@ import 'science_cache.dart' show CacheEntry, evictions, maxEntryBytes;
 
 class ScienceStore {
   ScienceStore([this._name]);
+  static const enabled = true;
   final String? _name;
   Database? _db;
 

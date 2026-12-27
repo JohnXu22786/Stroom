@@ -17,6 +17,9 @@ class ScienceCache {
     this.maxBytes = 100 * 1024 * 1024,
   }) : _store = store ?? ScienceStore();
 
+  static ScienceCache? application() =>
+      ScienceStore.enabled ? ScienceCache() : null;
+
   final ScienceStore _store;
   final int maxBytes;
   final String revision;

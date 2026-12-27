@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import 'science_cache.dart';
 import 'science_worker_native.dart'
     if (dart.library.js_interop) 'science_worker_web.dart' as worker;
@@ -14,11 +16,14 @@ typedef _Key = ({ScienceRequest job, String? conversation, bool temporary});
 /// Serializes access to a single offline renderer and shares completed results
 /// across chat bubbles. Transient failures remain retryable.
 class ScienceRenderer {
-  static final shared = ScienceRenderer(
+  @visibleForTesting
+  static ScienceRenderer? testRenderer;
+  static ScienceRenderer get shared => testRenderer ?? _shared;
+  static final _shared = ScienceRenderer(
     (job) => worker.render(job.language, job.source, job.dark),
     reset: worker.reset,
     warmup: worker.prepare,
-    disk: ScienceCache(),
+    disk: ScienceCache.application(),
   );
 
   static const languages = {

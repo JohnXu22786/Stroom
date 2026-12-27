@@ -4,19 +4,17 @@ import 'dart:typed_data';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
-import '../../utils/web_file_store.dart';
 import 'science_cache.dart' show CacheEntry, evictions, maxEntryBytes;
 
 class ScienceStore {
   ScienceStore([this._directory]);
   String? _directory;
 
+  // Widget tests run in fake time. They cannot await host filesystem I/O
+  // or share a persistent queue across separate fake clocks.
+  static bool get enabled => Platform.environment['FLUTTER_TEST'] != 'true';
+
   Future<Directory> _root() async {
-    // Backup and restore tests use the in-memory web store on desktop.
-    // Do not touch the actual app cache when storage is virtualized.
-    if (_directory == null && WebFileStore.isTestMode) {
-      throw UnsupportedError('In-memory storage');
-    }
     final directory = _directory ??= path.join(
         (await getApplicationCacheDirectory()).path, 'science-results');
     return Directory(directory);
