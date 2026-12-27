@@ -1,5 +1,6 @@
 import 'package:stroom/services/foreground_profile.dart';
 import 'package:stroom/services/visible_chat.dart' show visibleSites;
+import 'dart:async' show unawaited;
 import 'dart:convert';
 import 'dart:io';
 
@@ -1437,13 +1438,46 @@ class LlmAccountConnectorService {
   void noteRejectedWebsiteSession(LlmAccount account) {
     final ref = account.credentialRef;
     if (ref != null && ref.startsWith(_websiteSessionBinding(account))) {
-      _rejectedWebsiteCredentials.add(ref);
+      _rememberRejectedWebsite(account, ref);
     }
   }
 
   void noteRejectedCookie(LlmAccount account) {
     final ref = account.credentialRef;
-    if (account.authType == 'cookie' && ref != null) _rejectedWebsiteCredentials.add(ref);
+    if (account.authType == 'cookie' && ref != null) {
+      _rememberRejectedWebsite(account, ref);
+    }
+  }
+
+  void _rememberRejectedWebsite(LlmAccount account, String ref) {
+    if (_rejectedWebsiteCredentials.add(ref)) {
+      unawaited(_persistWebsiteRejection(account, ref));
+    }
+  }
+
+  // Some providers report rejection through synchronous stream callbacks.
+  // Re-read under the lease so delayed responses cannot undo a new login.
+  Future<void> _persistWebsiteRejection(LlmAccount account, String ref) async {
+    try {
+      final lease = await LlmAccountMigrationService.acquireCredentialTransaction();
+      try {
+        final key = LlmAccountMigrationService.accountsPreferenceKey;
+        final records = await _readEnvelope(await preferences.getString(key));
+        for (final record in records) {
+          if (record['id'] != account.id || record['credentialRef'] != ref ||
+              record['authType'] != account.authType) continue;
+          if (record['status'] == LlmAccountStatus.paused.name ||
+              record['status'] == LlmAccountStatus.needsAttention.name) return;
+          record['status'] = LlmAccountStatus.needsAttention.name;
+          await preferences.setString(key, _encodeEnvelope(records));
+          return;
+        }
+      } finally {
+        lease.release();
+      }
+    } catch (_) {
+      // Storage failures must not mask the original authentication error.
+    }
   }
 
   String _personalCatalog(PersonalAccess access) =>
@@ -2702,6 +2736,10 @@ class LlmAccountConnectorService {
     final value = await credentialStore.read(ref);
     await checkBinding();
     if (value == null) throw const LlmAccountConnectorException();
+    if (account.connectorType == 'copilot-m365-web' && m365Route(value) == null) {
+      noteRejectedWebsiteSession(account);
+      throw const LlmConnectorAuthenticationRequired();
+    }
     _validateCredential(account, value);
     try {
       _checkWebsiteClaims(account, value);
@@ -7151,11 +7189,15 @@ class LlmAccountConnectorService {
       }
       final savedRecord = <String, dynamic>{...?previous, ...account.toMap()};
       if (previous != null) {
-        // Keep an observed 401 out of the saved settings and replacement grant.
+        // A stale editor cannot clear a rejection by saving settings alone.
         if ((account.authType == 'cookie' || _websiteSessions.contains(account.connectorType)) &&
-            account.status == LlmAccountStatus.needsAttention &&
-            _rejectedWebsiteCredentials.contains(account.credentialRef)) {
-          savedRecord['status'] = previous['status'];
+            account.status != LlmAccountStatus.paused &&
+            previous['status'] != LlmAccountStatus.paused.name &&
+            (previous['status'] == LlmAccountStatus.needsAttention.name ||
+                _rejectedWebsiteCredentials.contains(previousReference))) {
+          savedRecord['status'] = (reference != previousReference && secret != null
+              ? LlmAccountStatus.ready
+              : LlmAccountStatus.needsAttention).name;
         }
         final endpointConfigChanged =
             jsonEncode(previous['endpointConfig'] ?? const {}) !=

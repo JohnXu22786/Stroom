@@ -89,6 +89,9 @@ class AppLocalizationsDe extends AppLocalizations {
       'Code Assist requires interactive Google sign-in in a desktop terminal. Text only.';
 
   @override
+  String get llmWebsiteManualReturn => 'Kehre nach der Anmeldung hierher zurück, gib die Zugangsdaten manuell ein und speichere sie.';
+
+  @override
   String get llmCliLogin => 'Im Browser anmelden';
 
   @override
@@ -14792,6 +14795,9 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   @override
   String get llmApiKeyBillingNotice =>
       'Dieser Schlüssel nutzt das API-Kontingent und kann Kosten verursachen. Er meldet dich nicht bei deinem persönlichen Chatkonto an.';
+
+  @override
+  String get llmWebsiteManualReturn => 'Kehre nach der Anmeldung hierher zurück, gib die Zugangsdaten manuell ein und speichere sie.';
 
   @override
   String get llmCliLogin => 'Im Browser anmelden';

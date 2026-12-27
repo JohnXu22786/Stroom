@@ -1324,7 +1324,14 @@ void main() {
     await expectLater(send(), throwsA(isA<LlmConnectorAuthenticationRequired>()));
     final denied = (await accounts.getAccount(saved.id))!;
     expect(denied.status, LlmAccountStatus.needsAttention);
-    await accounts.saveAccount(denied, secret: 'sid=new');
+    final restarted = LlmAccountConnectorService(
+      preferences: accounts.preferences, credentialStore: accounts.credentialStore, dio: dio,
+    );
+    final restored = (await restarted.getAccount(saved.id))!;
+    expect(restored.status, LlmAccountStatus.needsAttention);
+    final unchanged = await restarted.saveAccount(restored, secret: 'sid=mock');
+    expect(unchanged.status, LlmAccountStatus.needsAttention);
+    await restarted.saveAccount(unchanged, secret: 'sid=new');
     accounts.noteRejectedCookie(saved); // Delayed 401 for the old credential.
     expect((await accounts.getAccount(saved.id))!.status, LlmAccountStatus.ready);
   });

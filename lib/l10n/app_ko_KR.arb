@@ -1,5 +1,6 @@
 {
   "llmCliLogin": "브라우저로 로그인",
+  "llmWebsiteManualReturn": "로그인 후 여기로 돌아와 인증 정보를 직접 입력하고 저장하세요.",
   "llmRouteSignIn": "로그인",
   "llmRouteImport": "가져오기",
   "llmRouteGateway": "게이트웨이",

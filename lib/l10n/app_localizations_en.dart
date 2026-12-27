@@ -89,6 +89,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Code Assist requires interactive Google sign-in in a desktop terminal. Text only.';
 
   @override
+  String get llmWebsiteManualReturn => 'After signing in, return here to enter your credentials manually and save.';
+
+  @override
   String get llmCliLogin => 'Sign in with browser';
 
   @override
@@ -14599,6 +14602,9 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   @override
   String get llmCodeAssistGuide =>
       'Code Assist requires interactive Google sign-in in a desktop terminal. Text only.';
+
+  @override
+  String get llmWebsiteManualReturn => 'After signing in, return here to enter your credentials manually and save.';
 
   @override
   String get llmCliLogin => 'Sign in with browser';

@@ -1,5 +1,6 @@
 {
   "llmCliLogin": "تسجيل الدخول عبر المتصفح",
+  "llmWebsiteManualReturn": "بعد تسجيل الدخول، عُد إلى هنا وأدخل بيانات الاعتماد يدويًا ثم احفظها.",
   "llmRouteSignIn": "تسجيل الدخول",
   "llmRouteImport": "استيراد",
   "llmRouteGateway": "بوابة",

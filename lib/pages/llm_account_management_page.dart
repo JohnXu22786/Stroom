@@ -3809,7 +3809,55 @@ class _AccountModelRow extends StatelessWidget {
   }
 }
 
+// Never open a user-supplied endpoint or put a credential in a browser URL.
+Uri? _websiteLogin(String connector, String auth, Object? base) {
+  if (kIsWeb) return null;
+  final address = switch (auth) {
+    'session_token' => const {
+      'deepseek-web': 'https://chat.deepseek.com',
+      'copilot-m365-web': 'https://m365.cloud.microsoft/chat',
+      'kimi-web': 'https://www.kimi.ai',
+      'copilot-web': 'https://copilot.microsoft.com',
+      'venice-web': 'https://venice.ai',
+      'uc': 'https://uncensored.com',
+      'adapta-web': 'https://agent.adapta.one',
+      'chatplayground': 'https://app.chatplayground.ai',
+      'promptql': 'https://prompt.ql.app',
+      'twinmind': 'https://twinmind.com',
+      'syntx': 'https://syntx.ai',
+    }[connector],
+    'cookie' when connector == 'custom-openai-endpoint' ||
+        connector == 'openai-compatibility' => const {
+      conolBase: 'https://conol.ai',
+      grokBase: 'https://grok.com',
+      claudeWebBase: 'https://claude.ai',
+      geminiWebBase: 'https://gemini.google.com',
+      museBase: 'https://www.meta.ai',
+      perplexityBase: 'https://www.perplexity.ai',
+      blackboxBase: 'https://app.blackbox.ai',
+      arenaBase: 'https://arena.ai',
+      t3Base: 'https://t3.chat',
+      innerAiBase: 'https://innerai.com',
+      yuanbaoBase: 'https://yuanbao.tencent.com',
+      huggingChatBase: 'https://huggingface.co/chat',
+      poeWebBase: 'https://poe.com',
+      vercelBase: 'https://v0.dev',
+      zenMuxStudioBase: 'https://zenmux.ai',
+      notionBase: 'https://www.notion.so/login',
+      hyperAgentBase: 'https://hyperagent.com',
+      notrackBase: 'https://notrack.ai',
+    }[base],
+    _ => null,
+  };
+  return address == null ? null : Uri.parse(address);
+}
+
 String _accountActionLabel(AiGatewayAccount account, AppLocalizations? l10n) {
+  if (account.status == AiGatewayAccountStatus.needsAttention &&
+      _websiteLogin(account.connectorType, account.authType,
+          account.endpointConfig['baseUrl']) != null) {
+    return l10n?.llmReauthorize ?? '重新授权';
+  }
   if (account.authType == 'personal' ||
       (account.status == AiGatewayAccountStatus.needsAttention &&
           account.authType == 'oauth')) {
@@ -6064,11 +6112,17 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     return url == null ? null : Uri.parse(url);
   }
 
-  Future<void> _openOfficialApiKeyPage() async {
-    final uri = _officialApiKeyUri;
+  Uri? get _websiteLoginUri =>
+      _websiteLogin(_connectorType, _authType, _endpoint.text.trim());
+
+  Future<void> _openOfficialApiKeyPage() => _openProviderPage(false);
+
+  Future<void> _openProviderPage(bool website) async {
+    Uri? target() => website ? _websiteLoginUri : _officialApiKeyUri;
+    final uri = target();
     if (uri == null) return;
     final browser = await _loginBrowser(context, _providerPresetId ?? _connectorType);
-    if (!mounted || browser == null || uri != _officialApiKeyUri) return;
+    if (!mounted || browser == null || uri != target() || _saving) return;
     var opened = false;
     for (final mode in [
       if (browser == AccountBrowser.tab) LaunchMode.inAppBrowserView,
@@ -6848,6 +6902,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     final custom = _connectorType == 'openai-compatibility' &&
         (_providerPresetId == null || llmAccountShortcutPresets.containsKey(_providerPresetId));
     final cookie = _authType == 'cookie';
+    final websiteLogin = _websiteLoginUri;
     final modelMenu = switch (_connectorType) {
       'kimi-web' => ('kimi', kimiWebModelIds),
       'uc' => ('uc', ucModelSuggestions),
@@ -7848,6 +7903,20 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   !(_authType == 'oauth' &&
                   (oauthLimitation != null || _connectorType == 'qoder'))) ...[
                 const SizedBox(height: 8),
+                if (websiteLogin != null) ...[
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: OutlinedButton.icon(
+                      key: const ValueKey('llm_website_login'),
+                      onPressed: _saving ? null : () => _openProviderPage(true),
+                      icon: const Icon(Icons.open_in_browser),
+                      label: Text(l10n?.llmCliLogin ?? '通过浏览器登录'),
+                    ),
+                  ),
+                  Text(websiteLogin.host),
+                  Text(l10n?.llmWebsiteManualReturn ?? '登录后请返回此处，手动填写凭据并保存。'),
+                  const SizedBox(height: 8),
+                ],
                 if (cookie && _endpoint.text.trim() == museBase)
                   const Text('ecto_1_sess=…; Authorization=…'),
                 if (cookie && _endpoint.text.trim() == geminiWebBase)
