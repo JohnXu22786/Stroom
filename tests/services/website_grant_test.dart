@@ -102,6 +102,12 @@ void main() {
     final grant = await auth.authorize(client, redirect, (uri) async => redirect.replace(
         queryParameters: {'state': uri.queryParameters['state']!, 'code': 'sample'}));
     final restored = await auth.renew(client, grant!.stored);
+    for (final token in ['broken', jwt({'aud': audience, 'exp': 1})]) {
+      final stale = MockClient((_) async => reply({
+        'access_token': token, 'token_type': 'Bearer',
+      }));
+      await expectLater(auth.renew(stale, restored.stored), throwsA(isA<LlmOAuthFlowException>()));
+    }
     audience = 'https://graph.microsoft.com';
     await expectLater(auth.renew(client, restored.stored), throwsA(isA<WebsiteReauthorization>()));
   });
