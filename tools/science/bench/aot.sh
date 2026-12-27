@@ -13,8 +13,8 @@ compile() {
 }
 if [ "${2:-}" = cross ]; then
   compile --target=x86_64 --cpu=x86-64 -o tex.aot
-  # Medium still emits ADDR32 relocations in TeX that overflow on Windows x64.
-  compile --target=x86_64 --cpu=x86-64 --target-abi=msvc --size-level=0 -o windows.aot
+  # Windows x64 cannot resolve the TeX jump tables' absolute 32-bit addresses.
+  compile --target=x86_64 --cpu=x86-64 --target-abi=msvc --disable-llvm-jump-tables -o windows.aot
   compile --target=aarch64 --cpu=generic -o arm.aot
 else
   compile -o tex.aot
