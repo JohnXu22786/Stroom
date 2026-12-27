@@ -3303,17 +3303,27 @@ class LlmAccountConnectorService {
         if (base != notionBase && !refreshRemote && account.models.isNotEmpty) {
           return account.models;
         }
+        WebsiteCookieTurn? turn;
         try {
-          Future<Map<String, String>> headers() async => {'Cookie': await readCookieCredential(account)};
+          final remote = base == huggingChatBase || base == conolBase;
+          final client = remote ? _dio.clone() : _dio;
+          if (remote) {
+            final pending = WebsiteCookieTurn(
+              _CookieAuth.origin(account).origin, await readCookieCredential(account),
+            );
+            turn = pending;
+            client.interceptors.add(pending);
+          }
+          Future<Map<String, String>> headers() async => {'Cookie': turn!.initial};
           final catalog = base == notionBase
               ? {notionSession(await readCookieCredential(account))!.route: 'Notion AI'}
               : base == innerAiBase
               ? {for (final id in await InnerAiChat(_dio, CancelToken(),
                     () async => innerAiToken(await readCookieCredential(account))!).models()) id: id}
               : base == huggingChatBase
-              ? await listHuggingChatModels(HuggingChatClient(_dio, CancelToken(), headers,
-                    onUnauthorized: () => noteRejectedCookie(account)))
-              : (await discoverConolModels(_dio, CancelToken(), headers: headers))
+              ? await listHuggingChatModels(HuggingChatClient(client, CancelToken(), headers,
+                    onUnauthorized: () { turn!.revoked = true; }))
+              : (await discoverConolModels(client, CancelToken(), headers: headers))
                   .map((id, _) => MapEntry(id, id));
           final current = await getAccount(account.id);
           if (current == null || current.authType != 'cookie' ||
@@ -3328,10 +3338,18 @@ class LlmAccountConnectorService {
             capabilities: const {'chat': true, 'streaming': true},
           )];
         } on DioException catch (error) {
-          if (error.response?.statusCode == 401) noteRejectedCookie(account);
+          if (error.response?.statusCode == 401) {
+            if (turn != null) {
+              turn.revoked = true;
+            } else {
+              noteRejectedCookie(account);
+            }
+          }
           throw const LlmAccountConnectorException();
         } catch (_) {
           throw const LlmAccountConnectorException();
+        } finally {
+          if (turn != null && turn.touched) await finishCookieTurn(account, turn);
         }
       }
       // The developer catalog cannot establish Studio model access.
