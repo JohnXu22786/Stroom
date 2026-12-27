@@ -2901,8 +2901,16 @@ class LlmAccountConnectorService {
             if (value != old) await credentialStore.write(ref, value);
             stored = value;
           } catch (_) {
-            await preferences.setString(_deadlineKey(ref), previous);
-            rethrow;
+            // A platform write can fail after committing. Keep deadlines
+            // aligned with the value that actually survived the write.
+            final persisted = await credentialStore.read(ref);
+            if (persisted != value) {
+              if (persisted == old) {
+                await preferences.setString(_deadlineKey(ref), previous);
+              }
+              return;
+            }
+            stored = value;
           }
           _websiteCheckAfter.remove(ref);
         }

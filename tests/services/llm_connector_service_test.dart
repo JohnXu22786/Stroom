@@ -705,7 +705,9 @@ void main() {
     turn.absorb(uri, 'other=evil; Secure; Path=/');
     expect(turn.touched, isFalse);
     turn.absorb(uri, '$name=second; Secure; HttpOnly; Domain=.google.com; Path=/; Max-Age=3600');
+    store.failNextWriteAfterPersist = true;
     await accounts.finishCookieTurn(saved, turn);
+    expect(jsonDecode((await prefs.getString('website.expiry.${saved.credentialRef}'))!), turn.deadlines);
     expect(await service().readCookieCredential(saved), '$name=second');
     final denied = WebsiteCookieTurn(origin, '$name=first')..revoked = true;
     await accounts.finishCookieTurn(saved, denied);
