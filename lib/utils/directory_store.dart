@@ -7,12 +7,18 @@ import 'package:idb_shim/idb_shim.dart';
 import 'package:path/path.dart' as p;
 
 import 'folder_path_utils.dart';
+import 'directory_file_publish_stub.dart'
+    if (dart.library.ffi) 'directory_file_publish_native.dart'
+    as native_publish;
 import 'web_file_store_blob_stub.dart'
-    if (dart.library.js_interop) 'web_file_store_blob_web.dart' as blobs;
+    if (dart.library.js_interop) 'web_file_store_blob_web.dart'
+    as blobs;
 
 typedef DirectoryFileStat = ({int size, DateTime modified});
 
 typedef DirectoryEntry = ({String path, bool isFolder});
+
+const _folderOwnershipPrefix = '.stroom-tmp-unified-owner-';
 
 // Fold both capital and lower-case forms such as ẞ and ß before comparison.
 String directoryPathKey(String path) => path.toLowerCase().toUpperCase();
@@ -37,8 +43,8 @@ class DirectoryConflict implements Exception {
 /// One library. Callers retain the actual path returned by each addition.
 class DirectoryStore {
   DirectoryStore.native(this.root, {required String documentsPath})
-      : _directory = p.join(documentsPath, root),
-        _database = null {
+    : _directory = p.join(documentsPath, root),
+      _database = null {
     _validateRoot();
     if (!p.isAbsolute(documentsPath)) throw ArgumentError.value(documentsPath);
   }
@@ -61,8 +67,8 @@ class DirectoryStore {
   }
 
   DirectoryStore.web(this.root, {String databaseName = 'stroom_directories'})
-      : _directory = null,
-        _database = databaseName {
+    : _directory = null,
+      _database = databaseName {
     _validateRoot();
   }
 
@@ -105,26 +111,173 @@ class DirectoryStore {
   /// A case-distinct sibling, even a link excluded from list(), would
   /// prevent exact restoration if the other half of an audio operation fails.
   Future<void> checkRestorable(String path) => _run((s) async {
-        await s.require(path, folder: false);
-        final parent = FolderPathUtils.getParentFolderPath(path);
-        final key = directoryPathKey(path);
-        if ((await s.children(parent))
-            .keys
-            .any((name) => name != path && directoryPathKey(name) == key)) {
-          throw DirectoryConflict(path);
-        }
-      });
+    await s.require(path, folder: false);
+    final parent = FolderPathUtils.getParentFolderPath(path);
+    final key = directoryPathKey(path);
+    if ((await s.children(parent)).keys
+        .any((name) => name != path && directoryPathKey(name) == key)) {
+      throw DirectoryConflict(path);
+    }
+  });
 
-  Future<String> createFolder(String path, {bool exact = false}) =>
-      _run((s) async {
-        final target = await s.destination(path, folder: true, exact: exact);
-        if (s.web != null) {
-          await s.web!.put(true, '$root/$target/');
-        } else {
-          await Directory(s.local(target)).create();
+  Future<String> createFolder(
+    String path, {
+    bool exact = false,
+    String? webReceiptKey,
+    Future<Uint8List> Function(String targetPath)? webReceipt,
+    String? ownershipToken,
+  }) => _run((s) async {
+    final target = await s.destination(path, folder: true, exact: exact);
+    if (s.web != null) {
+      if (webReceiptKey != null && webReceipt != null) {
+        await s.web!.add(true, '$root/$target/');
+        if (ownershipToken != null) {
+          await s.web!.add(
+            true,
+            '$root/$target/$_folderOwnershipPrefix$ownershipToken/',
+          );
         }
-        return target;
+        await s.web!.put(await webReceipt(target), webReceiptKey);
+      } else {
+        await s.web!.put(true, '$root/$target/');
+      }
+    } else {
+      if (ownershipToken == null) {
+        await Directory(s.local(target)).create();
+      } else {
+        final staged = Directory(
+          p.join(
+            p.dirname(s.local(target)),
+            '.stroom-tmp-folder-stage-$ownershipToken',
+          ),
+        );
+        native_publish.createDirectoryWithoutReplacement(staged.path);
+        final owner = Directory(
+          p.join(staged.path, '$_folderOwnershipPrefix$ownershipToken'),
+        );
+        native_publish.createDirectoryWithoutReplacement(owner.path);
+        native_publish.moveDirectoryWithoutReplacement(
+          staged.path,
+          s.local(target),
+        );
+      }
+    }
+    return target;
+  }, write: true);
+
+  Future<void> clearFolderOwnership(String path, String ownershipToken) =>
+      _run((s) async {
+        if (s.web != null) {
+          final marker = '$root/$path/$_folderOwnershipPrefix$ownershipToken/';
+          if (await s.web!.count(marker) != 0) {
+            await s.web!.delete(marker);
+          }
+          return;
+        }
+        final parent = FolderPathUtils.getParentFolderPath(path);
+        if (parent.isNotEmpty) {
+          try {
+            await s.require(parent, folder: true);
+          } on DirectoryEntryUnavailable {
+            return;
+          }
+        }
+        if (FileSystemEntity.typeSync(s.local(path), followLinks: false) !=
+            FileSystemEntityType.directory) {
+          return;
+        }
+        final owner = Directory(
+          p.join(s.local(path), '$_folderOwnershipPrefix$ownershipToken'),
+        );
+        if (FileSystemEntity.typeSync(owner.path, followLinks: false) ==
+            FileSystemEntityType.directory) {
+          try {
+            await owner.delete();
+          } on FileSystemException {
+            // Preserve any unrelated content added to the private marker dir.
+          }
+        }
       }, write: true);
+
+  Future<String?> folderOwnershipToken(String path) => _run((s) async {
+    if (s.web != null) {
+      final prefix = '$root/$path/';
+      final candidates = <String>[];
+      for (final key in await s.keys(prefix)) {
+        if (key == prefix || !key.endsWith('/')) continue;
+        final child = key.substring(prefix.length, key.length - 1);
+        if (!child.contains('/') && child.startsWith(_folderOwnershipPrefix)) {
+          candidates.add(child.substring(_folderOwnershipPrefix.length));
+        }
+      }
+      return candidates.length == 1 ? candidates.single : null;
+    }
+    try {
+      await s.require(path, folder: true);
+    } on DirectoryEntryUnavailable {
+      return null;
+    }
+    final prefix = _folderOwnershipPrefix;
+    final tokens = <String>[];
+    await for (final entity in Directory(
+      s.local(path),
+    ).list(followLinks: false)) {
+      final name = p.basename(entity.path);
+      if (entity is Directory && name.startsWith(prefix)) {
+        tokens.add(name.substring(prefix.length));
+      }
+    }
+    return tokens.length == 1 ? tokens.single : null;
+  });
+
+  Future<void> recoverNativeFolderStage(String path, String token) => _run((
+    s,
+  ) async {
+    if (s.web != null) return;
+    final target = s.local(path);
+    final staged = p.join(p.dirname(target), '.stroom-tmp-folder-stage-$token');
+    final marker = p.join(staged, '$_folderOwnershipPrefix$token');
+    final parent = FolderPathUtils.getParentFolderPath(path);
+    if (parent.isNotEmpty) {
+      try {
+        await s.require(parent, folder: true);
+      } on DirectoryEntryUnavailable {
+        return;
+      }
+    }
+    if (FileSystemEntity.typeSync(staged, followLinks: false) !=
+        FileSystemEntityType.directory) {
+      return;
+    }
+    final stagedEntries = await Directory(staged)
+        .list(followLinks: false)
+        .toList();
+    if (FileSystemEntity.typeSync(marker, followLinks: false) ==
+            FileSystemEntityType.directory &&
+        stagedEntries.length == 1 &&
+        stagedEntries.single.path == marker &&
+        await Directory(marker).list(followLinks: false).isEmpty &&
+        FileSystemEntity.typeSync(target, followLinks: false) ==
+            FileSystemEntityType.notFound) {
+      native_publish.moveDirectoryWithoutReplacement(staged, target);
+      return;
+    }
+    if (FileSystemEntity.typeSync(staged, followLinks: false) !=
+        FileSystemEntityType.directory) {
+      return;
+    }
+    final entries = await Directory(staged).list(followLinks: false).toList();
+    if (entries.isEmpty) {
+      await Directory(staged).delete();
+    } else if (entries.length == 1 &&
+        entries.single.path == marker &&
+        FileSystemEntity.typeSync(marker, followLinks: false) ==
+            FileSystemEntityType.directory &&
+        (await Directory(marker).list(followLinks: false).isEmpty)) {
+      await Directory(marker).delete();
+      await Directory(staged).delete();
+    }
+  }, write: true);
 
   /// End the IndexedDB transaction before awaiting browser media events.
   Future<Object?> _webFile(String path) async {
@@ -138,55 +291,56 @@ class DirectoryStore {
   Future<int> webVideoDuration(String path) async =>
       blobs.videoDurationMillis(await _webFile(path));
 
-  Future<T?> withWebFileUrl<T>(String path, Future<T?> Function(String) use) async =>
-      blobs.withFileUrl(await _webFile(path), use);
+  Future<T?> withWebFileUrl<T>(
+    String path,
+    Future<T?> Function(String) use,
+  ) async => blobs.withFileUrl(await _webFile(path), use);
 
   Future<int> fileSize(String path) => _run((s) async {
-        await s.require(path, folder: false);
-        return s.fileSize(path);
-      });
+    await s.require(path, folder: false);
+    return s.fileSize(path);
+  });
 
   Future<Uint8List> readPrefix(String path, int limit) => _run((s) async {
-        await s.require(path, folder: false);
-        if (s.web != null) {
-          final value = await s.web!.getObject('$root/$path');
-          final prefix = await blobs.readBlobPrefix(value, limit);
-          if (prefix != null) return prefix;
-          final bytes = value as Uint8List;
-          return bytes.length <= limit
-              ? bytes
-              : Uint8List.sublistView(bytes, 0, limit);
-        }
-        final file = await File(s.local(path)).open();
-        try {
-          return await file.read(limit);
-        } finally {
-          await file.close();
-        }
-      });
+    await s.require(path, folder: false);
+    if (s.web != null) {
+      final value = await s.web!.getObject('$root/$path');
+      final prefix = await blobs.readBlobPrefix(value, limit);
+      if (prefix != null) return prefix;
+      final bytes = value as Uint8List;
+      return bytes.length <= limit
+          ? bytes
+          : Uint8List.sublistView(bytes, 0, limit);
+    }
+    final file = await File(s.local(path)).open();
+    try {
+      return await file.read(limit);
+    } finally {
+      await file.close();
+    }
+  });
 
   Future<Uint8List> read(String path, {int? maxBytes}) => _run((s) async {
-        await s.require(path, folder: false);
-        if (s.web != null) {
-          final value = await s.web!.getObject('$root/$path');
-          final size =
-              blobs.blobByteLength(value) ?? (value as Uint8List).length;
-          if (maxBytes != null && size > maxBytes) {
-            throw DirectoryFileTooLarge(maxBytes);
-          }
-          return await blobs.readBlob(value) ?? value as Uint8List;
-        }
-        final file = File(s.local(path));
-        if (maxBytes == null) return file.readAsBytes();
-        final bytes = BytesBuilder(copy: false);
-        await for (final chunk in file.openRead(0, maxBytes + 1)) {
-          if (bytes.length + chunk.length > maxBytes) {
-            throw DirectoryFileTooLarge(maxBytes);
-          }
-          bytes.add(chunk);
-        }
-        return bytes.takeBytes();
-      });
+    await s.require(path, folder: false);
+    if (s.web != null) {
+      final value = await s.web!.getObject('$root/$path');
+      final size = blobs.blobByteLength(value) ?? (value as Uint8List).length;
+      if (maxBytes != null && size > maxBytes) {
+        throw DirectoryFileTooLarge(maxBytes);
+      }
+      return await blobs.readBlob(value) ?? value as Uint8List;
+    }
+    final file = File(s.local(path));
+    if (maxBytes == null) return file.readAsBytes();
+    final bytes = BytesBuilder(copy: false);
+    await for (final chunk in file.openRead(0, maxBytes + 1)) {
+      if (bytes.length + chunk.length > maxBytes) {
+        throw DirectoryFileTooLarge(maxBytes);
+      }
+      bytes.add(chunk);
+    }
+    return bytes.takeBytes();
+  });
 
   Future<String> version(String path) async {
     final value = await stat(path);
@@ -194,191 +348,301 @@ class DirectoryStore {
   }
 
   Future<DirectoryFileStat> stat(String path) => _run((s) async {
-        await s.require(path, folder: false);
-        return s.stat(path);
-      });
+    await s.require(path, folder: false);
+    return s.stat(path);
+  });
 
   /// Use the exact entries returned by each scan. Calling stat(path) separately
   /// for every child would repeatedly enumerate siblings to check spelling.
+  /// Accesses an application-owned key in the same IndexedDB database used
+  /// for this directory root. Reserved recovery keys stay outside user paths.
+  Future<Uint8List?> readWebRecoveryKey(String key) => _run((s) async {
+    if (s.web == null) {
+      throw StateError('Recovery keys are only supported on web');
+    }
+    final value = await s.web!.getObject(key);
+    return value is Uint8List ? Uint8List.fromList(value) : null;
+  });
+
+  Future<void> deleteWebRecoveryKey(String key) => _run((s) async {
+    if (s.web == null) {
+      throw StateError('Recovery keys are only supported on web');
+    }
+    await s.web!.delete(key);
+  }, write: true);
+
   Future<Map<String, DirectoryFileStat>> scanFiles() => _run((s) async {
-        final result = <String, DirectoryFileStat>{};
-        final pending = [''];
-        while (pending.isNotEmpty) {
-          final folder = pending.removeLast();
-          if (folder.isNotEmpty) await s.require(folder, folder: true);
-          for (final entry in (await s.children(folder)).entries) {
-            if (entry.value == _Kind.folder) pending.add(entry.key);
-            if (entry.value == _Kind.file) {
-              result[entry.key] = await s.stat(entry.key);
-            }
-          }
+    final result = <String, DirectoryFileStat>{};
+    final pending = [''];
+    while (pending.isNotEmpty) {
+      final folder = pending.removeLast();
+      if (folder.isNotEmpty) await s.require(folder, folder: true);
+      for (final entry in (await s.children(folder)).entries) {
+        if (entry.value == _Kind.folder) pending.add(entry.key);
+        if (entry.value == _Kind.file) {
+          result[entry.key] = await s.stat(entry.key);
         }
-        return result;
-      });
+      }
+    }
+    return result;
+  });
 
   Future<String?> nativePath(String path) => _run((s) async {
-        await s.require(path, folder: false);
-        return s.web == null ? s.local(path) : null;
-      });
+    await s.require(path, folder: false);
+    return s.web == null ? s.local(path) : null;
+  });
 
-  Future<String> write(String path, Uint8List bytes,
-          {bool replace = false, bool exact = false}) =>
-      _write(path, bytes, replace: replace, exact: exact);
+  Future<String> write(
+    String path,
+    Uint8List bytes, {
+    bool replace = false,
+    bool exact = false,
+  }) => _write(path, bytes, replace: replace, exact: exact);
+
+  /// Creates an exact new file with a durable modification token.
+  Future<String> writeCreatedWithVersion(
+    String path,
+    Uint8List bytes,
+    DateTime modified, {
+    Future<void> Function(String stagedPath, String targetPath)? beforeStage,
+    String? webReceiptKey,
+    Future<Uint8List> Function(String targetPath)? webReceipt,
+
+    /// Simulates a concurrent creator after validation in race-safety tests.
+    Future<void> Function()? afterDestinationCheck,
+  }) async {
+    await _write(
+      path,
+      bytes,
+      replace: false,
+      exact: true,
+      modified: modified,
+      publishWithoutReplacement: true,
+      afterDestinationCheck: afterDestinationCheck,
+      beforeStage: beforeStage,
+      webReceiptKey: webReceiptKey,
+      webReceipt: webReceipt,
+    );
+    return '${bytes.length}:${modified.microsecondsSinceEpoch}';
+  }
 
   Future<String> restore(String path, Uint8List bytes, DateTime modified) =>
       _write(path, bytes, replace: false, exact: true, modified: modified);
 
   /// Stage the replacement and persist references to its actual timestamp
   /// before committing the new bytes.
-  Future<String> edit(String path, Uint8List bytes,
-      {required String source,
-      required String before,
-      required Future<void> Function(String) prepare}) async {
+  Future<String> edit(
+    String path,
+    Uint8List bytes, {
+    required String source,
+    required String before,
+    required Future<void> Function(String) prepare,
+  }) async {
     // An unrelated async write would let IndexedDB auto-commit the
     // directory transaction. Prepare first and verify the source in it.
     if (_database != null) {
       final modified = DateTime.fromMillisecondsSinceEpoch(
-          DateTime.now().millisecondsSinceEpoch);
+        DateTime.now().millisecondsSinceEpoch,
+      );
       await prepare('${bytes.length}:${modified.microsecondsSinceEpoch}');
-      return _write(path, bytes,
-          replace: path == source,
-          exact: true,
-          modified: modified,
-          expected: (source: source, version: before));
-    }
-    return _write(path, bytes,
+      return _write(
+        path,
+        bytes,
         replace: path == source,
         exact: true,
-        prepare: prepare,
-        expected: (source: source, version: before));
+        modified: modified,
+        expected: (source: source, version: before),
+      );
+    }
+    return _write(
+      path,
+      bytes,
+      replace: path == source,
+      exact: true,
+      prepare: prepare,
+      expected: (source: source, version: before),
+    );
   }
 
-  Future<String> _write(String path, Uint8List bytes,
-          {required bool replace,
-          required bool exact,
-          DateTime? modified,
-          ({String source, String version})? expected,
-          Future<void> Function(String)? prepare}) =>
-      _run((s) async {
-        Future<void> verify() async {
-          if (expected == null) return;
-          await s.require(expected.source, folder: false);
-          final stat = await s.stat(expected.source);
-          if ('${stat.size}:${stat.modified.microsecondsSinceEpoch}' !=
-              expected.version) {
-            throw DirectoryEntryUnavailable(expected.source);
-          }
-        }
+  Future<String> _write(
+    String path,
+    Uint8List bytes, {
+    required bool replace,
+    required bool exact,
+    DateTime? modified,
+    ({String source, String version})? expected,
+    Future<void> Function(String)? prepare,
+    bool publishWithoutReplacement = false,
+    Future<void> Function()? afterDestinationCheck,
+    Future<void> Function(String stagedPath, String targetPath)? beforeStage,
+    String? webReceiptKey,
+    Future<Uint8List> Function(String targetPath)? webReceipt,
+  }) => _run((s) async {
+    Future<void> verify() async {
+      if (expected == null) return;
+      await s.require(expected.source, folder: false);
+      final stat = await s.stat(expected.source);
+      if ('${stat.size}:${stat.modified.microsecondsSinceEpoch}' !=
+          expected.version) {
+        throw DirectoryEntryUnavailable(expected.source);
+      }
+    }
 
-        var target = path;
-        if (replace) {
-          await s.require(path, folder: false);
+    var target = path;
+    if (replace) {
+      await s.require(path, folder: false);
+    } else {
+      target = await s.destination(path, folder: false, exact: exact);
+    }
+    if (s.web != null) {
+      // IndexedDB clones a view's entire backing buffer.
+      final payload = bytes.length == bytes.buffer.lengthInBytes
+          ? bytes
+          : Uint8List.fromList(bytes);
+      // Keep large attachments as Blobs so a bounded read can check
+      // the size without first materializing the entire file.
+      final file = blobs.createLibraryFile(payload, modified: modified);
+      if (expected != null) await verify();
+      if (publishWithoutReplacement) {
+        if (webReceiptKey != null && webReceipt != null) {
+          await s.addWithReceipt(
+            file,
+            '$root/$target',
+            webReceiptKey,
+            await webReceipt(target),
+          );
         } else {
-          target = await s.destination(path, folder: false, exact: exact);
+          await s.web!.add(file, '$root/$target');
         }
-        if (s.web != null) {
-          // IndexedDB clones a view's entire backing buffer.
-          final payload = bytes.length == bytes.buffer.lengthInBytes
-              ? bytes
-              : Uint8List.fromList(bytes);
-          // Keep large attachments as Blobs so a bounded read can check
-          // the size without first materializing the entire file.
-          final file = blobs.createLibraryFile(payload, modified: modified);
-          if (expected != null) await verify();
-          await s.web!.put(file, '$root/$target');
-        } else {
-          await s.stage(target, (temp) async {
-            await File(temp).writeAsBytes(bytes, flush: true);
-            if (modified != null) await File(temp).setLastModified(modified);
-            if (prepare != null) {
-              final time =
-                  (await File(temp).lastModified()).microsecondsSinceEpoch;
-              await prepare('${bytes.length}:$time');
-              await verify();
-            }
-          }, replace: replace);
-        }
-        return target;
-      }, write: true);
+      } else {
+        await s.web!.put(file, '$root/$target');
+      }
+    } else {
+      await s.stage(
+        target,
+        (temp) async {
+          await File(temp).writeAsBytes(bytes, flush: true);
+          if (modified != null) await File(temp).setLastModified(modified);
+          if (prepare != null) {
+            final time = (await File(
+              temp,
+            ).lastModified()).microsecondsSinceEpoch;
+            await prepare('${bytes.length}:$time');
+            await verify();
+          }
+        },
+        replace: replace,
+        publishWithoutReplacement: publishWithoutReplacement,
+        afterDestinationCheck: afterDestinationCheck,
+        beforeStage: beforeStage,
+      );
+    }
+    return target;
+  }, write: true);
 
   /// Stream large native downloads directly into the destination's staging
   /// area, without allocating a second copy in memory.
   Future<String> importNativeFile(
-          String source, String path, bool Function() cancelled) =>
-      _run((s) async {
-        if (s.web != null) throw UnsupportedError('Native file import');
-        final target = await s.destination(path, folder: false, exact: false);
-        await s.stage(target, (temp) async {
-          await File(source)
-              .openRead()
-              .takeWhile((_) => !cancelled())
-              .pipe(File(temp).openWrite());
-          if (cancelled()) throw StateError('Import cancelled');
-        });
-        return target;
-      }, write: true);
+    String source,
+    String path,
+    bool Function() cancelled,
+  ) => _run((s) async {
+    if (s.web != null) throw UnsupportedError('Native file import');
+    final target = await s.destination(path, folder: false, exact: false);
+    await s.stage(target, (temp) async {
+      await File(source)
+          .openRead()
+          .takeWhile((_) => !cancelled())
+          .pipe(File(temp).openWrite());
+      if (cancelled()) throw StateError('Import cancelled');
+    });
+    return target;
+  }, write: true);
 
-  Future<String> copy(String source, String destination,
-          {bool? folder, bool exact = false}) =>
-      _transfer(source, destination,
-          move: false, expectedFolder: folder, exact: exact);
+  Future<String> copy(
+    String source,
+    String destination, {
+    bool? folder,
+    bool exact = false,
+  }) => _transfer(
+    source,
+    destination,
+    move: false,
+    expectedFolder: folder,
+    exact: exact,
+  );
 
   Future<String> move(String source, String destination, {bool? folder}) =>
       _transfer(source, destination, move: true, expectedFolder: folder);
 
-  Future<String> _transfer(String source, String path,
-          {required bool move, bool? expectedFolder, bool exact = false}) =>
-      _run((s) async {
-        final folder = await s.require(source, folder: expectedFolder);
-        if (folder &&
-            directoryPathKey(path).startsWith('${directoryPathKey(source)}/')) {
-          throw ArgumentError.value(path);
-        }
-        final target =
-            await s.destination(path, folder: folder, exact: move || exact);
-        if (s.web != null) {
-          await s.changeKeys(source, target, remove: move);
-        } else if (move) {
-          final entity =
-              folder ? Directory(s.local(source)) : File(s.local(source));
-          await entity.rename(s.local(target));
-        } else {
-          await s.stage(target, (temp) => s.copyTree(source, temp, folder));
-        }
-        return target;
-      }, write: true);
+  Future<String> _transfer(
+    String source,
+    String path, {
+    required bool move,
+    bool? expectedFolder,
+    bool exact = false,
+  }) => _run((s) async {
+    final folder = await s.require(source, folder: expectedFolder);
+    if (folder &&
+        directoryPathKey(path).startsWith('${directoryPathKey(source)}/')) {
+      throw ArgumentError.value(path);
+    }
+    final target = await s.destination(
+      path,
+      folder: folder,
+      exact: move || exact,
+    );
+    if (s.web != null) {
+      await s.changeKeys(source, target, remove: move);
+    } else if (move) {
+      final entity = folder
+          ? Directory(s.local(source))
+          : File(s.local(source));
+      await entity.rename(s.local(target));
+    } else {
+      await s.stage(target, (temp) => s.copyTree(source, temp, folder));
+    }
+    return target;
+  }, write: true);
 
-  Future<void> delete(String path,
-          {bool fileOnly = false, bool folderOnly = false}) =>
-      _delete(path, fileOnly: fileOnly, folderOnly: folderOnly);
+  Future<void> delete(
+    String path, {
+    bool fileOnly = false,
+    bool folderOnly = false,
+  }) => _delete(path, fileOnly: fileOnly, folderOnly: folderOnly);
 
   Future<void> deleteFileIfVersion(String path, String version) =>
       _delete(path, fileOnly: true, expectedVersion: version);
 
-  Future<void> _delete(String path,
-          {bool fileOnly = false,
-          bool folderOnly = false,
-          String? expectedVersion}) =>
-      _run((s) async {
-        final folder = await s.require(path,
-            folder: fileOnly
-                ? false
-                : folderOnly
-                    ? true
-                    : null);
-        if (expectedVersion != null) {
-          final value = await s.stat(path);
-          if ('${value.size}:${value.modified.microsecondsSinceEpoch}' !=
-              expectedVersion) return;
-        }
-        if (s.web != null) {
-          await s.changeKeys(path, null, remove: true);
-        } else if (folder) {
-          await Directory(s.local(path)).delete(recursive: true);
-        } else {
-          await File(s.local(path)).delete();
-        }
-      }, write: true);
+  Future<void> _delete(
+    String path, {
+    bool fileOnly = false,
+    bool folderOnly = false,
+    String? expectedVersion,
+  }) => _run((s) async {
+    final folder = await s.require(
+      path,
+      folder: fileOnly
+          ? false
+          : folderOnly
+          ? true
+          : null,
+    );
+    if (expectedVersion != null) {
+      final value = await s.stat(path);
+      if ('${value.size}:${value.modified.microsecondsSinceEpoch}' !=
+          expectedVersion) {
+        return;
+      }
+    }
+    if (s.web != null) {
+      await s.changeKeys(path, null, remove: true);
+    } else if (folder) {
+      await Directory(s.local(path)).delete(recursive: true);
+    } else {
+      await File(s.local(path)).delete();
+    }
+  }, write: true);
 
   // Include name selection in the critical section, even across instances.
   static Future<void>? _pending;
@@ -404,14 +668,21 @@ class DirectoryStore {
   }
 
   Future<T> _transaction<T>(
-      Future<T> Function(_Session) action, bool write) async {
-    final db = await idbFactoryWeb.open(_database!, version: 1,
-        onUpgradeNeeded: (event) {
-      event.transaction.database.createObjectStore('entries');
-    });
+    Future<T> Function(_Session) action,
+    bool write,
+  ) async {
+    final db = await idbFactoryWeb.open(
+      _database!,
+      version: 1,
+      onUpgradeNeeded: (event) {
+        event.transaction.database.createObjectStore('entries');
+      },
+    );
     try {
-      final tx =
-          db.transaction('entries', write ? idbModeReadWrite : idbModeReadOnly);
+      final tx = db.transaction(
+        'entries',
+        write ? idbModeReadWrite : idbModeReadOnly,
+      );
       final completed = tx.completed;
       // A failed request can also reject the transaction before we await it.
       completed.ignore();
@@ -446,7 +717,7 @@ class _Session {
       final value = await web!.getObject('$root/$path');
       return (
         size: blobs.blobByteLength(value)!,
-        modified: blobs.libraryFileModified(value)
+        modified: blobs.libraryFileModified(value),
       );
     }
     final info = await File(local(path)).stat();
@@ -471,7 +742,11 @@ class _Session {
   Future<List<String>> keys(String prefix) async {
     // '/' is immediately followed by '0' in IndexedDB string key order.
     final range = KeyRange.bound(
-        prefix, '${prefix.substring(0, prefix.length - 1)}0', false, true);
+      prefix,
+      '${prefix.substring(0, prefix.length - 1)}0',
+      false,
+      true,
+    );
     return (await web!.getAllKeys(range)).cast<String>();
   }
 
@@ -491,19 +766,29 @@ class _Session {
       for (final key in await keys(start)) {
         if (key == start) continue; // The folder's own marker.
         final directory = key.endsWith('/');
-        final path =
-            key.substring(root.length + 1, key.length - (directory ? 1 : 0));
-        if (!path.substring(prefix.length).contains('/')) {
+        final path = key.substring(
+          root.length + 1,
+          key.length - (directory ? 1 : 0),
+        );
+        final name = path.substring(prefix.length);
+        if (!name.contains('/') &&
+            directory &&
+            name.startsWith(_folderOwnershipPrefix)) {
+          continue;
+        }
+        if (!name.contains('/')) {
           result[path] = directory ? _Kind.folder : _Kind.file;
         }
       }
     } else {
-      await for (final entity
-          in Directory(local(folder)).list(followLinks: false)) {
+      await for (final entity in Directory(
+        local(folder),
+      ).list(followLinks: false)) {
         final name = p.basename(entity.path);
         if (entity is Directory && name.startsWith(_temporary)) continue;
-        result['$prefix$name'] =
-            _valid(name) ? await _nativeKind(entity.path) : _Kind.unsafe;
+        result['$prefix$name'] = _valid(name)
+            ? await _nativeKind(entity.path)
+            : _Kind.unsafe;
       }
     }
     return result;
@@ -554,8 +839,11 @@ class _Session {
     throw ArgumentError.value(path);
   }
 
-  Future<String> destination(String path,
-      {required bool folder, bool exact = false}) async {
+  Future<String> destination(
+    String path, {
+    required bool folder,
+    bool exact = false,
+  }) async {
     _validate(path);
     final parent = FolderPathUtils.getParentFolderPath(path);
     if (parent.isNotEmpty) await require(parent, folder: true);
@@ -564,15 +852,18 @@ class _Session {
     final occupied = web != null
         ? (await children(parent)).keys.map(directoryPathKey).toSet()
         : await Directory(local(parent))
-            .list(followLinks: false)
-            .map((entity) =>
-                directoryPathKey('$prefix${p.basename(entity.path)}'))
-            .toSet();
+              .list(followLinks: false)
+              .map(
+                (entity) =>
+                    directoryPathKey('$prefix${p.basename(entity.path)}'),
+              )
+              .toSet();
     var ext = folder ? '' : p.posix.extension(path);
     final name = p.posix.basename(path);
     final stem = name.substring(0, name.length - ext.length).runes.toList();
     // Keep room for the optional .txt companion when numbering audio.
-    final audioPrimary = p.basename(root) == 'tts_audio' &&
+    final audioPrimary =
+        p.basename(root) == 'tts_audio' &&
         !folder &&
         !path.toLowerCase().endsWith('.txt');
     final limit = audioPrimary ? 251 : 255;
@@ -610,22 +901,39 @@ class _Session {
     return candidate;
   }
 
-  Future<void> stage(String path, Future<void> Function(String) build,
-      {bool replace = false}) async {
+  Future<void> stage(
+    String path,
+    Future<void> Function(String) build, {
+    bool replace = false,
+    bool publishWithoutReplacement = false,
+    Future<void> Function()? afterDestinationCheck,
+    Future<void> Function(String stagedPath, String targetPath)? beforeStage,
+  }) async {
     final target = local(path);
     final temp = await Directory(p.dirname(target)).createTemp(_temporary);
+    var retainForRecovery = false;
     try {
       final payload = p.join(temp.path, 'payload');
+      await beforeStage?.call(payload, target);
+      retainForRecovery = beforeStage != null;
       await build(payload);
       final entity = await Directory(payload).exists()
           ? Directory(payload)
           : File(payload);
       // A long stream or reference write can outlive the original check.
-      if (!replace)
+      if (!replace) {
         await destination(path, folder: entity is Directory, exact: true);
-      await entity.rename(target);
+      }
+      await afterDestinationCheck?.call();
+      if (publishWithoutReplacement && entity is File) {
+        native_publish.publishFileWithoutReplacement(entity.path, target);
+      } else {
+        await entity.rename(target);
+      }
     } finally {
-      await temp.delete(recursive: true);
+      if (!retainForRecovery) {
+        await temp.delete(recursive: true);
+      }
     }
   }
 
@@ -639,13 +947,19 @@ class _Session {
       if (child.value == _Kind.unsafe) {
         throw StateError('Unsafe entry: ${child.key}');
       }
-      await copyTree(child.key, p.join(target, p.posix.basename(child.key)),
-          child.value == _Kind.folder);
+      await copyTree(
+        child.key,
+        p.join(target, p.posix.basename(child.key)),
+        child.value == _Kind.folder,
+      );
     }
   }
 
-  Future<void> changeKeys(String source, String? target,
-      {required bool remove}) async {
+  Future<void> changeKeys(
+    String source,
+    String? target, {
+    required bool remove,
+  }) async {
     final key = '$root/$source';
     final subtree = await keys('$key/');
     for (final old in subtree.isEmpty ? [key] : subtree) {
@@ -655,5 +969,16 @@ class _Session {
       }
       if (remove) await web!.delete(old);
     }
+  }
+
+  Future<void> addWithReceipt(
+    Object value,
+    String key,
+    String receiptKey,
+    Uint8List receipt,
+  ) async {
+    if (web == null) throw StateError('Receipts are only supported on web');
+    await web!.add(value, key);
+    await web!.put(receipt, receiptKey);
   }
 }

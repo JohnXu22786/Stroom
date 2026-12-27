@@ -12,7 +12,8 @@ import 'directory_store.dart';
 import '../services/attachment_storage.dart';
 import '../services/directory_mode.dart';
 import 'web_file_store_blob_stub.dart'
-    if (dart.library.js_interop) 'web_file_store_blob_web.dart' as blob_store;
+    if (dart.library.js_interop) 'web_file_store_blob_web.dart'
+    as blob_store;
 
 class WebFileStoreReadLimitExceededException implements Exception {
   const WebFileStoreReadLimitExceededException(
@@ -66,8 +67,7 @@ class WebFileStore {
   static Future<Object?> waitForRequestAndTransactionCompletionForTesting(
     Future<Object?> request,
     Future<void> completed,
-  ) =>
-      _waitForRequestAndTransactionCompletion(request, completed);
+  ) => _waitForRequestAndTransactionCompletion(request, completed);
 
   static Future<Object?> _waitForRequestAndTransactionCompletion(
     Future<Object?> request,
@@ -298,37 +298,41 @@ class WebFileStore {
   static int _prefixLength(int length, int maxBytes) =>
       length < maxBytes ? length : maxBytes;
 
-  static Uint8List? _prefixBytes(dynamic value, int maxBytes) =>
-      switch (value) {
-        Uint8List bytes => Uint8List.fromList(Uint8List.sublistView(
-            bytes,
-            0,
-            _prefixLength(bytes.length, maxBytes),
-          )),
-        ByteBuffer buffer => Uint8List.fromList(Uint8List.view(
-            buffer,
-            0,
-            _prefixLength(buffer.lengthInBytes, maxBytes),
-          )),
-        TypedData data => Uint8List.fromList(Uint8List.view(
-            data.buffer,
-            data.offsetInBytes,
-            _prefixLength(data.lengthInBytes, maxBytes),
-          )),
-        List<int> bytes => Uint8List.fromList(bytes.take(maxBytes).toList()),
-        _ => null,
-      };
+  static Uint8List? _prefixBytes(
+    dynamic value,
+    int maxBytes,
+  ) => switch (value) {
+    Uint8List bytes => Uint8List.fromList(
+      Uint8List.sublistView(bytes, 0, _prefixLength(bytes.length, maxBytes)),
+    ),
+    ByteBuffer buffer => Uint8List.fromList(
+      Uint8List.view(buffer, 0, _prefixLength(buffer.lengthInBytes, maxBytes)),
+    ),
+    TypedData data => Uint8List.fromList(
+      Uint8List.view(
+        data.buffer,
+        data.offsetInBytes,
+        _prefixLength(data.lengthInBytes, maxBytes),
+      ),
+    ),
+    List<int> bytes => Uint8List.fromList(bytes.take(maxBytes).toList()),
+    _ => null,
+  };
 
   // Existing task-flow readers pass rooted keys. Once converted, never
   // fall back to an old blob when a directory entry is unavailable.
   static Future<({DirectoryStore store, String path})?> _directoryKey(
-      String key) async {
+    String key,
+  ) async {
     final slash = key.indexOf('/');
     if (slash <= 0) return null;
     final root = key.substring(0, slash);
     final path = key.substring(slash + 1);
     if (root == 'attachments' && AttachmentStorage.directoryMode) {
       return (store: await AttachmentStorage.directory, path: path);
+    }
+    if (root == 'files' && DirectoryMode.enabled && DirectoryMode.unified) {
+      return (store: await DirectoryMode.store(root), path: path);
     }
     if (!DirectoryMode.enabled ||
         !const {'tts_audio', 'pictures', 'videos', 'texts'}.contains(root))
@@ -390,12 +394,12 @@ class WebFileStore {
   }
 
   static int? _byteLength(dynamic value) => switch (value) {
-        _ when blob_store.isBlob(value) => blob_store.blobByteLength(value),
-        ByteBuffer buffer => buffer.lengthInBytes,
-        TypedData data => data.lengthInBytes,
-        List<int> bytes => bytes.length,
-        _ => null,
-      };
+    _ when blob_store.isBlob(value) => blob_store.blobByteLength(value),
+    ByteBuffer buffer => buffer.lengthInBytes,
+    TypedData data => data.lengthInBytes,
+    List<int> bytes => bytes.length,
+    _ => null,
+  };
 
   static Future<void> _checkReadLimit(dynamic value, int? maxBytes) async {
     if (maxBytes == null) return;
@@ -426,8 +430,11 @@ class WebFileStore {
   }
 
   /// 读取文件
-  static Future<Uint8List?> read(String key,
-      {int? maxBytes, bool readOnly = false}) async {
+  static Future<Uint8List?> read(
+    String key, {
+    int? maxBytes,
+    bool readOnly = false,
+  }) async {
     final entry = await _directoryKey(key);
     if (entry != null) {
       if (!DirectoryStore.isValidPath(entry.path)) return null;
@@ -436,8 +443,10 @@ class WebFileStore {
       } on DirectoryEntryUnavailable {
         return null;
       } on DirectoryFileTooLarge catch (e) {
-        throw WebFileStoreReadLimitExceededException(e.limit,
-            headerBytes: await entry.store.readPrefix(entry.path, 32));
+        throw WebFileStoreReadLimitExceededException(
+          e.limit,
+          headerBytes: await entry.store.readPrefix(entry.path, 32),
+        );
       }
     }
     if (_testMode) {
@@ -510,8 +519,8 @@ class WebFileStore {
     final completed = transaction.completed;
     final request = _isAttachmentKey(key)
         ? blob_store
-            .migrateStoredValueToBlob(transaction.objectStore('files'), key)
-            .then<Object?>((result) => result.value)
+              .migrateStoredValueToBlob(transaction.objectStore('files'), key)
+              .then<Object?>((result) => result.value)
         : transaction.objectStore('files').getObject(key);
     unawaited(
       cancelToken.whenCancel.then<void>((_) {
@@ -554,8 +563,9 @@ class WebFileStore {
     if (_testMode) return false;
     final db = await _database;
     final checkTxn = db.transaction('files', idbModeReadOnly);
-    final marker =
-        await checkTxn.objectStore('files').getObject(_formatMarkerKey);
+    final marker = await checkTxn
+        .objectStore('files')
+        .getObject(_formatMarkerKey);
     await checkTxn.completed;
     if (marker == _currentFormatVersion) return false;
 
@@ -612,7 +622,7 @@ class WebFileStore {
     final store = txn.objectStore('files');
     await Future.wait([
       store.delete(key),
-      if (_isAttachmentKey(key)) store.delete(_revisionKey(key))
+      if (_isAttachmentKey(key)) store.delete(_revisionKey(key)),
     ]);
     await txn.completed;
   }
@@ -693,7 +703,7 @@ class WebFileStore {
         final key = cwv.key as String;
         await Future.wait([
           cwv.delete(),
-          if (_isAttachmentKey(key)) store.delete(_revisionKey(key))
+          if (_isAttachmentKey(key)) store.delete(_revisionKey(key)),
         ]);
       }
     }
