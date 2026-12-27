@@ -33,8 +33,8 @@ void main() {
     expect(siteLoginCookie('www.perplexity.ai', {'$key.0': 'a', '$key.1': 'b'}), isNotNull);
   });
 
-  for (final cancel in [true, false]) {
-    testWidgets('import requires a live login page (cancel=$cancel)', (tester) async {
+  for (final (cancel, reconnect) in [(true, true), (false, true), (true, false), (false, false)]) {
+    testWidgets('import requires a live login page (cancel=$cancel, reconnect=$reconnect)', (tester) async {
       const channel = MethodChannel('stroom/site-login/claude.ai/42');
       final messenger = tester.binding.defaultBinaryMessenger;
       final reply = Completer<Map<String, String>>();
@@ -50,6 +50,7 @@ void main() {
       await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) =>
           TextButton(onPressed: () => Navigator.of(context).push<void>(
             MaterialPageRoute<void>(builder: (_) => SiteLoginPage(host: 'claude.ai',
+              reconnectName: reconnect ? 'Work account' : null,
               onImport: imports.add,
               testView: (ready) {
                 created = ready;
@@ -61,6 +62,7 @@ void main() {
       await tester.pumpAndSettle();
       created(42);
       await tester.pump();
+      expect(find.textContaining('Work account'), reconnect ? findsOneWidget : findsNothing);
       expect(calls, isEmpty);
       await tester.tap(find.byIcon(Icons.login));
       await tester.pump();

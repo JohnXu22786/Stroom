@@ -6144,7 +6144,13 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     if (!mounted || browser == null || uri != target() || _saving) return;
     if (website && browser == AccountBrowser.embedded) {
       final base = _endpoint.text.trim();
-      bool emptySiteDraft() => widget.account == null && !widget.hasCredential &&
+      final original = widget.account;
+      bool emptySiteDraft() => identical(widget.account, original) &&
+          (original == null ? !widget.hasCredential :
+              original.status == AiGatewayAccountStatus.needsAttention &&
+              _status == original.status && original.authType == 'cookie' &&
+              original.connectorType == _connectorType &&
+              original.endpointConfig['baseUrl'] == base) &&
           _credential.text.isEmpty && _authType == 'cookie' &&
           _endpoint.text.trim() == base && const {
             claudeWebBase, grokBase, arenaBase, poeWebBase, perplexityBase, zenMuxStudioBase,
@@ -6152,7 +6158,10 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       if (!kIsWeb && (Platform.isIOS || Platform.isMacOS) && emptySiteDraft()) {
         final generation = _credentialInputGeneration;
         await Navigator.of(context, rootNavigator: true).push<void>(
-          MaterialPageRoute<void>(builder: (_) => SiteLoginPage(host: Uri.parse(base).host, onImport: (cookie) {
+          MaterialPageRoute<void>(builder: (_) => SiteLoginPage(
+            host: Uri.parse(base).host,
+            reconnectName: original?.displayName,
+            onImport: (cookie) {
             if (!mounted || _saving || generation != _credentialInputGeneration ||
                 uri != target() || !emptySiteDraft()) return;
             setState(() {
