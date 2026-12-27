@@ -6,6 +6,7 @@ import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/widgets/code_block_source_widget.dart';
 import 'package:stroom/widgets/html_code_block_widget.dart';
+import 'package:stroom/widgets/mermaid_render_widget.dart';
 import 'package:stroom/widgets/science/scientific_diagram.dart';
 import 'package:stroom/widgets/science/science_renderer.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -195,6 +196,9 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
       return sourceAtom(pending
           ? MathSource(source: code, style: style)
           : MarkdownMath.zoomable(tex, style, true));
+    }
+    if (language == 'mermaid' && !pending) {
+      return sourceAtom(MermaidRenderWidget(mermaidCode: code));
     }
     if (ScienceRenderer.languages.contains(language) || isTeX) {
       return sourceAtom(ScientificDiagram(

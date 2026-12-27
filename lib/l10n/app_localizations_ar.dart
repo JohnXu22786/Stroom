@@ -12394,6 +12394,524 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get attachmentExportContinue => 'متابعة النسخ الاحتياطي';
+
+  @override
+  String get mermaidWorkspaceXychart => 'مخطط س وص';
+
+  @override
+  String get mermaidWorkspaceArchitecture => 'البنية';
+
+  @override
+  String get mermaidWorkspaceC4 => 'مخطط C4';
+
+  @override
+  String get mermaidWorkspaceKanban => 'كانبان';
+
+  @override
+  String get mermaidWorkspaceRadar => 'مخطط راداري';
+
+  @override
+  String get mermaidWorkspaceSankey => 'مخطط سانكي';
+
+  @override
+  String get mermaidWorkspaceQuadrant => 'مخطط الأرباع';
+
+  @override
+  String get mermaidWorkspaceTreemap => 'خريطة شجرية';
+
+  @override
+  String get mermaidWorkspaceVenn => 'مخطط فن';
+
+  @override
+  String get mermaidWorkspacePacket => 'مخطط الحزمة';
+
+  @override
+  String get mermaidWorkspaceIshikawa => 'مخطط إيشيكاوا';
+
+  @override
+  String get mermaidWorkspaceCynefin => 'سينيفن';
+
+  @override
+  String get mermaidWorkspaceEventModeling => 'نمذجة الأحداث';
+
+  @override
+  String get mermaidWorkspaceRailroad => 'مخطط بناء الجملة';
+
+  @override
+  String get mermaidWorkspaceWardley => 'خريطة واردلي';
+
+  @override
+  String get mermaidWorkspaceNewchart => 'مخطط جديد';
+
+  @override
+  String get mermaidWorkspacePastecode => 'لصق الكود';
+
+  @override
+  String get mermaidWorkspaceSearchcharts => 'البحث عن مخطط';
+
+  @override
+  String get mermaidWorkspaceAll => 'الكل';
+
+  @override
+  String get mermaidWorkspaceLogic => 'منطق';
+
+  @override
+  String get mermaidWorkspaceData => 'بيانات';
+
+  @override
+  String get mermaidWorkspaceSoftware => 'برمجيات';
+
+  @override
+  String get mermaidWorkspacePlanning => 'تخطيط';
+
+  @override
+  String get mermaidWorkspaceAnalysis => 'تحليل';
+
+  @override
+  String get mermaidWorkspaceRecent => 'الأخيرة';
+
+  @override
+  String get mermaidWorkspaceAllcharts => 'كل المخططات';
+
+  @override
+  String get mermaidWorkspaceNomatches => 'لا توجد نتائج';
+
+  @override
+  String get mermaidWorkspaceView => 'عرض';
+
+  @override
+  String get mermaidWorkspaceVisualeditor => 'محرر مرئي';
+
+  @override
+  String get mermaidWorkspaceAutomatic => 'تلقائي';
+
+  @override
+  String get mermaidWorkspaceStacked => 'أعلى وأسفل';
+
+  @override
+  String get mermaidWorkspaceSidebyside => 'جنبًا إلى جنب';
+
+  @override
+  String get mermaidWorkspaceResizepanels => 'تغيير الحجم';
+
+  @override
+  String get mermaidWorkspaceCodeonly => 'تعديل في الكود';
+
+  @override
+  String get mermaidWorkspaceLastvalidpreview => 'آخر معاينة صالحة';
+
+  @override
+  String get mermaidWorkspaceReferencedvalue =>
+      'للقراءة فقط لأن هذه القيمة مستخدمة';
+
+  @override
+  String get mermaidWorkspaceRenametaskID => 'غيّر معرّف المهمة في الكود أولًا';
+
+  @override
+  String get mermaidWorkspaceProtecteditem =>
+      'الحذف غير متاح للحفاظ على بنية المخطط';
+
+  @override
+  String get mermaidWorkspaceChecksource => 'تحقق من الكود';
+
+  @override
+  String get mermaidWorkspaceCheckfields => 'تحقق من الحقول';
+
+  @override
+  String get mermaidWorkspaceAddstep => 'إضافة خطوة';
+
+  @override
+  String get mermaidWorkspaceAdddecision => 'إضافة قرار';
+
+  @override
+  String get mermaidWorkspaceConnect => 'ربط';
+
+  @override
+  String get mermaidWorkspaceStyle => 'النمط';
+
+  @override
+  String get mermaidWorkspaceNode => 'عقدة';
+
+  @override
+  String get mermaidWorkspaceEditnode => 'تعديل العقدة';
+
+  @override
+  String get mermaidWorkspaceNodename => 'اسم العقدة';
+
+  @override
+  String get mermaidWorkspaceNodetype => 'نوع العقدة';
+
+  @override
+  String get mermaidWorkspaceStep => 'خطوة';
+
+  @override
+  String get mermaidWorkspaceDecision => 'قرار';
+
+  @override
+  String get mermaidWorkspaceStart => 'بداية';
+
+  @override
+  String get mermaidWorkspaceEnd => 'نهاية';
+
+  @override
+  String get mermaidWorkspaceFrom => 'من';
+
+  @override
+  String get mermaidWorkspaceTo => 'إلى';
+
+  @override
+  String get mermaidWorkspaceEdge => 'وصلة';
+
+  @override
+  String get mermaidWorkspaceLabel => 'تسمية';
+
+  @override
+  String get mermaidWorkspaceDirection => 'اتجاه';
+
+  @override
+  String get mermaidWorkspaceToptobottom => 'إلى أسفل';
+
+  @override
+  String get mermaidWorkspaceBottomtotop => 'إلى أعلى';
+
+  @override
+  String get mermaidWorkspaceLefttoright => 'إلى اليمين';
+
+  @override
+  String get mermaidWorkspaceRighttoleft => 'إلى اليسار';
+
+  @override
+  String get mermaidWorkspaceUndo => 'تراجع';
+
+  @override
+  String get mermaidWorkspaceRedo => 'إعادة';
+
+  @override
+  String get mermaidWorkspaceEdititems => 'تعديل العناصر';
+
+  @override
+  String get mermaidWorkspaceSort => 'ترتيب';
+
+  @override
+  String get mermaidWorkspaceHidevalues => 'إخفاء القيم';
+
+  @override
+  String get mermaidWorkspaceShowvalues => 'عرض القيم';
+
+  @override
+  String get mermaidWorkspaceAdddata => 'إضافة بيانات';
+
+  @override
+  String get mermaidWorkspaceTitle => 'العنوان';
+
+  @override
+  String get mermaidWorkspaceName => 'الاسم';
+
+  @override
+  String get mermaidWorkspaceSection => 'قسم';
+
+  @override
+  String get mermaidWorkspaceMessage => 'رسالة';
+
+  @override
+  String get mermaidWorkspaceReply => 'رد';
+
+  @override
+  String get mermaidWorkspaceParticipant => 'مشارك';
+
+  @override
+  String get mermaidWorkspaceClass => 'فئة';
+
+  @override
+  String get mermaidWorkspaceInheritance => 'وراثة';
+
+  @override
+  String get mermaidWorkspaceChild => 'فرع';
+
+  @override
+  String get mermaidWorkspaceParent => 'أصل';
+
+  @override
+  String get mermaidWorkspaceState => 'حالة';
+
+  @override
+  String get mermaidWorkspaceOnetomany => 'واحد إلى متعدد';
+
+  @override
+  String get mermaidWorkspaceRelation => 'علاقة';
+
+  @override
+  String get mermaidWorkspaceEntity => 'كيان';
+
+  @override
+  String get mermaidWorkspaceTask => 'مهمة';
+
+  @override
+  String get mermaidWorkspaceID => 'المعرّف';
+
+  @override
+  String get mermaidWorkspaceDays => 'الأيام';
+
+  @override
+  String get mermaidWorkspaceMilestone => 'إنجاز';
+
+  @override
+  String get mermaidWorkspaceDate => 'التاريخ';
+
+  @override
+  String get mermaidWorkspaceValue => 'القيمة';
+
+  @override
+  String get mermaidWorkspaceScore => 'التقييم';
+
+  @override
+  String get mermaidWorkspaceActor => 'الفاعل';
+
+  @override
+  String get mermaidWorkspaceCommit => 'تثبيت';
+
+  @override
+  String get mermaidWorkspaceBranch => 'فرع';
+
+  @override
+  String get mermaidWorkspacePeriod => 'فترة';
+
+  @override
+  String get mermaidWorkspaceEvent => 'حدث';
+
+  @override
+  String get mermaidWorkspaceBlock => 'كتلة';
+
+  @override
+  String get mermaidWorkspaceRequirement => 'متطلب';
+
+  @override
+  String get mermaidWorkspaceDescription => 'وصف';
+
+  @override
+  String get mermaidWorkspaceDataseries => 'سلسلة بيانات';
+
+  @override
+  String get mermaidWorkspaceKind => 'النوع';
+
+  @override
+  String get mermaidWorkspaceSeriesname => 'اسم السلسلة';
+
+  @override
+  String get mermaidWorkspaceValues => 'القيم';
+
+  @override
+  String get mermaidWorkspaceService => 'خدمة';
+
+  @override
+  String get mermaidWorkspaceServiceID => 'معرّف الخدمة';
+
+  @override
+  String get mermaidWorkspaceIcon => 'أيقونة';
+
+  @override
+  String get mermaidWorkspaceGroup => 'مجموعة';
+
+  @override
+  String get mermaidWorkspaceConnection => 'اتصال';
+
+  @override
+  String get mermaidWorkspaceFromservice => 'خدمة المصدر';
+
+  @override
+  String get mermaidWorkspaceFromside => 'جانب المصدر';
+
+  @override
+  String get mermaidWorkspaceToside => 'جانب الوجهة';
+
+  @override
+  String get mermaidWorkspaceToservice => 'خدمة الوجهة';
+
+  @override
+  String get mermaidWorkspacePerson => 'شخص';
+
+  @override
+  String get mermaidWorkspaceRelationship => 'علاقة';
+
+  @override
+  String get mermaidWorkspaceFromID => 'معرّف المصدر';
+
+  @override
+  String get mermaidWorkspaceToID => 'معرّف الوجهة';
+
+  @override
+  String get mermaidWorkspaceTaskcard => 'بطاقة مهمة';
+
+  @override
+  String get mermaidWorkspaceTaskID => 'معرّف المهمة';
+
+  @override
+  String get mermaidWorkspaceCapabilitycurve => 'منحنى القدرة';
+
+  @override
+  String get mermaidWorkspaceCurvename => 'اسم المنحنى';
+
+  @override
+  String get mermaidWorkspaceAxis => 'محور';
+
+  @override
+  String get mermaidWorkspaceFlow => 'تدفق';
+
+  @override
+  String get mermaidWorkspaceSource => 'مصدر';
+
+  @override
+  String get mermaidWorkspaceTarget => 'وجهة';
+
+  @override
+  String get mermaidWorkspaceAmount => 'كمية';
+
+  @override
+  String get mermaidWorkspacePoint => 'نقطة';
+
+  @override
+  String get mermaidWorkspaceXposition => 'موضع س';
+
+  @override
+  String get mermaidWorkspaceYposition => 'موضع ص';
+
+  @override
+  String get mermaidWorkspaceTreemapitem => 'عنصر الخريطة';
+
+  @override
+  String get mermaidWorkspaceItem => 'عنصر';
+
+  @override
+  String get mermaidWorkspaceSet => 'مجموعة';
+
+  @override
+  String get mermaidWorkspaceSetID => 'معرّف المجموعة';
+
+  @override
+  String get mermaidWorkspaceSize => 'الحجم';
+
+  @override
+  String get mermaidWorkspacePacketfield => 'حقل الحزمة';
+
+  @override
+  String get mermaidWorkspaceStartbit => 'بت البداية';
+
+  @override
+  String get mermaidWorkspaceEndbit => 'بت النهاية';
+
+  @override
+  String get mermaidWorkspaceCause => 'سبب';
+
+  @override
+  String get mermaidWorkspaceDomainitem => 'عنصر المجال';
+
+  @override
+  String get mermaidWorkspaceEventframe => 'إطار الحدث';
+
+  @override
+  String get mermaidWorkspaceFrame => 'إطار';
+
+  @override
+  String get mermaidWorkspaceType => 'النوع';
+
+  @override
+  String get mermaidWorkspaceGrammarrule => 'قاعدة نحوية';
+
+  @override
+  String get mermaidWorkspaceRulename => 'اسم القاعدة';
+
+  @override
+  String get mermaidWorkspaceExpression => 'تعبير';
+
+  @override
+  String get mermaidWorkspaceComponent => 'مكوّن';
+
+  @override
+  String get mermaidWorkspaceEvolution => 'التطور';
+
+  @override
+  String get mermaidWorkspaceVisibility => 'الظهور';
+
+  @override
+  String get mermaidWorkspaceEdit => 'تعديل';
+
+  @override
+  String get mermaidWorkspaceLegend => 'وسيلة الإيضاح';
+
+  @override
+  String get mermaidWorkspaceColor => 'اللون';
+
+  @override
+  String get mermaidWorkspaceBlue => 'أزرق';
+
+  @override
+  String get mermaidWorkspaceGreen => 'أخضر';
+
+  @override
+  String get mermaidWorkspaceOrange => 'برتقالي';
+
+  @override
+  String get mermaidWorkspacePurple => 'أرجواني';
+
+  @override
+  String get mermaidWorkspaceFit => 'احتواء';
+
+  @override
+  String get mermaidWorkspaceAddbranch => 'إضافة فرع';
+
+  @override
+  String get mermaidWorkspaceOptional => 'اختياري';
+
+  @override
+  String get mermaidWorkspaceOwner => 'المالك';
+
+  @override
+  String get mermaidWorkspaceAttribute => 'سمة';
+
+  @override
+  String get mermaidWorkspaceMethod => 'دالة';
+
+  @override
+  String get mermaidWorkspaceSibling => 'نفس المستوى';
+
+  @override
+  String get mermaidWorkspaceLeft => 'يسار';
+
+  @override
+  String get mermaidWorkspaceRight => 'يمين';
+
+  @override
+  String get mermaidWorkspaceTop => 'أعلى';
+
+  @override
+  String get mermaidWorkspaceBottom => 'أسفل';
+
+  @override
+  String get mermaidWorkspaceDefault => 'افتراضي';
+
+  @override
+  String get mermaidWorkspaceForest => 'غابة';
+
+  @override
+  String get mermaidWorkspaceNeutral => 'محايد';
+
+  @override
+  String get mermaidWorkspaceDark => 'داكن';
+
+  @override
+  String get mermaidWorkspaceLine => 'خط';
+
+  @override
+  String get mermaidWorkspaceBar => 'عمود';
+
+  @override
+  String get mermaidWorkspaceCommand => 'أمر';
+
+  @override
+  String get mermaidWorkspaceProcessor => 'معالج';
+
+  @override
+  String get mermaidWorkspaceReadmodel => 'نموذج القراءة';
 }
 
 /// The translations for Arabic, as used in Saudi Arabia (`ar_SA`).
@@ -24785,4 +25303,522 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get attachmentExportContinue => 'متابعة النسخ الاحتياطي';
+
+  @override
+  String get mermaidWorkspaceXychart => 'مخطط س وص';
+
+  @override
+  String get mermaidWorkspaceArchitecture => 'البنية';
+
+  @override
+  String get mermaidWorkspaceC4 => 'مخطط C4';
+
+  @override
+  String get mermaidWorkspaceKanban => 'كانبان';
+
+  @override
+  String get mermaidWorkspaceRadar => 'مخطط راداري';
+
+  @override
+  String get mermaidWorkspaceSankey => 'مخطط سانكي';
+
+  @override
+  String get mermaidWorkspaceQuadrant => 'مخطط الأرباع';
+
+  @override
+  String get mermaidWorkspaceTreemap => 'خريطة شجرية';
+
+  @override
+  String get mermaidWorkspaceVenn => 'مخطط فن';
+
+  @override
+  String get mermaidWorkspacePacket => 'مخطط الحزمة';
+
+  @override
+  String get mermaidWorkspaceIshikawa => 'مخطط إيشيكاوا';
+
+  @override
+  String get mermaidWorkspaceCynefin => 'سينيفن';
+
+  @override
+  String get mermaidWorkspaceEventModeling => 'نمذجة الأحداث';
+
+  @override
+  String get mermaidWorkspaceRailroad => 'مخطط بناء الجملة';
+
+  @override
+  String get mermaidWorkspaceWardley => 'خريطة واردلي';
+
+  @override
+  String get mermaidWorkspaceNewchart => 'مخطط جديد';
+
+  @override
+  String get mermaidWorkspacePastecode => 'لصق الكود';
+
+  @override
+  String get mermaidWorkspaceSearchcharts => 'البحث عن مخطط';
+
+  @override
+  String get mermaidWorkspaceAll => 'الكل';
+
+  @override
+  String get mermaidWorkspaceLogic => 'منطق';
+
+  @override
+  String get mermaidWorkspaceData => 'بيانات';
+
+  @override
+  String get mermaidWorkspaceSoftware => 'برمجيات';
+
+  @override
+  String get mermaidWorkspacePlanning => 'تخطيط';
+
+  @override
+  String get mermaidWorkspaceAnalysis => 'تحليل';
+
+  @override
+  String get mermaidWorkspaceRecent => 'الأخيرة';
+
+  @override
+  String get mermaidWorkspaceAllcharts => 'كل المخططات';
+
+  @override
+  String get mermaidWorkspaceNomatches => 'لا توجد نتائج';
+
+  @override
+  String get mermaidWorkspaceView => 'عرض';
+
+  @override
+  String get mermaidWorkspaceVisualeditor => 'محرر مرئي';
+
+  @override
+  String get mermaidWorkspaceAutomatic => 'تلقائي';
+
+  @override
+  String get mermaidWorkspaceStacked => 'أعلى وأسفل';
+
+  @override
+  String get mermaidWorkspaceSidebyside => 'جنبًا إلى جنب';
+
+  @override
+  String get mermaidWorkspaceResizepanels => 'تغيير الحجم';
+
+  @override
+  String get mermaidWorkspaceCodeonly => 'تعديل في الكود';
+
+  @override
+  String get mermaidWorkspaceLastvalidpreview => 'آخر معاينة صالحة';
+
+  @override
+  String get mermaidWorkspaceReferencedvalue =>
+      'للقراءة فقط لأن هذه القيمة مستخدمة';
+
+  @override
+  String get mermaidWorkspaceRenametaskID => 'غيّر معرّف المهمة في الكود أولًا';
+
+  @override
+  String get mermaidWorkspaceProtecteditem =>
+      'الحذف غير متاح للحفاظ على بنية المخطط';
+
+  @override
+  String get mermaidWorkspaceChecksource => 'تحقق من الكود';
+
+  @override
+  String get mermaidWorkspaceCheckfields => 'تحقق من الحقول';
+
+  @override
+  String get mermaidWorkspaceAddstep => 'إضافة خطوة';
+
+  @override
+  String get mermaidWorkspaceAdddecision => 'إضافة قرار';
+
+  @override
+  String get mermaidWorkspaceConnect => 'ربط';
+
+  @override
+  String get mermaidWorkspaceStyle => 'النمط';
+
+  @override
+  String get mermaidWorkspaceNode => 'عقدة';
+
+  @override
+  String get mermaidWorkspaceEditnode => 'تعديل العقدة';
+
+  @override
+  String get mermaidWorkspaceNodename => 'اسم العقدة';
+
+  @override
+  String get mermaidWorkspaceNodetype => 'نوع العقدة';
+
+  @override
+  String get mermaidWorkspaceStep => 'خطوة';
+
+  @override
+  String get mermaidWorkspaceDecision => 'قرار';
+
+  @override
+  String get mermaidWorkspaceStart => 'بداية';
+
+  @override
+  String get mermaidWorkspaceEnd => 'نهاية';
+
+  @override
+  String get mermaidWorkspaceFrom => 'من';
+
+  @override
+  String get mermaidWorkspaceTo => 'إلى';
+
+  @override
+  String get mermaidWorkspaceEdge => 'وصلة';
+
+  @override
+  String get mermaidWorkspaceLabel => 'تسمية';
+
+  @override
+  String get mermaidWorkspaceDirection => 'اتجاه';
+
+  @override
+  String get mermaidWorkspaceToptobottom => 'إلى أسفل';
+
+  @override
+  String get mermaidWorkspaceBottomtotop => 'إلى أعلى';
+
+  @override
+  String get mermaidWorkspaceLefttoright => 'إلى اليمين';
+
+  @override
+  String get mermaidWorkspaceRighttoleft => 'إلى اليسار';
+
+  @override
+  String get mermaidWorkspaceUndo => 'تراجع';
+
+  @override
+  String get mermaidWorkspaceRedo => 'إعادة';
+
+  @override
+  String get mermaidWorkspaceEdititems => 'تعديل العناصر';
+
+  @override
+  String get mermaidWorkspaceSort => 'ترتيب';
+
+  @override
+  String get mermaidWorkspaceHidevalues => 'إخفاء القيم';
+
+  @override
+  String get mermaidWorkspaceShowvalues => 'عرض القيم';
+
+  @override
+  String get mermaidWorkspaceAdddata => 'إضافة بيانات';
+
+  @override
+  String get mermaidWorkspaceTitle => 'العنوان';
+
+  @override
+  String get mermaidWorkspaceName => 'الاسم';
+
+  @override
+  String get mermaidWorkspaceSection => 'قسم';
+
+  @override
+  String get mermaidWorkspaceMessage => 'رسالة';
+
+  @override
+  String get mermaidWorkspaceReply => 'رد';
+
+  @override
+  String get mermaidWorkspaceParticipant => 'مشارك';
+
+  @override
+  String get mermaidWorkspaceClass => 'فئة';
+
+  @override
+  String get mermaidWorkspaceInheritance => 'وراثة';
+
+  @override
+  String get mermaidWorkspaceChild => 'فرع';
+
+  @override
+  String get mermaidWorkspaceParent => 'أصل';
+
+  @override
+  String get mermaidWorkspaceState => 'حالة';
+
+  @override
+  String get mermaidWorkspaceOnetomany => 'واحد إلى متعدد';
+
+  @override
+  String get mermaidWorkspaceRelation => 'علاقة';
+
+  @override
+  String get mermaidWorkspaceEntity => 'كيان';
+
+  @override
+  String get mermaidWorkspaceTask => 'مهمة';
+
+  @override
+  String get mermaidWorkspaceID => 'المعرّف';
+
+  @override
+  String get mermaidWorkspaceDays => 'الأيام';
+
+  @override
+  String get mermaidWorkspaceMilestone => 'إنجاز';
+
+  @override
+  String get mermaidWorkspaceDate => 'التاريخ';
+
+  @override
+  String get mermaidWorkspaceValue => 'القيمة';
+
+  @override
+  String get mermaidWorkspaceScore => 'التقييم';
+
+  @override
+  String get mermaidWorkspaceActor => 'الفاعل';
+
+  @override
+  String get mermaidWorkspaceCommit => 'تثبيت';
+
+  @override
+  String get mermaidWorkspaceBranch => 'فرع';
+
+  @override
+  String get mermaidWorkspacePeriod => 'فترة';
+
+  @override
+  String get mermaidWorkspaceEvent => 'حدث';
+
+  @override
+  String get mermaidWorkspaceBlock => 'كتلة';
+
+  @override
+  String get mermaidWorkspaceRequirement => 'متطلب';
+
+  @override
+  String get mermaidWorkspaceDescription => 'وصف';
+
+  @override
+  String get mermaidWorkspaceDataseries => 'سلسلة بيانات';
+
+  @override
+  String get mermaidWorkspaceKind => 'النوع';
+
+  @override
+  String get mermaidWorkspaceSeriesname => 'اسم السلسلة';
+
+  @override
+  String get mermaidWorkspaceValues => 'القيم';
+
+  @override
+  String get mermaidWorkspaceService => 'خدمة';
+
+  @override
+  String get mermaidWorkspaceServiceID => 'معرّف الخدمة';
+
+  @override
+  String get mermaidWorkspaceIcon => 'أيقونة';
+
+  @override
+  String get mermaidWorkspaceGroup => 'مجموعة';
+
+  @override
+  String get mermaidWorkspaceConnection => 'اتصال';
+
+  @override
+  String get mermaidWorkspaceFromservice => 'خدمة المصدر';
+
+  @override
+  String get mermaidWorkspaceFromside => 'جانب المصدر';
+
+  @override
+  String get mermaidWorkspaceToside => 'جانب الوجهة';
+
+  @override
+  String get mermaidWorkspaceToservice => 'خدمة الوجهة';
+
+  @override
+  String get mermaidWorkspacePerson => 'شخص';
+
+  @override
+  String get mermaidWorkspaceRelationship => 'علاقة';
+
+  @override
+  String get mermaidWorkspaceFromID => 'معرّف المصدر';
+
+  @override
+  String get mermaidWorkspaceToID => 'معرّف الوجهة';
+
+  @override
+  String get mermaidWorkspaceTaskcard => 'بطاقة مهمة';
+
+  @override
+  String get mermaidWorkspaceTaskID => 'معرّف المهمة';
+
+  @override
+  String get mermaidWorkspaceCapabilitycurve => 'منحنى القدرة';
+
+  @override
+  String get mermaidWorkspaceCurvename => 'اسم المنحنى';
+
+  @override
+  String get mermaidWorkspaceAxis => 'محور';
+
+  @override
+  String get mermaidWorkspaceFlow => 'تدفق';
+
+  @override
+  String get mermaidWorkspaceSource => 'مصدر';
+
+  @override
+  String get mermaidWorkspaceTarget => 'وجهة';
+
+  @override
+  String get mermaidWorkspaceAmount => 'كمية';
+
+  @override
+  String get mermaidWorkspacePoint => 'نقطة';
+
+  @override
+  String get mermaidWorkspaceXposition => 'موضع س';
+
+  @override
+  String get mermaidWorkspaceYposition => 'موضع ص';
+
+  @override
+  String get mermaidWorkspaceTreemapitem => 'عنصر الخريطة';
+
+  @override
+  String get mermaidWorkspaceItem => 'عنصر';
+
+  @override
+  String get mermaidWorkspaceSet => 'مجموعة';
+
+  @override
+  String get mermaidWorkspaceSetID => 'معرّف المجموعة';
+
+  @override
+  String get mermaidWorkspaceSize => 'الحجم';
+
+  @override
+  String get mermaidWorkspacePacketfield => 'حقل الحزمة';
+
+  @override
+  String get mermaidWorkspaceStartbit => 'بت البداية';
+
+  @override
+  String get mermaidWorkspaceEndbit => 'بت النهاية';
+
+  @override
+  String get mermaidWorkspaceCause => 'سبب';
+
+  @override
+  String get mermaidWorkspaceDomainitem => 'عنصر المجال';
+
+  @override
+  String get mermaidWorkspaceEventframe => 'إطار الحدث';
+
+  @override
+  String get mermaidWorkspaceFrame => 'إطار';
+
+  @override
+  String get mermaidWorkspaceType => 'النوع';
+
+  @override
+  String get mermaidWorkspaceGrammarrule => 'قاعدة نحوية';
+
+  @override
+  String get mermaidWorkspaceRulename => 'اسم القاعدة';
+
+  @override
+  String get mermaidWorkspaceExpression => 'تعبير';
+
+  @override
+  String get mermaidWorkspaceComponent => 'مكوّن';
+
+  @override
+  String get mermaidWorkspaceEvolution => 'التطور';
+
+  @override
+  String get mermaidWorkspaceVisibility => 'الظهور';
+
+  @override
+  String get mermaidWorkspaceEdit => 'تعديل';
+
+  @override
+  String get mermaidWorkspaceLegend => 'وسيلة الإيضاح';
+
+  @override
+  String get mermaidWorkspaceColor => 'اللون';
+
+  @override
+  String get mermaidWorkspaceBlue => 'أزرق';
+
+  @override
+  String get mermaidWorkspaceGreen => 'أخضر';
+
+  @override
+  String get mermaidWorkspaceOrange => 'برتقالي';
+
+  @override
+  String get mermaidWorkspacePurple => 'أرجواني';
+
+  @override
+  String get mermaidWorkspaceFit => 'احتواء';
+
+  @override
+  String get mermaidWorkspaceAddbranch => 'إضافة فرع';
+
+  @override
+  String get mermaidWorkspaceOptional => 'اختياري';
+
+  @override
+  String get mermaidWorkspaceOwner => 'المالك';
+
+  @override
+  String get mermaidWorkspaceAttribute => 'سمة';
+
+  @override
+  String get mermaidWorkspaceMethod => 'دالة';
+
+  @override
+  String get mermaidWorkspaceSibling => 'نفس المستوى';
+
+  @override
+  String get mermaidWorkspaceLeft => 'يسار';
+
+  @override
+  String get mermaidWorkspaceRight => 'يمين';
+
+  @override
+  String get mermaidWorkspaceTop => 'أعلى';
+
+  @override
+  String get mermaidWorkspaceBottom => 'أسفل';
+
+  @override
+  String get mermaidWorkspaceDefault => 'افتراضي';
+
+  @override
+  String get mermaidWorkspaceForest => 'غابة';
+
+  @override
+  String get mermaidWorkspaceNeutral => 'محايد';
+
+  @override
+  String get mermaidWorkspaceDark => 'داكن';
+
+  @override
+  String get mermaidWorkspaceLine => 'خط';
+
+  @override
+  String get mermaidWorkspaceBar => 'عمود';
+
+  @override
+  String get mermaidWorkspaceCommand => 'أمر';
+
+  @override
+  String get mermaidWorkspaceProcessor => 'معالج';
+
+  @override
+  String get mermaidWorkspaceReadmodel => 'نموذج القراءة';
 }

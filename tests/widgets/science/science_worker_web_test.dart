@@ -31,8 +31,8 @@ void main() {
         .toJS;
     expect(await loading, {'svg': 'smiles:CCO', 'png': 'light'});
     expect(await worker.render('smiles', 'C C', false), {'unsupported': true});
-    expect(await worker.render('mermaid', 'graph TD\nA-->B', true),
-        {'svg': 'mermaid:graph TD\nA-->B', 'png': 'dark'});
+    expect(await worker.render('tikz', 'triangle', true),
+        {'svg': 'tikz:triangle', 'png': 'dark'});
     expect(web.document.querySelectorAll(selector).length, 1);
     expect(web.document.querySelector(selector), same(frame));
     worker.reset();

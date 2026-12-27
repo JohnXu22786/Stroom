@@ -11640,6 +11640,522 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get attachmentExportContinue => '继续备份';
+
+  @override
+  String get mermaidWorkspaceXychart => '柱状与折线图';
+
+  @override
+  String get mermaidWorkspaceArchitecture => '架构图';
+
+  @override
+  String get mermaidWorkspaceC4 => 'C4 架构图';
+
+  @override
+  String get mermaidWorkspaceKanban => '看板';
+
+  @override
+  String get mermaidWorkspaceRadar => '雷达图';
+
+  @override
+  String get mermaidWorkspaceSankey => '桑基图';
+
+  @override
+  String get mermaidWorkspaceQuadrant => '四象限图';
+
+  @override
+  String get mermaidWorkspaceTreemap => '矩形树图';
+
+  @override
+  String get mermaidWorkspaceVenn => '韦恩图';
+
+  @override
+  String get mermaidWorkspacePacket => '数据包图';
+
+  @override
+  String get mermaidWorkspaceIshikawa => '鱼骨图';
+
+  @override
+  String get mermaidWorkspaceCynefin => '决策框架图';
+
+  @override
+  String get mermaidWorkspaceEventModeling => '事件建模图';
+
+  @override
+  String get mermaidWorkspaceRailroad => '铁路图';
+
+  @override
+  String get mermaidWorkspaceWardley => 'Wardley 地图';
+
+  @override
+  String get mermaidWorkspaceNewchart => '新建图表';
+
+  @override
+  String get mermaidWorkspacePastecode => '粘贴代码';
+
+  @override
+  String get mermaidWorkspaceSearchcharts => '搜索图表名称或关键词';
+
+  @override
+  String get mermaidWorkspaceAll => '全部';
+
+  @override
+  String get mermaidWorkspaceLogic => '流程与逻辑';
+
+  @override
+  String get mermaidWorkspaceData => '数据图表';
+
+  @override
+  String get mermaidWorkspaceSoftware => '软件架构';
+
+  @override
+  String get mermaidWorkspacePlanning => '项目规划';
+
+  @override
+  String get mermaidWorkspaceAnalysis => '思考分析';
+
+  @override
+  String get mermaidWorkspaceRecent => '最近使用';
+
+  @override
+  String get mermaidWorkspaceAllcharts => '全部图表';
+
+  @override
+  String get mermaidWorkspaceNomatches => '没有匹配的图表';
+
+  @override
+  String get mermaidWorkspaceView => '视图';
+
+  @override
+  String get mermaidWorkspaceVisualeditor => '可视化编辑';
+
+  @override
+  String get mermaidWorkspaceAutomatic => '自动布局';
+
+  @override
+  String get mermaidWorkspaceStacked => '上下分屏';
+
+  @override
+  String get mermaidWorkspaceSidebyside => '左右分屏';
+
+  @override
+  String get mermaidWorkspaceResizepanels => '调整分屏大小';
+
+  @override
+  String get mermaidWorkspaceCodeonly => '请在代码中编辑此语法';
+
+  @override
+  String get mermaidWorkspaceLastvalidpreview => '显示上次有效预览';
+
+  @override
+  String get mermaidWorkspaceReferencedvalue => '此值已被引用，只能查看';
+
+  @override
+  String get mermaidWorkspaceRenametaskID => '请先在代码中修改此任务 ID';
+
+  @override
+  String get mermaidWorkspaceProtecteditem => '为保留图表结构，此项不能直接删除';
+
+  @override
+  String get mermaidWorkspaceChecksource => '代码有误，请检查代码';
+
+  @override
+  String get mermaidWorkspaceCheckfields => '请检查填写的内容';
+
+  @override
+  String get mermaidWorkspaceAddstep => '加步骤';
+
+  @override
+  String get mermaidWorkspaceAdddecision => '加判断';
+
+  @override
+  String get mermaidWorkspaceConnect => '连线';
+
+  @override
+  String get mermaidWorkspaceStyle => '样式';
+
+  @override
+  String get mermaidWorkspaceNode => '节点';
+
+  @override
+  String get mermaidWorkspaceEditnode => '编辑节点';
+
+  @override
+  String get mermaidWorkspaceNodename => '节点名称';
+
+  @override
+  String get mermaidWorkspaceNodetype => '节点类型';
+
+  @override
+  String get mermaidWorkspaceStep => '步骤';
+
+  @override
+  String get mermaidWorkspaceDecision => '判断';
+
+  @override
+  String get mermaidWorkspaceStart => '开始';
+
+  @override
+  String get mermaidWorkspaceEnd => '结束';
+
+  @override
+  String get mermaidWorkspaceFrom => '起点';
+
+  @override
+  String get mermaidWorkspaceTo => '终点';
+
+  @override
+  String get mermaidWorkspaceEdge => '连线';
+
+  @override
+  String get mermaidWorkspaceLabel => '标签';
+
+  @override
+  String get mermaidWorkspaceDirection => '方向';
+
+  @override
+  String get mermaidWorkspaceToptobottom => '从上到下';
+
+  @override
+  String get mermaidWorkspaceBottomtotop => '从下到上';
+
+  @override
+  String get mermaidWorkspaceLefttoright => '从左到右';
+
+  @override
+  String get mermaidWorkspaceRighttoleft => '从右到左';
+
+  @override
+  String get mermaidWorkspaceUndo => '撤销';
+
+  @override
+  String get mermaidWorkspaceRedo => '重做';
+
+  @override
+  String get mermaidWorkspaceEdititems => '编辑条目';
+
+  @override
+  String get mermaidWorkspaceSort => '排序';
+
+  @override
+  String get mermaidWorkspaceHidevalues => '隐藏数值';
+
+  @override
+  String get mermaidWorkspaceShowvalues => '显示数值';
+
+  @override
+  String get mermaidWorkspaceAdddata => '加数据';
+
+  @override
+  String get mermaidWorkspaceTitle => '标题';
+
+  @override
+  String get mermaidWorkspaceName => '名称';
+
+  @override
+  String get mermaidWorkspaceSection => '分组';
+
+  @override
+  String get mermaidWorkspaceMessage => '消息';
+
+  @override
+  String get mermaidWorkspaceReply => '回复';
+
+  @override
+  String get mermaidWorkspaceParticipant => '参与者';
+
+  @override
+  String get mermaidWorkspaceClass => '类';
+
+  @override
+  String get mermaidWorkspaceInheritance => '继承';
+
+  @override
+  String get mermaidWorkspaceChild => '子项';
+
+  @override
+  String get mermaidWorkspaceParent => '父项';
+
+  @override
+  String get mermaidWorkspaceState => '状态';
+
+  @override
+  String get mermaidWorkspaceOnetomany => '一对多';
+
+  @override
+  String get mermaidWorkspaceRelation => '关系';
+
+  @override
+  String get mermaidWorkspaceEntity => '实体';
+
+  @override
+  String get mermaidWorkspaceTask => '任务';
+
+  @override
+  String get mermaidWorkspaceID => '标识';
+
+  @override
+  String get mermaidWorkspaceDays => '天数';
+
+  @override
+  String get mermaidWorkspaceMilestone => '里程碑';
+
+  @override
+  String get mermaidWorkspaceDate => '日期';
+
+  @override
+  String get mermaidWorkspaceValue => '数值';
+
+  @override
+  String get mermaidWorkspaceScore => '评分';
+
+  @override
+  String get mermaidWorkspaceActor => '角色';
+
+  @override
+  String get mermaidWorkspaceCommit => '提交';
+
+  @override
+  String get mermaidWorkspaceBranch => '分支';
+
+  @override
+  String get mermaidWorkspacePeriod => '时间段';
+
+  @override
+  String get mermaidWorkspaceEvent => '事件';
+
+  @override
+  String get mermaidWorkspaceBlock => '块';
+
+  @override
+  String get mermaidWorkspaceRequirement => '需求';
+
+  @override
+  String get mermaidWorkspaceDescription => '描述';
+
+  @override
+  String get mermaidWorkspaceDataseries => '数据系列';
+
+  @override
+  String get mermaidWorkspaceKind => '种类';
+
+  @override
+  String get mermaidWorkspaceSeriesname => '系列名称';
+
+  @override
+  String get mermaidWorkspaceValues => '数值列表';
+
+  @override
+  String get mermaidWorkspaceService => '服务';
+
+  @override
+  String get mermaidWorkspaceServiceID => '服务标识';
+
+  @override
+  String get mermaidWorkspaceIcon => '图标';
+
+  @override
+  String get mermaidWorkspaceGroup => '组';
+
+  @override
+  String get mermaidWorkspaceConnection => '连接';
+
+  @override
+  String get mermaidWorkspaceFromservice => '起始服务';
+
+  @override
+  String get mermaidWorkspaceFromside => '起始方向';
+
+  @override
+  String get mermaidWorkspaceToside => '目标方向';
+
+  @override
+  String get mermaidWorkspaceToservice => '目标服务';
+
+  @override
+  String get mermaidWorkspacePerson => '人员';
+
+  @override
+  String get mermaidWorkspaceRelationship => '关系';
+
+  @override
+  String get mermaidWorkspaceFromID => '起始标识';
+
+  @override
+  String get mermaidWorkspaceToID => '目标标识';
+
+  @override
+  String get mermaidWorkspaceTaskcard => '任务卡';
+
+  @override
+  String get mermaidWorkspaceTaskID => '任务标识';
+
+  @override
+  String get mermaidWorkspaceCapabilitycurve => '能力曲线';
+
+  @override
+  String get mermaidWorkspaceCurvename => '曲线名称';
+
+  @override
+  String get mermaidWorkspaceAxis => '坐标轴';
+
+  @override
+  String get mermaidWorkspaceFlow => '流量';
+
+  @override
+  String get mermaidWorkspaceSource => '来源';
+
+  @override
+  String get mermaidWorkspaceTarget => '目标';
+
+  @override
+  String get mermaidWorkspaceAmount => '数量';
+
+  @override
+  String get mermaidWorkspacePoint => '数据点';
+
+  @override
+  String get mermaidWorkspaceXposition => '横坐标';
+
+  @override
+  String get mermaidWorkspaceYposition => '纵坐标';
+
+  @override
+  String get mermaidWorkspaceTreemapitem => '矩形树条目';
+
+  @override
+  String get mermaidWorkspaceItem => '条目';
+
+  @override
+  String get mermaidWorkspaceSet => '集合';
+
+  @override
+  String get mermaidWorkspaceSetID => '集合标识';
+
+  @override
+  String get mermaidWorkspaceSize => '大小';
+
+  @override
+  String get mermaidWorkspacePacketfield => '数据包字段';
+
+  @override
+  String get mermaidWorkspaceStartbit => '起始位';
+
+  @override
+  String get mermaidWorkspaceEndbit => '结束位';
+
+  @override
+  String get mermaidWorkspaceCause => '原因';
+
+  @override
+  String get mermaidWorkspaceDomainitem => '领域条目';
+
+  @override
+  String get mermaidWorkspaceEventframe => '事件帧';
+
+  @override
+  String get mermaidWorkspaceFrame => '帧';
+
+  @override
+  String get mermaidWorkspaceType => '类型';
+
+  @override
+  String get mermaidWorkspaceGrammarrule => '语法规则';
+
+  @override
+  String get mermaidWorkspaceRulename => '规则名称';
+
+  @override
+  String get mermaidWorkspaceExpression => '表达式';
+
+  @override
+  String get mermaidWorkspaceComponent => '组件';
+
+  @override
+  String get mermaidWorkspaceEvolution => '演化';
+
+  @override
+  String get mermaidWorkspaceVisibility => '可见性';
+
+  @override
+  String get mermaidWorkspaceEdit => '编辑';
+
+  @override
+  String get mermaidWorkspaceLegend => '图例';
+
+  @override
+  String get mermaidWorkspaceColor => '颜色';
+
+  @override
+  String get mermaidWorkspaceBlue => '蓝色';
+
+  @override
+  String get mermaidWorkspaceGreen => '绿色';
+
+  @override
+  String get mermaidWorkspaceOrange => '橙色';
+
+  @override
+  String get mermaidWorkspacePurple => '紫色';
+
+  @override
+  String get mermaidWorkspaceFit => '适应画布';
+
+  @override
+  String get mermaidWorkspaceAddbranch => '添加分支';
+
+  @override
+  String get mermaidWorkspaceOptional => '可选';
+
+  @override
+  String get mermaidWorkspaceOwner => '所属对象';
+
+  @override
+  String get mermaidWorkspaceAttribute => '属性';
+
+  @override
+  String get mermaidWorkspaceMethod => '方法';
+
+  @override
+  String get mermaidWorkspaceSibling => '同级主题';
+
+  @override
+  String get mermaidWorkspaceLeft => '左';
+
+  @override
+  String get mermaidWorkspaceRight => '右';
+
+  @override
+  String get mermaidWorkspaceTop => '上';
+
+  @override
+  String get mermaidWorkspaceBottom => '下';
+
+  @override
+  String get mermaidWorkspaceDefault => '默认';
+
+  @override
+  String get mermaidWorkspaceForest => '森林';
+
+  @override
+  String get mermaidWorkspaceNeutral => '中性';
+
+  @override
+  String get mermaidWorkspaceDark => '深色';
+
+  @override
+  String get mermaidWorkspaceLine => '折线';
+
+  @override
+  String get mermaidWorkspaceBar => '柱状';
+
+  @override
+  String get mermaidWorkspaceCommand => '命令';
+
+  @override
+  String get mermaidWorkspaceProcessor => '处理器';
+
+  @override
+  String get mermaidWorkspaceReadmodel => '读取模型';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -23277,4 +23793,520 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get attachmentExportContinue => '继续备份';
+
+  @override
+  String get mermaidWorkspaceXychart => '柱状与折线图';
+
+  @override
+  String get mermaidWorkspaceArchitecture => '架构图';
+
+  @override
+  String get mermaidWorkspaceC4 => 'C4 架构图';
+
+  @override
+  String get mermaidWorkspaceKanban => '看板';
+
+  @override
+  String get mermaidWorkspaceRadar => '雷达图';
+
+  @override
+  String get mermaidWorkspaceSankey => '桑基图';
+
+  @override
+  String get mermaidWorkspaceQuadrant => '四象限图';
+
+  @override
+  String get mermaidWorkspaceTreemap => '矩形树图';
+
+  @override
+  String get mermaidWorkspaceVenn => '韦恩图';
+
+  @override
+  String get mermaidWorkspacePacket => '数据包图';
+
+  @override
+  String get mermaidWorkspaceIshikawa => '鱼骨图';
+
+  @override
+  String get mermaidWorkspaceCynefin => '决策框架图';
+
+  @override
+  String get mermaidWorkspaceEventModeling => '事件建模图';
+
+  @override
+  String get mermaidWorkspaceRailroad => '铁路图';
+
+  @override
+  String get mermaidWorkspaceWardley => 'Wardley 地图';
+
+  @override
+  String get mermaidWorkspaceNewchart => '新建图表';
+
+  @override
+  String get mermaidWorkspacePastecode => '粘贴代码';
+
+  @override
+  String get mermaidWorkspaceSearchcharts => '搜索图表名称或关键词';
+
+  @override
+  String get mermaidWorkspaceAll => '全部';
+
+  @override
+  String get mermaidWorkspaceLogic => '流程与逻辑';
+
+  @override
+  String get mermaidWorkspaceData => '数据图表';
+
+  @override
+  String get mermaidWorkspaceSoftware => '软件架构';
+
+  @override
+  String get mermaidWorkspacePlanning => '项目规划';
+
+  @override
+  String get mermaidWorkspaceAnalysis => '思考分析';
+
+  @override
+  String get mermaidWorkspaceRecent => '最近使用';
+
+  @override
+  String get mermaidWorkspaceAllcharts => '全部图表';
+
+  @override
+  String get mermaidWorkspaceNomatches => '没有匹配的图表';
+
+  @override
+  String get mermaidWorkspaceView => '视图';
+
+  @override
+  String get mermaidWorkspaceVisualeditor => '可视化编辑';
+
+  @override
+  String get mermaidWorkspaceAutomatic => '自动布局';
+
+  @override
+  String get mermaidWorkspaceStacked => '上下分屏';
+
+  @override
+  String get mermaidWorkspaceSidebyside => '左右分屏';
+
+  @override
+  String get mermaidWorkspaceResizepanels => '调整分屏大小';
+
+  @override
+  String get mermaidWorkspaceCodeonly => '请在代码中编辑此语法';
+
+  @override
+  String get mermaidWorkspaceLastvalidpreview => '显示上次有效预览';
+
+  @override
+  String get mermaidWorkspaceReferencedvalue => '此值已被引用，只能查看';
+
+  @override
+  String get mermaidWorkspaceRenametaskID => '请先在代码中修改此任务 ID';
+
+  @override
+  String get mermaidWorkspaceProtecteditem => '为保留图表结构，此项不能直接删除';
+
+  @override
+  String get mermaidWorkspaceChecksource => '代码有误，请检查代码';
+
+  @override
+  String get mermaidWorkspaceCheckfields => '请检查填写的内容';
+
+  @override
+  String get mermaidWorkspaceAddstep => '加步骤';
+
+  @override
+  String get mermaidWorkspaceAdddecision => '加判断';
+
+  @override
+  String get mermaidWorkspaceConnect => '连线';
+
+  @override
+  String get mermaidWorkspaceStyle => '样式';
+
+  @override
+  String get mermaidWorkspaceNode => '节点';
+
+  @override
+  String get mermaidWorkspaceEditnode => '编辑节点';
+
+  @override
+  String get mermaidWorkspaceNodename => '节点名称';
+
+  @override
+  String get mermaidWorkspaceNodetype => '节点类型';
+
+  @override
+  String get mermaidWorkspaceStep => '步骤';
+
+  @override
+  String get mermaidWorkspaceDecision => '判断';
+
+  @override
+  String get mermaidWorkspaceStart => '开始';
+
+  @override
+  String get mermaidWorkspaceEnd => '结束';
+
+  @override
+  String get mermaidWorkspaceFrom => '起点';
+
+  @override
+  String get mermaidWorkspaceTo => '终点';
+
+  @override
+  String get mermaidWorkspaceEdge => '连线';
+
+  @override
+  String get mermaidWorkspaceLabel => '标签';
+
+  @override
+  String get mermaidWorkspaceDirection => '方向';
+
+  @override
+  String get mermaidWorkspaceToptobottom => '从上到下';
+
+  @override
+  String get mermaidWorkspaceBottomtotop => '从下到上';
+
+  @override
+  String get mermaidWorkspaceLefttoright => '从左到右';
+
+  @override
+  String get mermaidWorkspaceRighttoleft => '从右到左';
+
+  @override
+  String get mermaidWorkspaceUndo => '撤销';
+
+  @override
+  String get mermaidWorkspaceRedo => '重做';
+
+  @override
+  String get mermaidWorkspaceEdititems => '编辑条目';
+
+  @override
+  String get mermaidWorkspaceSort => '排序';
+
+  @override
+  String get mermaidWorkspaceHidevalues => '隐藏数值';
+
+  @override
+  String get mermaidWorkspaceShowvalues => '显示数值';
+
+  @override
+  String get mermaidWorkspaceAdddata => '加数据';
+
+  @override
+  String get mermaidWorkspaceTitle => '标题';
+
+  @override
+  String get mermaidWorkspaceName => '名称';
+
+  @override
+  String get mermaidWorkspaceSection => '分组';
+
+  @override
+  String get mermaidWorkspaceMessage => '消息';
+
+  @override
+  String get mermaidWorkspaceReply => '回复';
+
+  @override
+  String get mermaidWorkspaceParticipant => '参与者';
+
+  @override
+  String get mermaidWorkspaceClass => '类';
+
+  @override
+  String get mermaidWorkspaceInheritance => '继承';
+
+  @override
+  String get mermaidWorkspaceChild => '子项';
+
+  @override
+  String get mermaidWorkspaceParent => '父项';
+
+  @override
+  String get mermaidWorkspaceState => '状态';
+
+  @override
+  String get mermaidWorkspaceOnetomany => '一对多';
+
+  @override
+  String get mermaidWorkspaceRelation => '关系';
+
+  @override
+  String get mermaidWorkspaceEntity => '实体';
+
+  @override
+  String get mermaidWorkspaceTask => '任务';
+
+  @override
+  String get mermaidWorkspaceID => '标识';
+
+  @override
+  String get mermaidWorkspaceDays => '天数';
+
+  @override
+  String get mermaidWorkspaceMilestone => '里程碑';
+
+  @override
+  String get mermaidWorkspaceDate => '日期';
+
+  @override
+  String get mermaidWorkspaceValue => '数值';
+
+  @override
+  String get mermaidWorkspaceScore => '评分';
+
+  @override
+  String get mermaidWorkspaceActor => '角色';
+
+  @override
+  String get mermaidWorkspaceCommit => '提交';
+
+  @override
+  String get mermaidWorkspaceBranch => '分支';
+
+  @override
+  String get mermaidWorkspacePeriod => '时间段';
+
+  @override
+  String get mermaidWorkspaceEvent => '事件';
+
+  @override
+  String get mermaidWorkspaceBlock => '块';
+
+  @override
+  String get mermaidWorkspaceRequirement => '需求';
+
+  @override
+  String get mermaidWorkspaceDescription => '描述';
+
+  @override
+  String get mermaidWorkspaceDataseries => '数据系列';
+
+  @override
+  String get mermaidWorkspaceKind => '种类';
+
+  @override
+  String get mermaidWorkspaceSeriesname => '系列名称';
+
+  @override
+  String get mermaidWorkspaceValues => '数值列表';
+
+  @override
+  String get mermaidWorkspaceService => '服务';
+
+  @override
+  String get mermaidWorkspaceServiceID => '服务标识';
+
+  @override
+  String get mermaidWorkspaceIcon => '图标';
+
+  @override
+  String get mermaidWorkspaceGroup => '组';
+
+  @override
+  String get mermaidWorkspaceConnection => '连接';
+
+  @override
+  String get mermaidWorkspaceFromservice => '起始服务';
+
+  @override
+  String get mermaidWorkspaceFromside => '起始方向';
+
+  @override
+  String get mermaidWorkspaceToside => '目标方向';
+
+  @override
+  String get mermaidWorkspaceToservice => '目标服务';
+
+  @override
+  String get mermaidWorkspacePerson => '人员';
+
+  @override
+  String get mermaidWorkspaceRelationship => '关系';
+
+  @override
+  String get mermaidWorkspaceFromID => '起始标识';
+
+  @override
+  String get mermaidWorkspaceToID => '目标标识';
+
+  @override
+  String get mermaidWorkspaceTaskcard => '任务卡';
+
+  @override
+  String get mermaidWorkspaceTaskID => '任务标识';
+
+  @override
+  String get mermaidWorkspaceCapabilitycurve => '能力曲线';
+
+  @override
+  String get mermaidWorkspaceCurvename => '曲线名称';
+
+  @override
+  String get mermaidWorkspaceAxis => '坐标轴';
+
+  @override
+  String get mermaidWorkspaceFlow => '流量';
+
+  @override
+  String get mermaidWorkspaceSource => '来源';
+
+  @override
+  String get mermaidWorkspaceTarget => '目标';
+
+  @override
+  String get mermaidWorkspaceAmount => '数量';
+
+  @override
+  String get mermaidWorkspacePoint => '数据点';
+
+  @override
+  String get mermaidWorkspaceXposition => '横坐标';
+
+  @override
+  String get mermaidWorkspaceYposition => '纵坐标';
+
+  @override
+  String get mermaidWorkspaceTreemapitem => '矩形树条目';
+
+  @override
+  String get mermaidWorkspaceItem => '条目';
+
+  @override
+  String get mermaidWorkspaceSet => '集合';
+
+  @override
+  String get mermaidWorkspaceSetID => '集合标识';
+
+  @override
+  String get mermaidWorkspaceSize => '大小';
+
+  @override
+  String get mermaidWorkspacePacketfield => '数据包字段';
+
+  @override
+  String get mermaidWorkspaceStartbit => '起始位';
+
+  @override
+  String get mermaidWorkspaceEndbit => '结束位';
+
+  @override
+  String get mermaidWorkspaceCause => '原因';
+
+  @override
+  String get mermaidWorkspaceDomainitem => '领域条目';
+
+  @override
+  String get mermaidWorkspaceEventframe => '事件帧';
+
+  @override
+  String get mermaidWorkspaceFrame => '帧';
+
+  @override
+  String get mermaidWorkspaceType => '类型';
+
+  @override
+  String get mermaidWorkspaceGrammarrule => '语法规则';
+
+  @override
+  String get mermaidWorkspaceRulename => '规则名称';
+
+  @override
+  String get mermaidWorkspaceExpression => '表达式';
+
+  @override
+  String get mermaidWorkspaceComponent => '组件';
+
+  @override
+  String get mermaidWorkspaceEvolution => '演化';
+
+  @override
+  String get mermaidWorkspaceVisibility => '可见性';
+
+  @override
+  String get mermaidWorkspaceEdit => '编辑';
+
+  @override
+  String get mermaidWorkspaceLegend => '图例';
+
+  @override
+  String get mermaidWorkspaceColor => '颜色';
+
+  @override
+  String get mermaidWorkspaceBlue => '蓝色';
+
+  @override
+  String get mermaidWorkspaceGreen => '绿色';
+
+  @override
+  String get mermaidWorkspaceOrange => '橙色';
+
+  @override
+  String get mermaidWorkspacePurple => '紫色';
+
+  @override
+  String get mermaidWorkspaceFit => '适应画布';
+
+  @override
+  String get mermaidWorkspaceAddbranch => '添加分支';
+
+  @override
+  String get mermaidWorkspaceOptional => '可选';
+
+  @override
+  String get mermaidWorkspaceOwner => '所属对象';
+
+  @override
+  String get mermaidWorkspaceAttribute => '属性';
+
+  @override
+  String get mermaidWorkspaceMethod => '方法';
+
+  @override
+  String get mermaidWorkspaceSibling => '同级主题';
+
+  @override
+  String get mermaidWorkspaceLeft => '左';
+
+  @override
+  String get mermaidWorkspaceRight => '右';
+
+  @override
+  String get mermaidWorkspaceTop => '上';
+
+  @override
+  String get mermaidWorkspaceBottom => '下';
+
+  @override
+  String get mermaidWorkspaceDefault => '默认';
+
+  @override
+  String get mermaidWorkspaceForest => '森林';
+
+  @override
+  String get mermaidWorkspaceNeutral => '中性';
+
+  @override
+  String get mermaidWorkspaceDark => '深色';
+
+  @override
+  String get mermaidWorkspaceLine => '折线';
+
+  @override
+  String get mermaidWorkspaceBar => '柱状';
+
+  @override
+  String get mermaidWorkspaceCommand => '命令';
+
+  @override
+  String get mermaidWorkspaceProcessor => '处理器';
+
+  @override
+  String get mermaidWorkspaceReadmodel => '读取模型';
 }

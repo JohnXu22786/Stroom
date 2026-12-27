@@ -70,7 +70,7 @@ void main() {
         'nope',
       ]) {
         await expectLater(
-          renderer.render((language: 'mermaid', source: source, dark: true)),
+          renderer.render((language: 'tikz', source: source, dark: true)),
           throwsFormatException,
         );
       }
@@ -187,8 +187,7 @@ void main() {
     });
     for (final (language, input) in [
       ('smiles', 'O' * 257),
-      ('mermaid', 'A' * 4097),
-      ('mermaid', 'A;' * 99 + 'B')
+      ('tikz', 'A' * 8193),
     ]) {
       await tester.pumpWidget(MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,

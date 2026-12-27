@@ -317,7 +317,12 @@ class SourceProjection {
 
   late final _references = MarkdownDefinitions.collect(source);
   late final _definitionsByOffset = referenceRanges(source, _references);
-  static final _reference = RegExp(r'(!?)\[([^\]\n]+)\](?:\[([^\]\n]*)\])?');
+  // As with inline destinations, consume escaped punctuation and balanced
+  // brackets before testing whether the next bracket closes the label.
+  static const _labelChar = r'(?:\\[^\n]|[^\[\]\\\n]|\n(?![ \t]*\r?\n))';
+  static const _labelPart = '(?:$_labelChar|\\[$_labelChar*\\])';
+  static final _reference =
+      RegExp('(!?)\\[($_labelPart+)\\](?:\\[($_labelChar*)\\])?');
   Match? _linkAt(int i) {
     final inline =
         _linkedImage.matchAsPrefix(source, i) ?? _link.matchAsPrefix(source, i);
@@ -357,12 +362,11 @@ class SourceProjection {
     return out.toString();
   }
 
-  static final _linkedImage = RegExp(r'\[(!\[[^\]\n]*\](?:' +
-      inlineDestinationPattern +
-      r'|\[[^\]\n]*\]))\](?:' +
-      inlineDestinationPattern +
-      r'|\[[^\]\n]+\])');
-  static final _link = RegExp(r'(!?)\[([^\]\n]*)\]' + inlineDestinationPattern);
+  static final _linkedImage = RegExp(
+      '\\[(!\\[$_labelPart*\\](?:$inlineDestinationPattern|\\[$_labelChar*\\]))'
+      '\\](?:$inlineDestinationPattern|\\[$_labelChar+\\])');
+  static final _link =
+      RegExp('(!?)\\[($_labelPart*)\\]$inlineDestinationPattern');
   static final _break = RegExp(r'\r?\n[ \t]*\r?\n(?:[ \t]*\r?\n)*');
 
   void _atom(int a, int b) {
@@ -379,7 +383,14 @@ class SourceProjection {
     _output.write(source.substring(a, b));
   }
 
-  void _read(int start, int end, int depth, {bool inLink = false}) {
+  // The paragraph parser normalizes CRLF and trims continuation lines
+  // before parsing inline code. Map one rendered break back to that range.
+  static final _continuation = RegExp(r'(?:\r\n?|\n)[^\S\r\n]*');
+  int _codeNext(int i, int end) =>
+      math.min(end, _continuation.matchAsPrefix(source, i)?.end ?? i + 1);
+
+  void _read(int start, int end, int depth,
+      {bool inLink = false, bool htmlCode = false}) {
     if (depth > 16) {
       _text(start, end);
       return;
@@ -388,6 +399,27 @@ class SourceProjection {
     var blockEnd = -1;
     while (i < end) {
       final char = source[i];
+      if (char == '&') {
+        final entity = entityAt(source, i);
+        if (entity != null && entity.next <= end) {
+          for (var j = 0; j < entity.value.length; j++) {
+            _starts.add(i);
+            _ends.add(entity.next);
+          }
+          _output.write(entity.value);
+          i = entity.next;
+          continue;
+        }
+      }
+      // HTML code decodes entities but keeps other Markdown syntax literal.
+      if (htmlCode) {
+        _starts.add(i);
+        final next = _codeNext(i, end);
+        _ends.add(next);
+        _output.write(char == '\r' ? '\n' : char);
+        i = next;
+        continue;
+      }
       if (char == '<') {
         if (source.startsWith('<!--', i)) {
           final close = source.indexOf('-->', i + 4);
@@ -452,7 +484,7 @@ class SourceProjection {
               } else {
                 _htmlGaps.add((i, tag.end));
                 if (kind == html.HtmlTagKind.code) {
-                  _text(tag.end, close.start);
+                  _read(tag.end, close.start, depth, htmlCode: true);
                 } else {
                   final previous = _enclosingUrl;
                   final href = tag.attributes['href'];
@@ -476,18 +508,6 @@ class SourceProjection {
               continue;
             }
           }
-        }
-      }
-      if (char == '&') {
-        final entity = entityAt(source, i);
-        if (entity != null && entity.next <= end) {
-          for (var j = 0; j < entity.value.length; j++) {
-            _starts.add(i);
-            _ends.add(entity.next);
-          }
-          _output.write(entity.value);
-          i = entity.next;
-          continue;
         }
       }
       if (i == 0 || source[i - 1] == '\n') {
@@ -557,20 +577,20 @@ class SourceProjection {
         }
         // Flutter stacks block widgets without registering a selectable
         // newline between them. Keep the gap in the original source only.
-        final atDisplay = _displayAt(i + 1);
-        if (char == '\n' && (i == blockEnd || atDisplay)) {
+        final next = i + (source.startsWith('\r\n', i) ? 2 : 1);
+        final atDisplay = _displayAt(next);
+        if (i == blockEnd || atDisplay) {
           _layoutBreaks.add(_output.length);
+        } else if (_fence.matchAsPrefix(source, next) == null &&
+            (source.startsWith('>', next) ||
+                _heading.matchAsPrefix(source, next) == null) &&
+            _structural.matchAsPrefix(source, next) == null) {
+          _starts.add(i);
+          _ends.add(next);
+          _output.write('\n');
         }
-        if (char == '\r' ||
-            i == blockEnd ||
-            _fence.matchAsPrefix(source, i + 1) != null ||
-            atDisplay ||
-            (!source.startsWith('>', i + 1) &&
-                _heading.matchAsPrefix(source, i + 1) != null) ||
-            _structural.matchAsPrefix(source, i + 1) != null) {
-          i++;
-          continue;
-        }
+        i = next;
+        continue;
       }
       // plusparse trims the left edge of continuation lines. The
       // indentation stays inside any source slice crossing that newline.
@@ -648,12 +668,19 @@ class SourceProjection {
             _atom(i, stop);
           } else {
             final a = _output.length;
-            final raw = source.substring(i + code.run, code.close);
+            final inner = i + code.run;
+            final raw = source
+                .substring(inner, code.close)
+                .replaceAll(_continuation, '\n');
             final clean = codeSpanContent(raw);
-            final start = i + code.run + (raw.length - clean.length) ~/ 2;
+            final start = raw.length == clean.length
+                ? inner
+                : _codeNext(inner, code.close);
+            var cursor = start;
             for (var j = 0; j < clean.length; j++) {
-              _starts.add(start + j);
-              _ends.add(start + j + 1);
+              _starts.add(cursor);
+              cursor = _codeNext(cursor, code.close);
+              _ends.add(cursor);
             }
             _output.write(clean);
             _styles.add((
@@ -662,7 +689,7 @@ class SourceProjection {
               start: i,
               end: stop,
               inner: start,
-              limit: start + clean.length
+              limit: cursor
             ));
           }
           i = stop;
@@ -817,6 +844,13 @@ class SourceProjection {
       }
     }
     if (visible.isEmpty) return '';
+    // Consecutive explicit <br> tags can look like layout separators.
+    // Prefer an exact match before collapsing synthetic block spacing.
+    if (visible.contains('\n\n')) {
+      final exact = visible.replaceAll(_texMarker, '\uFFFC');
+      if (plain.startsWith(exact, math.min(offset, plain.length)))
+        return slice(offset, offset + exact.length);
+    }
     // Mixed prose and display blocks can share a RichText. Its layout
     // separators are absent from both the atom and its projected offsets.
     visible =

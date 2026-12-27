@@ -125,11 +125,12 @@ Future<String> _pumpRunMode(
   return flowId;
 }
 
-Future<void> _pickDocument(
+Future<File> _pickDocument(
   WidgetTester tester,
   Directory directory,
-  int expectedLength,
-) async {
+  int expectedLength, {
+  String? sharedSource,
+}) async {
   await tester.runAsync(() => tester.tap(find.text('选择文件（可多选）')));
 
   // The rename happens before the picker resolves the local path and updates
@@ -148,9 +149,13 @@ Future<void> _pickDocument(
   expect(name, findsOneWidget);
   expect(_startButtonEnabled(tester), isTrue);
   final storage = Directory('${directory.path}/attachments');
-  final copy = storage.listSync().whereType<File>().single;
+  final copy = storage
+      .listSync()
+      .whereType<File>()
+      .singleWhere((file) => file.path != sharedSource);
   expect(copy.path, isNot(contains('.pending.')));
   expect(copy.lengthSync(), expectedLength);
+  return copy;
 }
 
 bool _startButtonEnabled(WidgetTester tester) {
@@ -416,31 +421,8 @@ void main() {
         expect(find.text('选择文件（可多选）'), findsOneWidget);
         expect(find.text('输入文本或链接'), findsNothing);
         expect(_startButtonEnabled(tester), isFalse);
-        final storage = Directory('${directory.path}/attachments');
-        Future<void> pickFile() async {
-          await tester.runAsync(() async {
-            await tester.tap(find.text('选择文件（可多选）'));
-            for (var attempt = 0; attempt < 100; attempt++) {
-              if (storage.existsSync() &&
-                  storage.listSync().whereType<File>().any((file) =>
-                      file.path != source.path && file.lengthSync() == 6)) {
-                await Future<void>.delayed(const Duration(milliseconds: 10));
-                return;
-              }
-              await Future<void>.delayed(const Duration(milliseconds: 10));
-            }
-            fail('The selected document was not copied into app storage');
-          });
-          await tester.pumpAndSettle();
-        }
-
-        await pickFile();
-        expect(find.text('notes.pdf'), findsOneWidget);
-        expect(_startButtonEnabled(tester), isTrue);
-        final firstCopy = storage
-            .listSync()
-            .whereType<File>()
-            .singleWhere((file) => file.path != source.path);
+        final firstCopy = await _pickDocument(tester, directory, 6,
+            sharedSource: source.path);
         expect(firstCopy.path, isNot(source.path));
         await tester.runAsync(() async {
           await tester.tap(find.byTooltip('移除'));
@@ -460,8 +442,7 @@ void main() {
         );
         expect(_startButtonEnabled(tester), isFalse);
 
-        await pickFile();
-        expect(find.text('notes.pdf'), findsOneWidget);
+        await _pickDocument(tester, directory, 6, sharedSource: source.path);
         await tester.tap(find.widgetWithText(FilledButton, '开始任务流'));
         await tester.pump();
         final submitted = control.submitted;
@@ -487,6 +468,9 @@ void main() {
       PathProviderPlatform.instance = _Documents(directory.path);
       final deletedPaths = <String>[];
       final queuedReferences = <String>[];
+      // Only the current removal should reach the injected delete failure.
+      TaskFlowInputCleanup.retryPendingOverrideForTesting =
+          () => Future<void>.value();
       TaskFlowInputCleanup.enqueueAndRetryOverrideForTesting = (
         references, {
         onQueued,
@@ -512,26 +496,7 @@ void main() {
         TaskFlowBlock(typeKey: BlockType.chat),
         inputType: IOType.file,
       );
-      final storage = Directory('${directory.path}/attachments');
-      Future<void> pickFile() async {
-        await tester.runAsync(() async {
-          await tester.tap(find.text('选择文件（可多选）'));
-          for (var attempt = 0; attempt < 100; attempt++) {
-            if (storage.existsSync() &&
-                storage.listSync().whereType<File>().any(
-                      (file) => file.lengthSync() == 6,
-                    )) {
-              await Future<void>.delayed(const Duration(milliseconds: 10));
-              return;
-            }
-            await Future<void>.delayed(const Duration(milliseconds: 10));
-          }
-          fail('The selected document was not copied into app storage');
-        });
-        await tester.pumpAndSettle();
-      }
-
-      await pickFile();
+      await _pickDocument(tester, directory, 6);
 
       await tester.tap(find.byTooltip('移除'));
       await tester.pumpAndSettle();
@@ -578,31 +543,10 @@ void main() {
         TaskFlowBlock(typeKey: BlockType.chat),
         inputType: IOType.file,
       );
-      await tester.runAsync(() async {
-        await tester.tap(find.text('选择文件（可多选）'));
-        final storage = Directory('${directory.path}/attachments');
-        for (var attempt = 0; attempt < 100; attempt++) {
-          if (storage.existsSync() &&
-              storage.listSync().whereType<File>().any(
-                    (file) => file.lengthSync() == 6,
-                  )) {
-            await Future<void>.delayed(const Duration(milliseconds: 10));
-            return;
-          }
-          await Future<void>.delayed(const Duration(milliseconds: 10));
-        }
-        fail('The selected document was not copied into app storage');
-      });
-      await tester.pumpAndSettle();
-      expect(find.text('notes.pdf'), findsOneWidget);
-      final copyPath = Directory('${directory.path}/attachments')
-          .listSync()
-          .whereType<File>()
-          .single
-          .path;
+      final copy = await _pickDocument(tester, directory, 6);
 
       await tester.pumpWidget(const SizedBox.shrink());
-      expect(queuedReferences, ['attachments/${p.basename(copyPath)}']);
+      expect(queuedReferences, ['attachments/${p.basename(copy.path)}']);
       expect(retryCount, 1);
 
       await _pumpRunMode(
@@ -797,24 +741,7 @@ void main() {
         inputType: IOType.file,
       );
 
-      final storage = Directory('${directory.path}/attachments');
-      await tester.runAsync(() async {
-        await tester.tap(find.text('选择文件（可多选）'));
-        for (var attempt = 0; attempt < 100; attempt++) {
-          if (storage.existsSync() &&
-              storage.listSync().whereType<File>().any(
-                    (file) => file.lengthSync() == 6,
-                  )) {
-            await Future<void>.delayed(const Duration(milliseconds: 10));
-            return;
-          }
-          await Future<void>.delayed(const Duration(milliseconds: 10));
-        }
-        fail('The picker did not copy the selected file');
-      });
-      await tester.pumpAndSettle();
-      final copy = storage.listSync().whereType<File>().single;
-      expect(find.text('notes.pdf'), findsOneWidget);
+      final copy = await _pickDocument(tester, directory, 6);
 
       await tester.pumpWidget(const SizedBox.shrink());
       expect(queuedReferences, ['attachments/${p.basename(copy.path)}']);

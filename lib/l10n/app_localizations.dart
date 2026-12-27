@@ -20219,6 +20219,1038 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Continue backup'**
   String get attachmentExportContinue;
+
+  /// No description provided for @mermaidWorkspaceXychart.
+  ///
+  /// In en, this message translates to:
+  /// **'Bar and line chart'**
+  String get mermaidWorkspaceXychart;
+
+  /// No description provided for @mermaidWorkspaceArchitecture.
+  ///
+  /// In en, this message translates to:
+  /// **'Architecture'**
+  String get mermaidWorkspaceArchitecture;
+
+  /// No description provided for @mermaidWorkspaceC4.
+  ///
+  /// In en, this message translates to:
+  /// **'C4 architecture'**
+  String get mermaidWorkspaceC4;
+
+  /// No description provided for @mermaidWorkspaceKanban.
+  ///
+  /// In en, this message translates to:
+  /// **'Kanban'**
+  String get mermaidWorkspaceKanban;
+
+  /// No description provided for @mermaidWorkspaceRadar.
+  ///
+  /// In en, this message translates to:
+  /// **'Radar chart'**
+  String get mermaidWorkspaceRadar;
+
+  /// No description provided for @mermaidWorkspaceSankey.
+  ///
+  /// In en, this message translates to:
+  /// **'Sankey diagram'**
+  String get mermaidWorkspaceSankey;
+
+  /// No description provided for @mermaidWorkspaceQuadrant.
+  ///
+  /// In en, this message translates to:
+  /// **'Quadrant chart'**
+  String get mermaidWorkspaceQuadrant;
+
+  /// No description provided for @mermaidWorkspaceTreemap.
+  ///
+  /// In en, this message translates to:
+  /// **'Treemap'**
+  String get mermaidWorkspaceTreemap;
+
+  /// No description provided for @mermaidWorkspaceVenn.
+  ///
+  /// In en, this message translates to:
+  /// **'Venn diagram'**
+  String get mermaidWorkspaceVenn;
+
+  /// No description provided for @mermaidWorkspacePacket.
+  ///
+  /// In en, this message translates to:
+  /// **'Packet diagram'**
+  String get mermaidWorkspacePacket;
+
+  /// No description provided for @mermaidWorkspaceIshikawa.
+  ///
+  /// In en, this message translates to:
+  /// **'Fishbone diagram'**
+  String get mermaidWorkspaceIshikawa;
+
+  /// No description provided for @mermaidWorkspaceCynefin.
+  ///
+  /// In en, this message translates to:
+  /// **'Cynefin framework'**
+  String get mermaidWorkspaceCynefin;
+
+  /// No description provided for @mermaidWorkspaceEventModeling.
+  ///
+  /// In en, this message translates to:
+  /// **'Event modeling'**
+  String get mermaidWorkspaceEventModeling;
+
+  /// No description provided for @mermaidWorkspaceRailroad.
+  ///
+  /// In en, this message translates to:
+  /// **'Railroad diagram'**
+  String get mermaidWorkspaceRailroad;
+
+  /// No description provided for @mermaidWorkspaceWardley.
+  ///
+  /// In en, this message translates to:
+  /// **'Wardley map'**
+  String get mermaidWorkspaceWardley;
+
+  /// No description provided for @mermaidWorkspaceNewchart.
+  ///
+  /// In en, this message translates to:
+  /// **'New chart'**
+  String get mermaidWorkspaceNewchart;
+
+  /// No description provided for @mermaidWorkspacePastecode.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste code'**
+  String get mermaidWorkspacePastecode;
+
+  /// No description provided for @mermaidWorkspaceSearchcharts.
+  ///
+  /// In en, this message translates to:
+  /// **'Search charts'**
+  String get mermaidWorkspaceSearchcharts;
+
+  /// No description provided for @mermaidWorkspaceAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get mermaidWorkspaceAll;
+
+  /// No description provided for @mermaidWorkspaceLogic.
+  ///
+  /// In en, this message translates to:
+  /// **'Logic'**
+  String get mermaidWorkspaceLogic;
+
+  /// No description provided for @mermaidWorkspaceData.
+  ///
+  /// In en, this message translates to:
+  /// **'Data'**
+  String get mermaidWorkspaceData;
+
+  /// No description provided for @mermaidWorkspaceSoftware.
+  ///
+  /// In en, this message translates to:
+  /// **'Software'**
+  String get mermaidWorkspaceSoftware;
+
+  /// No description provided for @mermaidWorkspacePlanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Planning'**
+  String get mermaidWorkspacePlanning;
+
+  /// No description provided for @mermaidWorkspaceAnalysis.
+  ///
+  /// In en, this message translates to:
+  /// **'Analysis'**
+  String get mermaidWorkspaceAnalysis;
+
+  /// No description provided for @mermaidWorkspaceRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent'**
+  String get mermaidWorkspaceRecent;
+
+  /// No description provided for @mermaidWorkspaceAllcharts.
+  ///
+  /// In en, this message translates to:
+  /// **'All charts'**
+  String get mermaidWorkspaceAllcharts;
+
+  /// No description provided for @mermaidWorkspaceNomatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No matches'**
+  String get mermaidWorkspaceNomatches;
+
+  /// No description provided for @mermaidWorkspaceView.
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get mermaidWorkspaceView;
+
+  /// No description provided for @mermaidWorkspaceVisualeditor.
+  ///
+  /// In en, this message translates to:
+  /// **'Visual editor'**
+  String get mermaidWorkspaceVisualeditor;
+
+  /// No description provided for @mermaidWorkspaceAutomatic.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get mermaidWorkspaceAutomatic;
+
+  /// No description provided for @mermaidWorkspaceStacked.
+  ///
+  /// In en, this message translates to:
+  /// **'Stacked'**
+  String get mermaidWorkspaceStacked;
+
+  /// No description provided for @mermaidWorkspaceSidebyside.
+  ///
+  /// In en, this message translates to:
+  /// **'Side by side'**
+  String get mermaidWorkspaceSidebyside;
+
+  /// No description provided for @mermaidWorkspaceResizepanels.
+  ///
+  /// In en, this message translates to:
+  /// **'Resize panels'**
+  String get mermaidWorkspaceResizepanels;
+
+  /// No description provided for @mermaidWorkspaceCodeonly.
+  ///
+  /// In en, this message translates to:
+  /// **'Code only'**
+  String get mermaidWorkspaceCodeonly;
+
+  /// No description provided for @mermaidWorkspaceLastvalidpreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Last valid preview'**
+  String get mermaidWorkspaceLastvalidpreview;
+
+  /// No description provided for @mermaidWorkspaceReferencedvalue.
+  ///
+  /// In en, this message translates to:
+  /// **'Read only because this value is referenced'**
+  String get mermaidWorkspaceReferencedvalue;
+
+  /// No description provided for @mermaidWorkspaceRenametaskID.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename this task ID in code first'**
+  String get mermaidWorkspaceRenametaskID;
+
+  /// No description provided for @mermaidWorkspaceProtecteditem.
+  ///
+  /// In en, this message translates to:
+  /// **'Deletion is unavailable to preserve the diagram structure'**
+  String get mermaidWorkspaceProtecteditem;
+
+  /// No description provided for @mermaidWorkspaceChecksource.
+  ///
+  /// In en, this message translates to:
+  /// **'Check source'**
+  String get mermaidWorkspaceChecksource;
+
+  /// No description provided for @mermaidWorkspaceCheckfields.
+  ///
+  /// In en, this message translates to:
+  /// **'Check fields'**
+  String get mermaidWorkspaceCheckfields;
+
+  /// No description provided for @mermaidWorkspaceAddstep.
+  ///
+  /// In en, this message translates to:
+  /// **'Add step'**
+  String get mermaidWorkspaceAddstep;
+
+  /// No description provided for @mermaidWorkspaceAdddecision.
+  ///
+  /// In en, this message translates to:
+  /// **'Add decision'**
+  String get mermaidWorkspaceAdddecision;
+
+  /// No description provided for @mermaidWorkspaceConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect'**
+  String get mermaidWorkspaceConnect;
+
+  /// No description provided for @mermaidWorkspaceStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Style'**
+  String get mermaidWorkspaceStyle;
+
+  /// No description provided for @mermaidWorkspaceNode.
+  ///
+  /// In en, this message translates to:
+  /// **'Node'**
+  String get mermaidWorkspaceNode;
+
+  /// No description provided for @mermaidWorkspaceEditnode.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit node'**
+  String get mermaidWorkspaceEditnode;
+
+  /// No description provided for @mermaidWorkspaceNodename.
+  ///
+  /// In en, this message translates to:
+  /// **'Node name'**
+  String get mermaidWorkspaceNodename;
+
+  /// No description provided for @mermaidWorkspaceNodetype.
+  ///
+  /// In en, this message translates to:
+  /// **'Node type'**
+  String get mermaidWorkspaceNodetype;
+
+  /// No description provided for @mermaidWorkspaceStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Step'**
+  String get mermaidWorkspaceStep;
+
+  /// No description provided for @mermaidWorkspaceDecision.
+  ///
+  /// In en, this message translates to:
+  /// **'Decision'**
+  String get mermaidWorkspaceDecision;
+
+  /// No description provided for @mermaidWorkspaceStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get mermaidWorkspaceStart;
+
+  /// No description provided for @mermaidWorkspaceEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'End'**
+  String get mermaidWorkspaceEnd;
+
+  /// No description provided for @mermaidWorkspaceFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'From'**
+  String get mermaidWorkspaceFrom;
+
+  /// No description provided for @mermaidWorkspaceTo.
+  ///
+  /// In en, this message translates to:
+  /// **'To'**
+  String get mermaidWorkspaceTo;
+
+  /// No description provided for @mermaidWorkspaceEdge.
+  ///
+  /// In en, this message translates to:
+  /// **'Edge'**
+  String get mermaidWorkspaceEdge;
+
+  /// No description provided for @mermaidWorkspaceLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Label'**
+  String get mermaidWorkspaceLabel;
+
+  /// No description provided for @mermaidWorkspaceDirection.
+  ///
+  /// In en, this message translates to:
+  /// **'Direction'**
+  String get mermaidWorkspaceDirection;
+
+  /// No description provided for @mermaidWorkspaceToptobottom.
+  ///
+  /// In en, this message translates to:
+  /// **'Top to bottom'**
+  String get mermaidWorkspaceToptobottom;
+
+  /// No description provided for @mermaidWorkspaceBottomtotop.
+  ///
+  /// In en, this message translates to:
+  /// **'Bottom to top'**
+  String get mermaidWorkspaceBottomtotop;
+
+  /// No description provided for @mermaidWorkspaceLefttoright.
+  ///
+  /// In en, this message translates to:
+  /// **'Left to right'**
+  String get mermaidWorkspaceLefttoright;
+
+  /// No description provided for @mermaidWorkspaceRighttoleft.
+  ///
+  /// In en, this message translates to:
+  /// **'Right to left'**
+  String get mermaidWorkspaceRighttoleft;
+
+  /// No description provided for @mermaidWorkspaceUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get mermaidWorkspaceUndo;
+
+  /// No description provided for @mermaidWorkspaceRedo.
+  ///
+  /// In en, this message translates to:
+  /// **'Redo'**
+  String get mermaidWorkspaceRedo;
+
+  /// No description provided for @mermaidWorkspaceEdititems.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit items'**
+  String get mermaidWorkspaceEdititems;
+
+  /// No description provided for @mermaidWorkspaceSort.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort'**
+  String get mermaidWorkspaceSort;
+
+  /// No description provided for @mermaidWorkspaceHidevalues.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide values'**
+  String get mermaidWorkspaceHidevalues;
+
+  /// No description provided for @mermaidWorkspaceShowvalues.
+  ///
+  /// In en, this message translates to:
+  /// **'Show values'**
+  String get mermaidWorkspaceShowvalues;
+
+  /// No description provided for @mermaidWorkspaceAdddata.
+  ///
+  /// In en, this message translates to:
+  /// **'Add data'**
+  String get mermaidWorkspaceAdddata;
+
+  /// No description provided for @mermaidWorkspaceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get mermaidWorkspaceTitle;
+
+  /// No description provided for @mermaidWorkspaceName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get mermaidWorkspaceName;
+
+  /// No description provided for @mermaidWorkspaceSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Section'**
+  String get mermaidWorkspaceSection;
+
+  /// No description provided for @mermaidWorkspaceMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Message'**
+  String get mermaidWorkspaceMessage;
+
+  /// No description provided for @mermaidWorkspaceReply.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply'**
+  String get mermaidWorkspaceReply;
+
+  /// No description provided for @mermaidWorkspaceParticipant.
+  ///
+  /// In en, this message translates to:
+  /// **'Participant'**
+  String get mermaidWorkspaceParticipant;
+
+  /// No description provided for @mermaidWorkspaceClass.
+  ///
+  /// In en, this message translates to:
+  /// **'Class'**
+  String get mermaidWorkspaceClass;
+
+  /// No description provided for @mermaidWorkspaceInheritance.
+  ///
+  /// In en, this message translates to:
+  /// **'Inheritance'**
+  String get mermaidWorkspaceInheritance;
+
+  /// No description provided for @mermaidWorkspaceChild.
+  ///
+  /// In en, this message translates to:
+  /// **'Child'**
+  String get mermaidWorkspaceChild;
+
+  /// No description provided for @mermaidWorkspaceParent.
+  ///
+  /// In en, this message translates to:
+  /// **'Parent'**
+  String get mermaidWorkspaceParent;
+
+  /// No description provided for @mermaidWorkspaceState.
+  ///
+  /// In en, this message translates to:
+  /// **'State'**
+  String get mermaidWorkspaceState;
+
+  /// No description provided for @mermaidWorkspaceOnetomany.
+  ///
+  /// In en, this message translates to:
+  /// **'One to many'**
+  String get mermaidWorkspaceOnetomany;
+
+  /// No description provided for @mermaidWorkspaceRelation.
+  ///
+  /// In en, this message translates to:
+  /// **'Relation'**
+  String get mermaidWorkspaceRelation;
+
+  /// No description provided for @mermaidWorkspaceEntity.
+  ///
+  /// In en, this message translates to:
+  /// **'Entity'**
+  String get mermaidWorkspaceEntity;
+
+  /// No description provided for @mermaidWorkspaceTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Task'**
+  String get mermaidWorkspaceTask;
+
+  /// No description provided for @mermaidWorkspaceID.
+  ///
+  /// In en, this message translates to:
+  /// **'ID'**
+  String get mermaidWorkspaceID;
+
+  /// No description provided for @mermaidWorkspaceDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Days'**
+  String get mermaidWorkspaceDays;
+
+  /// No description provided for @mermaidWorkspaceMilestone.
+  ///
+  /// In en, this message translates to:
+  /// **'Milestone'**
+  String get mermaidWorkspaceMilestone;
+
+  /// No description provided for @mermaidWorkspaceDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get mermaidWorkspaceDate;
+
+  /// No description provided for @mermaidWorkspaceValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Value'**
+  String get mermaidWorkspaceValue;
+
+  /// No description provided for @mermaidWorkspaceScore.
+  ///
+  /// In en, this message translates to:
+  /// **'Score'**
+  String get mermaidWorkspaceScore;
+
+  /// No description provided for @mermaidWorkspaceActor.
+  ///
+  /// In en, this message translates to:
+  /// **'Actor'**
+  String get mermaidWorkspaceActor;
+
+  /// No description provided for @mermaidWorkspaceCommit.
+  ///
+  /// In en, this message translates to:
+  /// **'Commit'**
+  String get mermaidWorkspaceCommit;
+
+  /// No description provided for @mermaidWorkspaceBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch'**
+  String get mermaidWorkspaceBranch;
+
+  /// No description provided for @mermaidWorkspacePeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'Period'**
+  String get mermaidWorkspacePeriod;
+
+  /// No description provided for @mermaidWorkspaceEvent.
+  ///
+  /// In en, this message translates to:
+  /// **'Event'**
+  String get mermaidWorkspaceEvent;
+
+  /// No description provided for @mermaidWorkspaceBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Block'**
+  String get mermaidWorkspaceBlock;
+
+  /// No description provided for @mermaidWorkspaceRequirement.
+  ///
+  /// In en, this message translates to:
+  /// **'Requirement'**
+  String get mermaidWorkspaceRequirement;
+
+  /// No description provided for @mermaidWorkspaceDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get mermaidWorkspaceDescription;
+
+  /// No description provided for @mermaidWorkspaceDataseries.
+  ///
+  /// In en, this message translates to:
+  /// **'Data series'**
+  String get mermaidWorkspaceDataseries;
+
+  /// No description provided for @mermaidWorkspaceKind.
+  ///
+  /// In en, this message translates to:
+  /// **'Kind'**
+  String get mermaidWorkspaceKind;
+
+  /// No description provided for @mermaidWorkspaceSeriesname.
+  ///
+  /// In en, this message translates to:
+  /// **'Series name'**
+  String get mermaidWorkspaceSeriesname;
+
+  /// No description provided for @mermaidWorkspaceValues.
+  ///
+  /// In en, this message translates to:
+  /// **'Values'**
+  String get mermaidWorkspaceValues;
+
+  /// No description provided for @mermaidWorkspaceService.
+  ///
+  /// In en, this message translates to:
+  /// **'Service'**
+  String get mermaidWorkspaceService;
+
+  /// No description provided for @mermaidWorkspaceServiceID.
+  ///
+  /// In en, this message translates to:
+  /// **'Service ID'**
+  String get mermaidWorkspaceServiceID;
+
+  /// No description provided for @mermaidWorkspaceIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Icon'**
+  String get mermaidWorkspaceIcon;
+
+  /// No description provided for @mermaidWorkspaceGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Group'**
+  String get mermaidWorkspaceGroup;
+
+  /// No description provided for @mermaidWorkspaceConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection'**
+  String get mermaidWorkspaceConnection;
+
+  /// No description provided for @mermaidWorkspaceFromservice.
+  ///
+  /// In en, this message translates to:
+  /// **'From service'**
+  String get mermaidWorkspaceFromservice;
+
+  /// No description provided for @mermaidWorkspaceFromside.
+  ///
+  /// In en, this message translates to:
+  /// **'From side'**
+  String get mermaidWorkspaceFromside;
+
+  /// No description provided for @mermaidWorkspaceToside.
+  ///
+  /// In en, this message translates to:
+  /// **'To side'**
+  String get mermaidWorkspaceToside;
+
+  /// No description provided for @mermaidWorkspaceToservice.
+  ///
+  /// In en, this message translates to:
+  /// **'To service'**
+  String get mermaidWorkspaceToservice;
+
+  /// No description provided for @mermaidWorkspacePerson.
+  ///
+  /// In en, this message translates to:
+  /// **'Person'**
+  String get mermaidWorkspacePerson;
+
+  /// No description provided for @mermaidWorkspaceRelationship.
+  ///
+  /// In en, this message translates to:
+  /// **'Relationship'**
+  String get mermaidWorkspaceRelationship;
+
+  /// No description provided for @mermaidWorkspaceFromID.
+  ///
+  /// In en, this message translates to:
+  /// **'From ID'**
+  String get mermaidWorkspaceFromID;
+
+  /// No description provided for @mermaidWorkspaceToID.
+  ///
+  /// In en, this message translates to:
+  /// **'To ID'**
+  String get mermaidWorkspaceToID;
+
+  /// No description provided for @mermaidWorkspaceTaskcard.
+  ///
+  /// In en, this message translates to:
+  /// **'Task card'**
+  String get mermaidWorkspaceTaskcard;
+
+  /// No description provided for @mermaidWorkspaceTaskID.
+  ///
+  /// In en, this message translates to:
+  /// **'Task ID'**
+  String get mermaidWorkspaceTaskID;
+
+  /// No description provided for @mermaidWorkspaceCapabilitycurve.
+  ///
+  /// In en, this message translates to:
+  /// **'Capability curve'**
+  String get mermaidWorkspaceCapabilitycurve;
+
+  /// No description provided for @mermaidWorkspaceCurvename.
+  ///
+  /// In en, this message translates to:
+  /// **'Curve name'**
+  String get mermaidWorkspaceCurvename;
+
+  /// No description provided for @mermaidWorkspaceAxis.
+  ///
+  /// In en, this message translates to:
+  /// **'Axis'**
+  String get mermaidWorkspaceAxis;
+
+  /// No description provided for @mermaidWorkspaceFlow.
+  ///
+  /// In en, this message translates to:
+  /// **'Flow'**
+  String get mermaidWorkspaceFlow;
+
+  /// No description provided for @mermaidWorkspaceSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Source'**
+  String get mermaidWorkspaceSource;
+
+  /// No description provided for @mermaidWorkspaceTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Target'**
+  String get mermaidWorkspaceTarget;
+
+  /// No description provided for @mermaidWorkspaceAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get mermaidWorkspaceAmount;
+
+  /// No description provided for @mermaidWorkspacePoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Point'**
+  String get mermaidWorkspacePoint;
+
+  /// No description provided for @mermaidWorkspaceXposition.
+  ///
+  /// In en, this message translates to:
+  /// **'X position'**
+  String get mermaidWorkspaceXposition;
+
+  /// No description provided for @mermaidWorkspaceYposition.
+  ///
+  /// In en, this message translates to:
+  /// **'Y position'**
+  String get mermaidWorkspaceYposition;
+
+  /// No description provided for @mermaidWorkspaceTreemapitem.
+  ///
+  /// In en, this message translates to:
+  /// **'Treemap item'**
+  String get mermaidWorkspaceTreemapitem;
+
+  /// No description provided for @mermaidWorkspaceItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Item'**
+  String get mermaidWorkspaceItem;
+
+  /// No description provided for @mermaidWorkspaceSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Set'**
+  String get mermaidWorkspaceSet;
+
+  /// No description provided for @mermaidWorkspaceSetID.
+  ///
+  /// In en, this message translates to:
+  /// **'Set ID'**
+  String get mermaidWorkspaceSetID;
+
+  /// No description provided for @mermaidWorkspaceSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get mermaidWorkspaceSize;
+
+  /// No description provided for @mermaidWorkspacePacketfield.
+  ///
+  /// In en, this message translates to:
+  /// **'Packet field'**
+  String get mermaidWorkspacePacketfield;
+
+  /// No description provided for @mermaidWorkspaceStartbit.
+  ///
+  /// In en, this message translates to:
+  /// **'Start bit'**
+  String get mermaidWorkspaceStartbit;
+
+  /// No description provided for @mermaidWorkspaceEndbit.
+  ///
+  /// In en, this message translates to:
+  /// **'End bit'**
+  String get mermaidWorkspaceEndbit;
+
+  /// No description provided for @mermaidWorkspaceCause.
+  ///
+  /// In en, this message translates to:
+  /// **'Cause'**
+  String get mermaidWorkspaceCause;
+
+  /// No description provided for @mermaidWorkspaceDomainitem.
+  ///
+  /// In en, this message translates to:
+  /// **'Domain item'**
+  String get mermaidWorkspaceDomainitem;
+
+  /// No description provided for @mermaidWorkspaceEventframe.
+  ///
+  /// In en, this message translates to:
+  /// **'Event frame'**
+  String get mermaidWorkspaceEventframe;
+
+  /// No description provided for @mermaidWorkspaceFrame.
+  ///
+  /// In en, this message translates to:
+  /// **'Frame'**
+  String get mermaidWorkspaceFrame;
+
+  /// No description provided for @mermaidWorkspaceType.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get mermaidWorkspaceType;
+
+  /// No description provided for @mermaidWorkspaceGrammarrule.
+  ///
+  /// In en, this message translates to:
+  /// **'Grammar rule'**
+  String get mermaidWorkspaceGrammarrule;
+
+  /// No description provided for @mermaidWorkspaceRulename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rule name'**
+  String get mermaidWorkspaceRulename;
+
+  /// No description provided for @mermaidWorkspaceExpression.
+  ///
+  /// In en, this message translates to:
+  /// **'Expression'**
+  String get mermaidWorkspaceExpression;
+
+  /// No description provided for @mermaidWorkspaceComponent.
+  ///
+  /// In en, this message translates to:
+  /// **'Component'**
+  String get mermaidWorkspaceComponent;
+
+  /// No description provided for @mermaidWorkspaceEvolution.
+  ///
+  /// In en, this message translates to:
+  /// **'Evolution'**
+  String get mermaidWorkspaceEvolution;
+
+  /// No description provided for @mermaidWorkspaceVisibility.
+  ///
+  /// In en, this message translates to:
+  /// **'Visibility'**
+  String get mermaidWorkspaceVisibility;
+
+  /// No description provided for @mermaidWorkspaceEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get mermaidWorkspaceEdit;
+
+  /// No description provided for @mermaidWorkspaceLegend.
+  ///
+  /// In en, this message translates to:
+  /// **'Legend'**
+  String get mermaidWorkspaceLegend;
+
+  /// No description provided for @mermaidWorkspaceColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Color'**
+  String get mermaidWorkspaceColor;
+
+  /// No description provided for @mermaidWorkspaceBlue.
+  ///
+  /// In en, this message translates to:
+  /// **'Blue'**
+  String get mermaidWorkspaceBlue;
+
+  /// No description provided for @mermaidWorkspaceGreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Green'**
+  String get mermaidWorkspaceGreen;
+
+  /// No description provided for @mermaidWorkspaceOrange.
+  ///
+  /// In en, this message translates to:
+  /// **'Orange'**
+  String get mermaidWorkspaceOrange;
+
+  /// No description provided for @mermaidWorkspacePurple.
+  ///
+  /// In en, this message translates to:
+  /// **'Purple'**
+  String get mermaidWorkspacePurple;
+
+  /// No description provided for @mermaidWorkspaceFit.
+  ///
+  /// In en, this message translates to:
+  /// **'Fit'**
+  String get mermaidWorkspaceFit;
+
+  /// No description provided for @mermaidWorkspaceAddbranch.
+  ///
+  /// In en, this message translates to:
+  /// **'Add branch'**
+  String get mermaidWorkspaceAddbranch;
+
+  /// No description provided for @mermaidWorkspaceOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional'**
+  String get mermaidWorkspaceOptional;
+
+  /// No description provided for @mermaidWorkspaceOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner'**
+  String get mermaidWorkspaceOwner;
+
+  /// No description provided for @mermaidWorkspaceAttribute.
+  ///
+  /// In en, this message translates to:
+  /// **'Attribute'**
+  String get mermaidWorkspaceAttribute;
+
+  /// No description provided for @mermaidWorkspaceMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Method'**
+  String get mermaidWorkspaceMethod;
+
+  /// No description provided for @mermaidWorkspaceSibling.
+  ///
+  /// In en, this message translates to:
+  /// **'Sibling'**
+  String get mermaidWorkspaceSibling;
+
+  /// No description provided for @mermaidWorkspaceLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Left'**
+  String get mermaidWorkspaceLeft;
+
+  /// No description provided for @mermaidWorkspaceRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Right'**
+  String get mermaidWorkspaceRight;
+
+  /// No description provided for @mermaidWorkspaceTop.
+  ///
+  /// In en, this message translates to:
+  /// **'Top'**
+  String get mermaidWorkspaceTop;
+
+  /// No description provided for @mermaidWorkspaceBottom.
+  ///
+  /// In en, this message translates to:
+  /// **'Bottom'**
+  String get mermaidWorkspaceBottom;
+
+  /// No description provided for @mermaidWorkspaceDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get mermaidWorkspaceDefault;
+
+  /// No description provided for @mermaidWorkspaceForest.
+  ///
+  /// In en, this message translates to:
+  /// **'Forest'**
+  String get mermaidWorkspaceForest;
+
+  /// No description provided for @mermaidWorkspaceNeutral.
+  ///
+  /// In en, this message translates to:
+  /// **'Neutral'**
+  String get mermaidWorkspaceNeutral;
+
+  /// No description provided for @mermaidWorkspaceDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get mermaidWorkspaceDark;
+
+  /// No description provided for @mermaidWorkspaceLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Line'**
+  String get mermaidWorkspaceLine;
+
+  /// No description provided for @mermaidWorkspaceBar.
+  ///
+  /// In en, this message translates to:
+  /// **'Bar'**
+  String get mermaidWorkspaceBar;
+
+  /// No description provided for @mermaidWorkspaceCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Command'**
+  String get mermaidWorkspaceCommand;
+
+  /// No description provided for @mermaidWorkspaceProcessor.
+  ///
+  /// In en, this message translates to:
+  /// **'Processor'**
+  String get mermaidWorkspaceProcessor;
+
+  /// No description provided for @mermaidWorkspaceReadmodel.
+  ///
+  /// In en, this message translates to:
+  /// **'Readmodel'**
+  String get mermaidWorkspaceReadmodel;
 }
 
 class _AppLocalizationsDelegate

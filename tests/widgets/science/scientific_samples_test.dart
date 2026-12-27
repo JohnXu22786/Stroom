@@ -29,7 +29,6 @@ void main() {
         'engine.js',
         'glyphs.js',
         'smiles.min.js',
-        '../mermaid.min.js',
       ]) {
         expect(html, contains('load("$path")'));
         expect(await scienceAsset([path]), isNotEmpty);
@@ -51,7 +50,7 @@ void main() {
   ).listSync().whereType<File>().where((f) => f.path.endsWith('.svg'))) {
     final name = file.uri.pathSegments.last.split('.').first;
     final language = name.split('-').first;
-    final raster = language == 'mermaid' || language == 'smiles';
+    final raster = language == 'smiles';
     final svg = file.readAsStringSync();
     final png = File('$directory/$name.png').readAsBytesSync();
     testWidgets('offline sample $name paints visible pixels', (tester) async {

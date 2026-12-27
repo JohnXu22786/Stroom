@@ -28,7 +28,6 @@ TikZJax 1.6.0 (engine.js and glyphs.js)
   Complete TeX packages and documentation are available through CTAN
   at https://ctan.org/pkg/ followed by the package name.
 
-Mermaid is reused from ../mermaid.min.js. See ../mermaid/ for its notices.
 
 Rebuilding the generated JS
   Obtain the three pinned npm archives with npm pack --ignore-scripts

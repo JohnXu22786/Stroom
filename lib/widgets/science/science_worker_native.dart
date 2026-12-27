@@ -11,7 +11,6 @@ const _scripts = {
   'smiles.min.js': '${_assets}smiles.min.js',
   'engine.js': '${_assets}engine.js',
   'glyphs.js': '${_assets}glyphs.js',
-  '../mermaid.min.js': 'assets/vendor/mermaid.min.js',
 };
 
 HeadlessInAppWebView? _view;

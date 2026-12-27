@@ -11968,6 +11968,522 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get attachmentExportContinue => 'バックアップを続行';
+
+  @override
+  String get mermaidWorkspaceXychart => 'XY グラフ';
+
+  @override
+  String get mermaidWorkspaceArchitecture => 'アーキテクチャ図';
+
+  @override
+  String get mermaidWorkspaceC4 => 'C4 図';
+
+  @override
+  String get mermaidWorkspaceKanban => 'かんばん';
+
+  @override
+  String get mermaidWorkspaceRadar => 'レーダーチャート';
+
+  @override
+  String get mermaidWorkspaceSankey => 'サンキー図';
+
+  @override
+  String get mermaidWorkspaceQuadrant => '象限図';
+
+  @override
+  String get mermaidWorkspaceTreemap => 'ツリーマップ';
+
+  @override
+  String get mermaidWorkspaceVenn => 'ベン図';
+
+  @override
+  String get mermaidWorkspacePacket => 'パケット図';
+
+  @override
+  String get mermaidWorkspaceIshikawa => '特性要因図';
+
+  @override
+  String get mermaidWorkspaceCynefin => 'クネビン';
+
+  @override
+  String get mermaidWorkspaceEventModeling => 'イベントモデリング';
+
+  @override
+  String get mermaidWorkspaceRailroad => '構文図';
+
+  @override
+  String get mermaidWorkspaceWardley => 'ワードリーマップ';
+
+  @override
+  String get mermaidWorkspaceNewchart => '新しい図';
+
+  @override
+  String get mermaidWorkspacePastecode => 'コードを貼り付け';
+
+  @override
+  String get mermaidWorkspaceSearchcharts => '図を検索';
+
+  @override
+  String get mermaidWorkspaceAll => 'すべて';
+
+  @override
+  String get mermaidWorkspaceLogic => 'フローと論理';
+
+  @override
+  String get mermaidWorkspaceData => 'データ';
+
+  @override
+  String get mermaidWorkspaceSoftware => 'ソフトウェア';
+
+  @override
+  String get mermaidWorkspacePlanning => '計画';
+
+  @override
+  String get mermaidWorkspaceAnalysis => '分析';
+
+  @override
+  String get mermaidWorkspaceRecent => '最近使用';
+
+  @override
+  String get mermaidWorkspaceAllcharts => 'すべての図';
+
+  @override
+  String get mermaidWorkspaceNomatches => '該当なし';
+
+  @override
+  String get mermaidWorkspaceView => '表示';
+
+  @override
+  String get mermaidWorkspaceVisualeditor => 'ビジュアル編集';
+
+  @override
+  String get mermaidWorkspaceAutomatic => '自動';
+
+  @override
+  String get mermaidWorkspaceStacked => '上下分割';
+
+  @override
+  String get mermaidWorkspaceSidebyside => '左右分割';
+
+  @override
+  String get mermaidWorkspaceResizepanels => 'サイズを変更';
+
+  @override
+  String get mermaidWorkspaceCodeonly => 'コードで編集';
+
+  @override
+  String get mermaidWorkspaceLastvalidpreview => '最後に表示できたプレビュー';
+
+  @override
+  String get mermaidWorkspaceReferencedvalue => '他の項目で参照されているため読み取り専用です';
+
+  @override
+  String get mermaidWorkspaceRenametaskID => '先にコードでこのタスク ID を変更してください';
+
+  @override
+  String get mermaidWorkspaceProtecteditem => '図の構造を保つため削除できません';
+
+  @override
+  String get mermaidWorkspaceChecksource => 'コードを確認';
+
+  @override
+  String get mermaidWorkspaceCheckfields => '入力を確認';
+
+  @override
+  String get mermaidWorkspaceAddstep => 'ステップを追加';
+
+  @override
+  String get mermaidWorkspaceAdddecision => '分岐を追加';
+
+  @override
+  String get mermaidWorkspaceConnect => '接続';
+
+  @override
+  String get mermaidWorkspaceStyle => 'スタイル';
+
+  @override
+  String get mermaidWorkspaceNode => 'ノード';
+
+  @override
+  String get mermaidWorkspaceEditnode => 'ノードを編集';
+
+  @override
+  String get mermaidWorkspaceNodename => 'ノード名';
+
+  @override
+  String get mermaidWorkspaceNodetype => 'ノードの種類';
+
+  @override
+  String get mermaidWorkspaceStep => 'ステップ';
+
+  @override
+  String get mermaidWorkspaceDecision => '分岐';
+
+  @override
+  String get mermaidWorkspaceStart => '開始';
+
+  @override
+  String get mermaidWorkspaceEnd => '終了';
+
+  @override
+  String get mermaidWorkspaceFrom => '始点';
+
+  @override
+  String get mermaidWorkspaceTo => '終点';
+
+  @override
+  String get mermaidWorkspaceEdge => '接続線';
+
+  @override
+  String get mermaidWorkspaceLabel => 'ラベル';
+
+  @override
+  String get mermaidWorkspaceDirection => '方向';
+
+  @override
+  String get mermaidWorkspaceToptobottom => '上から下';
+
+  @override
+  String get mermaidWorkspaceBottomtotop => '下から上';
+
+  @override
+  String get mermaidWorkspaceLefttoright => '左から右';
+
+  @override
+  String get mermaidWorkspaceRighttoleft => '右から左';
+
+  @override
+  String get mermaidWorkspaceUndo => '元に戻す';
+
+  @override
+  String get mermaidWorkspaceRedo => 'やり直す';
+
+  @override
+  String get mermaidWorkspaceEdititems => '項目を編集';
+
+  @override
+  String get mermaidWorkspaceSort => '並べ替え';
+
+  @override
+  String get mermaidWorkspaceHidevalues => '値を非表示';
+
+  @override
+  String get mermaidWorkspaceShowvalues => '値を表示';
+
+  @override
+  String get mermaidWorkspaceAdddata => 'データを追加';
+
+  @override
+  String get mermaidWorkspaceTitle => 'タイトル';
+
+  @override
+  String get mermaidWorkspaceName => '名前';
+
+  @override
+  String get mermaidWorkspaceSection => 'セクション';
+
+  @override
+  String get mermaidWorkspaceMessage => 'メッセージ';
+
+  @override
+  String get mermaidWorkspaceReply => '返信';
+
+  @override
+  String get mermaidWorkspaceParticipant => '参加者';
+
+  @override
+  String get mermaidWorkspaceClass => 'クラス';
+
+  @override
+  String get mermaidWorkspaceInheritance => '継承';
+
+  @override
+  String get mermaidWorkspaceChild => '子';
+
+  @override
+  String get mermaidWorkspaceParent => '親';
+
+  @override
+  String get mermaidWorkspaceState => '状態';
+
+  @override
+  String get mermaidWorkspaceOnetomany => '一対多';
+
+  @override
+  String get mermaidWorkspaceRelation => '関連';
+
+  @override
+  String get mermaidWorkspaceEntity => 'エンティティ';
+
+  @override
+  String get mermaidWorkspaceTask => 'タスク';
+
+  @override
+  String get mermaidWorkspaceID => 'ID';
+
+  @override
+  String get mermaidWorkspaceDays => '日数';
+
+  @override
+  String get mermaidWorkspaceMilestone => 'マイルストーン';
+
+  @override
+  String get mermaidWorkspaceDate => '日付';
+
+  @override
+  String get mermaidWorkspaceValue => '値';
+
+  @override
+  String get mermaidWorkspaceScore => 'スコア';
+
+  @override
+  String get mermaidWorkspaceActor => 'アクター';
+
+  @override
+  String get mermaidWorkspaceCommit => 'コミット';
+
+  @override
+  String get mermaidWorkspaceBranch => 'ブランチ';
+
+  @override
+  String get mermaidWorkspacePeriod => '期間';
+
+  @override
+  String get mermaidWorkspaceEvent => 'イベント';
+
+  @override
+  String get mermaidWorkspaceBlock => 'ブロック';
+
+  @override
+  String get mermaidWorkspaceRequirement => '要件';
+
+  @override
+  String get mermaidWorkspaceDescription => '説明';
+
+  @override
+  String get mermaidWorkspaceDataseries => 'データ系列';
+
+  @override
+  String get mermaidWorkspaceKind => '種類';
+
+  @override
+  String get mermaidWorkspaceSeriesname => '系列名';
+
+  @override
+  String get mermaidWorkspaceValues => '値';
+
+  @override
+  String get mermaidWorkspaceService => 'サービス';
+
+  @override
+  String get mermaidWorkspaceServiceID => 'サービス ID';
+
+  @override
+  String get mermaidWorkspaceIcon => 'アイコン';
+
+  @override
+  String get mermaidWorkspaceGroup => 'グループ';
+
+  @override
+  String get mermaidWorkspaceConnection => '接続';
+
+  @override
+  String get mermaidWorkspaceFromservice => '接続元サービス';
+
+  @override
+  String get mermaidWorkspaceFromside => '接続元の辺';
+
+  @override
+  String get mermaidWorkspaceToside => '接続先の辺';
+
+  @override
+  String get mermaidWorkspaceToservice => '接続先サービス';
+
+  @override
+  String get mermaidWorkspacePerson => '人物';
+
+  @override
+  String get mermaidWorkspaceRelationship => '関係';
+
+  @override
+  String get mermaidWorkspaceFromID => '接続元 ID';
+
+  @override
+  String get mermaidWorkspaceToID => '接続先 ID';
+
+  @override
+  String get mermaidWorkspaceTaskcard => 'タスクカード';
+
+  @override
+  String get mermaidWorkspaceTaskID => 'タスク ID';
+
+  @override
+  String get mermaidWorkspaceCapabilitycurve => '能力曲線';
+
+  @override
+  String get mermaidWorkspaceCurvename => '曲線名';
+
+  @override
+  String get mermaidWorkspaceAxis => '軸';
+
+  @override
+  String get mermaidWorkspaceFlow => 'フロー';
+
+  @override
+  String get mermaidWorkspaceSource => '始点';
+
+  @override
+  String get mermaidWorkspaceTarget => '終点';
+
+  @override
+  String get mermaidWorkspaceAmount => '数量';
+
+  @override
+  String get mermaidWorkspacePoint => '点';
+
+  @override
+  String get mermaidWorkspaceXposition => 'X 座標';
+
+  @override
+  String get mermaidWorkspaceYposition => 'Y 座標';
+
+  @override
+  String get mermaidWorkspaceTreemapitem => 'ツリーマップ項目';
+
+  @override
+  String get mermaidWorkspaceItem => '項目';
+
+  @override
+  String get mermaidWorkspaceSet => '集合';
+
+  @override
+  String get mermaidWorkspaceSetID => '集合 ID';
+
+  @override
+  String get mermaidWorkspaceSize => 'サイズ';
+
+  @override
+  String get mermaidWorkspacePacketfield => 'パケットフィールド';
+
+  @override
+  String get mermaidWorkspaceStartbit => '開始ビット';
+
+  @override
+  String get mermaidWorkspaceEndbit => '終了ビット';
+
+  @override
+  String get mermaidWorkspaceCause => '原因';
+
+  @override
+  String get mermaidWorkspaceDomainitem => '領域項目';
+
+  @override
+  String get mermaidWorkspaceEventframe => 'イベント枠';
+
+  @override
+  String get mermaidWorkspaceFrame => '枠';
+
+  @override
+  String get mermaidWorkspaceType => 'タイプ';
+
+  @override
+  String get mermaidWorkspaceGrammarrule => '文法規則';
+
+  @override
+  String get mermaidWorkspaceRulename => '規則名';
+
+  @override
+  String get mermaidWorkspaceExpression => '式';
+
+  @override
+  String get mermaidWorkspaceComponent => 'コンポーネント';
+
+  @override
+  String get mermaidWorkspaceEvolution => '進化';
+
+  @override
+  String get mermaidWorkspaceVisibility => '可視性';
+
+  @override
+  String get mermaidWorkspaceEdit => '編集';
+
+  @override
+  String get mermaidWorkspaceLegend => '凡例';
+
+  @override
+  String get mermaidWorkspaceColor => '色';
+
+  @override
+  String get mermaidWorkspaceBlue => '青';
+
+  @override
+  String get mermaidWorkspaceGreen => '緑';
+
+  @override
+  String get mermaidWorkspaceOrange => 'オレンジ';
+
+  @override
+  String get mermaidWorkspacePurple => '紫';
+
+  @override
+  String get mermaidWorkspaceFit => '全体を表示';
+
+  @override
+  String get mermaidWorkspaceAddbranch => '分岐を追加';
+
+  @override
+  String get mermaidWorkspaceOptional => '任意';
+
+  @override
+  String get mermaidWorkspaceOwner => '所属先';
+
+  @override
+  String get mermaidWorkspaceAttribute => '属性';
+
+  @override
+  String get mermaidWorkspaceMethod => 'メソッド';
+
+  @override
+  String get mermaidWorkspaceSibling => '同階層';
+
+  @override
+  String get mermaidWorkspaceLeft => '左';
+
+  @override
+  String get mermaidWorkspaceRight => '右';
+
+  @override
+  String get mermaidWorkspaceTop => '上';
+
+  @override
+  String get mermaidWorkspaceBottom => '下';
+
+  @override
+  String get mermaidWorkspaceDefault => '標準';
+
+  @override
+  String get mermaidWorkspaceForest => '森';
+
+  @override
+  String get mermaidWorkspaceNeutral => 'ニュートラル';
+
+  @override
+  String get mermaidWorkspaceDark => 'ダーク';
+
+  @override
+  String get mermaidWorkspaceLine => '折れ線';
+
+  @override
+  String get mermaidWorkspaceBar => '棒';
+
+  @override
+  String get mermaidWorkspaceCommand => 'コマンド';
+
+  @override
+  String get mermaidWorkspaceProcessor => 'プロセッサ';
+
+  @override
+  String get mermaidWorkspaceReadmodel => '読み取りモデル';
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -23933,4 +24449,520 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get attachmentExportContinue => 'バックアップを続行';
+
+  @override
+  String get mermaidWorkspaceXychart => 'XY グラフ';
+
+  @override
+  String get mermaidWorkspaceArchitecture => 'アーキテクチャ図';
+
+  @override
+  String get mermaidWorkspaceC4 => 'C4 図';
+
+  @override
+  String get mermaidWorkspaceKanban => 'かんばん';
+
+  @override
+  String get mermaidWorkspaceRadar => 'レーダーチャート';
+
+  @override
+  String get mermaidWorkspaceSankey => 'サンキー図';
+
+  @override
+  String get mermaidWorkspaceQuadrant => '象限図';
+
+  @override
+  String get mermaidWorkspaceTreemap => 'ツリーマップ';
+
+  @override
+  String get mermaidWorkspaceVenn => 'ベン図';
+
+  @override
+  String get mermaidWorkspacePacket => 'パケット図';
+
+  @override
+  String get mermaidWorkspaceIshikawa => '特性要因図';
+
+  @override
+  String get mermaidWorkspaceCynefin => 'クネビン';
+
+  @override
+  String get mermaidWorkspaceEventModeling => 'イベントモデリング';
+
+  @override
+  String get mermaidWorkspaceRailroad => '構文図';
+
+  @override
+  String get mermaidWorkspaceWardley => 'ワードリーマップ';
+
+  @override
+  String get mermaidWorkspaceNewchart => '新しい図';
+
+  @override
+  String get mermaidWorkspacePastecode => 'コードを貼り付け';
+
+  @override
+  String get mermaidWorkspaceSearchcharts => '図を検索';
+
+  @override
+  String get mermaidWorkspaceAll => 'すべて';
+
+  @override
+  String get mermaidWorkspaceLogic => 'フローと論理';
+
+  @override
+  String get mermaidWorkspaceData => 'データ';
+
+  @override
+  String get mermaidWorkspaceSoftware => 'ソフトウェア';
+
+  @override
+  String get mermaidWorkspacePlanning => '計画';
+
+  @override
+  String get mermaidWorkspaceAnalysis => '分析';
+
+  @override
+  String get mermaidWorkspaceRecent => '最近使用';
+
+  @override
+  String get mermaidWorkspaceAllcharts => 'すべての図';
+
+  @override
+  String get mermaidWorkspaceNomatches => '該当なし';
+
+  @override
+  String get mermaidWorkspaceView => '表示';
+
+  @override
+  String get mermaidWorkspaceVisualeditor => 'ビジュアル編集';
+
+  @override
+  String get mermaidWorkspaceAutomatic => '自動';
+
+  @override
+  String get mermaidWorkspaceStacked => '上下分割';
+
+  @override
+  String get mermaidWorkspaceSidebyside => '左右分割';
+
+  @override
+  String get mermaidWorkspaceResizepanels => 'サイズを変更';
+
+  @override
+  String get mermaidWorkspaceCodeonly => 'コードで編集';
+
+  @override
+  String get mermaidWorkspaceLastvalidpreview => '最後に表示できたプレビュー';
+
+  @override
+  String get mermaidWorkspaceReferencedvalue => '他の項目で参照されているため読み取り専用です';
+
+  @override
+  String get mermaidWorkspaceRenametaskID => '先にコードでこのタスク ID を変更してください';
+
+  @override
+  String get mermaidWorkspaceProtecteditem => '図の構造を保つため削除できません';
+
+  @override
+  String get mermaidWorkspaceChecksource => 'コードを確認';
+
+  @override
+  String get mermaidWorkspaceCheckfields => '入力を確認';
+
+  @override
+  String get mermaidWorkspaceAddstep => 'ステップを追加';
+
+  @override
+  String get mermaidWorkspaceAdddecision => '分岐を追加';
+
+  @override
+  String get mermaidWorkspaceConnect => '接続';
+
+  @override
+  String get mermaidWorkspaceStyle => 'スタイル';
+
+  @override
+  String get mermaidWorkspaceNode => 'ノード';
+
+  @override
+  String get mermaidWorkspaceEditnode => 'ノードを編集';
+
+  @override
+  String get mermaidWorkspaceNodename => 'ノード名';
+
+  @override
+  String get mermaidWorkspaceNodetype => 'ノードの種類';
+
+  @override
+  String get mermaidWorkspaceStep => 'ステップ';
+
+  @override
+  String get mermaidWorkspaceDecision => '分岐';
+
+  @override
+  String get mermaidWorkspaceStart => '開始';
+
+  @override
+  String get mermaidWorkspaceEnd => '終了';
+
+  @override
+  String get mermaidWorkspaceFrom => '始点';
+
+  @override
+  String get mermaidWorkspaceTo => '終点';
+
+  @override
+  String get mermaidWorkspaceEdge => '接続線';
+
+  @override
+  String get mermaidWorkspaceLabel => 'ラベル';
+
+  @override
+  String get mermaidWorkspaceDirection => '方向';
+
+  @override
+  String get mermaidWorkspaceToptobottom => '上から下';
+
+  @override
+  String get mermaidWorkspaceBottomtotop => '下から上';
+
+  @override
+  String get mermaidWorkspaceLefttoright => '左から右';
+
+  @override
+  String get mermaidWorkspaceRighttoleft => '右から左';
+
+  @override
+  String get mermaidWorkspaceUndo => '元に戻す';
+
+  @override
+  String get mermaidWorkspaceRedo => 'やり直す';
+
+  @override
+  String get mermaidWorkspaceEdititems => '項目を編集';
+
+  @override
+  String get mermaidWorkspaceSort => '並べ替え';
+
+  @override
+  String get mermaidWorkspaceHidevalues => '値を非表示';
+
+  @override
+  String get mermaidWorkspaceShowvalues => '値を表示';
+
+  @override
+  String get mermaidWorkspaceAdddata => 'データを追加';
+
+  @override
+  String get mermaidWorkspaceTitle => 'タイトル';
+
+  @override
+  String get mermaidWorkspaceName => '名前';
+
+  @override
+  String get mermaidWorkspaceSection => 'セクション';
+
+  @override
+  String get mermaidWorkspaceMessage => 'メッセージ';
+
+  @override
+  String get mermaidWorkspaceReply => '返信';
+
+  @override
+  String get mermaidWorkspaceParticipant => '参加者';
+
+  @override
+  String get mermaidWorkspaceClass => 'クラス';
+
+  @override
+  String get mermaidWorkspaceInheritance => '継承';
+
+  @override
+  String get mermaidWorkspaceChild => '子';
+
+  @override
+  String get mermaidWorkspaceParent => '親';
+
+  @override
+  String get mermaidWorkspaceState => '状態';
+
+  @override
+  String get mermaidWorkspaceOnetomany => '一対多';
+
+  @override
+  String get mermaidWorkspaceRelation => '関連';
+
+  @override
+  String get mermaidWorkspaceEntity => 'エンティティ';
+
+  @override
+  String get mermaidWorkspaceTask => 'タスク';
+
+  @override
+  String get mermaidWorkspaceID => 'ID';
+
+  @override
+  String get mermaidWorkspaceDays => '日数';
+
+  @override
+  String get mermaidWorkspaceMilestone => 'マイルストーン';
+
+  @override
+  String get mermaidWorkspaceDate => '日付';
+
+  @override
+  String get mermaidWorkspaceValue => '値';
+
+  @override
+  String get mermaidWorkspaceScore => 'スコア';
+
+  @override
+  String get mermaidWorkspaceActor => 'アクター';
+
+  @override
+  String get mermaidWorkspaceCommit => 'コミット';
+
+  @override
+  String get mermaidWorkspaceBranch => 'ブランチ';
+
+  @override
+  String get mermaidWorkspacePeriod => '期間';
+
+  @override
+  String get mermaidWorkspaceEvent => 'イベント';
+
+  @override
+  String get mermaidWorkspaceBlock => 'ブロック';
+
+  @override
+  String get mermaidWorkspaceRequirement => '要件';
+
+  @override
+  String get mermaidWorkspaceDescription => '説明';
+
+  @override
+  String get mermaidWorkspaceDataseries => 'データ系列';
+
+  @override
+  String get mermaidWorkspaceKind => '種類';
+
+  @override
+  String get mermaidWorkspaceSeriesname => '系列名';
+
+  @override
+  String get mermaidWorkspaceValues => '値';
+
+  @override
+  String get mermaidWorkspaceService => 'サービス';
+
+  @override
+  String get mermaidWorkspaceServiceID => 'サービス ID';
+
+  @override
+  String get mermaidWorkspaceIcon => 'アイコン';
+
+  @override
+  String get mermaidWorkspaceGroup => 'グループ';
+
+  @override
+  String get mermaidWorkspaceConnection => '接続';
+
+  @override
+  String get mermaidWorkspaceFromservice => '接続元サービス';
+
+  @override
+  String get mermaidWorkspaceFromside => '接続元の辺';
+
+  @override
+  String get mermaidWorkspaceToside => '接続先の辺';
+
+  @override
+  String get mermaidWorkspaceToservice => '接続先サービス';
+
+  @override
+  String get mermaidWorkspacePerson => '人物';
+
+  @override
+  String get mermaidWorkspaceRelationship => '関係';
+
+  @override
+  String get mermaidWorkspaceFromID => '接続元 ID';
+
+  @override
+  String get mermaidWorkspaceToID => '接続先 ID';
+
+  @override
+  String get mermaidWorkspaceTaskcard => 'タスクカード';
+
+  @override
+  String get mermaidWorkspaceTaskID => 'タスク ID';
+
+  @override
+  String get mermaidWorkspaceCapabilitycurve => '能力曲線';
+
+  @override
+  String get mermaidWorkspaceCurvename => '曲線名';
+
+  @override
+  String get mermaidWorkspaceAxis => '軸';
+
+  @override
+  String get mermaidWorkspaceFlow => 'フロー';
+
+  @override
+  String get mermaidWorkspaceSource => '始点';
+
+  @override
+  String get mermaidWorkspaceTarget => '終点';
+
+  @override
+  String get mermaidWorkspaceAmount => '数量';
+
+  @override
+  String get mermaidWorkspacePoint => '点';
+
+  @override
+  String get mermaidWorkspaceXposition => 'X 座標';
+
+  @override
+  String get mermaidWorkspaceYposition => 'Y 座標';
+
+  @override
+  String get mermaidWorkspaceTreemapitem => 'ツリーマップ項目';
+
+  @override
+  String get mermaidWorkspaceItem => '項目';
+
+  @override
+  String get mermaidWorkspaceSet => '集合';
+
+  @override
+  String get mermaidWorkspaceSetID => '集合 ID';
+
+  @override
+  String get mermaidWorkspaceSize => 'サイズ';
+
+  @override
+  String get mermaidWorkspacePacketfield => 'パケットフィールド';
+
+  @override
+  String get mermaidWorkspaceStartbit => '開始ビット';
+
+  @override
+  String get mermaidWorkspaceEndbit => '終了ビット';
+
+  @override
+  String get mermaidWorkspaceCause => '原因';
+
+  @override
+  String get mermaidWorkspaceDomainitem => '領域項目';
+
+  @override
+  String get mermaidWorkspaceEventframe => 'イベント枠';
+
+  @override
+  String get mermaidWorkspaceFrame => '枠';
+
+  @override
+  String get mermaidWorkspaceType => 'タイプ';
+
+  @override
+  String get mermaidWorkspaceGrammarrule => '文法規則';
+
+  @override
+  String get mermaidWorkspaceRulename => '規則名';
+
+  @override
+  String get mermaidWorkspaceExpression => '式';
+
+  @override
+  String get mermaidWorkspaceComponent => 'コンポーネント';
+
+  @override
+  String get mermaidWorkspaceEvolution => '進化';
+
+  @override
+  String get mermaidWorkspaceVisibility => '可視性';
+
+  @override
+  String get mermaidWorkspaceEdit => '編集';
+
+  @override
+  String get mermaidWorkspaceLegend => '凡例';
+
+  @override
+  String get mermaidWorkspaceColor => '色';
+
+  @override
+  String get mermaidWorkspaceBlue => '青';
+
+  @override
+  String get mermaidWorkspaceGreen => '緑';
+
+  @override
+  String get mermaidWorkspaceOrange => 'オレンジ';
+
+  @override
+  String get mermaidWorkspacePurple => '紫';
+
+  @override
+  String get mermaidWorkspaceFit => '全体を表示';
+
+  @override
+  String get mermaidWorkspaceAddbranch => '分岐を追加';
+
+  @override
+  String get mermaidWorkspaceOptional => '任意';
+
+  @override
+  String get mermaidWorkspaceOwner => '所属先';
+
+  @override
+  String get mermaidWorkspaceAttribute => '属性';
+
+  @override
+  String get mermaidWorkspaceMethod => 'メソッド';
+
+  @override
+  String get mermaidWorkspaceSibling => '同階層';
+
+  @override
+  String get mermaidWorkspaceLeft => '左';
+
+  @override
+  String get mermaidWorkspaceRight => '右';
+
+  @override
+  String get mermaidWorkspaceTop => '上';
+
+  @override
+  String get mermaidWorkspaceBottom => '下';
+
+  @override
+  String get mermaidWorkspaceDefault => '標準';
+
+  @override
+  String get mermaidWorkspaceForest => '森';
+
+  @override
+  String get mermaidWorkspaceNeutral => 'ニュートラル';
+
+  @override
+  String get mermaidWorkspaceDark => 'ダーク';
+
+  @override
+  String get mermaidWorkspaceLine => '折れ線';
+
+  @override
+  String get mermaidWorkspaceBar => '棒';
+
+  @override
+  String get mermaidWorkspaceCommand => 'コマンド';
+
+  @override
+  String get mermaidWorkspaceProcessor => 'プロセッサ';
+
+  @override
+  String get mermaidWorkspaceReadmodel => '読み取りモデル';
 }

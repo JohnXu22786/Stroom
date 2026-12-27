@@ -2,6 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'dart:math' as math;
+import 'package:mermaid_core/mermaid_core.dart' as core;
+import 'package:mermaid_flutter/mermaid_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stroom/utils/mermaid_rule.dart';
+import 'package:stroom/utils/mermaid_extra.dart' show architectureIds;
+import 'package:stroom/widgets/modal_bottom_sheet_constraints.dart';
 import 'package:flutter/material.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/utils/mermaid_folder_name_lock.dart';
@@ -9,15 +16,27 @@ import 'package:stroom/utils/mermaid_templates.dart';
 import 'package:stroom/utils/text_manifest.dart';
 import 'package:stroom/widgets/folder_picker_dialog.dart';
 import 'package:stroom/widgets/mermaid_render_widget.dart';
+import 'package:stroom/widgets/mermaid_canvas.dart';
 
 import '../widgets/constrained_text.dart';
+import '../widgets/code_editor_field.dart';
 
-// ============================================================================
-// Editor Mode
-// ============================================================================
+part 'mermaid_picker.dart';
+part 'mermaid_visual.dart';
 
-/// Three-state editor mode for the chart page.
+enum _Split {
+  automatic('Automatic', Icons.auto_awesome_outlined),
+  stacked('Stacked', Icons.horizontal_split),
+  side('Side by side', Icons.vertical_split);
+
+  const _Split(this.label, this.icon);
+  final String label;
+  final IconData icon;
+}
+
 enum EditorMode {
+  visual,
+
   /// 纯编辑 — only code editor visible
   edit,
 
@@ -29,6 +48,8 @@ enum EditorMode {
 
   String label(AppLocalizations l10n) {
     switch (this) {
+      case EditorMode.visual:
+        return chartLabel(l10n, "Visual editor");
       case EditorMode.edit:
         return l10n.mermaidEditorModeEdit;
       case EditorMode.split:
@@ -40,6 +61,8 @@ enum EditorMode {
 
   IconData get icon {
     switch (this) {
+      case EditorMode.visual:
+        return Icons.account_tree_outlined;
       case EditorMode.edit:
         return Icons.code;
       case EditorMode.split:
@@ -50,21 +73,6 @@ enum EditorMode {
   }
 }
 
-// ============================================================================
-// MermaidChartPage
-// ============================================================================
-
-/// The height ratio of the split editor relative to the available space.
-/// Set to 0.5 for a 50/50 split between preview and editor.
-const double _splitEditorHeightRatio = 0.5;
-
-/// 图表制作页面 — 使用 Mermaid.js 制作和预览各种图表
-///
-/// 功能特点：
-/// - 支持 13 种 Mermaid 图表类型
-/// - 三态编辑模式：纯编辑、编辑+预览（预览在上）、纯预览（支持手势缩放）
-/// - 上下文章节快捷片段按钮
-/// - 保存为 .mmd 格式到文本储存区
 class MermaidChartPage extends StatefulWidget {
   /// 可选的初始代码，用于从文本储存区打开已有 .mmd 文件
   final String? initialCode;
@@ -72,9 +80,8 @@ class MermaidChartPage extends StatefulWidget {
   /// Existing storage record when editing a saved .mmd chart.
   final TextRecord? existingRecord;
 
-  /// 初始是否显示预览（WebView）。测试环境中设为 false 以避免
-  /// InAppWebView 平台未初始化导致的崩溃。
-  final bool initialShowPreview;
+  /// Defaults to visual editing. A caller can explicitly open code or split.
+  final bool? initialShowPreview;
 
   /// Test-only hook called immediately before the folder name lock is taken.
   @visibleForTesting
@@ -93,7 +100,7 @@ class MermaidChartPage extends StatefulWidget {
     super.key,
     this.initialCode,
     this.existingRecord,
-    this.initialShowPreview = true,
+    this.initialShowPreview,
     this.testOnlyBeforeChartFolderNameLock,
     this.testOnlyAfterChartNameAllocation,
     this.testOnlyBeforeChartRecordUpdate,
@@ -110,147 +117,166 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
   bool _isSaving = false;
   bool _isSaveFlowActive = false;
   late EditorMode _editorMode;
-  late final String _originalCode;
+  late String _originalCode;
   bool _isCodeDirty = false;
   bool _didInitializeCode = false;
-
-  /// Whether the left/right panels in wide split mode are swapped.
-  /// Wide mode occurs when the available space is wider than tall.
   bool _isSplitSwapped = false;
-
-  // Debounced preview code — passed to MermaidRenderWidget so the WebView
-  // is only updated after the user stops typing (debounce in _onCodeChanged).
+  double _ratio = .5;
+  _Split _split = _Split.automatic;
+  bool _preferencesDirty = false;
+  bool _picking = false;
   String _previewCode = '';
+  String? _error;
+  late String _lastText;
+  final _undo = <String>[], _redo = <String>[];
+  bool _restoring = false;
+  Timer? _debounceTimer;
+  List<String> _recent = [];
+  AppLocalizations get strings => AppLocalizations.of(context)!;
+  String label(String name) => chartLabel(strings, name);
 
   @override
   void initState() {
     super.initState();
-    _editorMode =
-        widget.initialShowPreview ? EditorMode.split : EditorMode.edit;
+    _editorMode = switch (widget.initialShowPreview) {
+      true => EditorMode.split,
+      false => EditorMode.edit,
+      null => EditorMode.visual
+    };
+    _picking = widget.initialCode == null && widget.existingRecord == null;
+    _loadPreferences();
+  }
+
+  Future<void> _loadPreferences() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      if (!mounted || _preferencesDirty) return;
+      setState(() {
+        _recent = p.getStringList('mermaid.recent') ?? [];
+        _split = _Split.values.firstWhere(
+            (v) => v.name == p.getString('mermaid.split'),
+            orElse: () => _Split.automatic);
+        _ratio = (p.getDouble('mermaid.ratio') ?? .5).clamp(.2, .8);
+        _isSplitSwapped = p.getBool('mermaid.swap') ?? false;
+      });
+    } on Exception catch (e) {
+      debugPrint('Chart preferences: $e');
+    }
+  }
+
+  Future<void> _remember() async {
+    _preferencesDirty = true;
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setStringList('mermaid.recent', _recent);
+      await p.setString('mermaid.split', _split.name);
+      await p.setDouble('mermaid.ratio', _ratio);
+      await p.setBool('mermaid.swap', _isSplitSwapped);
+    } on Exception catch (e) {
+      debugPrint('Chart preferences: $e');
+    }
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_didInitializeCode) return;
-    if (widget.initialCode != null) {
-      _codeController.text = widget.initialCode!;
-      _selectedTypeId = _detectTypeFromCode(widget.initialCode!);
-    } else {
-      _codeController.text = MermaidTemplates.getTemplate(
-        _selectedTypeId,
-        strings: AppLocalizations.of(context)!,
-      );
-    }
-    _originalCode = _codeController.text;
-    _previewCode = _codeController.text.trim();
+    _originalCode = _lastText = _codeController.text = widget.initialCode ?? '';
     _codeController.addListener(_onCodeChanged);
     _didInitializeCode = true;
+    if (!_picking) {
+      _selectedTypeId = chartType(_originalCode) ?? "flowchart";
+      _validate();
+      if (_error != null && widget.initialShowPreview == null)
+        _editorMode = EditorMode.edit;
+    }
   }
 
   bool get _hasUnsavedChanges => _isCodeDirty;
-
-  /// 从 Mermaid 代码中检测图表类型
-  ///
-  /// 跳过 %% 注释、%%{init} 配置指令和 YAML frontmatter，
-  /// 以找到真正的图表类型声明。
-  String _detectTypeFromCode(String code) {
-    final lines = code.trimLeft().split('\n');
-    var isFirstContentLine = true;
-    var insideFrontmatter = false;
-    var insideInitDirective = false;
-    for (final rawLine in lines) {
-      final line = rawLine.trim();
-      if (insideInitDirective) {
-        insideInitDirective = !line.endsWith('}%%');
-        continue;
-      }
-      if (line.startsWith('%%{init:')) {
-        insideInitDirective = !line.endsWith('}%%');
-        continue;
-      }
-      // Skip %% comment lines and %%{init} directive lines
-      if (line.isEmpty || line.startsWith('%%')) continue;
-
-      if (insideFrontmatter) {
-        if (line == '---') insideFrontmatter = false;
-        continue;
-      }
-
-      if (isFirstContentLine && line == '---') {
-        insideFrontmatter = true;
-        isFirstContentLine = false;
-        continue;
-      }
-      isFirstContentLine = false;
-
-      for (final type in MermaidTemplates.getAllTypes()) {
-        if (line.startsWith(type.keyword)) {
-          return type.id;
-        }
-      }
-      // Found a non-comment line that doesn't match any known type → stop
-      break;
-    }
-    return 'flowchart';
-  }
-
   @override
   void dispose() {
     _debounceTimer?.cancel();
-    _codeController.removeListener(_onCodeChanged);
     _codeController.dispose();
     super.dispose();
   }
 
   void _onCodeChanged() {
-    final detectedTypeId = _detectTypeFromCode(_codeController.text);
-    final hasUnsavedChanges = _codeController.text != _originalCode;
-    if (detectedTypeId != _selectedTypeId ||
-        hasUnsavedChanges != _isCodeDirty) {
-      setState(() {
-        _selectedTypeId = detectedTypeId;
-        _isCodeDirty = hasUnsavedChanges;
-      });
+    final text = _codeController.text;
+    if (_lastText == text) return;
+    if (!_restoring) {
+      _undo.add(_lastText);
+      if (_undo.length > 100) _undo.removeAt(0);
+      _redo.clear();
     }
-    _schedulePreviewUpdate();
-  }
-
-  Timer? _debounceTimer;
-
-  /// Debounces preview updates so that the [MermaidRenderWidget] is not
-  /// rebuilt on every keystroke. After 800ms of inactivity, [setState] is
-  /// called with the latest code so [MermaidRenderWidget.didUpdateWidget]
-  /// triggers a reload inside the WebView.
-  void _schedulePreviewUpdate() {
+    _lastText = text;
     _debounceTimer?.cancel();
-    _debounceTimer = Timer(const Duration(milliseconds: 800), () {
-      if (mounted) {
-        setState(() {
-          _previewCode = _codeController.text.trim();
-        });
+    setState(() {
+      _isCodeDirty = text != _originalCode;
+      final type = chartType(text);
+      if (type != null && type != _selectedTypeId) {
+        _validate();
       }
     });
+    _debounceTimer =
+        Timer(const Duration(milliseconds: 350), () => setState(_validate));
   }
 
-  // ---------------------------------------------------------------------------
-  // Diagram type selection
-  // ---------------------------------------------------------------------------
-
-  void _selectDiagramType(String typeId) {
-    final template = MermaidTemplates.getTemplate(
-      typeId,
-      strings: AppLocalizations.of(context)!,
-    );
-    setState(() {
-      _selectedTypeId = typeId;
-      _codeController.text = template;
-    });
+  void _validate() {
+    _debounceTimer?.cancel();
+    final source = _codeController.text;
+    try {
+      _check(source);
+      _previewCode = source;
+      _selectedTypeId = chartType(source)!;
+      _error = null;
+    } catch (e) {
+      _error = e is FormatException ? e.message : e.toString();
+    }
   }
 
-  // ---------------------------------------------------------------------------
-  // Snippet insertion
-  // ---------------------------------------------------------------------------
+  void _check(String source) {
+    final type = chartType(source);
+    if (type == null) throw FormatException(strings.mermaidEditorCodeHint);
+    if (!previewStatementsComplete(type, source)) {
+      throw FormatException(strings.mermaidEditorCodeHint);
+    }
+    core.Mermaid(
+            measurer: FlutterTextMeasurer(),
+            theme: MaterialMermaidTheme.fromTheme(Theme.of(context)))
+        .render(source);
+  }
+
+  void _change(String value) {
+    if (_isSaving) return;
+    _codeController.value = TextEditingValue(
+        text: value, selection: TextSelection.collapsed(offset: value.length));
+    setState(_validate);
+  }
+
+  void _history(List<String> stack, List<String> target) {
+    if (_isSaveFlowActive) return;
+    target.add(_codeController.text);
+    _restoring = true;
+    _change(stack.removeLast());
+    _restoring = false;
+  }
+
+  void _choose(String? type) {
+    _picking = false;
+    _editorMode = type == null || widget.initialShowPreview == false
+        ? EditorMode.edit
+        : EditorMode.visual;
+    if (type != null) {
+      _recent = [type, ..._recent.where((e) => e != type)].take(3).toList();
+      _remember();
+      _change(chartTemplate(type, strings));
+      _undo.clear();
+      _originalCode = _codeController.text;
+      _isCodeDirty = false;
+    } else {
+      setState(() {});
+    }
+  }
 
   void _insertSnippet(String snippet) {
     final currentCode = _codeController.text;
@@ -306,54 +332,6 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Editor mode popup
-  // ---------------------------------------------------------------------------
-
-  void _showEditorModeMenu() {
-    showMenu<EditorMode>(
-      context: context,
-      position: RelativeRect.fromLTRB(
-        MediaQuery.of(context).size.width - 200,
-        kToolbarHeight + MediaQuery.of(context).padding.top,
-        MediaQuery.of(context).size.width - 4,
-        kToolbarHeight + MediaQuery.of(context).padding.top + 140,
-      ),
-      items: EditorMode.values.map((mode) {
-        return PopupMenuItem<EditorMode>(
-          value: mode,
-          child: Row(
-            children: [
-              Icon(mode.icon, size: 20),
-              const SizedBox(width: 12),
-              Flexible(
-                child: ConstrainedText(
-                  mode.label(AppLocalizations.of(context)!),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              if (mode == _editorMode) ...[
-                const Spacer(),
-                const Icon(Icons.check, size: 16, color: Colors.green),
-              ],
-            ],
-          ),
-        );
-      }).toList(),
-    ).then((selected) {
-      if (selected != null && selected != _editorMode) {
-        setState(() {
-          _editorMode = selected;
-        });
-      }
-    });
-  }
-
-  // ---------------------------------------------------------------------------
-  // Save to text storage
-  // ---------------------------------------------------------------------------
-
   void _showEmptyChartError() {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -377,7 +355,7 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
     try {
       // Show save dialog with filename input and folder picker.
       final folders = await TextManifest.getAllFolders();
-      if (!mounted) return;
+      if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
 
       // Local controller - will be garbage collected after _saveChart completes.
       // Not explicitly disposed because the dialog's dismiss animation still
@@ -435,9 +413,8 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
         return;
       }
 
-      final typeLabel = MermaidTemplates.getAllTypes(l10n)
-          .firstWhere((t) => t.id == _selectedTypeId)
-          .label;
+      final typeLabel =
+          chartCatalog(l10n)[chartType(content) ?? _selectedTypeId]!;
 
       final bytes = Uint8List.fromList(utf8.encode(content));
       final hash = computeTextHash(bytes);
@@ -594,178 +571,175 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
     }
   }
 
+  Widget _guardEditing({required Widget child}) {
+    final locked =
+        _isSaving || _isSaveFlowActive && _editorMode == EditorMode.visual;
+    return ExcludeFocus(
+        excluding: locked,
+        child: AbsorbPointer(absorbing: locked, child: child));
+  }
+
   // ---------------------------------------------------------------------------
   // Build
   // ---------------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
+    final l10n = strings;
     final cs = Theme.of(context).colorScheme;
-    final l10n = AppLocalizations.of(context)!;
-    final types = MermaidTemplates.getAllTypes(l10n);
-    final snippets = MermaidTemplates.getSnippets(
-      _selectedTypeId,
-      code: _selectedTypeId == 'requirement' ? _codeController.text : null,
-      strings: l10n,
-    );
-
+    if (_picking) return _ChartPicker(_recent, _choose);
+    final identified = chartType(_codeController.text) == _selectedTypeId;
+    final snippets = !identified
+        ? const <(String, String)>[]
+        : MermaidTemplates.getSnippets(_selectedTypeId,
+            code:
+                _selectedTypeId == 'requirement' ? _codeController.text : null,
+            strings: l10n);
+    final media = MediaQuery.of(context);
+    final short = media.size.height -
+            media.viewInsets.bottom -
+            media.padding.vertical -
+            kToolbarHeight <
+        150;
+    final warning = _error == null
+        ? null
+        : _previewCode.isNotEmpty && _editorMode != EditorMode.edit
+            ? '${label("Last valid preview")} · $_error'
+            : '${label("Check source")} · $_error';
+    void showSource() => setState(() => _editorMode = EditorMode.edit);
     final scaffold = Scaffold(
-      appBar: AppBar(
-        title: ConstrainedText(
-          AppLocalizations.of(context)!.mermaidEditorTitle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        actions: [
-          // Three-state editor mode selector (popup menu)
-          IconButton(
-            icon: Icon(_editorMode.icon, size: 20),
-            tooltip: AppLocalizations.of(context)!.mermaidEditorSwitchViewMode,
-            onPressed: _showEditorModeMenu,
-          ),
-          // Save
-          if (_isSaving)
-            const SizedBox(
-              width: 24,
-              height: 24,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          else
-            IconButton(
-              icon: const Icon(Icons.save, size: 20),
-              tooltip:
-                  AppLocalizations.of(context)!.mermaidEditorSaveToTextStorage,
-              onPressed: _isSaveFlowActive ? null : _saveChart,
-            ),
-        ],
-      ),
-      body: Column(
-        children: [
-          // ----- Diagram type selector chips (hidden when opening .mmd file) -----
-          if (widget.initialCode == null)
-            Container(
-              color: cs.surfaceContainerLow,
-              child: SizedBox(
-                height: 48,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  itemCount: types.length,
-                  itemBuilder: (context, index) {
-                    final type = types[index];
-                    final isSelected = type.id == _selectedTypeId;
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 4,
-                        vertical: 6,
-                      ),
-                      child: FilterChip(
-                        selected: isSelected,
-                        label: ConstrainedText(
-                          type.label,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: isSelected
-                                ? FontWeight.w600
-                                : FontWeight.normal,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        avatar: Icon(type.icon, size: 16),
-                        onSelected: _isSaving
-                            ? null
-                            : (_) => _selectDiagramType(type.id),
-                        showCheckmark: false,
-                        visualDensity: VisualDensity.compact,
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
+        resizeToAvoidBottomInset: _editorMode != EditorMode.visual,
+        appBar: AppBar(
+            scrolledUnderElevation: 0,
+            title: ConstrainedText(
+                widget.existingRecord?.name ?? l10n.mermaidEditorTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis),
+            actions: [
+              if (short && warning != null)
+                Semantics(
+                    liveRegion: true,
+                    child: IconButton(
+                        tooltip: warning,
+                        icon: Icon(Icons.error_outline, color: cs.error),
+                        onPressed: showSource)),
+              _viewMenu(),
+              if (_isSaving)
+                const CircularProgressIndicator()
+              else
+                IconButton(
+                    icon: const Icon(Icons.save),
+                    tooltip: l10n.mermaidEditorSaveToTextStorage,
+                    onPressed: _isSaveFlowActive ? null : _saveChart),
+            ]),
+        body: SafeArea(
+            top: false,
+            child: _guardEditing(
+                child: Column(children: [
+              const Divider(height: 1),
+              if (warning != null && !short)
+                Material(
+                    color: cs.errorContainer,
+                    child: InkWell(
+                        onTap: showSource,
+                        child: Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: Row(children: [
+                              Icon(Icons.error_outline,
+                                  color: cs.onErrorContainer),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                  child: ConstrainedText(warning,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                          color: cs.onErrorContainer)))
+                            ])))),
 
-          // ----- Snippet buttons -----
-          if (snippets.isNotEmpty)
-            Container(
-              color: cs.surfaceContainerHighest.withValues(alpha: 0.3),
-              child: SizedBox(
-                height: 40,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  itemCount: snippets.length,
-                  itemBuilder: (context, index) {
-                    final (label, snippet) = snippets[index];
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 3,
-                        vertical: 6,
-                      ),
-                      child: ActionChip(
-                        label: ConstrainedText(
-                          label,
-                          style: const TextStyle(fontSize: 11),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        onPressed: _isSaving
-                            ? null
-                            : () {
-                                if (_selectedTypeId == 'gantt' && index == 2) {
-                                  _insertGanttDependencyTask();
-                                } else {
-                                  if (_selectedTypeId == 'requirement' &&
-                                      index >= 2) {
-                                    final currentSnippet =
-                                        MermaidTemplates.getSnippets(
-                                      'requirement',
-                                      code: _codeController.text,
-                                      strings: l10n,
-                                    )
-                                            .firstWhere(
-                                              (item) => item.$1 == label,
-                                              orElse: () => (label, ''),
-                                            )
-                                            .$2;
-                                    if (currentSnippet.isNotEmpty) {
-                                      _insertSnippet(currentSnippet);
-                                    }
-                                  } else {
-                                    final snippetToInsert =
-                                        _selectedTypeId == 'gitGraph' &&
-                                                index == 3
-                                            ? MermaidTemplates.getSnippets(
-                                                'gitGraph',
-                                                code: _codeController.text,
-                                                strings: l10n,
-                                              )
+              if (!short &&
+                  _editorMode == EditorMode.edit &&
+                  snippets.isNotEmpty)
+                Container(
+                  color: cs.surfaceContainerHighest.withValues(alpha: 0.3),
+                  child: SizedBox(
+                    height: math.max(
+                        48, MediaQuery.textScalerOf(context).scale(14) + 34),
+                    child: ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      itemCount: snippets.length,
+                      itemBuilder: (context, index) {
+                        final (label, snippet) = snippets[index];
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 3,
+                            vertical: 6,
+                          ),
+                          child: ActionChip(
+                            label: ConstrainedText(
+                              label,
+                              style: const TextStyle(fontSize: 11),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            onPressed: _isSaving
+                                ? null
+                                : () {
+                                    if (_selectedTypeId == 'gantt' &&
+                                        index == 2) {
+                                      _insertGanttDependencyTask();
+                                    } else {
+                                      if (_selectedTypeId == 'requirement' &&
+                                          index >= 2) {
+                                        final currentSnippet =
+                                            MermaidTemplates.getSnippets(
+                                          'requirement',
+                                          code: _codeController.text,
+                                          strings: l10n,
+                                        )
                                                 .firstWhere(
                                                   (item) => item.$1 == label,
                                                   orElse: () => (label, ''),
                                                 )
-                                                .$2
-                                            : snippet;
-                                    if (snippetToInsert.isNotEmpty) {
-                                      _insertSnippet(snippetToInsert);
+                                                .$2;
+                                        if (currentSnippet.isNotEmpty) {
+                                          _insertSnippet(currentSnippet);
+                                        }
+                                      } else {
+                                        final snippetToInsert =
+                                            _selectedTypeId == 'gitGraph' &&
+                                                    index == 3
+                                                ? MermaidTemplates.getSnippets(
+                                                    'gitGraph',
+                                                    code: _codeController.text,
+                                                    strings: l10n,
+                                                  )
+                                                    .firstWhere(
+                                                      (item) =>
+                                                          item.$1 == label,
+                                                      orElse: () => (label, ''),
+                                                    )
+                                                    .$2
+                                                : snippet;
+                                        if (snippetToInsert.isNotEmpty) {
+                                          _insertSnippet(snippetToInsert);
+                                        }
+                                      }
                                     }
-                                  }
-                                }
-                              },
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                      ),
-                    );
-                  },
+                                  },
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
                 ),
-              ),
-            ),
 
-          // ----- Main content -----
-          Expanded(child: _buildMainContent(cs)),
-        ],
-      ),
-    );
+              // ----- Main content -----
+
+              Expanded(child: _buildMainContent(cs)),
+            ]))));
     return PopScope(
       canPop: !_isSaving && !_hasUnsavedChanges,
       onPopInvokedWithResult: (didPop, result) async {
@@ -810,199 +784,259 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Main content — no overlap between preview and editor
-  // ---------------------------------------------------------------------------
-
-  Widget _buildMainContent(ColorScheme cs) {
-    final bool showPreview = _editorMode != EditorMode.edit;
-    final bool isSplitMode = _editorMode == EditorMode.split;
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final availableWidth = constraints.maxWidth;
-        final availableHeight = constraints.maxHeight;
-        // Use horizontal side-by-side layout when the available space
-        // is wider than tall (e.g. landscape window, wide split-screen,
-        // desktop window dragged wide, tablet in landscape orientation).
-        final bool useHorizontalLayout = availableWidth > availableHeight;
-
-        // Horizontal split layout — side by side when space is wide
-        if (isSplitMode && useHorizontalLayout) {
-          final leftPanel = _isSplitSwapped
-              ? _buildSplitEditorPart(cs)
-              : _buildPreviewPanel(cs);
-          final rightPanel = _isSplitSwapped
-              ? _buildPreviewPanel(cs)
-              : _buildSplitEditorPart(cs);
-
-          return Row(
-            children: [
-              Expanded(child: leftPanel),
-              // Swap button in the middle — centered vertically
-              SizedBox(width: 28, child: Center(child: _buildSwapButton(cs))),
-              Expanded(child: rightPanel),
-            ],
-          );
+  Widget _viewMenu({bool layoutOnly = false}) {
+    PopupMenuItem<Object> item(
+            Object value, IconData icon, String text, bool selected) =>
+        PopupMenuItem(
+            value: value,
+            child: Semantics(
+                selected: selected,
+                child: Row(children: [
+                  Icon(icon, size: 20),
+                  const SizedBox(width: 12),
+                  Flexible(
+                      child: ConstrainedText(text,
+                          maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  if (selected) ...[
+                    const Spacer(),
+                    Icon(
+                        value is _Split
+                            ? Icons.check_circle_outline
+                            : Icons.check,
+                        size: 18,
+                        color: Theme.of(context).colorScheme.primary)
+                  ]
+                ])));
+    return PopupMenuButton<Object>(
+      enabled: !_isSaveFlowActive,
+      tooltip: layoutOnly
+          ? label(_split.label)
+          : strings.mermaidEditorSwitchViewMode,
+      position: PopupMenuPosition.under,
+      itemBuilder: (ctx) => [
+        if (!layoutOnly)
+          for (final mode in EditorMode.values)
+            item(mode, mode.icon, mode.label(strings), mode == _editorMode),
+        if (!layoutOnly) const PopupMenuDivider(),
+        for (final layout in _Split.values)
+          item(layout, layout.icon, label(layout.label), layout == _split)
+      ],
+      onSelected: (v) => setState(() {
+        _validate();
+        if (v is EditorMode) {
+          _editorMode = v;
         }
-
-        // Vertical layout for narrow split mode, edit mode, or preview mode
-        final editorHeight =
-            isSplitMode ? availableHeight * _splitEditorHeightRatio : 0.0;
-
-        return Stack(
-          children: [
-            // Preview — uses MermaidRenderWidget which defers WebView creation
-            // via postFrameCallback to avoid freezing the UI (same pattern as
-            // the chat page's inline Mermaid rendering).
-            if (showPreview)
-              Positioned.fill(
-                // In split mode, leave bottom space for the code editor
-                bottom: editorHeight,
-                child: _buildPreviewPanel(cs),
-              ),
-            // Editor overlay for edit mode (full area)
-            if (_editorMode == EditorMode.edit)
-              Positioned.fill(child: _buildCodeEditor(cs)),
-            // Editor overlay for split mode (bottom portion, no overlap)
-            if (isSplitMode)
-              Positioned(
-                bottom: 0,
-                left: 0,
-                right: 0,
-                height: editorHeight,
-                child: _buildSplitEditorPart(cs),
-              ),
-          ],
-        );
-      },
+        if (v is _Split) {
+          _split = v;
+          _editorMode = EditorMode.split;
+          _remember();
+        }
+      }),
+      child: layoutOnly
+          ? Padding(padding: const EdgeInsets.all(12), child: Icon(_split.icon))
+          : Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(children: [
+                if (_editorMode == EditorMode.edit)
+                  const Icon(Icons.code, size: 18),
+                ConstrainedBox(
+                    constraints: BoxConstraints(
+                        maxWidth: MediaQuery.sizeOf(context).width * .23),
+                    child: ConstrainedText(label('View'),
+                        maxLines: 1,
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                            color: Theme.of(context).colorScheme.primary))),
+                const Icon(Icons.arrow_drop_down)
+              ])),
     );
   }
 
-  /// Preview panel that uses [MermaidRenderWidget] — the same widget used
-  /// by the chat page for inline Mermaid rendering. This avoids creating
-  /// an [InAppWebView] directly in the chart page's widget tree, which was
-  /// causing the entire application to freeze when the platform view
-  /// (WebView2 on Windows) was created synchronously.
-  ///
-  /// [MermaidRenderWidget] handles deferred WebView creation, loading
-  /// states, error reporting, zoom controls, source code toggle, and
-  /// fullscreen — all without blocking the UI thread.
-  Widget _buildPreviewPanel(ColorScheme cs) {
-    return Padding(
-      padding: const EdgeInsets.all(12),
-      child: MermaidRenderWidget(
+  Widget _buildMainContent(ColorScheme cs) {
+    final preview = MermaidRenderWidget(
         mermaidCode: _previewCode,
         expand: true,
         showToolbar: false,
-        showZoomControls: true,
-      ),
-    );
-  }
-
-  /// Builds the swap button that appears between the two panels when
-  /// the available space is wider than tall (horizontal split mode).
-  /// Tapping it exchanges the left/right positions of the preview and
-  /// code editor panels.
-  Widget _buildSwapButton(ColorScheme cs) {
-    return Tooltip(
-      message: AppLocalizations.of(context)!.mermaidEditorSwapPreviewAndEditor,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: () {
-            setState(() {
-              _isSplitSwapped = !_isSplitSwapped;
-            });
-          },
-          child: Container(
-            width: 28,
-            height: 48,
-            decoration: BoxDecoration(
-              color: cs.surfaceContainerHighest.withValues(alpha: 0.85),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Icon(
-              Icons.swap_horiz,
-              size: 18,
-              color: cs.onSurfaceVariant,
-              semanticLabel: AppLocalizations.of(context)!
-                  .mermaidEditorSwapPreviewAndEditor,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Editor-only part of the split view (no InAppWebView preview).
-  /// The height is constrained by the parent [Positioned] widget so this
-  /// widget does not set its own fixed height.
-  Widget _buildSplitEditorPart(ColorScheme cs) {
-    return Column(
-      children: [
-        // Divider + label
-        Container(
+        showZoomControls: true);
+    switch (_editorMode) {
+      case EditorMode.preview:
+        return preview;
+      case EditorMode.edit:
+        return _buildCodeEditor(cs);
+      case EditorMode.visual:
+        if (_error != null) {
+          return Column(children: [
+            Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+              IconButton(
+                  tooltip: label('Undo'),
+                  onPressed:
+                      _undo.isEmpty ? null : () => _history(_undo, _redo),
+                  icon: const Icon(Icons.undo)),
+              IconButton(
+                  tooltip: label('Redo'),
+                  onPressed:
+                      _redo.isEmpty ? null : () => _history(_redo, _undo),
+                  icon: const Icon(Icons.redo)),
+            ]),
+            Expanded(child: preview),
+          ]);
+        }
+        return _VisualCanvas(
+            locked: () => _isSaveFlowActive,
+            source: _previewCode,
+            change: _change,
+            check: _check,
+            undo: _undo.isEmpty ? null : () => _history(_undo, _redo),
+            redo: _redo.isEmpty ? null : () => _history(_redo, _undo),
+            code: () => setState(() => _editorMode = EditorMode.edit));
+      case EditorMode.split:
+        break;
+    }
+    final flow = _selectedTypeId == 'flowchart' &&
+            _error == null &&
+            _previewCode == _codeController.text
+        ? FlowDocument(_previewCode)
+        : null;
+    final window = MediaQuery.sizeOf(context);
+    return LayoutBuilder(builder: (context, c) {
+      final horizontal = _split == _Split.side ||
+          (_split == _Split.automatic &&
+              c.maxWidth >= 680 &&
+              c.maxWidth >= window.height * .95);
+      final size = (horizontal ? c.maxWidth : c.maxHeight) - 20;
+      final minSize = math.min(size * .36, horizontal ? 240.0 : 136.0);
+      final keyboard = MediaQuery.viewInsetsOf(this.context).bottom > 0;
+      final compact = keyboard && !horizontal && size < 340;
+      final first = size <= 0
+          ? 0.0
+          : compact
+              ? size * (_isSplitSwapped ? .68 : .32)
+              : (_ratio * size).clamp(minSize, size - minSize);
+      void adjust(double delta) => setState(() {
+            if (size > 0) _ratio = ((first + delta) / size).clamp(.2, .8);
+          });
+      final field = ColoredBox(
+          key: const ValueKey('source'),
           color: cs.surfaceContainerLow,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Row(
-            children: [
-              Icon(Icons.code, size: 14, color: cs.onSurfaceVariant),
-              const SizedBox(width: 4),
-              Flexible(
-                child: ConstrainedText(
-                  AppLocalizations.of(context)!.mermaidEditorSplitCodeLabel,
-                  style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const Expanded(child: Divider(thickness: 0.5)),
-            ],
-          ),
-        ),
-        // Code editor
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
-            child: TextField(
-              controller: _codeController,
-              enabled: !_isSaving,
-              decoration: InputDecoration(
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                contentPadding: const EdgeInsets.all(10),
-                label: ConstrainedText(
-                  AppLocalizations.of(context)!.mermaidEditorCodeLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                isDense: true,
-              ),
-              maxLines: null,
-              expands: true,
-              textAlignVertical: TextAlignVertical.top,
-              style: const TextStyle(
-                fontFamily: 'monospace',
-                fontSize: 12,
-                height: 1.4,
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
+          child: LayoutBuilder(builder: (context, bounds) {
+            final roomy = !keyboard && bounds.maxHeight >= 170;
+            return Column(children: [
+              if (bounds.maxHeight >= 85)
+                Row(children: [
+                  const SizedBox(width: 8),
+                  Expanded(
+                      child: ConstrainedText(
+                          strings.mermaidEditorSplitCodeLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis)),
+                  if (bounds.maxWidth >= 360 && flow != null && flow.editable)
+                    _flowDirection(context, flow, _change, compact: true),
+                  if (bounds.maxWidth >= 280) _viewMenu(layoutOnly: true),
+                  IconButton(
+                      tooltip: strings.mermaidEditorSwapPreviewAndEditor,
+                      icon:
+                          Icon(horizontal ? Icons.swap_horiz : Icons.swap_vert),
+                      onPressed: () {
+                        setState(() {
+                          _isSplitSwapped = !_isSplitSwapped;
+                          _ratio = 1 - _ratio;
+                        });
+                        _remember();
+                      }),
+                  if (bounds.maxWidth >= 190)
+                    IconButton(
+                        tooltip: label('Visual editor'),
+                        icon: const Icon(Icons.close),
+                        onPressed: () => setState(() {
+                              _validate();
+                              _editorMode = EditorMode.visual;
+                            })),
+                ]),
+              Expanded(
+                  child: CodeEditorField(
+                      controller: _codeController,
+                      enabled: !_isSaving,
+                      smartInput: false,
+                      highlightLine: true,
+                      hintText: strings.mermaidEditorCodeHint)),
+              if (roomy && _error == null && _previewCode.isNotEmpty)
+                Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    child: Row(children: [
+                      Icon(Icons.check_circle_outline,
+                          color: cs.primary, size: 18),
+                      const SizedBox(width: 6),
+                      Expanded(
+                          child: ConstrainedText(
+                              chartCatalog(strings)[_selectedTypeId]!,
+                              maxLines: 1,
+                              style: Theme.of(context).textTheme.labelMedium))
+                    ])),
+            ]);
+          }));
+      final handle = compact
+          ? const SizedBox(height: 20)
+          : Semantics(
+              label: label('Resize panels'),
+              onIncrease: () {
+                adjust(24);
+                _remember();
+              },
+              onDecrease: () {
+                adjust(-24);
+                _remember();
+              },
+              child: MouseRegion(
+                  cursor: horizontal
+                      ? SystemMouseCursors.resizeColumn
+                      : SystemMouseCursors.resizeRow,
+                  child: GestureDetector(
+                      key: const ValueKey('split-drag'),
+                      behavior: HitTestBehavior.opaque,
+                      onPanUpdate: (d) => adjust(horizontal
+                          ? (Directionality.of(context) == TextDirection.rtl
+                              ? -d.delta.dx
+                              : d.delta.dx)
+                          : d.delta.dy),
+                      onPanEnd: (_) => _remember(),
+                      child: SizedBox(
+                          width: horizontal ? 20 : null,
+                          height: horizontal ? null : 20,
+                          child: Center(
+                              child: Container(
+                                  width: horizontal ? 4 : 36,
+                                  height: horizontal ? 36 : 4,
+                                  decoration: BoxDecoration(
+                                      color: cs.outline,
+                                      borderRadius:
+                                          BorderRadius.circular(4))))))));
+      final editorOnly = !horizontal && c.maxHeight < 140;
+      Widget pane(bool source, double length) => SizedBox(
+            key: ValueKey(source),
+            width: horizontal ? length : null,
+            height: horizontal ? null : length,
+            child: source ? field : preview,
+          );
+      return Flex(
+          direction: horizontal ? Axis.horizontal : Axis.vertical,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (editorOnly)
+              pane(true, c.maxHeight)
+            else ...[
+              pane(_isSplitSwapped, first),
+              handle,
+              pane(!_isSplitSwapped, size - first)
+            ]
+          ]);
+    });
   }
-
-  // ---------------------------------------------------------------------------
-  // Code editor only
-  // ---------------------------------------------------------------------------
 
   Widget _buildCodeEditor(ColorScheme cs) {
+    final media = MediaQuery.of(context);
+    final compact = media.size.height - media.viewInsets.bottom < 210;
     return Padding(
-      padding: const EdgeInsets.all(12),
+      padding: EdgeInsets.symmetric(horizontal: 12, vertical: compact ? 0 : 12),
       child: TextField(
         controller: _codeController,
         enabled: !_isSaving,
@@ -1027,8 +1061,4 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
       ),
     );
   }
-
-  // ---------------------------------------------------------------------------
-  // Preview — delegated to MermaidRenderWidget (see _buildPreviewPanel above)
-  // ---------------------------------------------------------------------------
 }

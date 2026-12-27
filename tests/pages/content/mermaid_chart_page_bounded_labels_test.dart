@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/l10n/app_localizations_pt.dart';
@@ -16,7 +15,6 @@ import 'package:stroom/services/manifest_database.dart';
 import 'package:stroom/utils/text_manifest.dart';
 import 'package:stroom/widgets/constrained_text.dart';
 
-import '../../support/mermaid_test_webview.dart';
 import 'package:stroom/widgets/mermaid_render_widget.dart';
 
 const _longModeLabel =
@@ -103,6 +101,7 @@ void main() {
     final fontDirectory = '$flutterRoot/bin/cache/artifacts/material_fonts';
     for (final (family, fileName) in [
       ('Roboto', 'Roboto-Regular.ttf'),
+      ('monospace', 'Roboto-Regular.ttf'),
       ('MaterialIcons', 'MaterialIcons-Regular.otf'),
     ]) {
       final bytes = File('$fontDirectory/$fileName').readAsBytesSync();
@@ -114,12 +113,6 @@ void main() {
   });
 
   setUp(() async {
-    final previousPlatform = InAppWebViewPlatform.instance;
-    InAppWebViewPlatform.instance = MermaidTestWebViewPlatform();
-    addTearDown(() {
-      InAppWebViewPlatform.instance =
-          previousPlatform ?? MermaidTestWebViewPlatform();
-    });
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
     TextManifest.invalidateCache();

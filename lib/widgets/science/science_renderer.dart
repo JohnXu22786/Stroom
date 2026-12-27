@@ -17,7 +17,6 @@ class ScienceRenderer {
   );
 
   static const languages = {
-    'mermaid',
     'smiles',
     'tikz',
     'latex',
@@ -56,7 +55,6 @@ class ScienceRenderer {
   // Match the offline worker's resource limits before queueing a job.
   static int sourceLimit(String language) => switch (language) {
         'smiles' => 256,
-        'mermaid' => 4096,
         _ => maxSourceLength,
       };
 
@@ -66,7 +64,6 @@ class ScienceRenderer {
     final text = job.source.trim();
     if (text.isEmpty || text.length > sourceLimit(job.language)) return false;
     return switch (job.language) {
-      'mermaid' => RegExp(r'[;\n]').allMatches(text).length < 99,
       'smiles' => RegExp(r'\d').allMatches(text).length <= 32,
       _ => true,
     };

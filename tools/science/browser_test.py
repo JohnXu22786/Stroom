@@ -24,7 +24,6 @@ EXAMPLES = {
     "mhchem": r"\ce{2H2 + O2 -> 2H2O}",
     "latex": r"$$\frac{a+b}{c}=\sqrt{x}$$",
     "pgfplots": r"\begin{axis}[width=5cm]\addplot[domain=-2:2,samples=20]{x^2};\end{axis}",
-    "mermaid": "flowchart LR\n A[\"Click here\"] --> B[Finish]",
 }
 
 
@@ -65,11 +64,9 @@ def main(folder):
               catch (e) { return true; }
             }""", bad), bad
         for kind, source in [
-                ("smiles", "C("), ("mermaid","diagram that does not exist"),
+                ("smiles", "C("),
                 ("tikz", r"\input{bad}"), ("latex", r"\special{html:test}"),
                 ("pgfplots", r"\addplot[samples=1000000]{x};"),
-                ("mermaid", "graph LR\nA[<script>alert(1)</script>]"),
-                ("mermaid", "graph LR\nA-->B\nclick B callback"),
         ]:
             bad = dict(language=kind, source=source, dark=False)
             assert page.evaluate("arg => window.renderScience(arg)", bad) == {"unsupported": True}, bad

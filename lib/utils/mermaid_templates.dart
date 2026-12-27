@@ -149,8 +149,8 @@ class MermaidTemplates {
   ) {
     final patterns = switch (diagramTypeId) {
       'classDiagram' => (
-          r'^([ \t]*class[ \t]+)(\S+)(?=[ \t]*\{)',
-          r'^[ \t]*class[ \t]+(?:"[^"]+"[ \t]+as[ \t]+)?(\S+)(?=[ \t]*(?:\{|$))|^[ \t]*(\S+)(?:[ \t]+"[^"]+")?[ \t]+[<|>*o().-]+[ \t]+(?:"[^"]+"[ \t]+)?(\S+)(?:[ \t]*:.*)?$|^[ \t]*(\S+?)(?:[ \t]+"[^"]+")?[ \t]*(?=[<|>*o().-]*[-.])[<|>*o().-]+[ \t]*(?:"[^"]+"[ \t]+)?(\S+?)(?:[ \t]*:.*)?$',
+          r'^([ \t]*class[ \t]+)([^\s\[]+)(?=(?:\["[^"]*"\])?[ \t]*\{)',
+          r'^[ \t]*class[ \t]+(?:"[^"]+"[ \t]+as[ \t]+)?([^\s\[]+)(?:\["[^"]*"\])?(?=[ \t]*(?:\{|$))|^[ \t]*(\S+)(?:[ \t]+"[^"]+")?[ \t]+[<|>*o().-]+[ \t]+(?:"[^"]+"[ \t]+)?(\S+)(?:[ \t]*:.*)?$|^[ \t]*(\S+?)(?:[ \t]+"[^"]+")?[ \t]*(?=[<|>*o().-]*[-.])[<|>*o().-]+[ \t]*(?:"[^"]+"[ \t]+)?(\S+?)(?:[ \t]*:.*)?$',
         ),
       'erDiagram' => (
           r'^([ \t]*)(\S+)(?=[ \t]*\{)',
@@ -1363,9 +1363,7 @@ class MermaidTemplates {
     AppLocalizations? strings,
   }) {
     final snippets = _getSnippets(typeId, code: code);
-    if (strings == null || !strings.localeName.startsWith('en')) {
-      return snippets;
-    }
+    if (strings == null) return snippets;
     final labels = <String, String>{
       '添加节点': strings.mermaidCatalogActionAddNode,
       '添加菱形判断': strings.mermaidCatalogActionAddDecision,
@@ -1411,6 +1409,11 @@ class MermaidTemplates {
       '添加元素': strings.mermaidCatalogActionAddElement,
       '添加验证': strings.mermaidCatalogActionAddVerification,
     };
+    if (!strings.localeName.startsWith('en')) {
+      return [
+        for (final item in snippets) (labels[item.$1] ?? item.$1, item.$2)
+      ];
+    }
     const content = <(String, String), String>{
       ('flowchart', '添加节点'): '  NewNode[New node]',
       ('flowchart', '添加菱形判断'): '  Condition{Condition}',
@@ -1418,15 +1421,15 @@ class MermaidTemplates {
       ('sequenceDiagram', '添加请求'): 'A->>B: Request message',
       ('sequenceDiagram', '添加响应'): 'B-->>A: Response message',
       ('sequenceDiagram', '添加备注'): 'Note over A,B: Note',
-      ('sequenceDiagram', '添加参与者'): 'participant "New participant" as 新参与者',
+      ('sequenceDiagram', '添加参与者'): 'participant 新参与者 as New participant',
       ('classDiagram', '添加类'):
-          'class "New class" as 新类 {\n  +String attribute\n  +method() void\n}',
+          'class 新类["New class"] {\n  +String attribute\n  +method() void\n}',
       ('classDiagram', '添加继承'):
-          'class "Child" as 子类\nclass "Parent" as 父类\n子类 --|> 父类',
+          'class 子类["Child"]\nclass 父类["Parent"]\n子类 --|> 父类',
       ('classDiagram', '添加关联'):
-          'class "Class A" as 类A\nclass "Class B" as 类B\n类A --> 类B',
+          'class 类A["Class A"]\nclass 类B["Class B"]\n类A --> 类B',
       ('classDiagram', '添加聚合'):
-          'class "Whole" as 整体\nclass "Part" as 部分\n整体 o-- 部分',
+          'class 整体["Whole"]\nclass 部分["Part"]\n整体 o-- 部分',
       ('stateDiagram', '添加状态'): '  state "New state" as 新状态',
       ('stateDiagram', '添加转换'):
           '  state "State 1" as 状态1\n  state "State 2" as 状态2\n  状态1 --> 状态2',
@@ -1505,7 +1508,7 @@ class MermaidTemplates {
         ];
       case 'stateDiagram':
         return [
-          ('添加状态', '  新状态'),
+          ('添加状态', '  state "新状态" as 新状态'),
           ('添加转换', '  状态1 --> 状态2'),
           ('添加开始', '  [*] --> 初始状态'),
           ('添加结束', '  最终状态 --> [*]'),

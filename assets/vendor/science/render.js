@@ -189,47 +189,6 @@ async function molecule(source, dark) {
   }
 }
 
-async function diagram(source, dark) {
-  requireValid(source.length <= 4096 && source.split(/[;\n]/).length < 100 &&
-    !/<[!/?a-zA-Z]|javascript:|data:|https?:|@import|%%\{|---\s*\n\s*(?:config|title):|^---|<\/?[a-z]+[ >]|@\{|url\s*\(/i.test(source));
-  // A word inside a plain flowchart label cannot invoke a directive.
-  // Keep markup, URL and resource checks on the full unmodified source.
-  const commands = source.replace(/\[(?:"[^"\[\];\r\n]*"|[^\[\]";\r\n]*)\]/g, "[]");
-  requireValid(!/\b(?:click|linkStyle|classDef|style|href|callback)\b/i.test(commands));
-  await load("../mermaid.min.js");
-  mermaid.initialize({
-    startOnLoad: false, securityLevel: "strict", theme: dark ? "dark" : "default",
-    htmlLabels: false, flowchart: {htmlLabels: false}, maxEdges: 100, maxTextSize: 4096,
-    suppressErrorRendering: true
-  });
-  requireValid(await mermaid.parse(source, {suppressErrors: true}));
-  const {svg} = await mermaid.render("diagram", source);
-  const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
-  const root = doc.documentElement;
-  requireValid(root.localName === "svg" && !root.querySelector("script, foreignObject, image, a"));
-  // Use the renderer's theme rules while mounted. Export static presentation
-  // attributes only, so external viewers don't need the stylesheet.
-  for (const node of root.querySelectorAll("*")) {
-    requireValid(node.namespaceURI === svgNS &&
-      (tags.has(node.localName) || ["style", "title", "desc", "filter", "feDropShadow"].includes(node.localName)));
-    for (const attribute of node.attributes) {
-      requireValid(!/^on|href$/i.test(attribute.name));
-    }
-  }
-  document.body.append(root);
-  try {
-    for (const node of root.querySelectorAll("path, line, rect, circle, ellipse, polygon, polyline, text, tspan")) {
-      const style = getComputedStyle(node);
-      for (const key of ["fill", "stroke", "stroke-width", "stroke-dasharray",
-                         "font-size", "font-weight", "text-anchor", "opacity"]) {
-        node.setAttribute(key, style.getPropertyValue(key));
-      }
-    }
-    return root;
-  } finally {
-    root.remove();
-  }
-}
 
 const tags = new Set(("g path line rect polygon polyline circle ellipse text tspan defs " +
   "linearGradient radialGradient stop mask clipPath marker").split(" "));
@@ -299,12 +258,11 @@ let busy = false;
 window.renderScience = async ({language, source, dark}) => {
   requireValid(!busy && typeof dark === "boolean" && typeof source === "string" &&
     source.length <= 8192 && source.trim() &&
-    ["smiles", "mermaid", "tikz", "latex", "pgfplots", "mhchem", "chemfig"].includes(language));
+    ["smiles", "tikz", "latex", "pgfplots", "mhchem", "chemfig"].includes(language));
   busy = true;
   try {
     source = source.trim();
     if (language === "smiles") return await exportImage(await molecule(source, dark), false);
-    if (language === "mermaid") return await exportImage(await diagram(source, dark), false);
     return await exportImage(await drawTex(language, source), dark);
   } catch (error) {
     if (error instanceof UnsupportedDiagram) return {unsupported: true};

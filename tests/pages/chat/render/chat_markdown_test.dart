@@ -6,6 +6,7 @@ import 'package:stroom/pages/chat/render/stream_repair.dart';
 import 'package:stroom/pages/chat/render/table_syntax.dart';
 import 'package:stroom/pages/chat/render/math_syntax.dart';
 import 'package:stroom/pages/chat/render/live_markdown_preview.dart';
+import 'package:stroom/widgets/mermaid_render_widget.dart';
 import 'package:stroom/widgets/science/scientific_diagram.dart';
 import 'package:flutter/material.dart';
 import 'package:stroom/widgets/code_block_source_widget.dart';
@@ -126,6 +127,33 @@ void main() {
     expect(parts.join(), 'See https');
   });
   for (final reversed in [true, false]) {
+    testWidgets('drag from display formula across CRLF $reversed',
+        (tester) async {
+      const formula = r'$$x$$';
+      await tester.pumpWidget(host('prefix\r\n' + formula + '\r\nafter'));
+      await tester.pumpAndSettle();
+      final p = tester.renderObject<RenderParagraph>(find
+          .byWidgetPredicate(
+              (w) => w is RichText && w.text.toPlainText().contains('after'))
+          .first);
+      final start = p.text.toPlainText().indexOf('after');
+      final box = p
+          .getBoxesForSelection(
+              TextSelection(baseOffset: start, extentOffset: start + 3))
+          .first
+          .toRect();
+      final a = tester.getRect(find.byType(MathFormula)).centerLeft +
+          const Offset(1, 0);
+      final b = p.localToGlobal(box.centerRight - const Offset(1, 0));
+      final pointer = await tester.startGesture(reversed ? b : a,
+          kind: PointerDeviceKind.mouse);
+      await pointer.moveTo(reversed ? a : b);
+      await tester.pump();
+      await pointer.up();
+      await tester.pump();
+      await ctrl(tester, LogicalKeyboardKey.keyC);
+      expect(copied.last, formula + '\r\naft');
+    });
     testWidgets('partial heading drag $reversed', (tester) async {
       await tester.pumpWidget(host('# Title\nnext **bold** tail'));
       await tester.pumpAndSettle();
@@ -156,11 +184,13 @@ void main() {
       expect(copied.last, 'Title\nnext **bold**');
     });
 
-    for (final hardBreak in ['  ', r'\']) {
+    for (final hardBreak in ['  ', r'\', '<br><br>']) {
       testWidgets('partial drag with hard break $hardBreak $reversed',
           (tester) async {
+        final separator =
+            hardBreak.startsWith('<') ? hardBreak : '$hardBreak\n';
         await tester
-            .pumpWidget(host('prefix **bold**$hardBreak\n' + r'$x$' + ' tail'));
+            .pumpWidget(host('prefix **bold**$separator' + r'$x$' + ' tail'));
         await tester.pumpAndSettle();
         final p = tester.renderObject<RenderParagraph>(find
             .byWidgetPredicate(
@@ -181,7 +211,7 @@ void main() {
         await pointer.up();
         await tester.pump();
         await ctrl(tester, LogicalKeyboardKey.keyC);
-        expect(copied.last, '**bold**$hardBreak\n' + r'$x$');
+        expect(copied.last, '**bold**$separator' + r'$x$');
       });
     }
     testWidgets('partial drag into streaming emphasis $reversed',
@@ -347,6 +377,40 @@ void main() {
     expect(find.byType(MathSource), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+  for (final (name, code, visible) in [
+    ('escaped bracket', r'[a\]b](https://example.org)', 'a]b'),
+    ('multiline label', '[read\nmore](https://example.org)', 'read\nmore'),
+    ('nested label', '[array[i]](https://example.org)', 'array[i]'),
+    ('HTML entity', '<code>a &lt; b</code>', 'a < b'),
+    ('CRLF', '`a\r\nb`', 'a b'),
+    ('indentation', '`a\n  b`', 'a b'),
+  ]) {
+    testWidgets('inline selection copies raw source with $name',
+        (tester) async {
+      await tester.pumpWidget(host('See $code then $visible'));
+      await tester.pumpAndSettle();
+      final paragraph = tester.renderObject<RenderParagraph>(find
+          .byWidgetPredicate(
+              (w) => w is RichText && w.text.toPlainText().contains(visible))
+          .first);
+      final start = paragraph.text.toPlainText().indexOf(visible);
+      final boxes = paragraph.getBoxesForSelection(TextSelection(
+          baseOffset: start, extentOffset: start + visible.length));
+      final pointer = await tester.startGesture(
+          paragraph.localToGlobal(
+              boxes.first.toRect().centerLeft + const Offset(1, 0)),
+          kind: PointerDeviceKind.mouse);
+      await pointer.moveTo(paragraph
+          .localToGlobal(boxes.last.toRect().centerRight - const Offset(1, 0)));
+      await tester.pump();
+      await pointer.up();
+      await tester.pump();
+      await ctrl(tester, LogicalKeyboardKey.keyC);
+      expect(copied.last, code);
+      final doc = SourceProjection('See $code then $visible');
+      expect(doc.slice(4, 5), visible[0]);
+    });
+  }
   testWidgets('table keeps native math, source copy and fullscreen controls',
       (tester) async {
     const raw = '| Header | Data |\n|---|---|\n| value | ' + r'$x^2$ |';
@@ -1164,7 +1228,7 @@ void main() {
   testWidgets('language-prefixed Mermaid remains a diagram', (tester) async {
     await tester.pumpWidget(host('```language-mermaid\ngraph TD\nA-->B\n```'));
     await tester.pump();
-    expect(find.byType(ScientificDiagram), findsOneWidget);
+    expect(find.byType(MermaidRenderWidget), findsOneWidget);
   });
 
   testWidgets('decoded entities preserve selection of the next formula',
@@ -1288,7 +1352,7 @@ void main() {
     const text = '1. Solve\n\n$fence\n\n2. Continue';
     await tester.pumpWidget(host(text));
     await tester.pump();
-    expect(find.byType(ScientificDiagram), findsOneWidget);
+    expect(find.byType(MermaidRenderWidget), findsOneWidget);
     final doc = SourceProjection(text);
     expect(doc.selected(doc.plain.lastIndexOf('\uFFFC'), '\uFFFC'), fence);
   });
