@@ -27,6 +27,7 @@ void main() {
     expect(identical(runtime, MobileNodeRuntime.shared), isTrue);
     final started = DateTime.now();
     try {
+      _stage('startup');
       await runtime.start();
       final health = await runtime.health();
       expect(health['version'], 'v26.15.1');
@@ -65,6 +66,7 @@ process.stdin.on('data', chunk => {
           env: const {},
         ),
       );
+      _stage('fixture-discovery');
       final tools = await mcp.listTools();
       expect(tools.map((tool) => tool.name), ['echo']);
       expect(await mcp.callTool('echo', {'value': unicode}), unicode);
@@ -86,19 +88,25 @@ process.stdin.on('data', chunk => {
       expect(await restarted.callTool('echo', {'value': unicode}), unicode);
       restarted.dispose();
       await Future<void>.delayed(const Duration(milliseconds: 100));
+      _stage('restart');
       await runtime.stop();
       await runtime.start();
       expect((await runtime.health())['version'], 'v26.15.1');
+      _stage('import');
       await _verifyImportedPackage(runtime);
       debugPrint(
         'MOBILE_NODE_RUNTIME_METRICS platform=$defaultTargetPlatform '
         'first_start_to_probe_ms=$firstStartMs',
       );
     } finally {
+      _stage('shutdown');
       await runtime.shutdown();
     }
-  });
+  }, timeout: const Timeout(Duration(minutes: 8)));
 }
+
+void _stage(String stage) =>
+    debugPrintSynchronously('MOBILE_NODE_STAGE $stage');
 
 Future<void> _verifyImportedPackage(MobileNodeRuntime runtime) async {
   final server = McpImportService.parse(
@@ -130,24 +138,29 @@ Future<void> _verifyImportedPackage(MobileNodeRuntime runtime) async {
   final manager = ChatService.mcpClientManager!;
   expect(manager.clients, isEmpty);
   final spec = mobilePackageSpec(server.command, server.args!)!;
+  _stage('install');
   final installed = await manageMobilePackage('install', spec);
   expect(installed.version, '2025.12.18');
   expect(installed.bytes, greaterThan(0));
   try {
     expect(manager.clients, isEmpty);
+    _stage('enable');
     await adapter.initializeMcpServers(state(true));
     final client = manager.getClient(server.name)!;
+    _stage('discovery');
     final tools = await client.listTools();
     expect(tools.map((tool) => tool.name), contains('echo'));
     manager.routeToolsToClient(server.name, tools.map((tool) => tool.name));
     final published = manager.getPublishedToolName(server.name, 'echo');
     expect(manager.getToolClientName(published), server.name);
+    _stage('echo');
     final result = await client
         .callTool(manager.getActualToolName(published), {'message': '学习 🙂'});
     expect(result, contains('学习 🙂'));
   } finally {
     await adapter.initializeMcpServers(state(false));
     await runtime.stop();
+    _stage('remove');
     expect((await manageMobilePackage('remove', spec)).version, isNull);
   }
 }

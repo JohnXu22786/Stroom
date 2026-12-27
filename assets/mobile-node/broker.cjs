@@ -124,6 +124,25 @@ function packageDirectory(root) {
   return directory;
 }
 
+// Never serialize raw package errors: registry URLs and local paths may
+// contain private data. Only expose fixed categories to Flutter and CI.
+function packageFailure(error) {
+  const code = error?.cause?.code || error?.code;
+  if (error?.message === 'MCP_PACKAGE_IN_USE') return 'MCP_PACKAGE_IN_USE';
+  if (['EAI_AGAIN', 'ENOTFOUND'].includes(code)) return 'MCP_PACKAGE_DNS';
+  if (['ECONNRESET', 'ECONNREFUSED', 'ENETUNREACH', 'EHOSTUNREACH'].includes(code)) return 'MCP_PACKAGE_NETWORK';
+  if (error?.name === 'TimeoutError' || ['ETIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT'].includes(code)) return 'MCP_PACKAGE_TIMEOUT';
+  if (['UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY', 'CERT_HAS_EXPIRED'].includes(code)) return 'MCP_PACKAGE_TLS';
+  if (['ENOSPC', 'EACCES', 'EROFS'].includes(code)) return 'MCP_PACKAGE_STORAGE';
+  if (code === 'MODULE_NOT_FOUND') return 'MCP_PACKAGE_BUNDLE';
+  if (error?.message === 'npm integrity check failed') return 'MCP_PACKAGE_INTEGRITY';
+  if (error?.message === 'fetch failed') return 'MCP_PACKAGE_FETCH';
+  if (/^npm request failed \(429\)/.test(error?.message)) return 'MCP_PACKAGE_RATE_LIMIT';
+  if (/^npm request failed /.test(error?.message)) return 'MCP_PACKAGE_HTTP';
+  if (/^(Missing|Unsatisfied|Unsupported|Could not resolve|No npm release)/.test(error?.message)) return 'MCP_PACKAGE_RESOLUTION';
+  return 'MCP_PACKAGE_FAILED';
+}
+
 function handle(request, socket) {
   if (!request || typeof request !== 'object' || typeof request.id !== 'string' ||
       typeof request.method !== 'string' || !request.params || typeof request.params !== 'object') {
@@ -410,13 +429,13 @@ function connect() {
         request = JSON.parse(line);
         Promise.resolve(handle(request, socket)).then(result => {
           if (!socket.destroyed) write(socket, { id: request.id, result });
-        }).catch(() => {
+        }).catch(error => {
           if (request.method === 'mcp.start' && typeof request.params?.serverId === 'string') {
             startingServers.delete(request.params.serverId);
             cancelledStarts.delete(request.params.serverId);
           }
           if (!socket.destroyed && typeof request.id === 'string') {
-            try { write(socket, { id: request.id.slice(0, 128), error: 'Broker request failed' }); } catch (_) { socket.destroy(); }
+            try { write(socket, { id: request.id.slice(0, 128), error: request.method === 'package.manage' ? packageFailure(error) : 'Broker request failed' }); } catch (_) { socket.destroy(); }
           }
         });
       } catch (error) {
@@ -426,8 +445,7 @@ function connect() {
         }
         if (request && typeof request.id === 'string') {
           try {
-            const inUse = request.method === 'package.manage' && error.message === 'MCP_PACKAGE_IN_USE';
-            write(socket, { id: request.id.slice(0, 128), error: inUse ? 'MCP_PACKAGE_IN_USE' : 'Broker request failed' });
+            write(socket, { id: request.id.slice(0, 128), error: request.method === 'package.manage' ? packageFailure(error) : 'Broker request failed' });
           } catch (_) {
             socket.destroy();
             return;

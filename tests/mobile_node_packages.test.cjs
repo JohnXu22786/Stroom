@@ -183,3 +183,22 @@ test('a nested peer cannot shadow its parent’s required dependency', async t =
   await assert.rejects(run('update'), /dependency/i);
   assert.deepEqual(await run('status'), installed);
 });
+
+test('a slow dependency cannot replace an installed version after the overall deadline', async t => {
+  const { run, publish } = registry(t);
+  publish('@demo/tool', '1.0.0');
+  const installed = await run('install');
+  publish('dep', '1.0.0');
+  publish('@demo/tool', '2.0.0', { dep: '1.0.0' });
+  const fetchFixture = global.fetch;
+  t.mock.method(global, 'fetch', async (url, options) => {
+    const response = await fetchFixture(url, options);
+    if (url.endsWith('dep-1.0.0.tgz')) {
+      const later = performance.now() + 300000;
+      t.mock.method(performance, 'now', () => later);
+    }
+    return response;
+  });
+  await assert.rejects(run('update'), { name: 'TimeoutError' });
+  assert.deepEqual(await run('status'), installed);
+});

@@ -23,11 +23,17 @@ function parseSpec(spec) {
   return { name, version };
 }
 
-async function download(url) {
+function remaining(deadline) {
+  const ms = Math.ceil(deadline - performance.now());
+  if (ms <= 0) throw new DOMException('Package installation timed out', 'TimeoutError');
+  return ms;
+}
+
+async function download(url, deadline) {
   if (new URL(url).origin !== registry) throw new Error('Unsupported npm registry');
   const response = await fetch(url, {
     headers: { accept: 'application/vnd.npm.install-v1+json, */*' },
-    redirect: 'error', signal: AbortSignal.timeout(30000),
+    redirect: 'error', signal: AbortSignal.timeout(Math.min(30000, remaining(deadline))),
   });
   if (!response.ok) throw new Error(`npm request failed (${response.status}) for ${url}`);
   const chunks = [];
@@ -86,27 +92,27 @@ function matches(item, dep) {
     semver.subset(item.range, dep.range));
 }
 
-async function install(dir, name, range) {
+async function install(dir, name, range, deadline) {
   const metadata = new Map();
   const constraints = new Map();
   const localPlugins = new Set();
   // A plugin can narrow the host range after its host has been extracted.
   // Rebuild the staged tree because the new release can change dependencies.
   for (let attempt = 0; attempt < 4; attempt++) {
-    if (await installTree(dir, name, range, metadata, constraints, localPlugins)) return;
+    if (await installTree(dir, name, range, metadata, constraints, localPlugins, deadline)) return;
     fs.rmSync(dir, { recursive: true });
   }
   throw new Error('Could not resolve npm peer dependencies');
 }
 
-async function installTree(dir, name, range, metadata, constraints, localPlugins) {
+async function installTree(dir, name, range, metadata, constraints, localPlugins, deadline) {
   const peers = [];
   const requirements = [];
   const queue = [{ dir, name, range, parent: null, modules: new Map() }];
   async function load(item) {
     if (!metadata.has(item.name)) {
       const url = registry + '/' + item.name.replace('/', '%2f');
-      metadata.set(item.name, download(url).then(bytes => {
+      metadata.set(item.name, download(url, deadline).then(bytes => {
         const info = JSON.parse(bytes);
         const releases = new Map();
         for (const [version, data] of Object.entries(info.versions)) {
@@ -126,7 +132,7 @@ async function installTree(dir, name, range, metadata, constraints, localPlugins
     }
     const dist = info.releases.get(item.version);
     if (!dist) throw new Error(`No npm release for ${item.name}@${item.range}`);
-    extract(await download(dist.tarball), item.dir, dist);
+    extract(await download(dist.tarball, deadline), item.dir, dist);
     const manifest = readManifest(item.dir);
     if (manifest.name !== item.name || manifest.version !== item.version ||
         !semver.valid(manifest.version)) throw new Error('Unexpected npm package identity');
@@ -253,8 +259,11 @@ async function perform({ action, root, spec }) {
   const next = path.join(stage, 'next');
   const backup = path.join(stage, 'previous');
   try {
-    await install(next, name, version);
+    // Leave cleanup and reply time inside the Dart client's five-minute limit.
+    const deadline = performance.now() + 4 * 60 * 1000;
+    await install(next, name, version, deadline);
     const result = { name, version: readManifest(next).version, bytes: sizeOf(next) };
+    remaining(deadline);
     if (exists) fs.renameSync(dir, backup);
     try {
       fs.renameSync(next, dir);

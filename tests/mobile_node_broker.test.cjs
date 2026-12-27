@@ -209,6 +209,8 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
   fs.writeFileSync(path.join(directory, 'packages.bundle.cjs'), `
     exports.manage = async ({ root, spec, action }) => {
       if (!require('node:fs').statSync(root).isDirectory()) throw Error('missing root');
+      if (action === 'dns') throw Object.assign(new Error('private'), { cause: { code: 'ENOTFOUND' } });
+      if (action === 'other') throw new Error('private');
       if (action === 'update') {
         while (!require('node:fs').existsSync(root + '/release')) {
           await new Promise(resolve => setTimeout(resolve, 10));
@@ -242,6 +244,8 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
   fs.unlinkSync(packageRoot);
   assert.deepEqual((await manage('status')).result,
     { name: '@scope/fixture', version: null, bytes: 0 });
+  assert.equal((await manage('dns')).error, 'MCP_PACKAGE_DNS');
+  assert.equal((await manage('other')).error, 'MCP_PACKAGE_FAILED');
   fs.renameSync(path.join(packageRoot + '-real', 'fixture.cjs'), fixture);
   const started = await host.request('mcp.start', {
     serverId: serverId(),
