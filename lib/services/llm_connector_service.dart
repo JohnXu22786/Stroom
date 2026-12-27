@@ -2929,8 +2929,7 @@ class LlmAccountConnectorService {
           (base == geminiWebBase && !geminiCookie(cookie))) return;
       final origin = _CookieAuth.origin(current).origin;
       final turn = WebsiteCookieTurn(origin, cookie);
-      final header = homepage ? turn.requestCookie.split(';').map((s) => s.trim())
-          .where((s) => snapshot.containsKey(s.split('=').first)).join('; ') : cookie;
+      final header = homepage ? turn.homepageCookie(snapshot) : cookie;
       if (header.isEmpty) return;
       final client = _websiteMaintenanceClient();
       dispatched();

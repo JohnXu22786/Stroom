@@ -50,6 +50,28 @@ class WebsiteCookieTurn extends Interceptor {
   }
 
   String get requestCookie => _header(current);
+
+  // A partial login can cause the homepage to issue an anonymous session.
+  String homepageCookie(Map<String, int> deadlines) {
+    final fields = requestCookie.split(';').map((s) => s.trim()).toList();
+    final eligible = fields.where((pair) => deadlines.containsKey(pair.split('=').first));
+    if (fields.length == 1) {
+      final name = fields.single.split('=').first;
+      if (origin == 'https://yuanbao.tencent.com' && const {'hy_user', 'hy_token', 'hy_source'}.contains(name) ||
+          origin == 'https://notrack.ai' && const {'uid', 'si_usr_id', 'si_ses_id'}.contains(name)) return '';
+    } else {
+      final requiredNames = switch (origin) {
+        'https://yuanbao.tencent.com' => const {'hy_user', 'hy_token'},
+        'https://notrack.ai' => const {'uid', 'si_usr_id', 'si_ses_id'},
+        'https://www.perplexity.ai' => fields.map((pair) => pair.split('=').first).toSet(),
+        _ => const <String>{},
+      };
+      final sent = eligible.map((pair) => pair.split('=').first).toSet();
+      if (!sent.containsAll(requiredNames)) return '';
+    }
+    return eligible.join('; ');
+  }
+
   bool _matches(RequestOptions options) => options.uri.origin == origin &&
       options.uri.userInfo.isEmpty && !options.followRedirects &&
       options.headers['Cookie'] == _header(initial);
