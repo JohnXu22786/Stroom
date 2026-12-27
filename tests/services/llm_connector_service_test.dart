@@ -740,6 +740,33 @@ void main() {
     expect(await restarted.readCookieCredential(replaced), '$name=fresh');
   });
 
+  test('Claude homepage renewal omits the saved organization', () async {
+    const origin = 'https://claude.ai';
+    const org = 'lastActiveOrg=11111111-2222-4333-8444-555555555555';
+    const initial = 'sessionKey=mock; $org';
+    final dio = Dio()..httpClientAdapter = _FunctionalAdapter((options) async {
+      expect(options.uri.toString(), '$origin/');
+      expect(options.method, 'GET');
+      expect(options.followRedirects, isFalse);
+      expect(options.headers['Cookie'], 'sessionKey=mock');
+      return ResponseBody.fromString('', 200, headers: const {
+        'set-cookie': ['sessionKey=new; Secure; Path=/; Max-Age=900'],
+      });
+    });
+    final service = LlmAccountConnectorService(preferences: _MemoryPreferences(),
+        credentialStore: _MemoryCredentials(), dio: dio);
+    final account = await service.saveAccount(LlmAccount(
+      id: 'claude-web', displayName: 'Claude Web', connectorType: 'openai-compatibility',
+      authType: 'cookie', status: LlmAccountStatus.ready,
+      endpointConfig: const {'baseUrl': '$origin/api'}, models: [_upstreamModel('claude-test')],
+    ), secret: initial);
+    final turn = WebsiteCookieTurn(origin, initial)
+      ..absorb(Uri.parse(origin), 'sessionKey=mock; Secure; Path=/; Max-Age=90');
+    await service.finishCookieTurn(account, turn);
+    await service.maintainWebsiteSessions(active: () => true);
+    expect(await service.readCookieCredential(account), 'sessionKey=new; $org');
+  });
+
   test('Gemini foreground expiry check only reads the app page', () async {
     var calls = 0;
     const base = 'https://gemini.google.com';
