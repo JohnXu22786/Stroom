@@ -72,6 +72,10 @@ class M365WebAuthorization {
         access is! String || refresh is! String || refresh.trim().isEmpty) {
       throw const LlmOAuthFlowException();
     }
+    final claims = websiteJwtClaims(access);
+    if (claims == null || claims['exp'] is! int || websiteJwtExpired(access)) {
+      throw const LlmOAuthFlowException();
+    }
     final route = m365Route(access);
     if (route == null || !route.toLowerCase().endsWith('@${tenant.toLowerCase()}') ||
         (subject != null && route != subject)) throw const WebsiteReauthorization();
