@@ -7,6 +7,8 @@ import 'services/app_log_service.dart';
 import 'services/asr_retry_storage.dart';
 import 'services/bundled_asset_licenses.dart';
 import 'services/browser_profile_service.dart';
+import 'services/startup_preferences_io_stub.dart'
+    if (dart.library.io) 'services/startup_preferences_io.dart';
 import 'services/video_player_init.dart';
 
 import 'startup/startup_app.dart';
@@ -235,6 +237,9 @@ Future<void> main() async {
         WidgetsFlutterBinding.ensureInitialized();
         if (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS) {
           MacOSMenuService.installPlatformHandler();
+        }
+        if (!kIsWeb && defaultTargetPlatform == TargetPlatform.linux) {
+          installLinuxPreferencesStore();
         }
         // 桌面端：窗口管理器必须在 Flutter 首帧前拦截关闭事件。
         // 窗口初始化完成后立即显示真正的启动页；其启动检查会等待
