@@ -8084,8 +8084,11 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 ],
                 if (cookie && _endpoint.text.trim() == museBase)
                   const Text('ecto_1_sess=…; Authorization=…'),
-                if (cookie && _endpoint.text.trim() == geminiWebBase)
+                if (cookie && _endpoint.text.trim() == geminiWebBase) ...[
                   const Text('__Secure-1PSID=…; __Secure-1PSIDTS=…'),
+                  Text(l10n?.llmGeminiCookieScope ??
+                      '这些 Cookie 也可能用于其他 Google 服务。Stroom 仅将它们发送到 gemini.google.com。'),
+                ],
                 if (cookie && _endpoint.text.trim() == claudeWebBase)
                   const Text('sessionKey=…; lastActiveOrg=… · claude-…'),
                 if (cookie && _endpoint.text.trim() == arenaBase)

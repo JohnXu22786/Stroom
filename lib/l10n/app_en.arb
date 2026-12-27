@@ -24,6 +24,7 @@
   "llmWebsiteImportGuide": "Sign in with the built-in browser and check the account. If Import is available, use it and save here. You can also enter credentials manually.",
   "llmWebsiteImported": "Sign-in details imported. Check the account and save.",
   "llmWebsiteManualReturn": "After signing in, return here to enter your credentials manually and save.",
+  "llmGeminiCookieScope": "These cookies may also grant access to other Google services. Stroom sends them only to gemini.google.com.",
   "llmTwinMindRecovery": "Use a refresh token for the same Firebase project and user. If the old credential cannot identify the user, add a new account.",
   "llmCliWaiting": "Complete sign-in in your browser…",
   "llmCliDesktop": "Local CLI sign-in requires Windows, macOS or Linux.",

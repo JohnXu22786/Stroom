@@ -3,6 +3,7 @@
   "llmWebsiteImportGuide": "Connectez-vous dans le navigateur intégré et vérifiez le compte. Si possible, importez les identifiants et enregistrez ici. La saisie manuelle reste possible.",
   "llmWebsiteImported": "Identifiants importés. Vérifiez le compte et enregistrez.",
   "llmWebsiteManualReturn": "Après la connexion, revenez ici pour saisir vos identifiants manuellement et enregistrer.",
+  "llmGeminiCookieScope": "Ces cookies peuvent aussi donner accès à d’autres services Google. Stroom les envoie uniquement à gemini.google.com.",
   "llmTwinMindRecovery": "Utilisez un jeton de renouvellement du même projet Firebase et du même utilisateur. Si les anciens identifiants ne permettent pas de reconnaître cet utilisateur, ajoutez un compte.",
   "llmRouteSignIn": "Connexion",
   "llmRouteImport": "Importation",

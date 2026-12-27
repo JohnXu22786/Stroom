@@ -97,6 +97,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get llmWebsiteManualReturn => '로그인 후 여기로 돌아와 인증 정보를 직접 입력하고 저장하세요.';
 
   @override
+  String get llmGeminiCookieScope => '이 쿠키로 다른 Google 서비스에도 접근할 수 있습니다. Stroom은 gemini.google.com에만 쿠키를 전송합니다.';
+
+  @override
   String get llmTwinMindRecovery => '동일한 Firebase 프로젝트와 사용자의 갱신 토큰을 사용하세요. 이전 인증 정보로 사용자를 확인할 수 없으면 새 계정을 추가하세요.';
 
   @override
@@ -14195,6 +14198,9 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get llmWebsiteManualReturn => '로그인 후 여기로 돌아와 인증 정보를 직접 입력하고 저장하세요.';
+
+  @override
+  String get llmGeminiCookieScope => '이 쿠키로 다른 Google 서비스에도 접근할 수 있습니다. Stroom은 gemini.google.com에만 쿠키를 전송합니다.';
 
   @override
   String get llmTwinMindRecovery => '동일한 Firebase 프로젝트와 사용자의 갱신 토큰을 사용하세요. 이전 인증 정보로 사용자를 확인할 수 없으면 새 계정을 추가하세요.';

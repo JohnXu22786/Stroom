@@ -98,6 +98,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get llmWebsiteManualReturn => 'بعد تسجيل الدخول، عُد إلى هنا وأدخل بيانات الاعتماد يدويًا ثم احفظها.';
 
   @override
+  String get llmGeminiCookieScope => 'قد تتيح ملفات تعريف الارتباط هذه الوصول إلى خدمات Google أخرى. يرسلها Stroom إلى gemini.google.com فقط.';
+
+  @override
   String get llmTwinMindRecovery => 'استخدم رمز تحديث لنفس مشروع Firebase والمستخدم نفسه. إذا تعذّر تحديد المستخدم من بيانات الاعتماد السابقة، فأضف حسابًا جديدًا.';
 
   @override
@@ -14728,6 +14731,9 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get llmWebsiteManualReturn => 'بعد تسجيل الدخول، عُد إلى هنا وأدخل بيانات الاعتماد يدويًا ثم احفظها.';
+
+  @override
+  String get llmGeminiCookieScope => 'قد تتيح ملفات تعريف الارتباط هذه الوصول إلى خدمات Google أخرى. يرسلها Stroom إلى gemini.google.com فقط.';
 
   @override
   String get llmTwinMindRecovery => 'استخدم رمز تحديث لنفس مشروع Firebase والمستخدم نفسه. إذا تعذّر تحديد المستخدم من بيانات الاعتماد السابقة، فأضف حسابًا جديدًا.';

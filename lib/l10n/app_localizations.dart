@@ -258,6 +258,7 @@ abstract class AppLocalizations {
   String get llmWebsiteImported;
 
   String get llmWebsiteManualReturn;
+  String get llmGeminiCookieScope;
   String get llmTwinMindRecovery;
 
   /// No description provided for @llmCliWaiting.
