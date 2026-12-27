@@ -17,6 +17,7 @@ import '../services/app_log_service.dart';
 import '../services/attachment_storage.dart';
 import '../services/attachment_recovery.dart';
 import '../services/storage_service.dart';
+import '../services/task_references.dart';
 import '../utils/web_file_store.dart';
 import 'assistant_provider.dart';
 import 'locale_provider.dart';
@@ -755,6 +756,9 @@ class ConversationsNotifier extends StateNotifier<List<Conversation>> {
   /// Used to skip a no-op persist triggered before any data has loaded.
   bool _loadHasRun = false;
 
+  // A completed load can still have failed before reading any attachments.
+  bool _historyReadable = false;
+
   /// 临时对话的每秒 tick 计时器：存在任意临时对话时运行——刷新
   /// [temporaryCountdownTickProvider]（倒计时 UI）并检查到期自动删除。
   Timer? _temporaryTimer;
@@ -982,6 +986,80 @@ class ConversationsNotifier extends StateNotifier<List<Conversation>> {
     } catch (error) {
       debugPrint('Attachment recovery deferred: ${error.runtimeType}');
     }
+  }
+
+  /// Keep live drafts, stored messages and open editors on the same paths.
+  /// Journal attachment fields only, so rollback preserves concurrent chat edits.
+  Future<void> updateReferences(TaskReferences change) async {
+    await ready;
+    if (!mounted ||
+        !_historyReadable ||
+        _unparsedConversationRecords.isNotEmpty ||
+        _corruptConversationDataAwaitingBackup != null) {
+      throw StateError('Conversation history is unavailable');
+    }
+    // Imported histories may reuse an attachment ID. Track the live object
+    // and its replacement together, without conflating unrelated entries.
+    final originals = Map<Attachment, Attachment>.identity();
+    Attachment original(Attachment file) => originals[file] ?? file;
+    await change.update<Attachment>(
+      read: () => state.expand(_filesOf).toList(),
+      identity: original,
+      fields: (file) => file.toMap(includeBase64Data: true),
+      rewrite: (row) {
+        final changed = change.attachment(row);
+        if (!row.containsKey('storagePath')) {
+          row['storagePath'] = '';
+          row['missingOriginal'] = true;
+        }
+        return changed;
+      },
+      apply: (file, row) {
+        final next = Attachment.fromMap(row)
+          ..compressedCachePersisted = file.compressedCachePersisted;
+        originals[next] = original(file);
+        return next;
+      },
+      publish: (items) {
+        final byOriginal = {for (final file in items) original(file): file};
+        final events = <AttachmentRelink>[];
+        for (final c in state) {
+          List<Attachment> update(String? message, List<Attachment> files) {
+            List<Attachment>? updated;
+            for (var i = 0; i < files.length; i++) {
+              final before = files[i];
+              final after = byOriginal[original(before)];
+              if (after == null || identical(before, after)) continue;
+              (updated ??= [...files])[i] = after;
+              events.add((
+                conversationId: c.id,
+                messageId: message,
+                before: before,
+                after: after
+              ));
+            }
+            return updated ?? files;
+          }
+
+          c.draftAttachments = update(null, c.draftAttachments);
+          List<ChatMessage>? messages;
+          for (var i = 0; i < c.messages.length; i++) {
+            final m = c.messages[i];
+            final updated = update(m.id, m.attachments);
+            if (!identical(updated, m.attachments)) {
+              (messages ??= [...c.messages])[i] =
+                  m.copyWith(attachments: updated);
+            }
+          }
+          if (messages != null) c.messages = messages;
+        }
+        for (final event in events) {
+          _ref.read(attachmentRelinkProvider.notifier).state = event;
+        }
+        state = [...state];
+      },
+      persist: _persistNowChecked,
+    );
   }
 
   /// Replace only the exact object inspected before the asynchronous picker.

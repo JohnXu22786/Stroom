@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:idb_shim/idb_shim.dart';
 import 'package:path/path.dart' as p;
 
+import 'directory_file_kind.dart';
 import 'folder_path_utils.dart';
 import 'directory_file_publish_stub.dart'
     if (dart.library.ffi) 'directory_file_publish_native.dart'
@@ -13,6 +14,8 @@ import 'directory_file_publish_stub.dart'
 import 'web_file_store_blob_stub.dart'
     if (dart.library.js_interop) 'web_file_store_blob_web.dart'
     as blobs;
+
+part 'directory_mutation.dart';
 
 typedef DirectoryFileStat = ({int size, DateTime modified});
 typedef DirectorySnapshot = ({
@@ -884,7 +887,10 @@ class _Session {
     return blobs.blobByteLength(value) ?? (value as Uint8List).length;
   }
 
-  Future<Map<String, _Kind>> children(String folder) async {
+  Future<Map<String, _Kind>> children(
+    String folder, {
+    bool strict = false,
+  }) async {
     final prefix = folder.isEmpty ? '' : '$folder/';
     final result = <String, _Kind>{};
     if (web != null) {
@@ -903,7 +909,11 @@ class _Session {
           continue;
         }
         if (!name.contains('/')) {
-          result[path] = directory ? _Kind.folder : _Kind.file;
+          result[path] = strict && !_valid(name)
+              ? _Kind.unsafe
+              : directory
+              ? _Kind.folder
+              : _Kind.file;
         }
       }
     } else {
@@ -911,7 +921,9 @@ class _Session {
         local(folder),
       ).list(followLinks: false)) {
         final name = p.basename(entity.path);
-        if (entity is Directory && name.startsWith(_temporary)) continue;
+        if (!strict && entity is Directory && name.startsWith(_temporary)) {
+          continue;
+        }
         result['$prefix$name'] = _valid(name)
             ? await _nativeKind(entity.path)
             : _Kind.unsafe;
@@ -1047,6 +1059,8 @@ class _Session {
     String path, {
     required bool folder,
     bool exact = false,
+    bool reserveCompanion = false,
+    Set<String> reserved = const {},
   }) async {
     _validate(path);
     final parent = FolderPathUtils.getParentFolderPath(path);
@@ -1062,14 +1076,16 @@ class _Session {
                     directoryPathKey('$prefix${p.basename(entity.path)}'),
               )
               .toSet();
+    occupied.addAll(reserved);
     var ext = folder ? '' : p.posix.extension(path);
     final name = p.posix.basename(path);
     final stem = name.substring(0, name.length - ext.length).runes.toList();
     // Keep room for the optional .txt companion when numbering audio.
     final audioPrimary =
+        reserveCompanion ||
         p.basename(root) == 'tts_audio' &&
-        !folder &&
-        !path.toLowerCase().endsWith('.txt');
+            !folder &&
+            !path.toLowerCase().endsWith('.txt');
     final limit = audioPrimary ? 251 : 255;
     var candidate = path;
     var n = 2;
