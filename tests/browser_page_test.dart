@@ -12,6 +12,8 @@ import 'package:stroom/services/browser_cookie_service.dart';
 void main() {
   test('private login uses only native nonpersistent WebKit stores', () {
     for (final platform in TargetPlatform.values) {
+      expect(requestsWindowsPrivateMode(platform, web: true), isFalse);
+      expect(requestsWindowsPrivateMode(platform, web: false), platform == TargetPlatform.windows);
       expect(usesPrivateWebsiteStore(platform, web: true), isFalse);
       expect(usesPrivateWebsiteStore(platform, web: false),
           {TargetPlatform.iOS, TargetPlatform.macOS}.contains(platform));

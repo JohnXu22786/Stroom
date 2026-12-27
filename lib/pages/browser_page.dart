@@ -156,9 +156,10 @@ class BrowserCookieStorePreparation {
 ///   (`useWideViewPort: true` with `loadWithOverviewMode: true`) so
 ///   desktop-optimized pages render correctly at ~1280px viewport width
 ///   and are properly zoomed to fit.
-InAppWebViewSettings _buildSettings({required bool isDesktopMode, required bool privateStore}) {
+InAppWebViewSettings _buildSettings({required bool isDesktopMode, required bool privateStore, required bool websiteLogin}) {
   return InAppWebViewSettings(
-    incognito: privateStore,
+    incognito: privateStore || (websiteLogin &&
+        requestsWindowsPrivateMode(defaultTargetPlatform, web: kIsWeb)),
     javaScriptEnabled: true,
     // Keep site storage available so Android's WebView profile can be included
     // in manual browser-data backups.
@@ -166,7 +167,9 @@ InAppWebViewSettings _buildSettings({required bool isDesktopMode, required bool 
     // Generated pages and older sites often host scripts/styles over HTTP
     // while the top-level page is HTTPS. Do not silently suppress those
     // resources in the in-app browser.
-    mixedContentMode: MixedContentMode.MIXED_CONTENT_ALWAYS_ALLOW,
+    mixedContentMode: websiteLogin
+        ? MixedContentMode.MIXED_CONTENT_NEVER_ALLOW
+        : MixedContentMode.MIXED_CONTENT_ALWAYS_ALLOW,
     // Mobile mode: use device viewport for correct touch targeting.
     // Desktop mode: use wide viewport to show full desktop pages.
     useWideViewPort: isDesktopMode,
@@ -437,6 +440,10 @@ Future<String> _fetchUserscript(String sourceUrl) async {
 // Android's incognito switch clears the shared CookieManager.
 bool usesPrivateWebsiteStore(TargetPlatform platform, {required bool web}) =>
     !web && (platform == TargetPlatform.iOS || platform == TargetPlatform.macOS);
+
+// WebView2 may fall back to a shared store on older runtimes.
+bool requestsWindowsPrivateMode(TargetPlatform platform, {required bool web}) =>
+    !web && platform == TargetPlatform.windows;
 
 class BrowserPage extends StatefulWidget {
   final bool websiteLogin;
@@ -1239,6 +1246,7 @@ class _BrowserPageState extends State<BrowserPage> {
                         initialUrlRequest: null,
                         initialSettings: _buildSettings(
                           privateStore: _privateStore,
+                          websiteLogin: widget.websiteLogin,
                           isDesktopMode: _isDesktopMode,
                         ),
                         onWebViewCreated: (controller) async {
@@ -1581,7 +1589,7 @@ class _BrowserPageState extends State<BrowserPage> {
                 // with the selected mode when the page starts loading.
                 try {
                   await controller.setSettings(
-                    settings: _buildSettings(isDesktopMode: _isDesktopMode, privateStore: _privateStore),
+                    settings: _buildSettings(isDesktopMode: _isDesktopMode, privateStore: _privateStore, websiteLogin: widget.websiteLogin),
                   );
                   controller.reload();
                 } catch (e) {
