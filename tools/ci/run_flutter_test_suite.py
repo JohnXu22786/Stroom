@@ -271,6 +271,7 @@ FUNCTIONAL_SUITES: dict[str, tuple[str, ...]] = {
         "widgets/markdown_table_style_test.dart",
         "markdown_list_marker_bounds_test.dart",
         "widgets/math*_test.dart",
+        "widgets/science/**",
         "pages/content/math_drawing_integration_test.dart",
         "pages/content/text_preview_edit_page_test.dart",
     ),
@@ -375,6 +376,7 @@ BROWSER_ONLY_TESTS: dict[str, str] = {
     "services/assistant_catalog_transport_web_test.dart": "component-integrations",
     "utils/tts_storage_service_test.dart": "application-shared",
     "utils/web_file_store_blob_web_test.dart": "built-in-components",
+    "widgets/science/science_worker_web_test.dart": "built-in-components",
 }
 
 CI_GROUPS: tuple[str, ...] = (

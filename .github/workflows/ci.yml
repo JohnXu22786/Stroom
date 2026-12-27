@@ -444,6 +444,11 @@ jobs:
         run: flutter test --reporter expanded --platform chrome test/utils/web_file_store_blob_web_test.dart
         env:
           CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
+      - name: Run scientific diagram worker in Chrome
+        if: matrix.suite == 'built-in-components'
+        run: flutter test --reporter expanded --platform chrome test/widgets/science/science_worker_web_test.dart
+        env:
+          CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
       - name: Run native Mermaid preview and viewport tests in Chrome
         if: matrix.suite == 'chat-ai-ui'
         run: flutter test --reporter expanded --platform chrome test/pages/chat/dialogs/mermaid_preview_dialog_test.dart test/widgets/mermaid_canvas_test.dart
