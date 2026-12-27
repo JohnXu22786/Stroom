@@ -369,7 +369,13 @@ class MobileNodeRuntime {
       rethrow;
     }
     try {
-      return await completer.future.timeout(_requestTimeout);
+      // Registry downloads can outlast ordinary control requests. Keep their
+      // responses attached to this broker rather than starting another host.
+      final downloading = method == 'package.manage' &&
+          const {'install', 'update'}.contains(params['action']);
+      return await completer.future.timeout(
+        downloading ? const Duration(minutes: 5) : _requestTimeout,
+      );
     } finally {
       _pending.remove(id);
     }

@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/mcp.dart';
 import '../providers/provider_config.dart';
+import '../services/mobile_mcp_packages.dart';
 import 'mcp_server_config_shared.dart';
+import 'mobile_mcp_package_panel.dart';
 
 Future<bool?> showMcpServerConfigDialog({
   required BuildContext context,
@@ -59,6 +61,7 @@ class _McpServerConfigDialogState
   McpTransportType _originalTransport = McpTransportType.sse;
   String _originalCommand = '';
   String _originalArgs = '';
+  List<String> _savedArgs = const [];
   String _originalUrl = '';
   String _originalApiKey = '';
   bool _isVendor = false;
@@ -103,7 +106,8 @@ class _McpServerConfigDialogState
       _nameController.text = serverConfig.name;
       _transportType = serverConfig.transportType;
       _commandController.text = serverConfig.command ?? '';
-      _argsController.text = (serverConfig.args ?? []).join(', ');
+      _savedArgs = serverConfig.args ?? const [];
+      _argsController.text = _savedArgs.join(', ');
       _urlController.text = serverConfig.url ?? '';
       _isVendor = serverConfig.isVendor;
 
@@ -496,6 +500,7 @@ class _McpServerConfigDialogState
       _commandController.text = _transportType == McpTransportType.stdio
           ? _commandController.text.trim()
           : '';
+      _savedArgs = args;
       _argsController.text =
           _transportType == McpTransportType.stdio ? args.join(', ') : '';
       _urlController.text = _transportType == McpTransportType.sse
@@ -634,6 +639,13 @@ class _McpServerConfigDialogState
                       label: '参数',
                       value: _argsController.text,
                     ),
+                  if (!_isEditMode && mobilePackagesSupported) ...[
+                    const SizedBox(height: 16),
+                    MobileMcpPackagePanel(
+                      spec: mobilePackageSpec(
+                          _commandController.text, _savedArgs),
+                    ),
+                  ],
                 ] else ...[
                   const SectionHeader(title: 'SSE URL'),
                   const SizedBox(height: 8),
