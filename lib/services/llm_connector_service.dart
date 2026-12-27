@@ -2931,6 +2931,7 @@ class LlmAccountConnectorService {
       final header = homepage ? turn.homepageCookie(snapshot) : cookie;
       if (header.isEmpty) return;
       final client = _websiteMaintenanceClient();
+      if (base == geminiWebBase) client.interceptors.add(geminiRequestGuard(maintenance: true));
       dispatched();
       try {
         final target = Uri.parse(homepage ? '$origin/' : '$origin/app');
