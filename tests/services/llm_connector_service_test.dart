@@ -1861,7 +1861,8 @@ void main() {
       final dio = Dio()..httpClientAdapter = _FunctionalAdapter((options) async {
         calls++;
         expect(options.headers['Cookie'], calls == 1 ? 'sid=old' : 'sid=new');
-        if (calls == 2) {
+        if (calls == 2) return ResponseBody.fromString('{}', 503);
+        if (calls == 3) {
           final turn = WebsiteCookieTurn(options.uri.origin, 'sid=new')
             ..absorb(options.uri, 'sid=latest; Secure; Path=/; Max-Age=900');
           await service.finishCookieTurn(saved, turn);
@@ -1883,9 +1884,23 @@ void main() {
         models: [_upstreamModel('model')],
       ), secret: 'sid=old');
       await service.discoverModels(saved, refreshRemote: false);
+      await service.maintainWebsiteSessions(active: () => true);
       expect(calls, 0);
-      await service.discoverModels(saved, refreshRemote: true);
+      final nearExpiry = WebsiteCookieTurn(Uri.parse(base).origin, 'sid=old')
+        ..absorb(Uri.parse(base), 'sid=old; Secure; Path=/; Max-Age=90');
+      await service.finishCookieTurn(saved, nearExpiry);
+      await service.maintainWebsiteSessions(active: () => false);
+      expect(calls, 0);
+      await service.maintainWebsiteSessions(active: () => true);
       expect(await service.readCookieCredential(saved), 'sid=new');
+      await service.maintainWebsiteSessions(active: () => true);
+      expect(calls, 1);
+      final again = WebsiteCookieTurn(Uri.parse(base).origin, 'sid=new')
+        ..absorb(Uri.parse(base), 'sid=new; Secure; Path=/; Max-Age=60');
+      await service.finishCookieTurn(saved, again);
+      await service.maintainWebsiteSessions(active: () => true);
+      await service.maintainWebsiteSessions(active: () => true);
+      expect(calls, 2);
       await expectLater(service.discoverModels(saved, refreshRemote: true),
           throwsA(isA<LlmAccountConnectorException>()));
       expect(await service.readCookieCredential(saved), 'sid=latest');

@@ -2863,6 +2863,7 @@ class LlmAccountConnectorService {
 
   Future<void> _checkCookieDeadline(LlmAccount account, bool Function() active) async {
     final ref = account.credentialRef!;
+    int? due;
     final lease = await LlmAccountMigrationService.acquireCredentialTransaction();
     try {
       final deadlines = await _deadlines(ref);
@@ -2874,10 +2875,24 @@ class LlmAccountConnectorService {
         noteRejectedCookie(account);
         return;
       }
+      if (deadlines.length == 1 && session == null &&
+          const {conolBase, huggingChatBase}.contains(account.endpointConfig['baseUrl'])) {
+        final end = deadlines.values.single;
+        if (end > now && end - now <= 120000 && _catalogAttempt[ref] != end) {
+          due = end;
+        }
+      }
     } finally {
       lease.release();
     }
+    if (due == null || !active()) return;
+    // Never hold the credential transaction during network I/O.
+    final deadline = due;
+    await _discoverModels(account, refreshRemote: true, maintenance: active,
+        onDispatch: () => _catalogAttempt[ref] = deadline);
   }
+
+  final _catalogAttempt = <String, int>{};
 
   Future<void> finishCookieTurn(LlmAccount account, WebsiteCookieTurn turn) async {
     final ref = account.credentialRef;
@@ -3008,6 +3023,7 @@ class LlmAccountConnectorService {
       final accounts = await listAccounts();
       final refs = accounts.map((a) => a.credentialRef).toSet();
       _cookieSessions.removeWhere((ref, _) => !refs.contains(ref));
+      _catalogAttempt.removeWhere((ref, _) => !refs.contains(ref));
       _websiteCheckAfter.removeWhere((ref, _) => !refs.contains(ref));
       _webAccess.removeWhere((ref, _) => !refs.contains(ref));
       _earlyWebRefresh.removeWhere((ref, _) => !refs.contains(ref));
@@ -3229,9 +3245,22 @@ class LlmAccountConnectorService {
   Future<List<LlmUpstreamModel>> discoverModels(
     LlmAccount account, {
     bool refreshRemote = false,
+  }) => _discoverModels(account, refreshRemote: refreshRemote);
+
+  Future<List<LlmUpstreamModel>> _discoverModels(
+    LlmAccount account, {
+    required bool refreshRemote,
+    bool Function()? maintenance,
+    void Function()? onDispatch,
   }) async {
     account = _canonicalAccount(account);
     final savedAccount = await getAccount(account.id);
+    if (maintenance != null && (!maintenance() || savedAccount == null ||
+        savedAccount.status != LlmAccountStatus.ready ||
+        savedAccount.authType != 'cookie' || savedAccount.credentialRef != account.credentialRef ||
+        savedAccount.endpointConfig['baseUrl'] != account.endpointConfig['baseUrl'])) {
+      return const [];
+    }
     if (savedAccount != null) {
       if (LlmConnectorRegistry.canonicalId(savedAccount.connectorType) !=
           account.connectorType) {
@@ -3314,7 +3343,11 @@ class LlmAccountConnectorService {
             turn = pending;
             client.interceptors.add(pending);
           }
-          Future<Map<String, String>> headers() async => {'Cookie': turn!.initial};
+          Future<Map<String, String>> headers() async {
+            if (maintenance != null && !maintenance()) throw const LlmAccountConnectorException();
+            onDispatch?.call();
+            return {'Cookie': turn!.initial};
+          }
           final catalog = base == notionBase
               ? {notionSession(await readCookieCredential(account))!.route: 'Notion AI'}
               : base == innerAiBase
