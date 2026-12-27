@@ -68,22 +68,21 @@ void main() {
       final runtime = MobileNodeRuntime(
         supportedOverride: true,
         brokerFileProvider: () async => File('${directory.path}/broker.cjs'),
-        launcher:
-            ({
-              required scriptPath,
-              required host,
-              required port,
-              required token,
-            }) async {
-              launchCount++;
-              if (launchCount == 1) throw StateError('test launch failure');
-              await broker.start(
-                scriptPath: scriptPath,
-                host: host,
-                port: port,
-                token: token,
-              );
-            },
+        launcher: ({
+          required scriptPath,
+          required host,
+          required port,
+          required token,
+        }) async {
+          launchCount++;
+          if (launchCount == 1) throw StateError('test launch failure');
+          await broker.start(
+            scriptPath: scriptPath,
+            host: host,
+            port: port,
+            token: token,
+          );
+        },
       );
 
       await expectLater(runtime.start(), throwsStateError);
@@ -101,22 +100,21 @@ void main() {
     final runtime = MobileNodeRuntime(
       supportedOverride: true,
       brokerFileProvider: () async => File('${directory.path}/broker.cjs'),
-      launcher:
-          ({
-            required scriptPath,
-            required host,
-            required port,
-            required token,
-          }) async {
-            silent = await Socket.connect(host, port);
-            silent!.listen((_) {}, onError: (Object _) {});
-            await broker.start(
-              scriptPath: scriptPath,
-              host: host,
-              port: port,
-              token: token,
-            );
-          },
+      launcher: ({
+        required scriptPath,
+        required host,
+        required port,
+        required token,
+      }) async {
+        silent = await Socket.connect(host, port);
+        silent!.listen((_) {}, onError: (Object _) {});
+        await broker.start(
+          scriptPath: scriptPath,
+          host: host,
+          port: port,
+          token: token,
+        );
+      },
     );
     await runtime.start().timeout(const Duration(seconds: 2));
     expect((await runtime.health())['version'], 'v26.15.1');
@@ -134,40 +132,39 @@ void main() {
       final runtime = MobileNodeRuntime(
         supportedOverride: true,
         brokerFileProvider: () async => File('${directory.path}/broker.cjs'),
-        launcher:
-            ({
-              required scriptPath,
-              required host,
-              required port,
-              required token,
-            }) async {
-              halfClosed = await RawSocket.connect(host, port);
-              halfClosed!.listen(
-                (event) {
-                  if (event == RawSocketEvent.read) {
-                    try {
-                      while (halfClosed!.read() != null) {}
-                    } catch (_) {
-                      if (!peerClosed.isCompleted) peerClosed.complete();
-                    }
-                  }
-                  if (event == RawSocketEvent.readClosed ||
-                      event == RawSocketEvent.closed) {
-                    if (!peerClosed.isCompleted) peerClosed.complete();
-                  }
-                },
-                onError: (Object _) {
+        launcher: ({
+          required scriptPath,
+          required host,
+          required port,
+          required token,
+        }) async {
+          halfClosed = await RawSocket.connect(host, port);
+          halfClosed!.listen(
+            (event) {
+              if (event == RawSocketEvent.read) {
+                try {
+                  while (halfClosed!.read() != null) {}
+                } catch (_) {
                   if (!peerClosed.isCompleted) peerClosed.complete();
-                },
-              );
-              halfClosed!.shutdown(SocketDirection.send);
-              await broker.start(
-                scriptPath: scriptPath,
-                host: host,
-                port: port,
-                token: token,
-              );
+                }
+              }
+              if (event == RawSocketEvent.readClosed ||
+                  event == RawSocketEvent.closed) {
+                if (!peerClosed.isCompleted) peerClosed.complete();
+              }
             },
+            onError: (Object _) {
+              if (!peerClosed.isCompleted) peerClosed.complete();
+            },
+          );
+          halfClosed!.shutdown(SocketDirection.send);
+          await broker.start(
+            scriptPath: scriptPath,
+            host: host,
+            port: port,
+            token: token,
+          );
+        },
       );
       await runtime.start();
       await peerClosed.future.timeout(const Duration(seconds: 1));
@@ -195,6 +192,112 @@ void main() {
     await Future.wait([first, second]).timeout(const Duration(seconds: 2));
   });
 
+  test('stop waits for an active broker to reconnect before deactivating it',
+      () async {
+    final directory = await _newBrokerTestDirectory();
+    final broker = _FakeMobileNode();
+    final runtime = MobileNodeRuntime(
+      supportedOverride: true,
+      launcher: broker.start,
+      brokerFileProvider: () async => File('${directory.path}/broker.cjs'),
+    );
+    await runtime.start();
+    broker.disconnect();
+    for (var attempt = 0; attempt < 50 && runtime.isRunning; attempt++) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    expect(runtime.isRunning, isFalse);
+    await runtime.stop();
+    expect(broker.active, isFalse);
+    expect(runtime.isRunning, isFalse);
+    await runtime.start();
+    expect(broker.active, isTrue);
+    expect((await runtime.echo('after-stop'))['value'], 'after-stop');
+    await runtime.shutdown();
+  });
+
+  test('retries stop after the first stop disconnects before acknowledgement',
+      () async {
+    final directory = await _newBrokerTestDirectory();
+    final broker = _FakeMobileNode()..disconnectBeforeStop = true;
+    final runtime = MobileNodeRuntime(
+      supportedOverride: true,
+      launcher: broker.start,
+      brokerFileProvider: () async => File('${directory.path}/broker.cjs'),
+    );
+    await runtime.start();
+    await expectLater(runtime.stop(), throwsStateError);
+    expect(broker.active, isTrue);
+    await runtime.stop();
+    expect(broker.active, isFalse);
+    await runtime.start();
+    expect(broker.active, isTrue);
+    await runtime.shutdown();
+  });
+
+  test('stop completes after terminal shutdown cleanup', () async {
+    final directory = await _newBrokerTestDirectory();
+    final broker = _FakeMobileNode()..disconnectBeforeStop = true;
+    final runtime = MobileNodeRuntime(
+      supportedOverride: true,
+      launcher: broker.start,
+      brokerFileProvider: () async => File('${directory.path}/broker.cjs'),
+    );
+    await runtime.start();
+    await expectLater(runtime.shutdown(), throwsStateError);
+    broker._shutdown = true;
+    await expectLater(
+      runtime.stop().timeout(const Duration(milliseconds: 100)),
+      completes,
+    );
+  });
+
+  test('stop deactivates a broker after its restart acknowledgement is lost',
+      () async {
+    final directory = await _newBrokerTestDirectory();
+    final broker = _FakeMobileNode()..disconnectAfterStartBeforeAck = true;
+    final runtime = MobileNodeRuntime(
+      supportedOverride: true,
+      launcher: broker.start,
+      brokerFileProvider: () async => File('${directory.path}/broker.cjs'),
+    );
+    await runtime.start();
+    await runtime.stop();
+    expect(broker.active, isFalse);
+    await expectLater(runtime.start(), throwsStateError);
+    expect(broker.active, isTrue);
+    await runtime.stop();
+    expect(broker.active, isFalse);
+    await runtime.shutdown();
+  });
+
+  test('concurrent restart waits for activation and retries after disconnect',
+      () async {
+    final directory = await _newBrokerTestDirectory();
+    final broker = _FakeMobileNode()..disconnectBeforeStart = true;
+    final runtime = MobileNodeRuntime(
+      supportedOverride: true,
+      launcher: broker.start,
+      brokerFileProvider: () async => File('${directory.path}/broker.cjs'),
+    );
+    await runtime.start();
+    await runtime.stop();
+
+    final firstStart = runtime.start();
+    final secondStart = runtime.start();
+    await Future.wait([
+      expectLater(firstStart, throwsStateError),
+      expectLater(secondStart, throwsStateError),
+    ]);
+    expect(broker.active, isFalse);
+    expect(runtime.isRunning, isFalse);
+
+    await runtime.start();
+    expect(broker.active, isTrue);
+    expect((await runtime.echo('after-retry'))['value'], 'after-retry');
+    await runtime.shutdown();
+  });
+
   test(
     'a delayed launch marker cannot stop a later runtime instance',
     () async {
@@ -206,16 +309,15 @@ void main() {
         supportedOverride: true,
         startupTimeout: const Duration(milliseconds: 30),
         brokerFileProvider: () async => File(brokerPath),
-        launcher:
-            ({
-              required scriptPath,
-              required host,
-              required port,
-              required token,
-            }) async {
-              delayedToken = token;
-              await launchGate.future;
-            },
+        launcher: ({
+          required scriptPath,
+          required host,
+          required port,
+          required token,
+        }) async {
+          delayedToken = token;
+          await launchGate.future;
+        },
       );
       await expectLater(
         delayedRuntime.start(),
@@ -326,6 +428,9 @@ Future<Directory> _newBrokerTestDirectory() async {
 class _FakeMobileNode {
   int launchCount = 0;
   bool active = true;
+  bool disconnectBeforeStop = false;
+  bool disconnectBeforeStart = false;
+  bool disconnectAfterStartBeforeAck = false;
   bool holdEchoRequests = false;
   bool holdStopAcknowledgement = false;
   bool _shutdown = false;
@@ -356,9 +461,9 @@ class _FakeMobileNode {
     for (final (socket, id, value) in _heldEchoRequests) {
       socket.write(
         '${jsonEncode({
-          'id': id,
-          'result': {'value': value},
-        })}\n',
+              'id': id,
+              'result': {'value': value},
+            })}\n',
       );
     }
     _heldEchoRequests.clear();
@@ -370,9 +475,9 @@ class _FakeMobileNode {
     if (held != null) {
       held.$1.write(
         '${jsonEncode({
-          'id': held.$2,
-          'result': {'stopped': true},
-        })}\n',
+              'id': held.$2,
+              'result': {'stopped': true},
+            })}\n',
       );
       _heldStop = null;
     }
@@ -387,93 +492,117 @@ class _FakeMobileNode {
         .transform(utf8.decoder)
         .transform(const LineSplitter())
         .listen(
-          (line) {
-            final frame = jsonDecode(line) as Map<String, dynamic>;
-            if (frame['type'] == 'challenge') {
+      (line) {
+        final frame = jsonDecode(line) as Map<String, dynamic>;
+        if (frame['type'] == 'challenge') {
+          socket.write(
+            '${jsonEncode({
+                  'type': 'hello',
+                  'proof': _proof(frame['challenge'] as String)
+                })}\n',
+          );
+          return;
+        }
+        if (frame['type'] == 'ready') {
+          _hostChallenge =
+              DateTime.now().microsecondsSinceEpoch.toRadixString(16);
+          socket.write(
+            '${jsonEncode({
+                  'type': 'ready-proof',
+                  'proof': _proof(frame['challenge'] as String)
+                })}\n'
+            '${jsonEncode({
+                  'type': 'verify-host',
+                  'challenge': _hostChallenge
+                })}\n',
+          );
+          return;
+        }
+        if (frame['type'] == 'host-proof') {
+          if (frame['proof'] != _proof(_hostChallenge!)) {
+            socket.destroy();
+            return;
+          }
+          socket.write('{"type":"accepted"}\n');
+          return;
+        }
+        if (frame['type'] == 'accepted') return;
+        final method = frame['method'] as String;
+        Map<String, dynamic> result;
+        switch (method) {
+          case 'runtime.health':
+            result = {'version': 'v26.15.1'};
+            break;
+          case 'runtime.echo':
+            if (holdEchoRequests) {
+              _heldEchoRequests.add((
+                socket,
+                frame['id'] as String,
+                frame['params']['value'] as String,
+              ));
+              return;
+            }
+            if (!active) {
               socket.write(
-                '${jsonEncode({'type': 'hello', 'proof': _proof(frame['challenge'] as String)})}\n',
+                '${jsonEncode({'id': frame['id'], 'error': 'stopped'})}\n',
               );
               return;
             }
-            if (frame['type'] == 'ready') {
-              _hostChallenge = DateTime.now().microsecondsSinceEpoch
-                  .toRadixString(16);
-              socket.write(
-                '${jsonEncode({'type': 'ready-proof', 'proof': _proof(frame['challenge'] as String)})}\n'
-                '${jsonEncode({'type': 'verify-host', 'challenge': _hostChallenge})}\n',
-              );
+            result = {'value': frame['params']['value']};
+            break;
+          case 'runtime.start':
+            if (disconnectBeforeStart) {
+              disconnectBeforeStart = false;
+              socket.destroy();
               return;
             }
-            if (frame['type'] == 'host-proof') {
-              if (frame['proof'] != _proof(_hostChallenge!)) {
-                socket.destroy();
-                return;
-              }
-              socket.write('{"type":"accepted"}\n');
+            active = true;
+            if (disconnectAfterStartBeforeAck) {
+              disconnectAfterStartBeforeAck = false;
+              socket.destroy();
               return;
             }
-            if (frame['type'] == 'accepted') return;
-            final method = frame['method'] as String;
-            Map<String, dynamic> result;
-            switch (method) {
-              case 'runtime.health':
-                result = {'version': 'v26.15.1'};
-                break;
-              case 'runtime.echo':
-                if (holdEchoRequests) {
-                  _heldEchoRequests.add((
-                    socket,
-                    frame['id'] as String,
-                    frame['params']['value'] as String,
-                  ));
-                  return;
-                }
-                if (!active) {
-                  socket.write(
-                    '${jsonEncode({'id': frame['id'], 'error': 'stopped'})}\n',
-                  );
-                  return;
-                }
-                result = {'value': frame['params']['value']};
-                break;
-              case 'runtime.start':
-                active = true;
-                result = {'started': true};
-                break;
-              case 'runtime.stop':
-                active = false;
-                if (holdStopAcknowledgement) {
-                  _heldStop = (socket, frame['id'] as String);
-                  return;
-                }
-                result = {'stopped': true};
-                break;
-              case 'runtime.shutdown':
-                _shutdown = true;
-                result = {'shutdown': true};
-                socket.write(
-                  '${jsonEncode({'id': frame['id'], 'result': result})}\n',
-                );
-                unawaited(socket.flush().then((_) => socket.destroy()));
-                return;
-              default:
-                result = {};
+            result = {'started': true};
+            break;
+          case 'runtime.stop':
+            if (disconnectBeforeStop) {
+              disconnectBeforeStop = false;
+              socket.destroy();
+              return;
             }
+            active = false;
+            if (holdStopAcknowledgement) {
+              _heldStop = (socket, frame['id'] as String);
+              return;
+            }
+            result = {'stopped': true};
+            break;
+          case 'runtime.shutdown':
+            _shutdown = true;
+            result = {'shutdown': true};
             socket.write(
               '${jsonEncode({'id': frame['id'], 'result': result})}\n',
             );
-          },
-          onDone: () {
-            if (!_shutdown) {
-              Timer(const Duration(milliseconds: 50), _connect);
-            }
-          },
-          onError: (Object _) {},
+            unawaited(socket.flush().then((_) => socket.destroy()));
+            return;
+          default:
+            result = {};
+        }
+        socket.write(
+          '${jsonEncode({'id': frame['id'], 'result': result})}\n',
         );
+      },
+      onDone: () {
+        if (!_shutdown) {
+          Timer(const Duration(milliseconds: 50), _connect);
+        }
+      },
+      onError: (Object _) {},
+    );
   }
 
   String _proof(String challenge) => Hmac(
-    sha256,
-    utf8.encode(_token!),
-  ).convert(utf8.encode(challenge)).toString();
+        sha256,
+        utf8.encode(_token!),
+      ).convert(utf8.encode(challenge)).toString();
 }

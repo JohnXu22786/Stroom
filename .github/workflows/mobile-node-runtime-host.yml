@@ -63,7 +63,6 @@ jobs:
           flutter-version: 3.44.9
           cache: true
           pub-cache: true
-      - uses: android-actions/setup-android@v3
       - name: Enable KVM for Android emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -71,9 +70,37 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           test -r /dev/kvm && test -w /dev/kvm
       - name: Install Android NDK and CMake pins
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
         run: |
-          yes | sdkmanager --licenses >/dev/null
-          sdkmanager 'platforms;android-36' 'ndk;29.0.14206865' 'cmake;3.22.1'
+          set -euo pipefail
+          sdkmanager=/usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager
+          if [ ! -x "$sdkmanager" ]; then
+            echo "::error title=Android SDK manager missing::Expected the hosted runner sdkmanager at $sdkmanager"
+            exit 1
+          fi
+          report_sdk_failure() {
+            local title="$1"
+            local description="$2"
+            local logfile="$3"
+            local statuses
+            statuses=$(grep -Eio 'HTTP[^0-9]{0,20}[0-9]{3}|(status|response)[^0-9]{0,20}[0-9]{3}' "$logfile" | grep -Eo '[0-9]{3}$' | sort -u | paste -sd ',' - || true)
+            if [ -n "$statuses" ]; then
+              description="$description Observed HTTP status code(s): $statuses."
+            fi
+            echo "::error title=$title::$description"
+          }
+          license_log="$RUNNER_TEMP/android-sdk-license.log"
+          if ! "$sdkmanager" --licenses < <(yes) >"$license_log" 2>&1; then
+            report_sdk_failure 'Android SDK license acceptance failed' 'The hosted runner sdkmanager could not accept Android SDK licenses.' "$license_log"
+            exit 1
+          fi
+          package_log="$RUNNER_TEMP/android-sdk-packages.log"
+          if ! "$sdkmanager" 'platforms;android-36' 'ndk;29.0.14206865' 'cmake;3.22.1' >"$package_log" 2>&1; then
+            report_sdk_failure 'Android SDK package installation failed' 'sdkmanager could not install platforms;android-36, ndk;29.0.14206865, or cmake;3.22.1.' "$package_log"
+            exit 1
+          fi
       - name: Stage checksum-verified Node runtime
         run: python3 tools/mobile-runtime/stage_node_mobile.py android --android-abis x86_64
       - run: flutter pub get

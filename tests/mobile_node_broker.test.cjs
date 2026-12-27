@@ -19,15 +19,22 @@ function proof(token, challenge) {
 function createHost(server, token) {
   let brokerSocket;
   let brokerAuthenticatedResolve;
-  const brokerAuthenticated = new Promise(resolve => { brokerAuthenticatedResolve = resolve; });
+  let brokerAuthenticatedReject;
+  const brokerAuthenticated = new Promise((resolve, reject) => {
+    brokerAuthenticatedResolve = resolve;
+    brokerAuthenticatedReject = reject;
+  });
   let handshakeStage = 0;
   let buffer = '';
   let brokerChallenge;
   let hostChallenge;
   let nextId = 0;
   const pending = new Map();
+  const sockets = new Set();
 
   server.on('connection', socket => {
+    sockets.add(socket);
+    socket.on('close', () => sockets.delete(socket));
     brokerSocket = socket;
     socket.setEncoding('utf8');
     const challenge = crypto.randomBytes(32).toString('hex');
@@ -70,7 +77,8 @@ function createHost(server, token) {
         const waiter = pending.get(frame.id);
         if (waiter && ('result' in frame || 'error' in frame)) {
           pending.delete(frame.id);
-          waiter(frame);
+          clearTimeout(waiter.timeout);
+          waiter.resolve(frame);
           continue;
         }
         if (frame.method === 'runtime.health') {
@@ -88,21 +96,44 @@ function createHost(server, token) {
         }
       }
     });
+    const failPending = error => {
+      if (handshakeStage < 4) brokerAuthenticatedReject(error);
+      for (const waiter of pending.values()) {
+        clearTimeout(waiter.timeout);
+        waiter.reject(error);
+      }
+      pending.clear();
+    };
+    socket.on('error', failPending);
+    socket.on('close', () => failPending(new Error('Broker socket closed unexpectedly')));
   });
 
   return {
     brokerAuthenticated,
+    close() {
+      for (const socket of sockets) socket.destroy();
+    },
     request(method, params = {}) {
       const id = String(++nextId);
-      return new Promise(resolve => {
-        pending.set(id, resolve);
+      return new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => {
+          pending.delete(id);
+          reject(new Error(`Broker request timed out: ${method}`));
+        }, 5000);
+        pending.set(id, { resolve, reject, timeout });
+        if (!brokerSocket || brokerSocket.destroyed) {
+          clearTimeout(timeout);
+          pending.delete(id);
+          reject(new Error('Broker socket is unavailable'));
+          return;
+        }
         brokerSocket.write(`${JSON.stringify({ id, method, params })}\n`);
       });
     },
   };
 }
 
-test('broker authenticates both loopback peers and serves lifecycle plus UTF-8 requests', async t => {
+test('broker authenticates both loopback peers and serves lifecycle plus UTF-8 requests', { timeout: 10000 }, async t => {
   const token = crypto.randomBytes(32).toString('hex');
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'stroom-mobile-broker-'));
   const stagedBroker = path.join(directory, 'broker.cjs');
@@ -115,13 +146,26 @@ test('broker authenticates both loopback peers and serves lifecycle plus UTF-8 r
   const child = spawn(process.execPath, [stagedBroker, '127.0.0.1', String(port), token], {
     stdio: 'ignore',
   });
-  t.after(() => {
-    child.kill();
+  let expectedShutdown = false;
+  const childExited = new Promise((resolve, reject) => {
+    child.once('error', reject);
+    child.once('exit', (code, signal) => {
+      if (expectedShutdown) resolve(code);
+      else reject(new Error(`Broker exited before shutdown (code=${code}, signal=${signal})`));
+    });
+  });
+  t.after(async () => {
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill();
+      await Promise.race([once(child, 'exit'), new Promise(resolve => setTimeout(resolve, 1000))]);
+    }
+    host.close();
     server.close();
+    if (server.listening) await once(server, 'close');
     fs.rmSync(directory, { recursive: true, force: true });
   });
 
-  await host.brokerAuthenticated;
+  await Promise.race([host.brokerAuthenticated, childExited]);
   assert.deepEqual((await host.request('runtime.health')).result, {
     version: process.version,
     platform: process.platform,
@@ -131,7 +175,8 @@ test('broker authenticates both loopback peers and serves lifecycle plus UTF-8 r
   assert.deepEqual((await host.request('runtime.echo', { value })).result, { value });
   assert.deepEqual((await host.request('runtime.stop')).result, { stopped: true });
   assert.deepEqual((await host.request('runtime.start')).result, { started: true });
+  expectedShutdown = true;
   assert.deepEqual((await host.request('runtime.shutdown')).result, { shutdown: true });
-  const [code] = await once(child, 'exit');
+  const code = await childExited;
   assert.equal(code, 0);
 });

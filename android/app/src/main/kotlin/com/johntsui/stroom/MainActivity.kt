@@ -84,8 +84,13 @@ class MainActivity : FlutterActivity() {
                         val token = call.argument<String>("token") ?: ""
                         val runner = nodeMobileRunner ?: NodeMobileRunner(applicationContext)
                             .also { nodeMobileRunner = it }
-                        runner.start(scriptPath, host, port, token)
-                        result.success(null)
+                        runner.start(scriptPath, host, port, token) { error ->
+                            if (error == null) {
+                                result.success(null)
+                            } else {
+                                result.error("NODE_MOBILE_START_FAILED", error.message, null)
+                            }
+                        }
                     }
                     "stop" -> {
                         // Stop affects the broker session; the process-wide Node

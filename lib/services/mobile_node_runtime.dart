@@ -9,13 +9,12 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 @visibleForTesting
-typedef MobileNodeLauncher =
-    Future<void> Function({
-      required String scriptPath,
-      required String host,
-      required int port,
-      required String token,
-    });
+typedef MobileNodeLauncher = Future<void> Function({
+  required String scriptPath,
+  required String host,
+  required int port,
+  required String token,
+});
 
 /// Opt-in bridge to the pinned Node Mobile development runtime.
 ///
@@ -30,12 +29,12 @@ class MobileNodeRuntime {
     Future<File> Function()? brokerFileProvider,
     Duration startupTimeout = const Duration(seconds: 60),
     Duration requestTimeout = const Duration(seconds: 15),
-  }) : _channel = channel ?? const MethodChannel(_channelName),
-       _supportedOverride = supportedOverride,
-       _launcher = launcher,
-       _brokerFileProvider = brokerFileProvider,
-       _startupTimeout = startupTimeout,
-       _requestTimeout = requestTimeout;
+  })  : _channel = channel ?? const MethodChannel(_channelName),
+        _supportedOverride = supportedOverride,
+        _launcher = launcher,
+        _brokerFileProvider = brokerFileProvider,
+        _startupTimeout = startupTimeout,
+        _requestTimeout = requestTimeout;
 
   static const _channelName = 'com.johntsui.stroom/node_runtime';
   static const _enabled = bool.fromEnvironment('STROOM_NODE_MOBILE');
@@ -62,6 +61,8 @@ class MobileNodeRuntime {
   int _nextId = 0;
   bool _connected = false;
   bool _started = false;
+  bool _startPending = false;
+  bool _stopPending = false;
   bool _terminated = false;
   bool _shutdownRequested = false;
   String? _brokerPath;
@@ -87,9 +88,9 @@ class MobileNodeRuntime {
     }
     final stopping = _stopping;
     if (stopping != null) return stopping.then((_) => start());
-    if (isRunning) return Future.value();
     final inFlight = _starting;
     if (inFlight != null) return inFlight;
+    if (isRunning) return Future.value();
     final future = _startInternal().whenComplete(() => _starting = null);
     _starting = future;
     return future;
@@ -108,8 +109,11 @@ class MobileNodeRuntime {
           rethrow;
         }
       }
+      _startPending = true;
       await _sendRequest('runtime.start');
       _started = true;
+      _startPending = false;
+      _stopPending = false;
       return;
     }
 
@@ -135,14 +139,12 @@ class MobileNodeRuntime {
           token: _token!,
         ).timeout(remaining());
       } else {
-        await _channel
-            .invokeMethod<void>('start', {
-              'scriptPath': brokerFile.path,
-              'host': InternetAddress.loopbackIPv4.address,
-              'port': server.port,
-              'token': _token,
-            })
-            .timeout(remaining());
+        await _channel.invokeMethod<void>('start', {
+          'scriptPath': brokerFile.path,
+          'host': InternetAddress.loopbackIPv4.address,
+          'port': server.port,
+          'token': _token,
+        }).timeout(remaining());
       }
     } on TimeoutException {
       await _signalTerminalShutdown();
@@ -156,6 +158,8 @@ class MobileNodeRuntime {
     try {
       await ready.future.timeout(remaining());
       _started = true;
+      _startPending = false;
+      _stopPending = false;
       await _deleteBrokerArtifacts(_brokerPath);
     } catch (_) {
       await _signalTerminalShutdown();
@@ -193,7 +197,11 @@ class MobileNodeRuntime {
                 handshakeStage = 1;
                 challenge = _newNonce();
                 socket.write(
-                  '${jsonEncode({'type': 'ready', 'version': 'v26.15.1', 'challenge': challenge})}\n',
+                  '${jsonEncode({
+                        'type': 'ready',
+                        'version': 'v26.15.1',
+                        'challenge': challenge
+                      })}\n',
                 );
                 continue;
               }
@@ -208,7 +216,10 @@ class MobileNodeRuntime {
                   frame['challenge'] is String) {
                 challenge = frame['challenge'] as String;
                 socket.write(
-                  '${jsonEncode({'type': 'host-proof', 'proof': _proofFor(challenge)})}\n',
+                  '${jsonEncode({
+                        'type': 'host-proof',
+                        'proof': _proofFor(challenge)
+                      })}\n',
                 );
                 handshakeStage = 3;
                 continue;
@@ -288,15 +299,14 @@ class MobileNodeRuntime {
   }
 
   String _proofFor(String challenge) => Hmac(
-    sha256,
-    utf8.encode(_token!),
-  ).convert(utf8.encode(challenge)).toString();
+        sha256,
+        utf8.encode(_token!),
+      ).convert(utf8.encode(challenge)).toString();
 
   void _disconnect(Socket socket, Object error) {
     if (!identical(_socket, socket)) return;
     _socket = null;
     _connected = false;
-    _started = false;
     _socketSubscription = null;
     final ready = _connectionReady;
     if (ready != null && !ready.isCompleted) ready.completeError(error);
@@ -371,6 +381,7 @@ class MobileNodeRuntime {
       request('runtime.echo', {'value': value});
 
   Future<void> stop() {
+    if (_terminated) return Future.value();
     final stopping = _stopping;
     if (stopping != null) return stopping;
     final future = _stopInternal();
@@ -380,10 +391,27 @@ class MobileNodeRuntime {
 
   Future<void> _stopInternal() async {
     final starting = _starting;
-    if (starting != null) await starting;
-    if (!_started) return;
+    if (starting != null) {
+      try {
+        await starting;
+      } catch (_) {
+        if (!_startPending) rethrow;
+      }
+    }
+    if (!_started && !_startPending && !_stopPending) return;
+    if (!_connected) {
+      final ready = _connectionReady;
+      if (ready == null || ready.isCompleted) {
+        _connectionReady = Completer<void>();
+      }
+      await _connectionReady!.future.timeout(_startupTimeout);
+    }
     _started = false;
+    _startPending = false;
+    _stopPending = true;
     await _sendRequest('runtime.stop');
+    _startPending = false;
+    _stopPending = false;
   }
 
   /// Permanently ends the single Node engine for this app process.
@@ -420,6 +448,7 @@ class MobileNodeRuntime {
       rethrow;
     } finally {
       _started = false;
+      _startPending = false;
       _terminated = true;
       await _closeTransport();
     }
@@ -486,6 +515,8 @@ class MobileNodeRuntime {
     await _server?.close();
     _server = null;
     _started = false;
+    _startPending = false;
+    _stopPending = false;
     _connectionReady = null;
   }
 
