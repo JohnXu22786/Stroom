@@ -1796,6 +1796,21 @@ void main() {
   });
   }
 
+  test('Perplexity only rotates a complete set of matching chunks', () {
+    final uri = Uri.parse('https://www.perplexity.ai/rest');
+    const key = '__Secure-next-auth.session-token';
+    const original = '$key.0=old; $key.1=value';
+    final turn = WebsiteCookieTurn(uri.origin, original);
+    String part(int index) => '$key.$index=new$index; Secure; Path=/; Max-Age=900';
+    turn.absorbResponse(uri, [part(0)]);
+    turn.absorbResponse(uri, [part(0), part(1), part(2)]);
+    expect(turn.current, original);
+    expect(turn.touched, isFalse);
+    turn.absorbResponse(uri, [part(1), part(0)]);
+    expect(turn.current, '$key.0=new0; $key.1=new1');
+    expect(turn.deadlines, hasLength(2));
+  });
+
   test('ZenMux Studio Cookie dispatch uses the saved model', () async {
     final preferences = _MemoryPreferences();
     final captured = <RequestOptions>[];
@@ -1805,7 +1820,10 @@ void main() {
           'data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"reply"}}\n\n'
           'data: {"type":"message_delta","delta":{"stop_reason":"end_turn"}}\n\n'
           'data: {"type":"message_stop"}\n\n', 200,
-          headers: {'content-type': ['text/event-stream'], 'x-debug-url': [options.uri.toString()]});
+          headers: {
+            'content-type': ['text/event-stream'], 'x-debug-url': [options.uri.toString()],
+            'set-cookie': ['ctoken=updated; Max-Age=600; Secure; Path=/', 'other=ignored; Path=/'],
+          });
     });
     final credentials = _MemoryCredentials();
     final accounts = LlmAccountConnectorService(
@@ -1836,6 +1854,8 @@ void main() {
     final sent = captured.single;
     expect(sent.uri.path, '/api/anthropic/v1/messages');
     expect(sent.uri.queryParameters['ctoken'], 'private');
+    expect(response.headers.toString(), isNot(contains('updated')));
+    expect(await accounts.readCookieCredential(saved), 'session=mock; ctoken=updated');
     expect(sent.headers['x-zenmux-apikey-source'], 'subscription');
     final group =
         LlmModelGroup(id: 'custom', displayName: 'Custom', members: const [
@@ -1880,13 +1900,14 @@ void main() {
       final events = await route.chatStream(const [{'role':'user','content':'hello'}]).toList();
       expect(events.map((e) => e.text).join(), 'reply');
       expect(captured.last.headers['x-zenmux-apikey-source'], 'subscription');
+      expect(captured.last.uri.queryParameters['ctoken'], 'updated');
       expect(captured.last.headers.containsKey('x-api-key'), isFalse);
     }
     expect(sent.followRedirects, isFalse);
     credentials.failNextWriteAfterPersist = true;
     await expectLater(accounts.saveAccount(saved, secret: 'ctoken=failed'), throwsA(anything));
     expect(credentials.values.keys, [saved.credentialRef]);
-    expect(await accounts.readCookieCredential(saved), 'session=mock; ctoken=private');
+    expect(await accounts.readCookieCredential(saved), 'session=mock; ctoken=updated');
     credentials.afterRead = () async {
       await accounts.saveAccount(LlmAccount.fromMap({
         ...saved.toMap(), 'status': LlmAccountStatus.paused.name,
