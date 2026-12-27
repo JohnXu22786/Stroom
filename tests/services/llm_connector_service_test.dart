@@ -741,6 +741,35 @@ void main() {
     expect(await restarted.readCookieCredential(replaced), '$name=fresh');
   });
 
+  for (final offline in [true, false]) {
+    test('Poe retries only a failed connection once (offline=$offline)', () async {
+      final methods = <String>[];
+      final dio = Dio()..httpClientAdapter = _FunctionalAdapter((request) async {
+        methods.add(request.method);
+        if (offline) {
+          throw DioException(requestOptions: request, type: DioExceptionType.connectionError);
+        }
+        return ResponseBody.fromString('', 429);
+      });
+      final service = LlmAccountConnectorService(preferences: _MemoryPreferences(),
+          credentialStore: _MemoryCredentials(), dio: dio);
+      const origin = 'https://www.poe.com';
+      final account = await service.saveAccount(LlmAccount(
+        id: 'site', displayName: 'Site', connectorType: 'openai-compatibility',
+        authType: 'cookie', status: LlmAccountStatus.ready,
+        endpointConfig: {'baseUrl': '$origin/api'}, models: [_upstreamModel('poe-default')],
+      ), secret: 'p-b=mock');
+      final turn = WebsiteCookieTurn(origin, 'p-b=mock')
+        ..absorb(Uri.parse(origin), 'p-b=mock; Secure; Path=/; Max-Age=90');
+      await service.finishCookieTurn(account, turn);
+      for (var i = 0; i < 3; i++) {
+        await service.maintainWebsiteSessions(active: () => true);
+      }
+      expect(methods, ['GET', if (offline) 'GET']);
+      expect(await service.readCookieCredential(account), 'p-b=mock');
+    });
+  }
+
   for (final notion in [false, true]) {
     final origin = notion ? 'https://app.notion.com' : 'https://www.poe.com';
     test('$origin refresh uses the chat host and preserves routing fields', () async {

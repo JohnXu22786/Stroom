@@ -2886,7 +2886,9 @@ class LlmAccountConnectorService {
           (homepage || base == geminiWebBase || (deadlines.length == 1 &&
               const {conolBase, huggingChatBase}.contains(base)))) {
         final end = deadlines.values.reduce((a, b) => a < b ? a : b);
-        if (end > now && end - now <= 120000 && _cookieMaintenanceAttempt[ref] != end) {
+        final last = _cookieMaintenanceAttempt[ref];
+        if (end > now && end - now <= 120000 &&
+            (last == null || last.deadline != end || last.retry)) {
           due = end;
           scoped = deadlines.keys.toSet();
         }
@@ -2897,6 +2899,18 @@ class LlmAccountConnectorService {
     if (due == null || !active()) return;
     // Never hold the credential transaction during network I/O.
     final deadline = due;
+    final retrying = _cookieMaintenanceAttempt[ref]?.deadline == deadline;
+    void dispatched() {
+      _cookieMaintenanceAttempt[ref] = (deadline: deadline, retry: false);
+    }
+    void failed(DioException error) {
+      if (!retrying && error.response == null &&
+          (error.type == DioExceptionType.connectionError ||
+              error.type == DioExceptionType.connectionTimeout) &&
+          _cookieMaintenanceAttempt[ref]?.deadline == deadline) {
+        _cookieMaintenanceAttempt[ref] = (deadline: deadline, retry: true);
+      }
+    }
     if (homepage || base == geminiWebBase) {
       final cookie = await readCookieCredential(account);
       final current = await getAccount(account.id);
@@ -2910,7 +2924,7 @@ class LlmAccountConnectorService {
           .where((s) => scoped.contains(s.split('=').first)).join('; ') : cookie;
       if (header.isEmpty) return;
       final client = _websiteMaintenanceClient();
-      _cookieMaintenanceAttempt[ref] = deadline;
+      dispatched();
       try {
         final target = Uri.parse(homepage ? '$origin/' : '$origin/app');
         final page = await client.getUri<ResponseBody>(target,
@@ -2924,6 +2938,7 @@ class LlmAccountConnectorService {
         }
         await page.data?.stream.listen(null).cancel();
       } on DioException catch (error) {
+        failed(error);
         if (!homepage && error.response?.statusCode == 401) turn.revoked = true;
       } finally {
         if (turn.touched) await finishCookieTurn(account, turn);
@@ -2931,7 +2946,7 @@ class LlmAccountConnectorService {
       return;
     }
     await _discoverModels(account, refreshRemote: true, maintenance: active,
-        onDispatch: () => _cookieMaintenanceAttempt[ref] = deadline);
+        onDispatch: dispatched, onMaintenanceError: failed);
   }
 
   // Share the transport without inheriting default credentials or URL parameters.
@@ -2941,7 +2956,7 @@ class LlmAccountConnectorService {
     receiveTimeout: const Duration(seconds: 15),
   ));
 
-  final _cookieMaintenanceAttempt = <String, int>{};
+  final _cookieMaintenanceAttempt = <String, ({int deadline, bool retry})>{};
 
   Future<void> finishCookieTurn(LlmAccount account, WebsiteCookieTurn turn) async {
     final ref = account.credentialRef;
@@ -3301,6 +3316,7 @@ class LlmAccountConnectorService {
     required bool refreshRemote,
     bool Function()? maintenance,
     void Function()? onDispatch,
+    void Function(DioException)? onMaintenanceError,
   }) async {
     account = _canonicalAccount(account);
     final savedAccount = await getAccount(account.id);
@@ -3392,6 +3408,12 @@ class LlmAccountConnectorService {
             );
             turn = pending;
             client.interceptors.add(pending);
+            if (onMaintenanceError != null) {
+              client.interceptors.add(InterceptorsWrapper(onError: (error, handler) {
+                onMaintenanceError(error);
+                handler.next(error);
+              }));
+            }
           }
           Future<Map<String, String>> headers() async {
             if (maintenance != null && !maintenance()) throw const LlmAccountConnectorException();
