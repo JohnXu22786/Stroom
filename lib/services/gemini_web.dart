@@ -5,7 +5,6 @@ import 'package:uuid/uuid.dart';
 
 import '../models/ai_stream_event.dart';
 import '../providers/gemini_web_snapshot.dart';
-import 'llm_connector_http_client.dart';
 
 const geminiWebBase = 'https://gemini.google.com';
 const geminiWebModel = 'gemini-web-default';
@@ -50,7 +49,8 @@ Stream<AIStreamEvent> sendGeminiWeb({
   final html = await geminiWebBody(page.data!.stream);
   String field(String key) {
     final value = RegExp('"$key":\\s*"([^"\\s]+)"').firstMatch(html)?[1];
-    if (value == null) throw const LlmConnectorAuthenticationRequired();
+    // An incomplete page can be a temporary challenge or a markup change.
+    if (value == null) throw const FormatException();
     return value;
   }
 
@@ -87,7 +87,7 @@ Stream<AIStreamEvent> sendGeminiWeb({
     80: 1,
   }.forEach((i, v) => input[i] = v);
   if ((await headers())['Cookie'] != cookie) {
-    throw const LlmConnectorAuthenticationRequired();
+    throw StateError('Gemini session changed during page load');
   }
   final reply = await http.post<ResponseBody>(
     '$geminiWebBase/_/BardChatUi/data/assistant.lamda.BardFrontendService/StreamGenerate',
