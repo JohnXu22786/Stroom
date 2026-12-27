@@ -3414,6 +3414,34 @@ class AppLocalizationsJa extends AppLocalizations {
   String get chatAttachmentAppFiles => 'アプリファイル';
 
   @override
+  String get destinationInvalidName => '有効なフォルダ名を入力してください。';
+
+  @override
+  String get destinationNameTaken => '同じ名前のファイルまたはフォルダが既にあります。';
+
+  @override
+  String get destinationBlocked => '選択したフォルダの外にある移動先またはコピー先を選択してください。';
+
+  @override
+  String get destinationSameParent => '別の移動先フォルダを選択してください。';
+
+  @override
+  String get destinationKeepBoth => '両方を保持';
+
+  @override
+  String get destinationApplyRemaining => '以降の該当する競合にも適用';
+
+  @override
+  String get destinationReplaceWarning => '対象のファイルが置き換えられます。この操作は元に戻せません。';
+
+  @override
+  String get destinationReplaceAllWarning =>
+      '以降の置き換え可能な同名ファイルもすべて置き換えられます。この操作は元に戻せません。';
+
+  @override
+  String get destinationConflictTitle => '名前の競合';
+
+  @override
   String fileManagerTodayTime(Object time) {
     return '今日 $time';
   }
@@ -15325,6 +15353,34 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get chatAttachmentAppFiles => 'アプリファイル';
+
+  @override
+  String get destinationInvalidName => '有効なフォルダ名を入力してください。';
+
+  @override
+  String get destinationNameTaken => '同じ名前のファイルまたはフォルダが既にあります。';
+
+  @override
+  String get destinationBlocked => '選択したフォルダの外にある移動先またはコピー先を選択してください。';
+
+  @override
+  String get destinationSameParent => '別の移動先フォルダを選択してください。';
+
+  @override
+  String get destinationKeepBoth => '両方を保持';
+
+  @override
+  String get destinationApplyRemaining => '以降の該当する競合にも適用';
+
+  @override
+  String get destinationReplaceWarning => '対象のファイルが置き換えられます。この操作は元に戻せません。';
+
+  @override
+  String get destinationReplaceAllWarning =>
+      '以降の置き換え可能な同名ファイルもすべて置き換えられます。この操作は元に戻せません。';
+
+  @override
+  String get destinationConflictTitle => '名前の競合';
 
   @override
   String fileManagerTodayTime(Object time) {

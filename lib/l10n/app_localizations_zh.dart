@@ -3329,6 +3329,33 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatAttachmentAppFiles => '应用内文件';
 
   @override
+  String get destinationInvalidName => '请输入有效的文件夹名称。';
+
+  @override
+  String get destinationNameTaken => '已存在同名文件或文件夹。';
+
+  @override
+  String get destinationBlocked => '请选择所选文件夹以外的目标位置。';
+
+  @override
+  String get destinationSameParent => '请选择其他文件夹以移动这些项目。';
+
+  @override
+  String get destinationKeepBoth => '保留两者';
+
+  @override
+  String get destinationApplyRemaining => '应用到后续符合条件的同名项';
+
+  @override
+  String get destinationReplaceWarning => '将替换目标文件，此操作无法撤销。';
+
+  @override
+  String get destinationReplaceAllWarning => '还将替换后续所有符合条件的同名文件，此操作无法撤销。';
+
+  @override
+  String get destinationConflictTitle => '名称冲突';
+
+  @override
   String fileManagerTodayTime(Object time) {
     return '今天 $time';
   }
@@ -14912,6 +14939,33 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get chatAttachmentAppFiles => '应用内文件';
+
+  @override
+  String get destinationInvalidName => '请输入有效的文件夹名称。';
+
+  @override
+  String get destinationNameTaken => '已存在同名文件或文件夹。';
+
+  @override
+  String get destinationBlocked => '请选择所选文件夹以外的目标位置。';
+
+  @override
+  String get destinationSameParent => '请选择其他文件夹以移动这些项目。';
+
+  @override
+  String get destinationKeepBoth => '保留两者';
+
+  @override
+  String get destinationApplyRemaining => '应用到后续符合条件的同名项';
+
+  @override
+  String get destinationReplaceWarning => '将替换目标文件，此操作无法撤销。';
+
+  @override
+  String get destinationReplaceAllWarning => '还将替换后续所有符合条件的同名文件，此操作无法撤销。';
+
+  @override
+  String get destinationConflictTitle => '名称冲突';
 
   @override
   String fileManagerTodayTime(Object time) {

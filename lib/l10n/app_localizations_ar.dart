@@ -3551,6 +3551,36 @@ class AppLocalizationsAr extends AppLocalizations {
   String get chatAttachmentAppFiles => 'ملفات التطبيق';
 
   @override
+  String get destinationInvalidName => 'أدخل اسم مجلد صالحًا.';
+
+  @override
+  String get destinationNameTaken => 'يوجد ملف أو مجلد بهذا الاسم بالفعل.';
+
+  @override
+  String get destinationBlocked => 'اختر وجهة خارج المجلدات المحددة.';
+
+  @override
+  String get destinationSameParent => 'اختر مجلدًا آخر لنقل هذه العناصر.';
+
+  @override
+  String get destinationKeepBoth => 'الاحتفاظ بكليهما';
+
+  @override
+  String get destinationApplyRemaining =>
+      'تطبيق على التعارضات المتبقية المؤهلة';
+
+  @override
+  String get destinationReplaceWarning =>
+      'سيتم استبدال الملف الوجهة. لا يمكن التراجع عن هذا الإجراء.';
+
+  @override
+  String get destinationReplaceAllWarning =>
+      'سيتم أيضًا استبدال جميع الملفات المتبقية المؤهلة ذات الأسماء المتطابقة. لا يمكن التراجع عن هذا الإجراء.';
+
+  @override
+  String get destinationConflictTitle => 'تعارض الأسماء';
+
+  @override
   String fileManagerTodayTime(Object time) {
     return 'اليوم $time';
   }
@@ -15891,6 +15921,36 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get chatAttachmentAppFiles => 'ملفات التطبيق';
+
+  @override
+  String get destinationInvalidName => 'أدخل اسم مجلد صالحًا.';
+
+  @override
+  String get destinationNameTaken => 'يوجد ملف أو مجلد بهذا الاسم بالفعل.';
+
+  @override
+  String get destinationBlocked => 'اختر وجهة خارج المجلدات المحددة.';
+
+  @override
+  String get destinationSameParent => 'اختر مجلدًا آخر لنقل هذه العناصر.';
+
+  @override
+  String get destinationKeepBoth => 'الاحتفاظ بكليهما';
+
+  @override
+  String get destinationApplyRemaining =>
+      'تطبيق على التعارضات المتبقية المؤهلة';
+
+  @override
+  String get destinationReplaceWarning =>
+      'سيتم استبدال الملف الوجهة. لا يمكن التراجع عن هذا الإجراء.';
+
+  @override
+  String get destinationReplaceAllWarning =>
+      'سيتم أيضًا استبدال جميع الملفات المتبقية المؤهلة ذات الأسماء المتطابقة. لا يمكن التراجع عن هذا الإجراء.';
+
+  @override
+  String get destinationConflictTitle => 'تعارض الأسماء';
 
   @override
   String fileManagerTodayTime(Object time) {

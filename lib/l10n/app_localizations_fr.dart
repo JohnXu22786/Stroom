@@ -3566,6 +3566,38 @@ class AppLocalizationsFr extends AppLocalizations {
   String get chatAttachmentAppFiles => 'Fichiers de l’application';
 
   @override
+  String get destinationInvalidName => 'Saisissez un nom de dossier valide.';
+
+  @override
+  String get destinationNameTaken => 'Un fichier ou dossier porte déjà ce nom.';
+
+  @override
+  String get destinationBlocked =>
+      'Choisissez une destination en dehors des dossiers sélectionnés.';
+
+  @override
+  String get destinationSameParent =>
+      'Choisissez un autre dossier pour déplacer ces éléments.';
+
+  @override
+  String get destinationKeepBoth => 'Conserver les deux';
+
+  @override
+  String get destinationApplyRemaining =>
+      'Appliquer aux autres conflits admissibles';
+
+  @override
+  String get destinationReplaceWarning =>
+      'Le fichier de destination sera remplacé. Cette action est irréversible.';
+
+  @override
+  String get destinationReplaceAllWarning =>
+      'Tous les autres fichiers admissibles portant le même nom seront aussi remplacés. Cette action est irréversible.';
+
+  @override
+  String get destinationConflictTitle => 'Conflit de noms';
+
+  @override
   String fileManagerTodayTime(Object time) {
     return 'Aujourd’hui à $time';
   }
@@ -16025,6 +16057,38 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
 
   @override
   String get chatAttachmentAppFiles => 'Fichiers de l’application';
+
+  @override
+  String get destinationInvalidName => 'Saisissez un nom de dossier valide.';
+
+  @override
+  String get destinationNameTaken => 'Un fichier ou dossier porte déjà ce nom.';
+
+  @override
+  String get destinationBlocked =>
+      'Choisissez une destination en dehors des dossiers sélectionnés.';
+
+  @override
+  String get destinationSameParent =>
+      'Choisissez un autre dossier pour déplacer ces éléments.';
+
+  @override
+  String get destinationKeepBoth => 'Conserver les deux';
+
+  @override
+  String get destinationApplyRemaining =>
+      'Appliquer aux autres conflits admissibles';
+
+  @override
+  String get destinationReplaceWarning =>
+      'Le fichier de destination sera remplacé. Cette action est irréversible.';
+
+  @override
+  String get destinationReplaceAllWarning =>
+      'Tous les autres fichiers admissibles portant le même nom seront aussi remplacés. Cette action est irréversible.';
+
+  @override
+  String get destinationConflictTitle => 'Conflit de noms';
 
   @override
   String fileManagerTodayTime(Object time) {
