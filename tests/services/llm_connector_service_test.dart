@@ -648,6 +648,24 @@ void main() {
     expect(await events.map((event) => event.text).join(), 'reply');
   });
 
+  for (final site in [
+    'conol.ai', 'yuanbao.tencent.com', 'huggingface.co', 't3.chat',
+    'v0.dev', 'hyperagent.com', 'notrack.ai',
+  ]) {
+    test('Only the single configured cookie rotates on $site', () {
+      final uri = Uri.https(site, '/api');
+      final turn = WebsiteCookieTurn(uri.origin, 'sid=old');
+      turn.absorb(uri, 'theme=; Path=/; Max-Age=0');
+      expect(turn.touched, isFalse);
+      turn.absorb(uri, 'sid=new; Path=/; Secure; Max-Age=300');
+      expect(turn.requestCookie, 'sid=new');
+      expect(turn.deadlines.keys, ['sid']);
+      final mixed = WebsiteCookieTurn(uri.origin, 'sid=old; theme=light');
+      mixed.absorb(uri, 'theme=; Path=/; Max-Age=0');
+      expect(mixed.touched, isFalse);
+    });
+  }
+
   for (final site in ['app.blackbox.ai', 'app.notion.com']) {
     test('Cookie updates preserve private routing fields for $site', () {
       final notion = site == 'app.notion.com';
