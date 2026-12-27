@@ -684,6 +684,25 @@ void main() {
     });
   }
 
+  for (final (host, identity, field) in [
+    ('yuanbao.tencent.com', 'hy_source=web; hy_user=a', 'hy_token'),
+    ('notrack.ai', 'uid=a; si_usr_id=b', 'si_ses_id'),
+  ]) {
+    test('$host renews only the matching user session', () {
+      final uri = Uri.https(host, '/');
+      final turn = WebsiteCookieTurn(uri.origin, '$identity; $field=old');
+      final replacement = '$field=new; Secure; Path=/; Max-Age=900';
+      final user = host == 'notrack.ai' ? 'uid' : 'hy_user';
+      turn.absorbResponse(uri, [replacement, '$user=other; Secure; Path=/']);
+      expect(turn.touched, isFalse);
+      turn.absorbResponse(uri, [replacement, replacement]);
+      expect(turn.touched, isFalse);
+      turn.absorbResponse(uri, ['$user=a; Secure; Path=/', replacement]);
+      expect(turn.current, '$identity; $field=new');
+      expect(turn.deadlines.keys, [field]);
+    });
+  }
+
   test('imported deadlines follow the new credential transaction', () async {
     final prefs = _MemoryPreferences();
     final service = LlmAccountConnectorService(

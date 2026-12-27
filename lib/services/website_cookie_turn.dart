@@ -29,6 +29,8 @@ class WebsiteCookieTurn extends Interceptor {
     'www.poe.com': {'p-b'},
     'arena.ai': {'arena-auth-prod-v1'},
     'zenmux.ai': {'ctoken'},
+    'yuanbao.tencent.com': {'hy_token'},
+    'notrack.ai': {'si_ses_id'},
     'app.blackbox.ai': {'__Secure-next-auth.session-token', 'next-auth.session-token'},
     'app.notion.com': {'token_v2'},
   };
@@ -122,6 +124,24 @@ class WebsiteCookieTurn extends Interceptor {
         _expires.addAll(part._expires);
       }
       return;
+    }
+    if (_fields.length > 1 && (origin == 'https://yuanbao.tencent.com' ||
+        origin == 'https://notrack.ai')) {
+      final yuanbao = origin == 'https://yuanbao.tencent.com';
+      final identity = yuanbao ? const {'hy_user'} : const {'uid', 'si_usr_id'};
+      final session = yuanbao ? 'hy_token' : 'si_ses_id';
+      final names = _fields.map((pair) => pair.split('=').first).toSet();
+      if (!names.containsAll(identity)) return;
+      var seen = false;
+      for (final line in lines) {
+        final pair = line.split(';').first.trim();
+        final key = pair.split('=').first.trim();
+        if (identity.contains(key) && !_fields.contains(pair)) return;
+        if (key == session) {
+          if (seen) return;
+          seen = true;
+        }
+      }
     }
     for (final line in lines) {
       absorb(uri, line);

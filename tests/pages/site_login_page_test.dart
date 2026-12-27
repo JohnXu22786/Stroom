@@ -34,6 +34,7 @@ void main() {
 
   test('private sign-in accepts only the selected site format', () {
     for (final entry in const {
+      'conol.ai': '__Secure-better-auth.session_token',
       'grok.com': 'sso', 'arena.ai': 'arena-auth-prod-v1', 'www.poe.com': 'p-b',
       'www.perplexity.ai': '__Secure-next-auth.session-token', 'zenmux.ai': 'ctoken',
     }.entries) {
@@ -43,6 +44,14 @@ void main() {
       expect(siteLoginCookie(entry.key, fields), isNull);
       expect(siteLoginCookie(entry.key, {...input, 'unexpected': 'value'}), isNull);
     }
+    const yuanbao = {'hy_token': 'mock', 'hy_user': 'user'};
+    expect(siteLoginCookie('yuanbao.tencent.com', yuanbao),
+        'hy_source=web; hy_user=user; hy_token=mock');
+    expect(siteLoginCookie('yuanbao.tencent.com', {'hy_token': 'mock'}), isNull);
+    const notrack = {'uid': 'a', 'si_usr_id': 'b', 'si_ses_id': 'c'};
+    expect(siteLoginCookie('notrack.ai', notrack), 'uid=a; si_usr_id=b; si_ses_id=c');
+    expect(siteLoginCookie('notrack.ai', {...notrack, 'other': 'x'}), isNull);
+    expect(siteLoginCookie('notrack.ai', yuanbao), isNull);
     const key = '__Secure-next-auth.session-token';
     expect(siteLoginCookie('www.perplexity.ai', {'$key.0': 'a', '$key.2': 'b'}), isNull);
     expect(siteLoginCookie('www.perplexity.ai', {'$key.0': 'a', '$key.1': 'b'}), isNotNull);

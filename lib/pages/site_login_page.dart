@@ -29,9 +29,19 @@ String? siteLoginCookie(String host, Map<Object?, Object?>? fields) {
     'www.poe.com' => fields.length == 1 && fields.containsKey('p-b'),
     'www.perplexity.ai' => validPerplexityCookie(cookie),
     'zenmux.ai' => fields.length == 1 && fields.containsKey('ctoken'),
+    'conol.ai' => fields.length == 1 && fields.containsKey('__Secure-better-auth.session_token'),
+    'yuanbao.tencent.com' => fields.length == 2 &&
+        fields.containsKey('hy_user') && fields.containsKey('hy_token'),
+    'notrack.ai' => fields.length == 3 && fields.containsKey('uid') &&
+        fields.containsKey('si_usr_id') && fields.containsKey('si_ses_id'),
     _ => false,
   };
-  return valid ? cookie : null;
+  if (!valid) return null;
+  if (host == 'yuanbao.tencent.com') {
+    final value = 'hy_source=web; hy_user=${fields['hy_user']}; hy_token=${fields['hy_token']}';
+    return value.length <= 8192 ? value : null;
+  }
+  return cookie;
 }
 
 Future<bool> supportsAndroidSiteLogin() async {

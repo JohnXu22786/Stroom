@@ -27,6 +27,9 @@ private val sites = mapOf(
     "arena.ai" to setOf("arena-auth-prod-v1"),
     "www.perplexity.ai" to setOf("__Secure-next-auth.session-token"),
     "zenmux.ai" to setOf("ctoken"),
+    "conol.ai" to setOf("__Secure-better-auth.session_token"),
+    "yuanbao.tencent.com" to setOf("hy_user", "hy_token"),
+    "notrack.ai" to setOf("uid", "si_usr_id", "si_ses_id"),
 )
 
 internal fun registerSiteLogin(engine: FlutterEngine) {
