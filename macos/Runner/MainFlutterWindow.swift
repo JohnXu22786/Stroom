@@ -11,7 +11,8 @@ class MainFlutterWindow: NSWindow {
     (NSApp.delegate as? AppDelegate)?.registerFlutterViewController(flutterViewController)
     RegisterGeneratedPlugins(registry: flutterViewController)
     let registrar = flutterViewController.registrar(forPlugin: "SiteLogin")
-    for host in ["claude.ai", "grok.com", "arena.ai", "www.poe.com", "www.perplexity.ai", "zenmux.ai"] {
+    for host in ["claude.ai", "grok.com", "arena.ai", "www.poe.com", "www.perplexity.ai", "zenmux.ai",
+                 "conol.ai", "yuanbao.tencent.com", "notrack.ai"] {
       registrar.register(SiteLoginFactory(registrar.messenger, host: host), withId: "stroom/site-login/\(host)")
     }
     ZedKeychainBridge.register(with: flutterViewController)
@@ -71,6 +72,9 @@ private final class SiteLoginView: WKWebView {
       let name = "__Secure-next-auth.session-token"
       return cookie.name == name || cookie.name.hasPrefix(name + ".")
     case "zenmux.ai": return cookie.name == "ctoken"
+    case "conol.ai": return cookie.name == "__Secure-better-auth.session_token"
+    case "yuanbao.tencent.com": return ["hy_user", "hy_token"].contains(cookie.name)
+    case "notrack.ai": return ["uid", "si_usr_id", "si_ses_id"].contains(cookie.name)
     default: return false
     }
   }

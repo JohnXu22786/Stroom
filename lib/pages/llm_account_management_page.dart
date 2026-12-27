@@ -6158,6 +6158,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
           _credential.text.isEmpty && _authType == 'cookie' &&
           _endpoint.text.trim() == base && const {
             claudeWebBase, grokBase, arenaBase, poeWebBase, perplexityBase, zenMuxStudioBase,
+            conolBase, yuanbaoBase, notrackBase,
           }.contains(base);
       final isolated = !kIsWeb && emptySiteDraft() && (Platform.isIOS ||
           Platform.isMacOS || (Platform.isAndroid && await supportsAndroidSiteLogin()));
