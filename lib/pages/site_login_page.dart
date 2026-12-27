@@ -5,29 +5,48 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../l10n/app_localizations.dart';
+import '../services/arena_web.dart';
 import '../services/claude_web.dart';
+import '../services/grok_web_chat.dart';
+import '../services/perplexity_web_chat.dart';
 
-String? claudeLoginCookie(Map<Object?, Object?>? fields) {
-  if (fields == null || fields.length != 2) return null;
-  final key = fields['sessionKey'];
-  final org = fields['lastActiveOrg'];
-  if (key is! String || org is! String || key.length > 8100 ||
-      RegExp(r'[^!-~]|;').hasMatch(key) || org.length != 36) return null;
-  return claudeWebSession('sessionKey=$key; lastActiveOrg=$org')?.cookie;
+String? siteLoginCookie(String host, Map<Object?, Object?>? fields) {
+  if (fields == null || fields.isEmpty) return null;
+  final parts = <String>[];
+  for (final entry in fields.entries) {
+    final name = entry.key;
+    final value = entry.value;
+    if (name is! String || !RegExp(r'^[A-Za-z0-9._-]+$').hasMatch(name) ||
+        value is! String || value.isEmpty || RegExp(r'[^!-~]|;').hasMatch(value)) return null;
+    parts.add('$name=$value');
+  }
+  final cookie = parts.join('; ');
+  if (cookie.length > 8192) return null;
+  final valid = switch (host) {
+    'claude.ai' => claudeWebSession(cookie) != null,
+    'grok.com' => validGrokCookie(cookie),
+    'arena.ai' => arenaCookie(cookie),
+    'www.poe.com' => fields.length == 1 && fields.containsKey('p-b'),
+    'www.perplexity.ai' => validPerplexityCookie(cookie),
+    'zenmux.ai' => fields.length == 1 && fields.containsKey('ctoken'),
+    _ => false,
+  };
+  return valid ? cookie : null;
 }
 
-class ClaudeLoginPage extends StatefulWidget {
+class SiteLoginPage extends StatefulWidget {
+  final String host;
   final ValueChanged<String> onImport;
   @visibleForTesting
   final Widget Function(ValueChanged<int>)? testView;
-  const ClaudeLoginPage({super.key, required this.onImport, this.testView});
+  const SiteLoginPage({super.key, required this.host, required this.onImport, this.testView});
 
   @override
-  State<ClaudeLoginPage> createState() => _ClaudeLoginPageState();
+  State<SiteLoginPage> createState() => _SiteLoginPageState();
 }
 
-class _ClaudeLoginPageState extends State<ClaudeLoginPage> {
-  static const _type = 'stroom/claude-login';
+class _SiteLoginPageState extends State<SiteLoginPage> {
+  String get _type => 'stroom/site-login/${widget.host}';
   MethodChannel? _channel;
   bool _busy = false;
   bool _failed = false;
@@ -45,7 +64,7 @@ class _ClaudeLoginPageState extends State<ClaudeLoginPage> {
       if (!mounted || channel != _channel || data is! Map) return;
       setState(() {
         _host = data['host'] is String ? data['host'] as String : '';
-        _ready = _host == 'claude.ai' && data['ready'] == true;
+        _ready = _host == widget.host && data['ready'] == true;
       });
     }
     channel.setMethodCallHandler((call) async {
@@ -70,7 +89,7 @@ class _ClaudeLoginPageState extends State<ClaudeLoginPage> {
     setState(() => _busy = true);
     String? cookie;
     try {
-      cookie = claudeLoginCookie(await channel.invokeMapMethod<Object?, Object?>('import'));
+      cookie = siteLoginCookie(widget.host, await channel.invokeMapMethod<Object?, Object?>('import'));
     } on Exception {
       // Never show platform errors containing session data.
     }
@@ -98,7 +117,7 @@ class _ClaudeLoginPageState extends State<ClaudeLoginPage> {
         child: FilledButton.icon(
           onPressed: !_ready || _busy ? null : _import,
           icon: Icon(_failed ? Icons.refresh : Icons.login),
-          label: Text('${_failed ? strings?.actionRetry ?? 'Retry' : strings?.llmRouteImport ?? 'Import'} · claude.ai Cookie'),
+          label: Text('${_failed ? strings?.actionRetry ?? 'Retry' : strings?.llmRouteImport ?? 'Import'} · ${widget.host} Cookie'),
         ),
       )),
     );
