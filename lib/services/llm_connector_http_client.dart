@@ -409,7 +409,13 @@ class LlmConnectorHttpClient {
       }
       Stream<AIStreamEvent> events() async* {
         if (token.isCancelled) throw const LlmConnectorRequestCancelled();
-        final session = await credential();
+        late void Function() rejectAccess;
+        Future<String> requestCredential() async {
+          final access = await credential();
+          rejectAccess = accountService.websiteRejectionHandler(saved, access);
+          return access;
+        }
+        final session = await requestCredential();
         await onRequestSent?.call();
         try {
           if (saved.connectorType == 'promptql') {
@@ -492,7 +498,7 @@ class LlmConnectorHttpClient {
           }
           if (saved.connectorType == 'copilot-m365-web') {
             if (modelId != 'm365-web-chat') throw const LlmConnectorHttpException();
-            await for (final event in sendM365Web(session: session, prompt: prompt, credential: credential,
+            await for (final event in sendM365Web(session: session, prompt: prompt, credential: requestCredential,
                 token: token, connect: ucSocket)) {
               yield event;
             }
@@ -500,7 +506,7 @@ class LlmConnectorHttpClient {
           }
           if (saved.connectorType == 'twinmind') {
             await for (final event in sendTwinMind(client: _dio, token: token,
-                credential: credential, model: modelId, prompt: prompt)) {
+                credential: requestCredential, model: modelId, prompt: prompt)) {
               yield event;
             }
             return;
@@ -516,7 +522,7 @@ class LlmConnectorHttpClient {
           }
         } on LlmConnectorAuthenticationRequired {
           if (!token.isCancelled) {
-            accountService.noteRejectedWebsiteSession(saved, rejectedAccess: session);
+            rejectAccess();
           }
           rethrow;
         } on LlmConnectorRequestCancelled {

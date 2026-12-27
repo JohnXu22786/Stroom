@@ -1439,6 +1439,17 @@ class LlmAccountConnectorService {
   // Observed grant state is scoped to this service and credential generation.
   final _rejectedWebsiteCredentials = <String>{};
 
+  // A refresh may issue the same token text to a new grant instance.
+  void Function() websiteRejectionHandler(LlmAccount account, String access) {
+    final ref = account.credentialRef;
+    final issued = _webAccess[ref];
+    return () {
+      if (identical(issued, _webAccess[ref])) {
+        noteRejectedWebsiteSession(account, rejectedAccess: access);
+      }
+    };
+  }
+
   void noteRejectedWebsiteSession(LlmAccount account, {String? rejectedAccess}) {
     final ref = account.credentialRef;
     final cached = _webAccess[ref];
