@@ -113,7 +113,7 @@ jobs:
             command=(xcrun simctl spawn "$SIMULATOR" "${command[@]}" "$PWD/bundle")
           fi
           if ! python tools/science/bench/verify.py bundle "${command[@]}" 2>&1 | tee compare.log; then
-            head -c 1500 compare.log | tr '\n' ' ' | sed 's/^/::error title=Comparison failed::/'
+            tail -c 1500 compare.log | tr '\r\n' ' ' | sed 's/^/::error title=Comparison failed::/'
             exit 1
           fi
       - name: Enable Android emulator acceleration

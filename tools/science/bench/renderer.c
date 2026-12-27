@@ -120,6 +120,8 @@ int main(int argc, char **argv) {
     if (argc != 2) fail("Expected a tex.wasm or tex.aot path");
     char error[512];
     if (!wasm_runtime_init()) fail("Cannot initialize WAMR");
+    // WAMR logs loader warnings to stdout, which carries only SVG lines.
+    wasm_runtime_set_log_level(WASM_LOG_LEVEL_ERROR);
     const int count = sizeof(imports) / sizeof(Import);
     static NativeSymbol symbols[sizeof(imports) / sizeof(Import)];
     for (int i = 0; i < count; i++) {
