@@ -7657,7 +7657,8 @@ class LlmAccountConnectorService {
         }
         // Previously routed turns must never inherit a replacement Cookie.
         if (secret != null &&
-            (reconnectWeb || binding == null || !reference.startsWith(binding) ||
+            (reconnectWeb || (webGrant != null && account.connectorType == 'twinmind' && previousReference != null) ||
+              binding == null || !reference.startsWith(binding) ||
                 ((account.authType == 'cookie' || _websiteSessions.contains(account.connectorType)) && previousReference != null &&
                     await credentialStore.read(previousReference) != secret))) {
           if (previousReference != null && otherOwners.isEmpty) {
