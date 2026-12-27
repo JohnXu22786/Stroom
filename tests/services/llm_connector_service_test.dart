@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as graph_http;
 import 'package:http/testing.dart' as graph_mock;
 import 'package:stroom/services/m365_graph_auth.dart';
+import 'package:stroom/services/twinmind_authorization.dart';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:stroom/ai_gateway/realtime_channel_unsupported.dart'
@@ -1296,6 +1297,47 @@ void main() {
     expect(await accounts.readWebsiteSession(next), 'new');
     await accounts.deleteAccount(next.id);
     expect(await accounts.credentialStore.read(next.credentialRef!), isNull);
+  });
+
+  test('Foreground renewal coalesces and ignores a stale TwinMind rejection', () async {
+    var exchanges = 0;
+    String access(int seconds) {
+      final payload = jsonEncode({
+        'sub': 'user', 'aud': 'project', 'iss': 'https://securetoken.google.com/project',
+        'exp': DateTime.now().millisecondsSinceEpoch ~/ 1000 + seconds,
+      });
+      return 'e30.${base64Url.encode(utf8.encode(payload)).replaceAll('=', '')}.sig';
+    }
+    final initial = access(90);
+    final renewed = access(3600);
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(),
+      twinAuthorization: const TwinMindAuthorization('project', 'key'),
+      graphHttp: () => graph_mock.MockClient((request) async {
+        exchanges++;
+        return graph_http.Response(jsonEncode({
+          'id_token': exchanges == 1 ? initial : renewed,
+          'refresh_token': 'refresh-$exchanges',
+        }), 200, headers: {'content-type': 'application/json'});
+      }),
+    );
+    final account = await service.saveAccount(LlmAccount(
+      id: 'tm', displayName: 'TwinMind', connectorType: 'twinmind',
+      authType: 'session_token', status: LlmAccountStatus.ready,
+      models: [_upstreamModel('demo')],
+    ), secret: jsonEncode({'id_token': initial, 'refresh_token': 'original'}));
+    await service.maintainWebsiteSessions(active: () => false);
+    expect(exchanges, 1);
+    await Future.wait([
+      service.maintainWebsiteSessions(active: () => true),
+      service.maintainWebsiteSessions(active: () => true),
+    ]);
+    expect(exchanges, 2);
+    service.noteRejectedWebsiteSession(account, rejectedAccess: initial);
+    expect((await service.getAccount(account.id))!.status, LlmAccountStatus.ready);
+    expect(await service.readWebsiteSession(account), renewed);
+    await service.maintainWebsiteSessions(active: () => true);
+    expect(exchanges, 2);
   });
 
   test('Website Cookie rejection follows the affected credential', () async {

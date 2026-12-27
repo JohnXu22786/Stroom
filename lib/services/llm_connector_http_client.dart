@@ -514,7 +514,9 @@ class LlmConnectorHttpClient {
             yield event;
           }
         } on LlmConnectorAuthenticationRequired {
-          if (!token.isCancelled) accountService.noteRejectedWebsiteSession(saved);
+          if (!token.isCancelled) {
+            accountService.noteRejectedWebsiteSession(saved, rejectedAccess: session);
+          }
           rethrow;
         } on LlmConnectorRequestCancelled {
           rethrow;

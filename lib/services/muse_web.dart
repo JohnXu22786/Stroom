@@ -166,8 +166,15 @@ Stream<AIStreamEvent> sendMuseWeb({
 
   unawaited(token.whenCancel.then((_) => close()));
   try {
-    await channel.ready.timeout(const Duration(seconds: 15));
-    await channel.ready.timeout(const Duration(seconds: 15));
+    try {
+      await channel.ready.timeout(const Duration(seconds: 15));
+    } catch (error) {
+      if (token.isCancelled) throw const LlmConnectorRequestCancelled();
+      if (connection.handshakeStatusCode(error) == 401) {
+        throw const LlmConnectorAuthenticationRequired();
+      }
+      throw const LlmConnectorHttpException();
+    }
     await check();
     channel.sink.add(
       _frame(15, {
