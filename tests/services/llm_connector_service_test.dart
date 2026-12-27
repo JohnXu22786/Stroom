@@ -890,6 +890,26 @@ void main() {
     expect(await service.readCookieCredential(account), 'session=mock; ctoken=new');
   });
 
+  test('homepage maintenance skips partial identity and chunk sets', () {
+    const token = '__Secure-next-auth.session-token';
+    for (final (host, header) in [
+      ('yuanbao.tencent.com', 'hy_user=a; hy_token=b'),
+      ('notrack.ai', 'uid=a; si_usr_id=b; si_ses_id=c'),
+      ('www.perplexity.ai', '$token.0=a; $token.1=b'),
+    ]) {
+      final turn = WebsiteCookieTurn('https://$host', header);
+      final deadlines = {for (final pair in header.split('; ')) pair.split('=').first: 1};
+      expect(turn.homepageCookie(deadlines), header);
+      for (final name in deadlines.keys) {
+        expect(turn.homepageCookie({...deadlines}..remove(name)), isEmpty);
+        if (host != 'www.perplexity.ai') {
+          final partial = WebsiteCookieTurn('https://$host', '$name=mock');
+          expect(partial.homepageCookie({name: 1}), isEmpty);
+        }
+      }
+    }
+  });
+
   test('Claude homepage renewal omits the saved organization', () async {
     const origin = 'https://claude.ai';
     const org = 'lastActiveOrg=11111111-2222-4333-8444-555555555555';
