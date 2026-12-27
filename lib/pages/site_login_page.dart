@@ -10,6 +10,12 @@ import '../services/claude_web.dart';
 import '../services/grok_web_chat.dart';
 import '../services/perplexity_web_chat.dart';
 
+String? blackboxLoginDraft(String session, String validation) {
+  if (validation.isEmpty || RegExp(r'[^!-~]|;').hasMatch(validation)) return null;
+  final draft = '$session; validated=$validation';
+  return draft.length <= 8192 ? draft : null;
+}
+
 String? siteLoginCookie(String host, Map<Object?, Object?>? fields) {
   if (fields == null || fields.isEmpty) return null;
   final parts = <String>[];
@@ -32,6 +38,8 @@ String? siteLoginCookie(String host, Map<Object?, Object?>? fields) {
     'conol.ai' => fields.length == 1 && fields.containsKey('__Secure-better-auth.session_token'),
     'yuanbao.tencent.com' => fields.length == 2 &&
         fields.containsKey('hy_user') && fields.containsKey('hy_token'),
+    'app.blackbox.ai' => fields.length == 1 &&
+        (fields.containsKey('__Secure-next-auth.session-token') || fields.containsKey('next-auth.session-token')),
     'notrack.ai' => fields.length == 3 && fields.containsKey('uid') &&
         fields.containsKey('si_usr_id') && fields.containsKey('si_ses_id'),
     _ => false,
@@ -108,6 +116,33 @@ class _SiteLoginPageState extends State<SiteLoginPage> {
     final channel = _channel;
     if (!_ready || _busy || channel == null) return;
     setState(() => _busy = true);
+    String? validation;
+    if (widget.host == 'app.blackbox.ai') {
+      var input = '';
+      validation = await showDialog<String>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          scrollable: true,
+          title: const Text('Blackbox'),
+          content: TextField(
+            obscureText: true, enableSuggestions: false, autocorrect: false,
+            decoration: const InputDecoration(labelText: 'validated'),
+            onChanged: (value) => input = value,
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialog),
+                child: Text(MaterialLocalizations.of(dialog).cancelButtonLabel)),
+            FilledButton(onPressed: () => Navigator.pop(dialog, input),
+                child: Text(AppLocalizations.of(dialog)?.llmRouteImport ?? 'Import')),
+          ],
+        ),
+      );
+      if (!mounted) return;
+      if (validation == null || !_ready || channel != _channel || ModalRoute.of(context)?.isCurrent != true) {
+        setState(() => _busy = false);
+        return;
+      }
+    }
     String? cookie;
     final deadlines = <String, int>{};
     try {
@@ -123,6 +158,9 @@ class _SiteLoginPageState extends State<SiteLoginPage> {
           deadlines[name] = end;
         }
         cookie = siteLoginCookie(widget.host, fields);
+        if (validation != null && cookie != null) {
+          cookie = blackboxLoginDraft(cookie, validation);
+        }
       }
     } on Exception {
       // Never show platform errors containing session data.

@@ -32,7 +32,7 @@ import BackgroundTasks
     setupStorageChannel(with: engineBridge.pluginRegistry)
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "SiteLogin") {
       for host in ["claude.ai", "grok.com", "arena.ai", "www.poe.com", "www.perplexity.ai", "zenmux.ai",
-                 "conol.ai", "yuanbao.tencent.com", "notrack.ai"] {
+                 "conol.ai", "yuanbao.tencent.com", "notrack.ai", "app.blackbox.ai"] {
         registrar.register(SiteLoginFactory(registrar.messenger(), host: host), withId: "stroom/site-login/\(host)")
       }
     }
@@ -149,6 +149,7 @@ private final class SiteLoginView: WKWebView, FlutterPlatformView {
     case "zenmux.ai": return cookie.name == "ctoken"
     case "conol.ai": return cookie.name == "__Secure-better-auth.session_token"
     case "yuanbao.tencent.com": return ["hy_user", "hy_token"].contains(cookie.name)
+    case "app.blackbox.ai": return ["__Secure-next-auth.session-token", "next-auth.session-token"].contains(cookie.name)
     case "notrack.ai": return ["uid", "si_usr_id", "si_ses_id"].contains(cookie.name)
     default: return false
     }
@@ -167,6 +168,7 @@ private final class SiteLoginView: WKWebView, FlutterPlatformView {
         var fields: [String: String] = [:]
         var deadlines: [String: Int64] = [:]
         var domains = [host, "." + host]
+        if host == "app.blackbox.ai" { domains.append(".blackbox.ai") }
         if host.hasPrefix("www.") { domains.append("." + String(host.dropFirst(4))) }
         for cookie in cookies where current.accepts(cookie) {
           guard domains.contains(cookie.domain.lowercased()),

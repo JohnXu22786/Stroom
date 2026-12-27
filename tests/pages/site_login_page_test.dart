@@ -48,6 +48,16 @@ void main() {
     expect(siteLoginCookie('yuanbao.tencent.com', yuanbao),
         'hy_source=web; hy_user=user; hy_token=mock');
     expect(siteLoginCookie('yuanbao.tencent.com', {'hy_token': 'mock'}), isNull);
+    for (final name in ['next-auth.session-token', '__Secure-next-auth.session-token']) {
+      final session = siteLoginCookie('app.blackbox.ai', {name: 'mock'});
+      expect(session, '$name=mock');
+      expect(blackboxLoginDraft(session!, 'value'), '$name=mock; validated=value');
+      expect(blackboxLoginDraft(session, ''), isNull);
+      expect(blackboxLoginDraft(session, 'a; extra=b'), isNull);
+    }
+    expect(siteLoginCookie('app.blackbox.ai', {
+      'next-auth.session-token': 'a', '__Secure-next-auth.session-token': 'b',
+    }), isNull);
     const notrack = {'uid': 'a', 'si_usr_id': 'b', 'si_ses_id': 'c'};
     expect(siteLoginCookie('notrack.ai', notrack), 'uid=a; si_usr_id=b; si_ses_id=c');
     expect(siteLoginCookie('notrack.ai', {...notrack, 'other': 'x'}), isNull);
