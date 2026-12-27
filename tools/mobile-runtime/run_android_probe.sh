@@ -2,13 +2,25 @@
 set -uo pipefail
 
 log="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/mobile-node-android-test.log"
+run_probe() {
+  timeout --signal=TERM --kill-after=15s 12m flutter test \
+    -d emulator-5554 \
+    integration_test/mobile/mobile_node_runtime_test.dart \
+    --dart-define=STROOM_NODE_MOBILE=true \
+    --reporter expanded \
+    --verbose >"$log" 2>&1
+}
+
 set +e
-timeout --signal=TERM --kill-after=15s 12m flutter test \
-  -d emulator-5554 \
-  integration_test/mobile/mobile_node_runtime_test.dart \
-  --dart-define=STROOM_NODE_MOBILE=true \
-  --reporter expanded >"$log" 2>&1
+run_probe
 result=$?
+if [ "$result" -ne 0 ] && \
+  python3 tools/mobile-runtime/report_android_probe.py retryable-429 "$log"; then
+  echo '::notice::Retrying the Android integration probe once after an HTTP 429 response.'
+  log="${log}.retry"
+  run_probe
+  result=$?
+fi
 set -e
 
 if [ "$result" -ne 0 ]; then

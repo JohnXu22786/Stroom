@@ -8,11 +8,22 @@ import sys
 from pathlib import Path
 
 ERROR_LINE = re.compile(
-    r"error:|exception|failed|failure|timed out|timeout|\[E\]|stack trace", re.I
+    r"error:|exception|failed|failure|timed out|timeout|\[E\]|stack trace|"
+    r"could not resolve|could not get|status code|too many requests|\b429\b|"
+    r"gradle threw an error|cannot create service",
+    re.I,
 )
 METRIC = re.compile(
     r"MOBILE_NODE_RUNTIME_METRICS platform=TargetPlatform\.android "
     r"first_start_to_probe_ms=(\d+)"
+)
+HTTP_429 = re.compile(
+    r"(?i)(?:\bHTTP(?:/[0-9]+(?:\.[0-9]+)?)?[ \t]+429\b|"
+    r"\bHTTP[ \t]+(?:response[ \t]+)?(?:status(?:[ \t]+code)?|code)"
+    r"[ \t]*[:=][ \t]*429\b|"
+    r"\bstatus(?:[ \t]+code)?[ \t]*[:=]?[ \t]+429\b|"
+    r"\bresponse(?:[ \t]+status)?[ \t]*[:=]?[ \t]+429\b|"
+    r"\b429[ \t]+Too Many Requests\b|\bToo Many Requests\b)"
 )
 CREDENTIAL_FIELD = re.compile(
     r"""(?i)(?:^|[\s,{])["']?(?:-P)?[A-Za-z0-9_.-]*?(?:proxy-authorization|authorization|token|password|passwd|secret|key|credentials?)["']?\s*[:=]"""
@@ -51,12 +62,34 @@ def sanitize(text: str) -> str:
     return text
 
 
+def is_http_429(text: str) -> bool:
+    for match in HTTP_429.finditer(text):
+        following = text[match.end():]
+        if re.match(
+            r"(?:\.[0-9]+)?[ \t]*(?:ms|milliseconds?|s|seconds?|sec)\b",
+            following,
+            re.I,
+        ):
+            continue
+        return True
+    return False
+
+
 def main() -> int:
-    if len(sys.argv) != 3 or sys.argv[1] not in {"failure", "metrics"}:
-        print("usage: report_android_probe.py failure|metrics LOG", file=sys.stderr)
+    if len(sys.argv) != 3 or sys.argv[1] not in {
+        "failure",
+        "metrics",
+        "retryable-429",
+    }:
+        print(
+            "usage: report_android_probe.py failure|metrics|retryable-429 LOG",
+            file=sys.stderr,
+        )
         return 2
 
     lines = Path(sys.argv[2]).read_text(errors="replace").splitlines()
+    if sys.argv[1] == "retryable-429":
+        return 0 if is_http_429("\n".join(lines)) else 1
     if sys.argv[1] == "metrics":
         for line in lines:
             match = METRIC.search(line)

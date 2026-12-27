@@ -9,7 +9,7 @@ sys.path.insert(
     str(Path(__file__).resolve().parents[2] / "tools" / "mobile-runtime"),
 )
 
-from report_android_probe import sanitize
+from report_android_probe import ERROR_LINE, is_http_429, sanitize
 
 
 class AndroidProbeDiagnosticSanitizationTest(unittest.TestCase):
@@ -54,6 +54,22 @@ class AndroidProbeDiagnosticSanitizationTest(unittest.TestCase):
         self.assertNotIn("HTTPS://", result)
         self.assertNotIn("signed-secret", result)
         self.assertNotIn("github_pat_", result)
+
+    def test_failure_filter_includes_maven_rate_limit_details(self) -> None:
+        self.assertRegex(
+            "Could not GET artifact: Received status code 429: Too Many Requests",
+            ERROR_LINE,
+        )
+
+    def test_retry_filter_rejects_elapsed_time_429_without_http_status(self) -> None:
+        self.assertTrue(is_http_429("Received status code 429 from Maven."))
+        self.assertTrue(is_http_429("HTTP/1.1 429 Too Many Requests"))
+        self.assertFalse(is_http_429("[ +429 ms] Resolving Gradle dependencies"))
+        self.assertFalse(is_http_429("HTTP request took 429 ms"))
+        self.assertFalse(is_http_429("HTTP\n[ +429 ms] unrelated build failure"))
+        self.assertFalse(is_http_429("response 429 ms"))
+        self.assertFalse(is_http_429("status 429 ms"))
+        self.assertFalse(is_http_429("response 429.5 ms"))
 
 
 if __name__ == "__main__":
