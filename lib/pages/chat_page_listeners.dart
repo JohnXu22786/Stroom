@@ -279,7 +279,6 @@ extension _ChatPageListenersExt on _ChatPageState {
       _liveMarkdownSearchPreviews.remove('$msgId:0');
       _liveMarkdownAppendCounts.remove('$msgId:0');
       _streamingSearchOccurrenceCache.remove('$msgId:live-chunk:0');
-      _streamingFenceInfoCaches.remove('$msgId:0');
       _updateLiveMarkdownSegment(
         msgId,
         StreamingTextAppend(
@@ -316,7 +315,6 @@ extension _ChatPageListenersExt on _ChatPageState {
         _liveMarkdownSearchPreviews.remove(previewKey);
         _liveMarkdownAppendCounts.remove(previewKey);
         _streamingSearchOccurrenceCache.remove('$msgId:live-chunk:0');
-        _streamingFenceInfoCaches.remove(previewKey);
         _legacyFullReplyGenerations[key] =
             (_legacyFullReplyGenerations[key] ?? 0) + 1;
         _chatSegments[msgId] = segments!
@@ -336,7 +334,6 @@ extension _ChatPageListenersExt on _ChatPageState {
       _liveMarkdownSearchPreviews.remove(previewKey);
       _liveMarkdownAppendCounts.remove(previewKey);
       _streamingSearchOccurrenceCache.remove('$msgId:live-chunk:0');
-      _streamingFenceInfoCaches.remove(previewKey);
       _legacyFullReplyGenerations[key] =
           (_legacyFullReplyGenerations[key] ?? 0) + 1;
     }
@@ -369,13 +366,12 @@ extension _ChatPageListenersExt on _ChatPageState {
               0,
               (length, fragment) => length + fragment.length,
             ) <=
-            _LiveMarkdownSearchPreview._maxLength;
+            LiveMarkdownPreview.maxLength;
     final seed = existingText == null ||
             existingText.liveMarkdownAppend != null ||
             (existingFragments != null && !canSeedFragments) ||
             (existingFragments == null &&
-                existingText.text.length >
-                    _LiveMarkdownSearchPreview._maxLength)
+                existingText.text.length > LiveMarkdownPreview.maxLength)
         ? ''
         : existingFragments?.join() ?? existingText.text;
     final previewKey = '$msgId:${next.chunkIndex}';
@@ -393,7 +389,7 @@ extension _ChatPageListenersExt on _ChatPageState {
       var preview = _liveMarkdownSearchPreviews[previewKey];
       if (preview == null) {
         if (legacySnapshot != null) {
-          preview = _LiveMarkdownSearchPreview(
+          preview = LiveMarkdownPreview(
             legacySnapshot,
             initialUpdates: appendCount,
             lastSequence: next.sequence,
@@ -403,14 +399,14 @@ extension _ChatPageListenersExt on _ChatPageState {
           final manager = ref.read(chatStreamManagerProvider);
           final publishedLength =
               manager.publishedTextChunkLengthFor(convId, next.chunkIndex);
-          if (publishedLength > _LiveMarkdownSearchPreview._maxLength) {
+          if (publishedLength > LiveMarkdownPreview.maxLength) {
             final excerpt = manager.publishedTextChunkExcerptFor(
               convId,
               next.chunkIndex,
-              _LiveMarkdownSearchPreview._maxLength,
+              LiveMarkdownPreview.maxLength,
             );
             if (excerpt != null && excerpt.length == 2) {
-              preview = _LiveMarkdownSearchPreview.fromExcerpt(
+              preview = LiveMarkdownPreview.fromExcerpt(
                 excerpt[0],
                 excerpt[1],
                 sourceLength: publishedLength,
@@ -424,7 +420,7 @@ extension _ChatPageListenersExt on _ChatPageState {
             final initialText = next.chunkIndex < chunks.length
                 ? chunks[next.chunkIndex]
                 : '$seed${next.text}';
-            preview = _LiveMarkdownSearchPreview(
+            preview = LiveMarkdownPreview(
               initialText,
               initialUpdates: appendCount,
               lastSequence: next.sequence,
@@ -435,7 +431,7 @@ extension _ChatPageListenersExt on _ChatPageState {
       } else if (preview.lastSequence != null &&
           next.sequence > preview.lastSequence! + 1) {
         if (legacySnapshot != null) {
-          preview = _LiveMarkdownSearchPreview(
+          preview = LiveMarkdownPreview(
             legacySnapshot,
             initialUpdates: appendCount,
             lastSequence: next.sequence,
@@ -445,13 +441,13 @@ extension _ChatPageListenersExt on _ChatPageState {
           final manager = ref.read(chatStreamManagerProvider);
           final publishedLength =
               manager.publishedTextChunkLengthFor(convId, next.chunkIndex);
-          if (publishedLength > _LiveMarkdownSearchPreview._maxLength) {
+          if (publishedLength > LiveMarkdownPreview.maxLength) {
             // Recover oversized previews from a bounded source excerpt rather
             // than copying the full published chunk during gap recovery.
             final excerpt = manager.publishedTextChunkExcerptFor(
               convId,
               next.chunkIndex,
-              _LiveMarkdownSearchPreview._maxLength,
+              LiveMarkdownPreview.maxLength,
             );
             if (excerpt != null && excerpt.length == 2) {
               preview.recoverWithExcerpt(
@@ -469,7 +465,7 @@ extension _ChatPageListenersExt on _ChatPageState {
             final publishedText = next.chunkIndex < chunks.length
                 ? chunks[next.chunkIndex]
                 : '${seed}${next.text}';
-            preview = _LiveMarkdownSearchPreview(
+            preview = LiveMarkdownPreview(
               publishedText,
               initialUpdates: appendCount,
               lastSequence: next.sequence,

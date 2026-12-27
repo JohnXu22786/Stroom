@@ -1,14 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:stroom/widgets/constrained_text.dart';
-import 'package:flutter/gestures.dart' show LongPressGestureRecognizer;
 import 'package:stroom/widgets/modal_bottom_sheet_constraints.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 
-import 'package:markdown_widget/markdown_widget.dart' show MarkdownWidget;
-import 'package:stroom/widgets/markdown_extensions.dart'
-    show buildMarkdownConfig, markdownGenerator;
-
+import '../render/chat_markdown.dart';
+import '../render/preview.dart';
 import 'action_button.dart';
 
 /// Copy, retry on the latest reply and More, as in dsh-Go's message_actions.
@@ -159,8 +156,6 @@ class MessageActionRow extends StatelessWidget {
     });
   }
 
-  // Like dsh-Go, keep long press available for the message menu even on
-  // highlighted search results. Selection has its own scrollable surface.
   void _selectText(BuildContext context) {
     if (!context.mounted) return;
     final text = _currentText;
@@ -186,43 +181,22 @@ class MessageActionRow extends StatelessWidget {
                               AppLocalizations.of(context)!.chatSelectText,
                               maxLines: 1,
                               style: Theme.of(context).textTheme.titleMedium)),
+                      IconButton(
+                          tooltip: AppLocalizations.of(context)!.chatCopy,
+                          onPressed: () => copySource(context, text),
+                          icon: const Icon(Icons.copy)),
                       const CloseButton(),
                     ]),
                     Padding(
                         padding: const EdgeInsets.all(16),
                         child: isAi
-                            ? MarkdownWidget(
-                                data: text,
-                                selectable: true,
-                                shrinkWrap: true,
-                                physics: const NeverScrollableScrollPhysics(),
-                                config: buildMarkdownConfig(
-                                    isDark: Theme.of(context).brightness ==
-                                        Brightness.dark),
-                                markdownGenerator: markdownGenerator,
-                              )
+                            ? ChatMarkdown(data: text)
                             : SelectableText(text)),
                   ],
                 )),
               ),
             ));
   }
-
-  /// Let touch long press open the same sheet as More before the inner
-  /// Markdown SelectionArea starts its own selection. Mouse drag still selects.
-  Widget replyTarget(BuildContext context, Widget child) => RawGestureDetector(
-      behavior: HitTestBehavior.opaque,
-      gestures: !_hasActions
-          ? const {}
-          : {
-              LongPressGestureRecognizer: GestureRecognizerFactoryWithHandlers<
-                  LongPressGestureRecognizer>(
-                () => LongPressGestureRecognizer(
-                    duration: const Duration(milliseconds: 450)),
-                (gesture) => gesture.onLongPress = () => openMenu(context),
-              )
-            },
-      child: child);
 
   // Like dsh-Go's menuPreview, omit Markdown markers in the excerpt only.
   String _preview(String text) => text
@@ -401,6 +375,18 @@ class UserMessageMenu extends StatelessWidget {
           tooltip: l.assistantMoreActions,
           onPressed: open);
     }
+    final content = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+            onPressed: open,
+            tooltip: l.assistantMoreActions,
+            icon: const Icon(Icons.more_horiz, size: 18),
+            color: theme.colorScheme.onSurfaceVariant,
+            visualDensity: VisualDensity.compact),
+        Flexible(child: child!),
+      ],
+    );
     return CallbackShortcuts(
         bindings: {
           const SingleActivator(LogicalKeyboardKey.contextMenu): open,
@@ -425,7 +411,7 @@ class UserMessageMenu extends StatelessWidget {
                     border: focused
                         ? Border.all(color: theme.colorScheme.primary, width: 2)
                         : null),
-                child: child,
+                child: content,
               ),
             ),
           );

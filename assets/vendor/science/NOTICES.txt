@@ -1,0 +1,45 @@
+Offline science renderer
+
+SmilesDrawer 2.4.2 (smiles.min.js)
+  https://www.npmjs.com/package/smiles-drawer/v/2.4.2
+  Copyright 2017 GDB / Reymond Research Group, MIT. Includes chroma.js.
+  Both notices are in LICENSES.txt.
+
+TikZJax 1.6.0 (engine.js and glyphs.js)
+  https://www.npmjs.com/package/@rod2ik/tikzjax/v/1.6.0
+  https://github.com/rod2ik/tikzjax
+  Jim Fowler, Glenn Rice and Rodrigo Schwencke, GPL v3 or later.
+  Includes @rod2ik/dvi2html 0.0.7-beta7, GPL v3.
+  GPL and upstream worker credits are in LICENSES.txt. Additional JS
+  dependency notices are in WORKER-LICENSES.txt.
+
+  Stroom modifications (December 2026) are in tools/science/vendor.py.
+  The worker uses a static in-memory file table, local message passing,
+  sparse TeX memory initialization and strict error handling. Glyph data
+  was extracted from the Computer Modern fonts supplied with TikZJax.
+  The font outlines are used as paths, not redistributed as a font.
+
+  TeX package files inside the table are original compressed files with
+  their notices intact. They include PGF/TikZ (Till Tantau and contributors),
+  PGFPlots (Christian Feuersänger, GPL v3 or later), chemfig (Christian
+  Tellechea, LPPL 1.3c or later), mhchem (Martin Hensel, LPPL 1.3c),
+  tikz-3dplot (Jeffrey D. Hein, LPPL 1.3 or later), and supporting LaTeX
+  packages. See LPPL-1.3c.txt and each package's header for terms.
+  Complete TeX packages and documentation are available through CTAN
+  at https://ctan.org/pkg/ followed by the package name.
+
+Mermaid is reused from ../mermaid.min.js. See ../mermaid/ for its notices.
+
+Rebuilding the generated JS
+  Obtain the three pinned npm archives with npm pack --ignore-scripts
+  @rod2ik/tikzjax@1.6.0 smiles-drawer@2.4.2 chroma-js@2.4.2.
+  Run python3 tools/science/vendor.py <directory containing the archives>
+  with fonttools and brotli installed. Archive SHA-256 checks are in that
+  script. Keep the above notices and corresponding sources together when
+  distributing this build.
+
+Testing
+  Install Chromium and the Python playwright and Pillow packages, then run
+  python3 tools/science/browser_test.py <output directory> from Stroom/.
+  This exercises the offline assets on a loopback-only HTTP server and
+  saves the actual SVG, raster images, timings and observed request URLs.

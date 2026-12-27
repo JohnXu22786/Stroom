@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:markdown_widget/markdown_widget.dart' show MarkdownWidget;
+import 'package:stroom/pages/chat/render/chat_markdown.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -400,7 +400,7 @@ void main() {
       await tester.ensureVisible(find.byIcon(Icons.text_fields));
       await tester.tap(find.byIcon(Icons.text_fields));
       await tester.pumpAndSettle();
-      final reply = tester.widget<MarkdownWidget>(find.byType(MarkdownWidget));
+      final reply = tester.widget<ChatMarkdown>(find.byType(ChatMarkdown));
       expect(reply.selectable, isTrue);
       expect(reply.data, 'stored answer');
       await tester.pumpWidget(const SizedBox.shrink());

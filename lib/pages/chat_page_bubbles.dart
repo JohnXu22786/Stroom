@@ -222,7 +222,8 @@ class _StreamingSearchOccurrenceCount {
   }
 
   int _recount(String text, String lowerQuery) {
-    final searchableTextNodes = searchableMarkdownTextNodes(text);
+    final searchableTextNodes =
+        searchableMarkdownTextNodes(ChatMarkdown.searchSource(text));
     final searchableText = searchableTextNodes.join();
     _nodeBoundary = _searchNodeBoundaryFor(searchableText, lowerQuery);
     final separator = _nodeBoundary ?? '';
@@ -556,211 +557,6 @@ class _StreamingSearchOccurrenceCount {
   }
 }
 
-/// Bounded raw-source fallback used by active Markdown segments while search
-/// is enabled. Search highlighting uses the full renderer only within the
-/// same update/size budget as incremental Markdown streaming.
-class _LiveMarkdownSearchPreview {
-  static const int _maxFragments = 32;
-  static const int _maxUpdates = 64;
-  static const int _maxLength = 16 * 1024;
-  static const int _previewHalfLength = _maxLength ~/ 2;
-  static const String _omissionMarker = '\n… earlier output omitted …\n';
-
-  final List<String> fragments = [];
-  int length = 0;
-  int updates = 0;
-  int? lastSequence;
-  String? _beginning;
-  String? _tail;
-
-  _LiveMarkdownSearchPreview(
-    String initialText, {
-    int initialUpdates = 0,
-    this.lastSequence,
-  }) : updates = initialUpdates {
-    _append(initialText, countUpdate: false);
-  }
-
-  factory _LiveMarkdownSearchPreview.fromExcerpt(
-    String beginning,
-    String tail, {
-    required int sourceLength,
-    int initialUpdates = 0,
-    int? lastSequence,
-  }) {
-    return _LiveMarkdownSearchPreview(
-      '',
-      initialUpdates: initialUpdates,
-      lastSequence: lastSequence,
-    )..recoverWithExcerpt(
-        beginning,
-        tail,
-        sourceLength: sourceLength,
-        updateCount: initialUpdates,
-        sequence: lastSequence,
-      );
-  }
-
-  bool get exceedsBudget => length > _maxLength || updates > _maxUpdates;
-
-  Iterable<String> get displayFragments {
-    final beginning = _beginning;
-    final tail = _tail;
-    if (beginning == null || tail == null) return fragments;
-    return [beginning, _omissionMarker, tail];
-  }
-
-  void append(String text, {int? sequence}) {
-    _append(text, countUpdate: true);
-    lastSequence = sequence ?? lastSequence;
-  }
-
-  void recoverWithExcerpt(
-    String beginning,
-    String tail, {
-    required int sourceLength,
-    required int updateCount,
-    required int? sequence,
-  }) {
-    fragments.clear();
-    _beginning = beginning;
-    _tail = tail;
-    length = sourceLength;
-    updates = updateCount;
-    lastSequence = sequence;
-  }
-
-  void _append(String text, {required bool countUpdate}) {
-    if (text.isEmpty) return;
-    final beginning = _beginning;
-    final tail = _tail;
-    if (beginning != null && tail != null) {
-      _appendToTail(text);
-    } else {
-      fragments.add(text);
-    }
-    length += text.length;
-    if (countUpdate) updates++;
-    if (_beginning == null && length > _maxLength) {
-      var remaining = _previewHalfLength;
-      final beginning = StringBuffer();
-      for (final fragment in fragments) {
-        if (remaining == 0) break;
-        final take = fragment.length < remaining ? fragment.length : remaining;
-        final prefix = _prefixCharacters(fragment, take);
-        beginning.write(prefix);
-        remaining -= prefix.length;
-      }
-      _beginning = beginning.toString();
-      _tail = text.length >= _previewHalfLength
-          ? _lastCharactersFromNewFragment(text, _previewHalfLength)
-          : _tailFromFragments(text);
-      fragments.clear();
-      return;
-    }
-    while (fragments.length > _maxFragments) {
-      var mergeIndex = 0;
-      var shortestPairLength = fragments[0].length + fragments[1].length;
-      for (var i = 1; i < fragments.length - 1; i++) {
-        final pairLength = fragments[i].length + fragments[i + 1].length;
-        if (pairLength < shortestPairLength) {
-          mergeIndex = i;
-          shortestPairLength = pairLength;
-        }
-      }
-      fragments[mergeIndex] += fragments.removeAt(mergeIndex + 1);
-    }
-  }
-
-  void _appendToTail(String text) {
-    final tail = _tail!;
-    _tail = _lastCharactersAfterAppend(tail, text, _previewHalfLength);
-  }
-
-  String _tailFromFragments(String text) {
-    var remaining = _previewHalfLength - text.length;
-    final suffixes = <String>[];
-    for (var index = fragments.length - 2;
-        index >= 0 && remaining > 0;
-        index--) {
-      final fragment = fragments[index];
-      final take = fragment.length < remaining ? fragment.length : remaining;
-      final suffix = _lastCharacters(fragment, take);
-      suffixes.add(suffix);
-      remaining -= suffix.length;
-    }
-    return _lastCharacters(
-      '${suffixes.reversed.join()}$text',
-      _previewHalfLength,
-    );
-  }
-
-  String _lastCharactersFromNewFragment(String text, int count) {
-    if (text.length == count &&
-        text.codeUnitAt(0) >= 0xdc00 &&
-        text.codeUnitAt(0) <= 0xdfff &&
-        fragments.length > 1) {
-      final previous = fragments[fragments.length - 2];
-      if (previous.isNotEmpty &&
-          previous.codeUnitAt(previous.length - 1) >= 0xd800 &&
-          previous.codeUnitAt(previous.length - 1) <= 0xdbff) {
-        return '${previous.substring(previous.length - 1)}$text';
-      }
-    }
-    return _lastCharacters(text, count);
-  }
-
-  static String _prefixCharacters(String text, int count) {
-    var end = count < text.length ? count : text.length;
-    if (end > 0 && end < text.length) {
-      final before = text.codeUnitAt(end - 1);
-      final after = text.codeUnitAt(end);
-      if (before >= 0xd800 &&
-          before <= 0xdbff &&
-          after >= 0xdc00 &&
-          after <= 0xdfff) {
-        end--;
-      }
-    }
-    return text.substring(0, end);
-  }
-
-  static String _lastCharacters(String text, int count) {
-    if (text.length <= count) return text;
-    var start = text.length - count;
-    if (start > 0) {
-      final before = text.codeUnitAt(start - 1);
-      final atStart = text.codeUnitAt(start);
-      if (before >= 0xd800 &&
-          before <= 0xdbff &&
-          atStart >= 0xdc00 &&
-          atStart <= 0xdfff) {
-        start++;
-      }
-    }
-    return text.substring(start);
-  }
-
-  static String _lastCharactersAfterAppend(
-    String previousTail,
-    String text,
-    int count,
-  ) {
-    if (text.length < count) {
-      return _lastCharacters('$previousTail$text', count);
-    }
-    if (text.length == count &&
-        text.codeUnitAt(0) >= 0xdc00 &&
-        text.codeUnitAt(0) <= 0xdfff &&
-        previousTail.isNotEmpty &&
-        previousTail.codeUnitAt(previousTail.length - 1) >= 0xd800 &&
-        previousTail.codeUnitAt(previousTail.length - 1) <= 0xdbff) {
-      return '${previousTail.substring(previousTail.length - 1)}$text';
-    }
-    return _lastCharacters(text, count);
-  }
-}
-
 extension _ChatPageBubblesExt on _ChatPageState {
   /// Error bubble for failed AI messages with status code, response body
   /// and original error text.
@@ -905,7 +701,6 @@ extension _ChatPageBubblesExt on _ChatPageState {
   /// textStream bubble so both render tool calls and reasoning identically
   /// during streaming.
   List<Widget> _buildSegmentWidgets({
-    MessageActionRow? actions,
     required String messageId,
     required List<MessageSegment> segments,
     required bool isDark,
@@ -916,7 +711,7 @@ extension _ChatPageBubblesExt on _ChatPageState {
     // Merge consecutive TextSegments to avoid visual breaks
     // between arbitrary streaming chunk boundaries (e.g.
     // throttle intervals). Each text block renders in a
-    // single MarkdownWidget for continuity.
+    // single ChatMarkdown for continuity.
     final process = <Widget>[];
     final answer = <Widget>[];
     // When searching, each text segment renders through a highlight-aware
@@ -962,18 +757,10 @@ extension _ChatPageBubblesExt on _ChatPageState {
       final widgets = segmentIndex == plan?.answerIndex ? answer : process;
       switch (seg) {
         case TextSegment s:
-          // Keep independent selection in adjacent reasoning and error rows.
-          void addReply(Widget child) =>
-              widgets.add(actions?.replyTarget(context, child) ?? child);
-
+          void addReply(Widget child) => widgets.add(child);
           if (s.liveMarkdownAppend != null) {
             final seed = s.liveMarkdownSeed ?? '';
             final append = s.liveMarkdownAppend!;
-            final streamingFenceInfoCache =
-                _streamingFenceInfoCaches.putIfAbsent(
-              '$messageId:${s.chunkIndex}',
-              StreamingFenceInfoCache.new,
-            );
             final searchSourceConvId =
                 streamingConvId ?? ref.read(activeConversationIdProvider);
             String materializeMarkdownChunk() {
@@ -1046,13 +833,13 @@ extension _ChatPageBubblesExt on _ChatPageState {
                   final initialUpdates =
                       _liveMarkdownAppendCounts[previewKey] ?? 0;
                   if (effectiveSearchSourceLength >
-                          _LiveMarkdownSearchPreview._maxLength &&
+                          LiveMarkdownPreview.maxLength &&
                       searchSourceConvId != null &&
                       s.chunkIndex != null) {
                     if (legacySnapshot != null && s.chunkIndex == 0) {
                       final previewHalfLength =
-                          _LiveMarkdownSearchPreview._previewHalfLength;
-                      return _LiveMarkdownSearchPreview.fromExcerpt(
+                          LiveMarkdownPreview.previewHalfLength;
+                      return LiveMarkdownPreview.fromExcerpt(
                         legacySnapshot.substring(0, previewHalfLength),
                         legacySnapshot.substring(
                           legacySnapshot.length - previewHalfLength,
@@ -1067,10 +854,10 @@ extension _ChatPageBubblesExt on _ChatPageState {
                         .publishedTextChunkExcerptFor(
                           searchSourceConvId,
                           s.chunkIndex!,
-                          _LiveMarkdownSearchPreview._maxLength,
+                          LiveMarkdownPreview.maxLength,
                         );
                     if (excerpt != null && excerpt.length == 2) {
-                      return _LiveMarkdownSearchPreview.fromExcerpt(
+                      return LiveMarkdownPreview.fromExcerpt(
                         excerpt[0],
                         excerpt[1],
                         sourceLength: searchSourceLength,
@@ -1079,7 +866,7 @@ extension _ChatPageBubblesExt on _ChatPageState {
                       );
                     }
                   }
-                  return _LiveMarkdownSearchPreview(
+                  return LiveMarkdownPreview(
                     materializeMarkdownChunk(),
                     initialUpdates: initialUpdates,
                     lastSequence: s.liveMarkdownSequence,
@@ -1090,15 +877,10 @@ extension _ChatPageBubblesExt on _ChatPageState {
                 addReply(
                   Padding(
                     padding: const EdgeInsets.only(bottom: 4),
-                    child: SelectableText.rich(
-                      TextSpan(
-                        children: [
-                          for (final fragment in searchPreview.displayFragments)
-                            TextSpan(text: fragment),
-                        ],
-                      ),
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
+                    child: ChatMarkdown(
+                        data: '',
+                        livePreview: searchPreview,
+                        fullTextOnInvalidation: materializeMarkdownChunk),
                   ),
                 );
               } else {
@@ -1106,24 +888,13 @@ extension _ChatPageBubblesExt on _ChatPageState {
                 addReply(
                   Padding(
                     padding: const EdgeInsets.only(bottom: 4),
-                    child: MarkdownWidget(
+                    child: ChatMarkdown(
                       data: fullText,
-                      selectable: true,
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      config: buildMessageMarkdownConfig(
-                        isDark: isDark,
-                        conversationIsStreaming: isStreaming,
-                        streamingMsgId: _streamingMsgId,
-                        messageId: messageId,
-                        streamingText: fullText,
-                        streamingFenceInfoCache: streamingFenceInfoCache,
-                      ),
-                      markdownGenerator: buildSearchMarkdownGenerator(
+                      streaming: true,
+                      search: (
                         query: _searchQuery,
-                        messageFirstMatchIndex: messageFirstMatchIndex,
-                        occurrenceOffset: occurrenceOffset,
-                        currentMatchIndex: _currentMatchIndex,
+                        start: messageFirstMatchIndex + occurrenceOffset,
+                        current: _currentMatchIndex
                       ),
                     ),
                   ),
@@ -1133,14 +904,8 @@ extension _ChatPageBubblesExt on _ChatPageState {
               addReply(
                 Padding(
                   padding: const EdgeInsets.only(bottom: 4),
-                  child: MarkdownWidget(
-                    key: ValueKey(
-                      'streaming-markdown:$messageId:${s.chunkIndex}',
-                    ),
+                  child: ChatMarkdown(
                     data: seed,
-                    selectable: true,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
                     incremental: true,
                     incrementalKey:
                         '$messageId:${s.chunkIndex}:$isDark:$legacyRenderGeneration',
@@ -1150,25 +915,6 @@ extension _ChatPageBubblesExt on _ChatPageState {
                             '$messageId:${s.chunkIndex}'] ??
                         0,
                     fullTextOnInvalidation: materializeMarkdownChunk,
-                    activeConfigBuilderKey: (isDark, isStreaming),
-                    activeConfigBuilder: (activeText) =>
-                        buildMessageMarkdownConfig(
-                      isDark: isDark,
-                      conversationIsStreaming: isStreaming,
-                      streamingMsgId: _streamingMsgId,
-                      messageId: messageId,
-                      streamingText: activeText,
-                      streamingFenceInfoCache: streamingFenceInfoCache,
-                    ),
-                    config: buildMessageMarkdownConfig(
-                      isDark: isDark,
-                      conversationIsStreaming: isStreaming,
-                      streamingMsgId: _streamingMsgId,
-                      messageId: messageId,
-                      streamingText: seed,
-                      streamingFenceInfoCache: streamingFenceInfoCache,
-                    ),
-                    markdownGenerator: markdownGenerator,
                   ),
                 ),
               );
@@ -1190,13 +936,14 @@ extension _ChatPageBubblesExt on _ChatPageState {
             addReply(
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
-                child: SelectableText.rich(
-                  TextSpan(
+                child: ChatMarkdown(
+                  data: '',
+                  streaming: true,
+                  plainText: TextSpan(
                     children: s.liveTextFragments!
                         .map((fragment) => TextSpan(text: fragment))
                         .toList(growable: false),
                   ),
-                  style: Theme.of(context).textTheme.bodyMedium,
                 ),
               ),
             );
@@ -1210,14 +957,6 @@ extension _ChatPageBubblesExt on _ChatPageState {
               canReuseSealedText ? '$messageId:${s.chunkIndex}' : null;
           final cached =
               cacheKey == null ? null : _streamingMarkdownCache[cacheKey];
-          final streamingFenceInfoCache = isStreaming &&
-                  messageId == _streamingMsgId &&
-                  s.chunkIndex != null
-              ? _streamingFenceInfoCaches.putIfAbsent(
-                  '$messageId:${s.chunkIndex}',
-                  StreamingFenceInfoCache.new,
-                )
-              : null;
           final isActiveStreamingMarkdown = isStreaming &&
               messageId == _streamingMsgId &&
               segmentIndex == lastTextSegmentIndex &&
@@ -1255,8 +994,7 @@ extension _ChatPageBubblesExt on _ChatPageState {
           final activeMarkdownText = isActiveStreamingMarkdown &&
                   hasSearchMatch &&
                   !(existingActiveSearchPreview?.exceedsBudget ?? false) &&
-                  activeSearchChunkLength <=
-                      _LiveMarkdownSearchPreview._maxLength
+                  activeSearchChunkLength <= LiveMarkdownPreview.maxLength
               ? materializeActiveMarkdownChunk()
               : s.text;
           final activeSearchPreview = isActiveStreamingMarkdown &&
@@ -1270,7 +1008,7 @@ extension _ChatPageBubblesExt on _ChatPageState {
                               0;
                       final sequence = s.liveMarkdownSequence;
                       if (activeSearchChunkLength >
-                              _LiveMarkdownSearchPreview._maxLength &&
+                              LiveMarkdownPreview.maxLength &&
                           activeSearchConvId != null &&
                           activeSearchChunkIndex != null) {
                         final excerpt = ref
@@ -1278,10 +1016,10 @@ extension _ChatPageBubblesExt on _ChatPageState {
                             .publishedTextChunkExcerptFor(
                               activeSearchConvId,
                               activeSearchChunkIndex,
-                              _LiveMarkdownSearchPreview._maxLength,
+                              LiveMarkdownPreview.maxLength,
                             );
                         if (excerpt != null && excerpt.length == 2) {
-                          return _LiveMarkdownSearchPreview.fromExcerpt(
+                          return LiveMarkdownPreview.fromExcerpt(
                             excerpt[0],
                             excerpt[1],
                             sourceLength: activeSearchChunkLength,
@@ -1290,7 +1028,7 @@ extension _ChatPageBubblesExt on _ChatPageState {
                           );
                         }
                       }
-                      return _LiveMarkdownSearchPreview(
+                      return LiveMarkdownPreview(
                         activeMarkdownText,
                         initialUpdates: initialUpdates,
                         lastSequence: sequence,
@@ -1300,14 +1038,6 @@ extension _ChatPageBubblesExt on _ChatPageState {
               : null;
           final useRawActiveSearchPreview =
               activeSearchPreview?.exceedsBudget ?? false;
-          final messageMarkdownConfig = buildMessageMarkdownConfig(
-            isDark: isDark,
-            conversationIsStreaming: isStreaming,
-            streamingMsgId: _streamingMsgId,
-            messageId: messageId,
-            streamingText: activeMarkdownText,
-            streamingFenceInfoCache: streamingFenceInfoCache,
-          );
           if (cached != null &&
               identical(cached.text, s.text) &&
               cached.isDark == isDark &&
@@ -1317,40 +1047,22 @@ extension _ChatPageBubblesExt on _ChatPageState {
             final textWidget = Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: useRawActiveSearchPreview
-                  ? SelectableText.rich(
-                      TextSpan(
-                        children: [
-                          for (final fragment
-                              in activeSearchPreview!.displayFragments)
-                            TextSpan(text: fragment),
-                        ],
-                      ),
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    )
+                  ? ChatMarkdown(
+                      data: '',
+                      livePreview: activeSearchPreview,
+                      fullTextOnInvalidation: materializeActiveMarkdownChunk)
                   : hasSearchMatch
-                      ? MarkdownWidget(
+                      ? ChatMarkdown(
                           data: activeMarkdownText,
-                          selectable: true,
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          config: messageMarkdownConfig,
-                          markdownGenerator: buildSearchMarkdownGenerator(
+                          streaming: isActiveStreamingMarkdown,
+                          search: (
                             query: _searchQuery,
-                            messageFirstMatchIndex: messageFirstMatchIndex,
-                            occurrenceOffset: occurrenceOffset,
-                            currentMatchIndex: _currentMatchIndex,
+                            start: messageFirstMatchIndex + occurrenceOffset,
+                            current: _currentMatchIndex
                           ),
                         )
-                      : MarkdownWidget(
-                          key: isActiveStreamingMarkdown
-                              ? ValueKey(
-                                  'streaming-markdown:$messageId:${s.chunkIndex}',
-                                )
-                              : null,
+                      : ChatMarkdown(
                           data: s.text,
-                          selectable: true,
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
                           incremental: isActiveStreamingMarkdown,
                           incrementalKey: isActiveStreamingMarkdown
                               ? '$messageId:${s.chunkIndex}:$isDark'
@@ -1364,26 +1076,6 @@ extension _ChatPageBubblesExt on _ChatPageState {
                           fullTextOnInvalidation: isActiveStreamingMarkdown
                               ? materializeActiveMarkdownChunk
                               : null,
-                          activeConfigBuilderKey: isActiveStreamingMarkdown
-                              ? (isDark, isStreaming)
-                              : null,
-                          activeConfigBuilder: isActiveStreamingMarkdown
-                              ? (activeText) => buildMessageMarkdownConfig(
-                                    isDark: isDark,
-                                    conversationIsStreaming: isStreaming,
-                                    streamingMsgId: _streamingMsgId,
-                                    messageId: messageId,
-                                    streamingText: activeText,
-                                    streamingFenceInfoCache:
-                                        streamingFenceInfoCache,
-                                  )
-                              : null,
-                          // Per-segment streaming config: each segment
-                          // is parsed by its OWN MarkdownWidget, so the
-                          // fence-completion check must run against that
-                          // segment's text.
-                          config: messageMarkdownConfig,
-                          markdownGenerator: markdownGenerator,
                         ),
             );
             addReply(textWidget);
@@ -1417,7 +1109,7 @@ extension _ChatPageBubblesExt on _ChatPageState {
                   .countFor(s.text, lowerQuery);
             } else {
               occurrenceOffset += countSearchableMarkdownOccurrences(
-                s.text,
+                ChatMarkdown.searchSource(s.text),
                 lowerQuery,
               );
             }
@@ -1511,7 +1203,6 @@ extension _ChatPageBubblesExt on _ChatPageState {
 
   /// Bubble for a normal AI message with reasoning sections and segments.
   Widget _buildAiMessageBubble({
-    required MessageActionRow actions,
     required TextMessage message,
     required bool isDark,
     required bool isStreaming,
@@ -1530,36 +1221,6 @@ extension _ChatPageBubblesExt on _ChatPageState {
     final hasSearchMatch = _isSearching &&
         _searchQuery.isNotEmpty &&
         _searchMatchFirstIndexByMessageId.containsKey(message.id);
-
-    // Per-message markdown config: only the message that is currently
-    // being generated uses the streaming config (mermaid blocks show the
-    // "正在生成..." placeholder). All other messages — including old
-    // messages while a NEW message streams — keep their regular config,
-    // so already-rendered mermaid diagrams are neither hidden behind the
-    // loading placeholder nor re-rendered.
-    //
-    // While streaming, each text segment gets its OWN config carrying the
-    // segment's raw text as streamingText, so mermaid blocks whose fence
-    // has already closed render immediately; only the still-open trailing
-    // block keeps the loading placeholder (see isStreamingMermaidTail).
-    // The fallback MarkdownWidgets below (messages without segments) pass
-    // the message text as streamingText for the same fence-completion
-    // check, so a closed block in a streaming message is never treated as
-    // still being generated.
-    final streamingFenceInfoCache = isStreaming && _streamingMsgId == message.id
-        ? _streamingFenceInfoCaches.putIfAbsent(
-            '${message.id}:fallback',
-            StreamingFenceInfoCache.new,
-          )
-        : null;
-    final markdownConfig = buildMessageMarkdownConfig(
-      isDark: isDark,
-      conversationIsStreaming: isStreaming,
-      streamingMsgId: _streamingMsgId,
-      messageId: message.id,
-      streamingText: message.text,
-      streamingFenceInfoCache: streamingFenceInfoCache,
-    );
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 2),
@@ -1583,7 +1244,6 @@ extension _ChatPageBubblesExt on _ChatPageState {
             )
           else if (segments != null && segments.isNotEmpty)
             ..._buildSegmentWidgets(
-              actions: actions,
               messageId: message.id,
               segments: segments,
               isDark: isDark,
@@ -1593,7 +1253,6 @@ extension _ChatPageBubblesExt on _ChatPageState {
             )
           else if (reasoningSections != null && reasoningSections.isNotEmpty)
             ..._buildSegmentWidgets(
-              actions: actions,
               messageId: message.id,
               segments: [
                 for (var i = 0; i < reasoningSections.length; i++)
@@ -1606,24 +1265,16 @@ extension _ChatPageBubblesExt on _ChatPageState {
               canFold: canFold,
             )
           else
-            actions.replyTarget(
-                context,
-                MarkdownWidget(
-                  data: message.text,
-                  selectable: true,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  config: markdownConfig,
-                  markdownGenerator: hasSearchMatch
-                      ? buildSearchMarkdownGenerator(
-                          query: _searchQuery,
-                          messageFirstMatchIndex:
-                              _searchMatchFirstIndexByMessageId[message.id]!,
-                          occurrenceOffset: 0,
-                          currentMatchIndex: _currentMatchIndex,
-                        )
-                      : markdownGenerator,
-                )),
+            ChatMarkdown(
+                data: message.text,
+                streaming: isStreaming && _streamingMsgId == message.id,
+                search: hasSearchMatch
+                    ? (
+                        query: _searchQuery,
+                        start: _searchMatchFirstIndexByMessageId[message.id]!,
+                        current: _currentMatchIndex
+                      )
+                    : null),
           if (assistantAttachments.isNotEmpty)
             Padding(
               key: const ValueKey('assistant-message-attachment-area'),
@@ -1704,24 +1355,41 @@ extension _ChatPageBubblesExt on _ChatPageState {
         if (hasText)
           LayoutBuilder(
               builder: (context, box) => ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: box.maxWidth * .82),
-                    child: hasSearchMatch
-                        ? Container(
-                            padding: inset,
-                            decoration: BoxDecoration(
-                                color: background, borderRadius: radius),
-                            child:
-                                _buildHighlightedText(message.text, message.id))
-                        : SimpleTextMessage(
-                            message: message,
-                            index: index,
-                            showTime: false,
-                            padding: inset,
-                            borderRadius: radius,
-                            sentBackgroundColor: background,
-                            sentTextStyle: theme.textTheme.bodyLarge
-                                ?.copyWith(color: theme.colorScheme.onSurface)),
-                  )),
+                  constraints: BoxConstraints(maxWidth: box.maxWidth * .82),
+                  child: ReadingSelectionArea(
+                      // Win secondary taps inside SelectionArea. Touch long
+                      // presses and primary mouse drags stay native.
+                      child: Builder(
+                          builder: (context) => GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onSecondaryTap: () {
+                                  final menu =
+                                      context.findAncestorWidgetOfExactType<
+                                          UserMessageMenu>();
+                                  if (menu != null)
+                                    menu.actions.openMenu(context,
+                                        timestamp: menu.timestamp);
+                                },
+                                child: hasSearchMatch
+                                    ? Container(
+                                        padding: inset,
+                                        decoration: BoxDecoration(
+                                            color: background,
+                                            borderRadius: radius),
+                                        child: _buildHighlightedText(
+                                            message.text, message.id))
+                                    : SimpleTextMessage(
+                                        message: message,
+                                        index: index,
+                                        showTime: false,
+                                        padding: inset,
+                                        borderRadius: radius,
+                                        sentBackgroundColor: background,
+                                        sentTextStyle: theme.textTheme.bodyLarge
+                                            ?.copyWith(
+                                                color: theme
+                                                    .colorScheme.onSurface)),
+                              ))))),
       ],
     );
   }

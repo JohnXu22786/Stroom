@@ -21,7 +21,7 @@ import 'dart:async';
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
-import 'package:markdown_widget/markdown_widget.dart' show MarkdownWidget;
+import 'package:stroom/pages/chat/render/chat_markdown.dart';
 import 'package:flutter_chat_ui/flutter_chat_ui.dart' show ChatAnimatedList;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
@@ -514,7 +514,9 @@ void main() {
     expect(find.byType(ToolCallCard), findsOneWidget);
 
     // Enter edit mode on the user message, change the text, resend.
-    await tester.longPress(find.byType(UserMessageMenu).first);
+    await tester.tap(find.descendant(
+        of: find.byType(UserMessageMenu).first,
+        matching: find.byIcon(Icons.more_horiz)));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byIcon(Icons.edit_outlined));
@@ -662,14 +664,9 @@ void main() {
     manager.partialReply = '查到了';
     if (reading != _OpenTool.never) {
       await tester.pump(const Duration(milliseconds: 300));
-      if (reading == _OpenTool.afterText) {
-        await tester
-            .longPress(find.textContaining('查到了', findRichText: true).last);
-      } else {
-        await tester.tap(find.descendant(
-            of: find.byType(MessageActionRow).last,
-            matching: find.byIcon(Icons.more_horiz)));
-      }
+      await tester.tap(find.descendant(
+          of: find.byType(MessageActionRow).last,
+          matching: find.byIcon(Icons.more_horiz)));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('选择文字'), findsOneWidget);
@@ -743,7 +740,7 @@ void main() {
           find.descendant(
               of: find.byType(BottomSheet),
               matching: find.byWidgetPredicate((w) =>
-                  w is MarkdownWidget && w.selectable && w.data == '查到了最终答案')),
+                  w is ChatMarkdown && w.selectable && w.data == '查到了最终答案')),
           findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -1045,7 +1042,9 @@ void main() {
     expect(_toolLabel('搜索'), findsOneWidget, reason: '停止后部分回复及其折叠卡片应保留在界面上');
 
     // Now edit the user message (the LAST one — u2) and resend.
-    await tester.longPress(find.byType(UserMessageMenu).last);
+    await tester.tap(find.descendant(
+        of: find.byType(UserMessageMenu).last,
+        matching: find.byIcon(Icons.more_horiz)));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byIcon(Icons.edit_outlined).last);

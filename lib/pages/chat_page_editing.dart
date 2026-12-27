@@ -86,8 +86,6 @@ extension _ChatPageEditingExt on _ChatPageState {
     _messageKeys.remove(messageId);
     _streamingMarkdownCache
         .removeWhere((key, _) => key.startsWith('$messageId:'));
-    _streamingFenceInfoCaches
-        .removeWhere((key, _) => key.startsWith('$messageId:'));
     _streamingSearchOccurrenceCache
         .removeWhere((key, _) => key.startsWith('$messageId:'));
     _liveMarkdownSearchPreviews

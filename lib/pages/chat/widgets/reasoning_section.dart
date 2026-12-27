@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:markdown_widget/markdown_widget.dart';
+import '../render/chat_markdown.dart';
 import 'package:stroom/providers/chat_stream_provider.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/providers/chat_manager_provider.dart';
-import 'package:stroom/widgets/markdown_extensions.dart';
 import 'package:stroom/widgets/constrained_text.dart';
 
 import 'package:stroom/widgets/llm/process_row.dart';
@@ -168,7 +167,7 @@ class _ReasoningButtonState extends ConsumerState<_ReasoningButton>
         ? _livePreview()
         : thinkingPreview(widget.reasoningText, active: false);
     Widget content({required bool inline}) => _ReasoningContent(
-          key: ValueKey((active, inline)),
+          key: ValueKey((widget.messageId, widget.index, inline)),
           inline: inline,
           messageId: widget.messageId,
           sectionIndex: widget.index,
@@ -229,6 +228,7 @@ class _ReasoningContentState extends ConsumerState<_ReasoningContent>
     with SingleTickerProviderStateMixin {
   late ScrollController _scrollController;
   bool _userScrolledUp = false;
+  final _reading = <ReadingSelectionStarted>{};
   final StringBuffer _displayBuffer = StringBuffer();
   String? _displaySnapshot;
   String? _markdownAppend;
@@ -373,12 +373,24 @@ class _ReasoningContentState extends ConsumerState<_ReasoningContent>
     _displaySnapshot = text;
   }
 
+  @override
+  void didUpdateWidget(_ReasoningContent oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.isStreaming &&
+        (oldWidget.isStreaming ||
+            widget.initialReasoningText != oldWidget.initialReasoningText)) {
+      _setDisplayText(widget.initialReasoningText);
+    }
+    if (widget.isStreaming && !oldWidget.isStreaming) {
+      _hasSeededReasoning = false;
+    }
+  }
+
   String get _displayText => _displaySnapshot ??= _displayBuffer.toString();
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final markdownConfig = buildMarkdownConfig(isDark: isDark);
 
     // Watch all sections from provider and extract the one for this dialog.
     // If the section index is within range, use the provider's version
@@ -430,7 +442,9 @@ class _ReasoningContentState extends ConsumerState<_ReasoningContent>
     if (!widget.inline && displayLength > _previousTextLength) {
       _previousTextLength = displayLength;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!_userScrolledUp && _scrollController.hasClients) {
+        if (_reading.isEmpty &&
+            !_userScrolledUp &&
+            _scrollController.hasClients) {
           _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
         }
       });
@@ -487,14 +501,12 @@ class _ReasoningContentState extends ConsumerState<_ReasoningContent>
       }
     }
 
-    final markdown = MarkdownWidget(
+    final markdown = ChatMarkdown(
       key: ValueKey(
-        'reasoning-markdown:$convId:${widget.messageId}:${widget.sectionIndex}',
+        'reasoning-markdown:${widget.messageId}:${widget.sectionIndex}',
       ),
       data: isPanelStreaming ? widget.initialReasoningText : _displayText,
-      selectable: true,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
+      secondary: true,
       incremental: isPanelStreaming,
       incrementalKey: isPanelStreaming
           ? '$convId:${widget.messageId}:${widget.sectionIndex}:$isDark:$_markdownSessionGeneration'
@@ -505,8 +517,6 @@ class _ReasoningContentState extends ConsumerState<_ReasoningContent>
           : null,
       incrementalInitialUpdateCount: _markdownAppendCount,
       fullTextOnInvalidation: isPanelStreaming ? () => _displayText : null,
-      config: markdownConfig,
-      markdownGenerator: markdownGenerator,
     );
     if (widget.inline) return markdown;
     return Dialog(
@@ -655,7 +665,14 @@ class _ReasoningContentState extends ConsumerState<_ReasoningContent>
                         child: SingleChildScrollView(
                           controller: _scrollController,
                           padding: const EdgeInsets.all(16),
-                          child: markdown,
+                          child: NotificationListener<ReadingSelectionStarted>(
+                              onNotification: (selection) {
+                                _reading.add(selection);
+                                selection.onEnd =
+                                    () => _reading.remove(selection);
+                                return true;
+                              },
+                              child: markdown),
                         ),
                       ),
                       // "Jump to bottom" button — only while the reasoning

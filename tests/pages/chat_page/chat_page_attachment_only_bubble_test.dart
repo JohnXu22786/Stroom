@@ -152,6 +152,20 @@ void main() {
       expect(find.byIcon(Icons.delete_outline), findsOneWidget);
     });
     testWidgets(
+        'attachment-only message can open More without holding the preview',
+        (tester) async {
+      await _pumpLoadedChatPage(tester, [
+        _userMessage(id: 'u', content: '', attachments: [_documentAttachment()])
+      ]);
+      expect(find.byType(UserMessageMenu), findsOneWidget);
+      await tester.tap(find.descendant(
+          of: find.byType(UserMessageMenu),
+          matching: find.byIcon(Icons.more_horiz)));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+    });
+    testWidgets(
       'attachment-only user message (empty text) renders no text bubble '
       'but keeps the attachment preview',
       (tester) async {

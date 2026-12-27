@@ -14,7 +14,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_chat_core/flutter_chat_core.dart';
 import 'package:flutter_chat_ui/flutter_chat_ui.dart' hide ChatMessage;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:markdown_widget/markdown_widget.dart';
+import 'chat/render/chat_markdown.dart';
+import 'chat/render/live_markdown_preview.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -329,11 +330,9 @@ class _ChatPageState extends ConsumerState<ChatPage>
   /// widget instance lets unchanged Markdown sections keep their parsed tree
   /// while the final section continues to grow.
   final Map<String, _CachedStreamingMarkdown> _streamingMarkdownCache = {};
-  final Map<String, StreamingFenceInfoCache> _streamingFenceInfoCaches = {};
   final Map<String, _StreamingSearchOccurrenceCount>
       _streamingSearchOccurrenceCache = {};
-  final Map<String, _LiveMarkdownSearchPreview> _liveMarkdownSearchPreviews =
-      {};
+  final Map<String, LiveMarkdownPreview> _liveMarkdownSearchPreviews = {};
   final Map<String, int> _liveMarkdownAppendCounts = {};
   final Map<String, List<String>> _livePlainTextFragments = {};
   final Map<String, String> _legacyFullReplySnapshots = {};
@@ -352,6 +351,8 @@ class _ChatPageState extends ConsumerState<ChatPage>
       TextEditingController();
 
   // ── Auto-scroll / scroll-to-bottom state ──
+  final _readingSelections = <ReadingSelectionStarted>{};
+
   /// Whether auto-scrolling is enabled. Initially false — user must click
   /// the scroll-to-bottom button to enable it. Disabled when user scrolls up.
   bool _autoScrollEnabled = false;

@@ -1,0 +1,666 @@
+// Adapted from dsh-Go c7a17b1, MarkdownBody. See NOTICE.md (AGPL-3.0,
+// portions from PiPilot, MIT, Copyright (c) 2026 CikeSeven).
+import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:gpt_markdown/gpt_markdown.dart';
+import 'package:stroom/l10n/app_localizations.dart';
+import 'package:stroom/widgets/code_block_source_widget.dart';
+import 'package:stroom/widgets/html_code_block_widget.dart';
+import 'package:stroom/widgets/science/scientific_diagram.dart';
+import 'package:stroom/widgets/science/science_renderer.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'markdown_math.dart';
+import 'live_markdown_preview.dart';
+import 'math_syntax.dart';
+import 'preview.dart';
+import 'source_selection.dart';
+import 'stream_repair.dart';
+import 'table_syntax.dart';
+
+typedef ChatSearch = ({String query, int start, int current});
+
+/// dsh-Go's message preparation and gpt_markdown rendering for both the
+/// transcript and Select text. Selection offsets always use the raw input.
+class ChatMarkdown extends StatefulWidget {
+  const ChatMarkdown(
+      {super.key,
+      required this.data,
+      this.streaming = false,
+      this.livePreview,
+      this.plainText,
+      this.selectable = true,
+      this.incremental = false,
+      this.incrementalKey,
+      this.incrementalAppend,
+      this.incrementalSequence,
+      this.incrementalInitialUpdateCount = 0,
+      this.fullTextOnInvalidation,
+      this.search,
+      this.secondary = false});
+  final String data;
+  final TextSpan? plainText;
+  final LiveMarkdownPreview? livePreview;
+  final bool streaming, selectable, incremental, secondary;
+  final Object? incrementalKey;
+  final int? incrementalSequence;
+  final int incrementalInitialUpdateCount;
+  final String? incrementalAppend;
+  final ValueGetter<String>? fullTextOnInvalidation;
+  final ChatSearch? search;
+  // The search parser treats unescaped pairs of dollars as math. After
+  // normalization only literal prices remain, so keep them searchable.
+  static final _optionPrefix = RegExp(
+      r'^((?:>[ \t]*)*(?:(?:[-+*]|\d+[.)])[ \t]+)?)(?:\[[xX ]\]|\([xX ]\)) ',
+      multiLine: true);
+  static String searchSource(String text) {
+    if (text.contains('<'))
+      text = SourceProjection(text, search: true).withoutTags;
+    return withoutTableBorders(normalizeMath(text, search: true)
+        .replaceAll(r'\$', r'$')
+        .replaceAll(r'$', '&#36;')
+        .replaceAllMapped(_optionPrefix, (m) => m[1]!));
+  }
+
+  static String prepareSource(String text, {bool streaming = false}) {
+    final source = boldTableHeaders(normalizeMath(text, streaming: streaming));
+    return streaming ? repairStreamingMarkdown(source) : source;
+  }
+
+  static final _themes = Expando<GptMarkdownThemeData>('chatMarkdown');
+  static GptMarkdownThemeData _themeFor(ThemeData theme) =>
+      _themes[theme] ??= _buildTheme(theme);
+  static GptMarkdownThemeData _buildTheme(ThemeData theme) {
+    final colors = theme.colorScheme;
+    TextStyle heading(double size, {double height = 1.45}) => TextStyle(
+        fontSize: size,
+        fontWeight: FontWeight.w600,
+        height: height,
+        color: colors.onSurface,
+        leadingDistribution: TextLeadingDistribution.even);
+    return GptMarkdownThemeData(
+      brightness: theme.brightness,
+      h1: heading(20, height: 1.4),
+      h2: heading(18, height: 1.4),
+      h3: heading(16.5),
+      h4: heading(16),
+      h5: heading(15),
+      h6: heading(15),
+      hrLineThickness: .5,
+      hrLineColor: colors.outlineVariant,
+      hrLinePadding: const EdgeInsets.symmetric(vertical: 12),
+      linkColor: colors.primary,
+      linkHoverColor: colors.primary,
+      autoAddDividerLineAfterH1: false,
+      inlineCode: InlineCodeStyle(
+          fontFamily: 'monospace',
+          fontSizeFactor: .875,
+          color: colors.onSurface,
+          backgroundColor: colors.surfaceContainerHigh,
+          borderColor: colors.outlineVariant,
+          borderWidth: .5,
+          borderRadius: const Radius.circular(4),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1)),
+      styleSheet: GptMarkdownStyleSheet(
+        blockQuote: BlockQuoteStyle(
+            barWidth: 3,
+            barColor: colors.outlineVariant,
+            barRadius: const Radius.circular(2),
+            textStyle: TextStyle(color: colors.onSurfaceVariant)),
+        list: ListStyle(
+            bulletColor: colors.onSurfaceVariant,
+            bulletSize: 5,
+            markerTextStyle: TextStyle(color: colors.onSurfaceVariant)),
+        link: LinkStyle(
+            color: colors.primary,
+            hoverColor: colors.primary,
+            decoration: TextDecoration.underline,
+            decorationThickness: .6),
+        hr: HrStyle(thickness: .5, color: colors.outlineVariant),
+        table: TableStyle(
+          borderColor: colors.onSurface.withValues(
+              alpha: theme.brightness == Brightness.dark ? .18 : .14),
+          borderWidth: .5,
+          borderRadius: const Radius.circular(12),
+          headerBackground: colors.surfaceContainerHigh,
+          cellPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          columnWidth: const MinColumnWidth(
+              IntrinsicColumnWidth(), FixedColumnWidth(260)),
+          overflow: TableOverflow.scroll,
+        ),
+      ),
+    );
+  }
+
+  @override
+  State<ChatMarkdown> createState() => _ChatMarkdownState();
+}
+
+class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
+  final _selectionOwners = <Object>{};
+  LiveMarkdownPreview? _live;
+  String Function(int, int)? _frozenSlice;
+  LiveMarkdownPreview? get _preview => widget.livePreview ?? _live;
+  String? _frozen;
+  TextSpan? _frozenPlain;
+  bool _frozenRaw = false;
+  bool? _frozenStreaming;
+  bool get _streaming =>
+      _frozenStreaming ?? (widget.streaming || widget.incremental);
+  String get _data => _preview?.displayFragments.join() ?? widget.data;
+  LiveMarkdownPreview? _initial() => widget.incremental
+      ? LiveMarkdownPreview(
+          widget.fullTextOnInvalidation?.call() ?? widget.data,
+          initialUpdates: widget.incrementalInitialUpdateCount,
+          lastSequence: widget.incrementalSequence)
+      : null;
+  @override
+  void initState() {
+    super.initState();
+    _live = _initial();
+  }
+
+  @override
+  void didUpdateWidget(ChatMarkdown oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.incremental ||
+        _live == null ||
+        oldWidget.incrementalKey != widget.incrementalKey ||
+        widget.incrementalAppend == null) {
+      _live = _initial();
+    } else if (oldWidget.incrementalSequence != widget.incrementalSequence) {
+      final sequence = oldWidget.incrementalSequence;
+      if (sequence != null && widget.incrementalSequence == sequence + 1) {
+        _live!.append(widget.incrementalAppend!,
+            sequence: widget.incrementalSequence);
+      } else {
+        _live = _initial();
+      }
+    }
+  }
+
+  Widget _code(BuildContext context, String info, String code, bool closed) {
+    final name = info.trim().split(RegExp(r'\s+')).first.toLowerCase();
+    final language = name.endsWith('-mermaid') ? 'mermaid' : name;
+    final pending = !closed && _streaming;
+    if (language == pendingMathLanguage)
+      return sourceAtom(MathSource(
+          source: code, style: Theme.of(context).textTheme.bodyLarge!));
+    final isTeX = const {'math', 'latex', 'tex', 'mhchem'}.contains(language);
+    final drawing = MarkdownMath.isDrawing(code);
+    if (isTeX && !drawing) {
+      final tex = language == 'mhchem' && !code.contains(r'\ce{')
+          ? '\\ce{' + code.trim() + '}'
+          : code.trim();
+      final style = Theme.of(context).textTheme.bodyLarge!;
+      return sourceAtom(pending
+          ? MathSource(source: code, style: style)
+          : MarkdownMath.zoomable(tex, style, true));
+    }
+    if (ScienceRenderer.languages.contains(language) || isTeX) {
+      return sourceAtom(ScientificDiagram(
+          language: isTeX ? 'latex' : language,
+          source: code,
+          streaming: pending));
+    }
+    return sourceAtom(language == 'html'
+        ? HtmlCodeBlockWidget(
+            htmlCode: code, language: language, isStreaming: pending)
+        : CodeBlockSourceView(
+            code: code, language: language, isStreaming: pending));
+  }
+
+  Widget _body(BuildContext context, String text,
+      {int start = 0, ValueChanged<int>? onMatchEnd}) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final style = widget.secondary
+        ? theme.textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant)
+        : theme.textTheme.bodyLarge?.copyWith(color: colors.onSurface);
+    final search = widget.search;
+    var prepared = ChatMarkdown.prepareSource(text, streaming: _streaming);
+    final directives = <InlineDirective>[];
+    final autoHighlights = <int, List<(int, int, bool)>>{};
+    var autoIndex = 0;
+    TextSpan marked(String text, TextStyle style, bool active) => TextSpan(
+        text: text,
+        style: style.copyWith(
+            backgroundColor: active ? Colors.orangeAccent : Colors.yellow,
+            color: Colors.black87,
+            fontWeight: active ? FontWeight.bold : FontWeight.normal));
+
+    if (search != null && search.query.isNotEmpty) {
+      var projection = SourceProjection(prepared, search: true);
+      final expanded = projection.searchMarkup;
+      if (expanded != prepared) {
+        prepared = expanded;
+        projection = SourceProjection(prepared, search: true);
+      }
+      final hits = projection.matches(search.query);
+      var open = '\uE680', close = '\uE681';
+      while (prepared.contains(open)) {
+        open += '\uE680';
+      }
+      while (prepared.contains(close)) {
+        close += '\uE681';
+      }
+      final output = StringBuffer();
+      var cursor = 0, index = start;
+      var url = 0;
+      for (final hit in hits) {
+        final active = index++ == search.current;
+        void highlight(int start, int end) {
+          if (start >= end) return;
+          output
+            ..write(prepared.substring(cursor, start))
+            ..write(start == hit.start ? hit.before : '')
+            ..write(open)
+            ..write(active ? '1' : '0')
+            ..write(start == hit.start && end == hit.end
+                ? hit.visible
+                : prepared.substring(start, end))
+            ..write(close)
+            ..write(end == hit.end ? hit.after : '');
+          cursor = end;
+        }
+
+        // A single search occurrence can include prose and one or more
+        // links. Decorate the URL span without editing its destination.
+        var from = hit.start;
+        while (url < projection.autoLinks.length) {
+          final link = projection.autoLinks[url];
+          if (link.start >= hit.end) break;
+          if (link.end <= from) {
+            url++;
+            continue;
+          }
+          highlight(from, link.start);
+          final a = from.clamp(link.start, link.end);
+          final b = hit.end.clamp(link.start, link.end);
+          (autoHighlights[url] ??= [])
+              .add((a - link.start, b - link.start, active));
+          from = b;
+          if (from == hit.end) break;
+          url++;
+        }
+        highlight(from, hit.end);
+      }
+      onMatchEnd?.call(index);
+      output.write(prepared.substring(cursor));
+      prepared = output.toString();
+      directives.add(InlineDirective(
+          open: open,
+          close: close,
+          builder: (context, payload, style) {
+            final active = payload.startsWith('1');
+            return marked(payload.substring(1), style, active);
+          }));
+    }
+    // The engine's image builder omits alt text. Read it from the same
+    // source intervals used by selection, only when an image is built.
+    late final labels = SourceProjection(text).imageLabels;
+    final imageIndexes = <String, int>{};
+    String? tappedAlt;
+    void openLink(String url) {
+      final uri = Uri.tryParse(url);
+      if (uri != null &&
+          const {'https', 'http', 'mailto'}.contains(uri.scheme)) {
+        launchUrl(uri, mode: LaunchMode.externalApplication);
+      }
+    }
+
+    // If an address occurs twice, a cached first paragraph would skip
+    // its builder and shift the following label to the wrong occurrence.
+    final repeatedImage =
+        (text.contains('![') || text.toLowerCase().contains('<img')) &&
+            labels.values.any((alts) => alts.length > 1);
+    return GptMarkdownTheme(
+      gptThemeData: ChatMarkdown._themeFor(theme),
+      child: GptMarkdown(
+        prepared,
+        // The engine caches unchanged spans across builder changes.
+        // Invalidate pending fences and URL-only search highlights.
+        key: ValueKey((
+          _streaming,
+          autoHighlights.isEmpty ? null : (search, start),
+          repeatedImage || autoHighlights.isNotEmpty ? prepared : null
+        )),
+        style: style,
+        followLinkColor: false,
+        isStreaming: false,
+        textDirection: Directionality.of(context),
+        inlineDirectives: directives.isEmpty ? null : directives,
+        inlineLinkBuilder: autoHighlights.isEmpty
+            ? null
+            : (link) {
+                if (!link.isAutolink) return link.defaultSpan();
+                final spans = <InlineSpan>[];
+                var cursor = 0;
+                final ranges = autoHighlights[autoIndex++];
+                if (ranges == null || ranges.last.$2 > link.label.length)
+                  return link.defaultSpan();
+                for (final (a, b, active) in ranges) {
+                  if (cursor < a)
+                    spans.add(TextSpan(
+                        text: link.label.substring(cursor, a),
+                        style: link.style));
+                  spans.add(
+                      marked(link.label.substring(a, b), link.style, active));
+                  cursor = b;
+                }
+                if (cursor < link.label.length)
+                  spans.add(TextSpan(
+                      text: link.label.substring(cursor), style: link.style));
+                return link.defaultSpan(children: spans);
+              },
+        imageBuilder: (context, url, width, height) {
+          final current = imageIndexes[url] ?? 0;
+          imageIndexes[url] = current + 1;
+          final image = labels[url]?.elementAtOrNull(current);
+          final alt = image?.alt;
+          final target = image?.target;
+          void preview() =>
+              previewContent(context, (_) => _image(url, null, null, alt));
+          // Let gpt_markdown arbitrate pointer taps. Inside a link the
+          // engine calls onLinkTap instead of onImageTap.
+          return sourceAtom(Listener(
+              onPointerDown: (_) => tappedAlt = alt,
+              child: Semantics(
+                  label: alt == null
+                      ? AppLocalizations.of(context)!.mediaPreview
+                      : null,
+                  button: true,
+                  child: FocusableActionDetector(
+                      mouseCursor: SystemMouseCursors.click,
+                      actions: {
+                        ActivateIntent:
+                            CallbackAction<ActivateIntent>(onInvoke: (_) {
+                          if (target == null) {
+                            preview();
+                          } else {
+                            openLink(target);
+                          }
+                          return null;
+                        })
+                      },
+                      child: Builder(
+                          builder: (context) => DecoratedBox(
+                              position: DecorationPosition.foreground,
+                              decoration: BoxDecoration(
+                                  border: Focus.of(context).hasFocus
+                                      ? Border.all(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary,
+                                          width: 2)
+                                      : null),
+                              child: _image(url, width, height, alt)))))));
+        },
+        onImageTap: (url) {
+          final alt = tappedAlt ?? labels[url]?.firstOrNull?.alt;
+          previewContent(context, (_) => _image(url, null, null, alt));
+        },
+        onLinkTap: (url, title) => openLink(url),
+        checkboxBuilder: (_, checked, label, _) => _option(checked, label),
+        radioOptionBuilder: (_, checked, label, _) =>
+            _option(checked, label, radio: true),
+        codeBuilder: _code,
+        inlineLatexBuilder: MarkdownMath.inline,
+        blockLatexBuilder: MarkdownMath.block,
+      ),
+    );
+  }
+
+  // The package's default controls expect a material_ui Material ancestor.
+  // Chat uses Flutter Material and these model-generated options are read-only.
+  Widget _option(bool checked, Widget label, {bool radio = false}) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Semantics(
+              checked: checked,
+              inMutuallyExclusiveGroup: radio,
+              child: Icon(
+                  radio
+                      ? (checked
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_unchecked)
+                      : (checked
+                          ? Icons.check_box_outlined
+                          : Icons.check_box_outline_blank),
+                  size: 18)),
+          const SizedBox(width: 6),
+          Flexible(child: label),
+        ],
+      );
+
+  Widget _image(String url, double? width, double? height, String? alt) {
+    double? bounded(double? value) =>
+        value != null && value.isFinite && value > 0
+            ? value.clamp(1.0, 2048.0)
+            : null;
+    width = bounded(width);
+    height = bounded(height);
+    final uri = Uri.tryParse(url);
+    final label = alt ?? AppLocalizations.of(context)!.chatImageLoadFailed;
+    final error = Semantics(
+        label: label,
+        image: true,
+        excludeSemantics: true,
+        child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 6,
+            children: [const Icon(Icons.broken_image_outlined), Text(label)]));
+    if (uri == null) return error;
+    final network = uri.scheme == 'https' || uri.scheme == 'http';
+    final asset = uri.scheme.isEmpty;
+    if (uri.path.toLowerCase().endsWith('.svg')) {
+      if (asset)
+        return SvgPicture.asset(url,
+            semanticsLabel: alt,
+            width: width,
+            height: height,
+            errorBuilder: (_, _, _) => error);
+      if (network)
+        return SvgPicture.network(url,
+            semanticsLabel: alt,
+            width: width,
+            height: height,
+            errorBuilder: (_, _, _) => error);
+    }
+    final ImageProvider provider;
+    if (network) {
+      provider = NetworkImage(url);
+    } else if (asset) {
+      provider = AssetImage(url);
+    } else if (uri.scheme == 'data' &&
+        uri.data?.mimeType.startsWith('image/') == true) {
+      try {
+        final bytes = uri.data!.contentAsBytes();
+        if (uri.data!.mimeType == 'image/svg+xml')
+          return SvgPicture.memory(bytes,
+              semanticsLabel: alt,
+              width: width,
+              height: height,
+              errorBuilder: (_, _, _) => error);
+        provider = MemoryImage(bytes);
+      } on FormatException {
+        return error;
+      }
+    } else {
+      return error;
+    }
+    return Image(
+        image: provider,
+        semanticLabel: alt,
+        width: width,
+        height: height,
+        fit: BoxFit.contain,
+        errorBuilder: (_, _, _) => error);
+  }
+
+  Widget _table(BuildContext context, String raw, String prefix, int start,
+      ValueChanged<int> onMatchEnd) {
+    final l = AppLocalizations.of(context)!;
+    return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _body(context, prefix + raw, start: start, onMatchEnd: onMatchEnd),
+          Wrap(children: [
+            IconButton(
+                tooltip: l.chatCopy,
+                onPressed: () => copySource(context, raw),
+                icon: const Icon(Icons.copy, size: 18)),
+            IconButton(
+                tooltip: l.htmlFullscreen,
+                onPressed: () => previewContent(
+                    context,
+                    (context) => MediaQuery.withClampedTextScaling(
+                        minScaleFactor: 1.25,
+                        child: _body(context, prefix + raw)),
+                    source: raw),
+                icon: const Icon(Icons.fullscreen, size: 20)),
+          ]),
+        ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final plain = _frozen != null ? _frozenPlain : widget.plainText;
+    final text = _frozen ?? _data;
+    final raw =
+        _frozen != null ? _frozenRaw : (_preview?.exceedsBudget ?? false);
+    final slice = _frozen != null
+        ? _frozenSlice
+        : _preview?.selectionSource(
+            widget.fullTextOnInvalidation ?? () => widget.data);
+    final body = plain != null
+        ? Text.rich(plain, style: Theme.of(context).textTheme.bodyMedium)
+        : raw
+            ? Text(text)
+            : _blocks(context, text);
+    if (!widget.selectable) return body;
+    void select(Object owner, bool selected) {
+      if (selected) {
+        _selectionOwners.add(owner);
+      } else {
+        _selectionOwners.remove(owner);
+      }
+      final active = _selectionOwners.isNotEmpty;
+      if (!_changeSelection(active)) return;
+      if (active) {
+        _frozenStreaming = _streaming;
+        _frozen = text;
+        _frozenPlain = plain;
+        _frozenRaw = raw;
+        _frozenSlice = slice;
+      } else {
+        _frozen = null;
+        _frozenPlain = null;
+        _frozenSlice = null;
+        final previousMode = _frozenStreaming;
+        _frozenStreaming = null;
+        if (plain != widget.plainText ||
+            text != _data ||
+            previousMode != _streaming ||
+            raw != (_preview?.exceedsBudget ?? false))
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) setState(() {});
+          });
+      }
+    }
+
+    return NotificationListener<CodeSelectionStarted>(
+        onNotification: (selection) {
+          select(selection, true);
+          selection.onEnd(() {
+            if (mounted) select(selection, false);
+          });
+          return true;
+        },
+        child: SourceSelection(
+            source: text,
+            raw: raw || plain != null,
+            rawSlice: slice,
+            streaming: _streaming,
+            onChanged: (active) => select(this, active),
+            child: body));
+  }
+
+  Widget _blocks(BuildContext context, String text) {
+    final blocks = <Widget>[];
+    final search = widget.search;
+    var ordinal = search?.start ?? 0;
+    void advance(int end) => ordinal = end;
+
+    var cursor = 0;
+    late final prefix = referencePrefix(text);
+    for (final table in chatBlockRanges(text, streaming: _streaming)) {
+      final before = text.substring(cursor, table.start);
+      if (before.trim().isNotEmpty)
+        blocks.add(_body(context, prefix + before,
+            start: ordinal, onMatchEnd: advance));
+      final raw = text.substring(table.start, table.end);
+      cursor = table.end;
+      if (table.code) {
+        blocks.add(_code(context, '', raw.replaceAll(codeIndent, ''), true));
+        continue;
+      }
+      blocks.add(Padding(
+          padding: const EdgeInsets.only(top: 12, bottom: 4),
+          child: _table(context, raw, prefix, ordinal, advance)));
+    }
+    final rest = text.substring(cursor);
+    if (rest.trim().isNotEmpty || blocks.isEmpty)
+      blocks.add(
+          _body(context, cursor == 0 ? rest : prefix + rest, start: ordinal));
+    return blocks.length == 1
+        ? blocks.first
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: blocks);
+  }
+}
+
+class ReadingSelectionStarted extends Notification {
+  VoidCallback? onEnd;
+}
+
+// A selected bubble can be recycled without an explicit selection-clear event.
+mixin _ReadingSelection<T extends StatefulWidget> on State<T> {
+  ReadingSelectionStarted? _selection;
+
+  bool _changeSelection(bool active) {
+    if (active == (_selection != null)) return false;
+    if (active) {
+      _selection = ReadingSelectionStarted()..dispatch(context);
+    } else {
+      _selection?.onEnd?.call();
+      _selection = null;
+    }
+    return true;
+  }
+
+  @override
+  void dispose() {
+    _changeSelection(false);
+    super.dispose();
+  }
+}
+
+class ReadingSelectionArea extends StatefulWidget {
+  const ReadingSelectionArea({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<ReadingSelectionArea> createState() => _ReadingSelectionAreaState();
+}
+
+class _ReadingSelectionAreaState extends State<ReadingSelectionArea>
+    with _ReadingSelection {
+  @override
+  Widget build(BuildContext context) => SelectionArea(
+      onSelectionChanged: (value) =>
+          _changeSelection(value?.plainText.isNotEmpty ?? false),
+      child: widget.child);
+}

@@ -11,9 +11,11 @@
 import 'package:stroom/pages/chat/widgets/message_action_row.dart'
     show MessageActionRow, UserMessageMenu;
 import 'dart:async';
-import 'package:markdown_widget/markdown_widget.dart' show MarkdownWidget;
+import 'package:stroom/pages/chat/render/chat_markdown.dart';
+import 'package:stroom/pages/chat/render/markdown_math.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show SelectedContent;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -373,6 +375,324 @@ void main() {
         await tester.pump(const Duration(seconds: 1));
       });
     }
+
+    testWidgets('first token preserves the selected thought formula',
+        (tester) async {
+      final manager = _HangingStreamManager();
+      await tester.pumpWidget(_buildTestApp(manager));
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await _sendMessage(tester, 'question');
+      final c =
+          ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+      const id = 'test-conv';
+
+      manager.liveReasoning = [r'first $x$'];
+      c.read(isStreamingProvider(id).notifier).state = true;
+      c.read(streamingReasoningAppendProvider(id).notifier).state =
+          StreamingReasoningAppend(
+              sequence: 0, sectionIndex: 0, text: manager.liveReasoning.single);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('思考中'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.longPress(find.byType(MathFormula).last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      final markdown = tester.state(find.byType(ChatMarkdown).first);
+      c.read(streamingTextAppendProvider(id).notifier).state =
+          const StreamingTextAppend(
+              sequence: 0,
+              chunkIndex: 0,
+              text: 'answer',
+              hasMarkdownSyntax: false);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.state(find.byType(ChatMarkdown).first), same(markdown));
+      expect(find.byType(AdaptiveTextSelectionToolbar), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('finishing a stream keeps a live formula selected',
+        (tester) async {
+      final manager = _HangingStreamManager();
+      await tester.pumpWidget(_buildTestApp(manager));
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await _sendMessage(tester, 'question');
+      final c =
+          ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+      const id = 'test-conv';
+      const raw = r'first $x+y$';
+      manager.chunks = [raw];
+      c.read(isStreamingProvider(id).notifier).state = true;
+      c.read(streamingHasFirstTokenProvider(id).notifier).state = true;
+      c.read(streamingTextAppendProvider(id).notifier).state =
+          const StreamingTextAppend(
+              sequence: 0, chunkIndex: 0, text: raw, hasMarkdownSyntax: true);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.longPress(find.byType(MathFormula).last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      final markdown = tester.state(find.byType(ChatMarkdown).last);
+      final chat = tester.widget<Chat>(find.byType(Chat)).chatController;
+      final user = chat.messages
+          .whereType<TextMessage>()
+          .firstWhere((m) => m.text == 'question');
+      final answer = ChatMessage(
+          role: 'assistant', content: raw, id: chat.messages.last.id);
+      manager.pending.single.complete(StreamResult(
+          history: [
+            ChatMessage(role: 'user', content: 'question', id: user.id),
+            answer
+          ],
+          assistantMessage: answer,
+          textSections: [raw],
+          fullReply: raw));
+      c.read(isStreamingProvider(id).notifier).state = false;
+      for (var i = 0; i < 15; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(tester.state(find.byType(ChatMarkdown).last), same(markdown));
+      expect(find.byType(AdaptiveTextSelectionToolbar), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('finishing a tool turn keeps the intermediate formula selected',
+        (tester) async {
+      final manager = _HangingStreamManager();
+      await tester.pumpWidget(_buildTestApp(manager));
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await _sendMessage(tester, 'question');
+      final c =
+          ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+      const id = 'test-conv';
+      const raw = r'first $x+y$';
+      manager.chunks = [raw];
+      c.read(isStreamingProvider(id).notifier).state = true;
+      c.read(streamingHasFirstTokenProvider(id).notifier).state = true;
+      c.read(streamingTextAppendProvider(id).notifier).state =
+          const StreamingTextAppend(
+              sequence: 0, chunkIndex: 0, text: raw, hasMarkdownSyntax: true);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.longPress(find.byType(MathFormula).last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      final markdown = tester.state(find.byType(ChatMarkdown).last);
+      final chat = tester.widget<Chat>(find.byType(Chat)).chatController;
+      final user = chat.messages
+          .whereType<TextMessage>()
+          .firstWhere((m) => m.text == 'question');
+      final answer = ChatMessage(
+          role: 'assistant',
+          content: raw + 'final answer',
+          blocks: const [
+            TextBlock(text: raw),
+            ToolCallBlock(
+                id: 'query', name: 'search', status: ToolCallStatus.completed),
+            TextBlock(text: 'final answer')
+          ],
+          id: chat.messages.last.id);
+      manager.pending.single.complete(StreamResult(
+          history: [
+            ChatMessage(role: 'user', content: 'question', id: user.id),
+            answer
+          ],
+          assistantMessage: answer,
+          textSections: [raw, 'final answer'],
+          toolCalls: const [
+            ToolCallData(
+                id: 'query',
+                name: 'search',
+                arguments: {},
+                status: ToolCallStatus.completed)
+          ],
+          toolCallRoundStarts: const [0],
+          fullReply: raw + 'final answer'));
+      c.read(isStreamingProvider(id).notifier).state = false;
+      for (var i = 0; i < 15; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.textContaining('final answer', findRichText: true),
+          findsWidgets);
+      expect(find.byType(ToolCallCard), findsOneWidget);
+      expect(tester.state(find.byType(ChatMarkdown).first), same(markdown));
+      expect(find.byType(AdaptiveTextSelectionToolbar), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets(
+        'code selection holds the stream and pauses follow until dismissal',
+        (tester) async {
+      final manager = _HangingStreamManager();
+      await tester.pumpWidget(_buildTestApp(manager));
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await _sendMessage(tester, 'question');
+      final c =
+          ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+      const id = 'test-conv';
+      final raw = 'long reply\n' * 60 + '```dart\nfinal x = 1;\n```';
+      manager.chunks = [raw];
+      c.read(isStreamingProvider(id).notifier).state = true;
+      c.read(streamingHasFirstTokenProvider(id).notifier).state = true;
+      c.read(streamingTextAppendProvider(id).notifier).state =
+          StreamingTextAppend(
+              sequence: 0, chunkIndex: 0, text: raw, hasMarkdownSyntax: true);
+      for (var i = 0; i < 15; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      ChatAnimatedList list() =>
+          tester.widget<ChatAnimatedList>(find.byType(ChatAnimatedList));
+      final scroll = list().scrollController!;
+      expect(scroll.position.maxScrollExtent, greaterThan(4));
+      scroll.jumpTo(scroll.position.maxScrollExtent);
+      await tester.pump();
+      final code = find.byWidgetPredicate(
+          (w) => w is SelectableText && (w.data?.contains('final x') ?? false));
+      await tester.longPress(code);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(
+          tester
+              .widget<EditableText>(find.descendant(
+                  of: code, matching: find.byType(EditableText)))
+              .controller
+              .selection
+              .isCollapsed,
+          isFalse);
+      expect(list().shouldScrollToEndWhenAtBottom, isFalse);
+      final next = '\n\n' + 'later text\n' * 25;
+      manager.chunks = [raw + next];
+      c.read(streamingTextAppendProvider(id).notifier).state =
+          StreamingTextAppend(
+              sequence: 1, chunkIndex: 0, text: next, hasMarkdownSyntax: true);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(code.hitTestable(), findsOneWidget);
+      expect(
+          find.textContaining('later text', findRichText: true), findsNothing);
+      FocusManager.instance.primaryFocus?.unfocus();
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(
+          find.textContaining('later text', findRichText: true), findsWidgets);
+    });
+    testWidgets(
+        'selection prevents scroll follow near the bottom until cleared',
+        (tester) async {
+      final manager = _HangingStreamManager();
+      await tester.pumpWidget(_buildTestApp(manager));
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await _sendMessage(tester, 'question');
+      final c =
+          ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+      const id = 'test-conv';
+      final raw = 'long reply\n' * 60 + 'end here';
+      manager.chunks = [raw];
+      c.read(isStreamingProvider(id).notifier).state = true;
+      c.read(streamingHasFirstTokenProvider(id).notifier).state = true;
+      c.read(streamingTextAppendProvider(id).notifier).state =
+          StreamingTextAppend(
+              sequence: 0, chunkIndex: 0, text: raw, hasMarkdownSyntax: false);
+      for (var i = 0; i < 15; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      ChatAnimatedList list() =>
+          tester.widget<ChatAnimatedList>(find.byType(ChatAnimatedList));
+      final scroll = list().scrollController!;
+      expect(scroll.position.maxScrollExtent, greaterThan(4));
+      scroll.jumpTo(scroll.position.maxScrollExtent);
+      await tester.pump();
+      final selection = tester.widget<SelectionArea>(find
+          .descendant(
+              of: find.byType(ChatMarkdown).last,
+              matching: find.byType(SelectionArea))
+          .last);
+      selection.onSelectionChanged!(const SelectedContent(plainText: 'end'));
+      await tester.pump();
+      scroll.jumpTo(scroll.position.maxScrollExtent - 2);
+      await tester.pump();
+      expect(list().shouldScrollToEndWhenAtBottom, isFalse);
+      selection.onSelectionChanged!(null);
+      scroll.jumpTo(scroll.position.maxScrollExtent);
+      await tester.pump();
+      expect(list().shouldScrollToEndWhenAtBottom, isTrue);
+    });
+    testWidgets('plain selection survives first Markdown and finalization',
+        (tester) async {
+      final manager = _HangingStreamManager();
+      await tester.pumpWidget(_buildTestApp(manager));
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await _sendMessage(tester, 'question');
+      final c =
+          ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+      const id = 'test-conv';
+      const raw = 'first answer';
+      manager.chunks = [raw];
+      c.read(isStreamingProvider(id).notifier).state = true;
+      c.read(streamingHasFirstTokenProvider(id).notifier).state = true;
+      c.read(streamingTextAppendProvider(id).notifier).state =
+          const StreamingTextAppend(
+              sequence: 0, chunkIndex: 0, text: raw, hasMarkdownSyntax: false);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.longPress(
+          find.textContaining('first answer', findRichText: true).last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      final markdown = tester.state(find.byType(ChatMarkdown).last);
+      manager.chunks = [raw + r' $x$'];
+      c.read(streamingTextAppendProvider(id).notifier).state =
+          const StreamingTextAppend(
+              sequence: 1,
+              chunkIndex: 0,
+              text: r' $x$',
+              hasMarkdownSyntax: true);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(AdaptiveTextSelectionToolbar), findsOneWidget);
+      final chat = tester.widget<Chat>(find.byType(Chat)).chatController;
+      final user = chat.messages
+          .whereType<TextMessage>()
+          .firstWhere((m) => m.text == 'question');
+      final answer = ChatMessage(
+          role: 'assistant',
+          content: manager.chunks.single,
+          id: chat.messages.last.id);
+      manager.pending.single.complete(StreamResult(
+          history: [
+            ChatMessage(role: 'user', content: 'question', id: user.id),
+            answer
+          ],
+          assistantMessage: answer,
+          textSections: manager.chunks,
+          fullReply: manager.chunks.single));
+      c.read(isStreamingProvider(id).notifier).state = false;
+      for (var i = 0; i < 15; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(tester.state(find.byType(ChatMarkdown).last), same(markdown));
+      expect(find.byType(AdaptiveTextSelectionToolbar), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 1));
+    });
+
     for (final legacy in [false, true]) {
       testWidgets('reply commands follow nonblank deltas legacy=$legacy',
           (tester) async {
@@ -414,7 +734,7 @@ void main() {
 
         await publish('   ', false);
         if (!legacy) {
-          await tester.longPress(find.byType(SelectableText).last);
+          await tester.longPress(find.byType(ChatMarkdown).last);
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 300));
           expect(find.byType(BottomSheet), findsNothing);
@@ -459,9 +779,9 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       final inline = find.byWidgetPredicate((w) =>
-          w is MarkdownWidget &&
+          w is ChatMarkdown &&
           w.key.toString().contains('reasoning-markdown:'));
-      expect(tester.widget<MarkdownWidget>(inline).incremental, isTrue);
+      expect(tester.widget<ChatMarkdown>(inline).incremental, isTrue);
       await tester.tap(find.byIcon(Icons.open_in_full));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
@@ -527,7 +847,9 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       }
 
-      await tester.longPress(find.byType(UserMessageMenu).first);
+      await tester.tap(find.descendant(
+          of: find.byType(UserMessageMenu).first,
+          matching: find.byIcon(Icons.more_horiz)));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(find.byIcon(Icons.edit_outlined).first);

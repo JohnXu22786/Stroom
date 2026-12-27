@@ -102,7 +102,9 @@ void main() {
       return finishDeletion.future;
     };
 
-    await tester.longPress(find.byType(UserMessageMenu).first);
+    await tester.tap(find.descendant(
+        of: find.byType(UserMessageMenu).first,
+        matching: find.byIcon(Icons.more_horiz)));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byIcon(Icons.delete_outline).first);

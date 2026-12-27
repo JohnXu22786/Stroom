@@ -34,6 +34,7 @@ extension _ChatPageUiExt on _ChatPageState {
     return view.viewInsets.bottom / view.devicePixelRatio;
   }
 
+  // Keep the live turn in place while reading expanded rows or selecting text.
   bool _onProcessExpansion(String messageId) {
     if (messageId == _streamingMsgId) _keptOpenTurnId = _streamingMsgId;
     // Following each expansion frame would scroll the tapped header
@@ -239,7 +240,7 @@ extension _ChatPageUiExt on _ChatPageState {
     if (isAtBottom) {
       // At bottom — user sees latest messages: enable auto-scroll so new
       // messages automatically keep them at the bottom.
-      if (!_autoScrollEnabled) {
+      if (!_autoScrollEnabled && _readingSelections.isEmpty) {
         setState(() {
           if (_chatScrollController.hasClients &&
               _chatScrollController.position.maxScrollExtent > 0) {

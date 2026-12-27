@@ -141,7 +141,8 @@ Future<void> _edit(WidgetTester tester, {required bool last}) async {
   final bubble = last ? messages.last : messages.first;
   await tester.ensureVisible(bubble);
   await tester.pump();
-  await tester.longPress(bubble);
+  await tester.tap(
+      find.descendant(of: bubble, matching: find.byIcon(Icons.more_horiz)));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 300));
   await tester.tap(find.byIcon(Icons.edit_outlined));

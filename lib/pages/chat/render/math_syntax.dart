@@ -1,0 +1,526 @@
+// Adapted from dsh-Go c7a17b1 (AGPL-3.0), see NOTICE.md.
+// Turns the maths delimiters models write into the ones gpt_markdown parses,
+// without mistaking prices for formulas.
+//
+// The rules follow remark-math / Pandoc (`tex_math_dollars`), which is what
+// ChatGPT-style renderers converge on:
+//
+// * `$…$` is inline maths when the opening `$` is followed by a non-space,
+//   the closing `$` is preceded by a non-space and not followed by a digit,
+//   and both are on one line — so `$5 and $10`, `$5-$10`, `5$ 和 10$` stay
+//   prose;
+// * `$$…$$` is display maths and may span lines;
+// * `\(…\)` and `\[…\]` are passed through (gpt_markdown parses them itself);
+// * nothing inside code (fences or code spans) is touched, and `\$` is a
+//   literal dollar.
+
+import 'package:gpt_markdown/plusparse/definitions.dart';
+import 'package:gpt_markdown/plusparse/html_tags.dart' as html;
+import 'package:gpt_markdown/plusparse/scanner.dart'
+    show isMathBody, indentWidth, listMarkerAt;
+
+final codeIndent = RegExp(r'^(?:    |\t)', multiLine: true);
+
+/// Keep document-wide reference links available to independently rendered
+/// table and prose fragments. Let the engine decide which labels are defined.
+Map<int, int> referenceRanges(String source, MarkdownDefinitions definitions) {
+  final ranges = <int, int>{};
+  if (!source.contains(']:')) return ranges;
+  final lines = source.split('\n');
+  var offset = 0;
+  for (var i = 0; i < lines.length;) {
+    final entry = linkDefinitionIn(lines, i);
+    if (entry == null || definitions.link(entry.label) != entry.definition) {
+      offset += lines[i++].length + 1;
+      continue;
+    }
+    final start = offset;
+    while (i < entry.next) {
+      offset += lines[i++].length + 1;
+    }
+    ranges[start] = offset - 1;
+  }
+  return ranges;
+}
+
+// Link targets share the same boundaries for math normalization and copying.
+// An escaped parenthesis is part of the destination.
+const inlineDestinationPattern =
+    r'\((?:\\[^\n]|[^()\\\n]|\((?:\\[^\n]|[^()\\\n])*\))*\)';
+
+// gpt_markdown interprets punctuation-only bracket math as escaped prose.
+// Preserve explicit dollars around symbols by giving TeX an ordinary atom.
+String dollarBody(String tex) => isMathBody(tex.trim()) || tex.trim().isEmpty
+    ? tex
+    : r'\mathord{' + tex + '}';
+
+/// Info string of the fence that stands in for a display formula still
+/// streaming in (its closing `$$` / `\]` has not arrived): the code builder
+/// shows its source, muted, until the formula can be drawn whole.
+const pendingMathLanguage = 'dsh-math-pending';
+
+final displayEnvironment =
+    RegExp(r'\\begin\{((?:equation|align|gather)\*?)\}[\s\S]+?\\end\{\1\}');
+
+/// [source] with `$$…$$` rewritten to `\[…\]` and `$…$` to `\(…\)`.
+///
+/// When [streaming], a display formula left open at the end (`$$` or `\[`
+/// without its closer) becomes a [pendingMathLanguage] fence holding its
+/// source, so the half-written formula never flashes as an error or as
+/// Markdown-mangled prose.
+String normalizeMath(String source,
+    {bool streaming = false,
+    bool search = false,
+    void Function(int start, int end)? onIndentedCode,
+    void Function(int start, int end)? onProtectedRange}) {
+  if (!(onIndentedCode != null && codeIndent.hasMatch(source)) &&
+      !(onProtectedRange != null && source.contains('<')) &&
+      !source.contains(r'\begin{') &&
+      !source.contains(r'$') &&
+      !source.contains(r'\(') &&
+      !source.contains(r'\[')) {
+    return source;
+  }
+  return _MathScanner(
+          source, streaming, search, onProtectedRange, onIndentedCode)
+      .run();
+}
+
+/// Whether the `$` at [open] starts inline maths, and where its closing `$`
+/// is (-1 when it is prose).
+int inlineDollarCloser(String text, int open) {
+  final n = text.length;
+  if (open + 1 >= n) return -1;
+  if (open > 0 && text.codeUnitAt(open - 1) == _dollar) return -1;
+  final first = text.codeUnitAt(open + 1);
+  if (first == _dollar || _isSpace(first)) return -1;
+  var k = open + 1;
+  while (k < n) {
+    final c = text.codeUnitAt(k);
+    // One line only; and a backtick means the `$` belongs to code nearby.
+    if (c == _newline || c == _backtick) return -1;
+    if (c == _backslash && k + 1 < n) {
+      k += 2;
+      continue;
+    }
+    if (c == _dollar) break;
+    k += 1;
+  }
+  if (k >= n) return -1;
+  // Half of a `$$`.
+  if (k + 1 < n && text.codeUnitAt(k + 1) == _dollar) return -1;
+  // `$5 and $10`: the closer hugs the text before it, never a space.
+  if (_isSpace(text.codeUnitAt(k - 1))) return -1;
+  // `$5-$10`, `$5，$10`: a closer followed by a digit is the next price.
+  if (k + 1 < n && _isDigit(text.codeUnitAt(k + 1))) return -1;
+  final body = text.substring(open + 1, k);
+  // In `|$5|USD|$x$|` the second dollar opens the final cell's math.
+  // Do not consume it as the closing mark of `$5|USD|$`.
+  if (body.endsWith('|') &&
+      _isDigit(first) &&
+      ('|'.allMatches(body).length.isOdd ||
+          RegExp(r'[^|\s$][^|\n$]*\$[ \t]*(?:\||\r?$)', multiLine: true)
+                  .matchAsPrefix(text, k + 1) !=
+              null)) return -1;
+  // CJK prose can run straight from a price into the next formula.
+  if (_isDigit(first) &&
+      RegExp(r'^[0-9.,]+[，。！？、：；\u3400-\u9fff]').hasMatch(body) &&
+      RegExp(r'[^\s$\n][^$\n]*\$').matchAsPrefix(text, k + 1) != null)
+    return -1;
+  if (_readsAsPrices(body)) return -1;
+  return k;
+}
+
+/// `5 and 10` between two dollars (`$5 and 10$`): an amount followed by words
+/// and nothing a formula would contain.
+bool _readsAsPrices(String body) {
+  if (body.isEmpty || !_isDigit(body.codeUnitAt(0))) return false;
+  if (!body.contains(RegExp(r'\s'))) return false;
+  // Opening Markdown emphasis before the next formula is not an operator.
+  final candidate = body.replaceFirst(RegExp(r'\s[*_~]+$'), '');
+  return !candidate.contains(RegExp(r'[\\^_{}=+<>*/×÷−-]'));
+}
+
+/// The closing `$$` of a display formula whose body starts at [from], or
+/// -1. The formula does not run into a code fence.
+int displayDollarCloser(String text, int from) {
+  var end = text.indexOf(r'$$', from);
+  while (end > 0) {
+    var run = end;
+    while (run > from && text.codeUnitAt(run - 1) == _backslash) {
+      run--;
+    }
+    if ((end - run).isEven) break;
+    end = text.indexOf(r'$$', end + 1);
+  }
+  if (end == -1) return -1;
+  final body = text.substring(from, end);
+  if (body.trim().isEmpty) return -1;
+  for (final line in body.split('\n').skip(1)) {
+    if (_Fence.open(line) != null) return -1;
+  }
+  return end;
+}
+
+class _MathScanner {
+  _MathScanner(this.text, this.streaming, this.search, this.onProtectedRange,
+      this.onIndentedCode);
+  final void Function(int start, int end)? onIndentedCode;
+  final bool search;
+  final void Function(int start, int end)? onProtectedRange;
+
+  final String text;
+  final bool streaming;
+  final _out = StringBuffer();
+
+  int get _n => text.length;
+
+  // A token between dollar signs in a URL belongs to the address.
+  // Only the visible label is eligible for formula normalization.
+  static final _destination = RegExp(r'\]' + inlineDestinationPattern);
+  static final _address = RegExp(
+      r'<?(?:https?://|www\.|mailto:|xmpp:)(?:\\\||[^\s<>|])+',
+      caseSensitive: false);
+
+  void _display(int start, int stop, {int delimiter = 2}) {
+    onProtectedRange?.call(start, stop);
+    // Search splits paragraphs before removing bracket math. Hide the
+    // entire atom now so blank lines never expose TeX as searchable prose.
+    if (search) {
+      _out.write(r'\[0\]');
+      return;
+    }
+    final body = text.substring(start + delimiter, stop - delimiter);
+    _out
+      ..write(r'\[')
+      ..write(text[start] == r'$' ? dollarBody(body) : body)
+      ..write(r'\]');
+    // Keep a trailing sentence out of the parser's display closing line.
+    if (stop >= _n || text[stop] == '\n' || text[stop] == '\r') return;
+    if (text.substring(start, stop).contains('\n') &&
+        text.substring(stop, _lineEnd(stop)).trim().isNotEmpty) {
+      _out.write('\n');
+    }
+  }
+
+  int? _rawHtmlEnd(int start) {
+    if (text.startsWith('<!--', start)) {
+      final stop = text.indexOf('-->', start + 4);
+      return stop < 0 ? null : stop + 3;
+    }
+    final tag = html.htmlTagAt(text, start);
+    if (tag == null) return null;
+    final kind = html.MarkdownHtml.defaults[tag.name]?.kind;
+    if (kind == null) return null;
+    if (tag.closing || tag.isVoid) return tag.end;
+    if (kind != html.HtmlTagKind.code &&
+        kind != html.HtmlTagKind.codeBlock &&
+        kind != html.HtmlTagKind.hidden) return tag.end;
+    return html.matchingCloseTag(text, tag.name, tag.end, nested: false)?.end;
+  }
+
+  String run() {
+    var i = 0;
+    var lineStart = 0;
+    var atLineStart = true;
+    _Fence? fence;
+    var paragraphEnd = -1;
+    int? itemColumn;
+    late final definitions =
+        referenceRanges(text, MarkdownDefinitions.collect(text));
+    while (i < _n) {
+      if (atLineStart) {
+        atLineStart = false;
+        lineStart = i;
+        final lineEnd = _lineEnd(i);
+        final line = text.substring(i, lineEnd);
+        final open = fence;
+        if (open != null) {
+          if (open.closedBy(line)) fence = null;
+          _copyLine(i, lineEnd);
+          i = lineEnd < _n ? lineEnd + 1 : _n;
+          atLineStart = true;
+          continue;
+        }
+        // Skip standalone indented samples before interpreting dollars.
+        // List continuations are relative to their item's content column.
+        if (line.trim().isNotEmpty) {
+          final indent = indentWidth(line);
+          final afterBlank = i == 0 ||
+              i == 1 ||
+              text
+                  .substring(text.lastIndexOf('\n', i - 2) + 1, i - 1)
+                  .trim()
+                  .isEmpty;
+          if (afterBlank && indent < (itemColumn ?? 0)) itemColumn = null;
+          if (indent < 4)
+            itemColumn = listMarkerAt(line)?.contentCol ?? itemColumn;
+          if (afterBlank &&
+              indent >= (itemColumn ?? 0) + 4 &&
+              codeIndent.hasMatch(line)) {
+            var stop = lineEnd;
+            for (var next = lineEnd + 1; next < _n;) {
+              final nextEnd = _lineEnd(next);
+              final continuation = text.substring(next, nextEnd);
+              if (continuation.trim().isNotEmpty) {
+                if (!codeIndent.hasMatch(continuation)) break;
+                stop = nextEnd;
+              }
+              next = nextEnd + 1;
+            }
+            onIndentedCode?.call(i, stop);
+            _copyLine(i, stop);
+            i = stop < _n ? stop + 1 : _n;
+            atLineStart = true;
+            continue;
+          }
+        }
+        if (line.contains(']:') && definitions[i] != null) {
+          final stop = definitions[i]!;
+          _copyLine(i, stop);
+          i = stop < _n ? stop + 1 : _n;
+          atLineStart = true;
+          continue;
+        }
+        final opens = _Fence.open(line);
+        if (opens != null) {
+          fence = opens;
+          _copyLine(i, lineEnd);
+          i = lineEnd < _n ? lineEnd + 1 : _n;
+          atLineStart = true;
+          continue;
+        }
+      }
+      final c = text.codeUnitAt(i);
+      if (c == _newline) {
+        _out.writeCharCode(c);
+        i += 1;
+        atLineStart = true;
+        continue;
+      }
+      if (text[i] == '<') {
+        final stop = _rawHtmlEnd(i);
+        if (stop != null) {
+          onProtectedRange?.call(i, stop);
+          _out.write(text.substring(i, stop));
+          i = stop;
+          continue;
+        }
+      }
+      if (text[i] == ']' || text[i] == '<' || 'hHwWmMxX'.contains(text[i])) {
+        final target =
+            (text[i] == ']' ? _destination : _address).matchAsPrefix(text, i);
+        if (target != null) {
+          _out.write(target[0]);
+          i = target.end;
+          continue;
+        }
+      }
+      if (c == _backtick) {
+        if (i > paragraphEnd) paragraphEnd = _paragraphEnd(i);
+        final end = _codeSpanEnd(i, paragraphEnd);
+        _out.write(text.substring(i, end));
+        i = end;
+        continue;
+      }
+      if (c == _backslash && i + 1 < _n) {
+        final env = displayEnvironment.matchAsPrefix(text, i);
+        if (env != null) {
+          _display(i, env.end, delimiter: 0);
+          i = env.end;
+          continue;
+        }
+        final next = text.codeUnitAt(i + 1);
+        if (next == _openBracket || text[i + 1] == '(') {
+          final close =
+              text.indexOf(next == _openBracket ? r'\]' : r'\)', i + 2);
+          if (close >= 0) {
+            final body = text.substring(i + 2, close);
+            final formula = isMathBody(body.trim());
+            if (next == _openBracket && formula) {
+              _display(i, close + 2);
+            } else if (!formula) {
+              // Keep escaped punctuation visible in the index and prevent
+              // highlight directives making the pair look like math.
+              _out
+                ..write(next == _openBracket ? '&#91;' : '&#40;')
+                ..write(body)
+                ..write(next == _openBracket ? '&#93;' : '&#41;');
+            } else {
+              _out.write(text.substring(i, close + 2));
+            }
+            i = close + 2;
+            continue;
+          }
+        }
+        if (next == _openBracket && streaming && !text.contains(r'\]', i + 2)) {
+          _pending(i, 2, lineStart);
+          return _out.toString();
+        }
+        _out.write(text.substring(i, i + 2));
+        i += 2;
+        if (next == _newline) atLineStart = true;
+        continue;
+      }
+      if (c == _dollar) {
+        if (i + 1 < _n && text.codeUnitAt(i + 1) == _dollar) {
+          final end = displayDollarCloser(text, i + 2);
+          if (end != -1) {
+            _display(i, end + 2);
+            i = end + 2;
+            continue;
+          }
+          if (streaming && _hasDisplayBody(i + 2)) {
+            _pending(i, 2, lineStart);
+            return _out.toString();
+          }
+          _out.write(r'$$');
+          i += 2;
+          continue;
+        }
+        final end = inlineDollarCloser(text, i);
+        if (end != -1) {
+          _out
+            ..write(r'\(')
+            ..write(dollarBody(text.substring(i + 1, end)))
+            ..write(r'\)');
+          i = end + 1;
+          continue;
+        }
+      }
+      _out.writeCharCode(c);
+      i += 1;
+    }
+    return _out.toString();
+  }
+
+  int _lineEnd(int from) {
+    final end = text.indexOf('\n', from);
+    return end == -1 ? _n : end;
+  }
+
+  void _copyLine(int from, int lineEnd) {
+    _out.write(text.substring(from, lineEnd));
+    if (lineEnd < _n) _out.write('\n');
+  }
+
+  /// Whether an open `$$` at the end has anything but blanks after it — a
+  /// bare `$$` (or `$$$` of a price) is not worth a pending block yet.
+  bool _hasDisplayBody(int from) => text.substring(from).trim().isNotEmpty;
+
+  /// Where the paragraph holding [i] ends (a blank line, or the text's end).
+  int _paragraphEnd(int i) {
+    final blank = _blankLine.allMatches(text, i).firstOrNull;
+    return blank == null ? _n : blank.start;
+  }
+
+  static final _blankLine = RegExp(r'\n[ \t>]*\n');
+
+  /// End of the code span opening at [i] (past its closing backticks), or of
+  /// the backtick run itself when nothing closes it before [limit].
+  int _codeSpanEnd(int i, int limit) {
+    var run = 0;
+    while (i + run < _n && text.codeUnitAt(i + run) == _backtick) {
+      run += 1;
+    }
+    var k = i + run;
+    while (k < limit) {
+      final close = text.indexOf('`', k);
+      if (close == -1 || close >= limit) break;
+      var len = 0;
+      while (close + len < _n && text.codeUnitAt(close + len) == _backtick) {
+        len += 1;
+      }
+      if (len == run) return close + len;
+      k = close + len;
+    }
+    return i + run;
+  }
+
+  /// The rest of the text, from the opener at [at] ([length] code units), as
+  /// a [pendingMathLanguage] fence. The fence repeats the line's quote /
+  /// indent prefix so it stays inside the block the formula was in.
+  void _pending(int at, int length, int lineStart) {
+    onProtectedRange?.call(at, _n);
+    var prefixEnd = lineStart;
+    while (prefixEnd < at && _isPrefixChar(text.codeUnitAt(prefixEnd))) {
+      prefixEnd += 1;
+    }
+    final prefix = text.substring(lineStart, prefixEnd);
+    final rest = text.substring(at + length);
+    final fence = '`' * _fenceLength(rest);
+    if (prefixEnd < at) _out.write('\n$prefix');
+    _out
+      ..write(fence)
+      ..write(pendingMathLanguage)
+      ..write('\n');
+    final firstEnd = rest.indexOf('\n');
+    final first = firstEnd == -1 ? rest : rest.substring(0, firstEnd);
+    final after = firstEnd == -1 ? '' : rest.substring(firstEnd + 1);
+    if (first.trim().isNotEmpty) {
+      _out.write('$prefix${first.trimLeft()}');
+      if (firstEnd != -1) _out.write('\n$after');
+    } else {
+      _out.write(after);
+    }
+  }
+
+  /// A fence longer than any backtick run at the start of a line in [body].
+  static int _fenceLength(String body) {
+    var longest = 0;
+    for (final match
+        in RegExp(r'^[ \t>]*(`+)', multiLine: true).allMatches(body)) {
+      if (match.group(1)!.length > longest) longest = match.group(1)!.length;
+    }
+    return longest < 3 ? 3 : longest + 1;
+  }
+}
+
+/// An open code fence: its character, run length and quote depth.
+class _Fence {
+  const _Fence(this.char, this.length);
+
+  final int char;
+  final int length;
+
+  static final _opener = RegExp(
+      r'^[ \t]*(?:>[ \t]?)*[ \t]*(?:[-+*][ \t]+|\d+[.)][ \t]+)?(`{3,}|~{3,})');
+
+  /// The fence [line] opens, if it opens one.
+  static _Fence? open(String line) {
+    final match = _opener.firstMatch(line);
+    if (match == null) return null;
+    final run = match.group(1)!;
+    // A backtick fence's info string cannot contain backticks.
+    if (run.codeUnitAt(0) == _backtick && line.indexOf('`', match.end) != -1) {
+      return null;
+    }
+    return _Fence(run.codeUnitAt(0), run.length);
+  }
+
+  bool closedBy(String line) {
+    final match =
+        RegExp(r'^[ \t]*(?:>[ \t]?)*[ \t]*(`+|~+)[ \t]*\r?$').firstMatch(line);
+    if (match == null) return false;
+    final run = match.group(1)!;
+    return run.codeUnitAt(0) == char && run.length >= length;
+  }
+}
+
+const _dollar = 0x24;
+const _backslash = 0x5C;
+const _backtick = 0x60;
+const _newline = 0x0A;
+const _openBracket = 0x5B;
+
+bool _isDigit(int c) => c >= 0x30 && c <= 0x39;
+
+bool _isSpace(int c) =>
+    c == 0x20 ||
+    c == 0x09 ||
+    c == 0x0A ||
+    c == 0x0D ||
+    c == 0xA0 ||
+    c == 0x3000;
+
+bool _isPrefixChar(int c) => c == 0x20 || c == 0x09 || c == 0x3E /* > */;

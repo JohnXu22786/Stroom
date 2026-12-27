@@ -124,7 +124,8 @@ extension _ChatPageSearchExt on _ChatPageState {
             );
           } else {
             var textNodeOffset = 0;
-            for (final node in searchableMarkdownTextNodes(msg.content)) {
+            for (final node in searchableMarkdownTextNodes(
+                ChatMarkdown.searchSource(msg.content))) {
               matchOffsets.addAll(
                 caseInsensitiveMatchOffsets(node, query).map(
                   (match) =>

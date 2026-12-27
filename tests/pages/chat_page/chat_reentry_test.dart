@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:markdown_widget/markdown_widget.dart' show MarkdownWidget;
+import 'package:stroom/pages/chat/render/chat_markdown.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -286,7 +286,7 @@ void main() {
           find.descendant(
               of: find.byType(BottomSheet),
               matching: find.byWidgetPredicate((w) =>
-                  w is MarkdownWidget && w.selectable && w.data == expected)),
+                  w is ChatMarkdown && w.selectable && w.data == expected)),
           findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(seconds: 1));

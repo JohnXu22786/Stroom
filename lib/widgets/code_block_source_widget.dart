@@ -13,6 +13,12 @@ import 'package:stroom/utils/system_pick_utils.dart';
 import 'constrained_text.dart';
 import 'code_line_number_gutter.dart';
 
+/// Code uses its own editable selection outside a surrounding SelectionArea.
+class CodeSelectionStarted extends Notification {
+  final _listeners = <VoidCallback>[];
+  void onEnd(VoidCallback listener) => _listeners.add(listener);
+}
+
 /// A reusable widget that displays source code with line numbers and a
 /// toolbar of copy / save / wrap buttons, providing a consistent "code
 /// display area" UI form that matches what [HtmlCodeBlockWidget] uses.
@@ -280,8 +286,24 @@ class _CodeBlockSourceViewState extends State<CodeBlockSourceView> {
     }
   }
 
+  CodeSelectionStarted? _selection;
+
+  void _selecting(bool active) {
+    if ((_selection != null) == active) return;
+    if (active) {
+      _selection = CodeSelectionStarted()..dispatch(context);
+    } else {
+      final selection = _selection!;
+      _selection = null;
+      for (final listener in selection._listeners) {
+        listener();
+      }
+    }
+  }
+
   @override
   void dispose() {
+    _selecting(false);
     _copyFeedbackTimer?.cancel();
     _scrollController.removeListener(_reconcileScrollState);
     _scrollController.dispose();
@@ -741,11 +763,18 @@ class _CodeBlockSourceViewState extends State<CodeBlockSourceView> {
                   codeAreaWidth,
                 );
 
-                final codeSelectable = SelectableText(
-                  widget.code,
-                  style: codeStyle,
-                  cursorWidth: _selectableCursorWidth,
-                );
+                final codeSelectable = Focus(
+                    canRequestFocus: false,
+                    onFocusChange: (focused) {
+                      if (!focused) _selecting(false);
+                    },
+                    child: SelectableText(
+                      widget.code,
+                      style: codeStyle,
+                      cursorWidth: _selectableCursorWidth,
+                      onSelectionChanged: (selection, _) =>
+                          _selecting(!selection.isCollapsed),
+                    ));
 
                 return Row(
                   crossAxisAlignment: CrossAxisAlignment.start,

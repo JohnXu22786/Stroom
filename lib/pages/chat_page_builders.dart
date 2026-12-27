@@ -147,7 +147,13 @@ extension _ChatPageBuildersExt on _ChatPageState {
     // The same turn can expose process rows before and after the first
     // text token replaces TextStreamMessage with TextMessage.
     Widget buildMessage(Message message) {
-      final bubble = buildContents(message);
+      final bubble = NotificationListener<ReadingSelectionStarted>(
+          onNotification: (selection) {
+            _readingSelections.add(selection);
+            selection.onEnd = () => _readingSelections.remove(selection);
+            return _onProcessExpansion(message.id);
+          },
+          child: buildContents(message));
       if (isSentByMe) return bubble;
       return NotificationListener<ProcessExpansionNotification>(
         onNotification: (_) => _onProcessExpansion(message.id),
@@ -186,6 +192,9 @@ extension _ChatPageBuildersExt on _ChatPageState {
   ) {
     final list = ChatAnimatedList(
       itemBuilder: itemBuilder,
+      // Short transcripts still need a user scroll notification when the
+      // reader pulls at the top. Replies no longer contain a nested list.
+      physics: const AlwaysScrollableScrollPhysics(),
       onEndReached: _loadMoreMessages,
       scrollController: _chatScrollController,
       // 顶部"没有更多内容了"提示（用户滚到顶部且无更早历史消息时显示）。
@@ -311,7 +320,6 @@ extension _ChatPageBuildersExt on _ChatPageState {
         );
       } else {
         messageBubble = _buildAiMessageBubble(
-          actions: actions,
           message: message,
           isDark: isDark,
           isStreaming: isStreaming,
@@ -387,58 +395,38 @@ extension _ChatPageBuildersExt on _ChatPageState {
         !hasIncrementalLegacyReply &&
         (segments == null || segments.isEmpty) &&
         message.id == streamingMsgId) {
-      // This is the message currently being generated, so the streaming
-      // markdown config applies (mermaid blocks show "正在生成..." while
-      // the reply is still being produced — only while their fence is
-      // still open; closed blocks render immediately).
-      final streamingFenceInfoCache = _streamingFenceInfoCaches.putIfAbsent(
-        '${message.id}:textstream',
-        StreamingFenceInfoCache.new,
-      );
-      final config = buildMessageMarkdownConfig(
-        isDark: isDark,
-        conversationIsStreaming: isStreaming,
-        streamingMsgId: streamingMsgId,
-        messageId: message.id,
-        streamingText: streamingFullReply,
-        streamingFenceInfoCache: streamingFenceInfoCache,
-      );
       return withAssistantSpacing(
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-          child: MarkdownWidget(
-            data: streamingFullReply,
-            selectable: true,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            config: config,
-            markdownGenerator: markdownGenerator,
-          ),
+          child: ChatMarkdown(data: streamingFullReply, streaming: true),
         ),
       );
     }
-    // While the message is still in the textStream phase (no text token
-    // has arrived yet), render the live segments — tool call cards and
-    // inline reasoning buttons — exactly like the text message bubble
-    // does. Previously only the reasoning section buttons were rendered
-    // here, so a model that thought and then called tools without any
-    // text showed a pile of "思考完成" buttons and hid the tool calls
-    // until the first text token converted the message to a text message.
+    // Match the text-message subtree before the first answer token.
+    // Otherwise the type transition disposes expanded thoughts and
+    // their native selections even when the message ID is unchanged.
     if (segments != null && segments.isNotEmpty) {
-      return withAssistantSpacing(
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: _buildSegmentWidgets(
-              messageId: message.id,
-              segments: segments,
-              isDark: isDark,
-              isStreaming: isStreaming,
-              hasSearchMatch: false,
+      return Container(
+        key: _messageKeys.putIfAbsent(message.id, () => GlobalKey()),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              margin: const EdgeInsets.symmetric(vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: _buildSegmentWidgets(
+                    messageId: message.id,
+                    segments: segments,
+                    isDark: isDark,
+                    isStreaming: isStreaming,
+                    hasSearchMatch: false),
+              ),
             ),
-          ),
+          ],
         ),
       );
     }

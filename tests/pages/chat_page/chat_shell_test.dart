@@ -16,7 +16,7 @@ import 'package:stroom/models/chat_message.dart';
 import 'package:stroom/models/message_block.dart';
 import 'package:stroom/models/tool_call.dart' show ToolCallStatus;
 import 'package:stroom/pages/chat/widgets/turn_process.dart';
-import 'package:markdown_widget/markdown_widget.dart';
+import 'package:stroom/pages/chat/render/chat_markdown.dart';
 import 'package:stroom/pages/message_search_page.dart';
 import 'package:stroom/pages/assistant_selection_page.dart'
     show ChatTabVisibility;
@@ -297,14 +297,14 @@ void main() {
           ])
     ]));
     await tester.pumpAndSettle();
-    expect(tester.widget<MarkdownWidget>(find.byType(MarkdownWidget)).data,
-        'answer');
+    expect(
+        tester.widget<ChatMarkdown>(find.byType(ChatMarkdown)).data, 'answer');
     await tester.tap(find.byType(TurnProcess));
     await tester.pumpAndSettle();
     expect(find.text('First step'), findsOneWidget);
     expect(
         tester
-            .widgetList<MarkdownWidget>(find.byType(MarkdownWidget))
+            .widgetList<ChatMarkdown>(find.byType(ChatMarkdown))
             .map((m) => m.data),
         ['intro', 'answer']);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -335,7 +335,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byType(TurnProcess));
       await tester.pumpAndSettle();
-      await tester.longPress(find.text('intro', findRichText: true).first);
+      await tester.tap(find.descendant(
+          of: find.byType(MessageActionRow),
+          matching: find.byIcon(Icons.more_horiz)));
       await tester.pumpAndSettle();
       expect(find.byIcon(Icons.save_outlined), findsOneWidget);
       await tester.tap(find.text('Select text'));
@@ -344,7 +346,7 @@ void main() {
           find.descendant(
               of: find.byType(BottomSheet),
               matching: find.byWidgetPredicate((w) =>
-                  w is MarkdownWidget &&
+                  w is ChatMarkdown &&
                   w.selectable &&
                   w.data == 'intro\n\n$expected')),
           findsOneWidget);
@@ -911,6 +913,27 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  for (final role in ['user', 'assistant']) {
+    testWidgets('long press selects $role text and overflow keeps commands',
+        (tester) async {
+      await tester.pumpWidget(shell(initialMessages: [
+        ChatMessage(id: 'text', role: role, content: 'choose')
+      ]));
+      await tester.pumpAndSettle();
+      await tester.longPress(find.text('choose', findRichText: true).first);
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      await tester.tap(find.text('Copy').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(
+          of: find.byType(role == 'user' ? UserMessageMenu : MessageActionRow),
+          matching: find.byIcon(Icons.more_horiz)));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 1));
+    });
+  }
   testWidgets('assistant overflow opens stored response and gated JSON',
       (tester) async {
     await tester.pumpWidget(shell(initialMessages: [
@@ -928,7 +951,7 @@ void main() {
         of: find.byType(MessageActionRow),
         matching: find.byIcon(Icons.more_horiz));
     expect(find.byIcon(Icons.delete_outline), findsNothing);
-    await tester.longPress(find.text('result', findRichText: true).first);
+    await tester.tap(more);
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);
     expect(find.text('Select text'), findsOneWidget);
@@ -1009,7 +1032,9 @@ void main() {
           createdAt: DateTime(2026)),
     ]));
     await tester.pumpAndSettle();
-    await tester.longPress(find.byType(UserMessageMenu).first);
+    await tester.tap(find.descendant(
+        of: find.byType(UserMessageMenu).first,
+        matching: find.byIcon(Icons.more_horiz)));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byIcon(Icons.edit_outlined).first);
@@ -1211,7 +1236,9 @@ void main() {
     expect(scope.read(activeConversationIdProvider), 'archive');
     expect(find.text('Assistant unavailable'), findsOneWidget);
     expect(find.byKey(const ValueKey('chat-model')), findsNothing);
-    await tester.longPress(find.byType(UserMessageMenu));
+    await tester.tap(find.descendant(
+        of: find.byType(UserMessageMenu),
+        matching: find.byIcon(Icons.more_horiz)));
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.delete_outline), findsOneWidget);
     expect(find.byIcon(Icons.edit_outlined), findsNothing);

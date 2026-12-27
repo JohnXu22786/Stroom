@@ -713,6 +713,32 @@ void main() {
       await tester.pump();
     }
 
+    testWidgets('fullscreen selection prevents follow near the bottom',
+        (tester) async {
+      await openDialog(tester,
+          sectionStreaming: true, streamActive: true, hasFirstToken: false);
+      final scroll = scrollbarOf(tester).controller!;
+      scroll.jumpTo(scroll.position.maxScrollExtent - 15);
+      await tester.pump();
+      final offset = scroll.offset;
+      final area = find
+          .descendant(
+              of: find.byType(Scrollbar), matching: find.byType(SelectionArea))
+          .last;
+      await tester.longPressAt(Offset(tester.getRect(area).left + 12,
+          tester.getRect(find.byType(Scrollbar)).center.dy));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(AdaptiveTextSelectionToolbar), findsOneWidget);
+      final c = ProviderScope.containerOf(tester.element(area));
+      c
+          .read(streamingReasoningSectionsProvider('test-conv-id').notifier)
+          .state = ['$longText\n\nMore'];
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(scroll.offset, closeTo(offset, 0.1));
+      await unmountAndFlushTimers(tester);
+    });
     testWidgets(
         'streaming: jump-to-bottom button shows when not at bottom and the '
         'scrollbar stays hidden', (tester) async {
