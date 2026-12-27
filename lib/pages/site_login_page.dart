@@ -37,7 +37,7 @@ String? siteLoginCookie(String host, Map<Object?, Object?>? fields) {
 class SiteLoginPage extends StatefulWidget {
   final String host;
   final String? reconnectName;
-  final ValueChanged<String> onImport;
+  final void Function(String, Map<String, int>) onImport;
   @visibleForTesting
   final Widget Function(ValueChanged<int>)? testView;
   const SiteLoginPage({super.key, required this.host, required this.onImport, this.testView, this.reconnectName});
@@ -89,8 +89,21 @@ class _SiteLoginPageState extends State<SiteLoginPage> {
     if (!_ready || _busy || channel == null) return;
     setState(() => _busy = true);
     String? cookie;
+    final deadlines = <String, int>{};
     try {
-      cookie = siteLoginCookie(widget.host, await channel.invokeMapMethod<Object?, Object?>('import'));
+      final reply = await channel.invokeMapMethod<Object?, Object?>('import');
+      final fields = reply?['fields'];
+      final expiry = reply?['deadlines'];
+      if (fields is Map<Object?, Object?> && expiry is Map) {
+        for (final entry in expiry.entries) {
+          final name = entry.key;
+          final end = entry.value;
+          if (name is! String || !fields.containsKey(name) || end is! int ||
+              end <= DateTime.now().millisecondsSinceEpoch) throw const FormatException();
+          deadlines[name] = end;
+        }
+        cookie = siteLoginCookie(widget.host, fields);
+      }
     } on Exception {
       // Never show platform errors containing session data.
     }
@@ -100,7 +113,7 @@ class _SiteLoginPageState extends State<SiteLoginPage> {
       _failed = cookie == null;
     });
     if (!_ready || cookie == null || channel != _channel || ModalRoute.of(context)?.isCurrent != true) return;
-    widget.onImport(cookie);
+    widget.onImport(cookie, Map.unmodifiable(deadlines));
     Navigator.of(context).pop();
   }
 

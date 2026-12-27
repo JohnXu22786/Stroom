@@ -2670,6 +2670,7 @@ class _LlmGatewayAccountManagement implements AiGatewayAccountManagement {
   @override
   Future<AiGatewayAccount> saveAccount(
     AiGatewayAccount account, {
+    Map<String, int> cookieDeadlines = const {},
     String? secret,
     bool traeCallbackIssued = false,
   }) async {
@@ -2694,6 +2695,7 @@ class _LlmGatewayAccountManagement implements AiGatewayAccountManagement {
     final saved = await _accounts.saveAccount(
       _legacyAccount(account, credentialRef: existing?.credentialRef),
       secret: secret,
+      cookieDeadlines: cookieDeadlines,
       traeCallbackIssued: traeCallbackIssued,
     );
     return _gatewayAccount(saved);

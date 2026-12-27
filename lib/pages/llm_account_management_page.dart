@@ -726,6 +726,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
         result.account,
         secret: result.secret.isEmpty ? null : result.secret,
         traeCallbackIssued: result.traeCallbackIssued,
+        cookieDeadlines: result.cookieDeadlines,
       );
     }
     if (result.account.connectorType == 'cursor') {
@@ -5157,6 +5158,7 @@ class _AccountEditResult {
   final bool requiresOAuthAuthorization;
   final bool requiresCliLogin;
   final bool traeCallbackIssued;
+  final Map<String, int> cookieDeadlines;
 
   const _AccountEditResult(
     this.account,
@@ -5166,6 +5168,7 @@ class _AccountEditResult {
     this.requiresOAuthAuthorization = false,
     this.requiresCliLogin = false,
     this.traeCallbackIssued = false,
+    this.cookieDeadlines = const {},
   });
 }
 
@@ -5238,6 +5241,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
   late AiGatewayAccountStatus _status;
   var _draftChanged = false;
   var _credentialInputGeneration = 0;
+  ({int generation, String base, Map<String, int> deadlines})? _siteExpiry;
   String? _validatedTraeCallbackCredential;
   var _reconnectCli = false;
   var _trustDevinCliExecutable = false;
@@ -6161,12 +6165,13 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
           MaterialPageRoute<void>(builder: (_) => SiteLoginPage(
             host: Uri.parse(base).host,
             reconnectName: original?.displayName,
-            onImport: (cookie) {
+            onImport: (cookie, deadlines) {
             if (!mounted || _saving || generation != _credentialInputGeneration ||
                 uri != target() || !emptySiteDraft()) return;
             setState(() {
               _credential.text = cookie;
               _credentialInputGeneration++;
+              _siteExpiry = (generation: _credentialInputGeneration, base: base, deadlines: deadlines);
               _credentialInputError = null;
               _draftChanged = true;
             });
@@ -9814,6 +9819,10 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     final draftConnector = _connectorType;
     final draftAuth = _authType;
     final draftStatus = _status;
+    final expiry = _siteExpiry;
+    final cookieDeadlines = draftAuth == 'cookie' && expiry != null &&
+            expiry.generation == _credentialInputGeneration && expiry.base == endpointConfig['baseUrl']
+        ? expiry.deadlines : const <String, int>{};
     final draftModels = subscription ? _discoveredModels : parsedModels;
     final draftAccount = widget.account;
     final hadCredential = widget.hasCredential;
@@ -10017,6 +10026,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     final result = _AccountEditResult(
       account,
       secret,
+      cookieDeadlines: cookieDeadlines,
       oauthConfiguration: oauthConfiguration,
       requiresOAuthAuthorization: requiresOAuthAuthorization,
       requiresCliLogin:
