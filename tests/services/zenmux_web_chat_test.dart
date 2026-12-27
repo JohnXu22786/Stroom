@@ -11,6 +11,7 @@ void main() {
     'duplicate',
     'model',
     'expired',
+    'forbidden',
     'network',
     'disconnect',
     'error',
@@ -23,13 +24,13 @@ void main() {
           InterceptorsWrapper(
             onRequest: (req, h) {
               calls.add(req);
-              if (mode == 'expired' || mode == 'network') {
+              if (mode == 'expired' || mode == 'network' || mode == 'forbidden') {
                 return h.reject(
                   DioException(
                     requestOptions: req,
                     message: req.uri.toString(),
-                    response: mode == 'expired'
-                        ? Response(requestOptions: req, statusCode: 401)
+                    response: mode != 'network'
+                        ? Response(requestOptions: req, statusCode: mode == 'forbidden' ? 403 : 401)
                         : null,
                   ),
                 );

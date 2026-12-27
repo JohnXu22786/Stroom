@@ -105,9 +105,17 @@ class PromptQlChat {
       if (response.statusCode == 401) {
         throw const LlmConnectorAuthenticationRequired();
       }
-      if (response.statusCode == 200) {
+      if (const {200, 400, 403}.contains(response.statusCode)) {
         final body = jsonDecode(utf8.decode(response.bodyBytes));
-        if (body is Map && body['errors'] == null && body['data'] is Map) {
+        final errors = body is Map ? body['errors'] : null;
+        if (errors is List && errors.any((error) {
+          final extensions = error is Map ? error['extensions'] : null;
+          return extensions is Map &&
+              const {'invalid-jwt', 'UNAUTHENTICATED'}.contains(extensions['code']);
+        })) {
+          throw const LlmConnectorAuthenticationRequired();
+        }
+        if (response.statusCode == 200 && body is Map && errors == null && body['data'] is Map) {
           return body['data'] as Map;
         }
       }

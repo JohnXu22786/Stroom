@@ -7,6 +7,18 @@ import 'package:stroom/services/promptql_chat.dart';
 import 'package:stroom/services/llm_connector_authentication.dart';
 
 void main() {
+  for (final status in [200, 400, 403, 429]) {
+    for (final code in ['invalid-jwt', 'UNAUTHENTICATED', 'permission-denied']) {
+      test('GraphQL account classification $status $code', () async {
+        final api = PromptQlChat(MockClient((_) async => http.Response(jsonEncode({
+          'errors': [{'extensions': {'code': code}}],
+        }), status)), projectId: 'demo');
+        await expectLater(api.models(), throwsA(status != 429 && code != 'permission-denied'
+            ? isA<LlmConnectorAuthenticationRequired>() : isA<StateError>()));
+      });
+    }
+  }
+
   test('malformed responses keep private payloads out of errors', () async {
     final api = PromptQlChat(
       MockClient((_) async => http.Response('private-response', 200)),

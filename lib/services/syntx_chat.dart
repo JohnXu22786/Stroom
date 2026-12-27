@@ -77,8 +77,12 @@ Future<Map<String, ({String label, String aiName})>> listSyntxModels(
     return Map.unmodifiable(result);
   } on LlmConnectorAuthenticationRequired {
     rethrow;
-  } catch (_) {
+  } catch (error) {
     check();
+    if (error is DioException && error.response?.statusCode == 401 &&
+        error.requestOptions.uri.origin == 'https://api.syntx.ai') {
+      throw const LlmConnectorAuthenticationRequired();
+    }
     throw StateError('Syntx catalog unavailable');
   }
 }
@@ -206,8 +210,12 @@ Stream<AIStreamEvent> sendSyntx({
     }
   } on LlmConnectorAuthenticationRequired {
     rethrow;
-  } catch (_) {
+  } catch (error) {
     check();
+    if (error is DioException && error.response?.statusCode == 401 &&
+        error.requestOptions.uri.origin == 'https://api.syntx.ai') {
+      throw const LlmConnectorAuthenticationRequired();
+    }
     throw StateError('Syntx turn failed');
   } finally {
     client?.close(force: true);
