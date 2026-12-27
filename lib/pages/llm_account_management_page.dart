@@ -6135,8 +6135,24 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     Uri? target() => website ? _websiteLoginUri : _officialApiKeyUri;
     final uri = target();
     if (uri == null) return;
-    final browser = await _loginBrowser(context, _providerPresetId ?? _connectorType);
+    final browser = await _loginBrowser(
+      context, _providerPresetId ?? _connectorType, embedded: website,
+    );
     if (!mounted || browser == null || uri != target() || _saving) return;
+    if (website && browser == AccountBrowser.embedded) {
+      final result = await Navigator.of(context, rootNavigator: true).push<bool>(
+        MaterialPageRoute<bool>(builder: (_) => BrowserPage(
+          initialUrl: uri.toString(),
+          sensitiveNavigation: true,
+          closeOnInitialUrlFailure: true,
+        )),
+      );
+      // Closing the login page does not prove the website authorized this account.
+      if (!mounted || result != false || uri != target() || _saving) return;
+      setState(() => _error = AppLocalizations.of(context)?.llmAccountGuideOpenLinkFailed ??
+          'Could not open the provider console. Try opening its official address in a browser.');
+      return;
+    }
     var opened = false;
     for (final mode in [
       if (browser == AccountBrowser.tab) LaunchMode.inAppBrowserView,
