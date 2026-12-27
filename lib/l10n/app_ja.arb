@@ -1,5 +1,6 @@
 {
   "llmCliLogin": "ブラウザでログイン",
+  "llmWebsiteManualReturn": "ログイン後にここに戻り、認証情報を手動で入力して保存してください。",
   "llmRouteSignIn": "ログイン",
   "llmRouteImport": "インポート",
   "llmRouteGateway": "ゲートウェイ",

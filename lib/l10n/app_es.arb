@@ -1,5 +1,6 @@
 {
   "llmCliLogin": "Iniciar sesión en el navegador",
+  "llmWebsiteManualReturn": "Después de iniciar sesión, vuelve aquí, introduce las credenciales manualmente y guarda los cambios.",
   "llmRouteSignIn": "Iniciar sesión",
   "llmRouteImport": "Importar",
   "llmRouteGateway": "Puerta de enlace",

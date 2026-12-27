@@ -591,6 +591,9 @@ void main() {
       } else {
         await tester.pumpAndSettle();
       }
+      if (!dola) {
+        expect(find.byKey(const ValueKey('llm_website_login')), findsOneWidget);
+      }
       if (notion) {
         expect(find.textContaining('Notion workspace'), findsOneWidget);
       }

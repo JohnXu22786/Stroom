@@ -1,5 +1,6 @@
 {
   "llmCliLogin": "Entrar pelo navegador",
+  "llmWebsiteManualReturn": "Após entrar, volte aqui, insira as credenciais manualmente e salve.",
   "llmRouteSignIn": "Entrar",
   "llmRouteImport": "Importar",
   "llmRouteGateway": "Gateway",

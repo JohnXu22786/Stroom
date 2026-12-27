@@ -1,5 +1,6 @@
 {
   "llmCliLogin": "Im Browser anmelden",
+  "llmWebsiteManualReturn": "Kehre nach der Anmeldung hierher zurück, gib die Zugangsdaten manuell ein und speichere sie.",
   "llmRouteSignIn": "Anmeldung",
   "llmRouteImport": "Import",
   "llmRouteGateway": "Gateway",

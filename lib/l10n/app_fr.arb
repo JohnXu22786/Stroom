@@ -1,5 +1,6 @@
 {
   "llmCliLogin": "Se connecter avec le navigateur",
+  "llmWebsiteManualReturn": "Après la connexion, revenez ici pour saisir vos identifiants manuellement et enregistrer.",
   "llmRouteSignIn": "Connexion",
   "llmRouteImport": "Importation",
   "llmRouteGateway": "Passerelle",

@@ -81,6 +81,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get llmCodeAssistGuide => 'Code Assist 需要在桌面终端中通过 Google 登录。仅支持文本。';
 
   @override
+  String get llmWebsiteManualReturn => '登录后请返回此处，手动填写凭据并保存。';
+
+  @override
   String get llmCliLogin => '通过浏览器登录';
 
   @override
@@ -13759,6 +13762,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get llmCodeAssistGuide => 'Code Assist 需要在桌面终端中通过 Google 登录。仅支持文本。';
+
+  @override
+  String get llmWebsiteManualReturn => '登录后请返回此处，手动填写凭据并保存。';
 
   @override
   String get llmCliLogin => '通过浏览器登录';

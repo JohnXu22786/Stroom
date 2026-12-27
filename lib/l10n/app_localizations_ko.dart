@@ -88,6 +88,9 @@ class AppLocalizationsKo extends AppLocalizations {
       'Code Assist requires interactive Google sign-in in a desktop terminal. Text only.';
 
   @override
+  String get llmWebsiteManualReturn => '로그인 후 여기로 돌아와 인증 정보를 직접 입력하고 저장하세요.';
+
+  @override
   String get llmCliLogin => '브라우저로 로그인';
 
   @override
@@ -14174,6 +14177,9 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   @override
   String get llmApiKeyBillingNotice =>
       '이 키는 API 할당량을 사용하며 요금이 발생할 수 있습니다. 개인 채팅 계정에 로그인할 수는 없습니다.';
+
+  @override
+  String get llmWebsiteManualReturn => '로그인 후 여기로 돌아와 인증 정보를 직접 입력하고 저장하세요.';
 
   @override
   String get llmCliLogin => '브라우저로 로그인';

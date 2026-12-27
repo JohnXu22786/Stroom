@@ -253,6 +253,8 @@ abstract class AppLocalizations {
   /// **'Sign in with browser'**
   String get llmCliLogin;
 
+  String get llmWebsiteManualReturn;
+
   /// No description provided for @llmCliWaiting.
   ///
   /// In en, this message translates to:

@@ -21,6 +21,7 @@
   "llmAgyGuide": "Install agy in ~/.local/bin. Sign in through your default browser, then save. Text only, shared across Antigravity entries.",
   "llmCodeAssistGuide": "Code Assist requires interactive Google sign-in in a desktop terminal. Text only.",
   "llmCliLogin": "Sign in with browser",
+  "llmWebsiteManualReturn": "After signing in, return here to enter your credentials manually and save.",
   "llmCliWaiting": "Complete sign-in in your browser…",
   "llmCliDesktop": "Local CLI sign-in requires Windows, macOS or Linux.",
   "llmCliHelp": "Show setup steps",

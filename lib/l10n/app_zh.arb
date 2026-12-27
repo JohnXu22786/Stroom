@@ -21,6 +21,7 @@
   "llmAgyGuide": "请将 agy 安装到 ~/.local/bin。通过默认浏览器登录后保存。仅支持文本，所有 Antigravity 条目共用此登录。",
   "llmCodeAssistGuide": "Code Assist 需要在桌面终端中通过 Google 登录。仅支持文本。",
   "llmCliLogin": "通过浏览器登录",
+  "llmWebsiteManualReturn": "登录后请返回此处，手动填写凭据并保存。",
   "llmCliWaiting": "请在浏览器中完成登录…",
   "llmCliDesktop": "本地 CLI 登录仅支持 Windows、macOS 或 Linux。",
   "llmCliHelp": "查看设置步骤",
