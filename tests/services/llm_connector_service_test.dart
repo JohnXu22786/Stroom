@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as graph_http;
 import 'package:http/testing.dart' as graph_mock;
 import 'package:stroom/services/m365_graph_auth.dart';
+import 'package:stroom/services/m365_web_authorization.dart';
 import 'package:stroom/services/twinmind_authorization.dart';
 import 'dart:io';
 import 'dart:typed_data';
@@ -1297,6 +1298,48 @@ void main() {
     expect(await accounts.readWebsiteSession(next), 'new');
     await accounts.deleteAccount(next.id);
     expect(await accounts.credentialStore.read(next.credentialRef!), isNull);
+  });
+
+  test('M365 Web recovery pins identity and replaces the rejected reference', () async {
+    const tenant = '11111111-1111-1111-1111-111111111111';
+    const clientId = '22222222-2222-2222-2222-222222222222';
+    var oid = tenant;
+    final redirect = Uri.parse('http://127.0.0.1:45678/auth/callback');
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(),
+      webAuthorization: const M365WebAuthorization(tenant, clientId),
+      graphHttp: () => graph_mock.MockClient((request) async {
+        final claims = jsonEncode({
+          'aud': 'https://substrate.office.com', 'tid': tenant, 'oid': oid,
+          'scp': 'M365Chat.Read sydney.readwrite', 'exp': 4102444800,
+        });
+        return graph_http.Response(jsonEncode({
+          'access_token': 'e30.${base64Url.encode(utf8.encode(claims)).replaceAll('=', '')}.sig',
+          'token_type': 'Bearer', 'refresh_token': 'same',
+        }), 200, headers: {'content-type': 'application/json'});
+      }),
+    );
+    Future<LlmAccount?> login([String? ref]) => service.connectM365Web(
+      id: 'office', name: ref == null ? 'Work' : 'Ignored', redirect: redirect,
+      expectedReference: ref,
+      open: (uri) async => redirect.replace(queryParameters: {
+        'state': uri.queryParameters['state']!, 'code': 'sample',
+      }),
+    );
+    final first = (await login())!;
+    final ref = first.credentialRef!;
+    service.noteRejectedWebsiteSession(first);
+    expect(await service.canReconnectM365Web(first.id, ref), isTrue);
+    oid = clientId;
+    await expectLater(login(ref), throwsA(isA<LlmAccountConnectorException>()));
+    expect((await service.getAccount(first.id))!.credentialRef, ref);
+    oid = tenant;
+    final restored = (await login(ref))!;
+    expect(restored.credentialRef, isNot(ref));
+    expect(restored.displayName, 'Work');
+    expect(restored.models.single.id, first.models.single.id);
+    expect(restored.status, LlmAccountStatus.ready);
+    await expectLater(login(ref), throwsA(isA<LlmAccountConnectorException>()));
   });
 
   test('Foreground renewal coalesces and ignores a stale TwinMind rejection', () async {

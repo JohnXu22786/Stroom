@@ -534,6 +534,10 @@ abstract interface class AiGatewayLocalCliAuthentication {
   Future<void> logout(AiGatewayAccount account);
 }
 
+abstract interface class M365WebRecovery {
+  Future<bool> canReconnectM365Web(String id, String reference);
+}
+
 abstract interface class M365WebGrantAvailability {
   bool get supportsM365WebGrant;
 }
