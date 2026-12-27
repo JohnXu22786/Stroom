@@ -966,6 +966,26 @@ void main() {
     expect((await service.getAccount(account.id))?.status, LlmAccountStatus.ready);
   });
 
+  test('same-value renewal supersedes earlier chat rejection only', () async {
+    const base = 'https://gemini.google.com';
+    const initial = '__Secure-1PSID=mock';
+    final service = LlmAccountConnectorService(preferences: _MemoryPreferences(),
+        credentialStore: _MemoryCredentials(), dio: Dio());
+    final account = await service.saveAccount(LlmAccount(
+      id: 'gemini-web', displayName: 'Gemini Web', connectorType: 'openai-compatibility',
+      authType: 'cookie', status: LlmAccountStatus.ready,
+      endpointConfig: const {'baseUrl': base}, models: [_upstreamModel('gemini-web-default')],
+    ), secret: initial);
+    final earlier = WebsiteCookieTurn(base, initial);
+    final renewal = WebsiteCookieTurn(base, initial)
+      ..absorb(Uri.parse(base), '$initial; Secure; Path=/; Max-Age=3600');
+    await service.finishCookieTurn(account, renewal);
+    await service.finishCookieTurn(account, earlier..revoked = true);
+    expect((await service.getAccount(account.id))?.status, LlmAccountStatus.ready);
+    await service.finishCookieTurn(account, WebsiteCookieTurn(base, initial)..revoked = true);
+    expect((await service.getAccount(account.id))?.status, LlmAccountStatus.needsAttention);
+  });
+
   for (final status in [200, 401]) {
     test('Gemini maintenance ignores a late $status after same-value renewal', () async {
       const base = 'https://gemini.google.com';

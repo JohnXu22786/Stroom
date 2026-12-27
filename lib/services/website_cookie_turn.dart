@@ -9,6 +9,11 @@ import 'perplexity_web_chat.dart' show validPerplexityCookie;
 class WebsiteCookieTurn extends Interceptor {
   WebsiteCookieTurn(this.origin, this.initial);
 
+  // Compare request creation with successful rotations in this isolate.
+  static int _sequence = 0;
+  final int started = ++_sequence;
+  static int get latestStarted => _sequence;
+
   final String origin;
   final String initial;
   late final _fields = initial.split(RegExp(r'; ?')).toList();

@@ -1254,6 +1254,9 @@ class LlmConnectorHttpClient {
             (prepared.body as Map)['model'] != modelId)) {
           throw const LlmConnectorHttpException();
         }
+        final studioTurn = studio
+            ? WebsiteCookieTurn(prepared.uri.origin, prepared.headers['Cookie'] as String)
+            : null;
         final subscription = studio
             ? zenMuxStudioRequest(prepared.headers['Cookie'] as String)
             : null;
@@ -1328,7 +1331,7 @@ class LlmConnectorHttpClient {
             if (updates != null && updates.isNotEmpty && !requestCancelToken.isCancelled &&
                 response.redirects.isEmpty && response.requestOptions.uri == subscription!.uri &&
                 response.requestOptions.headers['Cookie'] == prepared.headers['Cookie']) {
-              final turn = WebsiteCookieTurn(prepared.uri.origin, prepared.headers['Cookie'] as String);
+              final turn = studioTurn!;
               turn.absorbResponse(prepared.uri, updates);
               await accountService.finishCookieTurn(storedAccount, turn);
             }
@@ -1344,9 +1347,7 @@ class LlmConnectorHttpClient {
         }
         if (status < 200 || status >= 300) {
           if (status == 401 && studio && !requestCancelToken.isCancelled) {
-            final rejected = WebsiteCookieTurn(
-              prepared.uri.origin, prepared.headers['Cookie'] as String,
-            )..revoked = true;
+            final rejected = studioTurn!..revoked = true;
             await accountService.finishCookieTurn(storedAccount, rejected);
           }
           final failure = await _failureFromResponse(
