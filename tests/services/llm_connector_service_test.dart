@@ -1497,7 +1497,7 @@ void main() {
       graphHttp: () => graph_mock.MockClient((request) async {
         exchanges++;
         return graph_http.Response(jsonEncode({
-          'id_token': exchanges == 1 ? initial : exchanges == 2 ? renewed : access(3600, subject: 'other'),
+          'id_token': exchanges == 1 ? initial : exchanges == 3 ? access(3600, subject: 'other') : renewed,
           'refresh_token': 'refresh-$exchanges',
         }), 200, headers: {'content-type': 'application/json'});
       }),
@@ -1523,6 +1523,15 @@ void main() {
         throwsA(isA<LlmAccountConnectorException>()));
     expect(exchanges, 3);
     expect(await service.readWebsiteSession(account), renewed);
+    service.noteRejectedWebsiteSession(account, rejectedAccess: renewed);
+    service.noteRejectedWebsiteSession(account, rejectedAccess: renewed);
+    expect(exchanges, 3);
+    expect(await service.readWebsiteSession(account), renewed);
+    expect(exchanges, 4);
+    service.noteRejectedWebsiteSession(account, rejectedAccess: renewed);
+    await expectLater(service.readWebsiteSession(account),
+        throwsA(isA<LlmConnectorAuthenticationRequired>()));
+    expect(exchanges, 4);
   });
 
   test('Website Cookie rejection follows the affected credential', () async {
