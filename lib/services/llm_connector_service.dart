@@ -2879,7 +2879,7 @@ class LlmAccountConnectorService {
       poeWebBase, notionBase, zenMuxStudioBase,
     }.contains(base);
     int? due;
-    var scoped = <String>{};
+    late final Map<String, int> snapshot;
     final lease = await LlmAccountMigrationService.acquireCredentialTransaction();
     try {
       final deadlines = await _deadlines(ref, account);
@@ -2899,7 +2899,7 @@ class LlmAccountConnectorService {
         if (end > now && end - now <= 120000 &&
             (last == null || last.deadline != end || last.retry)) {
           due = end;
-          scoped = deadlines.keys.toSet();
+          snapshot = deadlines;
         }
       }
     } finally {
@@ -2930,7 +2930,7 @@ class LlmAccountConnectorService {
       final origin = _CookieAuth.origin(current).origin;
       final turn = WebsiteCookieTurn(origin, cookie);
       final header = homepage ? turn.requestCookie.split(';').map((s) => s.trim())
-          .where((s) => scoped.contains(s.split('=').first)).join('; ') : cookie;
+          .where((s) => snapshot.containsKey(s.split('=').first)).join('; ') : cookie;
       if (header.isEmpty) return;
       final client = _websiteMaintenanceClient();
       dispatched();
@@ -2950,12 +2950,12 @@ class LlmAccountConnectorService {
         failed(error);
         if (!homepage && error.response?.statusCode == 401) turn.revoked = true;
       } finally {
-        if (turn.touched) await finishCookieTurn(account, turn);
+        if (turn.touched) await finishCookieTurn(account, turn, expectedDeadlines: snapshot);
       }
       return;
     }
     await _discoverModels(account, refreshRemote: true, maintenance: active,
-        onDispatch: dispatched, onMaintenanceError: failed);
+        onDispatch: dispatched, onMaintenanceError: failed, expectedDeadlines: snapshot);
   }
 
   // Share the transport without inheriting default credentials or URL parameters.
@@ -2967,7 +2967,9 @@ class LlmAccountConnectorService {
 
   final _cookieMaintenanceAttempt = <String, ({int deadline, bool retry})>{};
 
-  Future<void> finishCookieTurn(LlmAccount account, WebsiteCookieTurn turn) async {
+  Future<void> finishCookieTurn(LlmAccount account, WebsiteCookieTurn turn, {
+    Map<String, int>? expectedDeadlines,
+  }) async {
     final ref = account.credentialRef;
     if (ref == null || !turn.touched || account.authType != 'cookie') return;
     try {
@@ -2985,6 +2987,13 @@ class LlmAccountConnectorService {
         final session = _cookieSessions[ref];
         if (old == null || (session != null && session.stored != old) ||
             (session?.value ?? old) != turn.initial) return;
+        if (turn.revoked && expectedDeadlines == null) {
+          noteRejectedCookie(active);
+          return;
+        }
+        // A chat response can renew the same cookie while maintenance is in flight.
+        final deadlines = await _deadlines(ref, active);
+        if (expectedDeadlines != null && !mapEquals(expectedDeadlines, deadlines)) return;
         var stored = old;
         final temporary = {...?session?.temporary, ...turn.temporary};
         if (turn.revoked) {
@@ -2992,7 +3001,6 @@ class LlmAccountConnectorService {
           return;
         }
         _validateCredential(active, turn.current);
-        final deadlines = await _deadlines(ref, active);
         final updates = turn.deadlines;
         if (updates.isNotEmpty || turn.temporary.isNotEmpty) {
           final fields = {for (final pair in turn.current.split(RegExp(r'; ?')))
@@ -3326,6 +3334,7 @@ class LlmAccountConnectorService {
     bool Function()? maintenance,
     void Function()? onDispatch,
     void Function(DioException)? onMaintenanceError,
+    Map<String, int>? expectedDeadlines,
   }) async {
     account = _canonicalAccount(account);
     final savedAccount = await getAccount(account.id);
@@ -3463,7 +3472,9 @@ class LlmAccountConnectorService {
         } catch (_) {
           throw const LlmAccountConnectorException();
         } finally {
-          if (turn != null && turn.touched) await finishCookieTurn(account, turn);
+          if (turn != null && turn.touched) {
+            await finishCookieTurn(account, turn, expectedDeadlines: expectedDeadlines);
+          }
         }
       }
       // The developer catalog cannot establish Studio model access.

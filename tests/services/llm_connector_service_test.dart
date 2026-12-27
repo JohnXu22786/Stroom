@@ -894,6 +894,40 @@ void main() {
     expect(await service.readCookieCredential(account), 'sessionKey=new; $org');
   });
 
+  for (final status in [200, 401]) {
+    test('Gemini maintenance ignores a late $status after same-value renewal', () async {
+      const base = 'https://gemini.google.com';
+      const initial = '__Secure-1PSID=mock';
+      final prefs = _MemoryPreferences();
+      late LlmAccountConnectorService service;
+      late LlmAccount account;
+      var renewed = false;
+      final dio = Dio()..httpClientAdapter = _FunctionalAdapter((options) async {
+        final chat = WebsiteCookieTurn(base, initial)
+          ..absorb(Uri.parse(base), '$initial; Secure; Path=/; Max-Age=3600');
+        await service.finishCookieTurn(account, chat);
+        renewed = true;
+        return ResponseBody.fromString('', status, headers: const {
+          'set-cookie': ['__Secure-1PSID=stale; Secure; Path=/; Max-Age=90'],
+        });
+      });
+      service = LlmAccountConnectorService(preferences: prefs,
+          credentialStore: _MemoryCredentials(), dio: dio);
+      final now = DateTime.now().millisecondsSinceEpoch;
+      account = await service.saveAccount(LlmAccount(
+        id: 'gemini-web', displayName: 'Gemini Web', connectorType: 'openai-compatibility',
+        authType: 'cookie', status: LlmAccountStatus.ready,
+        endpointConfig: const {'baseUrl': base}, models: [_upstreamModel('gemini-web-default')],
+      ), secret: initial, cookieDeadlines: {'__Secure-1PSID': now + 90000});
+      await service.maintainWebsiteSessions(active: () => true);
+      expect(renewed, isTrue);
+      expect(await service.readCookieCredential(account), initial);
+      expect((await service.getAccount(account.id))?.status, LlmAccountStatus.ready);
+      final key = 'website.expiry.${account.credentialRef}';
+      expect(jsonDecode(prefs.values[key]!)['__Secure-1PSID'], greaterThan(now + 3000000));
+    });
+  }
+
   test('Gemini foreground expiry check only reads the app page', () async {
     var calls = 0;
     const base = 'https://gemini.google.com';
