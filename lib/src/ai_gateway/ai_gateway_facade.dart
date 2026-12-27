@@ -633,7 +633,7 @@ class LlmChatRoutingRuntime implements AiGatewayFacade {
 }
 
 class _LlmGatewayOAuthAuthorization
-    implements AiGatewayOAuthAuthorization, PersonalGrantAvailability, GraphGrantAvailability, PersonalClientConfiguration {
+    implements AiGatewayOAuthAuthorization, PersonalGrantAvailability, GraphGrantAvailability, M365WebGrantAvailability, PersonalClientConfiguration {
   @override
   bool needsPersonalClient(String provider) => _accounts.needsPersonalClient(provider);
 
@@ -641,6 +641,8 @@ class _LlmGatewayOAuthAuthorization
   Future<Map<String, String>> personalLoginSettings(String accountId, String provider) =>
       _accounts.personalLoginSettings(accountId, provider);
 
+  @override
+  bool get supportsM365WebGrant => !kIsWeb && _accounts.webAuthorization.configured;
   @override
   bool get supportsGraphGrant => !kIsWeb && _accounts.graphTenant.isNotEmpty && _accounts.graphClient.isNotEmpty;
   @override
@@ -689,7 +691,9 @@ class _LlmGatewayOAuthAuthorization
   }) async {
     final personal = account.authType == 'personal';
     final graph = account.connectorType == 'm365-graph' && account.authType == 'graph_delegated' && supportsGraphGrant;
-    if (!personal && !graph &&
+    final web = account.connectorType == 'copilot-m365-web' &&
+        account.authType == 'session_token' && supportsM365WebGrant;
+    if (!personal && !graph && !web &&
         (account.authType != 'oauth' ||
             !LlmOAuthProviderPolicy.forProvider(account.connectorType).supported)) {
       throw const AiGatewayOAuthException();
@@ -698,13 +702,14 @@ class _LlmGatewayOAuthAuthorization
     ZedHostedAuthorizationAttempt? zedAttempt;
     Completer<void>? cancelBrowser;
     try {
-      if (graph) {
+      if (graph || web) {
         if (openExternalAuthorization == null) throw const AiGatewayOAuthException();
         final loopback = await LlmOAuthLoopback.bind('/auth/callback');
         listener = loopback;
         final closed = Completer<void>();
         cancelBrowser = closed;
-        final saved = await _accounts.connectGraph(id: account.id, name: account.displayName,
+        final connect = web ? _accounts.connectM365Web : _accounts.connectGraph;
+        final saved = await connect(id: account.id, name: account.displayName,
           cancelToken: personalCancelToken,
           redirect: loopback.redirectUri, open: (uri) async {
             final callback = loopback.nextCallback().timeout(const Duration(minutes: 5));

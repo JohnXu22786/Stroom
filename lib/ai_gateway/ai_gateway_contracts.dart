@@ -534,6 +534,10 @@ abstract interface class AiGatewayLocalCliAuthentication {
   Future<void> logout(AiGatewayAccount account);
 }
 
+abstract interface class M365WebGrantAvailability {
+  bool get supportsM365WebGrant;
+}
+
 abstract interface class GraphGrantAvailability {
   bool get supportsGraphGrant;
 }
