@@ -6,6 +6,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/pages/site_login_page.dart';
 
 void main() {
+  testWidgets('Android login requires profile and cookie info support', (tester) async {
+    const channel = MethodChannel('stroom/site-login');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    for (final supported in [true, false]) {
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        expect(call.method, 'supported');
+        return supported;
+      });
+      expect(await supportsAndroidSiteLogin(), supported);
+    }
+    messenger.setMockMethodCallHandler(channel, null);
+    expect(await supportsAndroidSiteLogin(), isFalse);
+  });
+
   const org = '00000000-0000-4000-8000-000000000001';
   const fields = {'sessionKey': 'mock', 'lastActiveOrg': org};
   test('only a complete Claude login can populate the draft', () {

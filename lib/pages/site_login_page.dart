@@ -34,6 +34,14 @@ String? siteLoginCookie(String host, Map<Object?, Object?>? fields) {
   return valid ? cookie : null;
 }
 
+Future<bool> supportsAndroidSiteLogin() async {
+  try {
+    return await const MethodChannel('stroom/site-login').invokeMethod<bool>('supported') == true;
+  } on Exception {
+    return false;
+  }
+}
+
 class SiteLoginPage extends StatefulWidget {
   final String host;
   final String? reconnectName;
@@ -54,6 +62,7 @@ class _SiteLoginPageState extends State<SiteLoginPage> {
 
   String _host = '';
   bool _ready = false;
+  bool _unavailable = false;
 
   Future<void> _created(int id) async {
     if (!mounted) return;
@@ -64,6 +73,7 @@ class _SiteLoginPageState extends State<SiteLoginPage> {
     void update(Object? data) {
       if (!mounted || channel != _channel || data is! Map) return;
       setState(() {
+        _unavailable = data['unavailable'] == true;
         _host = data['host'] is String ? data['host'] as String : '';
         _ready = _host == widget.host && data['ready'] == true;
       });
@@ -127,7 +137,15 @@ class _SiteLoginPageState extends State<SiteLoginPage> {
     return Scaffold(
       appBar: AppBar(title: Text(_host.isEmpty ? strings?.llmRouteSignIn ?? 'Sign in' : _host,
           textDirection: TextDirection.ltr, overflow: TextOverflow.ellipsis)),
-      body: SafeArea(child: widget.testView?.call(_created) ?? (Platform.isIOS
+      body: SafeArea(child: _unavailable
+          ? Center(child: TextButton.icon(
+              onPressed: () => Navigator.of(context).pop(),
+              icon: const Icon(Icons.arrow_back),
+              label: Text(MaterialLocalizations.of(context).backButtonTooltip),
+            ))
+          : widget.testView?.call(_created) ?? (Platform.isAndroid
+          ? AndroidView(viewType: _type, onPlatformViewCreated: _created)
+          : Platform.isIOS
           ? UiKitView(viewType: _type, onPlatformViewCreated: _created)
           : AppKitView(viewType: _type, onPlatformViewCreated: _created))),
       bottomNavigationBar: SafeArea(child: Padding(

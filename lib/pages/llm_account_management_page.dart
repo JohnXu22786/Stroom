@@ -6159,7 +6159,10 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
           _endpoint.text.trim() == base && const {
             claudeWebBase, grokBase, arenaBase, poeWebBase, perplexityBase, zenMuxStudioBase,
           }.contains(base);
-      if (!kIsWeb && (Platform.isIOS || Platform.isMacOS) && emptySiteDraft()) {
+      final isolated = !kIsWeb && emptySiteDraft() && (Platform.isIOS ||
+          Platform.isMacOS || (Platform.isAndroid && await supportsAndroidSiteLogin()));
+      if (!mounted || uri != target() || _saving) return;
+      if (isolated && emptySiteDraft()) {
         final generation = _credentialInputGeneration;
         await Navigator.of(context, rootNavigator: true).push<void>(
           MaterialPageRoute<void>(builder: (_) => SiteLoginPage(
