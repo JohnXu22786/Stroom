@@ -933,6 +933,23 @@ void main() {
     });
   }
 
+  test('DeepSeek maintenance checks wrapped JWT expiry and accepts opaque replacements', () async {
+    final accounts = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(),
+    );
+    final saved = await accounts.saveAccount(LlmAccount(
+      id: 'web', displayName: 'Web', connectorType: 'deepseek-web',
+      authType: 'session_token', status: LlmAccountStatus.ready,
+      models: [_upstreamModel('standard')],
+    ), secret: jsonEncode({'value': 'mock.eyJleHAiOjF9.signature'}));
+    await accounts.maintainWebsiteSessions(active: () => true);
+    expect((await accounts.getAccount(saved.id))!.status, LlmAccountStatus.needsAttention);
+    final replacement = await accounts.saveAccount(saved, secret: 'opaque-session');
+    await accounts.maintainWebsiteSessions(active: () => true);
+    expect(await accounts.readWebsiteSession(replacement), 'opaque-session');
+    expect((await accounts.getAccount(saved.id))!.status, LlmAccountStatus.ready);
+  });
+
   for (final (expired, createStatus, completionDenied) in [
     (false, 200, false), (true, 200, false), (true, 403, false), (true, 200, true),
   ])

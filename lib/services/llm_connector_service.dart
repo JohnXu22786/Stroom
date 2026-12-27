@@ -3063,7 +3063,7 @@ class LlmAccountConnectorService {
       throw const LlmConnectorAuthenticationRequired();
     }
     if (const {'syntx', 'twinmind', 'chatplayground', 'kimi-web', 'adapta-web',
-        'copilot-web', 'uc'}.contains(site) && websiteJwtExpired(value)) {
+        'copilot-web', 'uc', 'deepseek-web'}.contains(site) && websiteJwtExpired(value)) {
       noteRejectedWebsiteSession(account);
       throw const LlmConnectorAuthenticationRequired();
     }
