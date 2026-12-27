@@ -593,6 +593,17 @@ void main() {
       }
       if (!dola) {
         expect(find.byKey(const ValueKey('llm_website_login')), findsOneWidget);
+        if (site == 'Gemini Web') {
+          final login = find.byKey(const ValueKey('llm_website_login'));
+          await tester.ensureVisible(login);
+          await tester.tap(login);
+          await tester.pumpAndSettle();
+          expect(find.text('Built-in browser'), findsOneWidget);
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+          expect(cookieField, findsOneWidget);
+          expect(await service.listAccounts(), isEmpty);
+        }
       }
       if (notion) {
         expect(find.textContaining('Notion workspace'), findsOneWidget);
