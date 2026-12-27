@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:stroom/services/website_cookie_turn.dart';
+import 'package:stroom/services/gemini_web.dart' show sendGeminiWeb;
 import 'package:stroom/services/visible_chat.dart';
 import 'package:flutter/foundation.dart' as platform;
 import 'dart:convert';
@@ -867,6 +868,24 @@ void main() {
     expect(calls, 1);
     expect(await service.readCookieCredential(account), '__Secure-1PSID=mock; __Secure-1PSIDTS=new');
   });
+
+  for (final changed in [true, false]) {
+    test('Gemini stops before sending on incomplete or stale page (changed=$changed)', () async {
+      final methods = <String>[];
+      final dio = Dio()..httpClientAdapter = _FunctionalAdapter((request) async {
+        methods.add(request.method);
+        return ResponseBody.fromString(changed
+            ? jsonEncode({'SNlM0e': 'mock', 'cfb2h': 'build', 'FdrFJe': 'session'})
+            : '<html>Temporary outage</html>', 200);
+      });
+      final stream = sendGeminiWeb(client: dio, token: CancelToken(),
+          prompt: 'hello', model: 'gemini-web-default', headers: () async => {
+            'Cookie': changed && methods.isNotEmpty ? '__Secure-1PSID=new' : '__Secure-1PSID=old',
+          });
+      await expectLater(stream.toList(), changed ? throwsStateError : throwsFormatException);
+      expect(methods, ['GET']);
+    });
+  }
 
   test('Gemini Web routes temporary chat', () async {
     final dio = Dio();
