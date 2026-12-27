@@ -2875,10 +2875,12 @@ class LlmAccountConnectorService {
         noteRejectedCookie(account);
         return;
       }
-      if (deadlines.length == 1 && session == null &&
-          const {conolBase, huggingChatBase}.contains(account.endpointConfig['baseUrl'])) {
-        final end = deadlines.values.single;
-        if (end > now && end - now <= 120000 && _catalogAttempt[ref] != end) {
+      final base = account.endpointConfig['baseUrl'];
+      if (deadlines.isNotEmpty && session == null &&
+          (base == geminiWebBase || (deadlines.length == 1 &&
+              const {conolBase, huggingChatBase}.contains(base)))) {
+        final end = deadlines.values.reduce((a, b) => a < b ? a : b);
+        if (end > now && end - now <= 120000 && _cookieMaintenanceAttempt[ref] != end) {
           due = end;
         }
       }
@@ -2888,11 +2890,33 @@ class LlmAccountConnectorService {
     if (due == null || !active()) return;
     // Never hold the credential transaction during network I/O.
     final deadline = due;
+    if (account.endpointConfig['baseUrl'] == geminiWebBase) {
+      final cookie = await readCookieCredential(account);
+      final current = await getAccount(account.id);
+      if (!active() || current == null || current.status != LlmAccountStatus.ready ||
+          current.authType != 'cookie' || current.credentialRef != ref ||
+          current.endpointConfig['baseUrl'] != geminiWebBase || !geminiCookie(cookie)) return;
+      final turn = WebsiteCookieTurn(geminiWebBase, cookie);
+      final client = _dio.clone()..interceptors.add(turn);
+      _cookieMaintenanceAttempt[ref] = deadline;
+      try {
+        final page = await client.get<ResponseBody>('$geminiWebBase/app',
+          options: Options(responseType: ResponseType.stream, followRedirects: false,
+            receiveTimeout: const Duration(seconds: 15), headers: {'Cookie': cookie}),
+        );
+        await page.data?.stream.listen(null).cancel();
+      } on DioException catch (error) {
+        if (error.response?.statusCode == 401) turn.revoked = true;
+      } finally {
+        if (turn.touched) await finishCookieTurn(account, turn);
+      }
+      return;
+    }
     await _discoverModels(account, refreshRemote: true, maintenance: active,
-        onDispatch: () => _catalogAttempt[ref] = deadline);
+        onDispatch: () => _cookieMaintenanceAttempt[ref] = deadline);
   }
 
-  final _catalogAttempt = <String, int>{};
+  final _cookieMaintenanceAttempt = <String, int>{};
 
   Future<void> finishCookieTurn(LlmAccount account, WebsiteCookieTurn turn) async {
     final ref = account.credentialRef;
@@ -3023,7 +3047,7 @@ class LlmAccountConnectorService {
       final accounts = await listAccounts();
       final refs = accounts.map((a) => a.credentialRef).toSet();
       _cookieSessions.removeWhere((ref, _) => !refs.contains(ref));
-      _catalogAttempt.removeWhere((ref, _) => !refs.contains(ref));
+      _cookieMaintenanceAttempt.removeWhere((ref, _) => !refs.contains(ref));
       _websiteCheckAfter.removeWhere((ref, _) => !refs.contains(ref));
       _webAccess.removeWhere((ref, _) => !refs.contains(ref));
       _earlyWebRefresh.removeWhere((ref, _) => !refs.contains(ref));
