@@ -58,6 +58,7 @@ Stream<AIStreamEvent> sendZenMuxWeb({
         response.headers.value('content-type')?.split(';').first !=
             'text/event-stream') {
       await stream?.listen(null).cancel();
+      if (response.statusCode == 401) throw const LlmConnectorAuthenticationRequired();
       throw StateError('Expected ZenMux stream');
     }
     final acc = AnthropicStreamAccumulator();
@@ -81,12 +82,12 @@ Stream<AIStreamEvent> sendZenMuxWeb({
       }
     }
   } catch (error) {
-    if (error is DioException &&
-        const {401, 403}.contains(error.response?.statusCode)) {
+    if (cancelToken.isCancelled) throw cancelToken.cancelError!;
+    if (error is LlmConnectorAuthenticationRequired ||
+        (error is DioException && error.response?.statusCode == 401)) {
       throw const LlmConnectorAuthenticationRequired();
     }
     // Dio exceptions include the request URL and therefore the session token.
-    if (cancelToken.isCancelled) throw cancelToken.cancelError!;
     throw StateError('ZenMux website request failed');
   } finally {
     request.cancel();

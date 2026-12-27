@@ -88,6 +88,7 @@ void main() {
     'rotate',
     'cancel',
     '401',
+    'catalog-denied',
   ]) {
     test('Syntx $mode', () async {
       final token = CancelToken();
@@ -105,6 +106,10 @@ void main() {
                 if (r.uri.path == '/api/v1/llm/models') {
                   expect(r.headers['Authorization'], 'Bearer mock');
                   expect(r.uri.queryParameters['enabled_only'], 'true');
+                  if (mode == 'catalog-denied') {
+                    return h.reject(DioException(requestOptions: r,
+                        response: Response(requestOptions: r, statusCode: 401)));
+                  }
                   final row = {
                     'id': mode == 'removed' ? 'other' : 'demo',
                     if (mode != 'missing') 'ai_name': 'text',
@@ -174,7 +179,7 @@ void main() {
         await expectLater(
           events,
           throwsA(switch (mode) {
-            'rotate' || '401' => isA<LlmConnectorAuthenticationRequired>(),
+            'rotate' || '401' || 'catalog-denied' => isA<LlmConnectorAuthenticationRequired>(),
             'cancel' => isA<LlmConnectorRequestCancelled>(),
             _ => isA<StateError>(),
           }),
