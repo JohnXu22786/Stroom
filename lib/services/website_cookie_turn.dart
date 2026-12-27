@@ -83,15 +83,21 @@ class WebsiteCookieTurn extends Interceptor {
       // if a response supplies only part of the replacement.
       final candidate = WebsiteCookieTurn(origin, current);
       final expected = _fields.map((pair) => pair.split('=').first).toSet();
+      var ambiguous = false;
       for (final line in lines) {
         final name = line.split('=').first.trim();
-        if (name.startsWith('__Secure-next-auth.session-token') && !expected.remove(name)) return;
+        if (name.startsWith('__Secure-next-auth.session-token') &&
+            !expected.remove(name)) {
+          // Continue checking for valid deletions of existing chunks.
+          ambiguous = true;
+        }
         candidate.absorb(uri, line);
       }
       if (candidate.revoked) {
         revoked = true;
         return;
       }
+      if (ambiguous || expected.isNotEmpty) return;
       if (candidate.temporary.length != _fields.length &&
           candidate._expires.length != _fields.length) return;
       _fields.setAll(0, candidate._fields);
