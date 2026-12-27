@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mermaid_flutter/mermaid_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/pages/mermaid_chart_page.dart';
 import 'package:stroom/pages/text_preview_edit_page.dart';
@@ -181,10 +182,10 @@ void main() {
       tester,
     ) async {
       final previousPlatform = InAppWebViewPlatform.instance;
-      final platform = _TestMermaidWebViewPlatform();
+      final platform = _TestHtmlWebViewPlatform();
       InAppWebViewPlatform.instance = platform;
       addTearDown(() => InAppWebViewPlatform.instance =
-          previousPlatform ?? _TestMermaidWebViewPlatform());
+          previousPlatform ?? _TestHtmlWebViewPlatform());
 
       const htmlSource =
           '<!doctype html><html><body><h1>Rendered</h1></body></html>';
@@ -1080,11 +1081,15 @@ void main() {
 
       testWidgets('chart save refreshes the parent preview before reopening',
           (tester) async {
-        final previousPlatform = InAppWebViewPlatform.instance;
-        final platform = _TestMermaidWebViewPlatform();
-        InAppWebViewPlatform.instance = platform;
-        addTearDown(() => InAppWebViewPlatform.instance =
-            previousPlatform ?? _TestMermaidWebViewPlatform());
+        Future<void> openCode(String expected) async {
+          expect(
+              tester.widget<MermaidDiagram>(find.byType(MermaidDiagram)).source,
+              expected);
+          await tester.tap(find.byTooltip('切换视图模式'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('编辑模式'));
+          await tester.pumpAndSettle();
+        }
 
         const editedContent = 'graph TD\n  A[Edited] --> B[End]';
         await tester.pumpWidget(_buildTestApp(mmdFile, mmdContent));
@@ -1100,7 +1105,7 @@ void main() {
         });
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 600));
-        _notifyTestMermaidWebViewCreated(platform);
+        await openCode(mmdContent);
         await tester.pump();
         final chartException = tester.takeException();
         expect(chartException, isNull, reason: '$chartException');
@@ -1108,7 +1113,6 @@ void main() {
         await tester.enterText(find.byType(TextField).first, editedContent);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 800));
-        _notifyTestMermaidWebViewLoaded(platform);
         await tester.pump();
         await tester.tap(find.byIcon(Icons.save));
         await tester.pumpAndSettle();
@@ -1131,7 +1135,7 @@ void main() {
         });
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 600));
-        _notifyTestMermaidWebViewCreated(platform);
+        await openCode(editedContent);
         await tester.pump();
         final reopenedEditor =
             tester.widget<TextField>(find.byType(TextField).first);
@@ -1298,20 +1302,16 @@ void main() {
   });
 }
 
-class _TestMermaidWebViewPlatform extends InAppWebViewPlatform {
-  _TestMermaidWebView? webView;
-
+class _TestHtmlWebViewPlatform extends InAppWebViewPlatform {
   @override
   PlatformInAppWebViewWidget createPlatformInAppWebViewWidget(
     PlatformInAppWebViewWidgetCreationParams params,
   ) =>
-      webView = _TestMermaidWebView(params);
+      _TestHtmlWebView(params);
 }
 
-class _TestMermaidWebView extends PlatformInAppWebViewWidget {
-  final controller = _TestMermaidWebViewController();
-
-  _TestMermaidWebView(super.params) : super.implementation();
+class _TestHtmlWebView extends PlatformInAppWebViewWidget {
+  _TestHtmlWebView(super.params) : super.implementation();
 
   @override
   Widget build(BuildContext context) => const SizedBox.expand();
@@ -1322,60 +1322,4 @@ class _TestMermaidWebView extends PlatformInAppWebViewWidget {
 
   @override
   void dispose() {}
-}
-
-void _notifyTestMermaidWebViewCreated(_TestMermaidWebViewPlatform platform) {
-  final webView = platform.webView!;
-  final controller = webView
-      .controllerFromPlatform<InAppWebViewController>(webView.controller);
-  webView.params.onWebViewCreated?.call(controller);
-  _notifyTestMermaidWebViewLoaded(platform);
-}
-
-void _notifyTestMermaidWebViewLoaded(_TestMermaidWebViewPlatform platform) {
-  final webView = platform.webView!;
-  final controller = webView
-      .controllerFromPlatform<InAppWebViewController>(webView.controller);
-  webView.params.onLoadStop?.call(controller, null);
-}
-
-class _TestMermaidWebViewController extends PlatformInAppWebViewController {
-  _TestMermaidWebViewController()
-      : super.implementation(
-          const PlatformInAppWebViewControllerCreationParams(id: 0),
-        );
-
-  @override
-  Future<void> loadUrl({
-    required URLRequest urlRequest,
-    Uri? iosAllowingReadAccessTo,
-    WebUri? allowingReadAccessTo,
-  }) async {}
-
-  @override
-  Future<void> loadData({
-    required String data,
-    String mimeType = 'text/html',
-    String encoding = 'utf8',
-    WebUri? baseUrl,
-    Uri? androidHistoryUrl,
-    WebUri? historyUrl,
-    Uri? iosAllowingReadAccessTo,
-    WebUri? allowingReadAccessTo,
-  }) async {}
-
-  @override
-  void addJavaScriptHandler({
-    required String handlerName,
-    required JavaScriptHandlerCallback callback,
-  }) {}
-
-  @override
-  Future<dynamic> evaluateJavascript({
-    required String source,
-    ContentWorld? contentWorld,
-  }) async {}
-
-  @override
-  void dispose({bool isKeepAlive = false}) {}
 }

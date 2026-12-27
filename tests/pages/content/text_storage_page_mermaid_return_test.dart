@@ -5,7 +5,6 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/mermaid_chart_page.dart';
@@ -14,8 +13,6 @@ import 'package:stroom/providers/text_provider.dart';
 import 'package:stroom/services/manifest_database.dart';
 import 'package:stroom/utils/text_manifest.dart';
 import 'package:stroom/widgets/constrained_text.dart';
-
-import '../../support/mermaid_test_webview.dart';
 
 class _GatedTextRecordsNotifier extends TextRecordsNotifier {
   final returnReloadStarted = Completer<void>();
@@ -43,12 +40,6 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
-    final previousPlatform = InAppWebViewPlatform.instance;
-    InAppWebViewPlatform.instance = MermaidTestWebViewPlatform();
-    addTearDown(() {
-      InAppWebViewPlatform.instance =
-          previousPlatform ?? MermaidTestWebViewPlatform();
-    });
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
     TextManifest.beforeFolderLoadForTesting = null;
@@ -92,11 +83,11 @@ void main() {
 
       expect(container.read(textFolderListProvider), isEmpty);
       await tester.tap(find.byKey(const Key('fm_file_existing-mermaid-chart')));
-      // TextStoragePage opens Mermaid in split mode; its preview has a loading
-      // animation, so advance the route transition without waiting for every
-      // scheduled frame to stop.
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('切换视图模式'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('编辑模式'));
+      await tester.pumpAndSettle();
 
       await tester.enterText(
         find.byType(TextField).first,

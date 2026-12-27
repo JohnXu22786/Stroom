@@ -11876,6 +11876,522 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get attachmentExportContinue => '백업 계속';
+
+  @override
+  String get mermaidWorkspaceXychart => 'XY 차트';
+
+  @override
+  String get mermaidWorkspaceArchitecture => '아키텍처';
+
+  @override
+  String get mermaidWorkspaceC4 => 'C4 다이어그램';
+
+  @override
+  String get mermaidWorkspaceKanban => '칸반';
+
+  @override
+  String get mermaidWorkspaceRadar => '방사형 차트';
+
+  @override
+  String get mermaidWorkspaceSankey => '생키 다이어그램';
+
+  @override
+  String get mermaidWorkspaceQuadrant => '사분면 차트';
+
+  @override
+  String get mermaidWorkspaceTreemap => '트리맵';
+
+  @override
+  String get mermaidWorkspaceVenn => '벤 다이어그램';
+
+  @override
+  String get mermaidWorkspacePacket => '패킷 다이어그램';
+
+  @override
+  String get mermaidWorkspaceIshikawa => '특성 요인도';
+
+  @override
+  String get mermaidWorkspaceCynefin => '커네빈';
+
+  @override
+  String get mermaidWorkspaceEventModeling => '이벤트 모델링';
+
+  @override
+  String get mermaidWorkspaceRailroad => '구문 다이어그램';
+
+  @override
+  String get mermaidWorkspaceWardley => '워들리 맵';
+
+  @override
+  String get mermaidWorkspaceNewchart => '새 차트';
+
+  @override
+  String get mermaidWorkspacePastecode => '코드 붙여넣기';
+
+  @override
+  String get mermaidWorkspaceSearchcharts => '차트 검색';
+
+  @override
+  String get mermaidWorkspaceAll => '전체';
+
+  @override
+  String get mermaidWorkspaceLogic => '논리';
+
+  @override
+  String get mermaidWorkspaceData => '데이터';
+
+  @override
+  String get mermaidWorkspaceSoftware => '소프트웨어';
+
+  @override
+  String get mermaidWorkspacePlanning => '계획';
+
+  @override
+  String get mermaidWorkspaceAnalysis => '분석';
+
+  @override
+  String get mermaidWorkspaceRecent => '최근 항목';
+
+  @override
+  String get mermaidWorkspaceAllcharts => '모든 차트';
+
+  @override
+  String get mermaidWorkspaceNomatches => '결과 없음';
+
+  @override
+  String get mermaidWorkspaceView => '보기';
+
+  @override
+  String get mermaidWorkspaceVisualeditor => '시각적 편집';
+
+  @override
+  String get mermaidWorkspaceAutomatic => '자동';
+
+  @override
+  String get mermaidWorkspaceStacked => '위아래';
+
+  @override
+  String get mermaidWorkspaceSidebyside => '좌우';
+
+  @override
+  String get mermaidWorkspaceResizepanels => '크기 조절';
+
+  @override
+  String get mermaidWorkspaceCodeonly => '코드에서 편집';
+
+  @override
+  String get mermaidWorkspaceLastvalidpreview => '마지막 유효한 미리보기';
+
+  @override
+  String get mermaidWorkspaceReferencedvalue => '다른 항목에서 참조하므로 읽기 전용입니다';
+
+  @override
+  String get mermaidWorkspaceRenametaskID => '코드에서 이 작업 ID를 먼저 변경하세요';
+
+  @override
+  String get mermaidWorkspaceProtecteditem => '다이어그램 구조를 유지하기 위해 삭제할 수 없습니다';
+
+  @override
+  String get mermaidWorkspaceChecksource => '코드 확인';
+
+  @override
+  String get mermaidWorkspaceCheckfields => '입력 확인';
+
+  @override
+  String get mermaidWorkspaceAddstep => '단계 추가';
+
+  @override
+  String get mermaidWorkspaceAdddecision => '조건 추가';
+
+  @override
+  String get mermaidWorkspaceConnect => '연결';
+
+  @override
+  String get mermaidWorkspaceStyle => '스타일';
+
+  @override
+  String get mermaidWorkspaceNode => '노드';
+
+  @override
+  String get mermaidWorkspaceEditnode => '노드 편집';
+
+  @override
+  String get mermaidWorkspaceNodename => '노드 이름';
+
+  @override
+  String get mermaidWorkspaceNodetype => '노드 유형';
+
+  @override
+  String get mermaidWorkspaceStep => '단계';
+
+  @override
+  String get mermaidWorkspaceDecision => '결정';
+
+  @override
+  String get mermaidWorkspaceStart => '시작';
+
+  @override
+  String get mermaidWorkspaceEnd => '종료';
+
+  @override
+  String get mermaidWorkspaceFrom => '시작점';
+
+  @override
+  String get mermaidWorkspaceTo => '끝점';
+
+  @override
+  String get mermaidWorkspaceEdge => '연결선';
+
+  @override
+  String get mermaidWorkspaceLabel => '레이블';
+
+  @override
+  String get mermaidWorkspaceDirection => '방향';
+
+  @override
+  String get mermaidWorkspaceToptobottom => '위에서 아래';
+
+  @override
+  String get mermaidWorkspaceBottomtotop => '아래에서 위';
+
+  @override
+  String get mermaidWorkspaceLefttoright => '왼쪽에서 오른쪽';
+
+  @override
+  String get mermaidWorkspaceRighttoleft => '오른쪽에서 왼쪽';
+
+  @override
+  String get mermaidWorkspaceUndo => '실행 취소';
+
+  @override
+  String get mermaidWorkspaceRedo => '다시 실행';
+
+  @override
+  String get mermaidWorkspaceEdititems => '항목 편집';
+
+  @override
+  String get mermaidWorkspaceSort => '정렬';
+
+  @override
+  String get mermaidWorkspaceHidevalues => '값 숨기기';
+
+  @override
+  String get mermaidWorkspaceShowvalues => '값 표시';
+
+  @override
+  String get mermaidWorkspaceAdddata => '데이터 추가';
+
+  @override
+  String get mermaidWorkspaceTitle => '제목';
+
+  @override
+  String get mermaidWorkspaceName => '이름';
+
+  @override
+  String get mermaidWorkspaceSection => '섹션';
+
+  @override
+  String get mermaidWorkspaceMessage => '메시지';
+
+  @override
+  String get mermaidWorkspaceReply => '답장';
+
+  @override
+  String get mermaidWorkspaceParticipant => '참가자';
+
+  @override
+  String get mermaidWorkspaceClass => '클래스';
+
+  @override
+  String get mermaidWorkspaceInheritance => '상속';
+
+  @override
+  String get mermaidWorkspaceChild => '하위';
+
+  @override
+  String get mermaidWorkspaceParent => '상위';
+
+  @override
+  String get mermaidWorkspaceState => '상태';
+
+  @override
+  String get mermaidWorkspaceOnetomany => '일대다';
+
+  @override
+  String get mermaidWorkspaceRelation => '관계';
+
+  @override
+  String get mermaidWorkspaceEntity => '엔터티';
+
+  @override
+  String get mermaidWorkspaceTask => '작업';
+
+  @override
+  String get mermaidWorkspaceID => 'ID';
+
+  @override
+  String get mermaidWorkspaceDays => '일수';
+
+  @override
+  String get mermaidWorkspaceMilestone => '마일스톤';
+
+  @override
+  String get mermaidWorkspaceDate => '날짜';
+
+  @override
+  String get mermaidWorkspaceValue => '값';
+
+  @override
+  String get mermaidWorkspaceScore => '점수';
+
+  @override
+  String get mermaidWorkspaceActor => '행위자';
+
+  @override
+  String get mermaidWorkspaceCommit => '커밋';
+
+  @override
+  String get mermaidWorkspaceBranch => '브랜치';
+
+  @override
+  String get mermaidWorkspacePeriod => '기간';
+
+  @override
+  String get mermaidWorkspaceEvent => '이벤트';
+
+  @override
+  String get mermaidWorkspaceBlock => '블록';
+
+  @override
+  String get mermaidWorkspaceRequirement => '요구 사항';
+
+  @override
+  String get mermaidWorkspaceDescription => '설명';
+
+  @override
+  String get mermaidWorkspaceDataseries => '데이터 계열';
+
+  @override
+  String get mermaidWorkspaceKind => '종류';
+
+  @override
+  String get mermaidWorkspaceSeriesname => '계열 이름';
+
+  @override
+  String get mermaidWorkspaceValues => '값';
+
+  @override
+  String get mermaidWorkspaceService => '서비스';
+
+  @override
+  String get mermaidWorkspaceServiceID => '서비스 ID';
+
+  @override
+  String get mermaidWorkspaceIcon => '아이콘';
+
+  @override
+  String get mermaidWorkspaceGroup => '그룹';
+
+  @override
+  String get mermaidWorkspaceConnection => '연결';
+
+  @override
+  String get mermaidWorkspaceFromservice => '출발 서비스';
+
+  @override
+  String get mermaidWorkspaceFromside => '출발 방향';
+
+  @override
+  String get mermaidWorkspaceToside => '도착 방향';
+
+  @override
+  String get mermaidWorkspaceToservice => '도착 서비스';
+
+  @override
+  String get mermaidWorkspacePerson => '사람';
+
+  @override
+  String get mermaidWorkspaceRelationship => '관계';
+
+  @override
+  String get mermaidWorkspaceFromID => '출발 ID';
+
+  @override
+  String get mermaidWorkspaceToID => '도착 ID';
+
+  @override
+  String get mermaidWorkspaceTaskcard => '작업 카드';
+
+  @override
+  String get mermaidWorkspaceTaskID => '작업 ID';
+
+  @override
+  String get mermaidWorkspaceCapabilitycurve => '역량 곡선';
+
+  @override
+  String get mermaidWorkspaceCurvename => '곡선 이름';
+
+  @override
+  String get mermaidWorkspaceAxis => '축';
+
+  @override
+  String get mermaidWorkspaceFlow => '흐름';
+
+  @override
+  String get mermaidWorkspaceSource => '출발지';
+
+  @override
+  String get mermaidWorkspaceTarget => '목적지';
+
+  @override
+  String get mermaidWorkspaceAmount => '수량';
+
+  @override
+  String get mermaidWorkspacePoint => '점';
+
+  @override
+  String get mermaidWorkspaceXposition => 'X 위치';
+
+  @override
+  String get mermaidWorkspaceYposition => 'Y 위치';
+
+  @override
+  String get mermaidWorkspaceTreemapitem => '트리맵 항목';
+
+  @override
+  String get mermaidWorkspaceItem => '항목';
+
+  @override
+  String get mermaidWorkspaceSet => '집합';
+
+  @override
+  String get mermaidWorkspaceSetID => '집합 ID';
+
+  @override
+  String get mermaidWorkspaceSize => '크기';
+
+  @override
+  String get mermaidWorkspacePacketfield => '패킷 필드';
+
+  @override
+  String get mermaidWorkspaceStartbit => '시작 비트';
+
+  @override
+  String get mermaidWorkspaceEndbit => '끝 비트';
+
+  @override
+  String get mermaidWorkspaceCause => '원인';
+
+  @override
+  String get mermaidWorkspaceDomainitem => '도메인 항목';
+
+  @override
+  String get mermaidWorkspaceEventframe => '이벤트 프레임';
+
+  @override
+  String get mermaidWorkspaceFrame => '프레임';
+
+  @override
+  String get mermaidWorkspaceType => '유형';
+
+  @override
+  String get mermaidWorkspaceGrammarrule => '문법 규칙';
+
+  @override
+  String get mermaidWorkspaceRulename => '규칙 이름';
+
+  @override
+  String get mermaidWorkspaceExpression => '표현식';
+
+  @override
+  String get mermaidWorkspaceComponent => '구성 요소';
+
+  @override
+  String get mermaidWorkspaceEvolution => '진화';
+
+  @override
+  String get mermaidWorkspaceVisibility => '가시성';
+
+  @override
+  String get mermaidWorkspaceEdit => '편집';
+
+  @override
+  String get mermaidWorkspaceLegend => '범례';
+
+  @override
+  String get mermaidWorkspaceColor => '색상';
+
+  @override
+  String get mermaidWorkspaceBlue => '파란색';
+
+  @override
+  String get mermaidWorkspaceGreen => '초록색';
+
+  @override
+  String get mermaidWorkspaceOrange => '주황색';
+
+  @override
+  String get mermaidWorkspacePurple => '보라색';
+
+  @override
+  String get mermaidWorkspaceFit => '화면에 맞춤';
+
+  @override
+  String get mermaidWorkspaceAddbranch => '분기 추가';
+
+  @override
+  String get mermaidWorkspaceOptional => '선택 사항';
+
+  @override
+  String get mermaidWorkspaceOwner => '소유자';
+
+  @override
+  String get mermaidWorkspaceAttribute => '속성';
+
+  @override
+  String get mermaidWorkspaceMethod => '메서드';
+
+  @override
+  String get mermaidWorkspaceSibling => '같은 수준';
+
+  @override
+  String get mermaidWorkspaceLeft => '왼쪽';
+
+  @override
+  String get mermaidWorkspaceRight => '오른쪽';
+
+  @override
+  String get mermaidWorkspaceTop => '위';
+
+  @override
+  String get mermaidWorkspaceBottom => '아래';
+
+  @override
+  String get mermaidWorkspaceDefault => '기본값';
+
+  @override
+  String get mermaidWorkspaceForest => '숲';
+
+  @override
+  String get mermaidWorkspaceNeutral => '중립';
+
+  @override
+  String get mermaidWorkspaceDark => '어둡게';
+
+  @override
+  String get mermaidWorkspaceLine => '선';
+
+  @override
+  String get mermaidWorkspaceBar => '막대';
+
+  @override
+  String get mermaidWorkspaceCommand => '명령';
+
+  @override
+  String get mermaidWorkspaceProcessor => '프로세서';
+
+  @override
+  String get mermaidWorkspaceReadmodel => '읽기 모델';
 }
 
 /// The translations for Korean, as used in Republic of Korea (`ko_KR`).
@@ -23749,4 +24265,520 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get attachmentExportContinue => '백업 계속';
+
+  @override
+  String get mermaidWorkspaceXychart => 'XY 차트';
+
+  @override
+  String get mermaidWorkspaceArchitecture => '아키텍처';
+
+  @override
+  String get mermaidWorkspaceC4 => 'C4 다이어그램';
+
+  @override
+  String get mermaidWorkspaceKanban => '칸반';
+
+  @override
+  String get mermaidWorkspaceRadar => '방사형 차트';
+
+  @override
+  String get mermaidWorkspaceSankey => '생키 다이어그램';
+
+  @override
+  String get mermaidWorkspaceQuadrant => '사분면 차트';
+
+  @override
+  String get mermaidWorkspaceTreemap => '트리맵';
+
+  @override
+  String get mermaidWorkspaceVenn => '벤 다이어그램';
+
+  @override
+  String get mermaidWorkspacePacket => '패킷 다이어그램';
+
+  @override
+  String get mermaidWorkspaceIshikawa => '특성 요인도';
+
+  @override
+  String get mermaidWorkspaceCynefin => '커네빈';
+
+  @override
+  String get mermaidWorkspaceEventModeling => '이벤트 모델링';
+
+  @override
+  String get mermaidWorkspaceRailroad => '구문 다이어그램';
+
+  @override
+  String get mermaidWorkspaceWardley => '워들리 맵';
+
+  @override
+  String get mermaidWorkspaceNewchart => '새 차트';
+
+  @override
+  String get mermaidWorkspacePastecode => '코드 붙여넣기';
+
+  @override
+  String get mermaidWorkspaceSearchcharts => '차트 검색';
+
+  @override
+  String get mermaidWorkspaceAll => '전체';
+
+  @override
+  String get mermaidWorkspaceLogic => '논리';
+
+  @override
+  String get mermaidWorkspaceData => '데이터';
+
+  @override
+  String get mermaidWorkspaceSoftware => '소프트웨어';
+
+  @override
+  String get mermaidWorkspacePlanning => '계획';
+
+  @override
+  String get mermaidWorkspaceAnalysis => '분석';
+
+  @override
+  String get mermaidWorkspaceRecent => '최근 항목';
+
+  @override
+  String get mermaidWorkspaceAllcharts => '모든 차트';
+
+  @override
+  String get mermaidWorkspaceNomatches => '결과 없음';
+
+  @override
+  String get mermaidWorkspaceView => '보기';
+
+  @override
+  String get mermaidWorkspaceVisualeditor => '시각적 편집';
+
+  @override
+  String get mermaidWorkspaceAutomatic => '자동';
+
+  @override
+  String get mermaidWorkspaceStacked => '위아래';
+
+  @override
+  String get mermaidWorkspaceSidebyside => '좌우';
+
+  @override
+  String get mermaidWorkspaceResizepanels => '크기 조절';
+
+  @override
+  String get mermaidWorkspaceCodeonly => '코드에서 편집';
+
+  @override
+  String get mermaidWorkspaceLastvalidpreview => '마지막 유효한 미리보기';
+
+  @override
+  String get mermaidWorkspaceReferencedvalue => '다른 항목에서 참조하므로 읽기 전용입니다';
+
+  @override
+  String get mermaidWorkspaceRenametaskID => '코드에서 이 작업 ID를 먼저 변경하세요';
+
+  @override
+  String get mermaidWorkspaceProtecteditem => '다이어그램 구조를 유지하기 위해 삭제할 수 없습니다';
+
+  @override
+  String get mermaidWorkspaceChecksource => '코드 확인';
+
+  @override
+  String get mermaidWorkspaceCheckfields => '입력 확인';
+
+  @override
+  String get mermaidWorkspaceAddstep => '단계 추가';
+
+  @override
+  String get mermaidWorkspaceAdddecision => '조건 추가';
+
+  @override
+  String get mermaidWorkspaceConnect => '연결';
+
+  @override
+  String get mermaidWorkspaceStyle => '스타일';
+
+  @override
+  String get mermaidWorkspaceNode => '노드';
+
+  @override
+  String get mermaidWorkspaceEditnode => '노드 편집';
+
+  @override
+  String get mermaidWorkspaceNodename => '노드 이름';
+
+  @override
+  String get mermaidWorkspaceNodetype => '노드 유형';
+
+  @override
+  String get mermaidWorkspaceStep => '단계';
+
+  @override
+  String get mermaidWorkspaceDecision => '결정';
+
+  @override
+  String get mermaidWorkspaceStart => '시작';
+
+  @override
+  String get mermaidWorkspaceEnd => '종료';
+
+  @override
+  String get mermaidWorkspaceFrom => '시작점';
+
+  @override
+  String get mermaidWorkspaceTo => '끝점';
+
+  @override
+  String get mermaidWorkspaceEdge => '연결선';
+
+  @override
+  String get mermaidWorkspaceLabel => '레이블';
+
+  @override
+  String get mermaidWorkspaceDirection => '방향';
+
+  @override
+  String get mermaidWorkspaceToptobottom => '위에서 아래';
+
+  @override
+  String get mermaidWorkspaceBottomtotop => '아래에서 위';
+
+  @override
+  String get mermaidWorkspaceLefttoright => '왼쪽에서 오른쪽';
+
+  @override
+  String get mermaidWorkspaceRighttoleft => '오른쪽에서 왼쪽';
+
+  @override
+  String get mermaidWorkspaceUndo => '실행 취소';
+
+  @override
+  String get mermaidWorkspaceRedo => '다시 실행';
+
+  @override
+  String get mermaidWorkspaceEdititems => '항목 편집';
+
+  @override
+  String get mermaidWorkspaceSort => '정렬';
+
+  @override
+  String get mermaidWorkspaceHidevalues => '값 숨기기';
+
+  @override
+  String get mermaidWorkspaceShowvalues => '값 표시';
+
+  @override
+  String get mermaidWorkspaceAdddata => '데이터 추가';
+
+  @override
+  String get mermaidWorkspaceTitle => '제목';
+
+  @override
+  String get mermaidWorkspaceName => '이름';
+
+  @override
+  String get mermaidWorkspaceSection => '섹션';
+
+  @override
+  String get mermaidWorkspaceMessage => '메시지';
+
+  @override
+  String get mermaidWorkspaceReply => '답장';
+
+  @override
+  String get mermaidWorkspaceParticipant => '참가자';
+
+  @override
+  String get mermaidWorkspaceClass => '클래스';
+
+  @override
+  String get mermaidWorkspaceInheritance => '상속';
+
+  @override
+  String get mermaidWorkspaceChild => '하위';
+
+  @override
+  String get mermaidWorkspaceParent => '상위';
+
+  @override
+  String get mermaidWorkspaceState => '상태';
+
+  @override
+  String get mermaidWorkspaceOnetomany => '일대다';
+
+  @override
+  String get mermaidWorkspaceRelation => '관계';
+
+  @override
+  String get mermaidWorkspaceEntity => '엔터티';
+
+  @override
+  String get mermaidWorkspaceTask => '작업';
+
+  @override
+  String get mermaidWorkspaceID => 'ID';
+
+  @override
+  String get mermaidWorkspaceDays => '일수';
+
+  @override
+  String get mermaidWorkspaceMilestone => '마일스톤';
+
+  @override
+  String get mermaidWorkspaceDate => '날짜';
+
+  @override
+  String get mermaidWorkspaceValue => '값';
+
+  @override
+  String get mermaidWorkspaceScore => '점수';
+
+  @override
+  String get mermaidWorkspaceActor => '행위자';
+
+  @override
+  String get mermaidWorkspaceCommit => '커밋';
+
+  @override
+  String get mermaidWorkspaceBranch => '브랜치';
+
+  @override
+  String get mermaidWorkspacePeriod => '기간';
+
+  @override
+  String get mermaidWorkspaceEvent => '이벤트';
+
+  @override
+  String get mermaidWorkspaceBlock => '블록';
+
+  @override
+  String get mermaidWorkspaceRequirement => '요구 사항';
+
+  @override
+  String get mermaidWorkspaceDescription => '설명';
+
+  @override
+  String get mermaidWorkspaceDataseries => '데이터 계열';
+
+  @override
+  String get mermaidWorkspaceKind => '종류';
+
+  @override
+  String get mermaidWorkspaceSeriesname => '계열 이름';
+
+  @override
+  String get mermaidWorkspaceValues => '값';
+
+  @override
+  String get mermaidWorkspaceService => '서비스';
+
+  @override
+  String get mermaidWorkspaceServiceID => '서비스 ID';
+
+  @override
+  String get mermaidWorkspaceIcon => '아이콘';
+
+  @override
+  String get mermaidWorkspaceGroup => '그룹';
+
+  @override
+  String get mermaidWorkspaceConnection => '연결';
+
+  @override
+  String get mermaidWorkspaceFromservice => '출발 서비스';
+
+  @override
+  String get mermaidWorkspaceFromside => '출발 방향';
+
+  @override
+  String get mermaidWorkspaceToside => '도착 방향';
+
+  @override
+  String get mermaidWorkspaceToservice => '도착 서비스';
+
+  @override
+  String get mermaidWorkspacePerson => '사람';
+
+  @override
+  String get mermaidWorkspaceRelationship => '관계';
+
+  @override
+  String get mermaidWorkspaceFromID => '출발 ID';
+
+  @override
+  String get mermaidWorkspaceToID => '도착 ID';
+
+  @override
+  String get mermaidWorkspaceTaskcard => '작업 카드';
+
+  @override
+  String get mermaidWorkspaceTaskID => '작업 ID';
+
+  @override
+  String get mermaidWorkspaceCapabilitycurve => '역량 곡선';
+
+  @override
+  String get mermaidWorkspaceCurvename => '곡선 이름';
+
+  @override
+  String get mermaidWorkspaceAxis => '축';
+
+  @override
+  String get mermaidWorkspaceFlow => '흐름';
+
+  @override
+  String get mermaidWorkspaceSource => '출발지';
+
+  @override
+  String get mermaidWorkspaceTarget => '목적지';
+
+  @override
+  String get mermaidWorkspaceAmount => '수량';
+
+  @override
+  String get mermaidWorkspacePoint => '점';
+
+  @override
+  String get mermaidWorkspaceXposition => 'X 위치';
+
+  @override
+  String get mermaidWorkspaceYposition => 'Y 위치';
+
+  @override
+  String get mermaidWorkspaceTreemapitem => '트리맵 항목';
+
+  @override
+  String get mermaidWorkspaceItem => '항목';
+
+  @override
+  String get mermaidWorkspaceSet => '집합';
+
+  @override
+  String get mermaidWorkspaceSetID => '집합 ID';
+
+  @override
+  String get mermaidWorkspaceSize => '크기';
+
+  @override
+  String get mermaidWorkspacePacketfield => '패킷 필드';
+
+  @override
+  String get mermaidWorkspaceStartbit => '시작 비트';
+
+  @override
+  String get mermaidWorkspaceEndbit => '끝 비트';
+
+  @override
+  String get mermaidWorkspaceCause => '원인';
+
+  @override
+  String get mermaidWorkspaceDomainitem => '도메인 항목';
+
+  @override
+  String get mermaidWorkspaceEventframe => '이벤트 프레임';
+
+  @override
+  String get mermaidWorkspaceFrame => '프레임';
+
+  @override
+  String get mermaidWorkspaceType => '유형';
+
+  @override
+  String get mermaidWorkspaceGrammarrule => '문법 규칙';
+
+  @override
+  String get mermaidWorkspaceRulename => '규칙 이름';
+
+  @override
+  String get mermaidWorkspaceExpression => '표현식';
+
+  @override
+  String get mermaidWorkspaceComponent => '구성 요소';
+
+  @override
+  String get mermaidWorkspaceEvolution => '진화';
+
+  @override
+  String get mermaidWorkspaceVisibility => '가시성';
+
+  @override
+  String get mermaidWorkspaceEdit => '편집';
+
+  @override
+  String get mermaidWorkspaceLegend => '범례';
+
+  @override
+  String get mermaidWorkspaceColor => '색상';
+
+  @override
+  String get mermaidWorkspaceBlue => '파란색';
+
+  @override
+  String get mermaidWorkspaceGreen => '초록색';
+
+  @override
+  String get mermaidWorkspaceOrange => '주황색';
+
+  @override
+  String get mermaidWorkspacePurple => '보라색';
+
+  @override
+  String get mermaidWorkspaceFit => '화면에 맞춤';
+
+  @override
+  String get mermaidWorkspaceAddbranch => '분기 추가';
+
+  @override
+  String get mermaidWorkspaceOptional => '선택 사항';
+
+  @override
+  String get mermaidWorkspaceOwner => '소유자';
+
+  @override
+  String get mermaidWorkspaceAttribute => '속성';
+
+  @override
+  String get mermaidWorkspaceMethod => '메서드';
+
+  @override
+  String get mermaidWorkspaceSibling => '같은 수준';
+
+  @override
+  String get mermaidWorkspaceLeft => '왼쪽';
+
+  @override
+  String get mermaidWorkspaceRight => '오른쪽';
+
+  @override
+  String get mermaidWorkspaceTop => '위';
+
+  @override
+  String get mermaidWorkspaceBottom => '아래';
+
+  @override
+  String get mermaidWorkspaceDefault => '기본값';
+
+  @override
+  String get mermaidWorkspaceForest => '숲';
+
+  @override
+  String get mermaidWorkspaceNeutral => '중립';
+
+  @override
+  String get mermaidWorkspaceDark => '어둡게';
+
+  @override
+  String get mermaidWorkspaceLine => '선';
+
+  @override
+  String get mermaidWorkspaceBar => '막대';
+
+  @override
+  String get mermaidWorkspaceCommand => '명령';
+
+  @override
+  String get mermaidWorkspaceProcessor => '프로세서';
+
+  @override
+  String get mermaidWorkspaceReadmodel => '읽기 모델';
 }

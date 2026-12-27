@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -28,7 +29,7 @@ List<String> _requirementIds(String code) {
 /// Builds the test app. [initialShowPreview] defaults to false to avoid
 /// InAppWebView platform not being initialized in test environment.
 Widget _buildTestApp({
-  String? initialCode,
+  String? initialCode = 'graph TD\n  A-->B',
   TextRecord? existingRecord,
   bool initialShowPreview = false,
   VoidCallback? testOnlyBeforeChartFolderNameLock,
@@ -190,6 +191,8 @@ void main() {
       await tester.pumpWidget(_buildNewChartNavigationTestApp());
       await tester.tap(find.text('Open new chart'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('流程图'));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, draft);
       await tester.pump();
 
@@ -222,6 +225,8 @@ void main() {
       await tester.pumpWidget(_buildNewChartNavigationTestApp());
       await tester.tap(find.text('Open new chart'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('流程图'));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, draft);
       await tester.pump();
 
@@ -251,6 +256,8 @@ void main() {
       await tester.pumpWidget(_buildNewChartNavigationTestApp());
       await tester.tap(find.text('Open new chart'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('流程图'));
+      await tester.pumpAndSettle();
 
       await _simulateSystemBack(tester);
 
@@ -264,6 +271,8 @@ void main() {
     ) async {
       await tester.pumpWidget(_buildNewChartNavigationTestApp());
       await tester.tap(find.text('Open new chart'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('流程图'));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byType(TextField).first,
@@ -392,7 +401,7 @@ void main() {
     });
 
     testWidgets('selecting flowchart loads template in editor', (tester) async {
-      await tester.pumpWidget(_buildTestApp());
+      await tester.pumpWidget(_buildTestApp(initialCode: null));
       await tester.pump();
 
       // Tap the flowchart button
@@ -405,7 +414,7 @@ void main() {
     });
 
     testWidgets('selecting sequence diagram loads template', (tester) async {
-      await tester.pumpWidget(_buildTestApp());
+      await tester.pumpWidget(_buildTestApp(initialCode: null));
       await tester.pump();
 
       // Tap the sequence diagram button
@@ -957,6 +966,70 @@ void main() {
       },
     );
 
+    testWidgets('pending save keeps inspector and picker routes separate',
+        (tester) async {
+      final release = Completer<void>();
+      TextManifest.beforeFolderLoadForTesting = () => release.future;
+      addTearDown(() {
+        TextManifest.beforeFolderLoadForTesting = null;
+        if (!release.isCompleted) release.complete();
+      });
+      await tester.pumpWidget(_buildTestApp());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('切换视图模式'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.account_tree_outlined).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.save));
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.list_alt), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      release.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('保存图表'), findsOneWidget);
+    });
+
+    testWidgets('keyboard cannot reopen an inspector during publication',
+        (tester) async {
+      final reached = Completer<void>();
+      final release = Completer<void>();
+      addTearDown(() {
+        if (!release.isCompleted) release.complete();
+      });
+      await tester.pumpWidget(
+          _buildTestApp(testOnlyAfterChartNameAllocation: (_) async {
+        reached.complete();
+        await release.future;
+      }));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.byType(TextField).first, 'graph TD\nA-->Changed');
+      await tester.tap(find.byTooltip('切换视图模式'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.account_tree_outlined).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.save));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('根目录'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('确定'));
+      await tester.pump();
+      await reached.future.timeout(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 1));
+      final focus = Focus.of(tester.element(find.byIcon(Icons.list_alt)));
+      focus.requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(focus.canRequestFocus, isFalse);
+      release.complete();
+      await tester.pumpAndSettle();
+      final saved = (await TextManifest.loadRecords()).single;
+      expect(
+          await TextManifest.readText(saved.storagePath), contains('Changed'));
+    });
     testWidgets(
       'save persists edits made while folder lookup is pending',
       (tester) async {
@@ -2258,7 +2331,7 @@ sequenceDiagram
     );
 
     testWidgets(
-      'initialCode with only %% comments falls back to flowchart snippets',
+      'initialCode with only %% comments offers no diagram snippets',
       (tester) async {
         const initialCode = '%% comment line 1\n%% comment line 2\n';
         await tester.pumpWidget(
@@ -2279,16 +2352,16 @@ sequenceDiagram
         // Chart type selector should be hidden
         expect(find.text('流程图'), findsNothing);
 
-        // Fallback to flowchart snippets
-        expect(find.text('添加节点'), findsOneWidget);
-        expect(find.text('添加连接线'), findsOneWidget);
+        // A comment does not identify the diagram type.
+        expect(find.text('添加节点'), findsNothing);
+        expect(find.text('添加连接线'), findsNothing);
       },
     );
 
     testWidgets('without initialCode shows chart type selector', (
       tester,
     ) async {
-      await tester.pumpWidget(_buildTestApp());
+      await tester.pumpWidget(_buildTestApp(initialCode: null));
       await tester.pump();
 
       // Chart type selector chips should be shown
@@ -2296,8 +2369,9 @@ sequenceDiagram
       expect(find.text('时序图'), findsOneWidget);
       expect(find.text('类图'), findsOneWidget);
 
-      // Snippet buttons should also be shown
-      expect(find.text('添加节点'), findsOneWidget);
+      // Creation is separate from editing.
+      expect(find.text('添加节点'), findsNothing);
+      expect(find.text('粘贴代码'), findsOneWidget);
     });
 
     testWidgets('snippet insertion appends to existing code', (tester) async {

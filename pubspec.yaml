@@ -60,6 +60,8 @@ dependencies:
   flutter_highlight: ^0.7.0
 
   flutter_inappwebview: ^6.1.5
+  mermaid_core: 0.8.0
+  mermaid_flutter: 0.8.0
   pointer_interceptor: ^0.10.1+3
 
   # Image Editor
@@ -159,9 +161,7 @@ flutter:
     - assets/official_assistants/homework/1.1.1/assistant.md
     - assets/official_assistants/shige/1.1.1/assistant.md
     - assets/vendor/flutter_math_fork-katex-fonts-LICENSE.txt
-    - assets/vendor/mermaid_render.html
     - assets/vendor/native/
-    - assets/vendor/mermaid/
     - web/data_integrity_json_worker.js
 
   generate: true

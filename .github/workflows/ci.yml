@@ -27,8 +27,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test tests/widgets/mermaid_render_widget_js_test.cjs
-      - run: node --test tests/widgets/mermaid_legacy_runtime_test.cjs
       - run: node --test tests/catcatch/js_hook_script_test.cjs
       - run: node --test tests/services/data_migration_legacy_configs_worker_test.cjs
 
@@ -173,11 +171,6 @@ jobs:
                 ;;
               lib/widgets/version_info_dialog.dart)
                 test_f="tests/pages/settings/settings_page_test.dart"
-                ;;
-              lib/pages/chat/dialogs/mermaid_preview_web_controls.dart|\
-              lib/pages/chat/dialogs/mermaid_preview_web_controls_stub.dart|\
-              lib/pages/chat/dialogs/mermaid_preview_web_controls_web.dart)
-                test_f="tests/pages/chat/dialogs/mermaid_preview_dialog_zoom_test.dart"
                 ;;
               lib/pages/video_gallery_web_source.dart|\
               lib/pages/video_gallery_web_source_stub.dart|\
@@ -436,11 +429,6 @@ jobs:
         run: flutter test --reporter expanded --platform chrome test/task_flow/task_flow_scheduler_web_test.dart
         env:
           CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
-      - name: Run Mermaid preview web controls regression
-        if: matrix.suite == 'chat-ai-ui'
-        run: flutter test --reporter expanded --platform chrome --plain-name 'renders clickable HTML controls above the fullscreen web preview' test/pages/chat/dialogs/mermaid_preview_dialog_zoom_test.dart
-        env:
-          CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
       - name: Run Web video playback regression in Chrome
         if: matrix.suite == 'built-in-components'
         run: flutter test --reporter expanded --platform chrome test/pages/video_gallery_web_source_test.dart
@@ -456,24 +444,9 @@ jobs:
         run: flutter test --reporter expanded --platform chrome test/utils/web_file_store_blob_web_test.dart
         env:
           CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
-      - name: Run Mermaid preview loading regressions in Chrome
+      - name: Run native Mermaid preview and viewport tests in Chrome
         if: matrix.suite == 'chat-ai-ui'
-        run: flutter test --reporter expanded --platform chrome test/pages/chat/dialogs/mermaid_preview_dialog_test.dart
-        env:
-          CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
-      - name: Run Mermaid WebView stale load-stop regression in Chrome
-        if: matrix.suite == 'chat-ai-ui'
-        run: flutter test --reporter expanded --platform chrome --plain-name 'web source updates keep queued zoom until current load completes' test/widgets/mermaid_render_widget_test.dart
-        env:
-          CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
-      - name: Run Mermaid queued zoom timestamp regression in Chrome
-        if: matrix.suite == 'chat-ai-ui'
-        run: flutter test --reporter expanded --platform chrome --plain-name 'zoom tapped while loading is applied after WebView readiness' test/widgets/mermaid_render_widget_test.dart
-        env:
-          CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
-      - name: Run Mermaid inline overlay pointer regression in Chrome
-        if: matrix.suite == 'chat-ai-ui'
-        run: flutter test --reporter expanded --platform chrome --plain-name 'MermaidRenderWidget - web overlay pointer routing' test/widgets/mermaid_render_widget_test.dart
+        run: flutter test --reporter expanded --platform chrome test/pages/chat/dialogs/mermaid_preview_dialog_test.dart test/widgets/mermaid_canvas_test.dart
         env:
           CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
       - name: Run Web startup checks in Chrome
