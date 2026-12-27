@@ -22,6 +22,7 @@
   "llmCodeAssistGuide": "Code Assist requires interactive Google sign-in in a desktop terminal. Text only.",
   "llmCliLogin": "Sign in with browser",
   "llmWebsiteManualReturn": "After signing in, return here to enter your credentials manually and save.",
+  "llmTwinMindRecovery": "Use a refresh token for the same Firebase project and user. If the old credential cannot identify the user, add a new account.",
   "llmCliWaiting": "Complete sign-in in your browser…",
   "llmCliDesktop": "Local CLI sign-in requires Windows, macOS or Linux.",
   "llmCliHelp": "Show setup steps",

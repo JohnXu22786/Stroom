@@ -7983,8 +7983,11 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   Text(websiteLogin.host),
                 if (_connectorType == 'twinmind' &&
                     const String.fromEnvironment('STROOM_TWINMIND_FIREBASE_PROJECT').isNotEmpty &&
-                    const String.fromEnvironment('STROOM_TWINMIND_FIREBASE_API_KEY').isNotEmpty)
+                    const String.fromEnvironment('STROOM_TWINMIND_FIREBASE_API_KEY').isNotEmpty) ...[
                   const Text('Firebase · {"refresh_token":"…"}'),
+                  if (widget.account != null && l10n != null)
+                    Text(l10n.llmTwinMindRecovery),
+                ],
                   Text(l10n?.llmWebsiteManualReturn ?? '登录后请返回此处，手动填写凭据并保存。'),
                   const SizedBox(height: 8),
                 ],

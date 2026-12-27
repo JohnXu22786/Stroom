@@ -1,6 +1,7 @@
 {
   "llmCliLogin": "Se connecter avec le navigateur",
   "llmWebsiteManualReturn": "Après la connexion, revenez ici pour saisir vos identifiants manuellement et enregistrer.",
+  "llmTwinMindRecovery": "Utilisez un jeton de renouvellement du même projet Firebase et du même utilisateur. Si les anciens identifiants ne permettent pas de reconnaître cet utilisateur, ajoutez un compte.",
   "llmRouteSignIn": "Connexion",
   "llmRouteImport": "Importation",
   "llmRouteGateway": "Passerelle",

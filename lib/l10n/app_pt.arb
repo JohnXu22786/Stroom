@@ -1,6 +1,7 @@
 {
   "llmCliLogin": "Entrar pelo navegador",
   "llmWebsiteManualReturn": "Após entrar, volte aqui, insira as credenciais manualmente e salve.",
+  "llmTwinMindRecovery": "Use um token de atualização do mesmo projeto e usuário do Firebase. Se a credencial antiga não identificar o usuário, adicione uma nova conta.",
   "llmRouteSignIn": "Entrar",
   "llmRouteImport": "Importar",
   "llmRouteGateway": "Gateway",

@@ -1,6 +1,7 @@
 {
   "llmCliLogin": "브라우저로 로그인",
   "llmWebsiteManualReturn": "로그인 후 여기로 돌아와 인증 정보를 직접 입력하고 저장하세요.",
+  "llmTwinMindRecovery": "동일한 Firebase 프로젝트와 사용자의 갱신 토큰을 사용하세요. 이전 인증 정보로 사용자를 확인할 수 없으면 새 계정을 추가하세요.",
   "llmRouteSignIn": "로그인",
   "llmRouteImport": "가져오기",
   "llmRouteGateway": "게이트웨이",
