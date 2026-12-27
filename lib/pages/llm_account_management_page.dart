@@ -493,6 +493,12 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
     return null;
   }
 
+  bool _sameRejectedWebsite(AiGatewayAccount current, AiGatewayAccount saved) =>
+      current.id == saved.id && current.credentialRef == saved.credentialRef &&
+      current.connectorType == saved.connectorType && current.authType == saved.authType &&
+      current.endpointConfig['baseUrl'] == saved.endpointConfig['baseUrl'] &&
+      current.status == AiGatewayAccountStatus.needsAttention;
+
   Future<bool> _editAccount(
     AiGatewayAccount account, {
     VoidCallback? onChanged,
@@ -559,7 +565,32 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
       if (!mounted || refreshed == null) return false;
       await _afterSave(refreshed, initial: true);
     } else {
-      await _afterSave(saved);
+      final data = await _afterSave(saved);
+      if (mounted && data != null && saved.status == AiGatewayAccountStatus.needsAttention &&
+          _websiteLogin(saved.connectorType, saved.authType, saved.endpointConfig['baseUrl']) != null &&
+          data.accounts.any((a) => _sameRejectedWebsite(a, saved))) {
+        final l10n = AppLocalizations.of(context);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          key: const ValueKey('llm_website_retry'),
+          content: Text('${saved.displayName} · ${l10n?.llmAccountUiReAuthentication ?? '需要重新验证'}'),
+          action: SnackBarAction(
+            label: l10n?.llmReauthorize ?? '重新授权',
+            onPressed: () async {
+              if (!mounted) return;
+              final _ManagementData latest;
+              try {
+                latest = await _reloadData();
+              } catch (_) {
+                // The account list shows the load failure and offers retry.
+                return;
+              }
+              if (!mounted) return;
+              final current = latest.accounts.where((a) => _sameRejectedWebsite(a, saved)).firstOrNull;
+              if (current != null) await _editAccount(current);
+            },
+          ),
+        ));
+      }
     }
     onChanged?.call();
     return true;
