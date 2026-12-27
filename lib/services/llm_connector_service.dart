@@ -2909,7 +2909,7 @@ class LlmAccountConnectorService {
       final header = homepage ? turn.requestCookie.split(';').map((s) => s.trim())
           .where((s) => scoped.contains(s.split('=').first)).join('; ') : cookie;
       if (header.isEmpty) return;
-      final client = _dio.clone();
+      final client = _websiteMaintenanceClient();
       _cookieMaintenanceAttempt[ref] = deadline;
       try {
         final target = Uri.parse(homepage ? '$origin/' : '$origin/app');
@@ -2933,6 +2933,13 @@ class LlmAccountConnectorService {
     await _discoverModels(account, refreshRemote: true, maintenance: active,
         onDispatch: () => _cookieMaintenanceAttempt[ref] = deadline);
   }
+
+  // Share the transport without inheriting default credentials or URL parameters.
+  Dio _websiteMaintenanceClient() => _dio.clone(options: BaseOptions(
+    followRedirects: false,
+    connectTimeout: const Duration(seconds: 15),
+    receiveTimeout: const Duration(seconds: 15),
+  ));
 
   final _cookieMaintenanceAttempt = <String, int>{};
 
@@ -3377,7 +3384,8 @@ class LlmAccountConnectorService {
         WebsiteCookieTurn? turn;
         try {
           final remote = base == huggingChatBase || base == conolBase;
-          final client = remote ? _dio.clone() : _dio;
+          final client = maintenance != null ? _websiteMaintenanceClient()
+              : remote ? _dio.clone() : _dio;
           if (remote) {
             final pending = WebsiteCookieTurn(
               _CookieAuth.origin(account).origin, await readCookieCredential(account),

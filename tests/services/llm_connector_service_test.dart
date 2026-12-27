@@ -746,7 +746,11 @@ void main() {
       final key = notion ? 'token_v2' : 'p-b';
       final extra = notion ? '; space_id=00000000-0000-4000-8000-000000000001; notion_user_id=00000000-0000-4000-8000-000000000002' : '';
       final initial = '$key=mock$extra';
-      final dio = Dio()..httpClientAdapter = _FunctionalAdapter((options) async {
+      final dio = Dio(BaseOptions(
+        headers: {'Authorization': 'Bearer unrelated'},
+        queryParameters: {'key': 'unrelated'},
+      ))..httpClientAdapter = _FunctionalAdapter((options) async {
+        expect(options.headers['Authorization'], isNull);
         expect(options.uri.toString(), '$origin/');
         expect(options.method, 'GET');
         expect(options.followRedirects, isFalse);
