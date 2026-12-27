@@ -2,11 +2,14 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'science_cache.dart';
 import 'science_worker_native.dart'
     if (dart.library.js_interop) 'science_worker_web.dart' as worker;
 
 typedef ScienceRequest = ({String language, String source, bool dark});
 typedef ScienceResult = ({String svg, Uint8List? png});
+
+typedef _Key = ({ScienceRequest job, String? conversation, bool temporary});
 
 /// Serializes access to a single offline renderer and shares completed results
 /// across chat bubbles. Transient failures remain retryable.
@@ -14,6 +17,8 @@ class ScienceRenderer {
   static final shared = ScienceRenderer(
     (job) => worker.render(job.language, job.source, job.dark),
     reset: worker.reset,
+    warmup: worker.prepare,
+    disk: ScienceCache(),
   );
 
   static const languages = {
@@ -31,23 +36,94 @@ class ScienceRenderer {
     this.maxPending = 16,
     this.timeout = const Duration(seconds: 20),
     this.reset,
-  });
+    this.disk,
+    this.warmup,
+    DateTime Function()? now,
+  }) : _now = now ?? DateTime.now;
+
+  final DateTime Function() _now;
 
   final Future<Object?> Function(ScienceRequest) _render;
+  final ScienceCache? disk;
+  final Future<void> Function(String)? warmup;
   final int capacity;
   final int maxPending;
   final Duration timeout;
   final void Function()? reset;
 
-  final _cache = <ScienceRequest, ScienceResult>{};
-  final _pending = <ScienceRequest, Future<ScienceResult>>{};
+  final _cache = <_Key, ScienceResult>{};
+  final _pending = <_Key, Future<ScienceResult>>{};
+  final _preparing = <String, Future<void>>{};
+  final _lastAttempt = <String, DateTime>{};
   Future<void> _tail = Future.value();
   int _bytes = 0;
+  int _queued = 0;
+
+  String? _diskKey(_Key key) {
+    final id = key.conversation;
+    final job = key.job;
+    return id == null || key.temporary
+        ? null
+        : disk?.key(id, job.language, job.source, job.dark);
+  }
+
+  /// A fence opening is a hint, never a request to compile partial input.
+  /// Limit speculation to one task per engine on the same queue as rendering.
+  Future<void> prepare(String language) async {
+    if (warmup == null ||
+        !languages.contains(language) ||
+        _queued >= maxPending) {
+      return;
+    }
+    final engine = language == 'smiles' ? 'smiles' : 'tex';
+    final pending = _preparing[engine];
+    if (pending != null) return pending;
+    final last = _lastAttempt[engine];
+    if (last != null && _now().difference(last) < const Duration(seconds: 10)) {
+      return;
+    }
+    final task = _tail.then((_) async {
+      try {
+        await warmup!(engine).timeout(timeout);
+      } on TimeoutException {
+        reset?.call();
+      } catch (_) {
+        // Missing dependencies and transient failures must not break replies.
+      } finally {
+        _lastAttempt[engine] = _now();
+        _preparing.remove(engine);
+      }
+    });
+    _preparing[engine] = task;
+    _tail = task;
+    await task;
+  }
+
+  /// Invalidate memory synchronously so in-flight work cannot write back
+  /// after a chat has been deleted or switched to temporary mode.
+  Future<void> forget([Set<String>? conversations]) async {
+    // Keep abandoned tasks in the capacity count until they finish, but
+    // prevent future lookups and cache writes for these conversations.
+    _pending.removeWhere((key, _) =>
+        conversations == null || conversations.contains(key.conversation));
+    _cache.removeWhere((key, image) {
+      if (conversations != null && !conversations.contains(key.conversation)) {
+        return false;
+      }
+      _bytes -= _size(image);
+      return true;
+    });
+    await disk?.forget(conversations);
+  }
 
   // A platform image codec can still reject a structurally valid response.
-  void evict(ScienceRequest job) {
-    final old = _cache.remove(job);
+  void evict(ScienceRequest job,
+      {String? conversation, bool temporary = false}) {
+    final key = (job: job, conversation: conversation, temporary: temporary);
+    final old = _cache.remove(key);
     if (old != null) _bytes -= _size(old);
+    final id = _diskKey(key);
+    if (id != null) unawaited(disk!.evict(id));
   }
 
   static const maxSourceLength = 8192;
@@ -69,35 +145,64 @@ class ScienceRenderer {
     };
   }
 
-  Future<ScienceResult> render(ScienceRequest job) async {
-    if (!accepts(job)) {
-      throw const FormatException();
-    }
-    final cached = _cache.remove(job);
-    if (cached != null) return _cache[job] = cached;
-    final pending = _pending[job];
+  Future<ScienceResult> render(ScienceRequest job,
+      {String? conversation, bool temporary = false}) async {
+    if (!accepts(job)) throw const FormatException();
+    final key = (job: job, conversation: conversation, temporary: temporary);
+    final cached = _cache.remove(key);
+    if (cached != null) return _cache[key] = cached;
+    final pending = _pending[key];
     if (pending != null) return pending;
-    if (_pending.length >= maxPending) throw StateError('Render queue full');
+    if (_queued >= maxPending) throw StateError('Render queue full');
 
-    final result = _tail.then((_) async {
+    _queued++;
+    late final Future<ScienceResult> result;
+    bool current() => identical(_pending[key], result);
+    // Look up persistent results independently of the engine queue. A hit must not
+    // wait for a speculative warm-up or another diagram's compiler.
+    result = Future<ScienceResult>.sync(() async {
       try {
-        final response = await _render(job).timeout(timeout);
-        final image = _decode(response);
-        _cache[job] = image;
-        _bytes += _size(image);
-        while (_cache.length > capacity || _bytes > 16 * 1024 * 1024) {
-          evict(_cache.keys.first);
+        final id = _diskKey(key);
+        ScienceResult? image;
+        if (id != null) {
+          final saved = await disk!.read(id);
+          if (saved != null) {
+            try {
+              image = _decode(saved);
+            } catch (_) {
+              await disk!.evict(id);
+            }
+          }
+        }
+        if (image == null) {
+          final draw = _tail.then((_) async {
+            try {
+              return _decode(await _render(job).timeout(timeout));
+            } on TimeoutException {
+              reset?.call();
+              rethrow;
+            }
+          });
+          _tail = draw.then<void>((_) {}, onError: (Object _) {});
+          image = await draw;
+          if (id != null && current()) {
+            await disk!.put(id, image.svg, image.png);
+          }
+        }
+        if (!temporary && current()) {
+          _cache[key] = image;
+          _bytes += _size(image);
+          while (_cache.length > capacity || _bytes > 16 * 1024 * 1024) {
+            _bytes -= _size(_cache.remove(_cache.keys.first)!);
+          }
         }
         return image;
-      } on TimeoutException {
-        reset?.call();
-        rethrow;
       } finally {
-        _pending.remove(job);
+        _queued--;
+        if (current()) _pending.remove(key);
       }
     });
-    _pending[job] = result;
-    _tail = result.then<void>((_) {}, onError: (Object _) {});
+    _pending[key] = result;
     return result;
   }
 

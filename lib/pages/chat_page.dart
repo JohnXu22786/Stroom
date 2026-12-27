@@ -25,6 +25,7 @@ import '../widgets/markdown_extensions.dart';
 import '../widgets/constrained_text.dart';
 import '../widgets/message_attachment_preview.dart';
 import '../widgets/temporary_countdown_capsule.dart';
+import '../widgets/science/scientific_diagram.dart';
 import '../widgets/chat_conversation_state.dart';
 import '../widgets/transform_stretch_overscroll.dart';
 import '../services/attachment_storage.dart';
@@ -1087,7 +1088,16 @@ class _ChatPageState extends ConsumerState<ChatPage>
         PopScope(
           canPop: true,
           child: SafeArea(
-            child: _buildChatShell(pageLayout, assistant),
+            child: ScienceSession(
+              conversation: currentConversation?.id,
+              // The previous list can still be mounted during a topic switch.
+              // Empty topics have no loaded history ID, even on first send.
+              active: !_isInitialChatLoadPending &&
+                  (_loadedConversationId == null ||
+                      _loadedConversationId == currentConversation?.id),
+              temporary: currentConversation?.isTemporary ?? true,
+              child: _buildChatShell(pageLayout, assistant),
+            ),
           ),
         ),
         if (isChatVisible &&

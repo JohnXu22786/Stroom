@@ -1,5 +1,6 @@
 // Adapted from dsh-Go c7a17b1, MarkdownBody. See NOTICE.md (AGPL-3.0,
 // portions from PiPilot, MIT, Copyright (c) 2026 CikeSeven).
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
@@ -145,8 +146,11 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
   TextSpan? _frozenPlain;
   bool _frozenRaw = false;
   bool? _frozenStreaming;
+  // Active search supplies a shared live excerpt instead of appending here.
   bool get _streaming =>
-      _frozenStreaming ?? (widget.streaming || widget.incremental);
+      _frozenStreaming ??
+      (widget.streaming || widget.incremental || widget.livePreview != null);
+  (String, String?, ScienceRenderer)? _rawHint;
   String get _data => _preview?.displayFragments.join() ?? widget.data;
   LiveMarkdownPreview? _initial() => widget.incremental
       ? LiveMarkdownPreview(
@@ -179,6 +183,23 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
     }
   }
 
+  static const _texLanguages = {'math', 'latex', 'tex', 'mhchem'};
+
+  void _prepareRawPreview(String text) {
+    final session =
+        context.dependOnInheritedWidgetOfExactType<ScienceSession>();
+    if (session?.active == false) return;
+    final renderer = session?.renderer ?? ScienceRenderer.shared;
+    final hint = (text, session?.conversation, renderer);
+    if (_rawHint == hint) return;
+    _rawHint = hint;
+    final fence = openStreamingFence(text);
+    if (fence == null) return;
+    final isTex = _texLanguages.contains(fence.language);
+    if (isTex && !MarkdownMath.isDrawing(fence.code)) return;
+    unawaited(renderer.prepare(isTex ? 'latex' : fence.language));
+  }
+
   Widget _code(BuildContext context, String info, String code, bool closed) {
     final name = info.trim().split(RegExp(r'\s+')).first.toLowerCase();
     final language = name.endsWith('-mermaid') ? 'mermaid' : name;
@@ -186,10 +207,12 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
     if (language == pendingMathLanguage)
       return sourceAtom(MathSource(
           source: code, style: Theme.of(context).textTheme.bodyLarge!));
-    final isTeX = const {'math', 'latex', 'tex', 'mhchem'}.contains(language);
+    final isTeX = _texLanguages.contains(language);
     final drawing = MarkdownMath.isDrawing(code);
     if (isTeX && !drawing) {
-      final tex = language == 'mhchem' && !code.contains(r'\ce{')
+      final tex = language == 'mhchem' &&
+              !RegExp(r'\\ce\s*\{|^\s*\\pu\s*\{(?:[^{}]|\{[^{}]*\})*\}\s*$')
+                  .hasMatch(code)
           ? '\\ce{' + code.trim() + '}'
           : code.trim();
       final style = Theme.of(context).textTheme.bodyLarge!;
@@ -533,6 +556,11 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
     final text = _frozen ?? _data;
     final raw =
         _frozen != null ? _frozenRaw : (_preview?.exceedsBudget ?? false);
+    if (raw && _streaming && _frozen == null && plain == null) {
+      _prepareRawPreview(_preview!.streamingFenceTail);
+    } else if (!raw) {
+      _rawHint = null;
+    }
     final slice = _frozen != null
         ? _frozenSlice
         : _preview?.selectionSource(

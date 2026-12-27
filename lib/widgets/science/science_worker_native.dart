@@ -35,6 +35,7 @@ Future<String> scienceDocument() async {
   }
   return html
       .replaceFirst("script-src 'self'", "script-src 'nonce-$nonce'")
+      .replaceFirst(" blob:; connect-src 'self';", ";")
       .replaceFirst(loader, '''
 <script nonce="$nonce">
 $js
@@ -171,12 +172,22 @@ Future<Object?> _renderLinux(Map<String, Object> job) async {
 }
 
 Future<Object?> render(String language, String source, bool dark) async {
-  final job = {'language': language, 'source': source, 'dark': dark};
+  return _dispatch({'language': language, 'source': source, 'dark': dark});
+}
+
+Future<void> prepare(String kind) async {
+  if (await _dispatch({'warm': kind}) != true) {
+    throw StateError('Science engine unavailable');
+  }
+}
+
+Future<Object?> _dispatch(Map<String, Object> job) async {
   if (Platform.isLinux) return _renderLinux(job);
   final controller = _controller ?? await _start();
   final response = await controller.callAsyncJavaScript(
-    functionBody:
-        'return await window.renderScience({language, source, dark});',
+    functionBody: job.containsKey('warm')
+        ? 'return await window.renderScience({warm});'
+        : 'return await window.renderScience({language, source, dark});',
     arguments: job,
   );
   if (response == null || response.error != null) {

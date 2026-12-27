@@ -3,10 +3,33 @@ library;
 
 import 'dart:js_interop';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stroom/widgets/science/science_renderer.dart';
 import 'package:stroom/widgets/science/science_worker_web.dart' as worker;
+import 'package:stroom/widgets/science/science_cache.dart';
+import 'package:stroom/widgets/science/science_cache_native.dart'
+    if (dart.library.js_interop) 'package:stroom/widgets/science/science_cache_web.dart';
 import 'package:web/web.dart' as web;
 
 void main() {
+  test('IndexedDB survives restart and evicts the deleted conversation',
+      () async {
+    var calls = 0;
+    ScienceRenderer restart() => ScienceRenderer((_) async {
+          calls++;
+          return {'svg': '<svg viewBox="0 0 3 3"></svg>'};
+        }, disk: ScienceCache(store: ScienceStore('stroom-science-web-test')));
+    const job = (source: 'CCO', language: 'smiles', dark: false);
+    final first = restart();
+    await first.forget();
+    addTearDown(() => first.forget());
+    await first.render(job, conversation: 'one');
+    await restart().render(job, conversation: 'one');
+    expect(calls, 1);
+    await first.forget({'one'});
+    await restart().render(job, conversation: 'one');
+    expect(calls, 2);
+  });
+
   test('can render from the preloaded frame while offline', () async {
     final frame = web.HTMLIFrameElement()
       ..id = 'stroom-science'

@@ -14,6 +14,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stroom/widgets/science/science_renderer.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/chat/render/chat_markdown.dart';
 import 'package:stroom/pages/chat/render/markdown_math.dart';
@@ -458,6 +459,118 @@ void main() {
     expect(copied.last, r'$x$');
     expect(find.byType(MathFormula), findsNWidgets(2));
   });
+  testWidgets('suspended topic cannot render or warm obsolete diagrams',
+      (tester) async {
+    final warm = <String>[];
+    final draws = <String>[];
+    final renderer = ScienceRenderer((job) async {
+      draws.add(job.source);
+      return {'svg': '<svg viewBox="0 0 4 4"></svg>'};
+    }, warmup: (kind) async => warm.add(kind));
+    Future<void> show(bool active) async {
+      await tester.pumpWidget(ScienceSession(
+          conversation: 'destination',
+          active: active,
+          temporary: true,
+          renderer: renderer,
+          child: host('~~~smiles\nCCO\n~~~\n\n~~~tikz\n', streaming: true)));
+      await tester.pump();
+    }
+
+    await show(false);
+    expect(warm, isEmpty);
+    expect(draws, isEmpty);
+    await show(true);
+    expect(warm, ['tex']);
+    expect(draws.single.trim(), 'CCO');
+  });
+  testWidgets('inactive session cannot retry an old failure', (tester) async {
+    final renderer =
+        ScienceRenderer((_) async => throw const FormatException());
+    Future<void> show(bool active) async {
+      await tester.pumpWidget(ScienceSession(
+          conversation: 'chat',
+          active: active,
+          temporary: true,
+          renderer: renderer,
+          child: host('~~~smiles\nCCO\n~~~')));
+      await tester.pumpAndSettle();
+    }
+
+    await show(true);
+    expect(find.byIcon(Icons.refresh), findsOneWidget);
+    await show(false);
+    expect(find.byIcon(Icons.refresh), findsNothing);
+  });
+  testWidgets('long raw preview prepares only the current drawing fence',
+      (tester) async {
+    final warm = <String>[];
+    final renderer = ScienceRenderer((_) async => fail('partial drawing'),
+        now: tester.binding.clock.now, warmup: (kind) async => warm.add(kind));
+    Future<void> show(String suffix,
+        {bool search = false, String? exact}) async {
+      final data = exact ?? ('m ' * 9600) + '\n' + suffix;
+      await tester.pumpWidget(ScienceSession(
+          conversation: 'chat',
+          temporary: false,
+          renderer: renderer,
+          child: MaterialApp(
+              home: Scaffold(
+                  body: search
+                      ? ChatMarkdown(
+                          data: "", livePreview: LiveMarkdownPreview(data))
+                      : ChatMarkdown(data: data, incremental: true)))));
+      await tester.pump();
+      expect(find.textContaining('…'), findsOneWidget);
+      expect(find.byType(ScientificDiagram), findsNothing);
+    }
+
+    await show('~~~latex\nx^2');
+    await show('', exact: ('x' * 8184) + '\n~~~tikz-example\n' + ('x' * 9000));
+    await show('', exact: ('x' * 10000) + '~~~tikz\n' + ('x' * 8184));
+    await show('~~~~text\n~~~smiles\n');
+    await show('~~~smiles\nCC\n~~~\n');
+    expect(warm, isEmpty);
+    await show('~~~smiles\n');
+    expect(warm, ['smiles']);
+    await tester.pump(const Duration(seconds: 20));
+    await show('~~~smiles\n');
+    expect(warm, ['smiles']);
+    await show('~~~latex\n\\begin{tikzpicture}', search: true);
+    expect(warm, ['smiles', 'tex']);
+  });
+
+  testWidgets(
+      'growing TeX fence renews preparation before the 15 second idle deadline',
+      (tester) async {
+    final times = <DateTime>[];
+    final now = tester.binding.clock.now;
+    final renderer = ScienceRenderer((_) async => fail('partial diagram'),
+        now: now, warmup: (_) async => times.add(now()));
+    Future<void> show(int count) async {
+      await tester.pumpWidget(ScienceSession(
+          conversation: 'chat',
+          temporary: false,
+          renderer: renderer,
+          child: MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              home: Scaffold(
+                  body: ScientificDiagram(
+                      language: 'tikz',
+                      source: 'x' * count,
+                      streaming: true)))));
+      await tester.pump();
+    }
+
+    for (var count = 1; count <= 5; count++) {
+      await show(count);
+      await tester.pump(const Duration(seconds: 5));
+    }
+    expect(times, hasLength(3));
+    expect(times[2].difference(times.first), const Duration(seconds: 20));
+    await tester.pump(const Duration(seconds: 20));
+    expect(times, hasLength(3));
+  });
   testWidgets('long live replies have a bounded preview until finalized',
       (tester) async {
     final raw = 'start\n' + ('m ' * 9700) + r' end $x$';
@@ -469,6 +582,62 @@ void main() {
     await tester.pumpWidget(host(r'end $x$'));
     expect(find.byType(MathFormula), findsOneWidget);
   });
+  testWidgets(
+      'streaming science fences prepare only their engine without sending partial input',
+      (tester) async {
+    final warm = <String>[];
+    final requests = <ScienceRequest>[];
+    final renderer = ScienceRenderer((job) async {
+      requests.add(job);
+      return {'svg': '<svg viewBox="0 0 4 4"></svg>'};
+    }, warmup: (kind) async => warm.add(kind));
+    Future<void> show(String data) async {
+      await tester.pumpWidget(ScienceSession(
+          conversation: 'chat',
+          temporary: false,
+          renderer: renderer,
+          child: host(data, streaming: true)));
+      await tester.pump();
+    }
+
+    await show('ordinary answer');
+    await show('~~~dart\nprint(1);');
+    await show('~~~latex\nx^2');
+    await show('~~~mhchem\n2H2 + O2');
+    expect(warm, isEmpty);
+    await show('~~~smiles\n');
+    expect(warm, ['smiles']);
+    await show('~~~smiles\nCC');
+    await show('~~~smiles\nCCO');
+    await show('~~~latex\n\\begin{tikzpicture}');
+    expect(warm, ['smiles', 'tex']);
+    expect(requests, isEmpty);
+    await show('~~~tikz\n\\draw (0,0)--(1,2);\n~~~');
+    expect(requests.single.source.trim(), r'\draw (0,0)--(1,2);');
+  });
+
+  testWidgets(
+      'mhchem never wraps units as reactions and complex drawings stay structured',
+      (tester) async {
+    for (final sample in [
+      r'\pu{123 kJ}',
+      r'2H2 + O2 ->[\pu{300 K}] 2H2O',
+      r'\ce{Fe^3+ + e- -> Fe^2+}',
+      '2H2 + O2 -> 2H2O'
+    ]) {
+      await tester.pumpWidget(host('~~~mhchem\n$sample\n~~~'));
+      final tex = tester.widget<MathFormula>(find.byType(MathFormula)).tex;
+      expect(tex, sample.startsWith('\\') ? sample : '\\ce{$sample}');
+      expect(find.byType(MathSource), findsNothing);
+    }
+    await tester.pumpWidget(host('~~~chemfig\nC-C\n~~~'));
+    expect(
+        tester
+            .widget<ScientificDiagram>(find.byType(ScientificDiagram))
+            .language,
+        'chemfig');
+  });
+
   testWidgets('closed mhchem is native, complex TeX uses the science renderer',
       (tester) async {
     await tester.pumpWidget(host(r'$$\ce{2H2 + O2 -> 2H2O}$$'));

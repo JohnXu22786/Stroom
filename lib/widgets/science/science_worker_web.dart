@@ -45,6 +45,14 @@ Future<JSObject> _start() async {
   }
 }
 
+Future<void> prepare(String kind) async {
+  final window = _frame?.contentWindow ?? await _start();
+  await window
+      .callMethod<JSPromise<JSAny?>>(
+          'renderScience'.toJS, {'warm': kind}.jsify())
+      .toDart;
+}
+
 Future<Object?> render(String language, String source, bool dark) async {
   final window = _frame?.contentWindow ?? await _start();
   final promise = window.callMethod<JSPromise<JSObject>>(

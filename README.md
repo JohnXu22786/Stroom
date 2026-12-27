@@ -44,10 +44,14 @@ Stroom 正在持续开发中。核心功能和使用流程还在完善，界面�
 
 当前源码版本将 SMILES、TikZ、chemfig、pgfplots 等绘图库随应用打包。绘图时无需联网或打开外部浏览器。普通公式和 Mermaid 使用 Flutter 原生组件。复杂绘图在应用内调用系统引擎执行 WebAssembly、测量 SVG 和生成图片。
 
+AI 流式回复中出现 SMILES、TikZ、chemfig、pgfplots 代码块时，应用会预热对应引擎。普通数学公式、简单化学方程式和单位沿用轻量的原生排版。LaTeX 中出现绘图命令才会预热编译器。预热只传递引擎类型，代码块结束后才提交完整源码。
+
+普通会话优先复用已生成的图片。内存最多保留 32 项、约 16 MiB 图像数据。应用缓存目录或 Web 的 IndexedDB 最多保留 2,048 项、约 100 MiB 数据，按最近使用时间淘汰。不同会话、语言、源码、主题和渲染版本分别缓存。图片可能含有原文信息，缓存不参与聊天备份。临时会话不保存这些结果，切换到临时模式、删除会话或清空聊天记录时会清理对应缓存。系统回收空间或禁用存储后，应用会重新绘制。
+
 - **Linux x64** 需要 WebKitGTK 4.1（2.40 或以上）。Debian 和 Ubuntu 可运行 `sudo apt install libwebkit2gtk-4.1-0`。从源码构建另需 `libwebkit2gtk-4.1-dev`。请解压整个 ZIP，保留 `lib/stroom_science` 的执行权限和 `data` 目录。
 - **Windows x64** 使用 Windows 11 和大多数 Windows 10 设备自带的 WebView2 Runtime。缺少此组件时，可以提前准备微软的 [x64 独立离线安装包](https://go.microsoft.com/fwlink/?linkid=2124701)。
 - **Android** 使用系统 WebView，请确保该组件已启用并保持更新。**iOS 和 macOS** 使用系统 WKWebView。
-- **Web** 使用当前页面的引擎。自托管时请完整部署 Web 构建目录，保留 `assets/assets/vendor/science/`。页面首次打开时会从同源预载绘图资源。加载完成后，即使断网也能在当前页面创建图表。
+- **Web** 使用当前页面的引擎。自托管时请完整部署 Web 构建目录，保留 `assets/assets/vendor/science/`。页面首次打开时会从同源预取约 6 MB 的绘图资源，使用时才执行对应脚本。加载完成后，即使断网也能在当前页面创建图表。
 
 ## 项目状态
 

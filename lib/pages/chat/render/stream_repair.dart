@@ -43,6 +43,22 @@ String repairStreamingMarkdown(String text) {
   return tail.trim().isEmpty ? head.trimRight() : head + tail;
 }
 
+/// Inspect the bounded preview without building a Markdown tree. Wait for
+/// the newline so an incomplete language name cannot trigger a renderer.
+({String language, String code})? openStreamingFence(String text) {
+  if (!text.contains('```') && !text.contains('~~~')) return null;
+  final start = _BlockScan(text).openFenceLine;
+  if (start == null) return null;
+  final end = text.indexOf('\n', start);
+  if (end < 0) return null;
+  final line = text.substring(start, end);
+  final info = line.substring(_BlockScan._fence.firstMatch(line)!.end).trim();
+  return (
+    language: info.split(RegExp(r'\s+')).first.toLowerCase(),
+    code: text.substring(end + 1)
+  );
+}
+
 /// Where the last block starts and whether the text ends inside a fence.
 class _BlockScan {
   _BlockScan(String text) {

@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
+import '../widgets/science/science_renderer.dart';
 import '../models/assistant.dart';
 import '../models/chat_message.dart';
 import '../models/tool_call.dart';

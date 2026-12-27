@@ -12,6 +12,7 @@ import 'package:stroom/pages/chat/widgets/message_action_row.dart'
     show MessageActionRow, UserMessageMenu;
 import 'dart:async';
 import 'package:stroom/pages/chat/render/chat_markdown.dart';
+import 'package:stroom/widgets/science/scientific_diagram.dart';
 import 'package:stroom/pages/chat/render/markdown_math.dart';
 
 import 'package:flutter/material.dart';
@@ -416,6 +417,31 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     });
 
+    testWidgets('first streamed diagram owns an active session',
+        (tester) async {
+      final manager = _HangingStreamManager();
+      await tester.pumpWidget(_buildTestApp(manager));
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await _sendMessage(tester, 'question');
+      final c =
+          ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+      const id = 'test-conv';
+      const raw = '~~~smiles\nCCO';
+      manager.chunks = [raw];
+      c.read(isStreamingProvider(id).notifier).state = true;
+      c.read(streamingHasFirstTokenProvider(id).notifier).state = true;
+      c.read(streamingTextAppendProvider(id).notifier).state =
+          const StreamingTextAppend(
+              sequence: 0, chunkIndex: 0, text: raw, hasMarkdownSyntax: true);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      final element = tester.element(find.byType(ScientificDiagram).last);
+      final session = element.getInheritedWidgetOfExactType<ScienceSession>()!;
+      expect(session.conversation, id);
+      expect(session.active, isTrue);
+    });
     testWidgets('finishing a stream keeps a live formula selected',
         (tester) async {
       final manager = _HangingStreamManager();

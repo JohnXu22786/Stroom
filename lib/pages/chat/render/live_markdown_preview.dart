@@ -55,6 +55,15 @@ class LiveMarkdownPreview {
     return [beginning, _omissionMarker, tail];
   }
 
+  /// Only complete line starts in the current excerpt are safe for engine
+  /// hints. Neither the omission marker nor the cut edges are source text.
+  String get streamingFenceTail {
+    final tail = _tail;
+    if (tail == null) return fragments.join();
+    final newline = tail.indexOf('\n');
+    return newline < 0 ? '' : tail.substring(newline + 1);
+  }
+
   /// Freeze the full version only if a reader starts selecting an excerpt.
   /// The visual separator has no corresponding characters in the source.
   String Function(int, int)? selectionSource(String Function() read) {

@@ -2,18 +2,34 @@
 
 const libraries = new Map();
 
-function load(path) {
-  if (!libraries.has(path)) {
-    libraries.set(path, new Promise((resolve, reject) => {
+const prefetched = new Map();
+
+async function runLibrary(path) {
+  // A prefetch can fail independently of the subsequent drawing request.
+  const blob = await prefetched.get(path);
+  const url = blob ? URL.createObjectURL(blob) : null;
+  try {
+    await new Promise((resolve, reject) => {
       const script = document.createElement("script");
-      script.src = path;
+      script.src = url || path;
       script.onload = resolve;
       script.onerror = () => {
-        libraries.delete(path);
         script.remove();
         reject(Error("Renderer unavailable"));
       };
       document.head.appendChild(script);
+    });
+    prefetched.delete(path);
+  } finally {
+    if (url) URL.revokeObjectURL(url);
+  }
+}
+
+function load(path) {
+  if (!libraries.has(path)) {
+    libraries.set(path, runLibrary(path).catch(error => {
+      libraries.delete(path);
+      throw error;
     }));
   }
   return libraries.get(path);
@@ -79,7 +95,14 @@ async function compile(source, packages, libraries) {
     // On phones, loading the bundled WASM snapshot can take longer than
     // compiling a picture. Only send input once the compiler is ready.
     let timer;
+    const finish = data => {
+      cancelCompile = null;
+      clearTimeout(timer);
+      idleTimer = setTimeout(stopWorker, 15000);
+      resolve(data);
+    };
     const send = () => {
+      if (source == null) return finish(true);
       timer = setTimeout(() => fail("TeX timeout"), 8000);
       worker.postMessage({source, packages, libraries});
     };
@@ -94,11 +117,8 @@ async function compile(source, packages, libraries) {
         send();
         return;
       }
-      cancelCompile = null;
       if (!data) return fail();
-      clearTimeout(timer);
-      idleTimer = setTimeout(stopWorker, 15000);
-      resolve(data);
+      finish(data);
     };
     if (cold) timer = setTimeout(() => fail("TeX startup timeout"), 11000);
     else send();
@@ -287,7 +307,18 @@ async function exportImage(input, invert) {
 }
 
 let busy = false;
-window.renderScience = async ({language, source, dark}) => {
+window.renderScience = async ({language, source, dark, warm}) => {
+  if (warm !== undefined) {
+    requireValid(!busy && source === undefined && (warm === "smiles" || warm === "tex"));
+    const token = busy = Symbol();
+    try {
+      if (warm === "smiles") await load("smiles.min.js");
+      else await compile(null);
+      return true;
+    } finally {
+      if (busy === token) busy = false;
+    }
+  }
   requireValid(!busy && typeof dark === "boolean" && typeof source === "string" &&
     source.length <= 8192 && source.trim() &&
     ["smiles", "tikz", "latex", "pgfplots", "mhchem", "chemfig"].includes(language));
@@ -313,7 +344,13 @@ if (window.name === "stroom-science") {
     stopWorker();
     busy = false;
   };
-  window.scienceReady = Promise.allSettled([
-    load("smiles.min.js"), load("engine.js"), load("glyphs.js")
-  ]);
+  // Store bytes only. No script runs, worker starts or WASM heap is
+  // allocated until its own language appears in a message.
+  for (const path of ["smiles.min.js", "engine.js", "glyphs.js"]) {
+    prefetched.set(path, fetch(path, {redirect: "error"}).then(async response => {
+      if (!response.ok) return null;
+      return new Blob([await response.arrayBuffer()], {type: "text/javascript"});
+    }).catch(() => null));
+  }
+  window.scienceReady = Promise.all(prefetched.values()).then(() => undefined);
 }

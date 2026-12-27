@@ -1,9 +1,35 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../code_block_source_widget.dart';
 import 'science_renderer.dart';
+
+/// Identifies the chat that owns cached results, including block math and
+/// reasoning nested inside Markdown. Other previews never write to disk.
+class ScienceSession extends InheritedWidget {
+  const ScienceSession(
+      {super.key,
+      required this.conversation,
+      required this.temporary,
+      this.active = true,
+      this.renderer,
+      required super.child});
+
+  final String? conversation;
+  final bool temporary;
+  final bool active;
+  final ScienceRenderer? renderer;
+
+  @override
+  bool updateShouldNotify(ScienceSession oldWidget) =>
+      oldWidget.conversation != conversation ||
+      oldWidget.temporary != temporary ||
+      oldWidget.active != active ||
+      oldWidget.renderer != renderer;
+}
 
 /// A native preview. All blocks share the same offline rendering worker.
 class ScientificDiagram extends StatefulWidget {
@@ -26,6 +52,10 @@ class ScientificDiagram extends StatefulWidget {
 
 class _ScientificDiagramState extends State<ScientificDiagram> {
   ScienceRequest? _job;
+  ScienceRenderer? _renderer;
+  String? _conversation;
+  bool _temporary = false;
+  (String, String)? _preparing;
   Future<ScienceResult>? _future;
   bool _showCode = false;
   CodeSelectionStarted? _reading;
@@ -39,15 +69,45 @@ class _ScientificDiagramState extends State<ScientificDiagram> {
   @override
   void didUpdateWidget(ScientificDiagram oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.renderer != widget.renderer) _job = null;
     _update();
   }
 
   void _update() {
+    final session =
+        context.dependOnInheritedWidgetOfExactType<ScienceSession>();
+    if (session?.active == false) {
+      _job = null;
+      _future = null;
+      _preparing = null;
+      _reading = null;
+      return;
+    }
+    final renderer =
+        widget.renderer ?? session?.renderer ?? ScienceRenderer.shared;
+    final temporary = session?.temporary ?? widget.renderer == null;
+    if (_renderer != renderer ||
+        _conversation != session?.conversation ||
+        temporary != _temporary) {
+      _renderer = renderer;
+      _conversation = session?.conversation;
+      _temporary = temporary;
+      _job = null;
+      _future = null;
+      _preparing = null;
+    }
+    final language = widget.language.toLowerCase();
+    // Renew the idle deadline only while the fence is still growing.
+    // The renderer coalesces hints across bubbles and throttles by engine.
+    final hint = (language, widget.source);
+    if (widget.streaming && _preparing != hint) {
+      _preparing = hint;
+      unawaited(renderer.prepare(language));
+    }
+    if (!widget.streaming) _preparing = null;
     final job = widget.streaming
         ? null
         : (
-            language: widget.language.toLowerCase(),
+            language: language,
             source: widget.source,
             dark: Theme.of(context).brightness == Brightness.dark,
           );
@@ -57,7 +117,11 @@ class _ScientificDiagramState extends State<ScientificDiagram> {
     _showCode = false;
     _future = job == null
         ? null
-        : (widget.renderer ?? ScienceRenderer.shared).render(job);
+        : renderer.render(job,
+            conversation: _conversation, temporary: _temporary);
+    // Retry can fail between the tap and the frame that subscribes to this
+    // future. FutureBuilder still receives that error and offers the source.
+    _future?.ignore();
   }
 
   Widget _source([Widget? action]) => CodeBlockSourceView(
@@ -84,7 +148,8 @@ class _ScientificDiagramState extends State<ScientificDiagram> {
         color: Theme.of(context).colorScheme.error,
         icon: const Icon(Icons.refresh),
         onPressed: () => setState(() {
-          (widget.renderer ?? ScienceRenderer.shared).evict(_job!);
+          _renderer!
+              .evict(_job!, conversation: _conversation, temporary: _temporary);
           _job = null;
           _update();
         }),

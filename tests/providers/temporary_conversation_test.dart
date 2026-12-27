@@ -16,6 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/models/chat_message.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/services/storage_service.dart';
+import 'package:stroom/widgets/science/science_renderer.dart';
 
 class _GatedDocumentsPathProvider extends PathProviderPlatform {
   _GatedDocumentsPathProvider(this.path);
@@ -24,6 +25,9 @@ class _GatedDocumentsPathProvider extends PathProviderPlatform {
 
   @override
   Future<String?> getApplicationDocumentsPath() => path;
+
+  @override
+  Future<String?> getApplicationCachePath() => path;
 }
 
 /// Helper: create a ProviderContainer with a ConversationsNotifier that has
@@ -52,6 +56,37 @@ Conversation _conv(String id, {bool isTemporary = false, DateTime? expiresAt}) {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('science cache follows conversation privacy and deletion', () async {
+    final root = await Directory.systemTemp.createTemp('science-privacy-');
+    final previous = PathProviderPlatform.instance;
+    PathProviderPlatform.instance =
+        _GatedDocumentsPathProvider(Future.value(root.path));
+    AppStorage.resetCache();
+    addTearDown(() async {
+      PathProviderPlatform.instance = previous;
+      AppStorage.resetCache();
+      await root.delete(recursive: true);
+    });
+    final container =
+        _createContainer(initialState: [_conv('a'), _conv('b'), _conv('c')]);
+    addTearDown(container.dispose);
+    final notifier = container.read(conversationsProvider.notifier);
+    final disk = ScienceRenderer.shared.disk!;
+    String key(String id) => disk.key(id, 'smiles', 'CO', false);
+    for (final id in ['a', 'b', 'c']) {
+      await disk.put(key(id), '<svg/>', null);
+      expect(await disk.read(key(id)), isNotNull);
+    }
+    await notifier.toggleTemporary('a');
+    expect(await disk.read(key('a')), isNull);
+    expect(await disk.read(key('b')), isNotNull);
+    expect(await notifier.deleteConversation('b'), isTrue);
+    expect(await disk.read(key('b')), isNull);
+    expect(await disk.read(key('c')), isNotNull);
+    expect(await notifier.batchDelete(['c']), isTrue);
+    expect(await disk.read(key('c')), isNull);
+  });
 
   group('toggleTemporary', () {
     test('enabling sets isTemporary and a ~1h expiry', () async {

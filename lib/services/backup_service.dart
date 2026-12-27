@@ -17,6 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unorm_dart/unorm_dart.dart' as unorm;
 import 'package:uuid/uuid.dart';
 
+import '../widgets/science/science_renderer.dart';
 import 'attachment_recovery.dart';
 import 'backup_location_manager.dart';
 import 'backup_service_shared.dart';
@@ -6354,6 +6355,7 @@ class BackupService {
     }
 
     if (selection.chatRecordsAndAttachments) {
+      await ScienceRenderer.shared.forget();
       if (prefs != null) {
         await prefs.remove(AttachmentRecovery.indexKey);
       } else {
@@ -6867,6 +6869,10 @@ class BackupService {
         'BackupService',
         'clearSelectedData: removed ${keysToRemove.length} preference keys',
       );
+    }
+
+    if (selection.chatRecordsAndAttachments) {
+      await ScienceRenderer.shared.forget();
     }
 
     // 2. 选中类别的文件（附件目录整清，孤儿文件一并删除）

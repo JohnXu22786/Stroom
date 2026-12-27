@@ -236,6 +236,7 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
       return false;
     }
     _conversationDeletionTimestamps[id] = deletedAt;
+    await ScienceRenderer.shared.forget({id});
     if (!mounted) return true;
     if (_ref.read(activeConversationIdProvider) == id) {
       _ref.read(activeConversationIdProvider.notifier).state = null;
@@ -419,6 +420,7 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
       _ref.read(activeConversationIdProvider.notifier).state = null;
       await _persistActiveId();
     }
+    await ScienceRenderer.shared.forget({id});
     for (final conversation in old) {
       await _cleanupConversationFiles(conversation);
     }
@@ -545,7 +547,10 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
       return c;
     }).toList();
     _syncTemporaryTimer();
-    await _persist();
+    await Future.wait([
+      _persist(),
+      ScienceRenderer.shared.forget({id})
+    ]);
   }
 
   /// Freezes the current one-hour countdown while a reply is being generated.
@@ -656,6 +661,7 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     for (final conversation in deleted) {
       _conversationDeletionTimestamps[conversation.id] = deletedAt;
     }
+    await ScienceRenderer.shared.forget(idSet);
     if (!mounted) return true;
     if (idSet.contains(_ref.read(activeConversationIdProvider))) {
       _ref.read(activeConversationIdProvider.notifier).state = null;
@@ -706,6 +712,7 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     List<ChatMessage> messages,
   ) async {
     if (!mounted) return false;
+    Future<void>? purge;
     var current = state.where((c) => c.id == conversationId).firstOrNull;
     if (current != null) {
       List<String> removedMessageIds() {
@@ -717,6 +724,9 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
       }
 
       final allRemovedIds = removedMessageIds();
+      if (allRemovedIds.isNotEmpty) {
+        purge = ScienceRenderer.shared.forget({conversationId});
+      }
       final removedIds = allRemovedIds
           .where((id) => _hasStreamCheckpoint(conversationId, id))
           .toList();
@@ -826,7 +836,9 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
       _replaceMessages(conversationId, messages);
     }
     if (!mounted) return false;
-    return _persistNowChecked();
+    final saved = await _persistNowChecked();
+    if (purge != null) await purge;
+    return saved;
   }
 
   /// Restores history after a failed destructive operation and records a

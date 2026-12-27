@@ -79,6 +79,19 @@ def main(folder):
         frame.wait_for_function("typeof window.renderScience === 'function'")
         frame.evaluate("() => window.scienceReady")
         page.context.set_offline(True)
+        assert frame.evaluate("() => !worker && !window.SmilesDrawer && !window.engine")
+        assert frame.evaluate("""async () => {
+          await window.renderScience({warm: "smiles"});
+          return !worker && !!window.SmilesDrawer && !window.engine;
+        }""")
+        assert frame.evaluate("""async () => {
+          await window.renderScience({warm: "tex"});
+          const prepared = worker;
+          const image = await window.renderScience({language: "latex", source: "x", dark: false});
+          const reused = !!image.svg && !!prepared && worker === prepared;
+          window.resetScience();
+          return reused && !worker;
+        }""")
         assert frame.evaluate("""async source => {
           const rendering = window.renderScience({language: "tikz", source, dark: false});
           window.resetScience();

@@ -2,7 +2,9 @@ import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:stroom/widgets/science/science_cache.dart';
 import 'package:stroom/widgets/science/science_renderer.dart';
+import 'package:stroom/widgets/science/science_worker_native.dart' as worker;
 
 /// Exercises the engine and assets in the installed app. No network, plugins
 /// mocked by the test runner, or pre-rendered fixtures are required.
@@ -20,6 +22,11 @@ void main() {
   testWidgets('offline scientific diagrams render in the host engine',
       (tester) async {
     final renderer = ScienceRenderer.shared;
+    final owner = 'smoke-${DateTime.now().microsecondsSinceEpoch}';
+    final restarted = ScienceRenderer(
+        (_) async => throw StateError('missed persistent result'),
+        disk: ScienceCache());
+    addTearDown(() => renderer.forget({owner}));
     addTearDown(() => renderer.reset?.call());
     await expectLater(
         renderer
@@ -42,8 +49,19 @@ void main() {
       ),
     ]) {
       printOnFailure('Rendering $language');
-      final result = await renderer.render(
-          (language: language, source: source, dark: language != 'smiles'));
+      if (language == 'smiles' || language == 'tikz') {
+        // Call the underlying endpoint so a speculative failure can't be
+        // hidden by the normal on-demand initialization path.
+        await worker
+            .prepare(language == 'smiles' ? 'smiles' : 'tex')
+            .timeout(const Duration(seconds: 20));
+      }
+      final job =
+          (language: language, source: source, dark: language != 'smiles');
+      final result = await renderer.render(job, conversation: owner);
+      final cached = await restarted.render(job, conversation: owner);
+      expect(cached.svg, result.svg);
+      expect(cached.png, result.png);
       expect(result.svg, contains('viewBox='), reason: language);
       final codec = await ui.instantiateImageCodec(result.png!);
       final image = (await codec.getNextFrame()).image;
