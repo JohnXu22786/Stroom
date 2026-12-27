@@ -89,6 +89,12 @@ class AppLocalizationsPt extends AppLocalizations {
       'Code Assist requires interactive Google sign-in in a desktop terminal. Text only.';
 
   @override
+  String get llmWebsiteImportGuide => 'Entre pelo navegador integrado e confira a conta. Se disponível, importe os dados e salve aqui. Você também pode inserir os dados manualmente.';
+
+  @override
+  String get llmWebsiteImported => 'Dados importados. Confira a conta e salve.';
+
+  @override
   String get llmWebsiteManualReturn => 'Após entrar, volte aqui, insira as credenciais manualmente e salve.';
 
   @override
@@ -14783,6 +14789,12 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get llmApiKeyBillingNotice =>
       'Esta chave usa a cota da API e pode gerar cobranças. Ela não conecta você à sua conta pessoal de chat.';
+
+  @override
+  String get llmWebsiteImportGuide => 'Entre pelo navegador integrado e confira a conta. Se disponível, importe os dados e salve aqui. Você também pode inserir os dados manualmente.';
+
+  @override
+  String get llmWebsiteImported => 'Dados importados. Confira a conta e salve.';
 
   @override
   String get llmWebsiteManualReturn => 'Após entrar, volte aqui, insira as credenciais manualmente e salve.';

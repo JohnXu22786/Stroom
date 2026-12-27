@@ -6138,6 +6138,28 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
 
   Future<void> _openOfficialApiKeyPage() => _openProviderPage(false);
 
+  bool get _canImportWebsite {
+    if (kIsWeb || !(Platform.isIOS || Platform.isMacOS || Platform.isAndroid)) return false;
+    final original = widget.account;
+    final base = _endpoint.text.trim();
+    return (original == null ? !widget.hasCredential :
+              original.status == AiGatewayAccountStatus.needsAttention &&
+              _status == original.status && original.authType == 'cookie' &&
+              original.connectorType == _connectorType &&
+              original.endpointConfig['baseUrl'] == base) &&
+          _credential.text.isEmpty && _authType == 'cookie' &&
+          const {
+            claudeWebBase, grokBase, arenaBase, poeWebBase, perplexityBase, zenMuxStudioBase,
+            conolBase, yuanbaoBase, notrackBase,
+          }.contains(base);
+  }
+
+  bool get _hasImportedWebsite {
+    final expiry = _siteExpiry;
+    return _authType == 'cookie' && expiry != null && _credential.text.isNotEmpty &&
+        expiry.generation == _credentialInputGeneration && expiry.base == _endpoint.text.trim();
+  }
+
   Future<void> _openProviderPage(bool website) async {
     Uri? target() => website ? _websiteLoginUri : _officialApiKeyUri;
     final uri = target();
@@ -6150,16 +6172,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       final base = _endpoint.text.trim();
       final original = widget.account;
       bool emptySiteDraft() => identical(widget.account, original) &&
-          (original == null ? !widget.hasCredential :
-              original.status == AiGatewayAccountStatus.needsAttention &&
-              _status == original.status && original.authType == 'cookie' &&
-              original.connectorType == _connectorType &&
-              original.endpointConfig['baseUrl'] == base) &&
-          _credential.text.isEmpty && _authType == 'cookie' &&
-          _endpoint.text.trim() == base && const {
-            claudeWebBase, grokBase, arenaBase, poeWebBase, perplexityBase, zenMuxStudioBase,
-            conolBase, yuanbaoBase, notrackBase,
-          }.contains(base);
+          _endpoint.text.trim() == base && _canImportWebsite;
       final isolated = !kIsWeb && emptySiteDraft() && (Platform.isIOS ||
           Platform.isMacOS || (Platform.isAndroid && await supportsAndroidSiteLogin()));
       if (!mounted || uri != target() || _saving) return;
@@ -7265,7 +7278,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                         '请向服务提供方获取 API Key。'
                     : l10n?.llmAccountGuideGetCredential(title, l10n.mcpApiKey) ??
                         '请从 $title 的官方控制台获取 API Key。'),
-              if (cookie)
+              if (cookie && websiteLogin == null)
                 Text(l10n?.llmAccountGuideCookie ??
                     '仅用于直接接受 Cookie 的可信 API。请手动粘贴 Cookie 值。'),
               if (!_details && custom && !lmStudio && _authType == 'none')
@@ -8029,7 +8042,12 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   if (widget.account != null && l10n != null)
                     Text(l10n.llmTwinMindRecovery),
                 ],
-                  Text(l10n?.llmWebsiteManualReturn ?? '登录后请返回此处，手动填写凭据并保存。'),
+                  if (_hasImportedWebsite)
+                    Text(l10n?.llmWebsiteImported ?? '登录信息已导入。请核对账号并保存。')
+                  else if (_canImportWebsite)
+                    Text(l10n?.llmWebsiteImportGuide ?? '在内置浏览器中登录并核对账号。如有导入按钮，点按后返回保存。也可以手动填写。')
+                  else
+                    Text(l10n?.llmWebsiteManualReturn ?? '登录后请返回此处，手动填写凭据并保存。'),
                   const SizedBox(height: 8),
                 ],
                 if (cookie && _endpoint.text.trim() == museBase)

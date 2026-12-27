@@ -595,6 +595,10 @@ void main() {
         expect(find.byKey(const ValueKey('llm_website_login')), findsOneWidget);
         if (site == 'Gemini Web') {
           final login = find.byKey(const ValueKey('llm_website_login'));
+          final strings = AppLocalizations.of(tester.element(login))!;
+          expect(find.text(strings.llmWebsiteManualReturn), findsOneWidget);
+          expect(find.text(strings.llmAccountGuideCookie), findsNothing);
+          expect(find.text(strings.llmWebsiteImported), findsNothing);
           await tester.ensureVisible(login);
           await tester.tap(login);
           await tester.pumpAndSettle();

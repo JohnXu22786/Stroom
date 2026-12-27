@@ -12,6 +12,8 @@
   "llmAgyGuide": "请将 agy 安装到 ~/.local/bin。通过默认浏览器登录后保存。仅支持文本，所有 Antigravity 条目共用此登录。",
   "llmCodeAssistGuide": "Code Assist 需要在桌面终端中通过 Google 登录。仅支持文本。",
   "llmCliLogin": "通过浏览器登录",
+  "llmWebsiteImportGuide": "在内置浏览器中登录并核对账号。如有导入按钮，点按后返回保存。也可以手动填写。",
+  "llmWebsiteImported": "登录信息已导入。请核对账号并保存。",
   "llmWebsiteManualReturn": "登录后请返回此处，手动填写凭据并保存。",
   "llmTwinMindRecovery": "请使用同一 Firebase 项目和用户的刷新令牌。若旧凭据无法识别用户，请新增账号。",
   "llmCliWaiting": "请在浏览器中完成登录…",

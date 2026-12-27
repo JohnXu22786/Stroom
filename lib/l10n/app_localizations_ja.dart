@@ -88,6 +88,12 @@ class AppLocalizationsJa extends AppLocalizations {
       'Code Assist requires interactive Google sign-in in a desktop terminal. Text only.';
 
   @override
+  String get llmWebsiteImportGuide => '内蔵ブラウザでログインし、アカウントを確認してください。インポートできる場合は取り込んでここで保存します。手入力も可能です。';
+
+  @override
+  String get llmWebsiteImported => 'ログイン情報を取り込みました。アカウントを確認して保存してください。';
+
+  @override
   String get llmWebsiteManualReturn => 'ログイン後にここに戻り、認証情報を手動で入力して保存してください。';
 
   @override
@@ -14205,6 +14211,12 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   @override
   String get llmApiKeyBillingNotice =>
       'このキーは API の利用枠を使用し、料金が発生する場合があります。個人のチャットアカウントにはログインできません。';
+
+  @override
+  String get llmWebsiteImportGuide => '内蔵ブラウザでログインし、アカウントを確認してください。インポートできる場合は取り込んでここで保存します。手入力も可能です。';
+
+  @override
+  String get llmWebsiteImported => 'ログイン情報を取り込みました。アカウントを確認して保存してください。';
 
   @override
   String get llmWebsiteManualReturn => 'ログイン後にここに戻り、認証情報を手動で入力して保存してください。';

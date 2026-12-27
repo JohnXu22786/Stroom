@@ -81,6 +81,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get llmCodeAssistGuide => 'Code Assist 需要在桌面终端中通过 Google 登录。仅支持文本。';
 
   @override
+  String get llmWebsiteImportGuide => '在内置浏览器中登录并核对账号。如有导入按钮，点按后返回保存。也可以手动填写。';
+
+  @override
+  String get llmWebsiteImported => '登录信息已导入。请核对账号并保存。';
+
+  @override
   String get llmWebsiteManualReturn => '登录后请返回此处，手动填写凭据并保存。';
 
   @override
@@ -13765,6 +13771,12 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get llmCodeAssistGuide => 'Code Assist 需要在桌面终端中通过 Google 登录。仅支持文本。';
+
+  @override
+  String get llmWebsiteImportGuide => '在内置浏览器中登录并核对账号。如有导入按钮，点按后返回保存。也可以手动填写。';
+
+  @override
+  String get llmWebsiteImported => '登录信息已导入。请核对账号并保存。';
 
   @override
   String get llmWebsiteManualReturn => '登录后请返回此处，手动填写凭据并保存。';

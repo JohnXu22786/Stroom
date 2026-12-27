@@ -89,6 +89,12 @@ class AppLocalizationsAr extends AppLocalizations {
       'Code Assist requires interactive Google sign-in in a desktop terminal. Text only.';
 
   @override
+  String get llmWebsiteImportGuide => 'سجّل الدخول في المتصفح المدمج وتحقق من الحساب. إذا توفر الاستيراد، استورد البيانات واحفظها هنا. يمكنك أيضًا إدخالها يدويًا.';
+
+  @override
+  String get llmWebsiteImported => 'تم استيراد بيانات الدخول. تحقق من الحساب واحفظه.';
+
+  @override
   String get llmWebsiteManualReturn => 'بعد تسجيل الدخول، عُد إلى هنا وأدخل بيانات الاعتماد يدويًا ثم احفظها.';
 
   @override
@@ -14713,6 +14719,12 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   @override
   String get llmApiKeyBillingNotice =>
       'يستخدم هذا المفتاح حصة واجهة API وقد تترتب عليه رسوم. لا يتيح تسجيل الدخول إلى حساب الدردشة الشخصي.';
+
+  @override
+  String get llmWebsiteImportGuide => 'سجّل الدخول في المتصفح المدمج وتحقق من الحساب. إذا توفر الاستيراد، استورد البيانات واحفظها هنا. يمكنك أيضًا إدخالها يدويًا.';
+
+  @override
+  String get llmWebsiteImported => 'تم استيراد بيانات الدخول. تحقق من الحساب واحفظه.';
 
   @override
   String get llmWebsiteManualReturn => 'بعد تسجيل الدخول، عُد إلى هنا وأدخل بيانات الاعتماد يدويًا ثم احفظها.';

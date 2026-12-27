@@ -21,6 +21,8 @@
   "llmAgyGuide": "Install agy in ~/.local/bin. Sign in through your default browser, then save. Text only, shared across Antigravity entries.",
   "llmCodeAssistGuide": "Code Assist requires interactive Google sign-in in a desktop terminal. Text only.",
   "llmCliLogin": "Sign in with browser",
+  "llmWebsiteImportGuide": "Sign in with the built-in browser and check the account. If Import is available, use it and save here. You can also enter credentials manually.",
+  "llmWebsiteImported": "Sign-in details imported. Check the account and save.",
   "llmWebsiteManualReturn": "After signing in, return here to enter your credentials manually and save.",
   "llmTwinMindRecovery": "Use a refresh token for the same Firebase project and user. If the old credential cannot identify the user, add a new account.",
   "llmCliWaiting": "Complete sign-in in your browser…",
