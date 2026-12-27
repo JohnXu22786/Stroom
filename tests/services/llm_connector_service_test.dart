@@ -1482,9 +1482,9 @@ void main() {
 
   test('Foreground renewal coalesces and ignores a stale TwinMind rejection', () async {
     var exchanges = 0;
-    String access(int seconds) {
+    String access(int seconds, {String subject = 'user'}) {
       final payload = jsonEncode({
-        'sub': 'user', 'aud': 'project', 'iss': 'https://securetoken.google.com/project',
+        'sub': subject, 'aud': 'project', 'iss': 'https://securetoken.google.com/project',
         'exp': DateTime.now().millisecondsSinceEpoch ~/ 1000 + seconds,
       });
       return 'e30.${base64Url.encode(utf8.encode(payload)).replaceAll('=', '')}.sig';
@@ -1497,7 +1497,7 @@ void main() {
       graphHttp: () => graph_mock.MockClient((request) async {
         exchanges++;
         return graph_http.Response(jsonEncode({
-          'id_token': exchanges == 1 ? initial : renewed,
+          'id_token': exchanges == 1 ? initial : exchanges == 2 ? renewed : access(3600, subject: 'other'),
           'refresh_token': 'refresh-$exchanges',
         }), 200, headers: {'content-type': 'application/json'});
       }),
@@ -1519,6 +1519,10 @@ void main() {
     expect(await service.readWebsiteSession(account), renewed);
     await service.maintainWebsiteSessions(active: () => true);
     expect(exchanges, 2);
+    await expectLater(service.saveAccount(account, secret: jsonEncode({'refresh_token': 'different'})),
+        throwsA(isA<LlmAccountConnectorException>()));
+    expect(exchanges, 3);
+    expect(await service.readWebsiteSession(account), renewed);
   });
 
   test('Website Cookie rejection follows the affected credential', () async {
