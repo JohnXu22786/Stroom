@@ -771,6 +771,38 @@ void main() {
     });
   }
 
+  test('Studio maintenance keeps ctoken out of the URL', () async {
+    const origin = 'https://zenmux.ai';
+    const initial = 'session=mock; ctoken=private';
+    var calls = 0;
+    final dio = Dio()..httpClientAdapter = _FunctionalAdapter((options) async {
+      calls++;
+      expect(options.uri.toString(), '$origin/');
+      expect(options.method, 'GET');
+      expect(options.followRedirects, isFalse);
+      expect(options.headers['Cookie'], 'ctoken=private');
+      return ResponseBody.fromString('', 200, headers: const {
+        'set-cookie': ['ctoken=new; Secure; Path=/; Max-Age=900'],
+      });
+    });
+    final service = LlmAccountConnectorService(preferences: _MemoryPreferences(),
+        credentialStore: _MemoryCredentials(), dio: dio);
+    final account = await service.saveAccount(LlmAccount(
+      id: 'studio', connectorType: 'openai-compatibility', authType: 'cookie',
+      displayName: 'Studio', status: LlmAccountStatus.ready,
+      endpointConfig: const {'baseUrl': '$origin/api/anthropic/v1', 'apiProtocol': 'anthropic.messages'},
+      models: [_upstreamModel('model')],
+    ), secret: initial);
+    await service.maintainWebsiteSessions(active: () => true);
+    expect(calls, 0);
+    final turn = WebsiteCookieTurn(origin, initial)
+      ..absorb(Uri.parse(origin), 'ctoken=private; Secure; Path=/; Max-Age=90');
+    await service.finishCookieTurn(account, turn);
+    await service.maintainWebsiteSessions(active: () => true);
+    expect(calls, 1);
+    expect(await service.readCookieCredential(account), 'session=mock; ctoken=new');
+  });
+
   test('Claude homepage renewal omits the saved organization', () async {
     const origin = 'https://claude.ai';
     const org = 'lastActiveOrg=11111111-2222-4333-8444-555555555555';
