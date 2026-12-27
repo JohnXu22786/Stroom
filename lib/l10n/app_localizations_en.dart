@@ -89,6 +89,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Code Assist requires interactive Google sign-in in a desktop terminal. Text only.';
 
   @override
+  String get llmWebsiteImportGuide => 'Sign in with the built-in browser and check the account. If Import is available, use it and save here. You can also enter credentials manually.';
+
+  @override
+  String get llmWebsiteImported => 'Sign-in details imported. Check the account and save.';
+
+  @override
   String get llmWebsiteManualReturn => 'After signing in, return here to enter your credentials manually and save.';
 
   @override
@@ -14605,6 +14611,12 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   @override
   String get llmCodeAssistGuide =>
       'Code Assist requires interactive Google sign-in in a desktop terminal. Text only.';
+
+  @override
+  String get llmWebsiteImportGuide => 'Sign in with the built-in browser and check the account. If Import is available, use it and save here. You can also enter credentials manually.';
+
+  @override
+  String get llmWebsiteImported => 'Sign-in details imported. Check the account and save.';
 
   @override
   String get llmWebsiteManualReturn => 'After signing in, return here to enter your credentials manually and save.';

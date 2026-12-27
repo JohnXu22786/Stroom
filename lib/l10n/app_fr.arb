@@ -1,5 +1,7 @@
 {
   "llmCliLogin": "Se connecter avec le navigateur",
+  "llmWebsiteImportGuide": "Connectez-vous dans le navigateur intégré et vérifiez le compte. Si possible, importez les identifiants et enregistrez ici. La saisie manuelle reste possible.",
+  "llmWebsiteImported": "Identifiants importés. Vérifiez le compte et enregistrez.",
   "llmWebsiteManualReturn": "Après la connexion, revenez ici pour saisir vos identifiants manuellement et enregistrer.",
   "llmTwinMindRecovery": "Utilisez un jeton de renouvellement du même projet Firebase et du même utilisateur. Si les anciens identifiants ne permettent pas de reconnaître cet utilisateur, ajoutez un compte.",
   "llmRouteSignIn": "Connexion",

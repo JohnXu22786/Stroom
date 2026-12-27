@@ -253,6 +253,10 @@ abstract class AppLocalizations {
   /// **'Sign in with browser'**
   String get llmCliLogin;
 
+  String get llmWebsiteImportGuide;
+
+  String get llmWebsiteImported;
+
   String get llmWebsiteManualReturn;
   String get llmTwinMindRecovery;
 
