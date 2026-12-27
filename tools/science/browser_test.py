@@ -35,7 +35,7 @@ def main(folder):
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as p:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         local = f"http://127.0.0.1:{server.server_port}/"
-        browser = p.chromium.launch(executable_path=shutil.which("chromium"))
+        browser = p.chromium.launch(executable_path=shutil.which("chromium") or shutil.which("google-chrome"))
         page = browser.new_page()
         page.on("request", lambda r: requests.append(r.url))
         page.on("pageerror", lambda e: print("page error", e))
@@ -70,11 +70,25 @@ def main(folder):
         ]:
             bad = dict(language=kind, source=source, dark=False)
             assert page.evaluate("arg => window.renderScience(arg)", bad) == {"unsupported": True}, bad
+        # A fresh page session preloads the diagram frame without compiling
+        # TeX. Disconnect before the first diagram request.
+        page = browser.new_page()
+        page.on("request", lambda r: requests.append(r.url))
+        page.set_content(f'<iframe id="stroom-science" name="stroom-science" src="{local}science/render.html"></iframe>')
+        frame = page.frames[1]
+        frame.wait_for_function("typeof window.renderScience === 'function'")
+        frame.evaluate("() => window.scienceReady")
+        page.context.set_offline(True)
+        assert frame.evaluate("""async source => {
+          const rendering = window.renderScience({language: "tikz", source, dark: false});
+          window.resetScience();
+          return rendering.then(() => false, () => true);
+        }""", EXAMPLES["tikz"])
         for dark in [False, True]:
             for kind, source in EXAMPLES.items():
                 name = kind + ("-dark" if dark else "")
                 start = time.monotonic()
-                data = page.evaluate("input => window.renderScience(input)",
+                data = frame.evaluate("input => window.renderScience(input)",
                                      dict(language=kind.split("-")[0], source=source, dark=dark))
                 times[name] = round((time.monotonic() - start) * 1000)
                 svg = data["svg"]
@@ -93,7 +107,7 @@ def main(folder):
                 assert ImageChops.difference(image, blank).convert("RGB").getbbox() or \
                     ImageChops.difference(image, blank).getchannel("A").getbbox()
                 print(name, times[name], "ms", image.size, flush=True)
-        assert page.evaluate("""async () => {
+        assert frame.evaluate("""async () => {
           try {
             await window.renderScience({language: "tikz", source: String.raw`\\draw (0,0) -- ;`, dark: false});
             return false;

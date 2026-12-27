@@ -70,6 +70,8 @@ android {
 
     buildTypes {
         debug {
+            // Integration tests run on x86_64 emulators. Keep releases ARM64.
+            ndk { abiFilters.addAll(listOf("arm64-v8a", "x86_64")) }
             lint {
                 checkReleaseBuilds = false
                 abortOnError = false

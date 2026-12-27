@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:path/path.dart' as path;
+import 'package:path_provider/path_provider.dart';
 
 const _assets = 'assets/vendor/science/';
 const _scripts = {
@@ -64,16 +66,25 @@ Future<String?> scienceAsset(List<dynamic> arguments) async {
   return asset == null ? null : rootBundle.loadString(asset, cache: false);
 }
 
+// WebView2's default cache is next to stroom.exe. That directory is
+// read-only for ordinary users after installation under Program Files.
+WebViewEnvironment? _environment;
+Future<WebViewEnvironment> _windowsEnvironment() async {
+  if (_environment != null) return _environment!;
+  final directory = await getApplicationSupportDirectory();
+  return _environment ??= await WebViewEnvironment.create(
+      settings: WebViewEnvironmentSettings(
+          userDataFolder: path.join(directory.path, 'Science.WebView2')));
+}
+
 Future<InAppWebViewController> _start() async {
-  if (defaultTargetPlatform == TargetPlatform.linux ||
-      defaultTargetPlatform == TargetPlatform.fuchsia) {
-    throw UnsupportedError('Headless WebView unavailable');
-  }
   final generation = _generation;
   final html = await scienceDocument();
+  final environment = Platform.isWindows ? await _windowsEnvironment() : null;
   if (generation != _generation) throw StateError('Expired renderer');
   final ready = Completer<InAppWebViewController>();
   final view = HeadlessInAppWebView(
+    webViewEnvironment: environment,
     initialData: InAppWebViewInitialData(
       data: html,
       baseUrl: WebUri('about:blank'),
@@ -109,7 +120,10 @@ Future<InAppWebViewController> _start() async {
   );
   _view = view;
   try {
-    final (controller, _) = await (ready.future, view.run()).wait;
+    // A platform startup error may arrive before any navigation callback.
+    await Future.wait<void>([ready.future.then<void>((_) {}), view.run()],
+        eagerError: true);
+    final controller = await ready.future;
     if (_view != view) throw StateError('Expired renderer');
     return _controller = controller;
   } catch (_) {
@@ -118,12 +132,49 @@ Future<InAppWebViewController> _start() async {
   }
 }
 
+// Linux distributions provide WebKitGTK separately from the Flutter
+// WebView plugin. Keep a single, isolated child per serialized render queue.
+Process? _linux;
+StreamIterator<String>? _responses;
+Future<Object?> _renderLinux(Map<String, Object> job) async {
+  final generation = _generation;
+  try {
+    if (_linux == null) {
+      final bundle = path.dirname(Platform.resolvedExecutable);
+      final child = await Process.start(
+          path.join(bundle, 'lib', 'stroom_science'), const []);
+      if (generation != _generation) {
+        child.kill();
+        throw StateError('Expired renderer');
+      }
+      _linux = child;
+      unawaited(child.stderr.drain<void>());
+      // The process may exit while the renderer is idle or being reset.
+      unawaited(child.stdin.done.catchError((Object _) {}));
+      _responses = StreamIterator(
+          child.stdout.transform(utf8.decoder).transform(const LineSplitter()));
+    }
+    final responses = _responses!;
+    _linux!.stdin.writeln(jsonEncode(job));
+    await _linux!.stdin.flush();
+    if (!await responses.moveNext()) throw StateError('Renderer stopped');
+    final result = jsonDecode(responses.current);
+    if (result == null) throw const FormatException();
+    return result;
+  } catch (_) {
+    if (generation == _generation) reset();
+    rethrow;
+  }
+}
+
 Future<Object?> render(String language, String source, bool dark) async {
+  final job = {'language': language, 'source': source, 'dark': dark};
+  if (Platform.isLinux) return _renderLinux(job);
   final controller = _controller ?? await _start();
   final response = await controller.callAsyncJavaScript(
     functionBody:
         'return await window.renderScience({language, source, dark});',
-    arguments: {'language': language, 'source': source, 'dark': dark},
+    arguments: job,
   );
   if (response == null || response.error != null) throw const FormatException();
   return response.value;
@@ -131,6 +182,10 @@ Future<Object?> render(String language, String source, bool dark) async {
 
 void reset() {
   _generation++;
+  _linux?.kill();
+  _linux = null;
+  unawaited(_responses?.cancel());
+  _responses = null;
   final view = _view;
   _controller = null;
   _view = null;

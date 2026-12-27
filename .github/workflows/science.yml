@@ -1,0 +1,87 @@
+name: Offline diagrams
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/science.yml'
+      - 'integration_test/science_offline_test.dart'
+      - 'android/app/build.gradle.kts'
+      - 'assets/vendor/science/**'
+      - 'lib/widgets/science/**'
+      - 'linux/runner/science_worker.cc'
+      - 'tools/science/**'
+      - 'web/index.html'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    name: Render diagrams (${{ matrix.target }})
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: linux, os: ubuntu-latest }
+          - { target: windows, os: windows-latest }
+          - { target: macos, os: macos-15 }
+          - { target: ios, os: macos-15 }
+          - { target: android, os: ubuntu-latest }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.8
+          cache: true
+          pub-cache: true
+      - uses: actions/setup-java@v4
+        if: matrix.target == 'android'
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Generate the untracked macOS workspace
+        if: matrix.target == 'macos'
+        run: flutter create --platforms=macos .
+      - run: flutter pub get
+      - name: Test Linux bundle with WebKitGTK
+        if: matrix.target == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libmpv-dev libayatana-appindicator3-dev libsecret-1-dev libwebkit2gtk-4.1-dev libxi-dev
+          xvfb-run -a flutter test --no-pub -d linux integration_test/science_offline_test.dart
+      - name: Test WebView2 or WKWebView
+        if: matrix.target == 'windows' || matrix.target == 'macos'
+        run: flutter test --no-pub -d ${{ matrix.target }} integration_test/science_offline_test.dart
+      - name: Test iOS WKWebView
+        if: matrix.target == 'ios'
+        run: |
+          id=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for runtime, devices in json.load(sys.stdin)["devices"].items() if "iOS" in runtime for d in devices if d["name"].startswith("iPhone")))')
+          xcrun simctl bootstatus "$id" -b
+          flutter test --no-pub -d "$id" integration_test/science_offline_test.dart
+      - name: Enable emulator acceleration
+        if: matrix.target == 'android'
+        run: |
+          sudo chgrp "$(id -g)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        if: matrix.target == 'android'
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          script: flutter test --no-pub -d emulator-5554 integration_test/science_offline_test.dart
+
+  web:
+    name: Render offline SVG and PNG in Chrome
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pillow playwright
+      - run: python tools/science/browser_test.py "$RUNNER_TEMP/diagrams"

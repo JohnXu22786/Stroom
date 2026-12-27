@@ -1,0 +1,47 @@
+import 'dart:ui' as ui;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:stroom/widgets/science/science_renderer.dart';
+
+/// Exercises the engine and assets in the installed app. No network, plugins
+/// mocked by the test runner, or pre-rendered fixtures are required.
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('offline scientific diagrams render in the host engine',
+      (tester) async {
+    final renderer = ScienceRenderer.shared;
+    addTearDown(() => renderer.reset?.call());
+    await expectLater(
+        renderer
+            .render((language: 'tikz', source: r'\input{bad}', dark: false)),
+        throwsUnsupportedError);
+
+    for (final (language, source) in [
+      ('smiles', 'CC(=O)Oc1ccccc1C(=O)O'),
+      ('tikz', r'\begin{tikzpicture}\draw (0,0)--(3,2);\end{tikzpicture}'),
+      (
+        'tikz',
+        r'\tdplotsetmaincoords{60}{120}\begin{tikzpicture}[tdplot_main_coords]\draw[->] (0,0,0)--(1,2,3);\end{tikzpicture}'
+      ),
+      ('chemfig', r'\chemfig{H_3C-CH_2-OH}'),
+      ('mhchem', r'\ce{2H2 + O2 -> 2H2O}'),
+      ('latex', r'$$\frac{a+b}{c}=\sqrt{x}$$'),
+      (
+        'pgfplots',
+        r'\begin{axis}[width=5cm]\addplot[domain=-2:2,samples=20]{x^2};\end{axis}'
+      ),
+    ]) {
+      final result = await renderer.render(
+          (language: language, source: source, dark: language != 'smiles'));
+      expect(result.svg, contains('viewBox='), reason: language);
+      final codec = await ui.instantiateImageCodec(result.png!);
+      final image = (await codec.getNextFrame()).image;
+      final pixels = (await image.toByteData())!.buffer.asUint32List();
+      expect(pixels.any((value) => value != pixels.first), isTrue,
+          reason: '$language rendered a blank canvas');
+      image.dispose();
+      codec.dispose();
+    }
+  });
+}

@@ -35,6 +35,7 @@ function texWorker() {
 }
 
 let worker;
+let cancelCompile;
 let idleTimer;
 function stopWorker() {
   worker?.terminate();
@@ -43,7 +44,9 @@ function stopWorker() {
 }
 
 async function compile(source, packages, libraries) {
+  const job = busy;
   await Promise.all([load("engine.js"), load("glyphs.js")]);
+  if (job !== busy) throw Error("Renderer reset");
   clearTimeout(idleTimer);
   if (!worker) {
     const url = URL.createObjectURL(new Blob([
@@ -57,13 +60,18 @@ async function compile(source, packages, libraries) {
   }
   return new Promise((resolve, reject) => {
     const fail = () => {
+      if (job !== busy) return;
+      cancelCompile = null;
       clearTimeout(timer);
       stopWorker();
       reject(Error("TeX compilation failed"));
     };
     const timer = setTimeout(fail, 8000);
+    cancelCompile = fail;
     worker.onerror = fail;
     worker.onmessage = ({data}) => {
+      if (job !== busy) return;
+      cancelCompile = null;
       if (!data) return fail();
       clearTimeout(timer);
       idleTimer = setTimeout(stopWorker, 15000);
@@ -259,7 +267,7 @@ window.renderScience = async ({language, source, dark}) => {
   requireValid(!busy && typeof dark === "boolean" && typeof source === "string" &&
     source.length <= 8192 && source.trim() &&
     ["smiles", "tikz", "latex", "pgfplots", "mhchem", "chemfig"].includes(language));
-  busy = true;
+  const job = busy = Symbol();
   try {
     source = source.trim();
     if (language === "smiles") return await exportImage(await molecule(source, dark), false);
@@ -268,6 +276,20 @@ window.renderScience = async ({language, source, dark}) => {
     if (error instanceof UnsupportedDiagram) return {unsupported: true};
     throw error;
   } finally {
-    busy = false;
+    if (busy === job) busy = false;
   }
 };
+
+// Only the Web shell preloads the local scripts. The compiler and its
+// WebAssembly memory are still created on demand and released when idle.
+if (window.name === "stroom-science") {
+  // A timeout must not discard the scripts when the page is offline.
+  window.resetScience = () => {
+    cancelCompile?.();
+    stopWorker();
+    busy = false;
+  };
+  window.scienceReady = Promise.allSettled([
+    load("smiles.min.js"), load("engine.js"), load("glyphs.js")
+  ]);
+}

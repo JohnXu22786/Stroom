@@ -24,3 +24,10 @@ target_link_libraries(${BINARY_NAME} PRIVATE flutter)
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK)
 
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
+
+# The rendering service is launched only for scientific diagrams. Link WebKit
+# here so a missing system library never prevents the main app from starting.
+pkg_check_modules(WEBKIT REQUIRED IMPORTED_TARGET webkit2gtk-4.1>=2.40 gio-unix-2.0)
+add_executable(stroom_science "science_worker.cc")
+apply_standard_settings(stroom_science)
+target_link_libraries(stroom_science PRIVATE PkgConfig::WEBKIT)

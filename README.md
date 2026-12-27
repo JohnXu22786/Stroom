@@ -40,6 +40,15 @@ Stroom 正在持续开发中。核心功能和使用流程还在完善，界面�
 2. 首次使用 AI 对话或依赖模型的功能前，在设置中配置模型服务和模型。
 3. 从对话、OCR、Anki 或任务流等功能开始，按自己的学习方式组合使用。
 
+### 聊天中的离线科学绘图
+
+当前源码版本将 SMILES、TikZ、chemfig、pgfplots 等绘图库随应用打包。绘图时无需联网或打开外部浏览器。普通公式和 Mermaid 使用 Flutter 原生组件。复杂绘图在应用内调用系统引擎执行 WebAssembly、测量 SVG 和生成图片。
+
+- **Linux x64** 需要 WebKitGTK 4.1（2.40 或以上）。Debian 和 Ubuntu 可运行 `sudo apt install libwebkit2gtk-4.1-0`。从源码构建另需 `libwebkit2gtk-4.1-dev`。请解压整个 ZIP，保留 `lib/stroom_science` 的执行权限和 `data` 目录。
+- **Windows x64** 使用 Windows 11 和大多数 Windows 10 设备自带的 WebView2 Runtime。缺少此组件时，可以提前准备微软的 [x64 独立离线安装包](https://go.microsoft.com/fwlink/?linkid=2124701)。
+- **Android** 使用系统 WebView，请确保该组件已启用并保持更新。**iOS 和 macOS** 使用系统 WKWebView。
+- **Web** 使用当前页面的引擎。自托管时请完整部署 Web 构建目录，保留 `assets/assets/vendor/science/`。页面首次打开时会从同源预载绘图资源。加载完成后，即使断网也能在当前页面创建图表。
+
 ## 项目状态
 
 Stroom 仍在开发中。现有功能可以体验，但完整的学生学习工作流尚未全部完成；功能、稳定性和操作方式会继续迭代。使用前请查看对应版本的 [Release 说明](https://github.com/JohnXu22786/Stroom/releases)，问题和建议可以提交到 [GitHub Issues](https://github.com/JohnXu22786/Stroom/issues)。

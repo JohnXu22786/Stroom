@@ -7,6 +7,29 @@ import 'package:stroom/widgets/science/science_worker_web.dart' as worker;
 import 'package:web/web.dart' as web;
 
 void main() {
+  test('can render from the preloaded frame while offline', () async {
+    final frame = web.HTMLIFrameElement()
+      ..id = 'stroom-science'
+      ..srcdoc = '''<!doctype html><script>
+      let count = 0;
+      window.resetScience = () => count++;
+      window.renderScience = async ({source}) => ({svg: source, png: "cached" + count});
+    </script>'''
+          .toJS;
+    addTearDown(() => frame.remove());
+    addTearDown(worker.reset);
+    final ready = frame.onLoad.first;
+    web.document.body!.append(frame);
+    await ready;
+    expect(await worker.render('smiles', 'CCO', false),
+        {'svg': 'CCO', 'png': 'cached0'});
+    worker.reset();
+    expect(web.document.getElementById(frame.id), same(frame));
+    expect(await worker.render('smiles', 'CC', true),
+        {'svg': 'CC', 'png': 'cached1'});
+    expect(web.document.getElementById(frame.id), same(frame));
+  });
+
   test('serializes data across a reused and disposable science frame',
       () async {
     const selector = r'iframe[src$="/science/render.html"]';
