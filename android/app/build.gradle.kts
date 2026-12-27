@@ -10,6 +10,16 @@ import java.io.FileInputStream
 // The Android CI smoke test runs on an x86_64 emulator. Keep release builds
 // arm64-only, while allowing CI to select the emulator ABI explicitly.
 val ciAndroidAbi = System.getenv("STROOM_CI_ANDROID_ABI")
+val nodeMobileEnabled = providers.gradleProperty("stroomNodeMobile")
+    .orElse(providers.environmentVariable("STROOM_NODE_MOBILE"))
+    .map { it.equals("true", ignoreCase = true) || it == "1" }
+    .getOrElse(false)
+
+gradle.taskGraph.whenReady {
+    if (nodeMobileEnabled && allTasks.any { it.name.contains("Release", ignoreCase = true) }) {
+        throw GradleException("Node Mobile is limited to development builds and cannot be packaged for release.")
+    }
+}
 
 val keystoreProps = Properties()
 val keystorePropsFile = rootProject.file("key.properties")
@@ -28,7 +38,11 @@ fun prop(key: String, env: String): String {
 android {
     namespace = "com.johntsui.stroom"
     compileSdk = 36
-    ndkVersion = "28.2.13676358"
+    ndkVersion = if (nodeMobileEnabled) "29.0.14206865" else "28.2.13676358"
+
+    buildFeatures {
+        buildConfig = true
+    }
 
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
@@ -47,10 +61,30 @@ android {
         versionCode = 1
         versionName = "1.0"
 
+        if (nodeMobileEnabled) {
+            externalNativeBuild {
+                cmake {
+                    arguments += listOf("-DANDROID_STL=c++_shared")
+                }
+            }
+        }
+
+        buildConfigField("boolean", "STROOM_NODE_MOBILE", nodeMobileEnabled.toString())
+
         ndk {
             abiFilters.clear()
             abiFilters.add(ciAndroidAbi?.takeIf { it == "x86_64" } ?: "arm64-v8a")
         }
+    }
+
+    if (nodeMobileEnabled) {
+        externalNativeBuild {
+            cmake {
+                path = file("src/main/cpp/CMakeLists.txt")
+                version = "3.22.1"
+            }
+        }
+        sourceSets.getByName("main").assets.srcDir("build/generated/node-mobile-assets")
     }
 
     signingConfigs {

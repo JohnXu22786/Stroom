@@ -124,6 +124,7 @@ flutter:
     - assets/vendor/mermaid/
     - assets/vendor/mathlive/
     - assets/vendor/mathlive/fonts/
+    - assets/mobile-node/broker.cjs
     - web/data_integrity_json_worker.js
 
   generate: true

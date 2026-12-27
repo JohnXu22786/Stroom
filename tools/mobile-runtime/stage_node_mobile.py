@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""Download and stage the pinned Node Mobile 26.15.1 development runtime."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import shutil
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+VERSION = "26.15.1"
+SOURCE_COMMIT = "941629326e97614302fbb7094fc4881da338ca26"
+ARTIFACTS = {
+    "android": (
+        "https://github.com/RockinChaos/nodejs-mobile/releases/download/v26.15.1/"
+        "nodejs-mobile-v26.15.1-android.zip",
+        "e1b3bdfce9171c69efad3fd6785cecd6c4161ed709a7684a41c50a1d123f2b7c",
+    ),
+    "ios-simulator": (
+        "https://github.com/RockinChaos/nodejs-mobile/releases/download/v26.15.1/"
+        "nodejs-mobile-v26.15.1-ios.zip",
+        "7f455d3ad057fe6d02daf9241590b21568e1910138e5805b73f05f7dfd431a61",
+    ),
+}
+
+
+def download(url: str, path: Path) -> None:
+    request = urllib.request.Request(url, headers={"User-Agent": "Stroom-mobile-runtime-stage"})
+    last_error = None
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(request, timeout=120) as response, path.open("wb") as output:
+                shutil.copyfileobj(response, output)
+            return
+        except (OSError, urllib.error.URLError) as error:
+            last_error = error
+            if attempt < 3:
+                time.sleep(2**attempt)
+    raise OSError(f"download failed after four attempts: {last_error}")
+
+
+def verify_archive(path: Path, expected_hash: str, platform: str) -> dict:
+    with path.open("rb") as archive_file:
+        digest = hashlib.file_digest(archive_file, "sha256").hexdigest()
+    if digest != expected_hash:
+        raise ValueError(f"SHA-256 mismatch: expected {expected_hash}, got {digest}")
+    with zipfile.ZipFile(path) as archive:
+        info = json.loads(archive.read("build-info.json"))
+        source = info.get("source", {})
+        if source.get("version") != VERSION or source.get("tag") != f"v{VERSION}":
+            raise ValueError("Runtime archive has an unexpected Node version or tag")
+        if source.get("commit") != SOURCE_COMMIT:
+            raise ValueError("Runtime archive has an unexpected Node source commit")
+        targets = {item.get("target") for item in info.get("slices", [])}
+        required = (
+            {"arm64-v8a", "armeabi-v7a", "x86_64"}
+            if platform == "android"
+            else {"arm64", "arm64-simulator", "x64-simulator"}
+        )
+        if targets != required:
+            raise ValueError(f"Unexpected runtime slices: {sorted(targets)}")
+        return info
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("platform", choices=ARTIFACTS)
+    parser.add_argument(
+        "--android-abis",
+        default="arm64-v8a",
+        help="Comma-separated ABI slices to stage (default: arm64-v8a)",
+    )
+    args = parser.parse_args()
+    if args.platform == "android":
+        abis = [part.strip() for part in args.android_abis.split(",") if part.strip()]
+        allowed = {"arm64-v8a", "armeabi-v7a", "x86_64"}
+        if not abis or set(abis) - allowed:
+            parser.error(f"Android ABI must be selected from: {', '.join(sorted(allowed))}")
+    else:
+        abis = []
+
+    url, expected_hash = ARTIFACTS[args.platform]
+    with tempfile.TemporaryDirectory(prefix="stroom-node-mobile-") as temp:
+        archive_path = Path(temp) / "runtime.zip"
+        print(f"Downloading pinned Node Mobile {VERSION} {args.platform} artifact")
+        download(url, archive_path)
+        info = verify_archive(archive_path, expected_hash, args.platform)
+        print(f"Verified archive SHA-256 {expected_hash}")
+        with zipfile.ZipFile(archive_path) as archive:
+            if args.platform == "android":
+                output_root = ROOT / "android/app/build/generated/node-mobile-libs"
+                if output_root.exists():
+                    shutil.rmtree(output_root)
+                for abi in abis:
+                    target = output_root / abi / "libnode.so"
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(archive.read(f"bin/{abi}/libnode.so"))
+                build_info = ROOT / "android/app/build/node-mobile-build-info.json"
+                build_info.parent.mkdir(parents=True, exist_ok=True)
+                build_info.write_text(
+                    json.dumps(info, indent=2) + "\n", encoding="utf-8"
+                )
+                license_root = ROOT / "android/app/build/generated/node-mobile-assets/node-mobile-licenses"
+                license_root.mkdir(parents=True, exist_ok=True)
+                for name in ("LICENSE", "LICENSE-nodejs-mobile"):
+                    (license_root / name).write_bytes(archive.read(name))
+                print(f"Staged Android ABI slices: {', '.join(abis)}")
+            else:
+                source = "NodeMobile.xcframework/ios-arm64_x86_64-simulator/NodeMobile.framework/"
+                output = ROOT / "ios/.node-mobile/NodeMobile.framework"
+                if output.exists():
+                    shutil.rmtree(output)
+                output.mkdir(parents=True)
+                for name in archive.namelist():
+                    if name.startswith(source) and not name.endswith("/"):
+                        relative = name[len(source):]
+                        target = output / relative
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        target.write_bytes(archive.read(name))
+                if not (output / "NodeMobile").is_file():
+                    raise ValueError("Simulator framework binary was missing from archive")
+                (output.parent / "build-info.json").write_text(
+                    json.dumps(info, indent=2) + "\n", encoding="utf-8"
+                )
+                for name in ("LICENSE", "LICENSE-nodejs-mobile"):
+                    (output.parent / name).write_bytes(archive.read(name))
+                print("Staged iOS Simulator universal framework (arm64 + x86_64)")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except (OSError, ValueError, zipfile.BadZipFile) as error:
+        print(f"Node Mobile staging failed: {error}", file=sys.stderr)
+        raise SystemExit(1)

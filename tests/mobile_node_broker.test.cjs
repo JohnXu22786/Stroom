@@ -1,0 +1,182 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const net = require('node:net');
+const os = require('node:os');
+const path = require('node:path');
+const { once } = require('node:events');
+const { spawn } = require('node:child_process');
+const test = require('node:test');
+
+const brokerPath = path.resolve(__dirname, '../assets/mobile-node/broker.cjs');
+
+function proof(token, challenge) {
+  return crypto.createHmac('sha256', token).update(challenge, 'utf8').digest('hex');
+}
+
+function createHost(server, token) {
+  let brokerSocket;
+  let brokerAuthenticatedResolve;
+  let brokerAuthenticatedReject;
+  const brokerAuthenticated = new Promise((resolve, reject) => {
+    brokerAuthenticatedResolve = resolve;
+    brokerAuthenticatedReject = reject;
+  });
+  let handshakeStage = 0;
+  let buffer = '';
+  let brokerChallenge;
+  let hostChallenge;
+  let nextId = 0;
+  const pending = new Map();
+  const sockets = new Set();
+
+  server.on('connection', socket => {
+    sockets.add(socket);
+    socket.on('close', () => sockets.delete(socket));
+    brokerSocket = socket;
+    socket.setEncoding('utf8');
+    const challenge = crypto.randomBytes(32).toString('hex');
+    socket.write(`${JSON.stringify({ type: 'challenge', challenge })}\n`);
+    socket.on('data', chunk => {
+      buffer += chunk;
+      let newline;
+      while ((newline = buffer.indexOf('\n')) >= 0) {
+        const frame = JSON.parse(buffer.slice(0, newline));
+        buffer = buffer.slice(newline + 1);
+        if (handshakeStage === 0) {
+          assert.equal(frame.type, 'hello');
+          assert.equal(frame.token, undefined, 'broker must not disclose its shared secret');
+          assert.equal(frame.proof, proof(token, challenge));
+          brokerChallenge = crypto.randomBytes(32).toString('hex');
+          socket.write(`${JSON.stringify({ type: 'ready', version: 'v26.15.1', challenge: brokerChallenge })}\n`);
+          handshakeStage = 1;
+          continue;
+        }
+        if (handshakeStage === 1) {
+          assert.equal(frame.type, 'ready-proof');
+          assert.equal(frame.proof, proof(token, brokerChallenge));
+          handshakeStage = 2;
+          continue;
+        }
+        if (handshakeStage === 2) {
+          assert.equal(frame.type, 'verify-host');
+          hostChallenge = frame.challenge;
+          assert.equal(typeof hostChallenge, 'string');
+          socket.write(`${JSON.stringify({ type: 'host-proof', proof: proof(token, hostChallenge) })}\n`);
+          handshakeStage = 3;
+          continue;
+        }
+        if (handshakeStage === 3) {
+          assert.equal(frame.type, 'accepted');
+          handshakeStage = 4;
+          brokerAuthenticatedResolve();
+          continue;
+        }
+        const waiter = pending.get(frame.id);
+        if (waiter && ('result' in frame || 'error' in frame)) {
+          pending.delete(frame.id);
+          clearTimeout(waiter.timeout);
+          waiter.resolve(frame);
+          continue;
+        }
+        if (frame.method === 'runtime.health') {
+          socket.write(`${JSON.stringify({ id: frame.id, result: { version: 'v26.15.1' } })}\n`);
+        } else if (frame.method === 'runtime.echo') {
+          socket.write(`${JSON.stringify({ id: frame.id, result: { value: frame.params.value } })}\n`);
+        } else if (frame.method === 'runtime.stop') {
+          socket.write(`${JSON.stringify({ id: frame.id, result: { stopped: true } })}\n`);
+        } else if (frame.method === 'runtime.start') {
+          socket.write(`${JSON.stringify({ id: frame.id, result: { started: true } })}\n`);
+        } else if (frame.method === 'runtime.shutdown') {
+          socket.write(`${JSON.stringify({ id: frame.id, result: { shutdown: true } })}\n`);
+        } else {
+          socket.write(`${JSON.stringify({ id: frame.id, error: 'unknown' })}\n`);
+        }
+      }
+    });
+    const failPending = error => {
+      if (handshakeStage < 4) brokerAuthenticatedReject(error);
+      for (const waiter of pending.values()) {
+        clearTimeout(waiter.timeout);
+        waiter.reject(error);
+      }
+      pending.clear();
+    };
+    socket.on('error', failPending);
+    socket.on('close', () => failPending(new Error('Broker socket closed unexpectedly')));
+  });
+
+  return {
+    brokerAuthenticated,
+    close() {
+      for (const socket of sockets) socket.destroy();
+    },
+    request(method, params = {}) {
+      const id = String(++nextId);
+      return new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => {
+          pending.delete(id);
+          reject(new Error(`Broker request timed out: ${method}`));
+        }, 5000);
+        pending.set(id, { resolve, reject, timeout });
+        if (!brokerSocket || brokerSocket.destroyed) {
+          clearTimeout(timeout);
+          pending.delete(id);
+          reject(new Error('Broker socket is unavailable'));
+          return;
+        }
+        brokerSocket.write(`${JSON.stringify({ id, method, params })}\n`);
+      });
+    },
+  };
+}
+
+test('broker authenticates both loopback peers and serves lifecycle plus UTF-8 requests', { timeout: 10000 }, async t => {
+  const token = crypto.randomBytes(32).toString('hex');
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'stroom-mobile-broker-'));
+  const stagedBroker = path.join(directory, 'broker.cjs');
+  fs.copyFileSync(brokerPath, stagedBroker);
+  const server = net.createServer();
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const port = server.address().port;
+  const host = createHost(server, token);
+  const child = spawn(process.execPath, [stagedBroker, '127.0.0.1', String(port), token], {
+    stdio: 'ignore',
+  });
+  let expectedShutdown = false;
+  const childExited = new Promise((resolve, reject) => {
+    child.once('error', reject);
+    child.once('exit', (code, signal) => {
+      if (expectedShutdown) resolve(code);
+      else reject(new Error(`Broker exited before shutdown (code=${code}, signal=${signal})`));
+    });
+  });
+  t.after(async () => {
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill();
+      await Promise.race([once(child, 'exit'), new Promise(resolve => setTimeout(resolve, 1000))]);
+    }
+    host.close();
+    server.close();
+    if (server.listening) await once(server, 'close');
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+
+  await Promise.race([host.brokerAuthenticated, childExited]);
+  assert.deepEqual((await host.request('runtime.health')).result, {
+    version: process.version,
+    platform: process.platform,
+    arch: process.arch,
+  });
+  const value = '交易 🙂 café';
+  assert.deepEqual((await host.request('runtime.echo', { value })).result, { value });
+  assert.deepEqual((await host.request('runtime.stop')).result, { stopped: true });
+  assert.deepEqual((await host.request('runtime.start')).result, { started: true });
+  expectedShutdown = true;
+  assert.deepEqual((await host.request('runtime.shutdown')).result, { shutdown: true });
+  const code = await childExited;
+  assert.equal(code, 0);
+});

@@ -28,6 +28,7 @@ class MainActivity : FlutterActivity() {
     private val CHANNEL_SAF = "com.johntsui.stroom/saf"
     private val CHANNEL_KEEPALIVE = "com.johntsui.stroom/keepalive"
     private val TAG = "MainActivity"
+    private var nodeMobileRunner: NodeMobileRunner? = null
 
     companion object {
         private const val RESTART_REQUEST_CODE = 1001
@@ -68,6 +69,40 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.johntsui.stroom/node_runtime"
+        ).setMethodCallHandler { call, result ->
+            try {
+                when (call.method) {
+                    "start" -> {
+                        val scriptPath = call.argument<String>("scriptPath")
+                            ?: throw IllegalArgumentException("Missing broker path")
+                        val host = call.argument<String>("host") ?: ""
+                        val port = call.argument<Int>("port") ?: 0
+                        val token = call.argument<String>("token") ?: ""
+                        val runner = nodeMobileRunner ?: NodeMobileRunner(applicationContext)
+                            .also { nodeMobileRunner = it }
+                        runner.start(scriptPath, host, port, token) { error ->
+                            if (error == null) {
+                                result.success(null)
+                            } else {
+                                result.error("NODE_MOBILE_START_FAILED", error.message, null)
+                            }
+                        }
+                    }
+                    "stop" -> {
+                        // Stop affects the broker session; the process-wide Node
+                        // engine remains available for a later session restart.
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            } catch (error: Throwable) {
+                result.error("NODE_MOBILE_START_FAILED", error.message, null)
+            }
+        }
 
         // === 安装 APK 通道 ===
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL_INSTALL).setMethodCallHandler { call, result ->

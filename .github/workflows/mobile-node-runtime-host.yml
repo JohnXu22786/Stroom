@@ -1,0 +1,163 @@
+name: Mobile Node Runtime Host
+
+on:
+  pull_request:
+    branches: [v0.7]
+    paths:
+      - .github/workflows/mobile-node-runtime-host.yml
+      - android/app/build.gradle.kts
+      - android/app/src/main/cpp/**
+      - android/app/src/main/kotlin/com/johntsui/stroom/MainActivity.kt
+      - android/app/src/main/kotlin/com/johntsui/stroom/NodeMobileRunner.kt
+      - ios/Runner.xcodeproj/project.pbxproj
+      - ios/Runner/AppDelegate.swift
+      - ios/Runner/NodeMobileRunner.*
+      - ios/Runner/Runner-Bridging-Header.h
+      - integration_test/mobile/mobile_node_runtime_test.dart
+      - tests/mobile_node_broker.test.cjs
+      - tests/services/mobile_node_protocol_test.dart
+      - lib/services/mobile_node_runtime.dart
+      - assets/mobile-node/**
+      - tools/mobile-runtime/**
+      - pubspec.yaml
+      - pubspec.lock
+  push:
+    branches: [v0.7]
+    paths:
+      - .github/workflows/mobile-node-runtime-host.yml
+      - android/app/build.gradle.kts
+      - android/app/src/main/cpp/**
+      - android/app/src/main/kotlin/com/johntsui/stroom/MainActivity.kt
+      - android/app/src/main/kotlin/com/johntsui/stroom/NodeMobileRunner.kt
+      - ios/Runner.xcodeproj/project.pbxproj
+      - ios/Runner/AppDelegate.swift
+      - ios/Runner/NodeMobileRunner.*
+      - ios/Runner/Runner-Bridging-Header.h
+      - integration_test/mobile/mobile_node_runtime_test.dart
+      - tests/mobile_node_broker.test.cjs
+      - tests/services/mobile_node_protocol_test.dart
+      - lib/services/mobile_node_runtime.dart
+      - assets/mobile-node/**
+      - tools/mobile-runtime/**
+      - pubspec.yaml
+      - pubspec.lock
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-emulator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test authenticated Node broker protocol
+        run: node --test tests/mobile_node_broker.test.cjs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.44.9
+          cache: true
+          pub-cache: true
+      - name: Enable KVM for Android emulator
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo udevadm settle
+          for attempt in {1..30}; do
+            if [ -e /dev/kvm ] && [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
+              ls -l /dev/kvm
+              exit 0
+            fi
+            sleep 1
+          done
+          ls -l /dev/kvm || true
+          echo '::error title=Android KVM unavailable::The KVM device did not become readable and writable after udev settled.'
+          exit 1
+      - name: Install Android NDK and CMake pins
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+        run: |
+          set -euo pipefail
+          sdkmanager=/usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager
+          if [ ! -x "$sdkmanager" ]; then
+            echo "::error title=Android SDK manager missing::Expected the hosted runner sdkmanager at $sdkmanager"
+            exit 1
+          fi
+          report_sdk_failure() {
+            local title="$1"
+            local description="$2"
+            local logfile="$3"
+            local statuses
+            statuses=$(grep -Eio 'HTTP[^0-9]{0,20}[0-9]{3}|(status|response)[^0-9]{0,20}[0-9]{3}' "$logfile" | grep -Eo '[0-9]{3}$' | sort -u | paste -sd ',' - || true)
+            if [ -n "$statuses" ]; then
+              description="$description Observed HTTP status code(s): $statuses."
+            fi
+            echo "::error title=$title::$description"
+          }
+          license_log="$RUNNER_TEMP/android-sdk-license.log"
+          if ! "$sdkmanager" --licenses < <(yes) >"$license_log" 2>&1; then
+            report_sdk_failure 'Android SDK license acceptance failed' 'The hosted runner sdkmanager could not accept Android SDK licenses.' "$license_log"
+            exit 1
+          fi
+          package_log="$RUNNER_TEMP/android-sdk-packages.log"
+          if ! "$sdkmanager" 'platforms;android-36' 'ndk;29.0.14206865' 'cmake;3.22.1' >"$package_log" 2>&1; then
+            report_sdk_failure 'Android SDK package installation failed' 'sdkmanager could not install platforms;android-36, ndk;29.0.14206865, or cmake;3.22.1.' "$package_log"
+            exit 1
+          fi
+      - name: Stage checksum-verified Node runtime
+        run: python3 tools/mobile-runtime/stage_node_mobile.py android --android-abis x86_64
+      - run: flutter pub get
+      - name: Run embedded runtime probes on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          STROOM_NODE_MOBILE: '1'
+          STROOM_CI_ANDROID_ABI: x86_64
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash tools/mobile-runtime/run_android_probe.sh
+
+  ios-simulator:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test authenticated Node broker protocol
+        run: node --test tests/mobile_node_broker.test.cjs
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: c3ed85ef987759ee54a6bce275490cde2a238dc1
+          channel: master
+          cache: true
+          pub-cache: true
+      - name: Stage checksum-verified Node runtime
+        run: python3 tools/mobile-runtime/stage_node_mobile.py ios-simulator
+      - run: flutter pub get
+      - name: Run embedded runtime probes on iOS simulator
+        env:
+          FLUTTER_XCODE_STROOM_NODE_MOBILE: '1'
+        run: |
+          device=$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ && /Booted/ { print $2; exit }')
+          if [ -z "$device" ]; then
+            device=$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ { print $2; exit }')
+          fi
+          test -n "$device"
+          xcrun simctl boot "$device" 2>/dev/null || true
+          xcrun simctl bootstatus "$device" -b
+          flutter test -d "$device" integration_test/mobile/mobile_node_runtime_test.dart --dart-define=STROOM_NODE_MOBILE=true --reporter expanded
+          app=build/ios/iphonesimulator/Runner.app
+          du -sh "$app" ios/.node-mobile/NodeMobile.framework/NodeMobile

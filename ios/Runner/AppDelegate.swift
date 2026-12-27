@@ -30,6 +30,49 @@ import BackgroundTasks
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     setupContinuedTaskChannel(with: engineBridge.pluginRegistry)
     setupStorageChannel(with: engineBridge.pluginRegistry)
+    setupNodeRuntimeChannel(with: engineBridge.pluginRegistry)
+  }
+
+  private func setupNodeRuntimeChannel(with registry: FlutterPluginRegistry) {
+    guard let registrar = registry.registrar(forPlugin: "NodeMobileRuntimeBridge") else {
+      return
+    }
+    let channel = FlutterMethodChannel(
+      name: "com.johntsui.stroom/node_runtime",
+      binaryMessenger: registrar.messenger()
+    )
+    channel.setMethodCallHandler { call, result in
+      switch call.method {
+      case "start":
+        guard let args = call.arguments as? [String: Any],
+              let scriptPath = args["scriptPath"] as? String,
+              let host = args["host"] as? String,
+              let port = args["port"] as? Int,
+              let token = args["token"] as? String else {
+          result(FlutterError(code: "invalid_arguments", message: "Node broker arguments are invalid", details: nil))
+          return
+        }
+        let accepted = StroomNodeMobileRunner.start(
+          withScriptPath: scriptPath, host: host, port: port, token: token
+        ) { started, error in
+          if started {
+            result(nil as Void?)
+          } else {
+            result(FlutterError(code: "runtime_unavailable", message: error, details: nil))
+          }
+        }
+        guard accepted else {
+          result(FlutterError(code: "runtime_unavailable", message: "Node Mobile framework is not staged or already stopped", details: nil))
+          return
+        }
+      case "stop":
+        // Stop affects the broker session; the process-wide Node engine stays
+        // alive so another session can start without reinitializing libnode.
+        result(nil as Void?)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
   }
 
   // ==========================================================================
