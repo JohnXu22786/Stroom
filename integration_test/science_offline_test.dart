@@ -71,5 +71,12 @@ void main() {
       image.dispose();
       codec.dispose();
     }
+    if (Platform.isLinux) {
+      // A cancelled child must not leave the next request on an expired pipe.
+      worker.reset();
+      await worker.prepare('tex').timeout(const Duration(seconds: 20));
+      final next = await worker.render('latex', 'a+b', false);
+      expect(next, containsPair('png', isNotEmpty));
+    }
   });
 }

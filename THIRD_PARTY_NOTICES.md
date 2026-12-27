@@ -25,3 +25,15 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+# Linux offline science worker
+
+The Linux x64 bundle includes [QuickJS-ng 0.11.0](https://github.com/quickjs-ng/quickjs/tree/6a9fe9af5ca0bf7c49ae697edef44864272317d1)
+(MIT) and [WebAssembly Micro Runtime 2.4.4](https://github.com/bytecodealliance/wasm-micro-runtime/tree/8c18e3f68b16c4bcaf05996b2636f6ed2b4cf629)
+(Apache-2.0 WITH LLVM-exception). The bundle contains their licenses under
+`lib/science/` as `QuickJS-LICENSE.txt` and `WAMR-LICENSE.txt`.
+
+Stroom's Linux changes to the TikZJax worker (December 2026) are in
+`linux/science/prepare.py` and `linux/science/bridge.js`. The build compiles
+TeX ahead of time and repacks its in-memory files. See the renderer notices
+and licenses under `data/flutter_assets/assets/vendor/science/` in the bundle.

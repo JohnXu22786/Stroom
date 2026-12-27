@@ -133,12 +133,14 @@ Future<InAppWebViewController> _start() async {
   }
 }
 
-// Linux distributions provide WebKitGTK separately from the Flutter
-// WebView plugin. Keep a single, isolated child per serialized render queue.
+// Keep one headless child per serialized queue. Release its JS heap and
+// TeX snapshot after the same idle interval as the browser worker.
 Process? _linux;
+Timer? _linuxIdle;
 StreamIterator<String>? _responses;
 Future<Object?> _renderLinux(Map<String, Object> job) async {
   final generation = _generation;
+  _linuxIdle?.cancel();
   try {
     if (_linux == null) {
       final bundle = path.dirname(Platform.resolvedExecutable);
@@ -162,8 +164,10 @@ Future<Object?> _renderLinux(Map<String, Object> job) async {
     _linux!.stdin.writeln(jsonEncode(job));
     await _linux!.stdin.flush();
     if (!await responses.moveNext()) throw StateError('Renderer stopped');
+    if (generation != _generation) throw StateError('Expired renderer');
     final result = jsonDecode(responses.current);
     if (result == null) throw const FormatException();
+    _linuxIdle = Timer(const Duration(seconds: 15), reset);
     return result;
   } catch (_) {
     if (generation == _generation) reset();
@@ -214,7 +218,9 @@ Future<Object?> _dispatch(Map<String, Object> job) async {
 
 void reset() {
   _generation++;
-  _linux?.kill();
+  _linuxIdle?.cancel();
+  _linuxIdle = null;
+  _linux?.kill(ProcessSignal.sigkill);
   _linux = null;
   unawaited(_responses?.cancel());
   _responses = null;
