@@ -1444,6 +1444,19 @@ class LlmAccountConnectorService {
     final cached = _webAccess[ref];
     if (rejectedAccess != null && cached != null && cached.access != rejectedAccess) return;
     if (ref != null && ref.startsWith(_websiteSessionBinding(account))) {
+      if (rejectedAccess != null &&
+          const {'copilot-m365-web', 'twinmind'}.contains(account.connectorType)) {
+        final until = _earlyWebRefresh[ref];
+        // Duplicate failures may arrive while the next access is pending.
+        if (cached == null && until != null) return;
+        final now = DateTime.now();
+        if (cached != null && (until == null || !now.isBefore(until))) {
+          _earlyWebRefresh[ref] = now.add(const Duration(minutes: 2));
+          _webAccess.remove(ref);
+          _websiteCheckAfter.remove(ref);
+          return;
+        }
+      }
       _rememberRejectedWebsite(account, ref);
     }
   }
@@ -1923,6 +1936,7 @@ class LlmAccountConnectorService {
   final TwinMindAuthorization twinAuthorization;
   final M365WebAuthorization webAuthorization;
   final _webAccess = <String, WebsiteGrant>{};
+  final _earlyWebRefresh = <String, DateTime>{};
   final _webRenewals = <String, Future<String>>{};
 
   Future<String?> _delegatedSubject(String id, String ref) async {
@@ -2979,6 +2993,7 @@ class LlmAccountConnectorService {
       _cookieSessions.removeWhere((ref, _) => !refs.contains(ref));
       _websiteCheckAfter.removeWhere((ref, _) => !refs.contains(ref));
       _webAccess.removeWhere((ref, _) => !refs.contains(ref));
+      _earlyWebRefresh.removeWhere((ref, _) => !refs.contains(ref));
       for (final account in accounts) {
         if (!active()) return;
         if (account.authType == 'cookie' && account.status == LlmAccountStatus.ready &&
@@ -3030,6 +3045,10 @@ class LlmAccountConnectorService {
     }
     Future<void> checkBinding() async {
       final current = await getAccount(account.id);
+      if (_rejectedWebsiteCredentials.contains(ref) ||
+          (current?.credentialRef == ref && current?.status == LlmAccountStatus.needsAttention)) {
+        throw const LlmConnectorAuthenticationRequired();
+      }
       if (current == null || current.credentialRef != ref ||
           (maintenance != null && (!maintenance() || current.status != LlmAccountStatus.ready)) ||
           _websiteSessionBinding(current) != _websiteSessionBinding(account)) {
@@ -7667,6 +7686,7 @@ class LlmAccountConnectorService {
         await _forgetCookieSession(credentialToDelete);
         _rejectedWebsiteCredentials.remove(credentialToDelete);
         _webAccess.remove(credentialToDelete);
+        _earlyWebRefresh.remove(credentialToDelete);
       }
       return LlmAccount.fromMap(savedRecord);
     } catch (_) {
@@ -7929,6 +7949,7 @@ class LlmAccountConnectorService {
       if (credentialReference != null && !hasRemainingOwner) {
         await credentialStore.delete(credentialReference);
         _webAccess.remove(credentialReference);
+        _earlyWebRefresh.remove(credentialReference);
         if (await credentialStore.read(credentialReference) != null) {
           throw const LlmAccountConnectorException();
         }
