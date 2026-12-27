@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -6,7 +7,15 @@ import 'package:stroom/widgets/science/science_renderer.dart';
 /// Exercises the engine and assets in the installed app. No network, plugins
 /// mocked by the test runner, or pre-rendered fixtures are required.
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  // Simulator CI launches the test app directly, without a VM service.
+  if (const bool.fromEnvironment('SCIENCE_REPORT')) {
+    binding.allTestsPassed.future.then((passed) {
+      final report = File('${Directory.systemTemp.path}/science-result');
+      final success = passed && binding.results.isNotEmpty;
+      report.writeAsStringSync(success ? 'passed' : binding.results.toString());
+    });
+  }
 
   testWidgets('offline scientific diagrams render in the host engine',
       (tester) async {

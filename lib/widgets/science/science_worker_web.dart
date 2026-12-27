@@ -10,6 +10,8 @@ Future<JSObject> _start() async {
       web.document.getElementById('stroom-science') as web.HTMLIFrameElement?;
   final frame = cached ??
       (web.HTMLIFrameElement()
+        ..id = 'stroom-science'
+        ..name = 'stroom-science'
         ..src = 'assets/assets/vendor/science/render.html'
         ..tabIndex = -1
         ..style.position = 'fixed'
@@ -20,9 +22,13 @@ Future<JSObject> _start() async {
       final loaded = frame.onLoad.first;
       web.document.body!.append(frame);
       await loaded;
-    } else if (frame.contentDocument?.readyState != 'complete' ||
-        frame.contentDocument?.URL == 'about:blank') {
-      await frame.onLoad.first;
+    } else {
+      final document = frame.contentDocument;
+      // A network-error page or cross-origin redirect already fired load.
+      if (document == null) throw StateError('Inaccessible science frame');
+      if (document.readyState != 'complete' || document.URL == 'about:blank') {
+        await frame.onLoad.first;
+      }
     }
     if (frame != _frame) throw StateError('Expired renderer');
     final window = frame.contentWindow;
@@ -56,7 +62,7 @@ void reset() {
   final frame = _frame;
   _frame = null;
   if (frame == null) return;
-  if (frame.id == 'stroom-science') {
+  if (frame.id == 'stroom-science' && frame.contentDocument != null) {
     final window = frame.contentWindow;
     if (window != null &&
         window

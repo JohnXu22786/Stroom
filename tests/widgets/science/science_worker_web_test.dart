@@ -30,6 +30,43 @@ void main() {
     expect(web.document.getElementById(frame.id), same(frame));
   });
 
+  test('replaces an inaccessible preload on retry', () async {
+    final broken = web.HTMLIFrameElement()
+      ..id = 'stroom-science'
+      ..setAttribute('sandbox', '')
+      ..srcdoc = '<!doctype html><p>offline</p>'.toJS;
+    addTearDown(() => broken.remove());
+    addTearDown(worker.reset);
+    final ready = broken.onLoad.first;
+    web.document.body!.append(broken);
+    await ready;
+    expect(broken.contentDocument, isNull);
+    await expectLater(
+      worker
+          .render('tikz', 'triangle', false)
+          .timeout(const Duration(seconds: 2)),
+      throwsA(isA<StateError>()),
+    );
+    expect(web.document.getElementById(broken.id), isNull);
+    final retry = worker.render('tikz', 'triangle', false);
+    final fresh =
+        web.document.querySelector(r'iframe[src$="/science/render.html"]')
+            as web.HTMLIFrameElement;
+    addTearDown(() => fresh.remove());
+    fresh.srcdoc = '''<!doctype html><script>
+      const preloaded = window.name === "stroom-science";
+      let count = 0;
+      if (preloaded) window.resetScience = () => count++;
+      window.renderScience = async () => ({svg: "new", png: preloaded ? "cached" + count : "missing"});
+    </script>'''
+        .toJS;
+    expect(await retry, {'svg': 'new', 'png': 'cached0'});
+    worker.reset();
+    expect(web.document.getElementById(broken.id), same(fresh));
+    expect(await worker.render('smiles', 'CC', true),
+        {'svg': 'new', 'png': 'cached1'});
+  });
+
   test('serializes data across a reused and disposable science frame',
       () async {
     const selector = r'iframe[src$="/science/render.html"]';
