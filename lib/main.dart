@@ -18,6 +18,7 @@ import 'providers/tts_config.dart';
 import 'providers/provider_config.dart';
 import 'catcatch/providers/catcatch_provider.dart';
 import 'providers/task_provider.dart';
+import 'providers/conversation_provider.dart';
 import 'providers/background_task_provider.dart';
 import 'providers/notification_provider.dart';
 import 'pages/unified_task_list/task_session_tracker.dart';
@@ -115,6 +116,9 @@ final catcatchStartupProvider = FutureProvider<void>((ref) async {
       documentsPath: kIsWeb ? null : await AppStorage.directory,
     );
     DirectoryMode.rollback = change.rollback;
+    if (root == 'files') {
+      await ref.read(conversationsProvider.notifier).updateReferences(change);
+    }
     await ref.read(taskListProvider.notifier).updateReferences(change);
     await ref.read(backgroundTasksProvider.notifier).updateReferences(change);
     await ref.read(catcatchTasksProvider.notifier).updateReferences(change);

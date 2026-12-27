@@ -91,16 +91,46 @@ abstract final class DirectoryMode {
     String root,
     String from,
     String? to,
-    Future<T> Function() commit,
-  ) => _enqueue(() async {
+    Future<T> Function() commit, {
+    ({String from, String? to})? companion,
+    bool replace = false,
+  }) => _enqueue(() async {
     root = canonicalRoot(root);
+    final primary = (root: root, from: from, to: to);
+    final events = <DirectoryChange>[
+      // Clear references to the displaced file before moving any source
+      // references to that same path.
+      if (replace) (root: root, from: to!, to: null),
+      primary,
+      if (companion != null)
+        (root: root, from: companion.from, to: companion.to),
+    ];
     final T result;
     _active = Completer<DirectoryChange?>();
     DirectoryChange? committed;
     try {
-      if (from != to) await prepareChange?.call(root, from, to);
+      for (final event in events) {
+        if (event.from == event.to) continue;
+        // prepareChange installs its own rollback, even if it then throws.
+        final previousUndo = rollback;
+        rollback = null;
+        try {
+          await prepareChange?.call(root, event.from, event.to);
+        } finally {
+          if (previousUndo != null) {
+            final undo = rollback;
+            rollback = () async {
+              try {
+                await undo?.call();
+              } finally {
+                await previousUndo();
+              }
+            };
+          }
+        }
+      }
       result = await commit();
-      committed = (root: root, from: from, to: to);
+      committed = primary;
     } catch (_) {
       await rollback?.call();
       rethrow;
@@ -109,9 +139,12 @@ abstract final class DirectoryMode {
       _active!.complete(committed);
       _active = null;
     }
-    final event = committed;
-    _changes.add(event);
-    await onChange?.call(root, from, to);
+    for (final event in events) {
+      _changes.add(event);
+    }
+    for (final event in events) {
+      await onChange?.call(root, event.from, event.to);
+    }
     return result;
   });
 

@@ -1157,6 +1157,7 @@ extension _ConversationsNotifierPersistenceExt on ConversationsNotifier {
   // --------------------------------------------------------------------------
 
   Future<void> _load() async {
+    _historyReadable = false;
     _unparsedConversationRecords = [];
     // 启动窗口内用户创建了新对话（合并进内存）时，_load 完成后
     // 需要把合并结果落盘（见 finally）：否则"下次持久化前退出"
@@ -1520,7 +1521,7 @@ extension _ConversationsNotifierPersistenceExt on ConversationsNotifier {
         debugPrint('Failed to restore active conversation: $e');
         await AppLogService.error('ConversationsNotifier', '恢复活跃对话失败', e);
       }
-      return;
+      _historyReadable = true;
     } catch (e) {
       debugPrint('Failed to load conversations: $e');
       await AppLogService.error('ConversationsNotifier', '加载对话失败', e);
