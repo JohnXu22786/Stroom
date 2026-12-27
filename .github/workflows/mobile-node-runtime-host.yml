@@ -1,0 +1,125 @@
+name: Mobile Node Runtime Host
+
+on:
+  pull_request:
+    branches: [v0.7]
+    paths:
+      - .github/workflows/mobile-node-runtime-host.yml
+      - android/app/build.gradle.kts
+      - android/app/src/main/cpp/**
+      - android/app/src/main/kotlin/com/johntsui/stroom/MainActivity.kt
+      - android/app/src/main/kotlin/com/johntsui/stroom/NodeMobileRunner.kt
+      - ios/Runner.xcodeproj/project.pbxproj
+      - ios/Runner/AppDelegate.swift
+      - ios/Runner/NodeMobileRunner.*
+      - ios/Runner/Runner-Bridging-Header.h
+      - integration_test/mobile/mobile_node_runtime_test.dart
+      - tests/mobile_node_broker.test.cjs
+      - tests/services/mobile_node_protocol_test.dart
+      - lib/services/mobile_node_runtime.dart
+      - assets/mobile-node/**
+      - tools/mobile-runtime/**
+      - pubspec.yaml
+      - pubspec.lock
+  push:
+    branches: [v0.7]
+    paths:
+      - .github/workflows/mobile-node-runtime-host.yml
+      - android/app/build.gradle.kts
+      - android/app/src/main/cpp/**
+      - android/app/src/main/kotlin/com/johntsui/stroom/MainActivity.kt
+      - android/app/src/main/kotlin/com/johntsui/stroom/NodeMobileRunner.kt
+      - ios/Runner.xcodeproj/project.pbxproj
+      - ios/Runner/AppDelegate.swift
+      - ios/Runner/NodeMobileRunner.*
+      - ios/Runner/Runner-Bridging-Header.h
+      - integration_test/mobile/mobile_node_runtime_test.dart
+      - tests/mobile_node_broker.test.cjs
+      - tests/services/mobile_node_protocol_test.dart
+      - lib/services/mobile_node_runtime.dart
+      - assets/mobile-node/**
+      - tools/mobile-runtime/**
+      - pubspec.yaml
+      - pubspec.lock
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-emulator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test authenticated Node broker protocol
+        run: node --test tests/mobile_node_broker.test.cjs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.44.9
+          cache: true
+          pub-cache: true
+      - uses: android-actions/setup-android@v3
+      - name: Enable KVM for Android emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -r /dev/kvm && test -w /dev/kvm
+      - name: Install Android NDK and CMake pins
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager 'platforms;android-36' 'ndk;29.0.14206865' 'cmake;3.22.1'
+      - name: Stage checksum-verified Node runtime
+        run: python3 tools/mobile-runtime/stage_node_mobile.py android --android-abis x86_64
+      - run: flutter pub get
+      - name: Run embedded runtime probes on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          STROOM_NODE_MOBILE: '1'
+          STROOM_CI_ANDROID_ABI: x86_64
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: >-
+            bash -euo pipefail -c '
+            flutter test -d emulator-5554 integration_test/mobile/mobile_node_runtime_test.dart --dart-define=STROOM_NODE_MOBILE=true --reporter expanded;
+            du -h build/app/outputs/flutter-apk/app-debug.apk android/app/build/generated/node-mobile-libs/x86_64/libnode.so'
+
+  ios-simulator:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test authenticated Node broker protocol
+        run: node --test tests/mobile_node_broker.test.cjs
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: c3ed85ef987759ee54a6bce275490cde2a238dc1
+          channel: master
+          cache: true
+          pub-cache: true
+      - name: Stage checksum-verified Node runtime
+        run: python3 tools/mobile-runtime/stage_node_mobile.py ios-simulator
+      - run: flutter pub get
+      - name: Run embedded runtime probes on iOS simulator
+        env:
+          FLUTTER_XCODE_STROOM_NODE_MOBILE: '1'
+        run: |
+          device=$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ && /Booted/ { print $2; exit }')
+          if [ -z "$device" ]; then
+            device=$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ { print $2; exit }')
+          fi
+          test -n "$device"
+          xcrun simctl boot "$device" 2>/dev/null || true
+          xcrun simctl bootstatus "$device" -b
+          flutter test -d "$device" integration_test/mobile/mobile_node_runtime_test.dart --dart-define=STROOM_NODE_MOBILE=true --reporter expanded
+          app=build/ios/iphonesimulator/Runner.app
+          du -sh "$app" ios/.node-mobile/NodeMobile.framework/NodeMobile
