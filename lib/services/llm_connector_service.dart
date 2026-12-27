@@ -1438,8 +1438,10 @@ class LlmAccountConnectorService {
   // Observed grant state is scoped to this service and credential generation.
   final _rejectedWebsiteCredentials = <String>{};
 
-  void noteRejectedWebsiteSession(LlmAccount account) {
+  void noteRejectedWebsiteSession(LlmAccount account, {String? rejectedAccess}) {
     final ref = account.credentialRef;
+    final cached = _webAccess[ref];
+    if (rejectedAccess != null && cached != null && cached.access != rejectedAccess) return;
     if (ref != null && ref.startsWith(_websiteSessionBinding(account))) {
       _rememberRejectedWebsite(account, ref);
     }
@@ -2787,9 +2789,48 @@ class LlmAccountConnectorService {
     }
   }
 
-  // Keep the request and credential on the same account snapshot even if
-  // the user changes the gateway origin while a request is being prepared.
-  Future<String> readWebsiteSession(LlmAccount account) async {
+  bool _maintainingWebsites = false;
+  final _websiteCheckAfter = <String, num>{};
+
+  Future<void> maintainWebsiteSessions({required bool Function() active}) async {
+    if (_maintainingWebsites || !active()) return;
+    _maintainingWebsites = true;
+    try {
+      final accounts = await listAccounts();
+      final refs = accounts.map((a) => a.credentialRef).toSet();
+      _websiteCheckAfter.removeWhere((ref, _) => !refs.contains(ref));
+      _webAccess.removeWhere((ref, _) => !refs.contains(ref));
+      for (final account in accounts) {
+        if (!active()) return;
+        if (account.authType != 'session_token' ||
+            !_websiteSessions.contains(account.connectorType) ||
+            account.status != LlmAccountStatus.ready || account.credentialRef == null) {
+          continue;
+        }
+        final ref = account.credentialRef!;
+        final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+        if ((_websiteCheckAfter[ref] ?? 0) > now) continue;
+        final cached = _webAccess[ref];
+        if (cached != null && !websiteJwtExpired(cached.access, skew: 120)) continue;
+        try {
+          final access = await readWebsiteSession(account, maintenance: active);
+          if (!_webAccess.containsKey(ref)) {
+            // Manual credentials cannot be renewed. Keep only the next check time.
+            final exp = websiteJwtClaims(access)?['exp'];
+            _websiteCheckAfter[ref] = exp is num && exp > now ? exp : now + 3600;
+          }
+        } catch (_) {
+          // Explicit expiry is recorded by the reader. Retry transient failures later.
+        }
+      }
+    } catch (_) {
+      // A locked credential store must not interrupt startup or resume.
+    } finally {
+      _maintainingWebsites = false;
+    }
+  }
+
+  Future<String> readWebsiteSession(LlmAccount account, {bool Function()? maintenance}) async {
     final ref = account.credentialRef;
     if (ref == null || !ref.startsWith(_websiteSessionBinding(account))) {
       throw const LlmAccountConnectorException();
@@ -2797,6 +2838,7 @@ class LlmAccountConnectorService {
     Future<void> checkBinding() async {
       final current = await getAccount(account.id);
       if (current == null || current.credentialRef != ref ||
+          (maintenance != null && (!maintenance() || current.status != LlmAccountStatus.ready)) ||
           _websiteSessionBinding(current) != _websiteSessionBinding(account)) {
         throw const LlmAccountConnectorException();
       }
@@ -2809,9 +2851,13 @@ class LlmAccountConnectorService {
     if (const {'twinmind', 'copilot-m365-web'}.contains(site) && value.startsWith('{')) {
       final cached = _webAccess[ref];
       if (cached != null && cached.stored == value &&
+          (maintenance == null || !websiteJwtExpired(cached.access, skew: 120)) &&
           (site == 'twinmind' ? !websiteJwtExpired(cached.access, skew: 30)
               : m365Route(cached.access) != null)) {
         return cached.access;
+      }
+      if (site == 'twinmind' ? !twinAuthorization.configured : !webAuthorization.configured) {
+        throw const LlmAccountConnectorException();
       }
       try {
         final access = await _webRenewals.putIfAbsent(ref, () =>

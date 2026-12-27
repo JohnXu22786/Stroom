@@ -32,7 +32,8 @@ Future<Map<String, String>> listTwinMindModels(
     check();
     final current = await credential();
     check();
-    if (current != secret || response.statusCode == 401) {
+    if (current != secret) throw const FormatException();
+    if (response.statusCode == 401) {
       throw const LlmConnectorAuthenticationRequired();
     }
     if (response.statusCode != 200) throw const FormatException();

@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener, AppLifecycleState, WidgetsBinding;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
@@ -77,6 +78,27 @@ class LlmChatRoutingRuntime implements AiGatewayFacade {
   static bool usesNativeCookieEvents(Object? endpoint) =>
       LlmConnectorHttpClient.nativeCookieEvents.contains(endpoint);
   static Future<LlmChatRoutingRuntime>? _sharedPlatformRuntime;
+
+  // Only the process-wide gateway owns a listener. Catalog readers are short-lived.
+  AppLifecycleListener? _websiteLifecycle;
+  Timer? _websiteTimer;
+
+  void _startWebsiteMaintenance() {
+    if (_websiteLifecycle != null) return;
+    final binding = WidgetsBinding.instance;
+    bool active() => binding.lifecycleState == AppLifecycleState.resumed;
+    void maintain() {
+      if (active()) unawaited(_accountService.maintainWebsiteSessions(active: active));
+    }
+    void update(AppLifecycleState state) {
+      _websiteTimer?.cancel();
+      if (state != AppLifecycleState.resumed) return;
+      maintain();
+      _websiteTimer = Timer.periodic(const Duration(minutes: 1), (_) => maintain());
+    }
+    _websiteLifecycle = AppLifecycleListener(binding: binding, onStateChange: update);
+    if (active()) update(AppLifecycleState.resumed);
+  }
 
   static AiGatewayProviderCatalog get defaultProviderCatalog =>
       _LlmGatewayProviderCatalog();
@@ -226,7 +248,10 @@ class LlmChatRoutingRuntime implements AiGatewayFacade {
     if (existing != null) return existing;
 
     late final Future<LlmChatRoutingRuntime> sharedRuntime;
-    sharedRuntime = createPlatform().catchError((
+    sharedRuntime = createPlatform().then((runtime) {
+      if (!kIsWeb) runtime._startWebsiteMaintenance();
+      return runtime;
+    }).catchError((
       Object error,
       StackTrace stackTrace,
     ) {

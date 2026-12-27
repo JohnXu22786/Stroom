@@ -29,7 +29,7 @@ Stream<AIStreamEvent> sendTwinMind({
       check();
       final current = await credential();
       check();
-      if (current != secret) throw const LlmConnectorAuthenticationRequired();
+      if (current != secret) throw const FormatException();
       return current;
     }
 
