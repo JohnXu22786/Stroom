@@ -874,16 +874,22 @@ void main() {
         'set-cookie': ['sessionKey=new; Secure; Path=/; Max-Age=900'],
       });
     });
-    final service = LlmAccountConnectorService(preferences: _MemoryPreferences(),
+    final prefs = _MemoryPreferences();
+    final service = LlmAccountConnectorService(preferences: prefs,
         credentialStore: _MemoryCredentials(), dio: dio);
     final account = await service.saveAccount(LlmAccount(
       id: 'claude-web', displayName: 'Claude Web', connectorType: 'openai-compatibility',
       authType: 'cookie', status: LlmAccountStatus.ready,
       endpointConfig: const {'baseUrl': '$origin/api'}, models: [_upstreamModel('claude-test')],
-    ), secret: initial);
-    final turn = WebsiteCookieTurn(origin, initial)
-      ..absorb(Uri.parse(origin), 'sessionKey=mock; Secure; Path=/; Max-Age=90');
-    await service.finishCookieTurn(account, turn);
+    ), secret: initial, cookieDeadlines: {
+      'sessionKey': DateTime.now().millisecondsSinceEpoch + 90000,
+      'lastActiveOrg': DateTime.now().millisecondsSinceEpoch + 30000,
+    });
+    final key = 'website.expiry.${account.credentialRef}';
+    final deadlines = jsonDecode(prefs.values[key]!) as Map<String, dynamic>;
+    expect(deadlines.keys, ['sessionKey']);
+    prefs.values[key] = jsonEncode({...deadlines, 'lastActiveOrg': 1});
+    expect(await service.readCookieCredential(account), initial);
     await service.maintainWebsiteSessions(active: () => true);
     expect(await service.readCookieCredential(account), 'sessionKey=new; $org');
   });

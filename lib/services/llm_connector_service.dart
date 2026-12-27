@@ -2845,9 +2845,18 @@ class LlmAccountConnectorService {
   // identifies one login generation. Session-only values stay in memory.
   String _deadlineKey(String ref) => 'website.expiry.$ref';
 
-  Future<Map<String, int>> _deadlines(String ref) async {
+  Map<String, int> _sessionDeadlines(LlmAccount account, Map<String, int> values) {
+    // Organization selection is routing metadata. Its lifetime does not
+    // determine whether a Claude session needs renewal or sign-in.
+    if (account.endpointConfig['baseUrl'] == claudeWebBase) {
+      return Map<String, int>.of(values)..remove('lastActiveOrg');
+    }
+    return values;
+  }
+
+  Future<Map<String, int>> _deadlines(String ref, LlmAccount account) async {
     final raw = await preferences.getString(_deadlineKey(ref));
-    return raw == null ? {} : Map<String, int>.from(jsonDecode(raw) as Map);
+    return raw == null ? {} : _sessionDeadlines(account, Map<String, int>.from(jsonDecode(raw) as Map));
   }
 
   Future<void> _forgetCookieSession(String ref) async {
@@ -2873,7 +2882,7 @@ class LlmAccountConnectorService {
     var scoped = <String>{};
     final lease = await LlmAccountMigrationService.acquireCredentialTransaction();
     try {
-      final deadlines = await _deadlines(ref);
+      final deadlines = await _deadlines(ref, account);
       if (!active()) return;
       final session = _cookieSessions[ref];
       final now = DateTime.now().millisecondsSinceEpoch;
@@ -2983,7 +2992,7 @@ class LlmAccountConnectorService {
           return;
         }
         _validateCredential(active, turn.current);
-        final deadlines = await _deadlines(ref);
+        final deadlines = await _deadlines(ref, active);
         final updates = turn.deadlines;
         if (updates.isNotEmpty || turn.temporary.isNotEmpty) {
           final fields = {for (final pair in turn.current.split(RegExp(r'; ?')))
@@ -3046,7 +3055,7 @@ class LlmAccountConnectorService {
     }
     try {
       final stored = _CookieAuth.value(await credentialStore.read(ref));
-      final deadlines = await _deadlines(ref);
+      final deadlines = await _deadlines(ref, account);
       final current = await getAccount(account.id);
       if (current == null || current.credentialRef != ref ||
           current.authType != 'cookie' ||
@@ -7739,13 +7748,14 @@ class LlmAccountConnectorService {
         }
         final names = secret.split(';').map((pair) => pair.trim().split('=').first).toSet();
         final now = DateTime.now().millisecondsSinceEpoch;
-        if (cookieDeadlines.entries.any((item) => !names.contains(item.key) || item.value <= now)) {
+        final sessionDeadlines = _sessionDeadlines(account, cookieDeadlines);
+        if (sessionDeadlines.entries.any((item) => !names.contains(item.key) || item.value <= now)) {
           throw const LlmAccountConnectorException();
         }
         // Identical credentials retain their existing rejection and expiry state.
-        if (reference != previousReference) {
+        if (sessionDeadlines.isNotEmpty && reference != previousReference) {
           final key = _deadlineKey(reference);
-          final encoded = jsonEncode(cookieDeadlines);
+          final encoded = jsonEncode(sessionDeadlines);
           importedDeadlineKey = key;
           if (!await preferences.setString(key, encoded) || await preferences.getString(key) != encoded) {
             throw const LlmAccountConnectorException();
