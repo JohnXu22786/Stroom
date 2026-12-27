@@ -700,6 +700,16 @@ void main() {
       turn.absorbResponse(uri, ['$user=a; Secure; Path=/', replacement]);
       expect(turn.current, '$identity; $field=new');
       expect(turn.deadlines.keys, [field]);
+      expect(turn.temporary, contains(user));
+      final renewal = '$user=a; Secure; Path=/; Max-Age=1200';
+      turn.absorbResponse(uri, [renewal, renewal]);
+      expect(turn.deadlines.containsKey(user), isFalse);
+      turn.absorbResponse(uri, [renewal]);
+      expect(turn.current, '$identity; $field=new');
+      expect(turn.deadlines.keys, unorderedEquals([field, user]));
+      expect(turn.temporary, isEmpty);
+      turn.absorbResponse(uri, ['$user=a; Secure; Path=/; Max-Age=0']);
+      expect(turn.revoked, isTrue);
     });
   }
 
