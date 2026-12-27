@@ -29,6 +29,7 @@ import '../services/yuanbao_chat.dart';
 import '../services/notrack_chat.dart';
 import '../services/arena_web.dart';
 import '../services/claude_web.dart';
+import 'claude_login_page.dart';
 import '../services/gemini_web.dart';
 import '../services/muse_web.dart';
 import '../services/blackbox_web.dart';
@@ -6142,6 +6143,25 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     );
     if (!mounted || browser == null || uri != target() || _saving) return;
     if (website && browser == AccountBrowser.embedded) {
+      bool emptyClaudeDraft() => widget.account == null && !widget.hasCredential &&
+          _credential.text.isEmpty && _authType == 'cookie' &&
+          _endpoint.text.trim() == claudeWebBase && uri == Uri.parse('https://claude.ai');
+      if (!kIsWeb && (Platform.isIOS || Platform.isMacOS) && emptyClaudeDraft()) {
+        final generation = _credentialInputGeneration;
+        await Navigator.of(context, rootNavigator: true).push<void>(
+          MaterialPageRoute<void>(builder: (_) => ClaudeLoginPage(onImport: (cookie) {
+            if (!mounted || _saving || generation != _credentialInputGeneration ||
+                uri != target() || !emptyClaudeDraft()) return;
+            setState(() {
+              _credential.text = cookie;
+              _credentialInputGeneration++;
+              _credentialInputError = null;
+              _draftChanged = true;
+            });
+          })),
+        );
+        return;
+      }
       bool? result;
       Directory? folder;
       WebViewEnvironment? environment;
