@@ -3418,6 +3418,34 @@ class AppLocalizationsKo extends AppLocalizations {
   String get chatAttachmentAppFiles => '앱 파일';
 
   @override
+  String get destinationInvalidName => '올바른 폴더 이름을 입력하세요.';
+
+  @override
+  String get destinationNameTaken => '같은 이름의 파일 또는 폴더가 이미 있습니다.';
+
+  @override
+  String get destinationBlocked => '선택한 폴더 외부의 위치를 선택하세요.';
+
+  @override
+  String get destinationSameParent => '이 항목을 이동할 다른 폴더를 선택하세요.';
+
+  @override
+  String get destinationKeepBoth => '둘 다 유지';
+
+  @override
+  String get destinationApplyRemaining => '이후 적용 가능한 충돌에도 적용';
+
+  @override
+  String get destinationReplaceWarning => '대상 파일을 바꿉니다. 이 작업은 되돌릴 수 없습니다.';
+
+  @override
+  String get destinationReplaceAllWarning =>
+      '이후 이름이 같은 교체 가능한 파일도 모두 바꿉니다. 이 작업은 되돌릴 수 없습니다.';
+
+  @override
+  String get destinationConflictTitle => '이름 충돌';
+
+  @override
   String fileManagerTodayTime(Object time) {
     return '오늘 $time';
   }
@@ -15321,6 +15349,34 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get chatAttachmentAppFiles => '앱 파일';
+
+  @override
+  String get destinationInvalidName => '올바른 폴더 이름을 입력하세요.';
+
+  @override
+  String get destinationNameTaken => '같은 이름의 파일 또는 폴더가 이미 있습니다.';
+
+  @override
+  String get destinationBlocked => '선택한 폴더 외부의 위치를 선택하세요.';
+
+  @override
+  String get destinationSameParent => '이 항목을 이동할 다른 폴더를 선택하세요.';
+
+  @override
+  String get destinationKeepBoth => '둘 다 유지';
+
+  @override
+  String get destinationApplyRemaining => '이후 적용 가능한 충돌에도 적용';
+
+  @override
+  String get destinationReplaceWarning => '대상 파일을 바꿉니다. 이 작업은 되돌릴 수 없습니다.';
+
+  @override
+  String get destinationReplaceAllWarning =>
+      '이후 이름이 같은 교체 가능한 파일도 모두 바꿉니다. 이 작업은 되돌릴 수 없습니다.';
+
+  @override
+  String get destinationConflictTitle => '이름 충돌';
 
   @override
   String fileManagerTodayTime(Object time) {

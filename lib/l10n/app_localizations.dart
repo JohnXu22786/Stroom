@@ -5922,6 +5922,60 @@ abstract class AppLocalizations {
   /// **'App files'**
   String get chatAttachmentAppFiles;
 
+  /// No description provided for @destinationInvalidName.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid folder name.'**
+  String get destinationInvalidName;
+
+  /// No description provided for @destinationNameTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'A file or folder with this name already exists.'**
+  String get destinationNameTaken;
+
+  /// No description provided for @destinationBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a destination outside the selected folders.'**
+  String get destinationBlocked;
+
+  /// No description provided for @destinationSameParent.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a different folder to move these items.'**
+  String get destinationSameParent;
+
+  /// No description provided for @destinationKeepBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep both'**
+  String get destinationKeepBoth;
+
+  /// No description provided for @destinationApplyRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply to remaining eligible conflicts'**
+  String get destinationApplyRemaining;
+
+  /// No description provided for @destinationReplaceWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'The destination file will be replaced. This cannot be undone.'**
+  String get destinationReplaceWarning;
+
+  /// No description provided for @destinationReplaceAllWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'All remaining eligible files with matching names will also be replaced. This cannot be undone.'**
+  String get destinationReplaceAllWarning;
+
+  /// No description provided for @destinationConflictTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Name conflict'**
+  String get destinationConflictTitle;
+
   /// No description provided for @fileManagerTodayTime.
   ///
   /// In en, this message translates to:
