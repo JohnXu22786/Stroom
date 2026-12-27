@@ -580,6 +580,16 @@ class LlmConnectorHttpClient {
         if (token.isCancelled) throw const LlmConnectorRequestCancelled();
         await onRequestSent?.call();
         WebsiteCookieTurn? turn;
+        void rejectSession() {
+          if (token.isCancelled) return;
+          final pending = turn;
+          if (pending != null) {
+            // Compare the original value under the same lease as a rotation.
+            pending.revoked = true;
+          } else if (!LlmAccountConnectorService.rotatingCookieSites.contains(cookieBase)) {
+            accountService.noteRejectedCookie(saved);
+          }
+        }
         final client = _dio.clone();
         try {
           if (LlmAccountConnectorService.rotatingCookieSites.contains(cookieBase)) {
@@ -642,7 +652,7 @@ class LlmConnectorHttpClient {
               );
               yield AIStreamEvent(text);
             } on LlmConnectorAuthenticationRequired {
-              accountService.noteRejectedCookie(saved);
+              rejectSession();
               rethrow;
             }
             return;
@@ -657,7 +667,7 @@ class LlmConnectorHttpClient {
                 spaceId: session.space, userId: session.user, routeId: modelId,
                 grantedModels: const {'notion-ai'}, text: prompt, token: token);
             } on LlmConnectorAuthenticationRequired {
-              accountService.noteRejectedCookie(saved);
+              rejectSession();
               rethrow;
             }
             await checkedCookie();
@@ -669,7 +679,7 @@ class LlmConnectorHttpClient {
             if (session == null) throw const LlmConnectorAuthenticationRequired();
             await for (final event in sendDolaWeb(client: client, token: token,
                 model: modelId, query: prompt, deviceId: session.deviceId,
-                onUnauthorized: () => accountService.noteRejectedCookie(saved),
+                onUnauthorized: () => rejectSession(),
                 cookie: () async {
                   await checkedCookie();
                   return session.cookie;
@@ -680,7 +690,7 @@ class LlmConnectorHttpClient {
           }
           final hugging = cookieBase == huggingChatBase
               ? HuggingChatClient(client, token, headers, onUnauthorized: () {
-                  if (!token.isCancelled) accountService.noteRejectedCookie(saved);
+                  if (!token.isCancelled) rejectSession();
                 }) : null;
           final replies = hugging != null
               ? sendHuggingChat(hugging, cleanup: hugging.cleanup,
@@ -690,15 +700,15 @@ class LlmConnectorHttpClient {
                   .send(modelId, prompt)
               : t3Messages != null
               ? sendT3Web(vercelV0: cookieBase == vercelBase, client: client, token: token, model: modelId, messages: t3Messages,
-                  onUnauthorized: () => accountService.noteRejectedCookie(saved),
+                  onUnauthorized: () => rejectSession(),
                   cookie: () async => (await headers())['Cookie']!)
               : cookieBase == grokBase
               ? sendGrokWeb(client: client, token: token, model: modelId, query: prompt,
-                  onUnauthorized: () => accountService.noteRejectedCookie(saved),
+                  onUnauthorized: () => rejectSession(),
                   cookie: () async => (await headers())['Cookie']!)
               : cookieBase == perplexityBase
               ? sendPerplexityWeb(client: client, token: token, model: modelId, query: prompt,
-                  onUnauthorized: () => accountService.noteRejectedCookie(saved),
+                  onUnauthorized: () => rejectSession(),
                   cookie: () async => (await headers())['Cookie']!)
               : cookieBase == notrackBase
               ? sendNotrack(client: client, headers: headers, token: token, prompt: prompt)
@@ -715,12 +725,12 @@ class LlmConnectorHttpClient {
           }
         } on LlmConnectorAuthenticationRequired {
           if (token.isCancelled) throw const LlmConnectorRequestCancelled();
-          accountService.noteRejectedCookie(saved);
+          rejectSession();
           rethrow;
         } on DioException catch (error) {
           if (token.isCancelled) throw const LlmConnectorRequestCancelled();
           if (error.response?.statusCode == 401) {
-            accountService.noteRejectedCookie(saved);
+            rejectSession();
             throw const LlmConnectorAuthenticationRequired();
           }
           throw const LlmConnectorHttpException();
@@ -1327,7 +1337,12 @@ class LlmConnectorHttpClient {
           }
         }
         if (status < 200 || status >= 300) {
-          if (status == 401 && studio) accountService.noteRejectedCookie(storedAccount);
+          if (status == 401 && studio && !requestCancelToken.isCancelled) {
+            final rejected = WebsiteCookieTurn(
+              prepared.uri.origin, prepared.headers['Cookie'] as String,
+            )..revoked = true;
+            await accountService.finishCookieTurn(storedAccount, rejected);
+          }
           final failure = await _failureFromResponse(
             status,
             response.headers.map,

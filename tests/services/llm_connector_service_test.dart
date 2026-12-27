@@ -689,6 +689,9 @@ void main() {
     turn.absorb(uri, '$name=second; Secure; HttpOnly; Domain=.google.com; Path=/; Max-Age=3600');
     await accounts.finishCookieTurn(saved, turn);
     expect(await service().readCookieCredential(saved), '$name=second');
+    final denied = WebsiteCookieTurn(origin, '$name=first')..revoked = true;
+    await accounts.finishCookieTurn(saved, denied);
+    expect(await accounts.readCookieCredential(saved), '$name=second');
     final session = WebsiteCookieTurn(origin, '$name=second')
       ..absorb(uri, '$name=temp; Secure; Path=/');
     await accounts.finishCookieTurn(saved, session);
