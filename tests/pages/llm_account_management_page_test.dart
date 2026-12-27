@@ -502,6 +502,38 @@ void main() {
     (w) => w is TextField && w.obscureText && fieldLabel(w) == 'Cookie',
   );
 
+  testWidgets('saving a rejected website session offers reauthorization', (tester) async {
+    final prefs = _MemoryPreferences();
+    final service = LlmAccountConnectorService(
+      preferences: prefs, credentialStore: _MemoryCredentialStore(),
+    );
+    await service.saveAccount(LlmAccount(
+      id: 'retry', displayName: 'Retry Conol', connectorType: 'openai-compatibility',
+      authType: 'cookie', endpointConfig: const {'baseUrl': 'https://conol.ai/api'},
+      models: const [LlmUpstreamModel(id: 'kept', upstreamModelId: 'mock', displayName: 'Mock')],
+    ), secret: 'sid=mock');
+    prefs.values.updateAll((_, data) => data.replaceAll('"ready"', '"needsAttention"'));
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('en'), supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      home: LlmAccountManagementPage(gateway: _testGateway(service)),
+    ));
+    await tester.pumpAndSettle();
+    await _openManagementDetail(tester, 'Retry Conol');
+    await tester.ensureVisible(find.text('Reauthorize'));
+    await tester.tap(find.text('Reauthorize'));
+    await tester.pumpAndSettle();
+    await tester.enterText(cookieField, 'sid=mock');
+    await tester.ensureVisible(saveAction());
+    await tester.tap(saveAction());
+    await tester.pumpAndSettle();
+    expect((await service.listAccounts()).single.status, LlmAccountStatus.needsAttention);
+    final retry = find.byType(SnackBar);
+    await tester.tap(find.descendant(of: retry, matching: find.text('Reauthorize')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('llm_website_login')), findsOneWidget);
+  });
+
   Future<void> openCookie(
     WidgetTester tester,
     LlmAccountConnectorService service,
