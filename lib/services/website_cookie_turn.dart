@@ -131,24 +131,27 @@ class WebsiteCookieTurn extends Interceptor {
       final identity = yuanbao ? const {'hy_user'} : const {'uid', 'si_usr_id'};
       final session = yuanbao ? 'hy_token' : 'si_ses_id';
       final names = _fields.map((pair) => pair.split('=').first).toSet();
-      if (!names.containsAll(identity)) return;
-      var seen = false;
+      if (!names.containsAll(identity) || !names.contains(session)) return;
+      final seen = <String>{};
       for (final line in lines) {
         final pair = line.split(';').first.trim();
         final key = pair.split('=').first.trim();
         if (identity.contains(key) && !_fields.contains(pair)) return;
-        if (key == session) {
-          if (seen) return;
-          seen = true;
-        }
+        if ((key == session || identity.contains(key)) && !seen.add(key)) return;
       }
+      for (final line in lines) {
+        _absorb(uri, line, identity);
+      }
+      return;
     }
     for (final line in lines) {
       absorb(uri, line);
     }
   }
 
-  void absorb(Uri uri, String line) {
+  void absorb(Uri uri, String line) => _absorb(uri, line, const {});
+
+  void _absorb(Uri uri, String line, Set<String> stableNames) {
     if (uri.origin != origin || uri.scheme != 'https' || uri.userInfo.isNotEmpty ||
         line.length > 8192 || RegExp(r'[\r\n]').hasMatch(line)) return;
     try {
@@ -169,7 +172,12 @@ class WebsiteCookieTurn extends Interceptor {
         'conol.ai', 'yuanbao.tencent.com', 'huggingface.co', 't3.chat',
         'v0.dev', 'hyperagent.com', 'notrack.ai',
       }.contains(uri.host);
-      if (!single && !chunk && allowed[uri.host]?.contains(name) != true) return;
+      // A stable identity can renew its lifetime only after whole-response checks.
+      if (stableNames.contains(name)) {
+        if (!cookie.secure || !_fields.contains('$name=${cookie.value}')) return;
+      } else if (!single && !chunk && allowed[uri.host]?.contains(name) != true) {
+        return;
+      }
       if ((name.startsWith('__Secure-') || name.startsWith('__Host-')) &&
           !cookie.secure || name.startsWith('__Host-') && domain != null ||
           RegExp(r';\s*Partitioned(?:;|$)', caseSensitive: false).hasMatch(line)) return;
