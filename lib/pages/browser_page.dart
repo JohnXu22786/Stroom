@@ -596,7 +596,7 @@ class _BrowserPageState extends State<BrowserPage> {
     _urlHintStates.dispose();
     _scriptRuntimeErrors.dispose();
 
-    unawaited(BrowserCookieService.handleBrowserClose());
+    unawaited(BrowserCookieService.handleBrowserClose(sensitive: widget.sensitiveNavigation));
 
     super.dispose();
   }
@@ -1399,7 +1399,7 @@ class _BrowserPageState extends State<BrowserPage> {
                             _injectCatCatchHook(url.toString());
                           }
                           // Persist cookies after page load (if retention enabled)
-                          _persistCookies();
+                          if (!widget.sensitiveNavigation) _persistCookies();
                           // Also run a DOM scan after page load
                           if (!widget.sensitiveNavigation) {
                             _safeEvaluate('''

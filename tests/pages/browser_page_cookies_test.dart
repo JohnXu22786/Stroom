@@ -258,6 +258,14 @@ void main() {
       expect(await BrowserCookieService.getCookiesFromFile(), isNotEmpty);
     });
 
+    test('sensitive login leaves the pending browser backup intact', () async {
+      await BrowserCookieService.setRetentionMode(true);
+      await BrowserCookieService.markBackupRestorePending();
+      await BrowserCookieService.handleBrowserClose(sensitive: true);
+      expect(await BrowserCookieService.hasBackupRestorePending(), isTrue);
+      await BrowserCookieService.clearBackupRestorePending();
+    });
+
     test('close cleanup uses a retention toggle that is still in flight',
         () async {
       await BrowserCookieService.setRetentionMode(false);
