@@ -943,6 +943,29 @@ void main() {
     expect(await service.readCookieCredential(account), 'sessionKey=new; $org');
   });
 
+  test('Gemini skips a maintenance request superseded before dispatch', () async {
+    var requests = 0;
+    final prefs = _RenewedDeadlinePreferences();
+    final dio = Dio()..httpClientAdapter = _FunctionalAdapter((options) async {
+      requests++;
+      return ResponseBody.fromString('', 401);
+    });
+    final service = LlmAccountConnectorService(preferences: prefs,
+        credentialStore: _MemoryCredentials(), dio: dio);
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final account = await service.saveAccount(LlmAccount(
+      id: 'gemini-web', displayName: 'Gemini Web', connectorType: 'openai-compatibility',
+      authType: 'cookie', status: LlmAccountStatus.ready,
+      endpointConfig: const {'baseUrl': 'https://gemini.google.com'},
+      models: [_upstreamModel('gemini-web-default')],
+    ), secret: '__Secure-1PSID=mock', cookieDeadlines: {'__Secure-1PSID': now + 90000});
+    prefs.renewKey = 'website.expiry.${account.credentialRef}';
+    await service.maintainWebsiteSessions(active: () => true);
+    expect(prefs.renewKey, isNull);
+    expect(requests, 0);
+    expect((await service.getAccount(account.id))?.status, LlmAccountStatus.ready);
+  });
+
   for (final status in [200, 401]) {
     test('Gemini maintenance ignores a late $status after same-value renewal', () async {
       const base = 'https://gemini.google.com';
@@ -16427,6 +16450,20 @@ Map<String, String> _requestForm(Object? body) {
   if (body is Map) return body.map((key, value) => MapEntry('$key', '$value'));
   if (body is String) return Uri.splitQueryString(body);
   throw StateError('Expected an encoded form body.');
+}
+
+class _RenewedDeadlinePreferences extends _MemoryPreferences {
+  String? renewKey;
+
+  @override
+  Future<String?> getString(String key) async {
+    final previous = await super.getString(key);
+    if (key == renewKey) {
+      renewKey = null;
+      values[key] = jsonEncode({'__Secure-1PSID': DateTime.now().millisecondsSinceEpoch + 3600000});
+    }
+    return previous;
+  }
 }
 
 class _MemoryPreferences implements LlmAccountPreferences {
