@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show TargetPlatform;
+
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -8,6 +10,13 @@ import 'package:stroom/pages/browser_page.dart';
 import 'package:stroom/services/browser_cookie_service.dart';
 
 void main() {
+  test('private login uses only native nonpersistent WebKit stores', () {
+    for (final platform in TargetPlatform.values) {
+      expect(usesPrivateWebsiteStore(platform, web: true), isFalse);
+      expect(usesPrivateWebsiteStore(platform, web: false),
+          {TargetPlatform.iOS, TargetPlatform.macOS}.contains(platform));
+    }
+  });
   group('BrowserCookieStorePreparation', () {
     test('shares preparation between initial load and address submission',
         () async {

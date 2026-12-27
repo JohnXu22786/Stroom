@@ -156,8 +156,9 @@ class BrowserCookieStorePreparation {
 ///   (`useWideViewPort: true` with `loadWithOverviewMode: true`) so
 ///   desktop-optimized pages render correctly at ~1280px viewport width
 ///   and are properly zoomed to fit.
-InAppWebViewSettings _buildSettings({required bool isDesktopMode}) {
+InAppWebViewSettings _buildSettings({required bool isDesktopMode, required bool privateStore}) {
   return InAppWebViewSettings(
+    incognito: privateStore,
     javaScriptEnabled: true,
     // Keep site storage available so Android's WebView profile can be included
     // in manual browser-data backups.
@@ -433,7 +434,12 @@ Future<String> _fetchUserscript(String sourceUrl) async {
   return source;
 }
 
+// Android's incognito switch clears the shared CookieManager.
+bool usesPrivateWebsiteStore(TargetPlatform platform, {required bool web}) =>
+    !web && (platform == TargetPlatform.iOS || platform == TargetPlatform.macOS);
+
 class BrowserPage extends StatefulWidget {
+  final bool websiteLogin;
   final String initialUrl;
   final bool Function(Uri)? oauthRedirectHandler;
   final Uri? oauthCallbackUri;
@@ -454,6 +460,7 @@ class BrowserPage extends StatefulWidget {
     this.oauthCallbackWaitForResponse = false,
     this.recoveryMode = false,
     this.sensitiveNavigation = false,
+    this.websiteLogin = false,
     this.closeOnInitialUrlFailure = false,
     this.testBodyBuilder,
   });
@@ -584,8 +591,12 @@ class _BrowserPageState extends State<BrowserPage> {
     await BrowserCookieService.persistCookiesToFile();
   }
 
-  Future<bool> _ensureCookieStorePrepared() =>
-      _cookieStorePreparation.ensurePrepared();
+  bool get _privateStore => widget.websiteLogin && widget.sensitiveNavigation &&
+      usesPrivateWebsiteStore(defaultTargetPlatform, web: kIsWeb);
+
+  Future<bool> _ensureCookieStorePrepared() => _privateStore
+      ? Future.value(true)
+      : _cookieStorePreparation.ensurePrepared();
 
   @override
   void dispose() {
@@ -596,7 +607,9 @@ class _BrowserPageState extends State<BrowserPage> {
     _urlHintStates.dispose();
     _scriptRuntimeErrors.dispose();
 
-    unawaited(BrowserCookieService.handleBrowserClose(sensitive: widget.sensitiveNavigation));
+    if (!_privateStore) {
+      unawaited(BrowserCookieService.handleBrowserClose(sensitive: widget.sensitiveNavigation));
+    }
 
     super.dispose();
   }
@@ -1225,6 +1238,7 @@ class _BrowserPageState extends State<BrowserPage> {
                         // retention mode.
                         initialUrlRequest: null,
                         initialSettings: _buildSettings(
+                          privateStore: _privateStore,
                           isDesktopMode: _isDesktopMode,
                         ),
                         onWebViewCreated: (controller) async {
@@ -1567,7 +1581,7 @@ class _BrowserPageState extends State<BrowserPage> {
                 // with the selected mode when the page starts loading.
                 try {
                   await controller.setSettings(
-                    settings: _buildSettings(isDesktopMode: _isDesktopMode),
+                    settings: _buildSettings(isDesktopMode: _isDesktopMode, privateStore: _privateStore),
                   );
                   controller.reload();
                 } catch (e) {
