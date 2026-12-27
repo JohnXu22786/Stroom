@@ -648,6 +648,23 @@ void main() {
     expect(await events.map((event) => event.text).join(), 'reply');
   });
 
+  for (final site in ['app.blackbox.ai', 'app.notion.com']) {
+    test('Cookie updates preserve private routing fields for $site', () {
+      final notion = site == 'app.notion.com';
+      final key = notion ? 'token_v2' : '__Secure-next-auth.session-token';
+      final extra = notion ? 'space_id=workspace; notion_user_id=user' : 'validated=check';
+      final uri = Uri.https(site, '/api');
+      final turn = WebsiteCookieTurn(uri.origin, '$extra; $key=initial');
+      expect(turn.requestCookie, '$key=initial');
+      turn.absorb(uri, '${extra.split('=').first}=changed; Path=/; Secure');
+      expect(turn.touched, isFalse);
+      turn.absorb(uri, '$key=next; Path=/; HttpOnly; Secure; Max-Age=300');
+      expect(turn.current, '$extra; $key=next');
+      expect(turn.requestCookie, '$key=next');
+      expect(turn.deadlines.keys, [key]);
+    });
+  }
+
   test('Site cookie rotations respect account, scope and lifetime', () async {
     const origin = 'https://gemini.google.com';
     const name = '__Secure-1PSID';
