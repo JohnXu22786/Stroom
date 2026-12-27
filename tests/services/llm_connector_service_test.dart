@@ -1865,6 +1865,21 @@ void main() {
     turn.absorbResponse(uri, [part(1), part(0)]);
     expect(turn.current, '$key.0=new0; $key.1=new1');
     expect(turn.deadlines, hasLength(2));
+
+    const deletion = '$key.0=gone; Secure; Path=/; Max-Age=0';
+    for (final lines in [
+      [part(2), deletion],
+      [deletion, part(2)],
+      [part(0), deletion],
+    ]) {
+      final loggedOut = WebsiteCookieTurn(uri.origin, original);
+      loggedOut.absorbResponse(uri, lines);
+      expect(loggedOut.revoked, isTrue);
+      expect(loggedOut.current, original);
+    }
+    final invalid = WebsiteCookieTurn(uri.origin, original);
+    invalid.absorbResponse(uri, [part(2), deletion.replaceFirst('Path=/', 'Path=/other')]);
+    expect(invalid.touched, isFalse);
   });
 
   test('ZenMux Studio Cookie dispatch uses the saved model', () async {
