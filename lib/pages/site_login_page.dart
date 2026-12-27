@@ -36,10 +36,11 @@ String? siteLoginCookie(String host, Map<Object?, Object?>? fields) {
 
 class SiteLoginPage extends StatefulWidget {
   final String host;
+  final String? reconnectName;
   final ValueChanged<String> onImport;
   @visibleForTesting
   final Widget Function(ValueChanged<int>)? testView;
-  const SiteLoginPage({super.key, required this.host, required this.onImport, this.testView});
+  const SiteLoginPage({super.key, required this.host, required this.onImport, this.testView, this.reconnectName});
 
   @override
   State<SiteLoginPage> createState() => _SiteLoginPageState();
@@ -106,6 +107,10 @@ class _SiteLoginPageState extends State<SiteLoginPage> {
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
+    final name = widget.reconnectName;
+    final action = _failed ? strings?.actionRetry ?? 'Retry'
+        : name == null ? strings?.llmRouteImport ?? 'Import'
+        : strings?.llmReauthorize ?? 'Reauthorize';
     return Scaffold(
       appBar: AppBar(title: Text(_host.isEmpty ? strings?.llmRouteSignIn ?? 'Sign in' : _host,
           textDirection: TextDirection.ltr, overflow: TextOverflow.ellipsis)),
@@ -117,7 +122,8 @@ class _SiteLoginPageState extends State<SiteLoginPage> {
         child: FilledButton.icon(
           onPressed: !_ready || _busy ? null : _import,
           icon: Icon(_failed ? Icons.refresh : Icons.login),
-          label: Text('${_failed ? strings?.actionRetry ?? 'Retry' : strings?.llmRouteImport ?? 'Import'} · ${widget.host} Cookie'),
+          label: Text(name == null ? '$action · ${widget.host} Cookie'
+              : '$action · $name\n${widget.host} Cookie', textAlign: TextAlign.center),
         ),
       )),
     );
