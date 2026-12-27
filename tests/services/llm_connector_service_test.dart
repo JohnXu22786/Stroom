@@ -1852,6 +1852,42 @@ void main() {
   });
   }
 
+  test('Perplexity restores resized persistent chunks but never temporary ones', () async {
+    final preferences = _MemoryPreferences();
+    final credentials = _MemoryCredentials();
+    LlmAccountConnectorService open() => LlmAccountConnectorService(
+      preferences: preferences, credentialStore: credentials,
+    );
+    final service = open();
+    final uri = Uri.parse('https://www.perplexity.ai/rest');
+    const key = '__Secure-next-auth.session-token';
+    const original = '$key=old';
+    final account = await service.saveAccount(LlmAccount(
+      id: 'pplx', displayName: 'Perplexity', connectorType: 'openai-compatibility',
+      authType: 'cookie', status: LlmAccountStatus.ready,
+      endpointConfig: {'baseUrl': uri.toString(), 'apiProtocol': 'openai.chat_completions'},
+      models: [_upstreamModel('pplx-sonar')],
+    ), secret: original);
+    final persistent = WebsiteCookieTurn(uri.origin, original)..absorbResponse(uri, [
+      '$key=gone; Secure; Path=/; Max-Age=0',
+      '$key.0=first; Secure; Path=/; Max-Age=900',
+      '$key.1=second; Secure; Path=/; Max-Age=900',
+    ]);
+    await service.finishCookieTurn(account, persistent);
+    final reopened = open();
+    const resized = '$key.0=first; $key.1=second';
+    expect(await reopened.readCookieCredential(account), resized);
+    final session = WebsiteCookieTurn(uri.origin, resized)..absorbResponse(uri, [
+      '$key.0=gone; Secure; Path=/; Max-Age=0',
+      '$key.1=gone; Secure; Path=/; Max-Age=0',
+      '$key=temporary; Secure; Path=/',
+    ]);
+    await reopened.finishCookieTurn(account, session);
+    expect(await reopened.readCookieCredential(account), '$key=temporary');
+    await expectLater(open().readCookieCredential(account),
+        throwsA(isA<LlmConnectorAuthenticationRequired>()));
+  });
+
   test('Perplexity only rotates a complete set of matching chunks', () {
     final uri = Uri.parse('https://www.perplexity.ai/rest');
     const key = '__Secure-next-auth.session-token';
@@ -1859,13 +1895,21 @@ void main() {
     final turn = WebsiteCookieTurn(uri.origin, original);
     String part(int index) => '$key.$index=new$index; Secure; Path=/; Max-Age=900';
     turn.absorbResponse(uri, [part(0)]);
-    turn.absorbResponse(uri, [part(0), part(1), part(2)]);
+    turn.absorbResponse(uri, [part(0), part(1), part(3)]);
     expect(turn.current, original);
     expect(turn.touched, isFalse);
     turn.absorbResponse(uri, [part(1), part(0)]);
     expect(turn.current, '$key.0=new0; $key.1=new1');
     expect(turn.deadlines, hasLength(2));
 
+    turn.absorbResponse(uri, [part(2), part(1), part(0)]);
+    expect(turn.current, '$key.0=new0; $key.1=new1; $key.2=new2');
+    expect(turn.deadlines, hasLength(3));
+    turn.absorbResponse(uri, [part(0), part(1)]);
+    expect(turn.deadlines, hasLength(3));
+    turn.absorbResponse(uri, [part(0), part(1), '$key.2=gone; Secure; Path=/; Max-Age=0']);
+    expect(turn.revoked, isFalse);
+    expect(turn.deadlines, hasLength(2));
     const deletion = '$key.0=gone; Secure; Path=/; Max-Age=0';
     for (final lines in [
       [part(2), deletion],
