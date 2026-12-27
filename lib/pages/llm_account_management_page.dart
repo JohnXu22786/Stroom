@@ -2,6 +2,8 @@ import 'dart:async';
 import '../services/codex_app_server_service.dart' show CodexAppServerService;
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart'
+    show WebViewEnvironment, WebViewEnvironmentSettings;
 import 'dart:math';
 import 'dart:math' as math;
 
@@ -6140,14 +6142,47 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     );
     if (!mounted || browser == null || uri != target() || _saving) return;
     if (website && browser == AccountBrowser.embedded) {
-      final result = await Navigator.of(context, rootNavigator: true).push<bool>(
-        MaterialPageRoute<bool>(builder: (_) => BrowserPage(
+      bool? result;
+      Directory? folder;
+      WebViewEnvironment? environment;
+      try {
+        if (!kIsWeb && Platform.isWindows) {
+          folder = await Directory.systemTemp.createTemp('stroom-login-');
+          environment = await WebViewEnvironment.create(
+            settings: WebViewEnvironmentSettings(userDataFolder: folder.path),
+          );
+        }
+        if (!mounted || uri != target() || _saving) return;
+        final route = MaterialPageRoute<bool>(builder: (_) => BrowserPage(
           initialUrl: uri.toString(),
           websiteLogin: true,
+          loginEnvironment: environment,
           sensitiveNavigation: true,
           closeOnInitialUrlFailure: true,
-        )),
-      );
+        ));
+        result = await Navigator.of(context, rootNavigator: true).push<bool>(route);
+        if (environment != null) await route.completed;
+      } catch (_) {
+        result = false;
+      } finally {
+        try {
+          await environment?.dispose();
+        } catch (_) {
+          // The native window may already have been destroyed.
+        }
+        if (folder != null) {
+          // WebView2 may briefly retain file handles after the route exits.
+          for (final delay in [0, 200, 800, 2000]) {
+            if (delay > 0) await Future<void>.delayed(Duration(milliseconds: delay));
+            try {
+              await folder.delete(recursive: true);
+              break;
+            } on FileSystemException {
+              // This unique temporary folder is never reused.
+            }
+          }
+        }
+      }
       // Closing the login page does not prove the website authorized this account.
       if (!mounted || result != false || uri != target() || _saving) return;
       setState(() => _error = AppLocalizations.of(context)?.llmAccountGuideOpenLinkFailed ??

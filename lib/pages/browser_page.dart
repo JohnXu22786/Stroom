@@ -438,8 +438,10 @@ Future<String> _fetchUserscript(String sourceUrl) async {
 }
 
 // Android's incognito switch clears the shared CookieManager.
-bool usesPrivateWebsiteStore(TargetPlatform platform, {required bool web}) =>
-    !web && (platform == TargetPlatform.iOS || platform == TargetPlatform.macOS);
+bool usesPrivateWebsiteStore(TargetPlatform platform, {
+  required bool web, bool dedicatedEnvironment = false,
+}) => !web && (platform == TargetPlatform.iOS || platform == TargetPlatform.macOS ||
+    (platform == TargetPlatform.windows && dedicatedEnvironment));
 
 // WebView2 may fall back to a shared store on older runtimes.
 bool requestsWindowsPrivateMode(TargetPlatform platform, {required bool web}) =>
@@ -447,6 +449,7 @@ bool requestsWindowsPrivateMode(TargetPlatform platform, {required bool web}) =>
 
 class BrowserPage extends StatefulWidget {
   final bool websiteLogin;
+  final WebViewEnvironment? loginEnvironment;
   final String initialUrl;
   final bool Function(Uri)? oauthRedirectHandler;
   final Uri? oauthCallbackUri;
@@ -468,6 +471,7 @@ class BrowserPage extends StatefulWidget {
     this.recoveryMode = false,
     this.sensitiveNavigation = false,
     this.websiteLogin = false,
+    this.loginEnvironment,
     this.closeOnInitialUrlFailure = false,
     this.testBodyBuilder,
   });
@@ -599,7 +603,8 @@ class _BrowserPageState extends State<BrowserPage> {
   }
 
   bool get _privateStore => widget.websiteLogin && widget.sensitiveNavigation &&
-      usesPrivateWebsiteStore(defaultTargetPlatform, web: kIsWeb);
+      usesPrivateWebsiteStore(defaultTargetPlatform, web: kIsWeb,
+          dedicatedEnvironment: widget.loginEnvironment != null);
 
   Future<bool> _ensureCookieStorePrepared() => _privateStore
       ? Future.value(true)
@@ -1243,6 +1248,7 @@ class _BrowserPageState extends State<BrowserPage> {
                         // The initial page is loaded explicitly in onWebViewCreated
                         // after the native cookie store is prepared for the selected
                         // retention mode.
+                        webViewEnvironment: _privateStore ? widget.loginEnvironment : null,
                         initialUrlRequest: null,
                         initialSettings: _buildSettings(
                           privateStore: _privateStore,
