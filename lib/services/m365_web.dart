@@ -84,7 +84,8 @@ Stream<AIStreamEvent> sendM365Web({
     },
   );
   Future<void> check() async {
-    if (await credential() != session || m365Route(session) == null) {
+    if (await credential() != session) throw const LlmConnectorHttpException();
+    if (m365Route(session) == null) {
       throw const LlmConnectorAuthenticationRequired();
     }
     if (token.isCancelled) throw const LlmConnectorRequestCancelled();
@@ -109,7 +110,15 @@ Stream<AIStreamEvent> sendM365Web({
 
   unawaited(token.whenCancel.then((_) => close()));
   try {
-    await channel.ready.timeout(const Duration(seconds: 15));
+    try {
+      await channel.ready.timeout(const Duration(seconds: 15));
+    } catch (error) {
+      if (token.isCancelled) throw const LlmConnectorRequestCancelled();
+      if (connection.handshakeStatusCode(error) == 401) {
+        throw const LlmConnectorAuthenticationRequired();
+      }
+      throw const LlmConnectorHttpException();
+    }
     final frames = channel.stream.cast<String>().asyncMap((frame) async {
       await check();
       return frame;

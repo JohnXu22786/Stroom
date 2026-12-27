@@ -62,6 +62,9 @@ import 'venice_web_chat.dart';
 import 'inner_ai_chat.dart';
 import 'syntx_chat.dart';
 import 'm365_web.dart';
+import 'm365_web_authorization.dart';
+import 'twinmind_authorization.dart';
+import 'website_grant.dart';
 import 'twinmind_catalog.dart';
 import 'chatplayground_http.dart';
 import 'promptql_transport.dart';
@@ -1914,6 +1917,64 @@ class LlmAccountConnectorService {
   late final QoderCliService _qoderCli =
       _qoderCliOverride ?? QoderCliService(readCredential: readCredential);
 
+  final TwinMindAuthorization twinAuthorization;
+  final M365WebAuthorization webAuthorization;
+  final _webAccess = <String, WebsiteGrant>{};
+  final _webRenewals = <String, Future<String>>{};
+
+  Future<LlmAccount?> connectM365Web({
+    required String id,
+    required String name,
+    required Uri redirect,
+    required Future<Uri?> Function(Uri) open,
+    CancelToken? cancelToken,
+  }) async {
+    if (kIsWeb || await getAccount(id) != null) throw const LlmAccountConnectorException();
+    final client = graphHttp();
+    try {
+      final grant = await webAuthorization.authorize(client, redirect, open);
+      if (grant == null || cancelToken?.isCancelled == true) return null;
+      final saved = await _saveAccount(LlmAccount(
+        id: id, displayName: name, connectorType: 'copilot-m365-web',
+        authType: 'session_token', status: LlmAccountStatus.ready,
+        models: [LlmUpstreamModel(
+          id: 'm365-web-chat', upstreamModelId: 'm365-web-chat',
+          displayName: 'Microsoft 365 Chat',
+          capabilities: const {'chat': true, 'streaming': true},
+        )],
+      ), secret: grant.stored, webGrant: grant,
+          grantCurrent: () => cancelToken?.isCancelled != true);
+      _webAccess[saved.credentialRef!] = grant;
+      return saved;
+    } finally {
+      client.close();
+    }
+  }
+
+  Future<String> _renewWebAccess(String site, String ref, String previous) async {
+    final client = graphHttp();
+    try {
+      final grant = site == 'twinmind'
+          ? await twinAuthorization.renew(client, previous)
+          : await webAuthorization.renew(client, previous);
+      final lease = await LlmAccountMigrationService.acquireCredentialTransaction();
+      try {
+        if (await credentialStore.read(ref) != previous ||
+            !(await _readAccounts()).any((record) => record['credentialRef'] == ref &&
+                record['connectorType'] == site)) {
+          throw const LlmAccountConnectorException();
+        }
+        if (grant.stored != previous) await credentialStore.write(ref, grant.stored);
+        _webAccess[ref] = grant;
+        return grant.access;
+      } finally {
+        lease.release();
+      }
+    } finally {
+      client.close();
+    }
+  }
+
   final String graphTenant;
   final String graphClient;
   final graph_http.Client Function() graphHttp;
@@ -1957,6 +2018,14 @@ class LlmAccountConnectorService {
     }
   }
   LlmAccountConnectorService({
+    this.twinAuthorization = const TwinMindAuthorization(
+      String.fromEnvironment('STROOM_TWINMIND_FIREBASE_PROJECT'),
+      String.fromEnvironment('STROOM_TWINMIND_FIREBASE_API_KEY'),
+    ),
+    this.webAuthorization = const M365WebAuthorization(
+      String.fromEnvironment('STROOM_M365_WEB_TENANT_ID'),
+      String.fromEnvironment('STROOM_M365_WEB_CLIENT_ID'),
+    ),
     this.graphTenant=const String.fromEnvironment('STROOM_GRAPH_TENANT_ID'),
     this.graphClient=const String.fromEnvironment('STROOM_GRAPH_CLIENT_ID'),
     this.graphHttp=graph_http.Client.new,
@@ -2736,7 +2805,34 @@ class LlmAccountConnectorService {
     final value = await credentialStore.read(ref);
     await checkBinding();
     if (value == null) throw const LlmAccountConnectorException();
+    final site = account.connectorType;
+    if (const {'twinmind', 'copilot-m365-web'}.contains(site) && value.startsWith('{')) {
+      final cached = _webAccess[ref];
+      if (cached != null && cached.stored == value &&
+          (site == 'twinmind' ? !websiteJwtExpired(cached.access, skew: 30)
+              : m365Route(cached.access) != null)) {
+        return cached.access;
+      }
+      try {
+        final access = await _webRenewals.putIfAbsent(ref, () =>
+            _renewWebAccess(site, ref, value).whenComplete(() {
+              _webRenewals.remove(ref);
+            }));
+        await checkBinding();
+        return access;
+      } on WebsiteReauthorization {
+        noteRejectedWebsiteSession(account);
+        throw const LlmConnectorAuthenticationRequired();
+      } catch (_) {
+        throw const LlmAccountConnectorException();
+      }
+    }
     if (account.connectorType == 'copilot-m365-web' && m365Route(value) == null) {
+      noteRejectedWebsiteSession(account);
+      throw const LlmConnectorAuthenticationRequired();
+    }
+    if (const {'syntx', 'twinmind', 'chatplayground', 'kimi-web', 'adapta-web',
+        'copilot-web', 'uc'}.contains(site) && websiteJwtExpired(value)) {
       noteRejectedWebsiteSession(account);
       throw const LlmConnectorAuthenticationRequired();
     }
@@ -6875,12 +6971,31 @@ class LlmAccountConnectorService {
         }
       }
     }
+    if (account.connectorType == 'twinmind' && account.authType == 'session_token' &&
+        secret != null && secret.startsWith('{')) {
+      return _importTwinMind(account, secret);
+    }
     return _saveAccount(account, secret: secret, traeCallbackIssued: traeCallbackIssued);
+  }
+
+  Future<LlmAccount> _importTwinMind(LlmAccount account, String secret) async {
+      final client = graphHttp();
+      try {
+        final grant = await twinAuthorization.renew(client, twinAuthorization.importGrant(secret));
+        final saved = await _saveAccount(account, secret: grant.stored, webGrant: grant);
+        _webAccess[saved.credentialRef!] = grant;
+        return saved;
+      } catch (_) {
+        throw const LlmAccountConnectorException();
+      } finally {
+        client.close();
+      }
   }
 
   Future<LlmAccount> _saveAccount(
     LlmAccount account, {
     String? graphReference,
+    WebsiteGrant? webGrant,
     PersonalAccess? catalogGrant,
     bool Function()? grantCurrent,
     String? secret,
@@ -6950,9 +7065,9 @@ class LlmAccountConnectorService {
         }
       }
       if (secret != null) {
-      _validateCredential(account, secret);
+      _validateCredential(account, webGrant?.access ?? secret);
       try {
-        _checkWebsiteClaims(account, secret);
+        _checkWebsiteClaims(account, webGrant?.access ?? secret);
       } catch (_) {
         throw const LlmAccountConnectorException();
       }
@@ -6965,6 +7080,7 @@ class LlmAccountConnectorService {
         (record) => record['id'] == account.id,
       );
       final previous = index < 0 ? null : currentRecords[index];
+      if (webGrant != null && account.connectorType == 'copilot-m365-web' && previous != null) throw const LlmAccountConnectorException();
       if (account.authType == 'personal') {
         if (secret == null) {
           if (previous == null || previous['credentialRef'] != account.credentialRef ||
@@ -7276,7 +7392,10 @@ class LlmAccountConnectorService {
       if (grantCurrent != null && !grantCurrent()) {
         throw const LlmAccountConnectorException();
       }
-      if (credentialToDelete != null) _rejectedWebsiteCredentials.remove(credentialToDelete);
+      if (credentialToDelete != null) {
+        _rejectedWebsiteCredentials.remove(credentialToDelete);
+        _webAccess.remove(credentialToDelete);
+      }
       return LlmAccount.fromMap(savedRecord);
     } catch (_) {
       if (modelGroupsWriteAttempted) {
@@ -7537,6 +7656,7 @@ class LlmAccountConnectorService {
           );
       if (credentialReference != null && !hasRemainingOwner) {
         await credentialStore.delete(credentialReference);
+        _webAccess.remove(credentialReference);
         if (await credentialStore.read(credentialReference) != null) {
           throw const LlmAccountConnectorException();
         }

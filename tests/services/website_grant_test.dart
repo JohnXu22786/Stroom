@@ -1,0 +1,61 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:stroom/services/m365_web_authorization.dart';
+import 'package:stroom/services/twinmind_authorization.dart';
+import 'package:stroom/services/website_grant.dart';
+
+String jwt(Map<String, Object> claims) =>
+    'e30.${base64Url.encode(utf8.encode(jsonEncode(claims))).replaceAll('=', '')}.sig';
+
+http.Response reply(Map data) => http.Response(jsonEncode(data), 200,
+    headers: {'content-type': 'application/json'});
+
+void main() {
+  test('expiry hints leave opaque sessions alone', () {
+    expect(websiteJwtExpired('opaque'), isFalse);
+    expect(websiteJwtExpired(jwt({'exp': 1})), isTrue);
+  });
+
+  test('TwinMind rotation pins the Firebase subject', () async {
+    const auth = TwinMindAuthorization('project', 'test');
+    String token(String sub) => jwt({
+      'sub': sub, 'iss': 'https://securetoken.google.com/project',
+      'aud': 'project', 'exp': 4102444800,
+    });
+    final input = auth.importGrant(jsonEncode({'id_token': token('a'), 'refresh_token': 'old'}));
+    var subject = 'a';
+    final client = MockClient((request) async {
+      expect(request.url.host, 'securetoken.googleapis.com');
+      expect(request.followRedirects, isFalse);
+      return reply({'id_token': token(subject), 'refresh_token': 'new'});
+    });
+    final first = await auth.renew(client, input);
+    expect(jsonDecode(first.stored)['refresh'], 'new');
+    subject = 'b';
+    await expectLater(auth.renew(client, first.stored), throwsA(isA<WebsiteReauthorization>()));
+  });
+
+  test('Substrate PKCE restores only a matching resource', () async {
+    const tenant = '11111111-1111-1111-1111-111111111111';
+    const auth = M365WebAuthorization(tenant, '22222222-2222-2222-2222-222222222222');
+    final redirect = Uri.parse('http://127.0.0.1:45678/auth/callback');
+    var audience = 'https://substrate.office.com';
+    final client = MockClient((request) async {
+      expect(request.url.host, 'login.microsoftonline.com');
+      expect(request.followRedirects, isFalse);
+      return reply({
+        'access_token': jwt({'aud': audience, 'tid': tenant, 'oid': tenant,
+          'scp': 'M365Chat.Read sydney.readwrite', 'exp': 4102444800}),
+        'token_type': 'Bearer', 'refresh_token': 'refresh',
+      });
+    });
+    final grant = await auth.authorize(client, redirect, (uri) async => redirect.replace(
+        queryParameters: {'state': uri.queryParameters['state']!, 'code': 'sample'}));
+    final restored = await auth.renew(client, grant!.stored);
+    audience = 'https://graph.microsoft.com';
+    await expectLater(auth.renew(client, restored.stored), throwsA(isA<WebsiteReauthorization>()));
+  });
+}

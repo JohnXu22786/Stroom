@@ -372,6 +372,9 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
           if (!kIsWeb && gateway.oauthAuthorization is GraphGrantAvailability &&
               (gateway.oauthAuthorization as GraphGrantAvailability).supportsGraphGrant)
             'm365-graph': 'Microsoft 365 Copilot',
+          if (!kIsWeb && gateway.oauthAuthorization is M365WebGrantAvailability &&
+              (gateway.oauthAuthorization as M365WebGrantAvailability).supportsM365WebGrant)
+            'copilot-m365-web': 'Microsoft 365 Copilot Web',
           for (final entry in const {
             'claude': 'Claude',
             'gemini': 'Gemini',
@@ -5563,7 +5566,11 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
           id: const Uuid().v4(),
           displayName: _name.text,
           connectorType: provider,
-          authType: provider == 'm365-graph' ? 'graph_delegated' : 'personal',
+          authType: switch (provider) {
+            'm365-graph' => 'graph_delegated',
+            'copilot-m365-web' => 'session_token',
+            _ => 'personal',
+          },
           status: AiGatewayAccountStatus.unknown,
         ),
         '',
@@ -6740,7 +6747,8 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 return;
               }
               final route = value.split('|');
-              if (route.last == 'personal' || route.last == 'graph_delegated') {
+              if (route.last == 'personal' || route.last == 'graph_delegated' ||
+                  value == 'copilot-m365-web|delegated') {
                 unawaited(_addPersonal(route.first));
                 return;
               }
@@ -7914,6 +7922,10 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                     ),
                   ),
                   Text(websiteLogin.host),
+                if (_connectorType == 'twinmind' &&
+                    const String.fromEnvironment('STROOM_TWINMIND_FIREBASE_PROJECT').isNotEmpty &&
+                    const String.fromEnvironment('STROOM_TWINMIND_FIREBASE_API_KEY').isNotEmpty)
+                  const Text('Firebase · {"id_token":"…","refresh_token":"…"}'),
                   Text(l10n?.llmWebsiteManualReturn ?? '登录后请返回此处，手动填写凭据并保存。'),
                   const SizedBox(height: 8),
                 ],
@@ -11332,6 +11344,18 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
     final personalLabel = l10n?.llmPersonalSubscription ?? '个人订阅';
     final browserLogin = l10n?.llmCliLogin ?? '使用浏览器登录';
     for (final entry in widget.personalProviders.entries) {
+      if (entry.key == 'copilot-m365-web') {
+        if ('microsoft 365 copilot m365 web oauth $browserLogin'.toLowerCase().contains(query)) {
+          add(entry.value, 'm365-web-oauth', ListTile(
+            key: const ValueKey('llm_m365_web_oauth'),
+            leading: const Icon(Icons.business_outlined),
+            title: Text('${entry.value} OAuth'),
+            subtitle: Text('$browserLogin · M365Chat.Read · sydney.readwrite · offline_access'),
+            onTap: () => select('copilot-m365-web|delegated'),
+          ));
+        }
+        continue;
+      }
       if (entry.key == 'm365-graph') {
         final workLabel = l10n?.llmRouteWorkAccount ??
             'Work or school account with a Copilot license. Grants offline access to mail, chats, channels, people, sites, transcripts and external items. Each message creates a retained conversation.';

@@ -491,8 +491,10 @@ class LlmConnectorHttpClient {
           }
           if (saved.connectorType == 'copilot-m365-web') {
             if (modelId != 'm365-web-chat') throw const LlmConnectorHttpException();
-            yield* sendM365Web(session: session, prompt: prompt, credential: credential,
-                token: token, connect: ucSocket);
+            await for (final event in sendM365Web(session: session, prompt: prompt, credential: credential,
+                token: token, connect: ucSocket)) {
+              yield event;
+            }
             return;
           }
           if (saved.connectorType == 'twinmind') {
@@ -578,34 +580,46 @@ class LlmConnectorHttpClient {
           if (cookieBase == museBase) {
             if (modelId != museModel) throw const LlmConnectorHttpException();
             Future<String> credential() async => (await headers())['Cookie']!;
-            yield* sendMuseWeb(session: await credential(), credential: credential,
-                prompt: prompt, token: token, connect: ucSocket);
+            await for (final event in sendMuseWeb(session: await credential(), credential: credential,
+                prompt: prompt, token: token, connect: ucSocket)) {
+              yield event;
+            }
             return;
           }
           if (cookieBase == geminiWebBase) {
-            yield* sendGeminiWeb(client: _dio, headers: headers, prompt: prompt, model: modelId, token: token);
+            await for (final event in sendGeminiWeb(client: _dio, headers: headers, prompt: prompt, model: modelId, token: token)) {
+              yield event;
+            }
             return;
           }
           if (cookieBase == claudeWebBase) {
-            yield* sendClaudeWeb(client: _dio, cookie: (await headers())['Cookie']!,
-              token: token, model: modelId, prompt: prompt);
+            await for (final event in sendClaudeWeb(client: _dio, cookie: (await headers())['Cookie']!,
+              token: token, model: modelId, prompt: prompt)) {
+              yield event;
+            }
             return;
           }
           if (cookieBase == arenaBase) {
-            yield* sendArena(client: _dio, cookie: (await headers())['Cookie']!,
-              token: token, model: modelId, prompt: prompt);
+            await for (final event in sendArena(client: _dio, cookie: (await headers())['Cookie']!,
+              token: token, model: modelId, prompt: prompt)) {
+              yield event;
+            }
             return;
           }
           if (cookieBase == blackboxBase) {
             if (modelId != blackboxModel) throw const LlmConnectorHttpException();
-            yield* sendBlackbox(client: _dio, secret: (await headers())['Cookie']!,
-              token: token, messages: t3Messages!);
+            await for (final event in sendBlackbox(client: _dio, secret: (await headers())['Cookie']!,
+              token: token, messages: t3Messages!)) {
+              yield event;
+            }
             return;
           }
           if (cookieBase == hyperAgentBase) {
-            yield* sendHyperAgent(client: _dio, headers: headers, token: token,
+            await for (final event in sendHyperAgent(client: _dio, headers: headers, token: token,
               prompt: prompt, model: modelId,
-              selectedModels: saved.models.map((m) => m.upstreamModelId).toSet());
+              selectedModels: saved.models.map((m) => m.upstreamModelId).toSet())) {
+              yield event;
+            }
             return;
           }
           if (cookieBase == poeWebBase) {
@@ -655,7 +669,9 @@ class LlmConnectorHttpClient {
             return;
           }
           final hugging = cookieBase == huggingChatBase
-              ? HuggingChatClient(_dio, token, headers) : null;
+              ? HuggingChatClient(_dio, token, headers, onUnauthorized: () {
+                  if (!token.isCancelled) accountService.noteRejectedCookie(saved);
+                }) : null;
           final replies = hugging != null
               ? sendHuggingChat(hugging, cleanup: hugging.cleanup,
                   model: modelId, text: prompt, cancelled: () => token.isCancelled)
@@ -688,6 +704,8 @@ class LlmConnectorHttpClient {
             yield event;
           }
         } on LlmConnectorAuthenticationRequired {
+          if (token.isCancelled) throw const LlmConnectorRequestCancelled();
+          accountService.noteRejectedCookie(saved);
           rethrow;
         } on DioException catch (error) {
           if (token.isCancelled) throw const LlmConnectorRequestCancelled();
