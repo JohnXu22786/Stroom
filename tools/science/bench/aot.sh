@@ -13,7 +13,8 @@ compile() {
 }
 if [ "${2:-}" = cross ]; then
   compile --target=x86_64 --cpu=x86-64 -o tex.aot
-  compile --target=x86_64 --cpu=x86-64 --target-abi=msvc -o windows.aot
+  # Medium still emits ADDR32 relocations in TeX that overflow on Windows x64.
+  compile --target=x86_64 --cpu=x86-64 --target-abi=msvc --size-level=0 -o windows.aot
   compile --target=aarch64 --cpu=generic -o arm.aot
 else
   compile -o tex.aot
