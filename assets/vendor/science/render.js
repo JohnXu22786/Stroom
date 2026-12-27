@@ -59,16 +59,16 @@ async function compile(source, packages, libraries) {
     }
   }
   return new Promise((resolve, reject) => {
-    const fail = () => {
+    const fail = (reason = "TeX compilation failed") => {
       if (job !== busy) return;
       cancelCompile = null;
       clearTimeout(timer);
       stopWorker();
-      reject(Error("TeX compilation failed"));
+      reject(Error(reason));
     };
-    const timer = setTimeout(fail, 8000);
+    const timer = setTimeout(() => fail("TeX timeout"), 8000);
     cancelCompile = fail;
-    worker.onerror = fail;
+    worker.onerror = () => fail("TeX worker failed");
     worker.onmessage = ({data}) => {
       if (job !== busy) return;
       cancelCompile = null;

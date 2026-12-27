@@ -32,6 +32,7 @@ void main() {
         r'\begin{axis}[width=5cm]\addplot[domain=-2:2,samples=20]{x^2};\end{axis}'
       ),
     ]) {
+      printOnFailure('Rendering $language');
       final result = await renderer.render(
           (language: language, source: source, dark: language != 'smiles'));
       expect(result.svg, contains('viewBox='), reason: language);

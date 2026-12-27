@@ -141,8 +141,11 @@ Future<Object?> _renderLinux(Map<String, Object> job) async {
   try {
     if (_linux == null) {
       final bundle = path.dirname(Platform.resolvedExecutable);
-      final child = await Process.start(
-          path.join(bundle, 'lib', 'stroom_science'), const []);
+      final executable = path.join(bundle, 'lib', 'stroom_science');
+      if (!File(executable).existsSync()) {
+        throw StateError('Missing Linux science renderer');
+      }
+      final child = await Process.start(executable, const []);
       if (generation != _generation) {
         child.kill();
         throw StateError('Expired renderer');
@@ -176,7 +179,24 @@ Future<Object?> render(String language, String source, bool dark) async {
         'return await window.renderScience({language, source, dark});',
     arguments: job,
   );
-  if (response == null || response.error != null) throw const FormatException();
+  if (response == null || response.error != null) {
+    // Only propagate known failures. Script errors may contain message text.
+    final error = response?.error.toString() ?? '';
+    for (final reason in [
+      'Renderer reset',
+      'Missing library',
+      'TeX timeout',
+      'TeX worker failed',
+      'TeX compilation failed',
+      'SecurityError',
+      'EncodingError',
+      'ReferenceError',
+      'TypeError',
+    ]) {
+      if (error.contains(reason)) throw FormatException(reason);
+    }
+    throw const FormatException('No science result');
+  }
   return response.value;
 }
 
