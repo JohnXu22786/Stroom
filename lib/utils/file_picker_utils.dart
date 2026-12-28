@@ -24,7 +24,8 @@ Future<Uri?> saveFileWithType({
   String mimeType = 'application/octet-stream',
   String? initialDirectory,
 }) async {
-  final isDesktop = !kIsWeb &&
+  final isDesktop =
+      !kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.linux ||
           defaultTargetPlatform == TargetPlatform.macOS ||
           defaultTargetPlatform == TargetPlatform.windows);
@@ -67,17 +68,17 @@ String filePickerLocationLabel(Uri location) {
 // Decomposition exposes Greek iota-subscript case folds. Avoid uppercase
 // expansions elsewhere when they merge distinct names.
 String _exportPathComparisonKey(String path) => unorm.nfc(
-      unorm.nfd(path).runes.map((rune) {
-        if (rune == 0x0345) return 'ι';
-        final character = String.fromCharCode(rune);
-        final uppercase = character.toUpperCase();
-        final expands = uppercase.runes.length > 1;
-        final isGreek = rune >= 0x1F00 && rune <= 0x1FFF;
-        return expands && !isGreek
-            ? character.toLowerCase()
-            : uppercase.toLowerCase();
-      }).join(),
-    );
+  unorm.nfd(path).runes.map((rune) {
+    if (rune == 0x0345) return 'ι';
+    final character = String.fromCharCode(rune);
+    final uppercase = character.toUpperCase();
+    final expands = uppercase.runes.length > 1;
+    final isGreek = rune >= 0x1F00 && rune <= 0x1FFF;
+    return expands && !isGreek
+        ? character.toLowerCase()
+        : uppercase.toLowerCase();
+  }).join(),
+);
 
 /// Returns the comparison key used by user-visible export path validation.
 String userVisibleExportPathComparisonKey(String path) =>
@@ -174,6 +175,7 @@ Future<List<String>> resolveNonClobberingExportPaths({
   required String directory,
   Iterable<String> folders = const [],
   required Future<bool> Function(String path) pathExists,
+  String Function(String basename, int suffix)? nameForSuffix,
 }) async {
   final paths = files.map(_normalizeExportPathSeparators).toList();
   final folderPaths = folders.map(_normalizeExportPathSeparators).toList();
@@ -228,7 +230,8 @@ Future<List<String>> resolveNonClobberingExportPaths({
         resolved.add(candidatePath);
         break;
       }
-      final name = '$stem ($suffix)$extension';
+      final name =
+          nameForSuffix?.call(basename, suffix) ?? '$stem ($suffix)$extension';
       candidate = parent == '.' ? name : p.posix.join(parent, name);
       suffix++;
     }
@@ -257,20 +260,26 @@ Future<void> createUserVisibleExportDirectory(
     final type = await FileSystemEntity.type(current, followLinks: false);
     if (type == FileSystemEntityType.link) {
       throw FileSystemException(
-          'Export path contains a symbolic link', current);
+        'Export path contains a symbolic link',
+        current,
+      );
     }
     if (type == FileSystemEntityType.notFound) {
       await Directory(current).create();
     } else if (type != FileSystemEntityType.directory) {
       throw FileSystemException(
-          'Export path component is not a directory', current);
+        'Export path component is not a directory',
+        current,
+      );
     }
 
     final resolved = await Directory(current).resolveSymbolicLinks();
     if (!p.equals(resolved, canonicalRoot) &&
         !p.isWithin(canonicalRoot, resolved)) {
       throw FileSystemException(
-          'Export path escapes the selected destination', current);
+        'Export path escapes the selected destination',
+        current,
+      );
     }
     current = resolved;
   }
@@ -286,7 +295,9 @@ Future<void> writeUserVisibleExportFile(
   await file.create(exclusive: true);
   try {
     await (writeBytes ?? (file, bytes) => file.writeAsBytes(bytes))(
-        file, bytes);
+      file,
+      bytes,
+    );
   } catch (_) {
     try {
       await file.delete();
