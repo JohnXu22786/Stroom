@@ -1,19 +1,22 @@
 import '../support/directory_fixtures.dart';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/files_page.dart';
 import 'package:stroom/pages/files_page_shared.dart';
+import 'package:stroom/pages/unified_files_browser_page.dart';
 import 'package:stroom/services/manifest_database.dart';
 
 Widget _buildTestApp() {
   return const ProviderScope(
     child: MaterialApp(
-      locale: const Locale('zh', 'CN'),
+      locale: Locale('zh', 'CN'),
       supportedLocales: AppLocalizations.supportedLocales,
-      home: FilesPage(),
+      home: FilesPage(isEmbeddedInHome: true),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
     ),
   );
@@ -24,11 +27,154 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
+    // ignore: invalid_use_of_visible_for_testing_member
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
   });
 
   group('FilesPage tab navigation - widget tests', () {
+    testWidgets('opens the unified browser while legacy tabs stay available', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_buildTestApp());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('统一文件浏览器'));
+      await tester.pumpAndSettle();
+      expect(find.byType(UnifiedFilesBrowserPage), findsOneWidget);
+      expect(find.text('文件'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('unified-browser-back')));
+      await tester.pumpAndSettle();
+      expect(find.byType(FilesPage), findsOneWidget);
+    });
+
+    testWidgets('Tab stays in the unified browser until it closes', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_buildTestApp());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('统一文件浏览器'));
+      await tester.pumpAndSettle();
+      T? focusedAncestor<T extends Widget>() => FocusManager
+          .instance
+          .primaryFocus
+          ?.context
+          ?.findAncestorWidgetOfExactType<T>();
+      for (var index = 0; index < 15; index++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        expect(focusedAncestor<UnifiedFilesBrowserPage>(), isNotNull);
+      }
+      await tester.tap(find.byKey(const Key('unified-browser-back')));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(focusedAncestor<FilesPage>(), isNotNull);
+    });
+
+    testWidgets('opening unified browser clears legacy text focus', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final focusNode = FocusNode();
+      addTearDown(focusNode.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            locale: Locale('zh', 'CN'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: Scaffold(
+              body: Stack(
+                children: [
+                  FilesPage(isEmbeddedInHome: true),
+                  Positioned(
+                    left: 16,
+                    bottom: 16,
+                    width: 240,
+                    child: TextField(
+                      key: Key('focus-test-field'),
+                      focusNode: focusNode,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final textField = find.byKey(const Key('focus-test-field'));
+      expect(textField, findsOneWidget);
+      await tester.tap(textField);
+      await tester.showKeyboard(textField);
+      expect(tester.testTextInput.isVisible, isTrue);
+      await tester.tap(find.byTooltip('统一文件浏览器'));
+      await tester.pumpAndSettle();
+      expect(find.byType(UnifiedFilesBrowserPage), findsOneWidget);
+      expect(tester.testTextInput.isVisible, isFalse);
+      expect(focusNode.hasFocus, isFalse);
+    });
+
+    testWidgets('standalone files route allows system Back at browser root', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            locale: Locale('zh', 'CN'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: Scaffold(body: Center(child: Text('Home base'))),
+            routes: {'/files': (_) => const FilesPage()},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Navigator.of(tester.element(find.text('Home base'))).pushNamed('/files');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('统一文件浏览器'));
+      await tester.pumpAndSettle();
+      expect(find.byType(UnifiedFilesBrowserPage), findsOneWidget);
+      await tester.tap(find.byKey(const Key('unified-browser-back')));
+      await tester.pumpAndSettle();
+      expect(find.byType(UnifiedFilesBrowserPage), findsNothing);
+      expect(find.widgetWithText(Tab, '文本'), findsOneWidget);
+      await tester.tap(find.byTooltip('统一文件浏览器'));
+      await tester.pumpAndSettle();
+      expect(find.byType(UnifiedFilesBrowserPage), findsOneWidget);
+      final didPop = await Navigator.of(tester.element(find.byType(FilesPage)))
+          .maybePop();
+      expect(didPop, isTrue);
+      await tester.pumpAndSettle();
+      expect(find.text('Home base'), findsOneWidget);
+      expect(find.byType(FilesPage), findsNothing);
+    });
+
+    testWidgets(
+      'Files reset while unified browser is open stays at root on close',
+      (tester) async {
+        await tester.pumpWidget(_buildTestApp());
+        await tester.pumpAndSettle();
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(TabBar)),
+        );
+        container.read(filesPageCurrentFolderProvider.notifier).state =
+            'legacy/deep';
+        await tester.pump();
+        await tester.tap(find.byTooltip('统一文件浏览器'));
+        await tester.pump();
+        container.read(fileTabFolderResetSignalProvider(0).notifier).state++;
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('unified-browser-back')));
+        await tester.pumpAndSettle();
+        expect(container.read(filesPageCurrentFolderProvider), isEmpty);
+      },
+    );
+
     testWidgets('localizes tab labels and reorder controls in English', (
       tester,
     ) async {

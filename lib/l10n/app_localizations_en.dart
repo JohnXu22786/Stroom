@@ -12266,6 +12266,63 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get attachmentExportContinue => 'Continue backup';
+
+  @override
+  String get filesInvalidFolderName =>
+      'Enter a valid folder name without a path.';
+
+  @override
+  String get filesFilterAll => 'All';
+
+  @override
+  String get filesNew => 'New';
+
+  @override
+  String get filesNoMatchingItems => 'No matching items';
+
+  @override
+  String get filesLoading => 'Loading…';
+
+  @override
+  String get filesUnifiedBrowser => 'Unified file browser';
+
+  @override
+  String get fileManagerSearchTitle => 'Search files and folders';
+
+  @override
+  String get fileManagerSearchName => 'Name';
+
+  @override
+  String get fileManagerSearchAll => 'Search all files';
+
+  @override
+  String get fileManagerSearch => 'Search';
+
+  @override
+  String get fileManagerOther => 'Other';
+
+  @override
+  String get fileManagerFolders => 'Folders';
+
+  @override
+  String get fileManagerExpand => 'Expand folder';
+
+  @override
+  String get fileManagerCollapse => 'Collapse folder';
+
+  @override
+  String get fileManagerCopyPath => 'Copy path';
+
+  @override
+  String get fileManagerLocate => 'Locate item';
+
+  @override
+  String get fileManagerUnsupportedOpen => 'No app can open this file type.';
+
+  @override
+  String fileManagerOpenFailed(Object error) {
+    return 'Could not open file: $error';
+  }
 }
 
 /// The translations for English, as used in the United States (`en_US`).

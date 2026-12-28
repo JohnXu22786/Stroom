@@ -15,7 +15,7 @@ import '../../../widgets/constrained_text.dart';
 /// 加载策略：传 [data] 时立即显示；传 [dataLoader] 时对话框先出现并显示
 /// 加载指示，字节就绪后再渲染图片 —— 避免大图在弹窗前阻塞磁盘读取
 /// （聊天附件预览的卡顿来源）。
-void showImagePreviewDialog({
+Future<void> showImagePreviewDialog({
   required BuildContext context,
   required String fileName,
   Uint8List? data,
@@ -25,7 +25,7 @@ void showImagePreviewDialog({
     data != null || dataLoader != null,
     'showImagePreviewDialog requires either data or dataLoader',
   );
-  showDialog(
+  return showDialog<void>(
     context: context,
     builder: (ctx) => _ChatImagePreviewDialog(
       fileName: fileName,

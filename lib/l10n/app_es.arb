@@ -7247,5 +7247,30 @@
         "type": "int"
       }
     }
+  },
+  "filesInvalidFolderName": "Introduce un nombre de carpeta válido sin ruta.",
+  "filesFilterAll": "Todo",
+  "filesNew": "Nuevo",
+  "filesNoMatchingItems": "No hay elementos coincidentes",
+  "filesLoading": "Cargando…",
+  "filesUnifiedBrowser": "Explorador de archivos unificado",
+  "fileManagerSearchTitle": "Buscar archivos y carpetas",
+  "fileManagerSearchName": "Nombre",
+  "fileManagerSearchAll": "Buscar en todos los archivos",
+  "fileManagerSearch": "Buscar",
+  "fileManagerOther": "Otros",
+  "fileManagerFolders": "Carpetas",
+  "fileManagerExpand": "Expandir carpeta",
+  "fileManagerCollapse": "Contraer carpeta",
+  "fileManagerCopyPath": "Copiar ruta",
+  "fileManagerLocate": "Localizar elemento",
+  "fileManagerUnsupportedOpen": "Ninguna aplicación puede abrir este tipo de archivo.",
+  "fileManagerOpenFailed": "No se pudo abrir el archivo: {error}",
+  "@fileManagerOpenFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
   }
 }

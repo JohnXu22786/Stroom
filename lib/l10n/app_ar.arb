@@ -7247,5 +7247,30 @@
         "type": "int"
       }
     }
+  },
+  "filesInvalidFolderName": "أدخل اسم مجلد صالحًا بدون مسار.",
+  "filesFilterAll": "الكل",
+  "filesNew": "جديد",
+  "filesNoMatchingItems": "لا توجد عناصر مطابقة",
+  "filesLoading": "جارٍ التحميل…",
+  "filesUnifiedBrowser": "مستعرض الملفات الموحد",
+  "fileManagerSearchTitle": "البحث عن الملفات والمجلدات",
+  "fileManagerSearchName": "الاسم",
+  "fileManagerSearchAll": "البحث في جميع الملفات",
+  "fileManagerSearch": "بحث",
+  "fileManagerOther": "أخرى",
+  "fileManagerFolders": "المجلدات",
+  "fileManagerExpand": "توسيع المجلد",
+  "fileManagerCollapse": "طي المجلد",
+  "fileManagerCopyPath": "نسخ المسار",
+  "fileManagerLocate": "تحديد موقع العنصر",
+  "fileManagerUnsupportedOpen": "لا يوجد تطبيق يمكنه فتح هذا النوع من الملفات.",
+  "fileManagerOpenFailed": "تعذر فتح الملف: {error}",
+  "@fileManagerOpenFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
   }
 }

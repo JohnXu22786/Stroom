@@ -169,6 +169,11 @@ class _HomePageState extends ConsumerState<HomePage> {
         //      然后不跳转到主页。
         //    - 如果为空（在根目录），跳转到主页。
         if (currentPage == AppPage.files) {
+          // The Files drawer owns a local history entry on this route.
+          if (ModalRoute.of(context)?.willHandlePopInternally ?? false) {
+            Navigator.of(context).pop();
+            return;
+          }
           final currentFolder = ref.read(filesPageCurrentFolderProvider);
           if (currentFolder.isNotEmpty) {
             // 在子文件夹中 → 发送导航到父文件夹的信号

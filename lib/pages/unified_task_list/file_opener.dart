@@ -2,11 +2,13 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../widgets/constrained_text.dart';
 import '../../services/directory_mode.dart';
 import '../../task_flow/models/flow_payload.dart';
 import '../../task_flow/services/flow_temporary_artifact_storage.dart';
@@ -116,6 +118,7 @@ final Set<String> _audioExtensions = {
   'aac',
   'opus',
   'ogg',
+  'oga',
   'weba',
   'flac',
   'wma',
@@ -187,10 +190,12 @@ Future<void> openFile(
   BuildContext context, {
   String? expectedVersion,
   FlowTemporaryArtifact? checkpoint,
+  bool Function()? canOpen,
 }) async {
   try {
-    if (checkpoint != null && checkpoint.reference != filePath)
+    if (checkpoint != null && checkpoint.reference != filePath) {
       throw const FileSystemException();
+    }
     String? library;
     String? relative;
 
@@ -199,8 +204,9 @@ Future<void> openFile(
     relative = entry?.relative;
     if (filePath.isEmpty ||
         (expectedVersion != null &&
-            await DirectoryMode.version(filePath) != expectedVersion))
+            await DirectoryMode.version(filePath) != expectedVersion)) {
       throw const FileSystemException();
+    }
     if (entry != null) {
       expectedVersion ??= await (await DirectoryMode.store(entry.root))
           .version(entry.relative);
@@ -219,7 +225,7 @@ Future<void> openFile(
       'texts' => FileOpenKind.text,
       _ => await fileOpenKind(filePath),
     };
-    if (!(context.mounted)) return;
+    if (!context.mounted || !(canOpen?.call() ?? true)) return;
     switch (kind) {
       case FileOpenKind.text:
         await _openTextFile(
@@ -230,26 +236,31 @@ Future<void> openFile(
           checkpoint,
         );
       case FileOpenKind.video:
-        _openVideoFile(filePath, context, expectedVersion);
+        await _openVideoFile(filePath, context, expectedVersion);
       case FileOpenKind.audio:
-        _openAudioFile(
-          library == 'tts_audio' ? relative! : filePath,
+        await _openAudioFile(
+          checkpoint == null &&
+                  (library == 'tts_audio' ||
+                      (DirectoryMode.unified && library == 'files'))
+              ? relative!
+              : filePath,
           context,
           checkpoint,
           expectedVersion,
         );
       case FileOpenKind.system:
-        await openWithOsDefault(filePath);
+        await openSystemFile(filePath, context);
     }
   } catch (e) {
-    if (context.mounted) {
+    if (context.mounted && (canOpen?.call() ?? true)) {
       final strings = AppLocalizations.of(context);
-      if (strings != null)
+      if (strings != null) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(strings.taskFlowUiSelectedFilesUnavailable(1)),
           ),
         );
+      }
     }
     debugPrint('Failed to open file: $e');
   }
@@ -315,12 +326,12 @@ Future<void> _openTextFile(
   }
 }
 
-void _openVideoFile(
+Future<void> _openVideoFile(
   String filePath,
   BuildContext context,
   String? expectedVersion,
-) {
-  Navigator.push(
+) async {
+  await Navigator.push(
     context,
     MaterialPageRoute(
       builder: (_) => VideoPlayerPage(
@@ -335,13 +346,13 @@ void _openVideoFile(
   );
 }
 
-void _openAudioFile(
+Future<void> _openAudioFile(
   String filePath,
   BuildContext context,
   FlowTemporaryArtifact? checkpoint,
   String? expectedVersion,
-) {
-  Navigator.push(
+) async {
+  await Navigator.push(
     context,
     MaterialPageRoute(
       builder: (_) => AudioPlayerPage(
@@ -354,32 +365,75 @@ void _openAudioFile(
   );
 }
 
+Future<void> openSystemFile(String filePath, BuildContext context) async {
+  if (kIsWeb ||
+      defaultTargetPlatform == TargetPlatform.android ||
+      defaultTargetPlatform == TargetPlatform.iOS) {
+    final strings = AppLocalizations.of(context)!;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: ConstrainedText(
+          strings.fileManagerUnsupportedOpen,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    );
+    return;
+  }
+  await openWithOsDefault(filePath, rethrowOnFailure: true);
+}
+
+// The Windows url_launcher plugin decodes file URI escapes
+// before calling ShellExecuteW. Never send filenames through a command shell.
+Future<void> openWindowsFile(
+  String path, {
+  Future<bool> Function(Uri) launch = launchUrl,
+}) async {
+  if (!await launch(Uri.file(path, windows: true))) {
+    throw FileSystemException('Could not open file', path);
+  }
+}
+
 Future<void> openWithOsDefault(
   String filePath, {
   Future<void> Function(String filePath)? launch,
+  bool rethrowOnFailure = false,
 }) async {
   try {
     if (launch != null) {
       await launch(filePath);
     } else if (Platform.isWindows) {
-      final args = ['/c', 'start', '', '"$filePath"'];
-      final result = await Process.run('cmd', args, runInShell: true);
+      await openWindowsFile(filePath);
+    } else if (Platform.isMacOS && !rethrowOnFailure) {
+      await Process.start('open', [filePath], mode: ProcessStartMode.detached);
+    } else if (Platform.isMacOS) {
+      final result = await Process.run('open', [filePath]);
       if (result.exitCode != 0) {
         throw ProcessException(
-          'cmd',
-          args,
+          'open',
+          [filePath],
           'OS opener exited with code ${result.exitCode}: ${result.stderr}',
           result.exitCode,
         );
       }
-    } else if (Platform.isMacOS) {
-      await Process.start('open', [filePath], mode: ProcessStartMode.detached);
-    } else {
+    } else if (!rethrowOnFailure) {
       await Process.start('xdg-open', [
         filePath,
       ], mode: ProcessStartMode.detached);
+    } else {
+      final result = await Process.run('xdg-open', [filePath]);
+      if (result.exitCode != 0) {
+        throw ProcessException(
+          'xdg-open',
+          [filePath],
+          'OS opener exited with code ${result.exitCode}: ${result.stderr}',
+          result.exitCode,
+        );
+      }
     }
   } catch (e) {
     debugPrint('Failed to open file with OS default: $e');
+    if (rethrowOnFailure) rethrow;
   }
 }

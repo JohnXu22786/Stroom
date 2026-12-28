@@ -1,8 +1,13 @@
 import '../../support/directory_fixtures.dart';
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/material.dart';
+import 'package:stroom/l10n/app_localizations.dart';
+import 'package:stroom/services/directory_mode.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:stroom/pages/unified_task_list/file_opener.dart';
@@ -12,6 +17,48 @@ import 'package:stroom/utils/web_file_store.dart';
 
 void main() {
   useTestDirectories();
+  testWidgets('unrecognized MOV reports the unsupported mobile fallback', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(body: SizedBox.shrink()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final context = tester.element(find.byType(Scaffold));
+    await tester.runAsync(() async {
+      final store = await DirectoryMode.store('files');
+      await store.write('broken.mov', Uint8List.fromList([1, 2, 3]));
+      final path = (await store.nativePath('broken.mov'))!;
+      expect(await fileOpenKind(path), FileOpenKind.system);
+      if (context.mounted) await openFile(path, context);
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('No app can open this file type.'), findsOneWidget);
+  }, skip: kIsWeb);
+
+  test('Windows launches a literal file URI without shell expansion', () async {
+    const path = r'C:\library\%USERNAME% & notes.pdf';
+    Uri? requested;
+    await openWindowsFile(
+      path,
+      launch: (uri) async {
+        requested = uri;
+        return true;
+      },
+    );
+    expect(requested!.scheme, 'file');
+    expect(requested!.toFilePath(windows: true), path);
+    expect(requested.toString(), contains('%25USERNAME%25'));
+    await expectLater(
+      openWindowsFile(path, launch: (_) async => false),
+      throwsA(isA<FileSystemException>()),
+    );
+  });
+
   test('handles asynchronous OS opener launch failures', () async {
     var launchAttempted = false;
 
@@ -66,13 +113,12 @@ void main() {
     expect(await fileOpenKind('/tmp/app.tsx'), FileOpenKind.text);
   });
 
+  test('routes OGA audio files to the in-app audio player', () async {
+    expect(await fileOpenKind('/tmp/recording.oga'), FileOpenKind.audio);
+  });
+
   test('routes supported extensionless text filenames by basename', () async {
-    for (final fileName in [
-      'Dockerfile',
-      'Makefile',
-      '.gitignore',
-      '.env',
-    ]) {
+    for (final fileName in ['Dockerfile', 'Makefile', '.gitignore', '.env']) {
       expect(
         await fileOpenKind('/tmp/$fileName'),
         FileOpenKind.text,
@@ -87,13 +133,15 @@ void main() {
     );
   });
 
-  test('routes ambiguous containers to a browser viewer without IO probing',
-      () async {
-    expect(
-      await fileOpenKind('/tmp/recording.mov', isWeb: true),
-      FileOpenKind.video,
-    );
-  });
+  test(
+    'routes ambiguous containers to a browser viewer without IO probing',
+    () async {
+      expect(
+        await fileOpenKind('/tmp/recording.mov', isWeb: true),
+        FileOpenKind.video,
+      );
+    },
+  );
 
   for (final fixture in [
     (name: 'audio_only.mov', extension: 'mov', kind: FileOpenKind.audio),
@@ -111,15 +159,17 @@ void main() {
     (name: 'audio_only.mpg', extension: 'mpeg', kind: FileOpenKind.audio),
     (name: 'audio_only.mpg', extension: 'mpg', kind: FileOpenKind.audio),
   ]) {
-    test('opens real ${fixture.extension} bytes as ${fixture.kind.name}',
-        () async {
-      final temp = await Directory.systemTemp.createTemp('catcatch_opener_');
-      addTearDown(() => temp.delete(recursive: true));
-      final file = File(p.join(temp.path, 'saved.${fixture.extension}'));
-      await File(p.join('tests', 'fixtures', 'catcatch', fixture.name))
-          .copy(file.path);
+    test(
+      'opens real ${fixture.extension} bytes as ${fixture.kind.name}',
+      () async {
+        final temp = await Directory.systemTemp.createTemp('catcatch_opener_');
+        addTearDown(() => temp.delete(recursive: true));
+        final file = File(p.join(temp.path, 'saved.${fixture.extension}'));
+        await File(p.join('tests', 'fixtures', 'catcatch', fixture.name))
+            .copy(file.path);
 
-      expect(await fileOpenKind(file.path), fixture.kind);
-    });
+        expect(await fileOpenKind(file.path), fixture.kind);
+      },
+    );
   }
 }

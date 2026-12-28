@@ -51,6 +51,17 @@ class _Paths extends PathProviderPlatform {
   Future<String> getApplicationDocumentsPath() async => path;
 }
 
+class _PlayerObserver extends NavigatorObserver {
+  late final Completer<MaterialPageRoute<dynamic>> player;
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (previousRoute != null && route is MaterialPageRoute<dynamic>) {
+      player.complete(route);
+    }
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory docs;
@@ -887,6 +898,36 @@ void main() {
     await expectLater(save(updated), throwsA(isA<DirectoryEntryUnavailable>()));
     expect(await library.read('player.wav.txt'), bytes);
   });
+
+  testWidgets('unified audio-only container reads through the player',
+      (tester) async {
+    final previous = DirectoryMode.unified;
+    DirectoryMode.unified = true;
+    addTearDown(() => DirectoryMode.unified = previous);
+    final observer = _PlayerObserver();
+    await tester.pumpWidget(MaterialApp(
+        navigatorObservers: [observer],
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: const Scaffold(body: Text('test'))));
+    final context = tester.element(find.text('test'));
+    await tester.runAsync(() async {
+      final bytes =
+          await File('tests/fixtures/catcatch/audio_only.mov').readAsBytes();
+      final store = await DirectoryMode.store('files');
+      await store.createFolder('media');
+      await store.write('media/voice.mov', bytes);
+      final path = (await store.nativePath('media/voice.mov'))!;
+      observer.player = Completer<MaterialPageRoute<dynamic>>();
+      final opened = openFile(path, context);
+      final route =
+          await observer.player.future.timeout(const Duration(seconds: 5));
+      final player = route.builder(context) as AudioPlayerPage;
+      Navigator.of(context).pop();
+      await opened;
+      expect(await player.readAudio(), bytes);
+    });
+    await tester.pumpAndSettle();
+  }, skip: kIsWeb);
 
   test('stale player cannot read or update a replacement audio source',
       () async {

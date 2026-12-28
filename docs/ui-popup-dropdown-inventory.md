@@ -30,6 +30,8 @@ Line links below are source locations at this inventory baseline. Refresh them a
 
 ### PopupMenuButton
 
+Since the baseline, the [unified files browser](../lib/pages/unified_files_browser_page.dart) adds the [toolbar menu](../lib/pages/unified_files_browser_page.dart#L1258) and [ancestor menu](../lib/pages/unified_files_browser_page.dart#L1537). Both inherit the app popup theme.
+
 | Screen / component | Source call sites |
 |---|---|
 | anki page | [`396`](../lib/pages/anki_page.dart#L396) |
