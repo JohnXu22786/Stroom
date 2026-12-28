@@ -9,6 +9,9 @@ Widget _app(
   VoidCallback? onRetry,
   double height = 600,
   double textScale = 1,
+  String? assistantEmoji,
+  String? assistantName,
+  String? assistantIntro,
 }) =>
     MaterialApp(
       locale: const Locale('en'),
@@ -28,12 +31,38 @@ Widget _app(
       home: Scaffold(
         body: SizedBox(
           height: height,
-          child: ChatConversationStateView(state: state, onRetry: onRetry),
+          child: ChatConversationStateView(
+            state: state,
+            onRetry: onRetry,
+            assistantEmoji: assistantEmoji,
+            assistantName: assistantName,
+            assistantIntro: assistantIntro,
+          ),
         ),
       ),
     );
 
 void main() {
+  testWidgets(
+    'empty assistant state shows identity and public intro, not prompt',
+    (tester) async {
+      await tester.pumpWidget(
+        _app(
+          ChatConversationState.empty,
+          assistantEmoji: '🤖',
+          assistantName: 'Helpful assistant',
+          assistantIntro: 'A short welcome message.',
+        ),
+      );
+
+      expect(find.text('🤖'), findsOneWidget);
+      expect(find.text('Helpful assistant'), findsOneWidget);
+      expect(find.text('A short welcome message.'), findsOneWidget);
+      expect(find.text('Start the conversation by sending a message.'),
+          findsNothing);
+    },
+  );
+
   testWidgets(
     'loading indicator remains square when the chat viewport is narrow',
     (tester) async {

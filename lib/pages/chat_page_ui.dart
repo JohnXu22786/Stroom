@@ -1049,6 +1049,8 @@ extension _ChatPageUiExt on _ChatPageState {
 
     final hasRawData =
         stored?.rawRequest != null || stored?.rawResponse != null;
+    final hasErrorBubble =
+        (stored?.isError ?? false) || message.text.startsWith('错误:');
     final busy =
         _isStreamingActive || isStreaming || _streamingMsgId == message.id;
     String currentText() {
@@ -1094,7 +1096,7 @@ extension _ChatPageUiExt on _ChatPageState {
       messageText: message.text,
       readText: isAi ? currentText : null,
       hasSegmentText: hasSegments,
-      inlineRetry: isAi && latestRetry(),
+      inlineRetry: isAi && latestRetry() && !hasErrorBubble,
       trailing: isAi && stored != null && _streamingMsgId != message.id
           ? replyFootnote(context, stored,
               hasRawData ? () => _showRawDataDialog(context, message.id) : null)

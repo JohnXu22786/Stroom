@@ -81,6 +81,14 @@ class MathFormula extends StatelessWidget {
   Widget build(BuildContext context) {
     final fontSize = style.fontSize ?? 16;
     final color = style.color ?? Theme.of(context).colorScheme.onSurface;
+    final inherited = DefaultTextStyle.of(context).style;
+    final textFallback = <String>[
+      if (style.fontFamily != null) style.fontFamily!,
+      if (style.fontFamilyFallback != null) ...style.fontFamilyFallback!,
+      if (inherited.fontFamily != null) inherited.fontFamily!,
+      if (inherited.fontFamilyFallback != null)
+        ...inherited.fontFamilyFallback!,
+    ];
     // A formula in a heading is set bold, like the words around it.
     final bold = (style.fontWeight?.value ?? 400) >= 600;
     Widget math = Math.tex(
@@ -92,6 +100,7 @@ class MathFormula extends StatelessWidget {
       wrap: false,
       overflow: MathOverflow.visible,
       textStyle: TextStyle(fontSize: fontSize * mathScale, color: color),
+      textFonts: MathTextFonts.latinModern.withFallback(textFallback),
       // A closed formula is complete: an unfinished group is an error here,
       // shown as source rather than half-drawn.
       parseOptions: const ParseOptions(strict: Strict.ignore, streaming: false),

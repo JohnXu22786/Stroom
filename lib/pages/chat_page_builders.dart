@@ -9,6 +9,8 @@ extension _ChatPageBuildersExt on _ChatPageState {
     required String? activeId,
     required InMemoryChatController controller,
   }) {
+    final scheme = Theme.of(context).colorScheme;
+    final chatTheme = isDark ? ChatTheme.dark() : ChatTheme.light();
     return NotificationListener<ScrollMetricsNotification>(
       // The metrics notification fires for every scroll frame AND when the
       // content grows (streaming message, mermaid auto-fit, sliver extent
@@ -44,7 +46,17 @@ extension _ChatPageBuildersExt on _ChatPageState {
           },
           chatController: controller,
           onMessageSend: (text) => _onMessageSend(text, []),
-          theme: isDark ? ChatTheme.dark() : ChatTheme.light(),
+          theme: chatTheme.copyWith(
+            colors: chatTheme.colors.copyWith(
+              primary: scheme.primary,
+              onPrimary: scheme.onPrimary,
+              surface: scheme.surfaceContainerLowest,
+              onSurface: scheme.onSurface,
+              surfaceContainerLow: scheme.surfaceContainerLow,
+              surfaceContainer: scheme.surfaceContainer,
+              surfaceContainerHigh: scheme.surfaceContainerHigh,
+            ),
+          ),
           timeFormat: DateFormat('yyyy-MM-dd HH:mm'),
           builders: Builders(
             chatAnimatedListBuilder: (context, itemBuilder) =>
@@ -316,7 +328,7 @@ extension _ChatPageBuildersExt on _ChatPageState {
           context: context,
           message: message,
           chatMsg: chatMsg,
-          isDark: isDark,
+          onRetry: actions.onRetryOrEdit,
         );
       } else {
         messageBubble = _buildAiMessageBubble(

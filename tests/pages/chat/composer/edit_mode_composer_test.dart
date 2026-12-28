@@ -148,12 +148,12 @@ void main() {
         // The edit capsule should be visible
         expect(find.text('编辑消息'), findsOneWidget);
 
-        // The X (close) button should be visible
-        expect(find.byIcon(Icons.close), findsOneWidget);
+        expect(find.text('取消'), findsOneWidget);
+        expect(find.byKey(const Key('editModeCancelButton')), findsOneWidget);
       },
     );
 
-    testWidgets('X button on capsule triggers onEditCancel', (tester) async {
+    testWidgets('cancel action on capsule triggers onEditCancel', (tester) async {
       String? cancelResult;
       await tester.binding.setSurfaceSize(const Size(1200, 2000));
       await tester.pumpWidget(
@@ -167,8 +167,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
 
-      // Tap the X button
-      await tester.tap(find.byIcon(Icons.close));
+      await tester.tap(find.byKey(const Key('editModeCancelButton')));
       await tester.pump();
 
       expect(cancelResult, 'cancelled');
@@ -198,7 +197,7 @@ void main() {
         expect(capsuleRect.right, lessThanOrEqualTo(320));
         expect(tester.takeException(), isNull);
 
-        await tester.tap(find.byIcon(Icons.close));
+        await tester.tap(find.byKey(const Key('editModeCancelButton')));
         await tester.pump();
         expect(cancelled, isTrue);
 
@@ -376,7 +375,7 @@ void main() {
       expect(find.text('编辑消息'), findsOneWidget);
 
       // Cancel (simulate by tapping X)
-      await tester.tap(find.byIcon(Icons.close));
+      await tester.tap(find.byKey(const Key('editModeCancelButton')));
       await tester.pump();
       expect(cancelCount, 1);
 
@@ -772,14 +771,13 @@ void main() {
     }
 
     testWidgets(
-      'armed warning appears immediately on edit entry, replacing the '
-      'capsule (no keyboard/fallback wait)',
+      'armed warning appears above the edit row on entry (no wait)',
       (tester) async {
         await pumpArmedComposer(tester);
 
         // Shown at once — no fallback delay, no keyboard wait.
         expect(find.text(warningText), findsOneWidget);
-        expect(find.text('编辑消息'), findsNothing);
+        expect(find.text('编辑消息'), findsOneWidget);
 
         // Dismiss via close: the pill fades out first, then the capsule
         // returns.
@@ -925,8 +923,7 @@ void main() {
     );
 
     testWidgets(
-      'the pill fades in on entry and fades out before the capsule fades '
-      'back in',
+      'the warning fades while the edit row stays available',
       (tester) async {
         await tester.binding.setSurfaceSize(const Size(1200, 2000));
         await tester.pumpWidget(
@@ -953,22 +950,19 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
         expect(fadeOpacity(tester, pillKey), lessThan(1.0));
         expect(find.text(warningText), findsOneWidget);
-        expect(find.text('编辑消息'), findsNothing);
+        expect(find.text('编辑消息'), findsOneWidget);
 
         // Fade-out finished, then the pill is removed; the capsule enters
         // and fades in.
         await tester.pump(const Duration(milliseconds: 150));
         expect(find.text(warningText), findsNothing);
         expect(find.text('编辑消息'), findsOneWidget);
-        expect(fadeOpacity(tester, capsuleKey), lessThan(0.05));
-        await tester.pump(const Duration(milliseconds: 200));
         expect(fadeOpacity(tester, capsuleKey), greaterThan(0.95));
       },
     );
 
     testWidgets(
-      'auto-hide after 2s fades the pill out, then the capsule fades back '
-      'in',
+      'auto-hide fades out the warning while edit stays available',
       (tester) async {
         await pumpArmedComposer(tester);
         expect(find.text(warningText), findsOneWidget);
@@ -1173,7 +1167,7 @@ void main() {
         );
         await tester.pump();
         expect(find.text(warningText), findsOneWidget);
-        expect(find.text('编辑消息'), findsNothing);
+        expect(find.text('编辑消息'), findsOneWidget);
 
         await tester.tap(find.byKey(closeKey));
         await tester.pump();
@@ -1189,7 +1183,7 @@ void main() {
         // No keyboard involved: arming is synchronous with the first build.
         await pumpArmedComposer(tester);
         expect(find.text(warningText), findsOneWidget);
-        expect(find.text('编辑消息'), findsNothing);
+        expect(find.text('编辑消息'), findsOneWidget);
 
         await tester.tap(find.byKey(closeKey));
         await tester.pump();

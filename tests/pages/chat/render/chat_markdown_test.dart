@@ -1134,6 +1134,65 @@ void main() {
     await copyTouch(tester, find.byType(MathFormula));
     expect(copied.last, r'\(x\)');
   });
+  testWidgets('multiline math and single-dollar environments render and copy',
+      (tester) async {
+    const multiline = r'$x +' + '\n' + r'y$';
+    const structured = r'$\begin{aligned}' + '\n' +
+        'x&=1\\' + '\n' + r'y&=2' + '\n' +
+        r'\end{aligned}$';
+    const matrix = r'\begin{matrix}a&b\\c&d\end{matrix}';
+    const scenario = r'$\begin{cases}' + '\n' +
+        r'2v_{\text{甲}}=v_{\text{乙}}' + '\\' + '\n' +
+        r'v_{\text{甲}}+v_{\text{乙}}=v_0' + '\n' +
+        r'\end{cases}$';
+
+    for (final source in [
+      multiline,
+      r'$x +' + '\r\n' + r'y$',
+      r'\(x +' + '\n' + r'y\)',
+      r'\[x +' + '\n' + r'y\]',
+      r'$$x +' + '\n' + r'y$$',
+    ]) {
+      await tester.pumpWidget(host(source));
+      await tester.pumpAndSettle();
+      expect(find.byType(MathFormula), findsOneWidget, reason: source);
+      expect(find.byType(MathSource), findsNothing, reason: source);
+      await copyTouch(tester, find.byType(MathFormula));
+      expect(copied.last, source);
+    }
+
+    await tester.pumpWidget(host('$structured\n$matrix\n$scenario'));
+    await tester.pumpAndSettle();
+    final formulas = tester.widgetList<MathFormula>(find.byType(MathFormula));
+    expect(formulas, hasLength(3));
+    expect(formulas.every((formula) => formula.display), isTrue);
+    expect(find.byType(MathSource), findsNothing);
+    expect(formulas.first.tex, contains('x&=1\\\\\n'));
+    for (var i = 0; i < formulas.length; i++) {
+      await copyTouch(tester, find.byType(MathFormula).at(i));
+    }
+    expect(copied.sublist(copied.length - 3), [structured, matrix, scenario]);
+    expect(normalizeMath(r'$$x' + '\n' + r'y$$'), contains(r'\['));
+    expect(normalizeMath(r'\(x' + '\n' + r'y\)'), contains(r'\('));
+    expect(
+        normalizeMath(r'$\begin{cases}x=1\\', streaming: true),
+        contains(pendingMathLanguage));
+    expect(normalizeMath(r'$x +' + '\n' + 'y', streaming: true),
+        contains(pendingMathLanguage));
+    expect(normalizeMath(r'\(x +' + '\n' + 'y', streaming: true),
+        contains(pendingMathLanguage));
+    const invalidStreamingOpen = r'$ \begin{cases} note';
+    expect(normalizeMath(invalidStreamingOpen, streaming: true),
+        invalidStreamingOpen);
+    const invalidMatchedEnv = r'\(\begin{cases} note\)';
+    expect(normalizeMath(invalidMatchedEnv), invalidMatchedEnv);
+    expect(normalizeMath(r'$x$ \frac{1}', streaming: true), r'\(x\) \frac{1}');
+    expect(normalizeMath(r'$5 and $10' + '\n' + 'price', streaming: true),
+        isNot(contains(pendingMathLanguage)));
+    const fenced = r'$x' + '\n' + '```' + '\n' + r'y$' + '\n' + '```';
+    expect(normalizeMath(fenced), fenced);
+  });
+
   testWidgets('display environments stay math and copy original syntax',
       (tester) async {
     for (final raw in [

@@ -232,7 +232,7 @@ class SourceProjection {
     final close = open == r'$$'
         ? displayDollarCloser(source, i + 2)
         : closer != null
-            ? source.indexOf(closer, i + 2)
+            ? mathDelimiterCloser(source, i + 2, closer)
             : char == r'$'
                 ? inlineDollarCloser(source, i)
                 : -1;

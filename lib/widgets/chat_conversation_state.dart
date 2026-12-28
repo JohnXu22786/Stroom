@@ -9,10 +9,16 @@ class ChatConversationStateView extends StatelessWidget {
     super.key,
     required this.state,
     this.onRetry,
+    this.assistantEmoji,
+    this.assistantName,
+    this.assistantIntro,
   });
 
   final ChatConversationState state;
   final VoidCallback? onRetry;
+  final String? assistantEmoji;
+  final String? assistantName;
+  final String? assistantIntro;
 
   Widget _scrollableCenteredContent(
     BuildContext context,
@@ -59,14 +65,34 @@ class ChatConversationStateView extends StatelessWidget {
       return _scrollableCenteredContent(
         context,
         [
-          Icon(
-            Icons.error_outline,
-            color: Theme.of(context).colorScheme.error,
-            size: 36,
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              border: Border.all(
+                color: Theme.of(context).colorScheme.error.withValues(alpha: .6),
+              ),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.error_outline,
+                  color: Theme.of(context).colorScheme.error,
+                  size: 24,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  l10n.chatConversationLoadError,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 8),
-          Text(l10n.chatConversationLoadError),
-          TextButton.icon(
+          FilledButton.tonalIcon(
             onPressed: onRetry,
             icon: const Icon(Icons.refresh),
             label: Text(l10n.chatRetryLoadConversation),
@@ -75,9 +101,37 @@ class ChatConversationStateView extends StatelessWidget {
       );
     }
 
-    return _scrollableCenteredContent(
-      context,
-      [
+    return _scrollableCenteredContent(context, [
+      if (state == ChatConversationState.empty &&
+          (assistantEmoji?.isNotEmpty == true ||
+              assistantName?.isNotEmpty == true ||
+              assistantIntro?.isNotEmpty == true)) ...[
+        if (assistantEmoji?.isNotEmpty == true)
+          Text(assistantEmoji!, style: const TextStyle(fontSize: 60)),
+        if (assistantName?.isNotEmpty == true) ...[
+          const SizedBox(height: 12),
+          Text(
+            assistantName!,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
+          ),
+        ],
+        if (assistantIntro?.isNotEmpty == true) ...[
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Text(
+              assistantIntro!,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+            ),
+          ),
+        ],
+      ] else
         Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
@@ -90,7 +144,6 @@ class ChatConversationStateView extends StatelessWidget {
             ),
           ),
         ),
-      ],
-    );
+    ]);
   }
 }

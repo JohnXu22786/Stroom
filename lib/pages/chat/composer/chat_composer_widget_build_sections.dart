@@ -4,7 +4,7 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
   /// ── Pending attachments row (reorderable) ──
   Widget _buildPendingAttachmentsRow() {
     return Container(
-      height: 80,
+      height: 56 + MediaQuery.textScalerOf(context).scale(40),
       padding: const EdgeInsets.only(left: 12, top: 8),
       child: ReorderableListView.builder(
         scrollDirection: Axis.horizontal,
@@ -272,40 +272,45 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                       horizontal: 12,
                       vertical: 4,
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
+                    child: Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 4,
                       children: [
-                        Icon(Icons.edit_outlined, size: 16, color: cs.primary),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: ConstrainedText(
-                            AppLocalizations.of(context)!.chatEditMessage,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                              color: cs.primary,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Tooltip(
-                          message: AppLocalizations.of(context)!.actionClose,
-                          child: GestureDetector(
-                            onTap: widget.onEditCancel,
-                            // Small padding around the close icon for a slightly
-                            // larger touch target on mobile, kept subtle so the
-                            // right side does not read as a button next to the
-                            // bare left icon.
-                            child: Padding(
-                              padding: const EdgeInsets.all(2),
-                              child: Icon(
-                                Icons.close,
-                                size: 16,
-                                color: cs.onSurfaceVariant,
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.edit_outlined,
+                                size: 16, color: cs.primary),
+                            const SizedBox(width: 6),
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: (constraints.maxWidth - 124)
+                                    .clamp(72.0, double.infinity),
+                              ),
+                              child: ConstrainedText(
+                                AppLocalizations.of(context)!.chatEditMessage,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                  color: cs.primary,
+                                ),
                               ),
                             ),
+                          ],
+                        ),
+                        TextButton(
+                          key: const Key('editModeCancelButton'),
+                          onPressed: widget.onEditCancel,
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(48, 40),
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                          ),
+                          child: Text(
+                            AppLocalizations.of(context)!.actionCancel,
+                            style: TextStyle(color: cs.primary),
                           ),
                         ),
                       ],
@@ -342,7 +347,7 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                     TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
-                      color: cs.onErrorContainer,
+                      color: cs.onSurface,
                     ),
                   ),
             ),
@@ -360,7 +365,7 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
               padding: const EdgeInsets.only(
                 left: 12,
                 right: 12,
-                top: 6,
+                top: 4,
                 bottom: 0,
               ),
               child: Row(
@@ -383,25 +388,22 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                             Opacity(opacity: value, child: child),
                         child: Container(
                           key: const Key('editWarningPill'),
+                          width: double.infinity,
                           decoration: BoxDecoration(
-                            color: cs.errorContainer.withValues(alpha: 0.4),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: cs.error.withValues(alpha: 0.3),
-                              width: 1,
-                            ),
+                            color: cs.surfaceContainerHigh,
+                            borderRadius: BorderRadius.circular(18),
                           ),
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 4,
+                            horizontal: 16,
+                            vertical: 10,
                           ),
                           child: Row(
-                            mainAxisSize: MainAxisSize.min,
+                            mainAxisSize: MainAxisSize.max,
                             children: [
                               Icon(
-                                Icons.warning_amber_rounded,
+                                Icons.info_outline,
                                 size: 16,
-                                color: cs.error,
+                                color: cs.onSurfaceVariant,
                               ),
                               const SizedBox(width: 6),
                               Flexible(
@@ -412,7 +414,7 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                                         style: TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w500,
-                                          color: cs.onErrorContainer,
+                                          color: cs.onSurface,
                                         ),
                                       )
                                     : ConstrainedBox(
@@ -429,7 +431,7 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                                             style: TextStyle(
                                               fontSize: 13,
                                               fontWeight: FontWeight.w500,
-                                              color: cs.onErrorContainer,
+                                              color: cs.onSurface,
                                             ),
                                           ),
                                         ),

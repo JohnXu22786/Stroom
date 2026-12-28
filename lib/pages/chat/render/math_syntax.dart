@@ -6,9 +6,8 @@
 // ChatGPT-style renderers converge on:
 //
 // * `$…$` is inline maths when the opening `$` is followed by a non-space,
-//   the closing `$` is preceded by a non-space and not followed by a digit,
-//   and both are on one line — so `$5 and $10`, `$5-$10`, `5$ 和 10$` stay
-//   prose;
+//   the closing `$` is preceded by a non-space and not followed by a digit;
+//   multi-line bodies are also allowed, while prices stay prose;
 // * `$$…$$` is display maths and may span lines;
 // * `\(…\)` and `\[…\]` are passed through (gpt_markdown parses them itself);
 // * nothing inside code (fences or code spans) is touched, and `\$` is a
@@ -60,7 +59,47 @@ String dollarBody(String tex) => isMathBody(tex.trim()) || tex.trim().isEmpty
 const pendingMathLanguage = 'dsh-math-pending';
 
 final displayEnvironment =
-    RegExp(r'\\begin\{((?:equation|align|gather)\*?)\}[\s\S]+?\\end\{\1\}');
+    RegExp(r'\\begin\{((?:equation|align|gather|multline|flalign|alignat|split|aligned|alignedat|cases|matrix|pmatrix|bmatrix|Bmatrix|vmatrix|Vmatrix|smallmatrix)\*?)\}[\s\S]+?\\end\{\1\}');
+
+final _structuredEnvironment = RegExp(
+    r'\\begin\{((?:equation|align|gather|multline|flalign|alignat|split|aligned|alignedat|cases|matrix|pmatrix|bmatrix|Bmatrix|vmatrix|Vmatrix|smallmatrix)\*?)\}');
+
+bool _startsStructuredMath(String body) =>
+    _structuredEnvironment.matchAsPrefix(body) != null;
+
+bool _isStructuredMath(String body) {
+  final begin = _structuredEnvironment.firstMatch(body);
+  if (begin == null) return false;
+  final environment = begin.group(1)!;
+  return body.indexOf(r'\end{' + environment + '}', begin.end) >= 0;
+}
+
+/// Repair a single trailing slash used as an alignment row break.
+String _repairMathRowBreaks(String body) {
+  if (!RegExp(r'\\begin\{(?:align\*?|aligned|alignat\*?|alignedat|split|cases)\}')
+      .hasMatch(body)) return body;
+  final output = StringBuffer();
+  for (var i = 0; i < body.length; i++) {
+    if (body.codeUnitAt(i) != _backslash) {
+      output.write(body[i]);
+      continue;
+    }
+    var end = i;
+    while (end < body.length && body.codeUnitAt(end) == _backslash) {
+      end++;
+    }
+    final lineBreak = end < body.length &&
+        (body.codeUnitAt(end) == _newline ||
+            (body.codeUnitAt(end) == 0x0D &&
+                end + 1 < body.length && body.codeUnitAt(end + 1) == _newline));
+    if (lineBreak && end - i == 1) {
+      output.write(String.fromCharCode(_backslash));
+    }
+    output.write(body.substring(i, end));
+    i = end - 1;
+  }
+  return output.toString();
+}
 
 /// [source] with `$$…$$` rewritten to `\[…\]` and `$…$` to `\(…\)`.
 ///
@@ -86,19 +125,31 @@ String normalizeMath(String source,
       .run();
 }
 
+/// Whether the `$` at [open] is a valid inline-math opener.
+bool _inlineDollarCanOpen(String text, int open) {
+  if (open + 1 >= text.length) return false;
+  if (open > 0 && text.codeUnitAt(open - 1) == _dollar) return false;
+  final first = text.codeUnitAt(open + 1);
+  return first != _dollar &&
+      (first == _newline || first == 0x0D || !_isSpace(first));
+}
+
 /// Whether the `$` at [open] starts inline maths, and where its closing `$`
 /// is (-1 when it is prose).
 int inlineDollarCloser(String text, int open) {
   final n = text.length;
-  if (open + 1 >= n) return -1;
-  if (open > 0 && text.codeUnitAt(open - 1) == _dollar) return -1;
+  if (!_inlineDollarCanOpen(text, open)) return -1;
   final first = text.codeUnitAt(open + 1);
-  if (first == _dollar || _isSpace(first)) return -1;
   var k = open + 1;
   while (k < n) {
     final c = text.codeUnitAt(k);
-    // One line only; and a backtick means the `$` belongs to code nearby.
-    if (c == _newline || c == _backtick) return -1;
+    // Math can span lines, but not code spans or fenced code blocks.
+    if (c == _backtick) return -1;
+    if (c == _newline) {
+      final lineEnd = text.indexOf('\n', k + 1);
+      final line = text.substring(k + 1, lineEnd < 0 ? n : lineEnd);
+      if (_Fence.open(line) != null) return -1;
+    }
     if (c == _backslash && k + 1 < n) {
       k += 2;
       continue;
@@ -110,7 +161,9 @@ int inlineDollarCloser(String text, int open) {
   // Half of a `$$`.
   if (k + 1 < n && text.codeUnitAt(k + 1) == _dollar) return -1;
   // `$5 and $10`: the closer hugs the text before it, never a space.
-  if (_isSpace(text.codeUnitAt(k - 1))) return -1;
+  if (_isSpace(text.codeUnitAt(k - 1)) &&
+      (!text.substring(open + 1, k).contains('\n') ||
+          text.substring(open + 1, k).trim().isEmpty)) return -1;
   // `$5-$10`, `$5，$10`: a closer followed by a digit is the next price.
   if (k + 1 < n && _isDigit(text.codeUnitAt(k + 1))) return -1;
   final body = text.substring(open + 1, k);
@@ -131,6 +184,21 @@ int inlineDollarCloser(String text, int open) {
   return k;
 }
 
+/// Closer for `\(...\)` / `\[...\]`, refusing to cross a Markdown fence.
+int mathDelimiterCloser(String text, int from, String closer) {
+  final end = text.indexOf(closer, from);
+  if (end < 0) return -1;
+  for (var newline = text.indexOf('\n', from);
+      newline >= 0 && newline < end;
+      newline = text.indexOf('\n', newline + 1)) {
+    final lineStart = newline + 1;
+    final lineEnd = text.indexOf('\n', lineStart);
+    final line = text.substring(lineStart, lineEnd < 0 ? text.length : lineEnd);
+    if (_Fence.open(line) != null) return -1;
+  }
+  return end;
+}
+
 /// `5 and 10` between two dollars (`$5 and 10$`): an amount followed by words
 /// and nothing a formula would contain.
 bool _readsAsPrices(String body) {
@@ -140,6 +208,9 @@ bool _readsAsPrices(String body) {
   final candidate = body.replaceFirst(RegExp(r'\s[*_~]+$'), '');
   return !candidate.contains(RegExp(r'[\\^_{}=+<>*/×÷−-]'));
 }
+
+bool _looksLikeMultilineMath(String body) =>
+    RegExp(r'[\\^_{}=+<>*/×÷−-]').hasMatch(body);
 
 /// The closing `$$` of a display formula whose body starts at [from], or
 /// -1. The formula does not run into a code fence.
@@ -190,7 +261,8 @@ class _MathScanner {
       _out.write(r'\[0\]');
       return;
     }
-    final body = text.substring(start + delimiter, stop - delimiter);
+    final body = _repairMathRowBreaks(
+        text.substring(start + delimiter, stop - delimiter));
     _out
       ..write(r'\[')
       ..write(text[start] == r'$' ? dollarBody(body) : body)
@@ -330,14 +402,21 @@ class _MathScanner {
           i = env.end;
           continue;
         }
+        if (streaming &&
+            text.substring(lineStart, i).trim().isEmpty &&
+            _structuredEnvironment.matchAsPrefix(text, i) != null) {
+          _pending(i, 0, lineStart);
+          return _out.toString();
+        }
         final next = text.codeUnitAt(i + 1);
         if (next == _openBracket || text[i + 1] == '(') {
-          final close =
-              text.indexOf(next == _openBracket ? r'\]' : r'\)', i + 2);
+          final close = mathDelimiterCloser(
+              text, i + 2, next == _openBracket ? r'\]' : r'\)');
           if (close >= 0) {
             final body = text.substring(i + 2, close);
             final formula = isMathBody(body.trim());
-            if (next == _openBracket && formula) {
+            if ((next == _openBracket && formula) ||
+                _isStructuredMath(body)) {
               _display(i, close + 2);
             } else if (!formula) {
               // Keep escaped punctuation visible in the index and prevent
@@ -353,7 +432,11 @@ class _MathScanner {
             continue;
           }
         }
-        if (next == _openBracket && streaming && !text.contains(r'\]', i + 2)) {
+        if ((next == _openBracket || text[i + 1] == '(') &&
+            streaming &&
+            mathDelimiterCloser(
+                    text, i + 2, next == _openBracket ? r'\]' : r'\)') <
+                0) {
           _pending(i, 2, lineStart);
           return _out.toString();
         }
@@ -380,12 +463,29 @@ class _MathScanner {
         }
         final end = inlineDollarCloser(text, i);
         if (end != -1) {
-          _out
-            ..write(r'\(')
-            ..write(dollarBody(text.substring(i + 1, end)))
-            ..write(r'\)');
+          final body = text.substring(i + 1, end);
+          if (_isStructuredMath(body)) {
+            _display(i, end + 1, delimiter: 1);
+          } else {
+            _out
+              ..write(r'\(')
+              ..write(dollarBody(body))
+              ..write(r'\)');
+          }
           i = end + 1;
           continue;
+        }
+        if (streaming &&
+            _inlineDollarCanOpen(text, i) &&
+            _startsStructuredMath(text.substring(i + 1))) {
+          _pending(i, 1, lineStart);
+          return _out.toString();
+        }
+        final remaining = text.substring(i + 1);
+        if (streaming && remaining.contains('\n') &&
+            _looksLikeMultilineMath(remaining) && !_readsAsPrices(remaining)) {
+          _pending(i, 1, lineStart);
+          return _out.toString();
         }
       }
       _out.writeCharCode(c);

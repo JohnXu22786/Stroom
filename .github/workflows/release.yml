@@ -329,15 +329,21 @@ jobs:
           pub-cache: true
       - run: |
           sudo apt-get update -y
-          sudo apt-get install -y clang cmake ninja-build pkg-config libwebkit2gtk-4.1-dev libxi-dev libgtk-3-dev liblzma-dev libmpv-dev libayatana-appindicator3-dev libsecret-1-dev
+          sudo apt-get install -y clang cmake ninja-build pkg-config librsvg2-dev libseccomp-dev zlib1g-dev libxi-dev libgtk-3-dev liblzma-dev libmpv-dev libayatana-appindicator3-dev libsecret-1-dev
       - run: flutter create --platforms=linux .
       - run: flutter pub get
       - run: flutter build linux --release --dart-define-from-file=build-info.json
       - name: Create Linux archive
         run: |
           cd build/linux/x64/release/bundle
-          if [ -f data/flutter_assets/assets/vendor/science/render.html ]; then
+          # Manual rebuilds may check out tags that predate offline diagrams.
+          if [ -f "$GITHUB_WORKSPACE/linux/science/CMakeLists.txt" ]; then
             test -x lib/stroom_science
+            for asset in worker.js files.bin tex.aot WAMR-LICENSE.txt QuickJS-LICENSE.txt; do
+              test -s "lib/science/$asset"
+            done
+            test -s data/flutter_assets/assets/vendor/science/NOTICES.txt
+            test ! -f data/flutter_assets/assets/vendor/science/engine.js
             cp "$GITHUB_WORKSPACE/README.md" README.md
           fi
           zip -r "$GITHUB_WORKSPACE/stroom-linux-x64-release-$TAG.zip" .

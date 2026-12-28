@@ -964,6 +964,15 @@ class _ChatPageState extends ConsumerState<ChatPage>
                             state: currentConversation == null
                                 ? ChatConversationState.noConversation
                                 : ChatConversationState.empty,
+                            assistantEmoji: currentConversation == null
+                                ? null
+                                : assistant?.emoji,
+                            assistantName: currentConversation == null
+                                ? null
+                                : assistant?.name,
+                            assistantIntro: currentConversation == null
+                                ? null
+                                : assistant?.description,
                           ),
                         ),
                       ),
@@ -984,6 +993,15 @@ class _ChatPageState extends ConsumerState<ChatPage>
               currentDraftAttachments: currentDraftAttachments,
             );
 
+      // Keep the floating chat header at the full page width while the
+      // transcript and composer share a readable center column on desktop.
+      Widget centeredConversationContent(Widget child) => Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 864),
+              child: child,
+            ),
+          );
+
       return RepaintBoundary(
         key: const ValueKey('chat-page-layout'),
         child: Container(
@@ -999,12 +1017,17 @@ class _ChatPageState extends ConsumerState<ChatPage>
                       ),
                     ),
                     // Keep chat interactions in a bounded, nonzero viewport.
-                    Expanded(flex: 3, child: chatContent),
                     Expanded(
                       flex: 3,
-                      child: SingleChildScrollView(
-                        key: const ValueKey('chat-page-composer-scroll'),
-                        child: composer,
+                      child: centeredConversationContent(chatContent),
+                    ),
+                    Expanded(
+                      flex: 3,
+                      child: centeredConversationContent(
+                        SingleChildScrollView(
+                          key: const ValueKey('chat-page-composer-scroll'),
+                          child: composer,
+                        ),
                       ),
                     ),
                   ],
@@ -1023,25 +1046,32 @@ class _ChatPageState extends ConsumerState<ChatPage>
                     else
                       ...headerChildren,
                     if (shortKeyboardViewport) ...[
-                      Flexible(flex: 0, child: chatContent),
-                      Expanded(child: composer),
+                      Flexible(
+                        flex: 0,
+                        child: centeredConversationContent(chatContent),
+                      ),
+                      Expanded(child: centeredConversationContent(composer)),
                     ] else
-                      Expanded(child: LayoutBuilder(builder: (_, remaining) {
-                        // Reserve some space for messages and bound the
-                        // composer by the real height left below the toolbar.
-                        // Keep chatContent stable as the keyboard animates.
-                        final limit = remaining.maxHeight - 40;
-                        return Column(children: [
-                          Expanded(child: chatContent),
-                          ConstrainedBox(
-                            constraints: BoxConstraints(
-                                maxHeight: limit < 400
-                                    ? limit.clamp(0.0, 400.0)
-                                    : double.infinity),
-                            child: composer,
-                          ),
-                        ]);
-                      })),
+                      Expanded(
+                        child: centeredConversationContent(
+                          LayoutBuilder(builder: (_, remaining) {
+                            // Reserve some space for messages and bound the
+                            // composer by the real height left below the toolbar.
+                            // Keep chatContent stable as the keyboard animates.
+                            final limit = remaining.maxHeight - 40;
+                            return Column(children: [
+                              Expanded(child: chatContent),
+                              ConstrainedBox(
+                                constraints: BoxConstraints(
+                                    maxHeight: limit < 400
+                                        ? limit.clamp(0.0, 400.0)
+                                        : double.infinity),
+                                child: composer,
+                              ),
+                            ]);
+                          }),
+                        ),
+                      ),
                   ],
                 ),
         ),

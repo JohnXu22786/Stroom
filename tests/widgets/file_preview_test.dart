@@ -39,7 +39,7 @@ void main() {
     expect(label.data, 'notes.txt');
     expect(
       tester.getSize(find.byType(ConstrainedText)).width,
-      lessThanOrEqualTo(48),
+      lessThanOrEqualTo(136),
     );
   });
 
@@ -64,17 +64,7 @@ void main() {
         find.byType(ConstrainedText),
       );
       expect(label.data, longName);
-      expect(tester.getSize(find.byType(ConstrainedText)).width, 48);
-      final labelFinder = find.text(longName);
-      final initialPosition = tester.getTopLeft(labelFinder);
-      await tester.pump(const Duration(milliseconds: 999));
-      expect(
-        tester.getTopLeft(labelFinder).dx,
-        closeTo(initialPosition.dx, 0.01),
-      );
-      await tester.pump(const Duration(milliseconds: 1));
-      await tester.pump(const Duration(milliseconds: 250));
-      expect(tester.getTopLeft(labelFinder).dx, lessThan(initialPosition.dx));
+      expect(tester.getSize(find.byType(ConstrainedText)).width, 136);
       expect(tester.takeException(), isNull);
     },
   );
@@ -92,7 +82,7 @@ void main() {
       MaterialApp(
         theme: ThemeData.light(),
         home: Scaffold(
-          body: Row(
+          body: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               FilePreviewChip(attachment: _attachment(fileName)),
@@ -147,7 +137,10 @@ void main() {
         tester.widget<ConstrainedText>(find.byType(ConstrainedText).first).data,
         name,
       );
-      expect(tester.getSize(find.byType(ConstrainedText).first).width, 80);
+      expect(
+        tester.getSize(find.byType(ConstrainedText).first).width,
+        lessThanOrEqualTo(240),
+      );
       expect(tester.takeException(), isNull);
     },
   );

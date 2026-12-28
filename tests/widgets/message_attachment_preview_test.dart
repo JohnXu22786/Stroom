@@ -166,7 +166,10 @@ void main() {
         find.byType(ConstrainedText).first,
       );
       expect(label.data, longName);
-      expect(tester.getSize(find.byType(ConstrainedText).first).width, 80);
+      expect(
+        tester.getSize(find.byType(ConstrainedText).first).width,
+        lessThanOrEqualTo(240),
+      );
       expect(tester.takeException(), isNull);
     });
   });

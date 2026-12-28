@@ -751,16 +751,17 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
             // ── Pending attachments row (reorderable) ──
             if (hasAttachments) _buildPendingAttachmentsRow(),
 
-            // ── Edit mode capsule / data-loss warning pill ──
-            // The warning replaces the capsule in its row while visible;
-            // dismissal fades the pill out before the capsule fades back in.
-            if (widget.editingMessageId != null && !pinEditWarning)
-              _editWarningVisible
-                  ? _buildEditWarningPill(
-                      cs: cs,
-                      fadingOut: _editWarningFadingOut,
-                    )
-                  : _buildEditModeCapsule(cs: cs),
+            // Keep the safety note separate from the edit controls so the
+            // user can read it and still cancel editing from this row.
+            if (widget.editingMessageId != null &&
+                _editWarningVisible &&
+                !pinEditWarning)
+              _buildEditWarningPill(
+                cs: cs,
+                fadingOut: _editWarningFadingOut,
+              ),
+            if (widget.editingMessageId != null)
+              _buildEditModeCapsule(cs: cs),
             // ── Input row ──
             _buildInputRow(cs: cs),
             _buildChipsSettingsRow(

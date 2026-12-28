@@ -153,10 +153,7 @@ Future<void> _edit(WidgetTester tester, {required bool last}) async {
 /// The close (X) button of the composer's edit capsule (only present when
 /// the capsule — not the warning pill — is shown).
 Finder _editCapsuleCloseButton() {
-  return find.descendant(
-    of: find.byType(ChatComposerWidget),
-    matching: find.byIcon(Icons.close),
-  );
+  return find.byKey(const Key('editModeCancelButton'));
 }
 
 void main() {
@@ -175,8 +172,7 @@ void main() {
   group('ChatPage edit data-loss warning', () {
     testWidgets(
       'editing a user message with newer messages below reveals the '
-      'warning immediately, centered in the composer and replacing the '
-      'capsule, with a close button',
+      'warning appears above an edit row with an accessible cancel action',
       (tester) async {
         // user_0 has assistant_1 and user_2 below it.
         await _pumpLoadedChatPage(tester, _alternatingMessages(3));
@@ -187,8 +183,8 @@ void main() {
         // Revealed immediately — no keyboard/fallback wait.
         expect(find.text(_warningText), findsOneWidget);
         expect(find.byKey(_closeButtonKey), findsOneWidget);
-        // The pill replaces the capsule in its row while visible.
-        expect(find.text(_capsuleText), findsNothing);
+        expect(find.text(_capsuleText), findsOneWidget);
+        expect(_editCapsuleCloseButton(), findsOneWidget);
         // It sits in the composer (not the message display area)…
         expect(
           find.ancestor(
@@ -197,18 +193,18 @@ void main() {
           ),
           findsOneWidget,
         );
-        // …horizontally centered on the capsule's row.
+        // …centered in the composer.
         final composerCenter = tester.getCenter(
           find.byType(ChatComposerWidget),
         );
         final pillCenter = tester.getCenter(find.byKey(_pillKey));
         expect((pillCenter.dx - composerCenter.dx).abs(), lessThan(1.0));
 
-        // Close: the pill fades out first, then the capsule returns.
+        // Dismiss the safety note while keeping the edit controls available.
         await tester.tap(find.byKey(_closeButtonKey));
         await tester.pump();
         expect(find.text(_warningText), findsOneWidget);
-        expect(find.text(_capsuleText), findsNothing);
+        expect(find.text(_capsuleText), findsOneWidget);
         await tester.pump(_fadeDuration);
         expect(find.text(_warningText), findsNothing);
         expect(find.text(_capsuleText), findsOneWidget);
@@ -322,14 +318,13 @@ void main() {
       await _edit(tester, last: false);
       await tester.pump();
       expect(find.text(_warningText), findsOneWidget);
-      expect(find.text(_capsuleText), findsNothing);
+      expect(find.text(_capsuleText), findsOneWidget);
 
       // The countdown starts after the fade-in completes (300ms fade-in +
       // 2s hold = 2.3s): at 2s the pill is still fully visible…
       await tester.pump(const Duration(seconds: 2));
       expect(find.text(_warningText), findsOneWidget);
-      // …then the countdown fires, the pill fades out and is removed, and
-      // the edit capsule is back in its row.
+      // …then the countdown fires and the pill fades out.
       await tester.pump(const Duration(milliseconds: 600));
       expect(find.text(_warningText), findsNothing);
       expect(find.text(_capsuleText), findsOneWidget);
@@ -380,8 +375,7 @@ void main() {
         await tester.pump();
         expect(find.text(_warningText), findsOneWidget);
 
-        // Let the warning auto-hide (fade-in 300ms + 2s hold, then the
-        // fade-out completes), then cancel via the capsule's X.
+        // Let the warning auto-hide, then cancel via the edit row.
         await tester.pump(const Duration(seconds: 2));
         await tester.pump(const Duration(milliseconds: 600));
         expect(find.text(_capsuleText), findsOneWidget);

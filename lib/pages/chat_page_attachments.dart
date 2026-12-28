@@ -5,7 +5,110 @@ extension _ChatPageAttachmentsExt on _ChatPageState {
     return MessageAttachmentPreview(
       attachment: att,
       onTap: () => _showAttachmentPreview(att),
+      onMore: () => _showAttachmentActions(att),
     );
+  }
+
+  void _showAttachmentActions(Attachment attachment) {
+    final l10n = AppLocalizations.of(context)!;
+    Widget actions(BuildContext panelContext) => SafeArea(
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+                child: Text(
+                  attachment.fileName,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(panelContext).textTheme.titleMedium,
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.visibility_outlined),
+                title: Text(l10n.mediaPreview),
+                onTap: () {
+                  Navigator.of(panelContext).pop();
+                  _showAttachmentPreview(attachment);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.download_outlined),
+                title: Text(l10n.actionSave),
+                onTap: () {
+                  Navigator.of(panelContext).pop();
+                  _saveAttachmentToDevice(attachment);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final viewportWidth = MediaQuery.sizeOf(context).width;
+    if (viewportWidth >= 600) {
+      showDialog<void>(
+        context: context,
+        builder: (dialogContext) => Dialog(
+          constraints: BoxConstraints(
+            maxWidth: 448,
+            maxHeight: MediaQuery.sizeOf(dialogContext).height * 0.8,
+          ),
+          child: actions(dialogContext),
+        ),
+      );
+    } else {
+      showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        isScrollControlled: true,
+        constraints: BoxConstraints(
+          maxWidth: double.infinity,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+        ),
+        builder: actions,
+      );
+    }
+  }
+
+  Future<void> _saveAttachmentToDevice(Attachment attachment) async {
+    final l10n = AppLocalizations.of(context)!;
+    try {
+      final data = await AttachmentStorage.readFile(attachment.storagePath);
+      if (data == null || data.isEmpty) {
+        throw StateError(l10n.chatCannotLoadFile);
+      }
+      final extension = p.extension(attachment.fileName).replaceFirst('.', '');
+      final output = await saveFileWithType(
+        fileName: attachment.fileName,
+        bytes: data,
+        extensions: extension.isEmpty ? const [] : [extension],
+        mimeType: attachment.mimeType,
+        initialDirectory: SystemPickDirectories.documents(),
+      );
+      if (output != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              l10n.chatSavedToPath(filePickerLocationLabel(output)),
+            ),
+          ),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.chatSaveFailed(error.toString()))),
+        );
+      }
+    }
   }
 
   /// Returns true if the attachment is a text-based file that can be

@@ -558,79 +558,30 @@ class _StreamingSearchOccurrenceCount {
 }
 
 extension _ChatPageBubblesExt on _ChatPageState {
-  /// Error bubble for failed AI messages with status code, response body
-  /// and original error text.
+  /// Compact error alert. Raw request and response information is available
+  /// through the details action instead of expanding the transcript inline.
   Widget _buildErrorMessageBubble({
     required BuildContext context,
     required TextMessage message,
     required ChatMessage? chatMsg,
-    required bool isDark,
+    required VoidCallback? onRetry,
   }) {
-    // Extract error details from rawResponse
-    final resp = chatMsg?.rawResponse ?? {};
-    final statusCode = resp['statusCode'];
-    final responseBodyData = resp['data'];
-    final responseError = resp['error'];
-    final originalErrorText = message.text.replaceAll('错误: ', '');
-
-    // Build the list of error info widgets
-    final errorWidgets = <Widget>[];
-
-    // Status Code (new — shown first)
-    if (statusCode != null) {
-      errorWidgets.add(
-        SelectableText(
-          'Status Code: $statusCode',
-          style: TextStyle(
-            color: isDark ? Colors.red[200] : Colors.red[800],
-            fontSize: 13,
-          ),
-        ),
-      );
-    }
-
-    // Response Body error (new — shown second)
-    if (responseBodyData != null || responseError != null) {
-      final bodyText = responseBodyData != null
-          ? formatErrorValueForDisplay(responseBodyData)
-          : formatErrorValueForDisplay(responseError);
-      errorWidgets.add(
-        SelectableText(
-          bodyText,
-          style: TextStyle(
-            color: isDark ? Colors.red[200] : Colors.red[800],
-            fontSize: 13,
-          ),
-        ),
-      );
-    }
-
-    // Blank line before original error
-    if (errorWidgets.isNotEmpty && originalErrorText.isNotEmpty) {
-      errorWidgets.add(const SizedBox(height: 8));
-    }
-
-    // Original error (DIO Exception etc.)
-    if (originalErrorText.isNotEmpty) {
-      errorWidgets.add(
-        SelectableText(
-          originalErrorText,
-          style: TextStyle(
-            color: isDark ? Colors.red[200] : Colors.red[800],
-            fontSize: 13,
-          ),
-        ),
-      );
-    }
+    final cs = Theme.of(context).colorScheme;
+    final details = chatMsg?.rawResponse;
+    final responseText = details == null
+        ? ''
+        : formatErrorValueForDisplay(
+            details['data'] ?? details['error'] ?? details,
+          );
+    final errorText = message.text.replaceFirst('错误: ', '').trim();
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 2),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: (isDark ? Colors.red[900] : Colors.red[50])!.withValues(
-          alpha: 0.7,
-        ),
-        borderRadius: BorderRadius.circular(8),
+        color: cs.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: cs.outlineVariant.withValues(alpha: .65)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -642,7 +593,7 @@ extension _ChatPageBubblesExt on _ChatPageState {
               Icon(
                 Icons.info_outline,
                 size: 14,
-                color: isDark ? Colors.red[300] : Colors.red[700],
+                color: cs.error,
               ),
               const SizedBox(width: 4),
               Flexible(
@@ -651,7 +602,7 @@ extension _ChatPageBubblesExt on _ChatPageState {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: isDark ? Colors.red[300] : Colors.red[700],
+                    color: cs.onSurface,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
@@ -659,34 +610,37 @@ extension _ChatPageBubblesExt on _ChatPageState {
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          ...errorWidgets,
-          if (chatMsg != null &&
-              (chatMsg.rawRequest != null || chatMsg.rawResponse != null))
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: TextButton.icon(
-                icon: Icon(
-                  Icons.preview,
-                  size: 14,
-                  color: isDark ? Colors.red[300] : Colors.red[700],
-                ),
-                label: ConstrainedText(
-                  AppLocalizations.of(context)!.chatViewErrorDetails,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: isDark ? Colors.red[300] : Colors.red[700],
+          if (errorText.isNotEmpty || responseText.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            SelectableText(
+              errorText.isNotEmpty ? errorText : responseText,
+              style: TextStyle(color: cs.onSurface),
+            ),
+          ],
+          if (onRetry != null ||
+              (chatMsg != null &&
+                  (chatMsg.rawRequest != null || chatMsg.rawResponse != null)))
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (onRetry != null)
+                  FilledButton.tonalIcon(
+                    onPressed: onRetry,
+                    icon: const Icon(Icons.refresh),
+                    label: Text(AppLocalizations.of(context)!.actionRetry),
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                onPressed: () => _showErrorDetailDialog(context, message.id),
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-              ),
+                if (chatMsg != null &&
+                    (chatMsg.rawRequest != null || chatMsg.rawResponse != null))
+                  TextButton.icon(
+                    icon: const Icon(Icons.preview, size: 18),
+                    label: Text(
+                      AppLocalizations.of(context)!.chatViewErrorDetails,
+                    ),
+                    onPressed: () => _showErrorDetailDialog(context, message.id),
+                  ),
+              ],
             ),
         ],
       ),
@@ -1279,17 +1233,12 @@ extension _ChatPageBubblesExt on _ChatPageState {
             Padding(
               key: const ValueKey('assistant-message-attachment-area'),
               padding: const EdgeInsets.only(top: 8, bottom: 4),
-              child: SizedBox(
-                height: 120,
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  scrollDirection: Axis.horizontal,
-                  itemCount: assistantAttachments.length,
-                  itemBuilder: (context, index) =>
-                      _buildMessageAttachmentPreview(
-                    assistantAttachments[index],
-                  ),
-                ),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: assistantAttachments
+                    .map(_buildMessageAttachmentPreview)
+                    .toList(),
               ),
             ),
         ],
@@ -1332,24 +1281,13 @@ extension _ChatPageBubblesExt on _ChatPageState {
               right: 4,
               bottom: hasText ? 8 : 4,
             ),
-            child: SizedBox(
-              height: 120,
-              child: ListView.builder(
-                // 不用 reverse（原实现为让横条贴住气泡右缘而 reverse，
-                // 但会把可见顺序镜像成待发/API 发送顺序的反向——模型按
-                // 请求顺序读文件，记录里却倒着显示）。shrinkWrap 让横条
-                // 收缩到内容宽度，靠外层 Column 的 end 对齐贴住右缘；
-                // 顺序即附件列表顺序（第一个文件最左，与待发条一致）。
-                // 溢出时视口默认停靠 offset 0 → 第一个文件可见，且懒
-                // 列表回收重建后同样回到首项（无状态可丢）。
-                shrinkWrap: true,
-                scrollDirection: Axis.horizontal,
-                itemCount: chatMsg!.attachments.length,
-                itemBuilder: (ctx, i) {
-                  final att = chatMsg.attachments[i];
-                  return _buildMessageAttachmentPreview(att);
-                },
-              ),
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              runSpacing: 4,
+              children: chatMsg!.attachments
+                  .map(_buildMessageAttachmentPreview)
+                  .toList(),
             ),
           ),
         if (hasText)
