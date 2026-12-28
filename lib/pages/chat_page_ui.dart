@@ -859,7 +859,7 @@ extension _ChatPageUiExt on _ChatPageState {
               size: 24, color: cs.primary),
           onPressed: () => showContextualActionMenu(
                   context: context,
-                  title: l.conversationsTitle,
+                  title: l.chatManageTopics,
                   status: status,
                   actions: [
                     ContextualAction(

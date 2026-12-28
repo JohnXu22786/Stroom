@@ -70,7 +70,7 @@ import 'app_localizations_zh.dart';
 /// property.
 abstract class AppLocalizations {
   AppLocalizations(String locale)
-      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -93,11 +93,11 @@ abstract class AppLocalizations {
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
-    delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-  ];
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
@@ -2827,6 +2827,12 @@ abstract class AppLocalizations {
   /// **'Attachment'**
   String get chatAttachment;
 
+  /// No description provided for @chatAttachmentDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachment details'**
+  String get chatAttachmentDetails;
+
   /// No description provided for @chatMessageHint.
   ///
   /// In en, this message translates to:
@@ -3286,6 +3292,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Topics'**
   String get chatTopics;
+
+  /// No description provided for @chatManageTopics.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage topics'**
+  String get chatManageTopics;
 
   /// No description provided for @chatAddMenu.
   ///
@@ -21264,16 +21276,16 @@ class _AppLocalizationsDelegate
 
   @override
   bool isSupported(Locale locale) => <String>[
-        'ar',
-        'de',
-        'en',
-        'es',
-        'fr',
-        'ja',
-        'ko',
-        'pt',
-        'zh',
-      ].contains(locale.languageCode);
+    'ar',
+    'de',
+    'en',
+    'es',
+    'fr',
+    'ja',
+    'ko',
+    'pt',
+    'zh',
+  ].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;

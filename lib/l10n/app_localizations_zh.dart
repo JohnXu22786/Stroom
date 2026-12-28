@@ -1539,6 +1539,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatAttachment => '附件';
 
   @override
+  String get chatAttachmentDetails => '附件详情';
+
+  @override
   String get chatMessageHint => '输入消息...';
 
   @override
@@ -1825,6 +1828,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get chatTopics => '话题';
+
+  @override
+  String get chatManageTopics => '管理话题';
 
   @override
   String get chatAddMenu => '附件与设置';
@@ -13692,6 +13698,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get chatAttachment => '附件';
 
   @override
+  String get chatAttachmentDetails => '附件详情';
+
+  @override
   String get chatMessageHint => '输入消息...';
 
   @override
@@ -13978,6 +13987,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get chatTopics => '话题';
+
+  @override
+  String get chatManageTopics => '管理话题';
 
   @override
   String get chatAddMenu => '附件与设置';

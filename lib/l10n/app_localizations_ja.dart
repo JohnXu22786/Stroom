@@ -1579,6 +1579,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get chatAttachment => 'アタッチメント';
 
   @override
+  String get chatAttachmentDetails => '添付ファイルの詳細';
+
+  @override
   String get chatMessageHint => 'メッセージを入力してください...';
 
   @override
@@ -1874,6 +1877,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get chatTopics => 'トピック';
+
+  @override
+  String get chatManageTopics => 'トピックを管理';
 
   @override
   String get chatAddMenu => '添付と設定';
@@ -14060,6 +14066,9 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get chatAttachment => 'アタッチメント';
 
   @override
+  String get chatAttachmentDetails => '添付ファイルの詳細';
+
+  @override
   String get chatMessageHint => 'メッセージを入力してください...';
 
   @override
@@ -14355,6 +14364,9 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get chatTopics => 'トピック';
+
+  @override
+  String get chatManageTopics => 'トピックを管理';
 
   @override
   String get chatAddMenu => '添付と設定';

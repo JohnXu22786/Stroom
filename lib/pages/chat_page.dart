@@ -12,6 +12,7 @@ import '../l10n/app_localizations.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:cross_cache/cross_cache.dart';
 import 'package:flutter_chat_core/flutter_chat_core.dart';
 import 'package:flutter_chat_ui/flutter_chat_ui.dart' hide ChatMessage;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -185,6 +186,11 @@ List<ChatMessage> mergeStreamingHistory(
 
 class _ChatPageState extends ConsumerState<ChatPage>
     with WidgetsBindingObserver {
+  // The keyed Chat child is replaced during the first history load. Keep its
+  // web cache alive across those replacements. CrossCache starts an unawaited
+  // IndexedDB open in its constructor, so it is shared for the app lifetime.
+  static final CrossCache _webChatCrossCache = CrossCache();
+
   ({String conversationId, String messageId})? _pendingReplyRead;
 
   bool _replyAvailableInChat(

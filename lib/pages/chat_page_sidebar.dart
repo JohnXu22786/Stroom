@@ -248,7 +248,7 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
       AppLocalizations l) {
     showContextualActionMenu(
       context: context,
-      title: l.assistantMoreActions,
+      title: l.chatManageTopics,
       actions: [
         ContextualAction(icon: Icons.search, label: l.chatSearchMessages,
             onPressed: () => widget.onSearchTopic(topic)),

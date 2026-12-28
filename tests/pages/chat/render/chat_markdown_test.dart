@@ -62,6 +62,14 @@ void main() {
     expect(SourceProjection(r'**a $x$ b**').slice(2, 3), r'$x$');
     expect(SourceProjection(r'**a $x$ b**').slice(0, 5), r'**a $x$ b**');
   });
+  test('mixed formula, table, code and diagram selection retains source', () {
+    const source = 'Start **bold** ' + r'$x$' +
+        '\n\n| Heading | Value |\n|---|---|\n| `code` | ' +
+        r'$y$' +
+        ' |\n\n```mermaid\ngraph TD\nA-->B\n```\n\nFinish';
+    final projection = SourceProjection(source);
+    expect(projection.selected(0, projection.plain), source);
+  });
   test('match repeated plain text and keep both kinds of math delimiters', () {
     final doc = SourceProjection(r'a $x$ a \(x\) a');
     expect(doc.slice(6, 7), r'\(x\)');

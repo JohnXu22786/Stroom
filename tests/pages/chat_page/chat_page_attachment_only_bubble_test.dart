@@ -7,6 +7,8 @@
 // text+attachment case).
 import 'package:stroom/pages/chat/widgets/message_action_row.dart'
     show UserMessageMenu;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
@@ -140,6 +142,53 @@ void main() {
   });
 
   group('ChatPage user message bubble visibility', () {
+    testWidgets('attachment actions show localized details and file name',
+        (tester) async {
+      await _pumpLoadedChatPage(tester, [
+        _userMessage(id: 'u', content: '', attachments: [_documentAttachment()])
+      ]);
+      await tester.tap(find.descendant(
+        of: find.byType(MessageAttachmentPreview),
+        matching: find.byIcon(Icons.more_vert),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.text('附件详情'), findsOneWidget);
+      expect(find.text('doc.txt'), findsNWidgets(2));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Linux attachment actions retain Save without file sharing',
+        (tester) async {
+      final previousPlatform = debugDefaultTargetPlatformOverride;
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      try {
+        await _pumpLoadedChatPage(tester, [
+          _userMessage(
+            id: 'u',
+            content: '',
+            attachments: [_documentAttachment()],
+          )
+        ]);
+        await tester.tap(find.descendant(
+          of: find.byType(MessageAttachmentPreview),
+          matching: find.byIcon(Icons.more_vert),
+        ));
+        await tester.pumpAndSettle();
+
+        final context = tester.element(find.byType(MessageAttachmentPreview));
+        final l10n = AppLocalizations.of(context)!;
+        expect(find.text(l10n.actionSave), findsOneWidget);
+        expect(
+          find.text(MaterialLocalizations.of(context).shareButtonLabel),
+          findsNothing,
+        );
+        expect(tester.takeException(), isNull);
+      } finally {
+        debugDefaultTargetPlatformOverride = previousPlatform;
+      }
+    });
+
     testWidgets('attachment-only message can open actions from its preview',
         (tester) async {
       await _pumpLoadedChatPage(tester, [

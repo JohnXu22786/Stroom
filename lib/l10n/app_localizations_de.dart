@@ -1393,8 +1393,7 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other:
           'Die $count ausgewählten Gespräche löschen? Dies kann nicht rückgängig gemacht werden.',
-      one:
-          'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
+      one: 'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
     );
     return '$_temp0';
   }
@@ -1659,6 +1658,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get chatAttachment => 'Anhang';
+
+  @override
+  String get chatAttachmentDetails => 'Anhangdetails';
 
   @override
   String get chatMessageHint => 'Nachricht eingeben …';
@@ -1987,6 +1989,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get chatTopics => 'Themen';
+
+  @override
+  String get chatManageTopics => 'Themen verwalten';
 
   @override
   String get chatAddMenu => 'Anhänge und Einstellungen';
@@ -14387,8 +14392,7 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
       locale: localeName,
       other:
           'Die $count ausgewählten Gespräche löschen? Dies kann nicht rückgängig gemacht werden.',
-      one:
-          'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
+      one: 'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
     );
     return '$_temp0';
   }
@@ -14653,6 +14657,9 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
 
   @override
   String get chatAttachment => 'Anhang';
+
+  @override
+  String get chatAttachmentDetails => 'Anhangdetails';
 
   @override
   String get chatMessageHint => 'Nachricht eingeben …';
@@ -14981,6 +14988,9 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
 
   @override
   String get chatTopics => 'Themen';
+
+  @override
+  String get chatManageTopics => 'Themen verwalten';
 
   @override
   String get chatAddMenu => 'Anhänge und Einstellungen';

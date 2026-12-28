@@ -1665,6 +1665,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get chatAttachment => 'Adjunto';
 
   @override
+  String get chatAttachmentDetails => 'Detalles del archivo adjunto';
+
+  @override
   String get chatMessageHint => 'Introduce un mensaje...';
 
   @override
@@ -1992,6 +1995,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get chatTopics => 'Temas';
+
+  @override
+  String get chatManageTopics => 'Gestionar temas';
 
   @override
   String get chatAddMenu => 'Archivos adjuntos y ajustes';
@@ -14688,6 +14694,9 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   String get chatAttachment => 'Adjunto';
 
   @override
+  String get chatAttachmentDetails => 'Detalles del archivo adjunto';
+
+  @override
   String get chatMessageHint => 'Introduce un mensaje...';
 
   @override
@@ -15015,6 +15024,9 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
 
   @override
   String get chatTopics => 'Temas';
+
+  @override
+  String get chatManageTopics => 'Gestionar temas';
 
   @override
   String get chatAddMenu => 'Archivos adjuntos y ajustes';

@@ -31,10 +31,8 @@ extension _ChatPageAttachmentsExt on _ChatPageState {
                 child: Row(
                   children: [
                     Expanded(
-                      child: ConstrainedText(
-                        attachment.fileName,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+                      child: Text(
+                        l10n.chatAttachmentDetails,
                         style: Theme.of(panelContext).textTheme.titleMedium,
                       ),
                     ),
@@ -45,6 +43,17 @@ extension _ChatPageAttachmentsExt on _ChatPageState {
                       icon: const Icon(Icons.close),
                     ),
                   ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                child: ConstrainedText(
+                  attachment.fileName,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(panelContext).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(panelContext).colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
               ListTile(

@@ -1024,13 +1024,37 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       }
 
-      expect(find.byIcon(Icons.preview), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.preview));
+      expect(find.byIcon(Icons.error_outline), findsOneWidget);
+      expect(find.text('发送失败'), findsNothing);
+      expect(find.textContaining('The connection closed before the assistant'),
+          findsOneWidget);
+      expect(find.text('查看详细错误'), findsOneWidget);
+      await tester.tap(find.text('查看详细错误'));
       await tester.pumpAndSettle();
       expect(find.textContaining('raw request and response data'), findsOneWidget);
       expect(find.textContaining('provider settings.'), findsOneWidget);
       Navigator.of(tester.element(find.byType(Dialog))).pop();
       await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _flushPendingTimers(tester);
+    });
+
+    testWidgets('empty error retains localized fallback text', (tester) async {
+      final error = ChatMessage(
+        id: 'a-error-empty',
+        role: 'assistant',
+        content: '错误: ',
+        isError: true,
+      );
+      final manager = _HangingStreamManager();
+
+      await tester.pumpWidget(_buildTestApp(manager, history: [error]));
+      for (int i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      expect(find.text('发送失败'), findsOneWidget);
+      expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       await _flushPendingTimers(tester);
     });

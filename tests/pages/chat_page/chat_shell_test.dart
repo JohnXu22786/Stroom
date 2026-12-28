@@ -725,6 +725,7 @@ void main() {
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
     await tester.pumpAndSettle();
+    expect(find.text('Manage topics'), findsOneWidget);
     await tester.tap(find.text('Search messages'));
     await tester.pumpAndSettle();
 

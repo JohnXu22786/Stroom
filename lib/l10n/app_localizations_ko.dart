@@ -1593,6 +1593,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get chatAttachment => '첨부 파일';
 
   @override
+  String get chatAttachmentDetails => '첨부 파일 세부정보';
+
+  @override
   String get chatMessageHint => '메시지를 입력하세요...';
 
   @override
@@ -1885,6 +1888,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get chatTopics => '주제';
+
+  @override
+  String get chatManageTopics => '주제 관리';
 
   @override
   String get chatAddMenu => '첨부 파일 및 설정';
@@ -14065,6 +14071,9 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get chatAttachment => '첨부 파일';
 
   @override
+  String get chatAttachmentDetails => '첨부 파일 세부정보';
+
+  @override
   String get chatMessageHint => '메시지를 입력하세요...';
 
   @override
@@ -14357,6 +14366,9 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get chatTopics => '주제';
+
+  @override
+  String get chatManageTopics => '주제 관리';
 
   @override
   String get chatAddMenu => '첨부 파일 및 설정';

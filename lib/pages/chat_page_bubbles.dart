@@ -574,79 +574,69 @@ extension _ChatPageBubblesExt on _ChatPageState {
             details['data'] ?? details['error'] ?? details,
           );
     final errorText = message.text.replaceFirst('错误: ', '').trim();
+    final displayErrorText = errorText.isNotEmpty
+        ? errorText
+        : responseText.isNotEmpty
+            ? responseText
+            : AppLocalizations.of(context)!.chatSendFailed;
 
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 2),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: cs.outlineVariant.withValues(alpha: .65)),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
           Row(
-            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Icon(
-                Icons.info_outline,
-                size: 14,
+                Icons.error_outline,
+                size: 20,
                 color: cs.error,
+                semanticLabel: AppLocalizations.of(context)!.chatSendFailed,
               ),
-              const SizedBox(width: 4),
-              Flexible(
-                child: ConstrainedText(
-                  AppLocalizations.of(context)!.chatSendFailed,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: cs.onSurface,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: SelectableText(
+                  displayErrorText,
+                  style: TextStyle(color: cs.onSurface),
                 ),
               ),
             ],
           ),
-          if (errorText.isNotEmpty || responseText.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            SelectableText(
-              errorText.isNotEmpty ? errorText : responseText,
-              style: TextStyle(color: cs.onSurface),
-            ),
-          ],
           if (onRetry != null || errorText.length > 120 ||
               (chatMsg != null &&
                   (chatMsg.rawRequest != null || chatMsg.rawResponse != null)))
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (onRetry != null)
-                  FilledButton.tonalIcon(
-                    onPressed: onRetry,
-                    icon: const Icon(Icons.refresh),
-                    label: Text(AppLocalizations.of(context)!.actionRetry),
-                  ),
-                if ((chatMsg != null &&
-                        (chatMsg.rawRequest != null ||
-                            chatMsg.rawResponse != null)) ||
-                    errorText.length > 120)
-                  TextButton.icon(
-                    icon: const Icon(Icons.preview, size: 18),
-                    label: Text(
-                      AppLocalizations.of(context)!.chatViewErrorDetails,
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 32, top: 8),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (onRetry != null)
+                    FilledButton.tonalIcon(
+                      onPressed: onRetry,
+                      icon: const Icon(Icons.refresh),
+                      label: Text(AppLocalizations.of(context)!.actionRetry),
                     ),
-                    onPressed: () => _showErrorDetailDialog(
-                      context,
-                      message.id,
-                      fallbackErrorText: errorText,
+                  if ((chatMsg != null &&
+                          (chatMsg.rawRequest != null ||
+                              chatMsg.rawResponse != null)) ||
+                      errorText.length > 120)
+                    TextButton.icon(
+                      icon: const Icon(Icons.expand_more, size: 18),
+                      label: Text(
+                        AppLocalizations.of(context)!.chatViewErrorDetails,
+                      ),
+                      onPressed: () => _showErrorDetailDialog(
+                        context,
+                        message.id,
+                        fallbackErrorText: errorText,
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
         ],
       ),

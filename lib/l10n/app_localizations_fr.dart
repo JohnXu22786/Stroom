@@ -1663,6 +1663,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get chatAttachment => 'Pièce jointe';
 
   @override
+  String get chatAttachmentDetails => 'Détails de la pièce jointe';
+
+  @override
   String get chatMessageHint => 'Saisissez un message…';
 
   @override
@@ -1992,6 +1995,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get chatTopics => 'Sujets';
+
+  @override
+  String get chatManageTopics => 'Gérer les sujets';
 
   @override
   String get chatAddMenu => 'Pièces jointes et paramètres';
@@ -14718,6 +14724,9 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   String get chatAttachment => 'Pièce jointe';
 
   @override
+  String get chatAttachmentDetails => 'Détails de la pièce jointe';
+
+  @override
   String get chatMessageHint => 'Saisissez un message…';
 
   @override
@@ -15047,6 +15056,9 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
 
   @override
   String get chatTopics => 'Sujets';
+
+  @override
+  String get chatManageTopics => 'Gérer les sujets';
 
   @override
   String get chatAddMenu => 'Pièces jointes et paramètres';

@@ -1666,6 +1666,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get chatAttachment => 'مرفق';
 
   @override
+  String get chatAttachmentDetails => 'تفاصيل المرفق';
+
+  @override
   String get chatMessageHint => 'اكتب رسالة...';
 
   @override
@@ -1981,6 +1984,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get chatTopics => 'المواضيع';
+
+  @override
+  String get chatManageTopics => 'إدارة المواضيع';
 
   @override
   String get chatAddMenu => 'المرفقات والإعدادات';
@@ -14575,6 +14581,9 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String get chatAttachment => 'مرفق';
 
   @override
+  String get chatAttachmentDetails => 'تفاصيل المرفق';
+
+  @override
   String get chatMessageHint => 'اكتب رسالة...';
 
   @override
@@ -14890,6 +14899,9 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get chatTopics => 'المواضيع';
+
+  @override
+  String get chatManageTopics => 'إدارة المواضيع';
 
   @override
   String get chatAddMenu => 'المرفقات والإعدادات';

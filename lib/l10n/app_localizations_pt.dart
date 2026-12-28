@@ -1656,6 +1656,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get chatAttachment => 'Anexo';
 
   @override
+  String get chatAttachmentDetails => 'Detalhes do anexo';
+
+  @override
   String get chatMessageHint => 'Digite uma mensagem...';
 
   @override
@@ -1982,6 +1985,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get chatTopics => 'Tópicos';
+
+  @override
+  String get chatManageTopics => 'Gerenciar tópicos';
 
   @override
   String get chatAddMenu => 'Anexos e configurações';
@@ -14646,6 +14652,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get chatAttachment => 'Anexo';
 
   @override
+  String get chatAttachmentDetails => 'Detalhes do anexo';
+
+  @override
   String get chatMessageHint => 'Digite uma mensagem...';
 
   @override
@@ -14972,6 +14981,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get chatTopics => 'Tópicos';
+
+  @override
+  String get chatManageTopics => 'Gerenciar tópicos';
 
   @override
   String get chatAddMenu => 'Anexos e configurações';

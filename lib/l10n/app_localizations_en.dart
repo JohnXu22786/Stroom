@@ -1636,6 +1636,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatAttachment => 'Attachment';
 
   @override
+  String get chatAttachmentDetails => 'Attachment details';
+
+  @override
   String get chatMessageHint => 'Enter a message...';
 
   @override
@@ -1960,6 +1963,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatTopics => 'Topics';
+
+  @override
+  String get chatManageTopics => 'Manage topics';
 
   @override
   String get chatAddMenu => 'Attachments and settings';
@@ -14460,6 +14466,9 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String get chatAttachment => 'Attachment';
 
   @override
+  String get chatAttachmentDetails => 'Attachment details';
+
+  @override
   String get chatMessageHint => 'Enter a message...';
 
   @override
@@ -14784,6 +14793,9 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get chatTopics => 'Topics';
+
+  @override
+  String get chatManageTopics => 'Manage topics';
 
   @override
   String get chatAddMenu => 'Attachments and settings';

@@ -38,6 +38,7 @@ extension _ChatPageBuildersExt on _ChatPageState {
         onNotification: _onChatScrollNotification,
         child: Chat(
           key: ValueKey(controller.hashCode),
+          crossCache: kIsWeb ? _ChatPageState._webChatCrossCache : null,
           currentUserId: _currentUser.id,
           resolveUser: (id) async {
             if (id == _currentUser.id) return _currentUser;

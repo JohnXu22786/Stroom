@@ -406,6 +406,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('chat-more')));
     await tester.pumpAndSettle();
 
+    expect(find.text('管理话题'), findsOneWidget);
     expect(find.byIcon(Icons.timer_outlined), findsOneWidget);
     expect(find.byIcon(Icons.timer), findsNothing);
     expect(find.byType(TemporaryCountdownCapsule), findsNothing);
