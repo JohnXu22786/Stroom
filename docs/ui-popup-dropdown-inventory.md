@@ -4,18 +4,20 @@ This is the current production-source inventory for Stroom-owned Flutter UI: `li
 
 ## Coverage and counts
 
-Counts below come from tracked Dart files at the documentation baseline (`84f78a72db776809319e890ddbca520004bbf980`). Recount with `git ls-files '*.dart'` and group by first path segment. The menu census searches all production roots for `PopupMenuButton`, `showMenu`, `DropdownButton`, `DropdownMenu`, `MenuAnchor`, `MenuItemButton`, `Autocomplete`, `RawAutocomplete`, and `OverlayEntry`, then manually checks each overlay owner. Test sources were reviewed separately; their widget fixtures are not counted as production screens.
+Counts below use the current `next-filesys-rebuild` base (`a91d2c1dcc6403aa27ffcddda0e272f5523c142e`) plus this change's new Dart files. Recount with `git ls-files '*.dart'` and include new Dart files in the working tree. The menu census searches all production roots for `PopupMenuButton`, `showMenu`, `DropdownButton`, `DropdownMenu`, `MenuAnchor`, `MenuItemButton`, `Autocomplete`, `RawAutocomplete`, and `OverlayEntry`, then manually checks each overlay owner. Test sources were reviewed separately; their widget fixtures are not counted as production screens.
 
-| Tracked Dart source root | Files | Use in this inventory |
+| Dart source root | Files | Use in this inventory |
 |---|---:|---|
-| `lib/` | 558 | Application and built-in features |
-| `packages/streaming_markdown/` | 87 | First-party Markdown renderer |
-| `tests/` | 461 | Test sources, not app call sites |
+| `lib/` | 638 | Application and built-in features |
+| `packages/streaming_markdown/` | 93 | First-party Markdown renderer |
+| `packages/flutter_background_service_android/` | 1 | External plugin source, outside guide scope |
+| `tests/` | 724 | Test sources, not app call sites |
 | `integration_test/` | 1 | Test source |
-| `tool/` | 1 | Utility source |
-| **Total** | **1108** | **645 production files in guide scope** |
+| `tool/` | 84 | Utility source |
+| `tools/` | 24 | Utility source |
+| **Total** | **1565** | **731 production files in guide scope** |
 
-The production census found **27** `PopupMenuButton`, **1** `showMenu`, **33** legacy `DropdownButton` / `DropdownButtonFormField`, and **2** `OverlayEntry` owners. There are no production call sites for `DropdownMenu`, `MenuAnchor`, `MenuItemButton`, `Autocomplete`, or `RawAutocomplete`. The [UI guidelines](ui-guidelines.md) explain component selection, shared styling, and review expectations.
+The production census found **29** `PopupMenuButton`, **1** `showMenu`, **38** legacy `DropdownButton` / `DropdownButtonFormField`, and **2** `OverlayEntry` owners. There are no production call sites for `DropdownMenu`, `MenuAnchor`, `MenuItemButton`, `Autocomplete`, or `RawAutocomplete`. The [UI guidelines](ui-guidelines.md) explain component selection, shared styling, and review expectations.
 
 ## Shared menu styling
 
@@ -26,7 +28,7 @@ Dropdown option labels and their selected display use `ConstrainedText` when the
 
 ## Production call sites
 
-Line links below are source locations at this inventory baseline. Refresh them after code changes. A row with several line references represents distinct constructors in the same source file.
+Line links below point to current source locations. Refresh them after code changes. A row with several line references represents distinct constructors in the same source file.
 
 ### PopupMenuButton
 
@@ -80,6 +82,7 @@ Since the baseline, the [unified files browser](../lib/pages/unified_files_brows
 | block editor dialog | [`509`](../lib/task_flow/widgets/block_editor_dialog.dart#L509), [`677`](../lib/task_flow/widgets/block_editor_dialog.dart#L677) |
 | batch rename dialog | [`691`](../lib/widgets/batch_rename_dialog.dart#L691), [`756`](../lib/widgets/batch_rename_dialog.dart#L756) |
 | file manager view | [`2997`](../lib/widgets/file_manager_view.dart#L2997) |
+| unified rename adapter | [`DropdownButtonFormField<String>` in `unified_rename.dart`](../lib/widgets/unified_rename.dart) |
 
 ### LabeledTextField suggestions
 
