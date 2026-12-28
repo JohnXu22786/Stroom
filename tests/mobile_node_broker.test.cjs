@@ -241,15 +241,23 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
   fs.renameSync(packageRoot, packageRoot + '-real');
   fs.symlinkSync(packageRoot + '-real', packageRoot);
   assert.ok((await manage('status')).error);
+  assert.equal((await host.request('mcp.start', {
+    serverId: serverId(), command: 'node', args: ['fixture.cjs'], env: {}, packageRoot,
+  })).error, 'MCP_START_ROOT_INVALID');
   fs.unlinkSync(packageRoot);
   assert.deepEqual((await manage('status')).result,
+    { name: '@scope/fixture', version: null, bytes: 0 });
+  const pathAlias = path.join(directory, 'support-alias');
+  fs.symlinkSync(directory, pathAlias, 'dir');
+  assert.deepEqual((await manage('status', path.join(pathAlias, 'mcp-packages'))).result,
     { name: '@scope/fixture', version: null, bytes: 0 });
   assert.equal((await manage('dns')).error, 'MCP_PACKAGE_DNS');
   assert.equal((await manage('other')).error, 'MCP_PACKAGE_FAILED');
   fs.renameSync(path.join(packageRoot + '-real', 'fixture.cjs'), fixture);
   const started = await host.request('mcp.start', {
     serverId: serverId(),
-    command: 'node', args: [fixture], env: {}, packageRoot,
+    command: 'node', args: [fixture], env: {},
+    packageRoot: path.join(pathAlias, 'mcp-packages'),
   });
   assert.ok(started.result, started.error);
   assert.equal(typeof started.result.serverId, 'string');
@@ -307,7 +315,7 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
     serverId: serverId(),
     command: 'npx', args: ['-y', '@scope/fixture@2'], env: {}, packageRoot,
   });
-  assert.equal(unsupportedVersion.error, 'Broker request failed');
+  assert.equal(unsupportedVersion.error, 'MCP_START_CONFIGURATION_INVALID');
 
   const counter = path.join(packageRoot, 'syntax-effect.txt');
   const throwsSyntaxError = path.join(packageRoot, 'throws-syntax-error.cjs');
@@ -316,9 +324,11 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
     serverId: serverId(),
     command: 'node', args: [throwsSyntaxError], env: {}, packageRoot,
   });
-  assert.equal(failedStartup.error, 'Broker request failed');
+  assert.equal(failedStartup.error, 'MCP_WORKER_STARTUP_ERROR');
   assert.equal(fs.readFileSync(counter, 'utf8'), 'x');
-  assert.equal((await host.nextEvent('failed startup error')).type, 'error');
+  const startupEvent = await host.nextEvent('failed startup error');
+  assert.equal(startupEvent.type, 'error');
+  assert.equal(startupEvent.value, 'MCP_WORKER_RUNTIME_ERROR');
   assert.equal((await host.nextEvent('failed startup exit')).event, 'mcp.exit');
 
   const outside = path.join(directory, 'outside.cjs');
@@ -328,7 +338,7 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
     serverId: serverId(),
     command: 'node', args: ['escape.cjs'], env: {}, packageRoot,
   });
-  assert.equal(escaped.error, 'Broker request failed');
+  assert.equal(escaped.error, 'MCP_START_ENTRY_INVALID');
   const directoryEntry = path.join(packageRoot, 'entry-directory');
   fs.mkdirSync(directoryEntry);
   fs.writeFileSync(path.join(directoryEntry, 'package.json'), JSON.stringify({ main: '../../outside.cjs' }));
@@ -336,7 +346,7 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
     serverId: serverId(),
     command: 'node', args: ['entry-directory'], env: {}, packageRoot,
   });
-  assert.equal(directoryStart.error, 'Broker request failed');
+  assert.equal(directoryStart.error, 'MCP_START_ENTRY_INVALID');
 
   const esmFixture = path.join(packageRoot, 'fixture.mjs');
   fs.writeFileSync(esmFixture, "import { setTimeout as delay } from 'node:timers/promises';\nawait delay(1);\nif (import.meta.main) setTimeout(() => process.stdin.on('data', chunk => process.stdout.write(chunk)), 50);\n");

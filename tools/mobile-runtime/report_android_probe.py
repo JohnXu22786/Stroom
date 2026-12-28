@@ -76,7 +76,7 @@ def is_http_429(text: str) -> bool:
 
 
 PROBE_LINE = re.compile(
-    r"MOBILE_NODE_STAGE|MCP_PACKAGE_|PlatformException|TimeoutException|"
+    r"MOBILE_NODE_STAGE|MCP_PACKAGE_|MCP_(?:START|WORKER)_|PlatformException|TimeoutException|"
     r"SocketException|TestFailure|Bad state:|Null check operator|Expected:|Actual:|(?:^|\s)Why:|"
     r"EXCEPTION CAUGHT|Unhandled Exception|Fatal signal|FATAL EXCEPTION",
     re.I,

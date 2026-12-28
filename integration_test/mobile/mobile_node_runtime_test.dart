@@ -71,7 +71,7 @@ process.stdin.on('data', chunk => {
       expect(tools.map((tool) => tool.name), ['echo']);
       expect(await mcp.callTool('echo', {'value': unicode}), unicode);
       expect(
-          await mcp.callTool('echo', {'value': 'CRASH'}), startsWith('Error:'));
+          await mcp.callTool('echo', {'value': 'CRASH'}), contains('code 23'));
       await Future<void>.delayed(const Duration(milliseconds: 100));
       expect(await mcp.listTools(), hasLength(1));
       mcp.dispose();

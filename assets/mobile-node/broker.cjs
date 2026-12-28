@@ -112,16 +112,38 @@ function write(socket, frame) {
 }
 
 function packageDirectory(root) {
-  // iOS may supply /var/... as the script path while __dirname resolves
-  // through /private/var. Accept only the original or canonical app path.
-  const directory = path.join(__dirname, 'mcp-packages');
-  if (root !== directory && root !== path.join(path.dirname(process.argv[1]), 'mcp-packages')) {
-    throw new Error('Invalid package root');
+  // Android and iOS can expose different textual paths for the same app
+  // directory (for example /data/data vs /data/user/0 and /var vs /private).
+  // Resolve the parent alias, but reject a symlink at the package-root itself.
+  const supportDirectory = fs.realpathSync(path.dirname(process.argv[1]));
+  const requested = path.resolve(root);
+  let requestedParent;
+  try {
+    requestedParent = fs.realpathSync(path.dirname(requested));
+  } catch (_) {
+    throw new Error('MCP_START_ROOT_INVALID');
   }
+  if (root !== path.normalize(root) || path.basename(requested) !== 'mcp-packages' ||
+      requestedParent !== supportDirectory) {
+    throw new Error('MCP_START_ROOT_INVALID');
+  }
+  const directory = path.join(supportDirectory, 'mcp-packages');
   const stat = fs.lstatSync(directory, { throwIfNoEntry: false });
   if (!stat) fs.mkdirSync(directory, { mode: 0o700 });
-  else if (!stat.isDirectory()) throw new Error('Invalid package directory');
-  return directory;
+  else if (!stat.isDirectory() || stat.isSymbolicLink()) {
+    throw new Error('MCP_START_ROOT_INVALID');
+  }
+  return fs.realpathSync(directory);
+}
+
+function mcpStartFailure(error) {
+  const message = error?.message;
+  if (message === 'MCP_START_ROOT_INVALID' ||
+      message === 'MCP_START_ENTRY_INVALID' ||
+      message === 'MCP_WORKER_STARTUP_TIMEOUT' ||
+      message === 'MCP_WORKER_STARTUP_EXIT' ||
+      message === 'MCP_WORKER_STARTUP_ERROR') return message;
+  return 'MCP_START_CONFIGURATION_INVALID';
 }
 
 // Never serialize raw package errors: registry URLs and local paths may
@@ -211,11 +233,16 @@ function handle(request, socket) {
           throw new Error('Mobile npx supports exact package versions or @latest');
         }
         const packagePath = path.resolve(root, packageName);
-        if (!packagePath.startsWith(root + path.sep)) throw new Error('Package path escapes the app package root');
-        const realPackagePath = fs.realpathSync(packagePath);
-        if (!realPackagePath.startsWith(root + path.sep)) throw new Error('MCP package resolves outside the app package root');
+        if (!packagePath.startsWith(root + path.sep)) throw new Error('MCP_START_ENTRY_INVALID');
+        let realPackagePath;
+        try {
+          realPackagePath = fs.realpathSync(packagePath);
+        } catch (_) {
+          throw new Error('MCP_START_ENTRY_INVALID');
+        }
+        if (!realPackagePath.startsWith(root + path.sep)) throw new Error('MCP_START_ENTRY_INVALID');
         const manifestPath = fs.realpathSync(path.join(realPackagePath, 'package.json'));
-        if (!manifestPath.startsWith(realPackagePath + path.sep)) throw new Error('MCP package manifest escapes its install directory');
+        if (!manifestPath.startsWith(realPackagePath + path.sep)) throw new Error('MCP_START_ENTRY_INVALID');
         const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
         if (requestedVersion && requestedVersion !== 'latest' && manifest.version !== requestedVersion) {
           throw new Error('Installed MCP package version does not match npx configuration');
@@ -224,26 +251,39 @@ function handle(request, socket) {
           (manifest.bin && (manifest.bin[manifest.name.split('/').pop()] ||
             (Object.keys(manifest.bin).length === 1 ? Object.values(manifest.bin)[0] : null)));
         if (typeof bin !== 'string') throw new Error('Installed MCP package has no default executable');
-        entry = fs.realpathSync(path.resolve(realPackagePath, bin));
-        if (!entry.startsWith(realPackagePath + path.sep)) throw new Error('Package executable escapes its install directory');
+        try {
+          entry = fs.realpathSync(path.resolve(realPackagePath, bin));
+        } catch (_) {
+          throw new Error('MCP_START_ENTRY_INVALID');
+        }
+        if (!entry.startsWith(realPackagePath + path.sep)) throw new Error('MCP_START_ENTRY_INVALID');
         workerArgs = args.slice(packageIndex + 1);
       } else if (command === 'node') {
         entry = workerArgs.shift();
         if (!entry) throw new Error('Node MCP configuration must include an entry script');
-        entry = fs.realpathSync(path.resolve(root, entry));
-        if (!entry.startsWith(root + path.sep)) throw new Error('MCP entry escapes the app package root');
+        try {
+          entry = fs.realpathSync(path.resolve(root, entry));
+        } catch (_) {
+          throw new Error('MCP_START_ENTRY_INVALID');
+        }
+        if (!entry.startsWith(root + path.sep)) throw new Error('MCP_START_ENTRY_INVALID');
       } else {
         throw new Error('Mobile MCP only supports Node.js entrypoints and installed npx packages');
       }
-      if (!fs.statSync(entry).isFile()) throw new Error('MCP entrypoint must resolve to a regular file');
+      if (!fs.statSync(entry).isFile()) throw new Error('MCP_START_ENTRY_INVALID');
       if (!fs.existsSync(workerShimFile)) {
         fs.writeFileSync(workerShimFile, workerShim, { flag: 'wx', mode: 0o600 });
       }
-      const worker = new Worker(entry, {
-        argv: workerArgs,
-        execArgv: [...process.execArgv, '--require', workerShimFile],
-        workerData: { entry, env, stroomMobileMcpWorker: true },
-      });
+      let worker;
+      try {
+        worker = new Worker(entry, {
+          argv: workerArgs,
+          execArgv: [...process.execArgv, '--require', workerShimFile],
+          workerData: { entry, env, stroomMobileMcpWorker: true },
+        });
+      } catch (_) {
+        throw new Error('MCP_WORKER_STARTUP_ERROR');
+      }
       let resolveReady;
       let rejectReady;
       const ready = new Promise((resolve, reject) => {
@@ -283,11 +323,10 @@ function handle(request, socket) {
         }
         if (event && (event.type === 'stdout' || event.type === 'error')) {
           if (!server.ready && event.type === 'stdout') return;
-          if (event.type === 'error') rejectReady(new Error('MCP worker failed to load its entrypoint'));
           try {
             if (event.type === 'error') {
-              abortStart(new Error('MCP worker failed to load its entrypoint'));
-              write(socket, { event: 'mcp.server', id, type: 'error', value: event.value });
+              abortStart(new Error('MCP_WORKER_STARTUP_ERROR'));
+              write(socket, { event: 'mcp.server', id, type: 'error', value: 'MCP_WORKER_STARTUP_ERROR' });
             }
             else {
               const chunk = Buffer.from(event.value);
@@ -306,17 +345,17 @@ function handle(request, socket) {
       });
       worker.on('exit', code => {
         servers.delete(id);
-        if (!server.ready) abortStart(new Error('MCP worker exited during startup'));
+        if (!server.ready) abortStart(new Error('MCP_WORKER_STARTUP_EXIT'));
         startingServers.delete(id);
         cancelledStarts.delete(id);
         try { write(socket, { event: 'mcp.exit', id, code }); } catch (_) {}
       });
       worker.on('error', error => {
-        if (!server.ready) abortStart(new Error('MCP worker failed during startup'));
+        if (!server.ready) abortStart(new Error('MCP_WORKER_STARTUP_ERROR'));
         else servers.delete(id);
-        try { write(socket, { event: 'mcp.server', id, type: 'error', value: String(error?.message || 'MCP worker failed unexpectedly') }); } catch (_) {}
+        try { write(socket, { event: 'mcp.server', id, type: 'error', value: 'MCP_WORKER_RUNTIME_ERROR' }); } catch (_) {}
       });
-      startupTimeout = setTimeout(() => abortStart(new Error('MCP worker startup timed out')), 14000);
+      startupTimeout = setTimeout(() => abortStart(new Error('MCP_WORKER_STARTUP_TIMEOUT')), 14000);
       return ready.then(async () => {
         clearTimeout(startupTimeout);
         if (cancelledStarts.delete(id)) {
@@ -435,7 +474,10 @@ function connect() {
             cancelledStarts.delete(request.params.serverId);
           }
           if (!socket.destroyed && typeof request.id === 'string') {
-            try { write(socket, { id: request.id.slice(0, 128), error: request.method === 'package.manage' ? packageFailure(error) : 'Broker request failed' }); } catch (_) { socket.destroy(); }
+            const failure = request.method === 'package.manage'
+              ? packageFailure(error)
+              : request.method === 'mcp.start' ? mcpStartFailure(error) : 'Broker request failed';
+            try { write(socket, { id: request.id.slice(0, 128), error: failure }); } catch (_) { socket.destroy(); }
           }
         });
       } catch (error) {
@@ -445,7 +487,10 @@ function connect() {
         }
         if (request && typeof request.id === 'string') {
           try {
-            write(socket, { id: request.id.slice(0, 128), error: request.method === 'package.manage' ? packageFailure(error) : 'Broker request failed' });
+            const failure = request.method === 'package.manage'
+              ? packageFailure(error)
+              : request.method === 'mcp.start' ? mcpStartFailure(error) : 'Broker request failed';
+            write(socket, { id: request.id.slice(0, 128), error: failure });
           } catch (_) {
             socket.destroy();
             return;
