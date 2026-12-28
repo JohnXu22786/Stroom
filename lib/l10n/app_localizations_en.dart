@@ -3694,18 +3694,42 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fileManagerPreview => 'Preview';
 
   @override
-  String fileManagerFolderAndFilesCount(Object files, Object folders) {
-    return '$files files, $folders subfolders';
+  String fileManagerFolderAndFilesCount(num files, num folders) {
+    String _temp0 = intl.Intl.pluralLogic(
+      files,
+      locale: localeName,
+      other: '$files files',
+      one: '1 file',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$folders subfolders',
+      one: '1 subfolder',
+    );
+    return '$_temp0, $_temp1';
   }
 
   @override
-  String fileManagerSubfoldersCount(Object count) {
-    return '$count subfolders';
+  String fileManagerSubfoldersCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count subfolders',
+      one: '1 subfolder',
+    );
+    return '$_temp0';
   }
 
   @override
-  String fileManagerFilesCount(Object count) {
-    return '$count files';
+  String fileManagerFilesCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files',
+      one: '1 file',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -16014,18 +16038,42 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String get fileManagerPreview => 'Preview';
 
   @override
-  String fileManagerFolderAndFilesCount(Object files, Object folders) {
-    return '$files files, $folders subfolders';
+  String fileManagerFolderAndFilesCount(num files, num folders) {
+    String _temp0 = intl.Intl.pluralLogic(
+      files,
+      locale: localeName,
+      other: '$files files',
+      one: '1 file',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$folders subfolders',
+      one: '1 subfolder',
+    );
+    return '$_temp0, $_temp1';
   }
 
   @override
-  String fileManagerSubfoldersCount(Object count) {
-    return '$count subfolders';
+  String fileManagerSubfoldersCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count subfolders',
+      one: '1 subfolder',
+    );
+    return '$_temp0';
   }
 
   @override
-  String fileManagerFilesCount(Object count) {
-    return '$count files';
+  String fileManagerFilesCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files',
+      one: '1 file',
+    );
+    return '$_temp0';
   }
 
   @override

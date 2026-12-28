@@ -3755,18 +3755,46 @@ class AppLocalizationsFr extends AppLocalizations {
   String get fileManagerPreview => 'Aperçu';
 
   @override
-  String fileManagerFolderAndFilesCount(Object files, Object folders) {
-    return '$files fichiers, $folders sous-dossiers';
+  String fileManagerFolderAndFilesCount(num files, num folders) {
+    String _temp0 = intl.Intl.pluralLogic(
+      files,
+      locale: localeName,
+      other: '$files fichiers',
+      one: '1 fichier',
+      zero: '0 fichiers',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$folders sous-dossiers',
+      one: '1 sous-dossier',
+      zero: '0 sous-dossiers',
+    );
+    return '$_temp0, $_temp1';
   }
 
   @override
-  String fileManagerSubfoldersCount(Object count) {
-    return '$count sous-dossiers';
+  String fileManagerSubfoldersCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sous-dossiers',
+      one: '1 sous-dossier',
+      zero: '0 sous-dossiers',
+    );
+    return '$_temp0';
   }
 
   @override
-  String fileManagerFilesCount(Object count) {
-    return '$count fichiers';
+  String fileManagerFilesCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count fichiers',
+      one: '1 fichier',
+      zero: '0 fichiers',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -16307,18 +16335,46 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   String get fileManagerPreview => 'Aperçu';
 
   @override
-  String fileManagerFolderAndFilesCount(Object files, Object folders) {
-    return '$files fichiers, $folders sous-dossiers';
+  String fileManagerFolderAndFilesCount(num files, num folders) {
+    String _temp0 = intl.Intl.pluralLogic(
+      files,
+      locale: localeName,
+      other: '$files fichiers',
+      one: '1 fichier',
+      zero: '0 fichiers',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$folders sous-dossiers',
+      one: '1 sous-dossier',
+      zero: '0 sous-dossiers',
+    );
+    return '$_temp0, $_temp1';
   }
 
   @override
-  String fileManagerSubfoldersCount(Object count) {
-    return '$count sous-dossiers';
+  String fileManagerSubfoldersCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sous-dossiers',
+      one: '1 sous-dossier',
+      zero: '0 sous-dossiers',
+    );
+    return '$_temp0';
   }
 
   @override
-  String fileManagerFilesCount(Object count) {
-    return '$count fichiers';
+  String fileManagerFilesCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count fichiers',
+      one: '1 fichier',
+      zero: '0 fichiers',
+    );
+    return '$_temp0';
   }
 
   @override

@@ -3747,18 +3747,42 @@ class AppLocalizationsEs extends AppLocalizations {
   String get fileManagerPreview => 'Avance';
 
   @override
-  String fileManagerFolderAndFilesCount(Object files, Object folders) {
-    return 'Archivos $files, subcarpetas $folders';
+  String fileManagerFolderAndFilesCount(num files, num folders) {
+    String _temp0 = intl.Intl.pluralLogic(
+      files,
+      locale: localeName,
+      other: '$files archivos',
+      one: '1 archivo',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$folders subcarpetas',
+      one: '1 subcarpeta',
+    );
+    return '$_temp0, $_temp1';
   }
 
   @override
-  String fileManagerSubfoldersCount(Object count) {
-    return 'Subcarpetas $count';
+  String fileManagerSubfoldersCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count subcarpetas',
+      one: '1 subcarpeta',
+    );
+    return '$_temp0';
   }
 
   @override
-  String fileManagerFilesCount(Object count) {
-    return 'Archivos $count';
+  String fileManagerFilesCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count archivos',
+      one: '1 archivo',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -16268,18 +16292,42 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   String get fileManagerPreview => 'Avance';
 
   @override
-  String fileManagerFolderAndFilesCount(Object files, Object folders) {
-    return 'Archivos $files, subcarpetas $folders';
+  String fileManagerFolderAndFilesCount(num files, num folders) {
+    String _temp0 = intl.Intl.pluralLogic(
+      files,
+      locale: localeName,
+      other: '$files archivos',
+      one: '1 archivo',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$folders subcarpetas',
+      one: '1 subcarpeta',
+    );
+    return '$_temp0, $_temp1';
   }
 
   @override
-  String fileManagerSubfoldersCount(Object count) {
-    return 'Subcarpetas $count';
+  String fileManagerSubfoldersCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count subcarpetas',
+      one: '1 subcarpeta',
+    );
+    return '$_temp0';
   }
 
   @override
-  String fileManagerFilesCount(Object count) {
-    return 'Archivos $count';
+  String fileManagerFilesCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count archivos',
+      one: '1 archivo',
+    );
+    return '$_temp0';
   }
 
   @override

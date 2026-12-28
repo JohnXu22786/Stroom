@@ -3738,18 +3738,58 @@ class AppLocalizationsAr extends AppLocalizations {
   String get fileManagerPreview => 'معاينة';
 
   @override
-  String fileManagerFolderAndFilesCount(Object files, Object folders) {
-    return '$files من الملفات، و$folders من المجلدات الفرعية';
+  String fileManagerFolderAndFilesCount(num files, num folders) {
+    String _temp0 = intl.Intl.pluralLogic(
+      files,
+      locale: localeName,
+      other: '$files ملف',
+      many: '$files ملفًا',
+      few: '$files ملفات',
+      two: 'ملفان',
+      one: 'ملف واحد',
+      zero: '0 من الملفات',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$folders مجلد فرعي',
+      many: '$folders مجلدًا فرعيًا',
+      few: '$folders مجلدات فرعية',
+      two: 'مجلدان فرعيان',
+      one: 'مجلد فرعي واحد',
+      zero: '0 من المجلدات الفرعية',
+    );
+    return '$_temp0، و$_temp1';
   }
 
   @override
-  String fileManagerSubfoldersCount(Object count) {
-    return '$count من المجلدات الفرعية';
+  String fileManagerSubfoldersCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مجلد فرعي',
+      many: '$count مجلدًا فرعيًا',
+      few: '$count مجلدات فرعية',
+      two: 'مجلدان فرعيان',
+      one: 'مجلد فرعي واحد',
+      zero: '0 من المجلدات الفرعية',
+    );
+    return '$_temp0';
   }
 
   @override
-  String fileManagerFilesCount(Object count) {
-    return '$count من الملفات';
+  String fileManagerFilesCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ملف',
+      many: '$count ملفًا',
+      few: '$count ملفات',
+      two: 'ملفان',
+      one: 'ملف واحد',
+      zero: '0 من الملفات',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -16167,18 +16207,58 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String get fileManagerPreview => 'معاينة';
 
   @override
-  String fileManagerFolderAndFilesCount(Object files, Object folders) {
-    return '$files من الملفات، و$folders من المجلدات الفرعية';
+  String fileManagerFolderAndFilesCount(num files, num folders) {
+    String _temp0 = intl.Intl.pluralLogic(
+      files,
+      locale: localeName,
+      other: '$files ملف',
+      many: '$files ملفًا',
+      few: '$files ملفات',
+      two: 'ملفان',
+      one: 'ملف واحد',
+      zero: '0 من الملفات',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$folders مجلد فرعي',
+      many: '$folders مجلدًا فرعيًا',
+      few: '$folders مجلدات فرعية',
+      two: 'مجلدان فرعيان',
+      one: 'مجلد فرعي واحد',
+      zero: '0 من المجلدات الفرعية',
+    );
+    return '$_temp0، و$_temp1';
   }
 
   @override
-  String fileManagerSubfoldersCount(Object count) {
-    return '$count من المجلدات الفرعية';
+  String fileManagerSubfoldersCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مجلد فرعي',
+      many: '$count مجلدًا فرعيًا',
+      few: '$count مجلدات فرعية',
+      two: 'مجلدان فرعيان',
+      one: 'مجلد فرعي واحد',
+      zero: '0 من المجلدات الفرعية',
+    );
+    return '$_temp0';
   }
 
   @override
-  String fileManagerFilesCount(Object count) {
-    return '$count من الملفات';
+  String fileManagerFilesCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ملف',
+      many: '$count ملفًا',
+      few: '$count ملفات',
+      two: 'ملفان',
+      one: 'ملف واحد',
+      zero: '0 من الملفات',
+    );
+    return '$_temp0';
   }
 
   @override

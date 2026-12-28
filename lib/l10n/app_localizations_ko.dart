@@ -3601,18 +3601,38 @@ class AppLocalizationsKo extends AppLocalizations {
   String get fileManagerPreview => '미리보기';
 
   @override
-  String fileManagerFolderAndFilesCount(Object files, Object folders) {
-    return '파일 $files개, 하위 폴더 $folders개';
+  String fileManagerFolderAndFilesCount(num files, num folders) {
+    String _temp0 = intl.Intl.pluralLogic(
+      files,
+      locale: localeName,
+      other: '파일 $files개',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '하위 폴더 $folders개',
+    );
+    return '$_temp0, $_temp1';
   }
 
   @override
-  String fileManagerSubfoldersCount(Object count) {
-    return '하위 폴더 $count개';
+  String fileManagerSubfoldersCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '하위 폴더 $count개',
+    );
+    return '$_temp0';
   }
 
   @override
-  String fileManagerFilesCount(Object count) {
-    return '파일 $count개';
+  String fileManagerFilesCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '파일 $count개',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -15589,18 +15609,38 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get fileManagerPreview => '미리보기';
 
   @override
-  String fileManagerFolderAndFilesCount(Object files, Object folders) {
-    return '파일 $files개, 하위 폴더 $folders개';
+  String fileManagerFolderAndFilesCount(num files, num folders) {
+    String _temp0 = intl.Intl.pluralLogic(
+      files,
+      locale: localeName,
+      other: '파일 $files개',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '하위 폴더 $folders개',
+    );
+    return '$_temp0, $_temp1';
   }
 
   @override
-  String fileManagerSubfoldersCount(Object count) {
-    return '하위 폴더 $count개';
+  String fileManagerSubfoldersCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '하위 폴더 $count개',
+    );
+    return '$_temp0';
   }
 
   @override
-  String fileManagerFilesCount(Object count) {
-    return '파일 $count개';
+  String fileManagerFilesCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '파일 $count개',
+    );
+    return '$_temp0';
   }
 
   @override

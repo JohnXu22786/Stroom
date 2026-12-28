@@ -6255,20 +6255,20 @@ abstract class AppLocalizations {
   /// No description provided for @fileManagerFolderAndFilesCount.
   ///
   /// In en, this message translates to:
-  /// **'{files} files, {folders} subfolders'**
-  String fileManagerFolderAndFilesCount(Object files, Object folders);
+  /// **'{files, plural, one{1 file} other{{files} files}}, {folders, plural, one{1 subfolder} other{{folders} subfolders}}'**
+  String fileManagerFolderAndFilesCount(num files, num folders);
 
   /// No description provided for @fileManagerSubfoldersCount.
   ///
   /// In en, this message translates to:
-  /// **'{count} subfolders'**
-  String fileManagerSubfoldersCount(Object count);
+  /// **'{count, plural, one{1 subfolder} other{{count} subfolders}}'**
+  String fileManagerSubfoldersCount(num count);
 
   /// No description provided for @fileManagerFilesCount.
   ///
   /// In en, this message translates to:
-  /// **'{count} files'**
-  String fileManagerFilesCount(Object count);
+  /// **'{count, plural, one{1 file} other{{count} files}}'**
+  String fileManagerFilesCount(num count);
 
   /// No description provided for @fileManagerEmptyFolderLabel.
   ///

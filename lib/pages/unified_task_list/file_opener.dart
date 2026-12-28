@@ -191,7 +191,9 @@ Future<void> openFile(
   String? expectedVersion,
   FlowTemporaryArtifact? checkpoint,
   bool Function()? canOpen,
+  Future<void> Function(String filePath, BuildContext context)? systemOpener,
 }) async {
+  FileOpenKind? kind;
   try {
     if (checkpoint != null && checkpoint.reference != filePath) {
       throw const FileSystemException();
@@ -219,7 +221,7 @@ Future<void> openFile(
       throw const FileSystemException();
     }
 
-    final kind = switch (library) {
+    kind = switch (library) {
       'tts_audio' => FileOpenKind.audio,
       'videos' => FileOpenKind.video,
       'texts' => FileOpenKind.text,
@@ -249,17 +251,17 @@ Future<void> openFile(
           expectedVersion,
         );
       case FileOpenKind.system:
-        await openSystemFile(filePath, context);
+        await (systemOpener ?? openSystemFile)(filePath, context);
     }
   } catch (e) {
     if (context.mounted && (canOpen?.call() ?? true)) {
       final strings = AppLocalizations.of(context);
       if (strings != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(strings.taskFlowUiSelectedFilesUnavailable(1)),
-          ),
-        );
+        final message = kind == FileOpenKind.system
+            ? strings.fileManagerOpenFailed(e.toString())
+            : strings.taskFlowUiSelectedFilesUnavailable(1);
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(message)));
       }
     }
     debugPrint('Failed to open file: $e');

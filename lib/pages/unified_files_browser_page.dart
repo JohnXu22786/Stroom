@@ -77,6 +77,7 @@ class _UnifiedFilesBrowserPageState
   bool _grid = false;
   double _treeWidth = 232;
   double _treeIndentStep = 8;
+  double _treeRowHeight = 40;
   Size? _lastAvailableSize;
   String? _pendingReveal;
   _FilesFilter _filter = _FilesFilter.all;
@@ -85,6 +86,7 @@ class _UnifiedFilesBrowserPageState
   bool _isLoading = true;
   bool _hasLoadedSnapshot = false;
   List<_FilesFilter> _filterOrder = _FilesFilter.values.toList();
+  final Set<String> _userEditedPreferences = <String>{};
   int _scan = 0;
   int _openRequest = 0;
   int _navigationRevision = 0;
@@ -244,9 +246,13 @@ class _UnifiedFilesBrowserPageState
       final preview = preferences.getBool('unifiedFiles.preview');
       if (!mounted) return;
       setState(() {
-        _treeWidth = (preferences.getDouble('unifiedFiles.treeWidth') ?? 232)
-            .clamp(200, 280);
-        _showTree = preferences.getBool('unifiedFiles.tree') ?? true;
+        if (!_userEditedPreferences.contains('treeWidth')) {
+          _treeWidth = (preferences.getDouble('unifiedFiles.treeWidth') ?? 232)
+              .clamp(200, 280);
+        }
+        if (!_userEditedPreferences.contains('tree')) {
+          _showTree = preferences.getBool('unifiedFiles.tree') ?? true;
+        }
         const legacy = [
           _FilesFilter.text,
           _FilesFilter.audio,
@@ -254,7 +260,8 @@ class _UnifiedFilesBrowserPageState
           _FilesFilter.videos,
         ];
         final order = widget.legacyTabOrder ?? const [0, 1, 2, 3];
-        if (rawOrder == null &&
+        if (!_userEditedPreferences.contains('filterOrder') &&
+            rawOrder == null &&
             order.asMap().entries.any((entry) => entry.key != entry.value)) {
           _filterOrder = [
             _FilesFilter.all,
@@ -268,19 +275,25 @@ class _UnifiedFilesBrowserPageState
           'image_view_mode',
           'video_view_mode',
         ];
-        _grid =
-            preferences.getBool('unifiedFiles.grid') ??
-            order
-                .map((index) => keys[index])
-                .whereType<String>()
-                .map(preferences.getBool)
-                .whereType<bool>()
-                .firstOrNull ??
-            false;
-        _showPreview = preview ?? false;
-        _previewPreferenceExists = preview != null;
-        _searchEverywhere =
-            preferences.getBool('unifiedFiles.searchEverywhere') ?? false;
+        if (!_userEditedPreferences.contains('grid')) {
+          _grid =
+              preferences.getBool('unifiedFiles.grid') ??
+              order
+                  .map((index) => keys[index])
+                  .whereType<String>()
+                  .map(preferences.getBool)
+                  .whereType<bool>()
+                  .firstOrNull ??
+              false;
+        }
+        if (!_userEditedPreferences.contains('preview')) {
+          _showPreview = preview ?? false;
+          _previewPreferenceExists = preview != null;
+        }
+        if (!_userEditedPreferences.contains('searchEverywhere')) {
+          _searchEverywhere =
+              preferences.getBool('unifiedFiles.searchEverywhere') ?? false;
+        }
         if (widget.initialFolder == null &&
             widget.initialSelection == null &&
             !_hasNavigatedBeforePreferences) {
@@ -294,21 +307,34 @@ class _UnifiedFilesBrowserPageState
           }
           _expandAncestors(_folder);
         }
-        _filter =
-            _FilesFilter.values[(_readInt(preferences, 'unifiedFiles.filter') ??
-                    0)
-                .clamp(0, _FilesFilter.values.length - 1)];
+        final filterWasUntouched = !_userEditedPreferences.contains('filter');
+        if (filterWasUntouched) {
+          _filter =
+              _FilesFilter.values[(_readInt(
+                        preferences,
+                        'unifiedFiles.filter',
+                      ) ??
+                      0)
+                  .clamp(0, _FilesFilter.values.length - 1)];
+        }
         final selection = _selected;
         if (selection != null &&
             selection == widget.initialSelection &&
+            filterWasUntouched &&
             !_matches(selection)) {
           _filter = _FilesFilter.all;
         }
-        _sort =
-            _FilesSort.values[(_readInt(preferences, 'unifiedFiles.sort') ?? 0)
-                .clamp(0, _FilesSort.values.length - 1)];
-        _descending = preferences.getBool('unifiedFiles.descending') ?? false;
-        if (rawOrder != null) {
+        if (!_userEditedPreferences.contains('sort')) {
+          _sort =
+              _FilesSort.values[(_readInt(preferences, 'unifiedFiles.sort') ??
+                      0)
+                  .clamp(0, _FilesSort.values.length - 1)];
+        }
+        if (!_userEditedPreferences.contains('descending')) {
+          _descending = preferences.getBool('unifiedFiles.descending') ?? false;
+        }
+        if (!_userEditedPreferences.contains('filterOrder') &&
+            rawOrder != null) {
           final decoded = rawOrder
               .map((name) => _FilesFilter.values.where((e) => e.name == name))
               .where((matches) => matches.isNotEmpty)
@@ -569,9 +595,7 @@ class _UnifiedFilesBrowserPageState
       if (!mounted) return;
       final paths = ['', ..._treeFolders];
       final index = paths.indexOf(_folder);
-      final rowHeight = RendererBinding.instance.mouseTracker.mouseIsConnected
-          ? 32.0
-          : 40.0;
+      final rowHeight = _treeRowHeight;
       if (index >= 0 && _treeScroll.hasClients) {
         final offset = index * rowHeight;
         _treeScroll.jumpTo(
@@ -609,6 +633,7 @@ class _UnifiedFilesBrowserPageState
       setState(() {
         _navigationRevision++;
         _filter = filter;
+        _userEditedPreferences.add('filter');
         _clearExcludedSelection();
       });
       if (_contentScroll.hasClients) _contentScroll.jumpTo(0);
@@ -1035,6 +1060,7 @@ class _UnifiedFilesBrowserPageState
     setState(() {
       _navigationRevision++;
       _searchEverywhere = all;
+      _userEditedPreferences.add('searchEverywhere');
       _query = value.isEmpty ? null : value;
       _clearExcludedSelection();
     });
@@ -1135,7 +1161,10 @@ class _UnifiedFilesBrowserPageState
       ),
     );
     if (result == null || !mounted) return;
-    setState(() => _filterOrder = result);
+    setState(() {
+      _filterOrder = result;
+      _userEditedPreferences.add('filterOrder');
+    });
     _savePreferences();
   }
 
@@ -1199,6 +1228,20 @@ class _UnifiedFilesBrowserPageState
             appBar: AppBar(
               backgroundColor: Theme.of(context).colorScheme.surface,
               scrolledUnderElevation: 0,
+              toolbarHeight: _query == null
+                  ? null
+                  : math.max(
+                      kToolbarHeight,
+                      2 *
+                              (Theme.of(context)
+                                      .textTheme
+                                      .labelMedium
+                                      ?.fontSize ??
+                                  12) *
+                              MediaQuery.textScalerOf(context).scale(1) *
+                              1.15 +
+                          12,
+                    ),
               leading: widget.onClose != null
                   ? IconButton(
                       key: const Key('unified-browser-back'),
@@ -1263,17 +1306,25 @@ class _UnifiedFilesBrowserPageState
                     } else if (value == 'reorder') {
                       unawaited(_reorderFilters());
                     } else if (value == 'view') {
-                      setState(() => _grid = !_grid);
+                      setState(() {
+                        _grid = !_grid;
+                        _userEditedPreferences.add('grid');
+                      });
                       _savePreferences();
                     } else if (value == 'direction') {
-                      setState(() => _descending = !_descending);
+                      setState(() {
+                        _descending = !_descending;
+                        _userEditedPreferences.add('descending');
+                      });
                       _savePreferences();
                     } else if (value == 'tree') {
                       setState(() {
                         _showTree = !_showTree;
+                        _userEditedPreferences.add('tree');
                         if (width < 1100) {
                           _showPreview = false;
                           _previewPreferenceExists = true;
+                          _userEditedPreferences.add('preview');
                         }
                       });
                       _revealCurrentFolder();
@@ -1283,14 +1334,19 @@ class _UnifiedFilesBrowserPageState
                         if (width < 1100) {
                           _showPreview = _showTree || !_showPreview;
                           _showTree = false;
+                          _userEditedPreferences.add('tree');
                         } else {
                           _showPreview = !_showPreview;
                         }
+                        _userEditedPreferences.add('preview');
                         _previewPreferenceExists = true;
                       });
                       _savePreferences();
                     } else {
-                      setState(() => _sort = _FilesSort.values.byName(value));
+                      setState(() {
+                        _sort = _FilesSort.values.byName(value);
+                        _userEditedPreferences.add('sort');
+                      });
                       _savePreferences();
                     }
                   },
@@ -1410,10 +1466,13 @@ class _UnifiedFilesBrowserPageState
                                   final delta = direction == TextDirection.rtl
                                       ? -details.delta.dx
                                       : details.delta.dx;
-                                  setState(
-                                    () => _treeWidth = (_treeWidth + delta)
-                                        .clamp(200, 280),
-                                  );
+                                  setState(() {
+                                    _treeWidth = (_treeWidth + delta).clamp(
+                                      200,
+                                      280,
+                                    );
+                                    _userEditedPreferences.add('treeWidth');
+                                  });
                                   _revealCurrentFolder();
                                 },
                                 onHorizontalDragEnd: (_) =>
@@ -1513,8 +1572,9 @@ class _UnifiedFilesBrowserPageState
         final keepCount = constraints.maxWidth < 420 ? 1 : 2;
         final firstKept = math.max(0, parts.length - keepCount);
         final rootWidth = (constraints.maxWidth * .28).clamp(48.0, 96.0);
+        final scale = MediaQuery.textScalerOf(context).scale(1);
         return SizedBox(
-          height: 44,
+          height: math.max(44, 40 * scale),
           child: Row(
             children: [
               SizedBox(
@@ -1604,7 +1664,9 @@ class _UnifiedFilesBrowserPageState
           math.max(depth, path.isEmpty ? 0 : path.split('/').length),
     );
     final touch = !RendererBinding.instance.mouseTracker.mouseIsConnected;
-    final rowHeight = touch ? 40.0 : 32.0;
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    final rowHeight = math.max(touch ? 40.0 : 32.0, 13.5 * scale * 1.3 + 8);
+    _treeRowHeight = rowHeight;
     final arrowWidth = touch ? 32.0 : 24.0;
     final reserve = arrowWidth + 40 + 14 * 4.5;
     final availableWidth = _treeWidth.clamp(200, 280);
@@ -1622,7 +1684,13 @@ class _UnifiedFilesBrowserPageState
       child: Column(
         children: [
           SizedBox(
-            height: 44,
+            height: math.max(
+              44,
+              (Theme.of(context).textTheme.labelLarge?.fontSize ?? 14) *
+                      scale *
+                      1.3 +
+                  16,
+            ),
             child: Row(
               children: [
                 const SizedBox(width: 14),
@@ -2202,9 +2270,9 @@ class _UnifiedFilesBrowserPageState
                 ),
               ),
             ),
-            Positioned(
+            PositionedDirectional(
               top: 0,
-              right: 0,
+              end: 0,
               child: IconButton(
                 tooltip: _query == null
                     ? strings.fileManagerOpen

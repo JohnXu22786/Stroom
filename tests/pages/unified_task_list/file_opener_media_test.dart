@@ -40,6 +40,38 @@ void main() {
     expect(find.text('No app can open this file type.'), findsOneWidget);
   }, skip: kIsWeb);
 
+  testWidgets('system opener failures do not look like stale files', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: Locale('en'),
+        home: Scaffold(body: SizedBox.shrink()),
+      ),
+    );
+    final context = tester.element(find.byType(Scaffold));
+    late String path;
+    await tester.runAsync(() async {
+      final store = await DirectoryMode.store('files');
+      await store.write('open-failure.unknown', Uint8List.fromList([1]));
+      path = (await store.nativePath('open-failure.unknown'))!;
+      await openFile(
+        path,
+        context,
+        systemOpener: (_, _) async => throw StateError('no handler'),
+      );
+    });
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Could not open file: Bad state: no handler'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('select all files again'), findsNothing);
+  }, skip: kIsWeb);
+
   test('Windows launches a literal file URI without shell expansion', () async {
     const path = r'C:\library\%USERNAME% & notes.pdf';
     Uri? requested;

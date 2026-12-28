@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
+import 'package:shared_preferences_platform_interface/types.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/unified_files_browser_page.dart';
 import 'package:stroom/pages/unified_task_list/file_opener.dart';
@@ -14,6 +16,20 @@ import 'package:stroom/pages/files_page_shared.dart';
 import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/utils/directory_store.dart';
 import 'package:stroom/widgets/constrained_text.dart';
+
+class _GatedPreferencesStore extends InMemorySharedPreferencesStore {
+  _GatedPreferencesStore(super.data, this.gate) : super.withData();
+
+  final Completer<void> gate;
+
+  @override
+  Future<Map<String, Object>> getAllWithParameters(
+    GetAllParameters parameters,
+  ) async {
+    await gate.future;
+    return super.getAllWithParameters(parameters);
+  }
+}
 
 class _BrowserStore extends Fake implements DirectoryStore {
   static Completer<void>? scanGate;
@@ -43,6 +59,7 @@ class _BrowserStore extends Fake implements DirectoryStore {
   static bool includeVideo = false;
   static bool includeBulkImages = false;
   static bool includeAudioCompanion = false;
+  static bool includeFilesOnlyFolder = false;
   static bool includeLongFolders = false;
   static bool failNativePath = false;
   static bool failReads = false;
@@ -84,6 +101,8 @@ class _BrowserStore extends Fake implements DirectoryStore {
             modified: DateTime(2025),
           ),
         'Level 01/sibling.txt': (size: 64, modified: DateTime(2025)),
+        if (includeFilesOnlyFolder)
+          'FilesOnly/readme.txt': (size: 8, modified: DateTime(2025)),
         for (var sibling = 1; sibling <= 24; sibling++)
           'Level 01/Level 02/Sibling ${sibling.toString().padLeft(2, '0')}': (
             size: sibling,
@@ -99,6 +118,7 @@ class _BrowserStore extends Fake implements DirectoryStore {
         'Archive',
         'Archive-child',
         'Archive/Child',
+        if (includeFilesOnlyFolder) 'FilesOnly',
         if (includeLongFolders)
           for (var depth = 1; depth <= 12; depth++)
             List.filled(
@@ -177,6 +197,8 @@ void main() {
     _BrowserStore.failScans = false;
     _BrowserStore.includeVideo = false;
     _BrowserStore.includeBulkImages = false;
+    _BrowserStore.includeAudioCompanion = false;
+    _BrowserStore.includeFilesOnlyFolder = false;
     _BrowserStore.includeLongFolders = false;
     _BrowserStore.failNativePath = false;
     _BrowserStore.failReads = false;
@@ -199,13 +221,14 @@ void main() {
     List<int>? legacyTabOrder,
     String? initialFolder,
     String? initialSelection,
+    Locale locale = const Locale('en'),
   }) async {
     await tester.pumpWidget(
       ProviderScope(
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          locale: const Locale('en'),
+          locale: locale,
           home: UnifiedFilesBrowserPage(
             isVisible: isVisible,
             legacyTabOrder: legacyTabOrder,
@@ -413,6 +436,117 @@ void main() {
     });
   }
 
+  testWidgets('user filter change wins over delayed preference restoration', (
+    tester,
+  ) async {
+    final previousStore = SharedPreferencesStorePlatform.instance;
+    final gate = Completer<void>();
+    SharedPreferencesStorePlatform.instance = _GatedPreferencesStore({
+      'flutter.unifiedFiles.filter': 4,
+    }, gate);
+    addTearDown(() {
+      if (!gate.isCompleted) gate.complete();
+      SharedPreferencesStorePlatform.instance = previousStore;
+    });
+
+    await pumpBrowser(tester);
+    await tester.tap(find.text('Images').last);
+    await tester.pumpAndSettle();
+    gate.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.text('root.png'), findsOneWidget);
+    expect(find.text('root.txt'), findsNothing);
+  });
+
+  testWidgets('returning a filter to its initial value wins over restore', (
+    tester,
+  ) async {
+    final previousStore = SharedPreferencesStorePlatform.instance;
+    final gate = Completer<void>();
+    SharedPreferencesStorePlatform.instance = _GatedPreferencesStore({
+      'flutter.unifiedFiles.filter': 4,
+    }, gate);
+    addTearDown(() {
+      if (!gate.isCompleted) gate.complete();
+      SharedPreferencesStorePlatform.instance = previousStore;
+    });
+
+    await pumpBrowser(tester);
+    await tester.tap(find.text('Images').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('All').last);
+    await tester.pumpAndSettle();
+    gate.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.text('root.png'), findsOneWidget);
+    expect(find.text('root.txt'), findsOneWidget);
+  });
+
+  testWidgets('deep link wins over delayed incompatible saved filter', (
+    tester,
+  ) async {
+    final previousStore = SharedPreferencesStorePlatform.instance;
+    final gate = Completer<void>();
+    SharedPreferencesStorePlatform.instance = _GatedPreferencesStore({
+      'flutter.unifiedFiles.filter': 1,
+    }, gate);
+    addTearDown(() {
+      if (!gate.isCompleted) gate.complete();
+      SharedPreferencesStorePlatform.instance = previousStore;
+    });
+
+    await pumpBrowser(tester, initialSelection: 'root.txt');
+    gate.complete();
+    await tester.pumpAndSettle();
+
+    final tile = find.ancestor(
+      of: find.text('root.txt'),
+      matching: find.byType(ListTile),
+    );
+    expect(tester.widget<ListTile>(tile).selected, isTrue);
+    expect(
+      find.descendant(of: tile, matching: find.byIcon(Icons.check_circle)),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('saved folder survives scan correcting a stale shared folder', (
+    tester,
+  ) async {
+    final previousStore = SharedPreferencesStorePlatform.instance;
+    final gate = Completer<void>();
+    SharedPreferencesStorePlatform.instance = _GatedPreferencesStore({
+      'flutter.unifiedFiles.folder': 'Level 01/Level 02',
+    }, gate);
+    final container = ProviderContainer();
+    container.read(filesPageCurrentFolderProvider.notifier).state =
+        'Missing/Current';
+    addTearDown(() {
+      if (!gate.isCompleted) gate.complete();
+      SharedPreferencesStorePlatform.instance = previousStore;
+      container.dispose();
+    });
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: UnifiedFilesBrowserPage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(container.read(filesPageCurrentFolderProvider), '');
+    gate.complete();
+    await tester.pumpAndSettle();
+
+    expect(container.read(filesPageCurrentFolderProvider), 'Level 01/Level 02');
+  });
+
   testWidgets('late folder creation preserves newer navigation', (
     tester,
   ) async {
@@ -465,8 +599,17 @@ void main() {
       SharedPreferences.setMockInitialValues({'unifiedFiles.grid': grid});
       await pumpBrowser(tester);
 
-      expect(find.text('1 files, 1 subfolders'), findsOneWidget);
+      expect(find.text('1 file, 1 subfolder'), findsOneWidget);
       expect(find.text('Empty folder'), findsOneWidget);
+      await tester.tap(
+        find.byKey(
+          Key(
+            '${grid ? 'unified-grid-folder' : 'unified-folder-row'}:Level 01',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('27 files, 2 subfolders'), findsOneWidget);
     });
   }
 
@@ -514,6 +657,24 @@ void main() {
     expect(find.text('voice.wav.txt'), findsNothing);
     expect(find.text('root.txt'), findsOneWidget);
   });
+
+  for (final locale in const [Locale('fr'), Locale('pt')]) {
+    testWidgets('folder summary pluralizes zero subfolders in $locale', (
+      tester,
+    ) async {
+      _BrowserStore.includeFilesOnlyFolder = true;
+      await pumpBrowser(tester, initialFolder: 'FilesOnly', locale: locale);
+
+      expect(
+        find.text(
+          locale.languageCode == 'fr'
+              ? '1 fichier, 0 sous-dossiers'
+              : '1 arquivo, 0 subpastas',
+        ),
+        findsOneWidget,
+      );
+    });
+  }
 
   testWidgets('side inset reduces the usable browser width', (tester) async {
     tester.view.physicalSize = const Size(844, 390);
@@ -1451,6 +1612,29 @@ void main() {
     expect(find.byKey(const Key('unified-grid-file:root.png')), findsOneWidget);
   });
 
+  testWidgets('grid file action follows the RTL trailing edge', (tester) async {
+    // ignore: invalid_use_of_visible_for_testing_member
+    SharedPreferences.setMockInitialValues({'unifiedFiles.grid': true});
+    await pumpBrowser(tester, locale: const Locale('ar'));
+
+    final card = find.byKey(const Key('unified-grid-file:root.png'));
+    final cardSurface = find.ancestor(of: card, matching: find.byType(Card));
+    final stack = find.descendant(
+      of: cardSurface,
+      matching: find.byType(Stack),
+    );
+    final icon = find.descendant(
+      of: cardSurface,
+      matching: find.byIcon(Icons.open_in_new),
+    );
+    final action = find.ancestor(of: icon, matching: find.byType(IconButton));
+
+    expect(
+      tester.getRect(action).left,
+      closeTo(tester.getRect(stack).left, 0.1),
+    );
+  });
+
   testWidgets('medium grid selection is visible and accessible', (
     tester,
   ) async {
@@ -2030,5 +2214,46 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: 'dark theme at 150% text');
+  });
+
+  testWidgets('navigation slots grow at very large text scales', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(2.5)),
+            child: child!,
+          ),
+          home: const UnifiedFilesBrowserPage(
+            initialFolder: 'Level 01/Level 02/Level 03',
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    final rootRow = find.byKey(const Key('unified-folder-tree:'));
+    expect(tester.getSize(rootRow).height, greaterThanOrEqualTo(50));
+    expect(
+      tester.getSize(find.byType(AppBar)).height,
+      greaterThanOrEqualTo(56),
+    );
+    await tester.tap(find.byTooltip('Search'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.enterText(find.byType(TextField).first, 'needle');
+    await tester.tap(find.text('Search all files'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Search').last);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.getSize(find.byType(AppBar)).height, greaterThan(56));
+    expect(tester.takeException(), isNull);
   });
 }
