@@ -23,9 +23,11 @@ import '../widgets/file_manager_utils.dart';
 import '../widgets/stroom_menu_style.dart';
 import '../services/unified_file_operations.dart';
 import '../widgets/unified_destination_panel.dart';
+import '../widgets/unified_rename.dart';
 import '../widgets/unified_transfer.dart';
 import 'chat/dialogs/image_preview_dialog.dart';
 import 'files_page_shared.dart';
+import 'text_storage_shared.dart' show kTextFileFormats;
 import 'unified_task_list/file_opener.dart';
 
 class _MouseDraggable extends Draggable<String> {
@@ -126,6 +128,9 @@ class _UnifiedFilesBrowserPageState
   bool _selectionMode = false;
   final Set<String> _clipboard = <String>{};
   bool _clipboardMoves = false;
+  final Set<String> _pendingRenameTargets = <String>{};
+  UnifiedRenameSession? _renameSession;
+  bool _renameRunning = false;
   final _hoveredFolder = ValueNotifier<String?>(null);
   String? _requestedFolder;
   final _scaffoldKey = GlobalKey<ScaffoldState>();
@@ -228,11 +233,16 @@ class _UnifiedFilesBrowserPageState
       final snapshot = await (await DirectoryMode.store('files'))
           .scanSnapshot();
       if (!mounted || scan != _scan) return;
+      bool isPendingRenameTarget(String path) => _pendingRenameTargets.any(
+        (target) => path == target || path.startsWith('$target/'),
+      );
       final firstLoad = !_hasLoadedSnapshot;
       final previousFolder = _folder;
       setState(() {
         final previousSelection = _selected;
         if (previousSelection != null &&
+            !_renameRunning &&
+            !isPendingRenameTarget(previousSelection) &&
             (_snapshot.files.containsKey(previousSelection) !=
                     snapshot.files.containsKey(previousSelection) ||
                 _snapshot.folders.contains(previousSelection) !=
@@ -242,10 +252,12 @@ class _UnifiedFilesBrowserPageState
         }
         _selection.removeWhere(
           (path) =>
-              _snapshot.files.containsKey(path) !=
-                  snapshot.files.containsKey(path) ||
-              _snapshot.folders.contains(path) !=
-                  snapshot.folders.contains(path),
+              !_renameRunning &&
+              !isPendingRenameTarget(path) &&
+              (_snapshot.files.containsKey(path) !=
+                      snapshot.files.containsKey(path) ||
+                  _snapshot.folders.contains(path) !=
+                      snapshot.folders.contains(path)),
         );
         if (_selection.isEmpty) _selectionMode = false;
         _snapshot = snapshot;
@@ -269,7 +281,10 @@ class _UnifiedFilesBrowserPageState
           _requestedFolder = null;
           _expandAncestors(_folder);
         }
-        if (_folder.isNotEmpty && !snapshot.folders.contains(_folder)) {
+        if (_folder.isNotEmpty &&
+            !_renameRunning &&
+            !isPendingRenameTarget(_folder) &&
+            !snapshot.folders.contains(_folder)) {
           _folder = _nearestExistingFolder(_folder, snapshot.folders);
         }
         ref.read(filesPageCurrentFolderProvider.notifier).state = _folder;
@@ -286,6 +301,7 @@ class _UnifiedFilesBrowserPageState
           _selection.add(selected);
         }
       });
+      _pendingRenameTargets.clear();
       _previewRevision.value++;
       if (firstLoad || previousFolder != _folder) {
         _expandAncestors(_folder);
@@ -1090,6 +1106,163 @@ class _UnifiedFilesBrowserPageState
     }
   }
 
+  String _remapRenamedPath(
+    String path,
+    Iterable<UnifiedRenameChange> changes, {
+    required bool reverse,
+  }) {
+    var result = path;
+    final ordered = reverse ? changes.toList().reversed : changes;
+    for (final change in ordered) {
+      final source = reverse ? change.newPath : change.oldPath;
+      final target = reverse ? change.oldPath : change.newPath;
+      if (result == source || result.startsWith('$source/')) {
+        result = '$target${result.substring(source.length)}';
+      }
+    }
+    return result;
+  }
+
+  void _applyRenamePathChanges(
+    Iterable<UnifiedRenameChange> changes, {
+    required bool reverse,
+  }) {
+    final changeList = changes.toList();
+    if (changeList.isEmpty) return;
+    _pendingRenameTargets.addAll(
+      changeList.map((change) => reverse ? change.oldPath : change.newPath),
+    );
+    String remap(String path) =>
+        _remapRenamedPath(path, changeList, reverse: reverse);
+    final selection = _selection.map(remap).toSet();
+    final clipboard = _clipboard.map(remap).toSet();
+    final expanded = _expanded.map(remap).toSet();
+    setState(() {
+      _folder = remap(_folder);
+      _selected = _selected == null ? null : remap(_selected!);
+      _pendingReveal = _pendingReveal == null ? null : remap(_pendingReveal!);
+      _selection
+        ..clear()
+        ..addAll(selection);
+      _clipboard
+        ..clear()
+        ..addAll(clipboard);
+      _expanded
+        ..clear()
+        ..addAll(expanded);
+    });
+    ref.read(filesPageCurrentFolderProvider.notifier).state = _folder;
+  }
+
+  Future<void> _renameSelection({
+    Set<String>? paths,
+    bool forceBatch = false,
+  }) async {
+    final sources = _actionableSelection(paths ?? _activeSelection);
+    if (sources.isEmpty || _renameRunning) return;
+    final validSources = sources
+        .where(
+          (path) =>
+              _snapshot.files.containsKey(path) ||
+              _snapshot.folders.contains(path),
+        )
+        .toList();
+    if (validSources.isEmpty) return;
+    setState(() => _renameRunning = true);
+    try {
+      final session = await UnifiedRenameAdapter.show(
+        context,
+        validSources,
+        renameFormatOptions: kTextFileFormats,
+        forceBatch: forceBatch,
+      );
+      if (!mounted || session == null) return;
+      _applyRenamePathChanges(session.changes, reverse: false);
+      _renameSession = session.canUndo ? session : null;
+      final generation = _refresh.changeGeneration;
+      await _load();
+      if (mounted && _refresh.changeGeneration == generation) {
+        _refresh.acknowledgeChanges();
+      }
+    } on UnifiedRenamePartialFailure catch (error) {
+      if (!mounted) return;
+      _applyRenamePathChanges(error.completed.changes, reverse: false);
+      _renameSession = error.completed.canUndo ? error.completed : null;
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context)!
+                  .fileManagerBatchRenameFailed(error.cause.toString()),
+            ),
+          ),
+        );
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context)!
+                .fileManagerRenameFailed(error.toString()),
+          ),
+        ),
+      );
+      await _load();
+    } finally {
+      if (mounted) {
+        setState(() => _renameRunning = false);
+        try {
+          await _load();
+        } catch (_) {}
+      }
+    }
+  }
+
+  Future<void> _undoRename() async {
+    final session = _renameSession;
+    if (session == null || !session.canUndo || _renameRunning) return;
+    final before = List<UnifiedRenameChange>.of(session.changes);
+    setState(() => _renameRunning = true);
+    try {
+      await session.undo(context);
+      if (!mounted) return;
+      final remaining = session.changes.toSet();
+      final reversed = before.where((change) => !remaining.contains(change));
+      _applyRenamePathChanges(reversed, reverse: true);
+      _renameSession = session.canUndo ? session : null;
+      final generation = _refresh.changeGeneration;
+      await _load();
+      if (mounted && _refresh.changeGeneration == generation) {
+        _refresh.acknowledgeChanges();
+      }
+    } catch (error) {
+      if (!mounted) return;
+      final remaining = session.changes.toSet();
+      final reversed = before.where((change) => !remaining.contains(change));
+      _applyRenamePathChanges(reversed, reverse: true);
+      _renameSession = session.canUndo ? session : null;
+      await _load();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context)!
+                .fileManagerRenameFailed(error.toString()),
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _renameRunning = false);
+        try {
+          await _load();
+        } catch (_) {}
+      }
+    }
+  }
+
   Future<void> _deleteSelection({Set<String>? paths}) async {
     final sources = _actionableSelection(paths ?? _activeSelection);
     if (sources.isEmpty) return;
@@ -1196,6 +1369,7 @@ class _UnifiedFilesBrowserPageState
         Offset.zero & overlay.size,
       ),
       items: [
+        PopupMenuItem(value: 'rename', child: Text(strings.fileManagerRename)),
         PopupMenuItem(value: 'copy', child: Text(strings.fileManagerCopy)),
         PopupMenuItem(value: 'move', child: Text(strings.fileManagerMove)),
         const PopupMenuDivider(),
@@ -1226,6 +1400,8 @@ class _UnifiedFilesBrowserPageState
   Future<void> _runItemMenuAction(String? result) async {
     final selected = _activeSelection;
     switch (result) {
+      case 'rename':
+        await _renameSelection(paths: selected);
       case 'copy':
         await _transferSelection(
           UnifiedDestinationOperation.copy,
@@ -1262,6 +1438,9 @@ class _UnifiedFilesBrowserPageState
 
   KeyEventResult _handleBrowserKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    if (!widget.isVisible || !(ModalRoute.of(context)?.isCurrent ?? true)) {
+      return KeyEventResult.ignored;
+    }
     if (FocusManager.instance.primaryFocus?.context?.widget is EditableText) {
       return KeyEventResult.ignored;
     }
@@ -1312,6 +1491,17 @@ class _UnifiedFilesBrowserPageState
       unawaited(_deleteSelection());
       return KeyEventResult.handled;
     }
+    if (key == LogicalKeyboardKey.f2 && !_renameRunning) {
+      final targets = _activeSelection.where(
+        (path) =>
+            _snapshot.files.containsKey(path) ||
+            _snapshot.folders.contains(path),
+      );
+      if (targets.isNotEmpty) {
+        unawaited(_renameSelection(paths: targets.toSet()));
+        return KeyEventResult.handled;
+      }
+    }
     return KeyEventResult.ignored;
   }
 
@@ -1340,6 +1530,15 @@ class _UnifiedFilesBrowserPageState
                   ? null
                   : () => _transferSelection(UnifiedDestinationOperation.copy),
               icon: const Icon(Icons.content_copy),
+            ),
+            IconButton(
+              key: const Key('unified-selection-rename'),
+              tooltip: strings.fileManagerRename,
+              style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: actionable && !_renameRunning
+                  ? () => _renameSelection(forceBatch: true)
+                  : null,
+              icon: const Icon(Icons.drive_file_rename_outline),
             ),
             IconButton(
               tooltip: strings.fileManagerMove,
@@ -1796,6 +1995,12 @@ class _UnifiedFilesBrowserPageState
               titleSpacing: _query == null ? null : 8,
               title: _browserTitle(strings),
               actions: [
+                if (_renameSession?.canUndo == true)
+                  IconButton(
+                    tooltip: strings.fileManagerRenameUndo,
+                    onPressed: _renameRunning ? null : _undoRename,
+                    icon: const Icon(Icons.undo),
+                  ),
                 if (_query != null)
                   IconButton(
                     key: const Key('unified-clear-search'),

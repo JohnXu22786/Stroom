@@ -29,6 +29,7 @@ abstract final class UnifiedRenameAdapter {
     BuildContext context,
     List<String> selectedPaths, {
     List<String>? renameFormatOptions,
+    bool forceBatch = false,
   }) async {
     final snapshot = await _readSnapshot();
     if (!context.mounted) return null;
@@ -58,7 +59,7 @@ abstract final class UnifiedRenameAdapter {
         )) {
       throw StateError(AppLocalizations.of(context)!.batchDlgConflictError);
     }
-    if (paths.length == 1) {
+    if (paths.length == 1 && !forceBatch) {
       final path = paths.single;
       final isFolder = snapshot.folders.contains(path);
       if (isFolder) {
@@ -487,19 +488,16 @@ abstract final class UnifiedRenameAdapter {
     required Future<String?> Function(String, String) validate,
   }) async {
     final controller = TextEditingController(text: baseName);
-    try {
-      return await showDialog<(String, String)>(
-        context: context,
-        builder: (dialogContext) => UnifiedRenameFileDialog(
-          controller: controller,
-          initialFormat: format,
-          formatOptions: formatOptions,
-          validate: validate,
-        ),
-      );
-    } finally {
-      controller.dispose();
-    }
+    return showDialog<(String, String)>(
+      context: context,
+      builder: (dialogContext) => UnifiedRenameFileDialog(
+        controller: controller,
+        ownsController: true,
+        initialFormat: format,
+        formatOptions: formatOptions,
+        validate: validate,
+      ),
+    );
   }
 }
 
@@ -747,6 +745,7 @@ class UnifiedRenameSession {
     if (!context.mounted) return;
     final batchExecution = execution;
     if (batchExecution != null) {
+      var reversedCount = 0;
       final remaining = await showBatchRenameRunDialog(
         context: context,
         history: batchExecution,
@@ -769,7 +768,9 @@ class UnifiedRenameSession {
           await UnifiedRenameAdapter._renameFolderBase(source, name);
           _recordReverse(source, target, isFolder: true);
         },
+        onChangesApplied: (changes) => reversedCount = changes.length,
       );
+      if (!context.mounted) return;
       if (remaining != null) {
         if (remaining.completed.length < batchExecution.completed.length) {
           changes = [
@@ -783,6 +784,9 @@ class UnifiedRenameSession {
           execution = remaining;
         }
       } else {
+        if (reversedCount != batchExecution.completed.length) {
+          throw StateError(AppLocalizations.of(context)!.batchDlgConflictError);
+        }
         _clearAfterUndo();
       }
       return;
@@ -1057,11 +1061,13 @@ class UnifiedRenameFileDialog extends StatefulWidget {
   const UnifiedRenameFileDialog({
     super.key,
     required this.controller,
+    this.ownsController = false,
     required this.initialFormat,
     required this.formatOptions,
     this.validate,
   });
   final TextEditingController controller;
+  final bool ownsController;
   final String initialFormat;
   final List<String> formatOptions;
   final Future<String?> Function(String, String)? validate;
@@ -1074,6 +1080,12 @@ class _UnifiedRenameFileDialogState extends State<UnifiedRenameFileDialog> {
   late String format = widget.initialFormat;
   String? _error;
   bool _validating = false;
+
+  @override
+  void dispose() {
+    if (widget.ownsController) widget.controller.dispose();
+    super.dispose();
+  }
 
   Future<void> _submit() async {
     final input = widget.controller.text;

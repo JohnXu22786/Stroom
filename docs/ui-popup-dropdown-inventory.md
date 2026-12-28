@@ -4,20 +4,20 @@ This is the current production-source inventory for Stroom-owned Flutter UI: `li
 
 ## Coverage and counts
 
-Counts below use the current `next-filesys-rebuild` base (`a91d2c1dcc6403aa27ffcddda0e272f5523c142e`) plus this change's new Dart files. Recount with `git ls-files '*.dart'` and include new Dart files in the working tree. The menu census searches all production roots for `PopupMenuButton`, `showMenu`, `DropdownButton`, `DropdownMenu`, `MenuAnchor`, `MenuItemButton`, `Autocomplete`, `RawAutocomplete`, and `OverlayEntry`, then manually checks each overlay owner. Test sources were reviewed separately; their widget fixtures are not counted as production screens.
+Counts below cover the current `next-filesys-rebuild` checkout and this change. Recount with `git ls-files '*.dart'` and include new Dart files in the working tree. The menu census searches all production roots for `PopupMenuButton`, `showMenu`, `DropdownButton`, `DropdownMenu`, `MenuAnchor`, `MenuItemButton`, `Autocomplete`, `RawAutocomplete`, and `OverlayEntry`, then manually checks each overlay owner. Test sources were reviewed separately; their widget fixtures are not counted as production screens.
 
 | Dart source root | Files | Use in this inventory |
 |---|---:|---|
-| `lib/` | 638 | Application and built-in features |
+| `lib/` | 642 | Application and built-in features |
 | `packages/streaming_markdown/` | 93 | First-party Markdown renderer |
 | `packages/flutter_background_service_android/` | 1 | External plugin source, outside guide scope |
-| `tests/` | 724 | Test sources, not app call sites |
+| `tests/` | 727 | Test sources, not app call sites |
 | `integration_test/` | 1 | Test source |
 | `tool/` | 84 | Utility source |
 | `tools/` | 24 | Utility source |
-| **Total** | **1565** | **731 production files in guide scope** |
+| **Total** | **1572** | **735 production files in guide scope** |
 
-The production census found **29** `PopupMenuButton`, **1** `showMenu`, **38** legacy `DropdownButton` / `DropdownButtonFormField`, and **2** `OverlayEntry` owners. There are no production call sites for `DropdownMenu`, `MenuAnchor`, `MenuItemButton`, `Autocomplete`, or `RawAutocomplete`. The [UI guidelines](ui-guidelines.md) explain component selection, shared styling, and review expectations.
+The production census found **29** `PopupMenuButton`, **2** `showMenu`, **38** legacy `DropdownButton` / `DropdownButtonFormField`, and **2** `OverlayEntry` owners. There are no production call sites for `DropdownMenu`, `MenuAnchor`, `MenuItemButton`, `Autocomplete`, or `RawAutocomplete`. The [UI guidelines](ui-guidelines.md) explain component selection, shared styling, and review expectations.
 
 ## Shared menu styling
 
@@ -32,7 +32,7 @@ Line links below point to current source locations. Refresh them after code chan
 
 ### PopupMenuButton
 
-Since the baseline, the [unified files browser](../lib/pages/unified_files_browser_page.dart) adds the [toolbar menu](../lib/pages/unified_files_browser_page.dart#L1301) and [ancestor menu](../lib/pages/unified_files_browser_page.dart#L1597). Both inherit the app popup theme.
+The [unified files browser](../lib/pages/unified_files_browser_page.dart) has a [toolbar menu](../lib/pages/unified_files_browser_page.dart#L2036) and [ancestor menu](../lib/pages/unified_files_browser_page.dart#L2348). Both inherit the app popup theme.
 
 | Screen / component | Source call sites |
 |---|---|
@@ -55,6 +55,7 @@ Since the baseline, the [unified files browser](../lib/pages/unified_files_brows
 | Screen / component | Source call sites |
 |---|---|
 | mermaid chart page | [`312`](../lib/pages/mermaid_chart_page.dart#L312) |
+| unified files browser item actions | [`1363`](../lib/pages/unified_files_browser_page.dart#L1363) |
 
 ### DropdownButton / DropdownButtonFormField
 

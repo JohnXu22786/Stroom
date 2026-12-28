@@ -68,6 +68,41 @@ List<String> renamedBases(BatchRenamePlan p) =>
     p.results.where((r) => r.isChanged).map((r) => r.baseName).toList();
 
 void main() {
+  test('audio rename protects an unrelated target text file', () {
+    final source = file('source.wav', 'source', format: 'wav');
+    final ordinaryText = file('target.wav.txt', 'target.wav', format: 'txt');
+    final result = computeBatchRenamePlan(
+      items: [source],
+      config: const BatchRenameConfig(),
+      bridge: bridge,
+      allFolders: const {},
+      allFiles: [source, ordinaryText],
+      companions: const {},
+      overrides: {source.key: 'target'},
+    );
+
+    expect(result.canApply, isFalse);
+    expect(result.directoryEntries, isEmpty);
+    expect(result.results.single.error, isNotNull);
+  });
+
+  test('actual companions still move with their audio file', () {
+    final source = file('source.wav', 'source', format: 'wav');
+    final sidecar = file('source.wav.txt', 'source.wav', format: 'txt');
+    final result = computeBatchRenamePlan(
+      items: [source],
+      config: const BatchRenameConfig(),
+      bridge: bridge,
+      allFolders: const {},
+      allFiles: [source, sidecar],
+      companions: const {'source.wav.txt'},
+      overrides: {source.key: 'target'},
+    );
+
+    expect(result.canApply, isTrue);
+    expect(result.directoryEntries.single.newBaseName, 'target');
+  });
+
   group('排序先行：编号按排序后的顺序分配', () {
     test('默认按名称升序编号', () {
       final p = plan(
