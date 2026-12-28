@@ -110,7 +110,9 @@ class RecordingActionButton extends StatelessWidget {
 
 /// 录音页面 - 使用 audio_waveforms 重构，带波形图与暂停/恢复功能
 class AudioRecordingPage extends ConsumerStatefulWidget {
-  const AudioRecordingPage({super.key});
+  const AudioRecordingPage({super.key, this.initialFolder = ''});
+
+  final String initialFolder;
 
   @override
   ConsumerState<AudioRecordingPage> createState() => _AudioRecordingPageState();
@@ -425,7 +427,7 @@ class _AudioRecordingPageState extends ConsumerState<AudioRecordingPage> {
       var savedName = defaultName;
 
       final saved = await FileManifest.library.save(
-        '',
+        widget.initialFolder,
         defaultName,
         format,
         bytes,

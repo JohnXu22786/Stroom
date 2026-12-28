@@ -1,0 +1,290 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+import 'package:stroom/l10n/app_localizations.dart';
+import 'package:stroom/pages/gallery_viewer_page.dart';
+import 'package:stroom/pages/ocr_page.dart';
+import 'package:stroom/pages/text_preview_edit_page.dart';
+import 'package:stroom/pages/text_storage_shared.dart';
+import 'package:stroom/pages/tts_create_page.dart';
+import 'package:stroom/pages/unified_file_actions.dart';
+import 'package:stroom/services/directory_mode.dart';
+import 'package:stroom/utils/file_manifest.dart';
+import 'package:stroom/utils/image_manifest.dart';
+import 'package:stroom/utils/text_manifest.dart';
+
+import '../support/directory_fixtures.dart';
+
+class _ActionsHarness extends ConsumerStatefulWidget {
+  const _ActionsHarness({this.path, required this.onChanged, super.key});
+
+  final String? path;
+  final Future<void> Function() onChanged;
+
+  @override
+  ConsumerState<_ActionsHarness> createState() => _ActionsHarnessState();
+}
+
+class _ActionsHarnessState extends ConsumerState<_ActionsHarness> {
+  List<UnifiedFileAction> _create = const [];
+  List<UnifiedFileAction> _file = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  Future<void> _load() async {
+    final create = await UnifiedFileActions.createActions(
+      context,
+      ref,
+      currentFolder: 'Trips/day1',
+      onChanged: widget.onChanged,
+    );
+    if (!mounted) return;
+    final file = widget.path == null
+        ? const <UnifiedFileAction>[]
+        : await UnifiedFileActions.fileActions(
+            context,
+            ref,
+            relativePath: widget.path!,
+            onChanged: widget.onChanged,
+          );
+    if (!mounted) return;
+    setState(() {
+      _create = create;
+      _file = file;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: ListView(
+      children: [
+        FilledButton(
+          key: const ValueKey('typed-open'),
+          onPressed: widget.path == null
+              ? null
+              : () => UnifiedFileActions.open(
+                  context,
+                  ref,
+                  relativePath: widget.path!,
+                  onChanged: widget.onChanged,
+                ),
+          child: const Text('Open'),
+        ),
+        for (var i = 0; i < _create.length; i++)
+          TextButton(
+            key: ValueKey('create-$i'),
+            onPressed: () => _create[i].invoke(),
+            child: Text(_create[i].label),
+          ),
+        for (var i = 0; i < _file.length; i++)
+          TextButton(
+            key: ValueKey('file-$i'),
+            onPressed: () => _file[i].invoke(),
+            child: Text(_file[i].label),
+          ),
+      ],
+    ),
+  );
+}
+
+Widget _app({
+  String? path,
+  Key? key,
+  required Future<void> Function() onChanged,
+}) => ProviderScope(
+  child: MaterialApp(
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    home: _ActionsHarness(key: key, path: path, onChanged: onChanged),
+  ),
+);
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  useTestDirectories(widgets: true);
+
+  late bool previousUnified;
+  setUp(() {
+    previousUnified = DirectoryMode.unified;
+    DirectoryMode.unified = true;
+  });
+  tearDown(() => DirectoryMode.unified = previousUnified);
+
+  testWidgets(
+    'text create keeps the captured nested folder and cancel signal',
+    (tester) async {
+      var changes = 0;
+      await tester.pumpWidget(
+        _app(
+          onChanged: () async {
+            changes++;
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('create-0')));
+      await tester.pumpAndSettle();
+
+      final create = tester.widget<TextCreatePage>(find.byType(TextCreatePage));
+      expect(create.initialFolder, 'Trips/day1');
+      Navigator.of(tester.element(find.byType(TextCreatePage))).pop();
+      await tester.pumpAndSettle();
+      expect(changes, 0);
+    },
+  );
+
+  testWidgets('typed Open edits extensionless text and ignores stale paths', (
+    tester,
+  ) async {
+    final record = await TextManifest.library.save(
+      '',
+      '.env',
+      '',
+      Uint8List.fromList(utf8.encode('MODE=test')),
+    );
+    var changes = 0;
+    await tester.pumpWidget(
+      _app(
+        path: record.id,
+        onChanged: () async {
+          changes++;
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('typed-open')));
+    await tester.pumpAndSettle();
+    final editor = tester.widget<TextPreviewEditPage>(
+      find.byType(TextPreviewEditPage),
+    );
+    expect(editor.initialContent, 'MODE=test');
+    Navigator.of(tester.element(find.byType(TextPreviewEditPage))).pop();
+    await tester.pumpAndSettle();
+    expect(changes, 1);
+
+    await TextManifest.library.delete(record.id);
+    await tester.tap(find.byKey(const ValueKey('typed-open')));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextPreviewEditPage), findsNothing);
+    expect(changes, 1);
+  });
+
+  testWidgets('image edit opens crop tools and OCR receives selected bytes', (
+    tester,
+  ) async {
+    final record = await ImageManifest.library.save(
+      '',
+      'sketch',
+      'png',
+      Uint8List.fromList(img.encodePng(img.Image(width: 1, height: 1))),
+    );
+    await tester.pumpWidget(_app(path: record.id, onChanged: () async {}));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('file-0')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(GalleryViewerPage), findsOneWidget);
+    Navigator.of(tester.element(find.byType(GalleryViewerPage))).pop();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    await tester.tap(find.byKey(const ValueKey('file-1')));
+    await tester.pumpAndSettle();
+    final ocr = tester.widget<OcrPage>(find.byType(OcrPage));
+    expect(ocr.initialImages, hasLength(1));
+    expect(ocr.initialImages.single.sourceName, 'sketch.png');
+  });
+
+  testWidgets('unsupported image formats do not expose preview or edit', (
+    tester,
+  ) async {
+    final record = await ImageManifest.library.save(
+      '',
+      'photo',
+      'heic',
+      Uint8List.fromList([1, 2, 3]),
+    );
+    await tester.pumpWidget(_app(path: record.id, onChanged: () async {}));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('file-0')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('typed-open')));
+    await tester.pumpAndSettle();
+    expect(find.byType(GalleryViewerPage), findsNothing);
+  });
+
+  testWidgets('audio regeneration requires source text and preserves choice', (
+    tester,
+  ) async {
+    final record = await FileManifest.library.save(
+      '',
+      'narration',
+      'mp3',
+      Uint8List.fromList([1, 2, 3]),
+    );
+    var changes = 0;
+    await tester.pumpWidget(
+      _app(
+        path: record.id,
+        onChanged: () async {
+          changes++;
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Regenerate'), findsNothing);
+
+    await FileManifest.library.saveSourceText(record.id, 'source words');
+    await tester.pumpWidget(
+      _app(
+        key: const ValueKey('with-companion'),
+        path: record.id,
+        onChanged: () async {
+          changes++;
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(_ActionsHarness)),
+    )!;
+    expect(find.text(l10n.ttsRegenerate), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('file-0')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text(l10n.imageEditorSaveAs), findsOneWidget);
+    await tester.tap(find.text(l10n.cancel));
+    await tester.pumpAndSettle();
+    expect(find.byType(TTSCreatePage), findsNothing);
+    expect(changes, 0);
+
+    await tester.tap(find.byKey(const ValueKey('file-0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.imageEditorSaveAs));
+    await tester.pumpAndSettle();
+    final saveAs = tester.widget<TTSCreatePage>(find.byType(TTSCreatePage));
+    expect(saveAs.isOverwrite, isFalse);
+    expect(saveAs.replaceRecordId, isNull);
+    expect(saveAs.initialFolder, '');
+    Navigator.of(tester.element(find.byType(TTSCreatePage))).pop();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('file-0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, l10n.ttsRegenerate));
+    await tester.pumpAndSettle();
+    final overwrite = tester.widget<TTSCreatePage>(find.byType(TTSCreatePage));
+    expect(overwrite.isOverwrite, isTrue);
+    expect(overwrite.replaceRecordId, record.id);
+    expect(overwrite.replaceVersion, isNotNull);
+  });
+}

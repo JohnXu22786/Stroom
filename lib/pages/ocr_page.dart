@@ -158,6 +158,7 @@ Map<String, dynamic> applySelectedOcrInstruction(
 class OcrPage extends ConsumerStatefulWidget {
   const OcrPage({
     super.key,
+    this.initialImages = const [],
     this.testImages,
     this.retryData,
     this.retryTaskId,
@@ -171,6 +172,9 @@ class OcrPage extends ConsumerStatefulWidget {
     this.testRetrySnapshotCacher,
     this.retryPageOutcomes = const [],
   });
+
+  /// Existing library images supplied by a caller such as the Files page.
+  final List<SelectedImage> initialImages;
 
   @visibleForTesting
   final Future<XFile?> Function({
@@ -400,6 +404,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
     if (widget.testImages != null) {
       _selectedImages.addAll(widget.testImages!);
     }
+    _selectedImages.addAll(widget.initialImages);
     _isRetryImagesLoading = widget.retryData != null;
     if (widget.retryTaskId != null && widget.retryData == null) {
       _retryImageCountUnknown = true;

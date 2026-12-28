@@ -83,6 +83,7 @@ const _round14OcrCaptureKey = ValueKey('round14-ocr-scaled-controls-capture');
 // ============================================================================
 
 Widget _buildTestApp({
+  List<SelectedImage> initialImages = const [],
   List<ProviderEntry>? entries,
   List<SelectedImage>? testImages,
   Map<String, dynamic>? retryData,
@@ -157,6 +158,7 @@ Widget _buildTestApp({
         child: child!,
       ),
       home: OcrPage(
+        initialImages: initialImages,
         testImages: testImages,
         testOcrServiceFactory: testOcrServiceFactory,
         retryData: retryData,
@@ -522,6 +524,16 @@ class _CompletablePickerFile extends XFile {
 }
 
 void main() {
+  testWidgets('accepts images selected from the unified file browser',
+      (tester) async {
+    await tester.pumpWidget(
+      _buildTestApp(initialImages: [_createTestImage()]),
+    );
+    await tester.pump();
+    final l10n = AppLocalizations.of(tester.element(find.byType(OcrPage)))!;
+    expect(find.text(l10n.ocrSelectedImagesCount(1)), findsOneWidget);
+  });
+
   useTestDirectories(widgets: true);
   setUpAll(loadRound14QaFonts);
   TestWidgetsFlutterBinding.ensureInitialized();
