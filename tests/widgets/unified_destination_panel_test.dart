@@ -11,6 +11,8 @@ import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/utils/directory_store.dart';
 import 'package:stroom/widgets/unified_destination_panel.dart';
 
+import '../qa/round14_qa_font_loader.dart';
+
 Future<void> _settle(WidgetTester tester) async {
   await tester.pump();
   for (var i = 0;
@@ -71,6 +73,7 @@ void main() {
     Locale locale = const Locale('en', 'US'),
   }) async {
     await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
       locale: locale,
       theme: ThemeData(brightness: brightness),
       supportedLocales: AppLocalizations.supportedLocales,
@@ -108,6 +111,20 @@ void main() {
   final confirm = find.byType(FilledButton).last;
   bool enabled(WidgetTester tester) =>
       tester.widget<FilledButton>(confirm).onPressed != null;
+
+  testWidgets('wide top destination panel visual contract', (tester) async {
+    await loadRound14QaFonts();
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await open(tester, initial: 'Target');
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/unified_destination_panel_top_wide.png'),
+    );
+  });
+
   for (final operation in UnifiedDestinationOperation.values) {
     testWidgets('$operation creates nested destinations before confirmation',
         (tester) async {

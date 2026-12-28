@@ -3439,6 +3439,29 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fileManagerExport => '导出';
 
   @override
+  String get fileManagerImport => '导入';
+
+  @override
+  String fileManagerImportFailed(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '导入完成，有 $count 项失败。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String fileManagerImportError(Object error) {
+    return '导入失败：$error';
+  }
+
+  @override
+  String fileManagerExportError(Object error) {
+    return '导出失败：$error';
+  }
+
+  @override
   String get fileManagerDelete => '删除';
 
   @override
@@ -15124,6 +15147,29 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get fileManagerExport => '导出';
+
+  @override
+  String get fileManagerImport => '导入';
+
+  @override
+  String fileManagerImportFailed(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '导入完成，有 $count 项失败。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String fileManagerImportError(Object error) {
+    return '导入失败：$error';
+  }
+
+  @override
+  String fileManagerExportError(Object error) {
+    return '导出失败：$error';
+  }
 
   @override
   String get fileManagerDelete => '删除';

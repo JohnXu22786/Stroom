@@ -17,7 +17,7 @@ Counts below cover the current `next-filesys-rebuild` checkout and this change. 
 | `tools/` | 24 | Utility source |
 | **Total** | **1572** | **735 production files in guide scope** |
 
-The production census found **29** `PopupMenuButton`, **2** `showMenu`, **38** legacy `DropdownButton` / `DropdownButtonFormField`, and **2** `OverlayEntry` owners. There are no production call sites for `DropdownMenu`, `MenuAnchor`, `MenuItemButton`, `Autocomplete`, or `RawAutocomplete`. The [UI guidelines](ui-guidelines.md) explain component selection, shared styling, and review expectations.
+The production census found **30** `PopupMenuButton`, **2** `showMenu`, **38** legacy `DropdownButton` / `DropdownButtonFormField`, and **3** `OverlayEntry` owners. There are no production call sites for `DropdownMenu`, `MenuAnchor`, `MenuItemButton`, `Autocomplete`, or `RawAutocomplete`. The [UI guidelines](ui-guidelines.md) explain component selection, shared styling, and review expectations.
 
 ## Shared menu styling
 
@@ -32,7 +32,7 @@ Line links below point to current source locations. Refresh them after code chan
 
 ### PopupMenuButton
 
-The [unified files browser](../lib/pages/unified_files_browser_page.dart) has a [toolbar menu](../lib/pages/unified_files_browser_page.dart#L2036) and [ancestor menu](../lib/pages/unified_files_browser_page.dart#L2348). Both inherit the app popup theme.
+The [unified files browser](../lib/pages/unified_files_browser_page.dart) has a [New menu](../lib/pages/unified_files_browser_page.dart#L1221), [toolbar menu](../lib/pages/unified_files_browser_page.dart#L2476), and [ancestor menu](../lib/pages/unified_files_browser_page.dart#L2824). They use the shared app popup surface and shape.
 
 | Screen / component | Source call sites |
 |---|---|
@@ -55,7 +55,7 @@ The [unified files browser](../lib/pages/unified_files_browser_page.dart) has a 
 | Screen / component | Source call sites |
 |---|---|
 | mermaid chart page | [`312`](../lib/pages/mermaid_chart_page.dart#L312) |
-| unified files browser item actions | [`1363`](../lib/pages/unified_files_browser_page.dart#L1363) |
+| unified files browser item actions | [`1802`](../lib/pages/unified_files_browser_page.dart#L1802) |
 
 ### DropdownButton / DropdownButtonFormField
 
@@ -101,6 +101,7 @@ The [unified files browser](../lib/pages/unified_files_browser_page.dart) has a 
 
 - [`lib/pages/llm_model_config_shared.dart`](../lib/pages/llm_model_config_shared.dart) owns a suggestion-list `OverlayEntry`; it is selection UI and shares the menu surface/shape treatment.
 - [`lib/widgets/drag_sort_area.dart`](../lib/widgets/drag_sort_area.dart) owns an `OverlayEntry` for drag-release feedback, not a menu or selectable list.
+- [`lib/pages/unified_files_browser_page.dart`](../lib/pages/unified_files_browser_page.dart) owns an `OverlayEntry` for import/export progress so feedback does not alter browser layout or queue behind snackbars.
 - `showDialog` and `showModalBottomSheet` are separate confirmation-dialog, structured-picker, and contextual-sheet families. The [UI guidelines](ui-guidelines.md) describe their usage; these APIs are not included in popup/dropdown counts.
 - No `DropdownMenu`, `MenuAnchor`, `MenuItemButton`, `Autocomplete`, or `RawAutocomplete` call sites were found in production roots.
 - The first-party Markdown package is included in the tracked source count, but it currently owns none of the listed menu APIs. The external math component/package is excluded from this inventory and all related code changes.

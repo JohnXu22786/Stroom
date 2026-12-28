@@ -3529,6 +3529,29 @@ class AppLocalizationsKo extends AppLocalizations {
   String get fileManagerExport => '내보내기';
 
   @override
+  String get fileManagerImport => '가져오기';
+
+  @override
+  String fileManagerImportFailed(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '가져오기가 완료되었습니다. 오류 $count개.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String fileManagerImportError(Object error) {
+    return '가져오기에 실패했습니다: $error';
+  }
+
+  @override
+  String fileManagerExportError(Object error) {
+    return '내보내기에 실패했습니다: $error';
+  }
+
+  @override
   String get fileManagerDelete => '삭제';
 
   @override
@@ -15535,6 +15558,29 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get fileManagerExport => '내보내기';
+
+  @override
+  String get fileManagerImport => '가져오기';
+
+  @override
+  String fileManagerImportFailed(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '가져오기가 완료되었습니다. 오류 $count개.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String fileManagerImportError(Object error) {
+    return '가져오기에 실패했습니다: $error';
+  }
+
+  @override
+  String fileManagerExportError(Object error) {
+    return '내보내기에 실패했습니다: $error';
+  }
 
   @override
   String get fileManagerDelete => '삭제';

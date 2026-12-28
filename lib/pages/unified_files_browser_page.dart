@@ -25,6 +25,7 @@ import '../services/unified_file_operations.dart';
 import '../widgets/unified_destination_panel.dart';
 import '../widgets/unified_rename.dart';
 import '../widgets/unified_transfer.dart';
+import '../widgets/unified_file_exchange.dart';
 import 'chat/dialogs/image_preview_dialog.dart';
 import 'files_page_shared.dart';
 import 'text_storage_shared.dart' show kTextFileFormats;
@@ -131,6 +132,9 @@ class _UnifiedFilesBrowserPageState
   final Set<String> _pendingRenameTargets = <String>{};
   UnifiedRenameSession? _renameSession;
   bool _renameRunning = false;
+  bool _exchangeRunning = false;
+  OverlayEntry? _exchangeProgressOverlay;
+  ({String title, int? completed, int? total})? _exchangeProgressInfo;
   final _hoveredFolder = ValueNotifier<String?>(null);
   String? _requestedFolder;
   final _scaffoldKey = GlobalKey<ScaffoldState>();
@@ -224,6 +228,8 @@ class _UnifiedFilesBrowserPageState
     _contentScroll.dispose();
     _search.dispose();
     _previewRevision.dispose();
+    _exchangeProgressOverlay?.remove();
+    _exchangeProgressOverlay = null;
     super.dispose();
   }
 
@@ -854,6 +860,439 @@ class _UnifiedFilesBrowserPageState
     }
   }
 
+  void _setExchangeProgress(
+    AppLocalizations strings, {
+    required String title,
+    int? completed,
+    int? total,
+  }) {
+    if (!mounted) return;
+    _exchangeProgressInfo = (title: title, completed: completed, total: total);
+    final existing = _exchangeProgressOverlay;
+    if (existing != null) {
+      existing.markNeedsBuild();
+      return;
+    }
+    final entry = OverlayEntry(
+      builder: (overlayContext) {
+        final progress = _exchangeProgressInfo;
+        if (progress == null) return const SizedBox.shrink();
+        final hasCounts = progress.completed != null && progress.total != null;
+        final statusLabel = hasCounts
+            ? '${progress.title} · ${progress.completed}/${progress.total}'
+            : progress.title == strings.statusInProgress
+            ? progress.title
+            : '${progress.title} · ${strings.statusInProgress}';
+        final scheme = Theme.of(overlayContext).colorScheme;
+        return Positioned(
+          left: 16,
+          right: 16,
+          bottom: 16,
+          child: SafeArea(
+            top: false,
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: Material(
+                  color: scheme.inverseSurface,
+                  elevation: 6,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Semantics(
+                      liveRegion: true,
+                      container: true,
+                      label: statusLabel,
+                      child: ExcludeSemantics(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            ConstrainedText(
+                              statusLabel,
+                              maxLines: 1,
+                              style: TextStyle(color: scheme.onInverseSurface),
+                            ),
+                            const SizedBox(height: 8),
+                            LinearProgressIndicator(
+                              value: hasCounts && progress.total! > 0
+                                  ? progress.completed! / progress.total!
+                                  : null,
+                              backgroundColor: scheme.onInverseSurface
+                                  .withValues(alpha: 0.2),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+    _exchangeProgressOverlay = entry;
+    Overlay.of(context).insert(entry);
+  }
+
+  void _finishExchangeProgress() {
+    if (!mounted) return;
+    final entry = _exchangeProgressOverlay;
+    if (entry == null) return;
+    _exchangeProgressOverlay = null;
+    _exchangeProgressInfo = null;
+    entry.remove();
+  }
+
+  void _reportExchangeAlreadyRunning() {
+    if (!mounted) return;
+    _setExchangeProgress(
+      AppLocalizations.of(context)!,
+      title: AppLocalizations.of(context)!.statusInProgress,
+    );
+  }
+
+  String _importSummary(
+    AppLocalizations strings,
+    UnifiedImportResult result, {
+    Iterable<String> collectionFailures = const <String>[],
+    Object? refreshError,
+  }) {
+    final summary = strings.fileManagerFolderAndFilesCount(
+      result.importedFiles,
+      result.importedFolders,
+    );
+    final failures = [
+      ...result.failures.map(
+        (failure) => failure.path.isEmpty
+            ? failure.message
+            : '${failure.path}: ${failure.message}',
+      ),
+      ...collectionFailures,
+    ];
+    final details = failures.isEmpty
+        ? summary
+        : '$summary · ${strings.fileManagerImportFailed(failures.length)} · '
+              '${strings.fileManagerImportError(failures.join('; '))}';
+    if (refreshError == null) return details;
+    return '$details · ${strings.fileManagerRefreshFailed(refreshError)}';
+  }
+
+  Future<void> _importFiles({String? destination}) async {
+    if (_exchangeRunning) {
+      _reportExchangeAlreadyRunning();
+      return;
+    }
+    if (!widget.isVisible) return;
+    final target = destination ?? _folder;
+    final generation = _navigationRevision;
+    final strings = AppLocalizations.of(context)!;
+    setState(() => _exchangeRunning = true);
+    bool active() =>
+        mounted &&
+        widget.isVisible &&
+        generation == _navigationRevision &&
+        _folder == target;
+    try {
+      final result = await UnifiedFileExchange.pickAndImport(
+        destinationFolder: target,
+        shouldContinue: active,
+        onProgress: (completed, total, _) => _setExchangeProgress(
+          strings,
+          title: strings.fileManagerImport,
+          completed: completed,
+          total: total,
+        ),
+      );
+      if (!mounted) return;
+      final cleanCancel =
+          result.cancelled &&
+          result.importedFiles == 0 &&
+          result.importedFolders == 0 &&
+          result.failures.isEmpty;
+      if (cleanCancel) return;
+      Object? refreshError;
+      try {
+        await _load();
+      } catch (error) {
+        refreshError = error;
+      }
+      if (!mounted) return;
+      if (result.importedFiles == 0 &&
+          result.importedFolders == 0 &&
+          result.failures.isEmpty &&
+          refreshError == null) {
+        return;
+      }
+      _finishExchangeProgress();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _importSummary(strings, result, refreshError: refreshError),
+          ),
+        ),
+      );
+    } catch (error) {
+      _finishExchangeProgress();
+      if (mounted && active()) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(strings.fileManagerImportError(error.toString())),
+          ),
+        );
+      }
+    } finally {
+      _finishExchangeProgress();
+      if (mounted) setState(() => _exchangeRunning = false);
+    }
+  }
+
+  Future<void> _importDroppedEntries(
+    List<UnifiedImportEntry> entries,
+    bool Function() shouldContinue, {
+    required String destination,
+    List<String> collectionFailures = const <String>[],
+  }) async {
+    if (_exchangeRunning) {
+      _reportExchangeAlreadyRunning();
+      return;
+    }
+    if (!shouldContinue() || (entries.isEmpty && collectionFailures.isEmpty)) {
+      return;
+    }
+    final strings = AppLocalizations.of(context)!;
+    setState(() => _exchangeRunning = true);
+    try {
+      final result = await UnifiedFileExchange.importEntries(
+        destinationFolder: destination,
+        entries: entries,
+        shouldContinue: shouldContinue,
+        onProgress: (completed, total, _) => _setExchangeProgress(
+          strings,
+          title: strings.fileManagerImport,
+          completed: completed,
+          total: total,
+        ),
+      );
+      if (!mounted) return;
+      final cleanCancel =
+          result.cancelled &&
+          result.importedFiles == 0 &&
+          result.importedFolders == 0 &&
+          result.failures.isEmpty &&
+          collectionFailures.isEmpty;
+      if (cleanCancel) return;
+      Object? refreshError;
+      try {
+        await _load();
+      } catch (error) {
+        refreshError = error;
+      }
+      if (!mounted ||
+          !widget.isVisible ||
+          !(ModalRoute.of(context)?.isCurrent ?? true)) {
+        return;
+      }
+      if (result.importedFiles == 0 &&
+          result.importedFolders == 0 &&
+          result.failures.isEmpty &&
+          collectionFailures.isEmpty &&
+          refreshError == null) {
+        return;
+      }
+      _finishExchangeProgress();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _importSummary(
+              strings,
+              result,
+              collectionFailures: collectionFailures,
+              refreshError: refreshError,
+            ),
+          ),
+        ),
+      );
+    } finally {
+      _finishExchangeProgress();
+      if (mounted) setState(() => _exchangeRunning = false);
+    }
+  }
+
+  Future<void> _exportSelection({Iterable<String>? paths}) async {
+    if (_exchangeRunning) {
+      _reportExchangeAlreadyRunning();
+      return;
+    }
+    final selected = _actionableSelection(paths ?? _activeSelection)
+        .where(
+          (path) =>
+              _snapshot.files.containsKey(path) ||
+              _snapshot.folders.contains(path),
+        )
+        .toSet();
+    final strings = AppLocalizations.of(context)!;
+    setState(() => _exchangeRunning = true);
+    _setExchangeProgress(strings, title: strings.fileManagerExport);
+    try {
+      final store = await DirectoryMode.store('files');
+      final single = selected.length == 1 ? selected.single : null;
+      if (single != null &&
+          _snapshot.files.containsKey(single) &&
+          !(_audioPaths.contains(single) &&
+              _snapshot.files.keys.any(
+                (candidate) => DirectoryFileKindClassifier.isAudioCompanion(
+                  candidate,
+                  {single},
+                ),
+              ))) {
+        final path = single;
+        final bytes = await store.read(path);
+        final extension = p.posix.extension(path).replaceFirst('.', '');
+        final result = await UnifiedFileExchange.exportSingleFile(
+          fileName: p.posix.basename(path),
+          bytes: bytes,
+          extension: extension,
+          dialogTitle: strings.fileManagerExport,
+        );
+        _finishExchangeProgress();
+        if (mounted && result.error != null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                strings.fileManagerExportError(result.error.toString()),
+              ),
+            ),
+          );
+        } else if (mounted && !result.cancelled) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(strings.fileManagerFilesCount(1))),
+          );
+        }
+        return;
+      }
+      final selection = await UnifiedFileExchange.collectSelectionForExport(
+        store: store,
+        snapshot: _snapshot,
+        selectedPaths: selected,
+        audioPaths: _audioPaths,
+      );
+      final result = await UnifiedFileExchange.exportSelection(
+        files: selection.files,
+        folders: selection.folders,
+        archiveFileName: 'files-export.zip',
+        dialogTitle: strings.fileManagerExport,
+      );
+      _finishExchangeProgress();
+      if (!mounted || result.cancelled) return;
+      final message = result.error == null
+          ? strings.fileManagerFolderAndFilesCount(
+              result.exportedFiles,
+              result.exportedFolders,
+            )
+          : strings.fileManagerExportError(result.error.toString());
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    } catch (error) {
+      _finishExchangeProgress();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(strings.fileManagerExportError(error.toString())),
+          ),
+        );
+      }
+    } finally {
+      _finishExchangeProgress();
+      if (mounted) setState(() => _exchangeRunning = false);
+    }
+  }
+
+  Widget _newMenuButton(
+    AppLocalizations strings, {
+    bool compact = false,
+    bool floating = false,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final corner = BorderRadius.circular(12);
+    return PopupMenuButton<String>(
+      tooltip: strings.filesNew,
+      color: StroomMenuStyle.surface(context),
+      surfaceTintColor: Colors.transparent,
+      shape: StroomMenuStyle.popupMenu(scheme).shape,
+      borderRadius: floating ? BorderRadius.circular(28) : corner,
+      onSelected: (value) {
+        if (value == 'folder') unawaited(_createFolder());
+        if (value == 'import') unawaited(_importFiles());
+      },
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: 'folder',
+          child: ConstrainedText(strings.fileManagerCreateFolder, maxLines: 1),
+        ),
+        PopupMenuItem(
+          value: 'import',
+          child: ConstrainedText(strings.fileManagerImport, maxLines: 1),
+        ),
+      ],
+      child: compact
+          ? const SizedBox(width: 48, height: 48, child: Icon(Icons.add))
+          : Ink(
+              decoration: ShapeDecoration(
+                color: floating ? scheme.primaryContainer : scheme.primary,
+                shape: RoundedRectangleBorder(
+                  borderRadius: floating ? BorderRadius.circular(28) : corner,
+                ),
+                shadows: floating
+                    ? [
+                        BoxShadow(
+                          color: scheme.shadow.withValues(alpha: 0.24),
+                          blurRadius: 8,
+                          offset: const Offset(0, 3),
+                        ),
+                      ]
+                    : const [],
+              ),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: floating ? 56 : 48,
+                  minWidth: floating ? 56 : 0,
+                ),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: floating ? 20 : 16,
+                    vertical: floating ? 16 : 12,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.add,
+                        color: floating
+                            ? scheme.onPrimaryContainer
+                            : scheme.onPrimary,
+                      ),
+                      const SizedBox(width: 8),
+                      ConstrainedText(
+                        strings.filesNew,
+                        maxLines: 1,
+                        style: TextStyle(
+                          color: floating
+                              ? scheme.onPrimaryContainer
+                              : scheme.onPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+    );
+  }
+
   Future<void> _open(String relative) async {
     final request = ++_openRequest;
     final folder = _folder;
@@ -1369,9 +1808,11 @@ class _UnifiedFilesBrowserPageState
         Offset.zero & overlay.size,
       ),
       items: [
+        PopupMenuItem(value: 'open', child: Text(strings.fileManagerOpen)),
         PopupMenuItem(value: 'rename', child: Text(strings.fileManagerRename)),
         PopupMenuItem(value: 'copy', child: Text(strings.fileManagerCopy)),
         PopupMenuItem(value: 'move', child: Text(strings.fileManagerMove)),
+        PopupMenuItem(value: 'export', child: Text(strings.fileManagerExport)),
         const PopupMenuDivider(),
         PopupMenuItem(
           value: 'delete',
@@ -1383,7 +1824,7 @@ class _UnifiedFilesBrowserPageState
       ],
     );
     if (!mounted) return;
-    await _runItemMenuAction(result);
+    await _runItemMenuAction(result, itemPath: path);
   }
 
   void _prepareItemSelection(String path) {
@@ -1397,9 +1838,18 @@ class _UnifiedFilesBrowserPageState
     });
   }
 
-  Future<void> _runItemMenuAction(String? result) async {
+  Future<void> _runItemMenuAction(String? result, {String? itemPath}) async {
     final selected = _activeSelection;
     switch (result) {
+      case 'open':
+        final path = itemPath ?? (selected.isEmpty ? null : selected.first);
+        if (path != null) {
+          if (_snapshot.folders.contains(path)) {
+            _navigate(path);
+          } else {
+            await _open(path);
+          }
+        }
       case 'rename':
         await _renameSelection(paths: selected);
       case 'copy':
@@ -1412,6 +1862,8 @@ class _UnifiedFilesBrowserPageState
           UnifiedDestinationOperation.move,
           paths: selected,
         );
+      case 'export':
+        await _exportSelection(paths: selected);
       case 'delete':
         await _deleteSelection(paths: selected);
     }
@@ -1546,6 +1998,11 @@ class _UnifiedFilesBrowserPageState
                   ? null
                   : () => _transferSelection(UnifiedDestinationOperation.move),
               icon: const Icon(Icons.drive_file_move_outlined),
+            ),
+            IconButton(
+              tooltip: strings.fileManagerExport,
+              onPressed: actionable ? () => _exportSelection() : null,
+              icon: const Icon(Icons.ios_share),
             ),
             IconButton(
               tooltip: strings.fileManagerDelete,
@@ -2014,26 +2471,10 @@ class _UnifiedFilesBrowserPageState
                   onPressed: _searchDialog,
                   icon: const Icon(Icons.search),
                 ),
-                if (height < 500)
-                  IconButton(
-                    tooltip: strings.filesNew,
-                    onPressed: _createFolder,
-                    icon: const Icon(Icons.add),
-                  )
-                else if (width >= 840)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: FilledButton.icon(
-                      onPressed: _createFolder,
-                      icon: const Icon(Icons.add),
-                      label: ConstrainedText(
-                        strings.filesNew,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ),
+                if (height < 500 || width >= 840)
+                  _newMenuButton(strings, compact: height < 500),
                 PopupMenuButton<String>(
+                  key: const Key('unified-toolbar-menu'),
                   tooltip: MaterialLocalizations.of(context).moreButtonTooltip,
                   onSelected: (value) {
                     if (value == 'drawer') {
@@ -2173,111 +2614,146 @@ class _UnifiedFilesBrowserPageState
                 ),
               ],
             ),
-            body: Focus(
-              autofocus: true,
-              onKeyEvent: _handleBrowserKey,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  _syncAdaptivePreview(constraints.maxWidth);
-                  if (_lastAvailableSize != constraints.biggest) {
-                    _lastAvailableSize = constraints.biggest;
-                    _revealCurrentFolder();
-                  }
-                  final content = Column(
-                    children: [
-                      _buildFilters(strings),
-                      _buildBreadcrumbs(strings),
-                      _selectionToolbar(strings),
-                      Expanded(
-                        child: Row(
-                          children: [
-                            if (_showTree && constraints.maxWidth >= 840) ...[
-                              SizedBox(
-                                width: _treeWidth.clamp(200, 280),
-                                child: KeyedSubtree(
-                                  key: _treeContextMenuArea,
-                                  child: _buildTree(strings),
+            body: UnifiedFileDropTarget(
+              enabled:
+                  widget.isVisible &&
+                  (ModalRoute.of(context)?.isCurrent ?? true),
+              onDrop: (entries) async {
+                final destination = _folder;
+                await _importDroppedEntries(
+                  entries,
+                  () => mounted && widget.isVisible,
+                  destination: destination,
+                );
+              },
+              captureDropHandlerWithCancellation: () {
+                final destination = _folder;
+                final navigationRevision = _navigationRevision;
+                bool active() =>
+                    mounted &&
+                    widget.isVisible &&
+                    (ModalRoute.of(context)?.isCurrent ?? true) &&
+                    navigationRevision == _navigationRevision &&
+                    _folder == destination;
+                return (entries, shouldContinue, collectionFailures) =>
+                    _importDroppedEntries(
+                      entries,
+                      () => active() && shouldContinue(),
+                      destination: destination,
+                      collectionFailures: collectionFailures,
+                    );
+              },
+              onDropError: (error) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        AppLocalizations.of(context)!
+                            .fileManagerImportError(error.toString()),
+                      ),
+                    ),
+                  );
+                }
+              },
+              child: Focus(
+                autofocus: true,
+                onKeyEvent: _handleBrowserKey,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    _syncAdaptivePreview(constraints.maxWidth);
+                    if (_lastAvailableSize != constraints.biggest) {
+                      _lastAvailableSize = constraints.biggest;
+                      _revealCurrentFolder();
+                    }
+                    final content = Column(
+                      children: [
+                        _buildFilters(strings),
+                        _buildBreadcrumbs(strings),
+                        _selectionToolbar(strings),
+                        Expanded(
+                          child: Row(
+                            children: [
+                              if (_showTree && constraints.maxWidth >= 840) ...[
+                                SizedBox(
+                                  width: _treeWidth.clamp(200, 280),
+                                  child: KeyedSubtree(
+                                    key: _treeContextMenuArea,
+                                    child: _buildTree(strings),
+                                  ),
                                 ),
-                              ),
-                              MouseRegion(
-                                cursor: SystemMouseCursors.resizeColumn,
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onHorizontalDragUpdate: (details) {
-                                    final direction = Directionality.of(
-                                      context,
-                                    );
-                                    final delta = direction == TextDirection.rtl
-                                        ? -details.delta.dx
-                                        : details.delta.dx;
-                                    setState(() {
-                                      _treeWidth = (_treeWidth + delta).clamp(
-                                        200,
-                                        280,
+                                MouseRegion(
+                                  cursor: SystemMouseCursors.resizeColumn,
+                                  child: GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onHorizontalDragUpdate: (details) {
+                                      final direction = Directionality.of(
+                                        context,
                                       );
-                                      _userEditedPreferences.add('treeWidth');
-                                    });
-                                    _revealCurrentFolder();
-                                  },
-                                  onHorizontalDragEnd: (_) =>
-                                      unawaited(_saveTreeWidth()),
-                                  onHorizontalDragCancel: () =>
-                                      unawaited(_saveTreeWidth()),
-                                  child: const SizedBox(
-                                    width: 8,
-                                    child: Center(
-                                      child: VerticalDivider(width: 1),
+                                      final delta =
+                                          direction == TextDirection.rtl
+                                          ? -details.delta.dx
+                                          : details.delta.dx;
+                                      setState(() {
+                                        _treeWidth = (_treeWidth + delta).clamp(
+                                          200,
+                                          280,
+                                        );
+                                        _userEditedPreferences.add('treeWidth');
+                                      });
+                                      _revealCurrentFolder();
+                                    },
+                                    onHorizontalDragEnd: (_) =>
+                                        unawaited(_saveTreeWidth()),
+                                    onHorizontalDragCancel: () =>
+                                        unawaited(_saveTreeWidth()),
+                                    child: const SizedBox(
+                                      width: 8,
+                                      child: Center(
+                                        child: VerticalDivider(width: 1),
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            ],
-                            Expanded(
-                              child: KeyedSubtree(
-                                key: _entriesContextMenuArea,
-                                child: _buildEntries(
-                                  strings,
-                                  folders,
-                                  files,
-                                  compact: constraints.maxWidth < 840,
+                              ],
+                              Expanded(
+                                child: KeyedSubtree(
+                                  key: _entriesContextMenuArea,
+                                  child: _buildEntries(
+                                    strings,
+                                    folders,
+                                    files,
+                                    compact: constraints.maxWidth < 840,
+                                  ),
                                 ),
                               ),
-                            ),
-                            if (_showPreview &&
-                                constraints.maxWidth >= 840 &&
-                                (!_showTree || constraints.maxWidth >= 1100))
-                              SizedBox(
-                                key: const Key('unified-preview-panel'),
-                                width: 280,
-                                child: _buildPreview(strings),
-                              ),
-                          ],
+                              if (_showPreview &&
+                                  constraints.maxWidth >= 840 &&
+                                  (!_showTree || constraints.maxWidth >= 1100))
+                                SizedBox(
+                                  key: const Key('unified-preview-panel'),
+                                  width: 280,
+                                  child: _buildPreview(strings),
+                                ),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
-                  );
-                  // An outer scaffold can shrink this area beneath a keyboard.
-                  // Keep the browser usable at very short window heights too.
-                  if (constraints.maxHeight < 240) {
-                    return SingleChildScrollView(
-                      primary: false,
-                      child: SizedBox(height: 240, child: content),
+                      ],
                     );
-                  }
-                  return content;
-                },
+                    // An outer scaffold can shrink this area beneath a keyboard.
+                    // Keep the browser usable at very short window heights too.
+                    if (constraints.maxHeight < 240) {
+                      return SingleChildScrollView(
+                        primary: false,
+                        child: SizedBox(height: 240, child: content),
+                      );
+                    }
+                    return content;
+                  },
+                ),
               ),
             ),
             floatingActionButton: width < 840 && height >= 500
-                ? FloatingActionButton.extended(
-                    onPressed: _createFolder,
-                    icon: const Icon(Icons.add),
-                    label: ConstrainedText(
-                      strings.filesNew,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  )
+                ? _newMenuButton(strings, floating: true)
                 : null,
           ),
         );

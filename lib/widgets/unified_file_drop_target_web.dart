@@ -14,9 +14,17 @@ Widget buildUnifiedWebDropTarget({
   required Future<void> Function(List<UnifiedImportEntry>) onDrop,
   required Future<void> Function(List<UnifiedImportEntry>) Function()?
   captureDropHandler,
-  required Future<void> Function(List<UnifiedImportEntry>, bool Function())?
+  required Future<void> Function(
+    List<UnifiedImportEntry>,
+    bool Function(),
+    List<String>,
+  )?
   onDropWithCancellation,
-  required Future<void> Function(List<UnifiedImportEntry>, bool Function())
+  required Future<void> Function(
+    List<UnifiedImportEntry>,
+    bool Function(),
+    List<String>,
+  )
   Function()?
   captureDropHandlerWithCancellation,
   required ValueChanged<Object>? onDropError,
@@ -49,9 +57,17 @@ class _WebDropTarget extends StatefulWidget {
   final Future<void> Function(List<UnifiedImportEntry>) onDrop;
   final Future<void> Function(List<UnifiedImportEntry>) Function()?
   captureDropHandler;
-  final Future<void> Function(List<UnifiedImportEntry>, bool Function())?
+  final Future<void> Function(
+    List<UnifiedImportEntry>,
+    bool Function(),
+    List<String>,
+  )?
   onDropWithCancellation;
-  final Future<void> Function(List<UnifiedImportEntry>, bool Function())
+  final Future<void> Function(
+    List<UnifiedImportEntry>,
+    bool Function(),
+    List<String>,
+  )
   Function()?
   captureDropHandlerWithCancellation;
   final ValueChanged<Object>? onDropError;
@@ -227,7 +243,7 @@ class _WebDropTargetState extends State<_WebDropTarget> {
       }
       if (!isActive()) return;
       if (cancellationHandler != null) {
-        await cancellationHandler(entries, isActive);
+        await cancellationHandler(entries, isActive, const <String>[]);
       } else {
         await handler!(entries);
       }

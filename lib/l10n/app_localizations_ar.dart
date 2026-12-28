@@ -3665,6 +3665,34 @@ class AppLocalizationsAr extends AppLocalizations {
   String get fileManagerExport => 'تصدير';
 
   @override
+  String get fileManagerImport => 'استيراد';
+
+  @override
+  String fileManagerImportFailed(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'اكتمل الاستيراد مع $count إخفاق.',
+      many: 'اكتمل الاستيراد مع $count إخفاقًا.',
+      few: 'اكتمل الاستيراد مع $count إخفاقات.',
+      two: 'اكتمل الاستيراد مع إخفاقين.',
+      one: 'اكتمل الاستيراد مع إخفاق واحد.',
+      zero: 'لم يكتمل أي استيراد بسبب الإخفاقات.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String fileManagerImportError(Object error) {
+    return 'فشل الاستيراد: $error';
+  }
+
+  @override
+  String fileManagerExportError(Object error) {
+    return 'فشل التصدير: $error';
+  }
+
+  @override
   String get fileManagerDelete => 'حذف';
 
   @override
@@ -16132,6 +16160,34 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get fileManagerExport => 'تصدير';
+
+  @override
+  String get fileManagerImport => 'استيراد';
+
+  @override
+  String fileManagerImportFailed(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'اكتمل الاستيراد مع $count إخفاق.',
+      many: 'اكتمل الاستيراد مع $count إخفاقًا.',
+      few: 'اكتمل الاستيراد مع $count إخفاقات.',
+      two: 'اكتمل الاستيراد مع إخفاقين.',
+      one: 'اكتمل الاستيراد مع إخفاق واحد.',
+      zero: 'لم يكتمل أي استيراد بسبب الإخفاقات.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String fileManagerImportError(Object error) {
+    return 'فشل الاستيراد: $error';
+  }
+
+  @override
+  String fileManagerExportError(Object error) {
+    return 'فشل التصدير: $error';
+  }
 
   @override
   String get fileManagerDelete => 'حذف';
