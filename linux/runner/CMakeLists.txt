@@ -29,4 +29,12 @@ pkg_check_modules(LIBSECRET REQUIRED IMPORTED_TARGET libsecret-1>=0.18.4)
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::LIBSECRET)
 target_sources(${BINARY_NAME} PRIVATE "zed_keychain_bridge.cc")
 
+# Keep system browser fallback on distributions without WebKitGTK.
+pkg_check_modules(SITE_WEBKIT QUIET IMPORTED_TARGET webkit2gtk-4.1>=2.40)
+if(SITE_WEBKIT_FOUND)
+  target_sources(${BINARY_NAME} PRIVATE "site_window.cc")
+  target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::SITE_WEBKIT)
+  target_compile_definitions(${BINARY_NAME} PRIVATE STROOM_SITE_WINDOW)
+endif()
+
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")

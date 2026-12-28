@@ -23,6 +23,7 @@ Future<AccountBrowser?> chooseAccountBrowser({
   required Future<bool> Function() supportsTab,
   required Future<bool?> Function() chooseInApp,
   Future<String?> Function()? windowsVersion,
+  Future<bool?> Function()? linuxSiteWindow,
   bool web = kIsWeb,
 }) async {
   var available = hasAccountWebView(platform, web: web);
@@ -31,6 +32,14 @@ Future<AccountBrowser?> chooseAccountBrowser({
     try {
       final version = await windowsVersion().timeout(const Duration(seconds: 3));
       available = version != null && version.trim().isNotEmpty;
+    } catch (_) {
+      available = false;
+    }
+  }
+  if (!web && platform == TargetPlatform.linux && embedded && !embeddedOnly &&
+      linuxSiteWindow != null) {
+    try {
+      available = await linuxSiteWindow().timeout(const Duration(seconds: 3)) == true;
     } catch (_) {
       available = false;
     }
