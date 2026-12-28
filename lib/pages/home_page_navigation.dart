@@ -296,7 +296,7 @@ extension _HomePageNavigationExt on _HomePageState {
         return TickerMode(
           enabled:
               ref.read(selectedPageProvider) == AppPage.home &&
-              TickerMode.of(context),
+              TickerMode.valuesOf(context).enabled,
           child: _buildHomeContent(),
         );
       case AppPage.chat:
@@ -304,6 +304,7 @@ extension _HomePageNavigationExt on _HomePageState {
       case AppPage.files:
         return FilesPage(
           isVisible: ref.read(selectedPageProvider) == AppPage.files,
+          isEmbeddedInHome: true,
         );
       case AppPage.settings:
         return const SettingsPage();

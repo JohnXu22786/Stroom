@@ -1372,9 +1372,9 @@
   "fileManagerMultiSelect": "Sélection multiple",
   "fileManagerOpen": "Ouvrir",
   "fileManagerPreview": "Aperçu",
-  "fileManagerFolderAndFilesCount": "{files} fichiers, {folders} sous-dossiers",
-  "fileManagerSubfoldersCount": "{count} sous-dossiers",
-  "fileManagerFilesCount": "{count} fichiers",
+  "fileManagerFolderAndFilesCount": "{files, plural, zero{0 fichiers} one{1 fichier} other{{files} fichiers}}, {folders, plural, zero{0 sous-dossiers} one{1 sous-dossier} other{{folders} sous-dossiers}}",
+  "fileManagerSubfoldersCount": "{count, plural, zero{0 sous-dossiers} one{1 sous-dossier} other{{count} sous-dossiers}}",
+  "fileManagerFilesCount": "{count, plural, zero{0 fichiers} one{1 fichier} other{{count} fichiers}}",
   "fileManagerEmptyFolderLabel": "Dossier vide",
   "fileManagerFileExists": "Le fichier « {name}.{format} » existe déjà",
   "fileManagerRenameFailed": "Échec du renommage : {error}",
@@ -7245,6 +7245,31 @@
     "placeholders": {
       "count": {
         "type": "int"
+      }
+    }
+  },
+  "filesInvalidFolderName": "Saisissez un nom de dossier valide sans chemin.",
+  "filesFilterAll": "Tout",
+  "filesNew": "Nouveau",
+  "filesNoMatchingItems": "Aucun élément correspondant",
+  "filesLoading": "Chargement…",
+  "filesUnifiedBrowser": "Explorateur de fichiers unifié",
+  "fileManagerSearchTitle": "Rechercher des fichiers et des dossiers",
+  "fileManagerSearchName": "Nom",
+  "fileManagerSearchAll": "Rechercher dans tous les fichiers",
+  "fileManagerSearch": "Rechercher",
+  "fileManagerOther": "Autres",
+  "fileManagerFolders": "Dossiers",
+  "fileManagerExpand": "Développer le dossier",
+  "fileManagerCollapse": "Réduire le dossier",
+  "fileManagerCopyPath": "Copier le chemin",
+  "fileManagerLocate": "Localiser l’élément",
+  "fileManagerUnsupportedOpen": "Aucune application ne peut ouvrir ce type de fichier.",
+  "fileManagerOpenFailed": "Impossible d’ouvrir le fichier : {error}",
+  "@fileManagerOpenFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
       }
     }
   }

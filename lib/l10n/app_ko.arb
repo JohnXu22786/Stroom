@@ -1375,9 +1375,9 @@
   "fileManagerMultiSelect": "여러 항목 선택",
   "fileManagerOpen": "열기",
   "fileManagerPreview": "미리보기",
-  "fileManagerFolderAndFilesCount": "파일 {files}개, 하위 폴더 {folders}개",
-  "fileManagerSubfoldersCount": "하위 폴더 {count}개",
-  "fileManagerFilesCount": "파일 {count}개",
+  "fileManagerFolderAndFilesCount": "{files, plural, other{파일 {files}개}}, {folders, plural, other{하위 폴더 {folders}개}}",
+  "fileManagerSubfoldersCount": "{count, plural, other{하위 폴더 {count}개}}",
+  "fileManagerFilesCount": "{count, plural, other{파일 {count}개}}",
   "fileManagerEmptyFolderLabel": "빈 폴더",
   "fileManagerFileExists": "파일 “{name}.{format}”이(가) 이미 있습니다",
   "fileManagerRenameFailed": "이름을 변경하지 못했습니다: {error}",
@@ -7245,6 +7245,31 @@
     "placeholders": {
       "count": {
         "type": "int"
+      }
+    }
+  },
+  "filesInvalidFolderName": "경로를 제외하고 올바른 폴더 이름을 입력하세요.",
+  "filesFilterAll": "전체",
+  "filesNew": "새로 만들기",
+  "filesNoMatchingItems": "일치하는 항목이 없습니다",
+  "filesLoading": "불러오는 중…",
+  "filesUnifiedBrowser": "통합 파일 브라우저",
+  "fileManagerSearchTitle": "파일 및 폴더 검색",
+  "fileManagerSearchName": "이름",
+  "fileManagerSearchAll": "모든 파일 검색",
+  "fileManagerSearch": "검색",
+  "fileManagerOther": "기타",
+  "fileManagerFolders": "폴더",
+  "fileManagerExpand": "폴더 펼치기",
+  "fileManagerCollapse": "폴더 접기",
+  "fileManagerCopyPath": "경로 복사",
+  "fileManagerLocate": "항목 위치 찾기",
+  "fileManagerUnsupportedOpen": "이 파일 형식을 열 수 있는 앱이 없습니다.",
+  "fileManagerOpenFailed": "파일을 열 수 없습니다: {error}",
+  "@fileManagerOpenFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
       }
     }
   }

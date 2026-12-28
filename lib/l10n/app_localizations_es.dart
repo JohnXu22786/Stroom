@@ -3747,18 +3747,42 @@ class AppLocalizationsEs extends AppLocalizations {
   String get fileManagerPreview => 'Avance';
 
   @override
-  String fileManagerFolderAndFilesCount(Object files, Object folders) {
-    return 'Archivos $files, subcarpetas $folders';
+  String fileManagerFolderAndFilesCount(num files, num folders) {
+    String _temp0 = intl.Intl.pluralLogic(
+      files,
+      locale: localeName,
+      other: '$files archivos',
+      one: '1 archivo',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$folders subcarpetas',
+      one: '1 subcarpeta',
+    );
+    return '$_temp0, $_temp1';
   }
 
   @override
-  String fileManagerSubfoldersCount(Object count) {
-    return 'Subcarpetas $count';
+  String fileManagerSubfoldersCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count subcarpetas',
+      one: '1 subcarpeta',
+    );
+    return '$_temp0';
   }
 
   @override
-  String fileManagerFilesCount(Object count) {
-    return 'Archivos $count';
+  String fileManagerFilesCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count archivos',
+      one: '1 archivo',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -12465,6 +12489,64 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get attachmentExportContinue => 'Continuar la copia';
+
+  @override
+  String get filesInvalidFolderName =>
+      'Introduce un nombre de carpeta válido sin ruta.';
+
+  @override
+  String get filesFilterAll => 'Todo';
+
+  @override
+  String get filesNew => 'Nuevo';
+
+  @override
+  String get filesNoMatchingItems => 'No hay elementos coincidentes';
+
+  @override
+  String get filesLoading => 'Cargando…';
+
+  @override
+  String get filesUnifiedBrowser => 'Explorador de archivos unificado';
+
+  @override
+  String get fileManagerSearchTitle => 'Buscar archivos y carpetas';
+
+  @override
+  String get fileManagerSearchName => 'Nombre';
+
+  @override
+  String get fileManagerSearchAll => 'Buscar en todos los archivos';
+
+  @override
+  String get fileManagerSearch => 'Buscar';
+
+  @override
+  String get fileManagerOther => 'Otros';
+
+  @override
+  String get fileManagerFolders => 'Carpetas';
+
+  @override
+  String get fileManagerExpand => 'Expandir carpeta';
+
+  @override
+  String get fileManagerCollapse => 'Contraer carpeta';
+
+  @override
+  String get fileManagerCopyPath => 'Copiar ruta';
+
+  @override
+  String get fileManagerLocate => 'Localizar elemento';
+
+  @override
+  String get fileManagerUnsupportedOpen =>
+      'Ninguna aplicación puede abrir este tipo de archivo.';
+
+  @override
+  String fileManagerOpenFailed(Object error) {
+    return 'No se pudo abrir el archivo: $error';
+  }
 }
 
 /// The translations for Spanish Castilian, as used in Spain (`es_ES`).
@@ -16210,18 +16292,42 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   String get fileManagerPreview => 'Avance';
 
   @override
-  String fileManagerFolderAndFilesCount(Object files, Object folders) {
-    return 'Archivos $files, subcarpetas $folders';
+  String fileManagerFolderAndFilesCount(num files, num folders) {
+    String _temp0 = intl.Intl.pluralLogic(
+      files,
+      locale: localeName,
+      other: '$files archivos',
+      one: '1 archivo',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$folders subcarpetas',
+      one: '1 subcarpeta',
+    );
+    return '$_temp0, $_temp1';
   }
 
   @override
-  String fileManagerSubfoldersCount(Object count) {
-    return 'Subcarpetas $count';
+  String fileManagerSubfoldersCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count subcarpetas',
+      one: '1 subcarpeta',
+    );
+    return '$_temp0';
   }
 
   @override
-  String fileManagerFilesCount(Object count) {
-    return 'Archivos $count';
+  String fileManagerFilesCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count archivos',
+      one: '1 archivo',
+    );
+    return '$_temp0';
   }
 
   @override

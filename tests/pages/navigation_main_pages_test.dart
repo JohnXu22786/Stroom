@@ -235,6 +235,25 @@ void main() {
       expect(find.text('欢迎使用 Stroom'), findsOneWidget);
     });
 
+    testWidgets('Back closes the unified drawer before leaving Files',
+        (tester) async {
+      await tester.pumpWidget(_buildTestApp(screenSize: const Size(390, 844)));
+      await _pumpPageAnimations(tester);
+      await tester.tap(_mainNavDestination('文件'));
+      await _pumpPageAnimations(tester);
+      await tester.tap(find.byTooltip('统一文件浏览器'));
+      await _pumpPageAnimations(tester);
+      await tester.tap(find.byIcon(Icons.more_vert).last);
+      await _pumpPageAnimations(tester);
+      await tester.ensureVisible(find.text('文件夹').last);
+      await tester.tap(find.text('文件夹').last);
+      await _pumpPageAnimations(tester);
+      expect(find.byType(Drawer), findsOneWidget);
+      await _simulateBackButton(tester);
+      expect(find.byType(Drawer), findsNothing);
+      expect(find.byKey(const Key('unified-browser-back')), findsOneWidget);
+    });
+
     testWidgets('back from Files page returns to Home', (tester) async {
       await tester.pumpWidget(_buildTestApp(screenSize: const Size(390, 844)));
       await _pumpPageAnimations(tester);

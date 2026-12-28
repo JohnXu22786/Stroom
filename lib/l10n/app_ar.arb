@@ -1372,9 +1372,9 @@
   "fileManagerMultiSelect": "تحديد عدة عناصر",
   "fileManagerOpen": "فتح",
   "fileManagerPreview": "معاينة",
-  "fileManagerFolderAndFilesCount": "{files} من الملفات، و{folders} من المجلدات الفرعية",
-  "fileManagerSubfoldersCount": "{count} من المجلدات الفرعية",
-  "fileManagerFilesCount": "{count} من الملفات",
+  "fileManagerFolderAndFilesCount": "{files, plural, zero{0 من الملفات} one{ملف واحد} two{ملفان} few{{files} ملفات} many{{files} ملفًا} other{{files} ملف}}، و{folders, plural, zero{0 من المجلدات الفرعية} one{مجلد فرعي واحد} two{مجلدان فرعيان} few{{folders} مجلدات فرعية} many{{folders} مجلدًا فرعيًا} other{{folders} مجلد فرعي}}",
+  "fileManagerSubfoldersCount": "{count, plural, zero{0 من المجلدات الفرعية} one{مجلد فرعي واحد} two{مجلدان فرعيان} few{{count} مجلدات فرعية} many{{count} مجلدًا فرعيًا} other{{count} مجلد فرعي}}",
+  "fileManagerFilesCount": "{count, plural, zero{0 من الملفات} one{ملف واحد} two{ملفان} few{{count} ملفات} many{{count} ملفًا} other{{count} ملف}}",
   "fileManagerEmptyFolderLabel": "مجلد فارغ",
   "fileManagerFileExists": "الملف «{name}.{format}» موجود بالفعل",
   "fileManagerRenameFailed": "فشلت إعادة التسمية: {error}",
@@ -7245,6 +7245,31 @@
     "placeholders": {
       "count": {
         "type": "int"
+      }
+    }
+  },
+  "filesInvalidFolderName": "أدخل اسم مجلد صالحًا بدون مسار.",
+  "filesFilterAll": "الكل",
+  "filesNew": "جديد",
+  "filesNoMatchingItems": "لا توجد عناصر مطابقة",
+  "filesLoading": "جارٍ التحميل…",
+  "filesUnifiedBrowser": "مستعرض الملفات الموحد",
+  "fileManagerSearchTitle": "البحث عن الملفات والمجلدات",
+  "fileManagerSearchName": "الاسم",
+  "fileManagerSearchAll": "البحث في جميع الملفات",
+  "fileManagerSearch": "بحث",
+  "fileManagerOther": "أخرى",
+  "fileManagerFolders": "المجلدات",
+  "fileManagerExpand": "توسيع المجلد",
+  "fileManagerCollapse": "طي المجلد",
+  "fileManagerCopyPath": "نسخ المسار",
+  "fileManagerLocate": "تحديد موقع العنصر",
+  "fileManagerUnsupportedOpen": "لا يوجد تطبيق يمكنه فتح هذا النوع من الملفات.",
+  "fileManagerOpenFailed": "تعذر فتح الملف: {error}",
+  "@fileManagerOpenFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
       }
     }
   }

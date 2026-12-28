@@ -3694,18 +3694,42 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fileManagerPreview => 'Preview';
 
   @override
-  String fileManagerFolderAndFilesCount(Object files, Object folders) {
-    return '$files files, $folders subfolders';
+  String fileManagerFolderAndFilesCount(num files, num folders) {
+    String _temp0 = intl.Intl.pluralLogic(
+      files,
+      locale: localeName,
+      other: '$files files',
+      one: '1 file',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$folders subfolders',
+      one: '1 subfolder',
+    );
+    return '$_temp0, $_temp1';
   }
 
   @override
-  String fileManagerSubfoldersCount(Object count) {
-    return '$count subfolders';
+  String fileManagerSubfoldersCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count subfolders',
+      one: '1 subfolder',
+    );
+    return '$_temp0';
   }
 
   @override
-  String fileManagerFilesCount(Object count) {
-    return '$count files';
+  String fileManagerFilesCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files',
+      one: '1 file',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -12266,6 +12290,63 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get attachmentExportContinue => 'Continue backup';
+
+  @override
+  String get filesInvalidFolderName =>
+      'Enter a valid folder name without a path.';
+
+  @override
+  String get filesFilterAll => 'All';
+
+  @override
+  String get filesNew => 'New';
+
+  @override
+  String get filesNoMatchingItems => 'No matching items';
+
+  @override
+  String get filesLoading => 'Loading…';
+
+  @override
+  String get filesUnifiedBrowser => 'Unified file browser';
+
+  @override
+  String get fileManagerSearchTitle => 'Search files and folders';
+
+  @override
+  String get fileManagerSearchName => 'Name';
+
+  @override
+  String get fileManagerSearchAll => 'Search all files';
+
+  @override
+  String get fileManagerSearch => 'Search';
+
+  @override
+  String get fileManagerOther => 'Other';
+
+  @override
+  String get fileManagerFolders => 'Folders';
+
+  @override
+  String get fileManagerExpand => 'Expand folder';
+
+  @override
+  String get fileManagerCollapse => 'Collapse folder';
+
+  @override
+  String get fileManagerCopyPath => 'Copy path';
+
+  @override
+  String get fileManagerLocate => 'Locate item';
+
+  @override
+  String get fileManagerUnsupportedOpen => 'No app can open this file type.';
+
+  @override
+  String fileManagerOpenFailed(Object error) {
+    return 'Could not open file: $error';
+  }
 }
 
 /// The translations for English, as used in the United States (`en_US`).
@@ -15957,18 +16038,42 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String get fileManagerPreview => 'Preview';
 
   @override
-  String fileManagerFolderAndFilesCount(Object files, Object folders) {
-    return '$files files, $folders subfolders';
+  String fileManagerFolderAndFilesCount(num files, num folders) {
+    String _temp0 = intl.Intl.pluralLogic(
+      files,
+      locale: localeName,
+      other: '$files files',
+      one: '1 file',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$folders subfolders',
+      one: '1 subfolder',
+    );
+    return '$_temp0, $_temp1';
   }
 
   @override
-  String fileManagerSubfoldersCount(Object count) {
-    return '$count subfolders';
+  String fileManagerSubfoldersCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count subfolders',
+      one: '1 subfolder',
+    );
+    return '$_temp0';
   }
 
   @override
-  String fileManagerFilesCount(Object count) {
-    return '$count files';
+  String fileManagerFilesCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files',
+      one: '1 file',
+    );
+    return '$_temp0';
   }
 
   @override

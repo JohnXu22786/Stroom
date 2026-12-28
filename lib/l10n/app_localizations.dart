@@ -70,7 +70,7 @@ import 'app_localizations_zh.dart';
 /// property.
 abstract class AppLocalizations {
   AppLocalizations(String locale)
-      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -93,11 +93,11 @@ abstract class AppLocalizations {
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
-    delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-  ];
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
@@ -532,7 +532,7 @@ abstract class AppLocalizations {
   /// No description provided for @systemAssistantSettingsIntro.
   ///
   /// In en, this message translates to:
-  /// **'Configure a separate model and prompt for automatic title generation and context compaction. By default, the current chat model and built-in prompts are used.'**
+  /// **'By default, the current chat model and built-in prompts are used.'**
   String get systemAssistantSettingsIntro;
 
   /// No description provided for @systemAssistantTitleName.
@@ -6255,20 +6255,20 @@ abstract class AppLocalizations {
   /// No description provided for @fileManagerFolderAndFilesCount.
   ///
   /// In en, this message translates to:
-  /// **'{files} files, {folders} subfolders'**
-  String fileManagerFolderAndFilesCount(Object files, Object folders);
+  /// **'{files, plural, one{1 file} other{{files} files}}, {folders, plural, one{1 subfolder} other{{folders} subfolders}}'**
+  String fileManagerFolderAndFilesCount(num files, num folders);
 
   /// No description provided for @fileManagerSubfoldersCount.
   ///
   /// In en, this message translates to:
-  /// **'{count} subfolders'**
-  String fileManagerSubfoldersCount(Object count);
+  /// **'{count, plural, one{1 subfolder} other{{count} subfolders}}'**
+  String fileManagerSubfoldersCount(num count);
 
   /// No description provided for @fileManagerFilesCount.
   ///
   /// In en, this message translates to:
-  /// **'{count} files'**
-  String fileManagerFilesCount(Object count);
+  /// **'{count, plural, one{1 file} other{{count} files}}'**
+  String fileManagerFilesCount(num count);
 
   /// No description provided for @fileManagerEmptyFolderLabel.
   ///
@@ -20177,6 +20177,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Continue backup'**
   String get attachmentExportContinue;
+
+  /// No description provided for @filesInvalidFolderName.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid folder name without a path.'**
+  String get filesInvalidFolderName;
+
+  /// No description provided for @filesFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get filesFilterAll;
+
+  /// No description provided for @filesNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get filesNew;
+
+  /// No description provided for @filesNoMatchingItems.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching items'**
+  String get filesNoMatchingItems;
+
+  /// No description provided for @filesLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading…'**
+  String get filesLoading;
+
+  /// No description provided for @filesUnifiedBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'Unified file browser'**
+  String get filesUnifiedBrowser;
+
+  /// No description provided for @fileManagerSearchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Search files and folders'**
+  String get fileManagerSearchTitle;
+
+  /// No description provided for @fileManagerSearchName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get fileManagerSearchName;
+
+  /// No description provided for @fileManagerSearchAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Search all files'**
+  String get fileManagerSearchAll;
+
+  /// No description provided for @fileManagerSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get fileManagerSearch;
+
+  /// No description provided for @fileManagerOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get fileManagerOther;
+
+  /// No description provided for @fileManagerFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'Folders'**
+  String get fileManagerFolders;
+
+  /// No description provided for @fileManagerExpand.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand folder'**
+  String get fileManagerExpand;
+
+  /// No description provided for @fileManagerCollapse.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse folder'**
+  String get fileManagerCollapse;
+
+  /// No description provided for @fileManagerCopyPath.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy path'**
+  String get fileManagerCopyPath;
+
+  /// No description provided for @fileManagerLocate.
+  ///
+  /// In en, this message translates to:
+  /// **'Locate item'**
+  String get fileManagerLocate;
+
+  /// No description provided for @fileManagerUnsupportedOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'No app can open this file type.'**
+  String get fileManagerUnsupportedOpen;
+
+  /// No description provided for @fileManagerOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open file: {error}'**
+  String fileManagerOpenFailed(Object error);
 }
 
 class _AppLocalizationsDelegate
@@ -20190,16 +20298,16 @@ class _AppLocalizationsDelegate
 
   @override
   bool isSupported(Locale locale) => <String>[
-        'ar',
-        'de',
-        'en',
-        'es',
-        'fr',
-        'ja',
-        'ko',
-        'pt',
-        'zh',
-      ].contains(locale.languageCode);
+    'ar',
+    'de',
+    'en',
+    'es',
+    'fr',
+    'ja',
+    'ko',
+    'pt',
+    'zh',
+  ].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;

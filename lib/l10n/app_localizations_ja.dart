@@ -3598,18 +3598,38 @@ class AppLocalizationsJa extends AppLocalizations {
   String get fileManagerPreview => 'プレビュー';
 
   @override
-  String fileManagerFolderAndFilesCount(Object files, Object folders) {
-    return '$files ファイル、$folders サブフォルダー';
+  String fileManagerFolderAndFilesCount(num files, num folders) {
+    String _temp0 = intl.Intl.pluralLogic(
+      files,
+      locale: localeName,
+      other: '$files ファイル',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$folders サブフォルダー',
+    );
+    return '$_temp0、$_temp1';
   }
 
   @override
-  String fileManagerSubfoldersCount(Object count) {
-    return '$count サブフォルダー';
+  String fileManagerSubfoldersCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count サブフォルダー',
+    );
+    return '$_temp0';
   }
 
   @override
-  String fileManagerFilesCount(Object count) {
-    return '$count ファイル';
+  String fileManagerFilesCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ファイル',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -11944,6 +11964,62 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get attachmentExportContinue => 'バックアップを続行';
+
+  @override
+  String get filesInvalidFolderName => 'パスを含まない有効なフォルダー名を入力してください。';
+
+  @override
+  String get filesFilterAll => 'すべて';
+
+  @override
+  String get filesNew => '新規';
+
+  @override
+  String get filesNoMatchingItems => '一致する項目はありません';
+
+  @override
+  String get filesLoading => '読み込み中…';
+
+  @override
+  String get filesUnifiedBrowser => '統合ファイルブラウザー';
+
+  @override
+  String get fileManagerSearchTitle => 'ファイルとフォルダーを検索';
+
+  @override
+  String get fileManagerSearchName => '名前';
+
+  @override
+  String get fileManagerSearchAll => 'すべてのファイルを検索';
+
+  @override
+  String get fileManagerSearch => '検索';
+
+  @override
+  String get fileManagerOther => 'その他';
+
+  @override
+  String get fileManagerFolders => 'フォルダー';
+
+  @override
+  String get fileManagerExpand => 'フォルダーを展開';
+
+  @override
+  String get fileManagerCollapse => 'フォルダーを折りたたむ';
+
+  @override
+  String get fileManagerCopyPath => 'パスをコピー';
+
+  @override
+  String get fileManagerLocate => '項目の場所を表示';
+
+  @override
+  String get fileManagerUnsupportedOpen => 'この種類のファイルを開けるアプリがありません。';
+
+  @override
+  String fileManagerOpenFailed(Object error) {
+    return 'ファイルを開けませんでした: $error';
+  }
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -15539,18 +15615,38 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get fileManagerPreview => 'プレビュー';
 
   @override
-  String fileManagerFolderAndFilesCount(Object files, Object folders) {
-    return '$files ファイル、$folders サブフォルダー';
+  String fileManagerFolderAndFilesCount(num files, num folders) {
+    String _temp0 = intl.Intl.pluralLogic(
+      files,
+      locale: localeName,
+      other: '$files ファイル',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$folders サブフォルダー',
+    );
+    return '$_temp0、$_temp1';
   }
 
   @override
-  String fileManagerSubfoldersCount(Object count) {
-    return '$count サブフォルダー';
+  String fileManagerSubfoldersCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count サブフォルダー',
+    );
+    return '$_temp0';
   }
 
   @override
-  String fileManagerFilesCount(Object count) {
-    return '$count ファイル';
+  String fileManagerFilesCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ファイル',
+    );
+    return '$_temp0';
   }
 
   @override

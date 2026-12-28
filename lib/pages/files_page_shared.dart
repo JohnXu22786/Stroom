@@ -31,6 +31,7 @@ class LibraryRefreshController with WidgetsBindingObserver {
     this.load, {
     required Set<String> roots,
     required bool active,
+    this.handlesLoadErrors = false,
   }) {
     this.roots = roots.map(DirectoryMode.canonicalRoot).toSet();
     WidgetsBinding.instance.addObserver(this);
@@ -47,6 +48,7 @@ class LibraryRefreshController with WidgetsBindingObserver {
   final BuildContext context;
   final WidgetRef ref;
   final Future<void> Function() load;
+  final bool handlesLoadErrors;
   late final Set<String> roots;
   late bool _active;
   bool _foreground = true;
@@ -299,7 +301,7 @@ class LibraryRefreshController with WidgetsBindingObserver {
             _debounce = null;
           }
         } catch (error) {
-          _showRefreshFailure(error);
+          if (!handlesLoadErrors) _showRefreshFailure(error);
           break;
         }
       } while (_refreshAgain &&
@@ -425,10 +427,12 @@ LibraryRefreshController listenForLibraryRefresh(
   Future<void> Function() load, {
   required Set<String> roots,
   required bool isActiveTab,
+  bool handlesLoadErrors = false,
 }) => LibraryRefreshController(
   context,
   ref,
   load,
   roots: roots,
   active: isActiveTab,
+  handlesLoadErrors: handlesLoadErrors,
 );

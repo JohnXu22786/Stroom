@@ -1064,9 +1064,9 @@
   "fileManagerMultiSelect": "複数選択",
   "fileManagerOpen": "開く",
   "fileManagerPreview": "プレビュー",
-  "fileManagerFolderAndFilesCount": "{files} ファイル、{folders} サブフォルダー",
-  "fileManagerSubfoldersCount": "{count} サブフォルダー",
-  "fileManagerFilesCount": "{count} ファイル",
+  "fileManagerFolderAndFilesCount": "{files, plural, other{{files} ファイル}}、{folders, plural, other{{folders} サブフォルダー}}",
+  "fileManagerSubfoldersCount": "{count, plural, other{{count} サブフォルダー}}",
+  "fileManagerFilesCount": "{count, plural, other{{count} ファイル}}",
   "fileManagerEmptyFolderLabel": "空のフォルダー",
   "fileManagerFileExists": "ファイル「{name}.{format}」はすでに存在します",
   "fileManagerRenameFailed": "名前の変更に失敗しました: {error}",
@@ -7245,6 +7245,31 @@
     "placeholders": {
       "count": {
         "type": "int"
+      }
+    }
+  },
+  "filesInvalidFolderName": "パスを含まない有効なフォルダー名を入力してください。",
+  "filesFilterAll": "すべて",
+  "filesNew": "新規",
+  "filesNoMatchingItems": "一致する項目はありません",
+  "filesLoading": "読み込み中…",
+  "filesUnifiedBrowser": "統合ファイルブラウザー",
+  "fileManagerSearchTitle": "ファイルとフォルダーを検索",
+  "fileManagerSearchName": "名前",
+  "fileManagerSearchAll": "すべてのファイルを検索",
+  "fileManagerSearch": "検索",
+  "fileManagerOther": "その他",
+  "fileManagerFolders": "フォルダー",
+  "fileManagerExpand": "フォルダーを展開",
+  "fileManagerCollapse": "フォルダーを折りたたむ",
+  "fileManagerCopyPath": "パスをコピー",
+  "fileManagerLocate": "項目の場所を表示",
+  "fileManagerUnsupportedOpen": "この種類のファイルを開けるアプリがありません。",
+  "fileManagerOpenFailed": "ファイルを開けませんでした: {error}",
+  "@fileManagerOpenFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
       }
     }
   }

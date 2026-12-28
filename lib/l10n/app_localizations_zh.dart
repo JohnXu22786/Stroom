@@ -228,8 +228,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get systemAssistantSettingsIntro =>
-      '默认使用对话页当前模型和内置提示词。';
+  String get systemAssistantSettingsIntro => '默认使用对话页当前模型和内置提示词。';
 
   @override
   String get systemAssistantTitleName => '标题生成助手';
@@ -3512,18 +3511,38 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fileManagerPreview => '预览';
 
   @override
-  String fileManagerFolderAndFilesCount(Object files, Object folders) {
-    return '$files 个文件, $folders 个子文件夹';
+  String fileManagerFolderAndFilesCount(num files, num folders) {
+    String _temp0 = intl.Intl.pluralLogic(
+      files,
+      locale: localeName,
+      other: '$files 个文件',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$folders 个子文件夹',
+    );
+    return '$_temp0, $_temp1';
   }
 
   @override
-  String fileManagerSubfoldersCount(Object count) {
-    return '$count 个子文件夹';
+  String fileManagerSubfoldersCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个子文件夹',
+    );
+    return '$_temp0';
   }
 
   @override
-  String fileManagerFilesCount(Object count) {
-    return '$count 个文件';
+  String fileManagerFilesCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个文件',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -11615,6 +11634,62 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get attachmentExportContinue => '继续备份';
+
+  @override
+  String get filesInvalidFolderName => '请输入有效的文件夹名称，不要包含路径。';
+
+  @override
+  String get filesFilterAll => '全部';
+
+  @override
+  String get filesNew => '新建';
+
+  @override
+  String get filesNoMatchingItems => '没有匹配的项目';
+
+  @override
+  String get filesLoading => '正在加载…';
+
+  @override
+  String get filesUnifiedBrowser => '统一文件浏览器';
+
+  @override
+  String get fileManagerSearchTitle => '搜索文件和文件夹';
+
+  @override
+  String get fileManagerSearchName => '名称';
+
+  @override
+  String get fileManagerSearchAll => '搜索所有文件';
+
+  @override
+  String get fileManagerSearch => '搜索';
+
+  @override
+  String get fileManagerOther => '其他';
+
+  @override
+  String get fileManagerFolders => '文件夹';
+
+  @override
+  String get fileManagerExpand => '展开文件夹';
+
+  @override
+  String get fileManagerCollapse => '折叠文件夹';
+
+  @override
+  String get fileManagerCopyPath => '复制路径';
+
+  @override
+  String get fileManagerLocate => '定位项目';
+
+  @override
+  String get fileManagerUnsupportedOpen => '没有应用可以打开此文件类型。';
+
+  @override
+  String fileManagerOpenFailed(Object error) {
+    return '无法打开文件：$error';
+  }
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -11840,8 +11915,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   }
 
   @override
-  String get systemAssistantSettingsIntro =>
-      '默认使用对话页当前模型和内置提示词。';
+  String get systemAssistantSettingsIntro => '默认使用对话页当前模型和内置提示词。';
 
   @override
   String get systemAssistantTitleName => '标题生成助手';
@@ -15124,18 +15198,38 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get fileManagerPreview => '预览';
 
   @override
-  String fileManagerFolderAndFilesCount(Object files, Object folders) {
-    return '$files 个文件, $folders 个子文件夹';
+  String fileManagerFolderAndFilesCount(num files, num folders) {
+    String _temp0 = intl.Intl.pluralLogic(
+      files,
+      locale: localeName,
+      other: '$files 个文件',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$folders 个子文件夹',
+    );
+    return '$_temp0, $_temp1';
   }
 
   @override
-  String fileManagerSubfoldersCount(Object count) {
-    return '$count 个子文件夹';
+  String fileManagerSubfoldersCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个子文件夹',
+    );
+    return '$_temp0';
   }
 
   @override
-  String fileManagerFilesCount(Object count) {
-    return '$count 个文件';
+  String fileManagerFilesCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个文件',
+    );
+    return '$_temp0';
   }
 
   @override

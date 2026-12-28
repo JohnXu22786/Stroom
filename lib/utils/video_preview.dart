@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:cross_platform_video_thumbnails/cross_platform_video_thumbnails.dart';
@@ -9,6 +8,7 @@ import 'package:get_thumbnail_video/video_thumbnail.dart' show VideoThumbnail;
 import 'byte_lru_cache.dart';
 import 'video_manifest.dart';
 import 'file_record.dart';
+import 'directory_store.dart';
 
 /// Shared by both the gallery and the chat pickers. Generated previews never
 /// create files in the user's video directory.
@@ -25,8 +25,9 @@ abstract final class VideoPreview {
       try {
         final store = await VideoManifest.library.store;
         final duration = await store.webVideoDuration(record.id);
-        if (await store.version(record.id) == record.fileVersion)
+        if (await store.version(record.id) == record.fileVersion) {
           return duration;
+        }
       } catch (_) {
         // Unavailable and unsupported media have no duration badge.
       }
@@ -65,6 +66,23 @@ abstract final class VideoPreview {
     _durations.clear();
     _pending.clear();
     _cache.clear();
+  }
+
+  /// Generates a preview using the supplied directory root, including the
+  /// browser URL path used by web stores.
+  static Future<Uint8List?> loadFromStore(
+    DirectoryStore store,
+    String relativePath,
+  ) async {
+    if (kIsWeb) {
+      return store.withWebFileUrl<Uint8List>(
+        relativePath,
+        _generateThumbnailFromPath,
+      );
+    }
+    final path = await store.nativePath(relativePath);
+    if (path == null) return null;
+    return _generateThumbnailFromPath(path);
   }
 
   static Future<Uint8List?> _load(VideoRecord record) async {

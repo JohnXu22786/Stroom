@@ -1433,8 +1433,7 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other:
           'Die $count ausgewählten Gespräche löschen? Dies kann nicht rückgängig gemacht werden.',
-      one:
-          'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
+      one: 'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
     );
     return '$_temp0';
   }
@@ -3746,18 +3745,42 @@ class AppLocalizationsDe extends AppLocalizations {
   String get fileManagerPreview => 'Vorschau';
 
   @override
-  String fileManagerFolderAndFilesCount(Object files, Object folders) {
-    return '$files Dateien, $folders Unterordner';
+  String fileManagerFolderAndFilesCount(num files, num folders) {
+    String _temp0 = intl.Intl.pluralLogic(
+      files,
+      locale: localeName,
+      other: '$files Dateien',
+      one: '1 Datei',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$folders Unterordner',
+      one: '1 Unterordner',
+    );
+    return '$_temp0, $_temp1';
   }
 
   @override
-  String fileManagerSubfoldersCount(Object count) {
-    return '$count Unterordner';
+  String fileManagerSubfoldersCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Unterordner',
+      one: '1 Unterordner',
+    );
+    return '$_temp0';
   }
 
   @override
-  String fileManagerFilesCount(Object count) {
-    return '$count Dateien';
+  String fileManagerFilesCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Dateien',
+      one: '1 Datei',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -12437,6 +12460,64 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get attachmentExportContinue => 'Sicherung fortsetzen';
+
+  @override
+  String get filesInvalidFolderName =>
+      'Gib einen gültigen Ordnernamen ohne Pfad ein.';
+
+  @override
+  String get filesFilterAll => 'Alle';
+
+  @override
+  String get filesNew => 'Neu';
+
+  @override
+  String get filesNoMatchingItems => 'Keine passenden Einträge';
+
+  @override
+  String get filesLoading => 'Wird geladen…';
+
+  @override
+  String get filesUnifiedBrowser => 'Einheitlicher Dateibrowser';
+
+  @override
+  String get fileManagerSearchTitle => 'Dateien und Ordner suchen';
+
+  @override
+  String get fileManagerSearchName => 'Name';
+
+  @override
+  String get fileManagerSearchAll => 'Alle Dateien durchsuchen';
+
+  @override
+  String get fileManagerSearch => 'Suchen';
+
+  @override
+  String get fileManagerOther => 'Andere';
+
+  @override
+  String get fileManagerFolders => 'Ordner';
+
+  @override
+  String get fileManagerExpand => 'Ordner erweitern';
+
+  @override
+  String get fileManagerCollapse => 'Ordner einklappen';
+
+  @override
+  String get fileManagerCopyPath => 'Pfad kopieren';
+
+  @override
+  String get fileManagerLocate => 'Element anzeigen';
+
+  @override
+  String get fileManagerUnsupportedOpen =>
+      'Keine App kann diesen Dateityp öffnen.';
+
+  @override
+  String fileManagerOpenFailed(Object error) {
+    return 'Datei konnte nicht geöffnet werden: $error';
+  }
 }
 
 /// The translations for German, as used in Germany (`de_DE`).
@@ -13867,8 +13948,7 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
       locale: localeName,
       other:
           'Die $count ausgewählten Gespräche löschen? Dies kann nicht rückgängig gemacht werden.',
-      one:
-          'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
+      one: 'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
     );
     return '$_temp0';
   }
@@ -16180,18 +16260,42 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   String get fileManagerPreview => 'Vorschau';
 
   @override
-  String fileManagerFolderAndFilesCount(Object files, Object folders) {
-    return '$files Dateien, $folders Unterordner';
+  String fileManagerFolderAndFilesCount(num files, num folders) {
+    String _temp0 = intl.Intl.pluralLogic(
+      files,
+      locale: localeName,
+      other: '$files Dateien',
+      one: '1 Datei',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$folders Unterordner',
+      one: '1 Unterordner',
+    );
+    return '$_temp0, $_temp1';
   }
 
   @override
-  String fileManagerSubfoldersCount(Object count) {
-    return '$count Unterordner';
+  String fileManagerSubfoldersCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Unterordner',
+      one: '1 Unterordner',
+    );
+    return '$_temp0';
   }
 
   @override
-  String fileManagerFilesCount(Object count) {
-    return '$count Dateien';
+  String fileManagerFilesCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Dateien',
+      one: '1 Datei',
+    );
+    return '$_temp0';
   }
 
   @override

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/legacy.dart';
 
 import '../l10n/app_localizations.dart';
 import 'files_page_shared.dart';
+import 'unified_files_browser_page.dart';
 import 'gallery_page.dart';
 import 'text_storage_page.dart';
 import 'tts_page.dart';
@@ -17,11 +18,16 @@ final fileTabOrderProvider = StateProvider<List<int>>((ref) => [0, 1, 2, 3]);
 /// 文件页面 - 包含文本、图片、视频和音频四个标签页，支持标签排序
 /// 使用 IndexedStack 保持各标签页的导航状态（如已打开的文件夹）在切换时不变。
 class FilesPage extends ConsumerStatefulWidget {
-  const FilesPage({super.key, this.isVisible = true});
+  const FilesPage({
+    super.key,
+    this.isVisible = true,
+    this.isEmbeddedInHome = false,
+  });
 
   /// Standalone `/files` routes are visible by default; the home shell passes
   /// its selected-page state so hidden IndexedStack children pause watchers.
   final bool isVisible;
+  final bool isEmbeddedInHome;
 
   @override
   ConsumerState<FilesPage> createState() => _FilesPageState();
@@ -36,6 +42,9 @@ class _FilesPageState extends ConsumerState<FilesPage>
   /// reordering does not cause false resets.
   /// Initialized to -1 so the first tap never triggers a reset.
   int _lastTappedLogicalTabIndex = -1;
+  bool _showUnifiedBrowser = false;
+  String _legacyFolderBeforeUnified = '';
+  late final ProviderSubscription<int> _unifiedFolderResetSubscription;
   final Stopwatch _tapStopwatch = Stopwatch()..start();
   Duration? _lastTabTapTime;
 
@@ -46,12 +55,19 @@ class _FilesPageState extends ConsumerState<FilesPage>
     super.initState();
     _tabController = TabController(length: 4, vsync: this);
     _tabController.addListener(_onTabControllerChanged);
+    _unifiedFolderResetSubscription = ref.listenManual(
+      fileTabFolderResetSignalProvider(0),
+      (previous, next) {
+        if (previous != next) _legacyFolderBeforeUnified = '';
+      },
+    );
   }
 
   @override
   void dispose() {
     _tabController.removeListener(_onTabControllerChanged);
     _tabController.dispose();
+    _unifiedFolderResetSubscription.close();
     super.dispose();
   }
 
@@ -60,6 +76,21 @@ class _FilesPageState extends ConsumerState<FilesPage>
   /// called on tab switch, leaving [IndexedStack] stuck on the old index.
   void _onTabControllerChanged() {
     setState(() {});
+  }
+
+  void _openUnifiedBrowser() {
+    FocusScope.of(context).unfocus();
+    _legacyFolderBeforeUnified = ref.read(filesPageCurrentFolderProvider);
+    setState(() => _showUnifiedBrowser = true);
+  }
+
+  void _closeUnifiedBrowser() {
+    setState(() => _showUnifiedBrowser = false);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(filesPageCurrentFolderProvider.notifier).state =
+          _legacyFolderBeforeUnified;
+    });
   }
 
   List<String> get _tabLabels {
@@ -92,83 +123,114 @@ class _FilesPageState extends ConsumerState<FilesPage>
   Widget build(BuildContext context) {
     final tabOrder = ref.watch(fileTabOrderProvider);
 
-    return SafeArea(
-      top: true,
-      child: Column(
-        key: const Key('files_page'),
-        children: [
-          // Tab bar for switching between file type sections
-          Material(
-            color: Theme.of(context).colorScheme.surface,
-            child: GestureDetector(
-              key: const Key('files_tab_bar_gesture'),
-              onLongPress: () => _showReorderDialog(context, tabOrder),
-              child: TabBar(
-                controller: _tabController,
-                onTap: _onTabTapped,
-                tabs: tabOrder
-                    .map(
-                      (i) => Tab(
-                        child: ConstrainedText(
-                          _tabLabels[i],
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Visibility(
+          visible: !_showUnifiedBrowser,
+          maintainState: true,
+          child: SafeArea(
+            top: true,
+            child: Column(
+              key: const Key('files_page'),
+              children: [
+                // Tab bar for switching between file type sections
+                Material(
+                  color: Theme.of(context).colorScheme.surface,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: GestureDetector(
+                          key: const Key('files_tab_bar_gesture'),
+                          onLongPress: () =>
+                              _showReorderDialog(context, tabOrder),
+                          child: TabBar(
+                            controller: _tabController,
+                            onTap: _onTabTapped,
+                            tabs: tabOrder
+                                .map(
+                                  (i) => Tab(
+                                    child: ConstrainedText(
+                                      _tabLabels[i],
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                          ),
                         ),
                       ),
-                    )
-                    .toList(),
-              ),
+                      IconButton(
+                        tooltip: AppLocalizations.of(context)!
+                            .filesUnifiedBrowser,
+                        onPressed: _openUnifiedBrowser,
+                        icon: const Icon(Icons.folder_open_outlined),
+                      ),
+                    ],
+                  ),
+                ),
+                // Content area - each page handles its own Scaffold
+                // Uses IndexedStack instead of TabBarView to keep all tab children
+                // alive in the widget tree, preserving their navigation state (e.g.
+                // open subfolders) when the user switches between tabs. Only the
+                // visible tab is rendered, but inactive tabs retain their State.
+                Expanded(
+                  child: IndexedStack(
+                    index: _tabController.index,
+                    children: tabOrder.map((i) {
+                      final isActiveTab =
+                          widget.isVisible &&
+                          !_showUnifiedBrowser &&
+                          tabOrder[_tabController.index] == i;
+                      // 按键仅包含逻辑标签索引（不含 filesRefreshSignalProvider）：
+                      // 标签排序后各页面的 State（如已打开的文件夹）按逻辑标签保留，
+                      // 重新进入文件页时的自动刷新只重载数据（由可见性监听器
+                      // 与目录变化通知完成），不重建页面，因此
+                      // 已打开的文件夹层级在切换底部导航后保持不变。
+                      switch (i) {
+                        case 0:
+                          return TextStoragePage(
+                            key: ValueKey('text_storage_$i'),
+                            tabIndex: 0,
+                            isActiveTab: isActiveTab,
+                          );
+                        case 1:
+                          return TtsPage(
+                            key: ValueKey('tts_$i'),
+                            tabIndex: 1,
+                            isActiveTab: isActiveTab,
+                          );
+                        case 2:
+                          return GalleryPage(
+                            key: ValueKey('gallery_$i'),
+                            tabIndex: 2,
+                            isActiveTab: isActiveTab,
+                          );
+                        case 3:
+                          return VideoGalleryPage(
+                            key: ValueKey('video_gallery_$i'),
+                            tabIndex: 3,
+                            isActiveTab: isActiveTab,
+                          );
+                        default:
+                          return const SizedBox.shrink();
+                      }
+                    }).toList(),
+                  ),
+                ),
+              ],
             ),
           ),
-          // Content area - each page handles its own Scaffold
-          // Uses IndexedStack instead of TabBarView to keep all tab children
-          // alive in the widget tree, preserving their navigation state (e.g.
-          // open subfolders) when the user switches between tabs. Only the
-          // visible tab is rendered, but inactive tabs retain their State.
-          Expanded(
-            child: IndexedStack(
-              index: _tabController.index,
-              children: tabOrder.map((i) {
-                final isActiveTab =
-                    widget.isVisible && tabOrder[_tabController.index] == i;
-                // 按键仅包含逻辑标签索引（不含 filesRefreshSignalProvider）：
-                // 标签排序后各页面的 State（如已打开的文件夹）按逻辑标签保留，
-                // 重新进入文件页时的自动刷新只重载数据（由可见性监听器
-                // 与目录变化通知完成），不重建页面，因此
-                // 已打开的文件夹层级在切换底部导航后保持不变。
-                switch (i) {
-                  case 0:
-                    return TextStoragePage(
-                      key: ValueKey('text_storage_$i'),
-                      tabIndex: 0,
-                      isActiveTab: isActiveTab,
-                    );
-                  case 1:
-                    return TtsPage(
-                      key: ValueKey('tts_$i'),
-                      tabIndex: 1,
-                      isActiveTab: isActiveTab,
-                    );
-                  case 2:
-                    return GalleryPage(
-                      key: ValueKey('gallery_$i'),
-                      tabIndex: 2,
-                      isActiveTab: isActiveTab,
-                    );
-                  case 3:
-                    return VideoGalleryPage(
-                      key: ValueKey('video_gallery_$i'),
-                      tabIndex: 3,
-                      isActiveTab: isActiveTab,
-                    );
-                  default:
-                    return const SizedBox.shrink();
-                }
-              }).toList(),
-            ),
+        ),
+        if (_showUnifiedBrowser)
+          UnifiedFilesBrowserPage(
+            legacyTabOrder: tabOrder,
+            isVisible: widget.isVisible,
+            onClose: _closeUnifiedBrowser,
+            handleSystemBack: !widget.isEmbeddedInHome,
           ),
-        ],
-      ),
+      ],
     );
   }
 

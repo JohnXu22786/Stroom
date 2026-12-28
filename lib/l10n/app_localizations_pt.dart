@@ -3732,18 +3732,46 @@ class AppLocalizationsPt extends AppLocalizations {
   String get fileManagerPreview => 'Pré-visualizar';
 
   @override
-  String fileManagerFolderAndFilesCount(Object files, Object folders) {
-    return '$files arquivos, $folders subpastas';
+  String fileManagerFolderAndFilesCount(num files, num folders) {
+    String _temp0 = intl.Intl.pluralLogic(
+      files,
+      locale: localeName,
+      other: '$files arquivos',
+      one: '1 arquivo',
+      zero: '0 arquivos',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$folders subpastas',
+      one: '1 subpasta',
+      zero: '0 subpastas',
+    );
+    return '$_temp0, $_temp1';
   }
 
   @override
-  String fileManagerSubfoldersCount(Object count) {
-    return '$count subpastas';
+  String fileManagerSubfoldersCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count subpastas',
+      one: '1 subpasta',
+      zero: '0 subpastas',
+    );
+    return '$_temp0';
   }
 
   @override
-  String fileManagerFilesCount(Object count) {
-    return '$count arquivos';
+  String fileManagerFilesCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count arquivos',
+      one: '1 arquivo',
+      zero: '0 arquivos',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -12432,6 +12460,64 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get attachmentExportContinue => 'Continuar backup';
+
+  @override
+  String get filesInvalidFolderName =>
+      'Insira um nome de pasta válido sem o caminho.';
+
+  @override
+  String get filesFilterAll => 'Todos';
+
+  @override
+  String get filesNew => 'Novo';
+
+  @override
+  String get filesNoMatchingItems => 'Nenhum item correspondente';
+
+  @override
+  String get filesLoading => 'Carregando…';
+
+  @override
+  String get filesUnifiedBrowser => 'Navegador de arquivos unificado';
+
+  @override
+  String get fileManagerSearchTitle => 'Pesquisar arquivos e pastas';
+
+  @override
+  String get fileManagerSearchName => 'Nome';
+
+  @override
+  String get fileManagerSearchAll => 'Pesquisar em todos os arquivos';
+
+  @override
+  String get fileManagerSearch => 'Pesquisar';
+
+  @override
+  String get fileManagerOther => 'Outros';
+
+  @override
+  String get fileManagerFolders => 'Pastas';
+
+  @override
+  String get fileManagerExpand => 'Expandir pasta';
+
+  @override
+  String get fileManagerCollapse => 'Recolher pasta';
+
+  @override
+  String get fileManagerCopyPath => 'Copiar caminho';
+
+  @override
+  String get fileManagerLocate => 'Localizar item';
+
+  @override
+  String get fileManagerUnsupportedOpen =>
+      'Nenhum aplicativo pode abrir este tipo de arquivo.';
+
+  @override
+  String fileManagerOpenFailed(Object error) {
+    return 'Não foi possível abrir o arquivo: $error';
+  }
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -16161,18 +16247,46 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get fileManagerPreview => 'Pré-visualizar';
 
   @override
-  String fileManagerFolderAndFilesCount(Object files, Object folders) {
-    return '$files arquivos, $folders subpastas';
+  String fileManagerFolderAndFilesCount(num files, num folders) {
+    String _temp0 = intl.Intl.pluralLogic(
+      files,
+      locale: localeName,
+      other: '$files arquivos',
+      one: '1 arquivo',
+      zero: '0 arquivos',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$folders subpastas',
+      one: '1 subpasta',
+      zero: '0 subpastas',
+    );
+    return '$_temp0, $_temp1';
   }
 
   @override
-  String fileManagerSubfoldersCount(Object count) {
-    return '$count subpastas';
+  String fileManagerSubfoldersCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count subpastas',
+      one: '1 subpasta',
+      zero: '0 subpastas',
+    );
+    return '$_temp0';
   }
 
   @override
-  String fileManagerFilesCount(Object count) {
-    return '$count arquivos';
+  String fileManagerFilesCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count arquivos',
+      one: '1 arquivo',
+      zero: '0 arquivos',
+    );
+    return '$_temp0';
   }
 
   @override

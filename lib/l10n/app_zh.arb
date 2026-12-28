@@ -1372,9 +1372,9 @@
   "fileManagerMultiSelect": "多选",
   "fileManagerOpen": "打开",
   "fileManagerPreview": "预览",
-  "fileManagerFolderAndFilesCount": "{files} 个文件, {folders} 个子文件夹",
-  "fileManagerSubfoldersCount": "{count} 个子文件夹",
-  "fileManagerFilesCount": "{count} 个文件",
+  "fileManagerFolderAndFilesCount": "{files, plural, other{{files} 个文件}}, {folders, plural, other{{folders} 个子文件夹}}",
+  "fileManagerSubfoldersCount": "{count, plural, other{{count} 个子文件夹}}",
+  "fileManagerFilesCount": "{count, plural, other{{count} 个文件}}",
   "fileManagerEmptyFolderLabel": "空文件夹",
   "fileManagerFileExists": "文件 “{name}.{format}” 已存在",
   "fileManagerRenameFailed": "重命名失败: {error}",
@@ -7229,6 +7229,31 @@
     "placeholders": {
       "count": {
         "type": "int"
+      }
+    }
+  },
+  "filesInvalidFolderName": "请输入有效的文件夹名称，不要包含路径。",
+  "filesFilterAll": "全部",
+  "filesNew": "新建",
+  "filesNoMatchingItems": "没有匹配的项目",
+  "filesLoading": "正在加载…",
+  "filesUnifiedBrowser": "统一文件浏览器",
+  "fileManagerSearchTitle": "搜索文件和文件夹",
+  "fileManagerSearchName": "名称",
+  "fileManagerSearchAll": "搜索所有文件",
+  "fileManagerSearch": "搜索",
+  "fileManagerOther": "其他",
+  "fileManagerFolders": "文件夹",
+  "fileManagerExpand": "展开文件夹",
+  "fileManagerCollapse": "折叠文件夹",
+  "fileManagerCopyPath": "复制路径",
+  "fileManagerLocate": "定位项目",
+  "fileManagerUnsupportedOpen": "没有应用可以打开此文件类型。",
+  "fileManagerOpenFailed": "无法打开文件：{error}",
+  "@fileManagerOpenFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
       }
     }
   }

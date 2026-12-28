@@ -241,8 +241,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get systemAssistantSettingsIntro =>
-      '기본적으로 현재 채팅 모델과 내장 프롬프트를 사용합니다.';
+  String get systemAssistantSettingsIntro => '기본적으로 현재 채팅 모델과 내장 프롬프트를 사용합니다.';
 
   @override
   String get systemAssistantTitleName => '제목 생성 어시스턴트';
@@ -3602,18 +3601,38 @@ class AppLocalizationsKo extends AppLocalizations {
   String get fileManagerPreview => '미리보기';
 
   @override
-  String fileManagerFolderAndFilesCount(Object files, Object folders) {
-    return '파일 $files개, 하위 폴더 $folders개';
+  String fileManagerFolderAndFilesCount(num files, num folders) {
+    String _temp0 = intl.Intl.pluralLogic(
+      files,
+      locale: localeName,
+      other: '파일 $files개',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '하위 폴더 $folders개',
+    );
+    return '$_temp0, $_temp1';
   }
 
   @override
-  String fileManagerSubfoldersCount(Object count) {
-    return '하위 폴더 $count개';
+  String fileManagerSubfoldersCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '하위 폴더 $count개',
+    );
+    return '$_temp0';
   }
 
   @override
-  String fileManagerFilesCount(Object count) {
-    return '파일 $count개';
+  String fileManagerFilesCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '파일 $count개',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -11936,6 +11955,62 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get attachmentExportContinue => '백업 계속';
+
+  @override
+  String get filesInvalidFolderName => '경로를 제외하고 올바른 폴더 이름을 입력하세요.';
+
+  @override
+  String get filesFilterAll => '전체';
+
+  @override
+  String get filesNew => '새로 만들기';
+
+  @override
+  String get filesNoMatchingItems => '일치하는 항목이 없습니다';
+
+  @override
+  String get filesLoading => '불러오는 중…';
+
+  @override
+  String get filesUnifiedBrowser => '통합 파일 브라우저';
+
+  @override
+  String get fileManagerSearchTitle => '파일 및 폴더 검색';
+
+  @override
+  String get fileManagerSearchName => '이름';
+
+  @override
+  String get fileManagerSearchAll => '모든 파일 검색';
+
+  @override
+  String get fileManagerSearch => '검색';
+
+  @override
+  String get fileManagerOther => '기타';
+
+  @override
+  String get fileManagerFolders => '폴더';
+
+  @override
+  String get fileManagerExpand => '폴더 펼치기';
+
+  @override
+  String get fileManagerCollapse => '폴더 접기';
+
+  @override
+  String get fileManagerCopyPath => '경로 복사';
+
+  @override
+  String get fileManagerLocate => '항목 위치 찾기';
+
+  @override
+  String get fileManagerUnsupportedOpen => '이 파일 형식을 열 수 있는 앱이 없습니다.';
+
+  @override
+  String fileManagerOpenFailed(Object error) {
+    return '파일을 열 수 없습니다: $error';
+  }
 }
 
 /// The translations for Korean, as used in Republic of Korea (`ko_KR`).
@@ -12174,8 +12249,7 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   }
 
   @override
-  String get systemAssistantSettingsIntro =>
-      '기본적으로 현재 채팅 모델과 내장 프롬프트를 사용합니다.';
+  String get systemAssistantSettingsIntro => '기본적으로 현재 채팅 모델과 내장 프롬프트를 사용합니다.';
 
   @override
   String get systemAssistantTitleName => '제목 생성 어시스턴트';
@@ -15535,18 +15609,38 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get fileManagerPreview => '미리보기';
 
   @override
-  String fileManagerFolderAndFilesCount(Object files, Object folders) {
-    return '파일 $files개, 하위 폴더 $folders개';
+  String fileManagerFolderAndFilesCount(num files, num folders) {
+    String _temp0 = intl.Intl.pluralLogic(
+      files,
+      locale: localeName,
+      other: '파일 $files개',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '하위 폴더 $folders개',
+    );
+    return '$_temp0, $_temp1';
   }
 
   @override
-  String fileManagerSubfoldersCount(Object count) {
-    return '하위 폴더 $count개';
+  String fileManagerSubfoldersCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '하위 폴더 $count개',
+    );
+    return '$_temp0';
   }
 
   @override
-  String fileManagerFilesCount(Object count) {
-    return '파일 $count개';
+  String fileManagerFilesCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '파일 $count개',
+    );
+    return '$_temp0';
   }
 
   @override

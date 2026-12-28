@@ -1064,9 +1064,9 @@
   "fileManagerMultiSelect": "Seleccionar múltiples",
   "fileManagerOpen": "Abrir",
   "fileManagerPreview": "Avance",
-  "fileManagerFolderAndFilesCount": "Archivos {files}, subcarpetas {folders}",
-  "fileManagerSubfoldersCount": "Subcarpetas {count}",
-  "fileManagerFilesCount": "Archivos {count}",
+  "fileManagerFolderAndFilesCount": "{files, plural, one{1 archivo} other{{files} archivos}}, {folders, plural, one{1 subcarpeta} other{{folders} subcarpetas}}",
+  "fileManagerSubfoldersCount": "{count, plural, one{1 subcarpeta} other{{count} subcarpetas}}",
+  "fileManagerFilesCount": "{count, plural, one{1 archivo} other{{count} archivos}}",
   "fileManagerEmptyFolderLabel": "carpeta vacia",
   "fileManagerFileExists": "El archivo “{name}.{format}” ya existe",
   "fileManagerRenameFailed": "Error al cambiar el nombre: {error}",
@@ -7245,6 +7245,31 @@
     "placeholders": {
       "count": {
         "type": "int"
+      }
+    }
+  },
+  "filesInvalidFolderName": "Introduce un nombre de carpeta válido sin ruta.",
+  "filesFilterAll": "Todo",
+  "filesNew": "Nuevo",
+  "filesNoMatchingItems": "No hay elementos coincidentes",
+  "filesLoading": "Cargando…",
+  "filesUnifiedBrowser": "Explorador de archivos unificado",
+  "fileManagerSearchTitle": "Buscar archivos y carpetas",
+  "fileManagerSearchName": "Nombre",
+  "fileManagerSearchAll": "Buscar en todos los archivos",
+  "fileManagerSearch": "Buscar",
+  "fileManagerOther": "Otros",
+  "fileManagerFolders": "Carpetas",
+  "fileManagerExpand": "Expandir carpeta",
+  "fileManagerCollapse": "Contraer carpeta",
+  "fileManagerCopyPath": "Copiar ruta",
+  "fileManagerLocate": "Localizar elemento",
+  "fileManagerUnsupportedOpen": "Ninguna aplicación puede abrir este tipo de archivo.",
+  "fileManagerOpenFailed": "No se pudo abrir el archivo: {error}",
+  "@fileManagerOpenFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
       }
     }
   }
