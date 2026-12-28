@@ -34,6 +34,47 @@ const workerShim = `
 'use strict';
 const { parentPort, workerData } = require('node:worker_threads');
 if (workerData && workerData.stroomMobileMcpWorker === true) {
+const workerErrorNames = new Set(['Error', 'TypeError', 'ReferenceError', 'SyntaxError', 'RangeError', 'URIError', 'EvalError', 'AggregateError']);
+const workerErrorCodes = new Set([
+  'ERR_MODULE_NOT_FOUND', 'MODULE_NOT_FOUND', 'ERR_UNKNOWN_FILE_EXTENSION',
+  'ERR_UNSUPPORTED_DIR_IMPORT', 'ERR_REQUIRE_ESM', 'ERR_INVALID_MODULE_SPECIFIER',
+  'ERR_INVALID_PACKAGE_CONFIG', 'ERR_INVALID_PACKAGE_TARGET',
+  'ERR_PACKAGE_PATH_NOT_EXPORTED', 'ERR_DLOPEN_FAILED', 'ERR_WORKER_INIT_FAILED',
+  'ERR_WORKER_UNSUPPORTED_EXTENSION', 'ERR_WORKER_INVALID_EXEC_ARGV',
+  'ERR_WORKER_UNSERIALIZABLE_ERROR', 'ENOENT', 'ENOTDIR', 'EACCES', 'EINVAL',
+  'EIO', 'EISDIR', 'ECONNRESET', 'ECONNREFUSED', 'ENETUNREACH', 'EHOSTUNREACH',
+  'ETIMEDOUT', 'EAI_AGAIN', 'ENOTFOUND',
+]);
+// Worker stderr may include local paths or package environment details. Only
+// send a static, allowlisted diagnosis back to the broker.
+function reportConsoleError(values) {
+  const error = values.find(value => value && typeof value === 'object' &&
+    typeof value.name === 'string' && typeof value.message === 'string');
+  const code = typeof error?.code === 'string' && workerErrorCodes.has(error.code)
+    ? error.code : null;
+  const text = values.filter(value => typeof value === 'string').join(' ').toLowerCase();
+  let reason = 'CONSOLE_ERROR';
+  if (code === 'ERR_MODULE_NOT_FOUND' || code === 'MODULE_NOT_FOUND' ||
+      /cannot find (?:package|module)/.test(text)) reason = 'MODULE_NOT_FOUND';
+  else if (['ERR_UNKNOWN_FILE_EXTENSION', 'ERR_UNSUPPORTED_DIR_IMPORT',
+    'ERR_REQUIRE_ESM', 'ERR_INVALID_MODULE_SPECIFIER'].includes(code) ||
+      /outside a module|unknown file extension|directory import/.test(text)) reason = 'MODULE_FORMAT';
+  else if (['ERR_INVALID_PACKAGE_CONFIG', 'ERR_INVALID_PACKAGE_TARGET',
+    'ERR_PACKAGE_PATH_NOT_EXPORTED'].includes(code) || /invalid package/.test(text)) reason = 'PACKAGE_CONFIG';
+  else if (code === 'ERR_DLOPEN_FAILED' || /native addon|shared object/.test(text)) reason = 'NATIVE_ADDON';
+  else if (code === 'EACCES') reason = 'PERMISSION';
+  else if (code === 'ENOENT' || code === 'ENOTDIR') reason = 'FILE_NOT_FOUND';
+  else if (['ECONNRESET', 'ECONNREFUSED', 'ENETUNREACH', 'EHOSTUNREACH',
+    'ETIMEDOUT', 'EAI_AGAIN', 'ENOTFOUND'].includes(code)) reason = 'NETWORK';
+  else if (typeof code === 'string' && code.startsWith('ERR_WORKER_')) reason = 'WORKER_STARTUP';
+  const name = workerErrorNames.has(error?.name) ? error.name.toUpperCase() : 'ERROR';
+  const safeCode = code ? '_' + code.replace(/[^A-Z0-9]/g, '_') : '';
+  parentPort.postMessage({
+    type: 'diagnostic',
+    value: 'MCP_WORKER_DIAGNOSTIC_' + reason + '_' + name + safeCode,
+  });
+}
+console.error = (...values) => reportConsoleError(values);
 const output = process.stdout;
 output.write = (chunk, encoding, callback) => {
   parentPort.postMessage({ type: 'stdout', value: Buffer.isBuffer(chunk) || chunk instanceof Uint8Array ? chunk : Buffer.from(String(chunk), typeof encoding === 'string' ? encoding : 'utf8') });
@@ -143,6 +184,7 @@ function mcpStartFailure(error) {
       message === 'MCP_WORKER_STARTUP_TIMEOUT' ||
       message === 'MCP_WORKER_STARTUP_EXIT' ||
       message === 'MCP_WORKER_STARTUP_ERROR') return message;
+  if (typeof message === 'string' && /^MCP_WORKER_DIAGNOSTIC_[A-Z0-9_]{1,96}$/.test(message)) return message;
   return 'MCP_START_CONFIGURATION_INVALID';
 }
 
@@ -292,7 +334,7 @@ function handle(request, socket) {
       });
       runningEntries.set(worker, entry);
       worker.once('exit', () => runningEntries.delete(worker));
-      const server = { worker, socket, outputBuffer: Buffer.alloc(0), ready: false };
+      const server = { worker, socket, outputBuffer: Buffer.alloc(0), ready: false, startupDiagnostic: null };
       servers.set(id, server);
       if (!wiredServerSockets.has(socket)) {
         wiredServerSockets.add(socket);
@@ -316,6 +358,11 @@ function handle(request, socket) {
         worker.terminate().catch(() => {});
       };
       worker.on('message', event => {
+        if (event && event.type === 'diagnostic' &&
+            typeof event.value === 'string' && /^MCP_WORKER_DIAGNOSTIC_[A-Z0-9_]{1,96}$/.test(event.value)) {
+          server.startupDiagnostic = event.value;
+          return;
+        }
         if (event && event.type === 'ready') {
           server.ready = true;
           resolveReady();
@@ -345,7 +392,7 @@ function handle(request, socket) {
       });
       worker.on('exit', code => {
         servers.delete(id);
-        if (!server.ready) abortStart(new Error('MCP_WORKER_STARTUP_EXIT'));
+        if (!server.ready) abortStart(new Error(server.startupDiagnostic || 'MCP_WORKER_STARTUP_EXIT'));
         startingServers.delete(id);
         cancelledStarts.delete(id);
         try { write(socket, { event: 'mcp.exit', id, code }); } catch (_) {}

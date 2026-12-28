@@ -331,6 +331,40 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
   assert.equal(startupEvent.value, 'MCP_WORKER_RUNTIME_ERROR');
   assert.equal((await host.nextEvent('failed startup exit')).event, 'mcp.exit');
 
+  const consoleFailure = path.join(packageRoot, 'console-error-exit.cjs');
+  fs.writeFileSync(consoleFailure, `
+    const error = Object.assign(new Error('private path /data/user/0/app/files'), {
+      code: 'ERR_MODULE_NOT_FOUND',
+    });
+    console.error('Error running script:', error);
+    process.exit(1);
+  `);
+  const diagnosedId = serverId();
+  const diagnosedStartup = await host.request('mcp.start', {
+    serverId: diagnosedId, command: 'node', args: [consoleFailure], env: {}, packageRoot,
+  });
+  assert.equal(
+    diagnosedStartup.error,
+    'MCP_WORKER_DIAGNOSTIC_MODULE_NOT_FOUND_ERROR_ERR_MODULE_NOT_FOUND',
+  );
+  assert.doesNotMatch(diagnosedStartup.error, /private|data\/user/);
+  assert.equal((await host.nextEvent('diagnosed worker exit')).id, diagnosedId);
+
+  const unapprovedCodeFailure = path.join(packageRoot, 'console-error-private-code.cjs');
+  fs.writeFileSync(unapprovedCodeFailure, `
+    const error = Object.assign(new Error('private message'), {
+      code: 'PRIVATE_/data/user/0/app/files',
+    });
+    console.error('Error running script:', error);
+    process.exit(1);
+  `);
+  const privateCodeStart = await host.request('mcp.start', {
+    serverId: serverId(), command: 'node', args: [unapprovedCodeFailure], env: {}, packageRoot,
+  });
+  assert.equal(privateCodeStart.error, 'MCP_WORKER_DIAGNOSTIC_CONSOLE_ERROR_ERROR');
+  assert.doesNotMatch(privateCodeStart.error, /private|data\/user/);
+  assert.equal((await host.nextEvent('unapproved worker exit')).event, 'mcp.exit');
+
   const outside = path.join(directory, 'outside.cjs');
   fs.writeFileSync(outside, 'module.exports = {};\n');
   fs.symlinkSync(outside, path.join(packageRoot, 'escape.cjs'));

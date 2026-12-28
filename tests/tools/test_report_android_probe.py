@@ -86,10 +86,12 @@ class AndroidProbeDiagnosticSanitizationTest(unittest.TestCase):
         details = failure_details([
             "MCP_START_ROOT_INVALID",
             "MCP_WORKER_RUNTIME_ERROR",
+            "MCP_WORKER_DIAGNOSTIC_MODULE_NOT_FOUND_ERROR_ERR_MODULE_NOT_FOUND",
         ])
 
         self.assertIn("MCP_START_ROOT_INVALID", details)
         self.assertIn("MCP_WORKER_RUNTIME_ERROR", details)
+        self.assertIn("MCP_WORKER_DIAGNOSTIC_MODULE_NOT_FOUND_ERROR_ERR_MODULE_NOT_FOUND", details)
 
     def test_retry_filter_rejects_elapsed_time_429_without_http_status(self) -> None:
         self.assertTrue(is_http_429("Received status code 429 from Maven."))
