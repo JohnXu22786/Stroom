@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RendererBinding;
 import 'package:flutter/services.dart';
@@ -13,13 +14,35 @@ import '../l10n/app_localizations.dart';
 import '../services/directory_mode.dart';
 import '../utils/directory_file_kind.dart';
 import '../utils/directory_store.dart';
+import '../utils/folder_path_utils.dart';
 import '../utils/natural_sort.dart';
 import '../utils/video_preview.dart';
 import '../widgets/constrained_text.dart';
 import '../widgets/file_manager_utils.dart';
+import '../widgets/stroom_menu_style.dart';
+import '../services/unified_file_operations.dart';
+import '../widgets/unified_destination_panel.dart';
+import '../widgets/unified_transfer.dart';
 import 'chat/dialogs/image_preview_dialog.dart';
 import 'files_page_shared.dart';
 import 'unified_task_list/file_opener.dart';
+
+class _MouseDraggable extends Draggable<String> {
+  const _MouseDraggable({
+    required super.data,
+    required super.child,
+    required super.feedback,
+    super.childWhenDragging,
+    super.onDragStarted,
+  }) : super(dragAnchorStrategy: pointerDragAnchorStrategy);
+
+  @override
+  MultiDragGestureRecognizer createRecognizer(
+    GestureMultiDragStartCallback onStart,
+  ) => ImmediateMultiDragGestureRecognizer(
+    supportedDevices: const {PointerDeviceKind.mouse},
+  )..onStart = onStart;
+}
 
 /// A filesystem-backed, type-filtered browser over the ordinary `files` tree.
 /// This page owns unified location, category filtering, preview, and refresh.
@@ -98,6 +121,10 @@ class _UnifiedFilesBrowserPageState
   bool _previewPreferenceExists = false;
   bool _previewDefaultPending = false;
   String? _selected;
+  final Set<String> _selection = <String>{};
+  bool _selectionMode = false;
+  final Set<String> _clipboard = <String>{};
+  bool _clipboardMoves = false;
   final _hoveredFolder = ValueNotifier<String?>(null);
   String? _requestedFolder;
   final _scaffoldKey = GlobalKey<ScaffoldState>();
@@ -187,6 +214,14 @@ class _UnifiedFilesBrowserPageState
           _selected = null;
           _pendingReveal = null;
         }
+        _selection.removeWhere(
+          (path) =>
+              _snapshot.files.containsKey(path) !=
+                  snapshot.files.containsKey(path) ||
+              _snapshot.folders.contains(path) !=
+                  snapshot.folders.contains(path),
+        );
+        if (_selection.isEmpty) _selectionMode = false;
         _snapshot = snapshot;
         _treeChildrenByParent = _indexTreeFolders(snapshot.folders);
         _directFilesByFolder = _indexDirectFiles(snapshot.files.keys);
@@ -222,6 +257,7 @@ class _UnifiedFilesBrowserPageState
           if (!_matches(selected)) _filter = _FilesFilter.all;
           _pendingReveal = selected;
           _selected = selected;
+          _selection.add(selected);
         }
       });
       _previewRevision.value++;
@@ -573,6 +609,10 @@ class _UnifiedFilesBrowserPageState
       _query = null;
       _search.clear();
       _pendingReveal = _selected = locate;
+      _selection
+        ..clear()
+        ..addAll(locate == null ? const <String>[] : <String>[locate]);
+      _selectionMode = false;
     });
     ref.read(filesPageCurrentFolderProvider.notifier).state = path;
     _expandAncestors(path);
@@ -644,6 +684,10 @@ class _UnifiedFilesBrowserPageState
   }
 
   void _clearExcludedSelection() {
+    _selection.removeWhere(
+      (path) =>
+          !_visibleFiles.contains(path) && !_visibleFolders.contains(path),
+    );
     final path = _selected;
     if (path != null &&
         !_visibleFiles.contains(path) &&
@@ -651,6 +695,7 @@ class _UnifiedFilesBrowserPageState
       _selected = null;
       _pendingReveal = null;
     }
+    if (_selection.isEmpty) _selectionMode = false;
   }
 
   Future<void> _createFolder() async {
@@ -857,7 +902,445 @@ class _UnifiedFilesBrowserPageState
 
   void _selectPreview(String path) {
     _openRequest++;
-    setState(() => _selected = path);
+    setState(() {
+      _selected = path;
+      _selectionMode = false;
+      _selection
+        ..clear()
+        ..add(path);
+    });
+  }
+
+  void _toggleSelection(String path) {
+    setState(() {
+      _selected = path;
+      _selectionMode = true;
+      if (!_selection.add(path)) _selection.remove(path);
+      if (_selection.isEmpty) _selectionMode = false;
+    });
+  }
+
+  Set<String> get _activeSelection => Set<String>.of(_selection);
+
+  Set<String> _actionableSelection(Iterable<String> paths) {
+    final selected = paths.toSet();
+    return selected.where((path) {
+      if (DirectoryFileKindClassifier.isAudioCompanion(path, _audioPaths)) {
+        return false;
+      }
+      return !selected.any(
+        (folder) =>
+            _snapshot.folders.contains(folder) && path.startsWith('$folder/'),
+      );
+    }).toSet();
+  }
+
+  bool _isAudioCompanion(String path) =>
+      DirectoryFileKindClassifier.isAudioCompanion(path, _audioPaths);
+
+  bool _canDropOn(String source, String target) {
+    if (target.isNotEmpty && !_snapshot.folders.contains(target)) return false;
+    final sources = _selection.contains(source)
+        ? _actionableSelection(_selection)
+        : <String>{source};
+    final movable = sources.where(
+      (path) => FolderPathUtils.getParentFolderPath(path) != target,
+    );
+    return movable.isNotEmpty &&
+        movable.every(
+          (path) =>
+              !_isAudioCompanion(path) &&
+              path != target &&
+              (!_snapshot.folders.contains(path) ||
+                  !target.startsWith('$path/')),
+        );
+  }
+
+  void _moveDraggedItem(String source, String target) {
+    final paths = _selection.contains(source)
+        ? _actionableSelection(_selection)
+        : <String>{source};
+    unawaited(
+      _transferSelection(
+        UnifiedDestinationOperation.move,
+        paths: paths,
+        destinationFolder: target,
+      ),
+    );
+  }
+
+  Widget _dropTarget(String target, Widget child) => DragTarget<String>(
+    onWillAcceptWithDetails: (details) => _canDropOn(details.data, target),
+    onAcceptWithDetails: (details) => _moveDraggedItem(details.data, target),
+    builder: (context, candidates, rejected) => DecoratedBox(
+      decoration: BoxDecoration(
+        color: candidates.isEmpty
+            ? null
+            : Theme.of(context).colorScheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: child,
+    ),
+  );
+
+  Widget _mouseDragHandle(String path, Widget child) => _MouseDraggable(
+    data: path,
+    onDragStarted: () {
+      if (!_selection.contains(path)) {
+        setState(() {
+          _selectionMode = true;
+          _selected = path;
+          _selection
+            ..clear()
+            ..add(path);
+        });
+      }
+    },
+    feedback: Material(
+      color: Theme.of(context).colorScheme.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: ConstrainedText(p.posix.basename(path), maxLines: 1),
+      ),
+    ),
+    childWhenDragging: Opacity(opacity: .4, child: child),
+    child: MouseRegion(
+      cursor: SystemMouseCursors.grab,
+      child: Stack(
+        alignment: AlignmentDirectional.bottomEnd,
+        clipBehavior: Clip.none,
+        children: [
+          child,
+          Icon(
+            Icons.drag_indicator,
+            size: 14,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Future<void> _transferSelection(
+    UnifiedDestinationOperation operation, {
+    Set<String>? paths,
+    String? destinationFolder,
+  }) async {
+    final sources = _actionableSelection(paths ?? _activeSelection);
+    if (sources.isEmpty) return;
+    final result = await showUnifiedTransfer(
+      context,
+      initialFolder: _folder,
+      operation: operation,
+      sourceFolders: sources.where(_snapshot.folders.contains),
+      sourceFiles: sources.where(_snapshot.files.containsKey),
+      destinationFolder: destinationFolder,
+    );
+    if (!mounted || result.cancelled) return;
+    if (result.error != null) {
+      final strings = AppLocalizations.of(context)!;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            operation == UnifiedDestinationOperation.copy
+                ? strings.fileManagerCopyFailed(result.error!)
+                : strings.fileManagerMoveFailed(result.error!),
+          ),
+        ),
+      );
+    }
+    if (result.completed.isNotEmpty) {
+      await _refresh.refresh();
+      if (operation == UnifiedDestinationOperation.move) {
+        setState(() {
+          _selection.removeAll(result.completed.keys);
+          if (result.completed.containsKey(_selected)) _selected = null;
+          _clipboard.removeAll(result.completed.keys);
+          if (_selection.isEmpty) _selectionMode = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _deleteSelection({Set<String>? paths}) async {
+    final sources = _actionableSelection(paths ?? _activeSelection);
+    if (sources.isEmpty) return;
+    final strings = AppLocalizations.of(context)!;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: ConstrainedText(
+          strings.fileManagerDeleteConfirmTitle,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        content: ConstrainedText(
+          sources.length == 1 && _snapshot.folders.contains(sources.first)
+              ? strings.fileManagerDeleteDirectoryConfirm(
+                  p.posix.basename(sources.first),
+                )
+              : strings.fileManagerDeleteSelectedConfirm(sources.length),
+          maxLines: 5,
+          overflow: TextOverflow.ellipsis,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: ConstrainedText(strings.fileManagerCancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: ConstrainedText(strings.fileManagerDelete),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final ordered = sources.toList()
+      ..sort((a, b) => a.length.compareTo(b.length));
+    final roots = <String>[];
+    for (final source in ordered) {
+      if (!roots.any((parent) => source.startsWith('$parent/'))) {
+        roots.add(source);
+      }
+    }
+    Object? error;
+    final completed = <String>{};
+    final generation = _refresh.changeGeneration;
+    for (final source in roots) {
+      try {
+        final plan = await UnifiedFileOperations.plan(
+          UnifiedFileAction.delete,
+          source,
+          protectedSources: sources,
+        );
+        await plan.commit();
+        completed.add(source);
+      } catch (caught) {
+        error = caught;
+        break;
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _selection.removeAll(completed);
+      if (completed.contains(_selected)) _selected = null;
+      if (_selection.isEmpty) _selectionMode = false;
+    });
+    try {
+      await _load();
+      if (_refresh.changeGeneration == generation) {
+        _refresh.acknowledgeChanges();
+      }
+    } catch (_) {}
+    if (error != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(strings.fileManagerDeleteFailed(error))),
+      );
+    }
+  }
+
+  Future<void> _showItemMenu(String path, Offset position) async {
+    if (_isAudioCompanion(path)) return;
+    _prepareItemSelection(path);
+    final strings = AppLocalizations.of(context)!;
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+    final local = overlay.globalToLocal(position);
+    final result = await showMenu<String>(
+      context: context,
+      color: StroomMenuStyle.surface(context),
+      shape: StroomMenuStyle.popupMenu(Theme.of(context).colorScheme).shape,
+      position: RelativeRect.fromRect(
+        local & const Size(1, 1),
+        Offset.zero & overlay.size,
+      ),
+      items: [
+        PopupMenuItem(value: 'copy', child: Text(strings.fileManagerCopy)),
+        PopupMenuItem(value: 'move', child: Text(strings.fileManagerMove)),
+        const PopupMenuDivider(),
+        PopupMenuItem(
+          value: 'delete',
+          child: Text(
+            strings.fileManagerDelete,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        ),
+      ],
+    );
+    if (!mounted) return;
+    await _runItemMenuAction(result);
+  }
+
+  void _prepareItemSelection(String path) {
+    _selectionMode = true;
+    if (_selection.contains(path)) return;
+    setState(() {
+      _selected = path;
+      _selection
+        ..clear()
+        ..add(path);
+    });
+  }
+
+  Future<void> _runItemMenuAction(String? result) async {
+    final selected = _activeSelection;
+    switch (result) {
+      case 'copy':
+        await _transferSelection(
+          UnifiedDestinationOperation.copy,
+          paths: selected,
+        );
+      case 'move':
+        await _transferSelection(
+          UnifiedDestinationOperation.move,
+          paths: selected,
+        );
+      case 'delete':
+        await _deleteSelection(paths: selected);
+    }
+  }
+
+  Widget _itemMenuButton(String path) {
+    if (_isAudioCompanion(path)) return const SizedBox.shrink();
+    return Builder(
+      builder: (buttonContext) => IconButton(
+        tooltip: AppLocalizations.of(context)!.assistantMoreActions,
+        onPressed: () {
+          final box = buttonContext.findRenderObject() as RenderBox;
+          unawaited(
+            _showItemMenu(
+              path,
+              box.localToGlobal(box.size.center(Offset.zero)),
+            ),
+          );
+        },
+        icon: const Icon(Icons.more_vert),
+      ),
+    );
+  }
+
+  KeyEventResult _handleBrowserKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    if (FocusManager.instance.primaryFocus?.context?.widget is EditableText) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    final hardware = HardwareKeyboard.instance;
+    final command = hardware.isControlPressed || hardware.isMetaPressed;
+    if (key == LogicalKeyboardKey.escape &&
+        (_selectionMode || _selection.isNotEmpty)) {
+      setState(() {
+        _selectionMode = false;
+        _selection.clear();
+        _selected = null;
+      });
+      return KeyEventResult.handled;
+    }
+    if (command && key == LogicalKeyboardKey.keyA) {
+      setState(() {
+        _selectionMode = true;
+        _selection
+          ..clear()
+          ..addAll(_visibleFolders)
+          ..addAll(_visibleFiles);
+        _selected = _selection.isEmpty ? null : _selection.first;
+      });
+      return KeyEventResult.handled;
+    }
+    if (command &&
+        (key == LogicalKeyboardKey.keyC || key == LogicalKeyboardKey.keyX)) {
+      _clipboard
+        ..clear()
+        ..addAll(_activeSelection);
+      _clipboardMoves = key == LogicalKeyboardKey.keyX;
+      return KeyEventResult.handled;
+    }
+    if (command && key == LogicalKeyboardKey.keyV && _clipboard.isNotEmpty) {
+      unawaited(
+        _transferSelection(
+          _clipboardMoves
+              ? UnifiedDestinationOperation.move
+              : UnifiedDestinationOperation.copy,
+          paths: Set<String>.of(_clipboard),
+          destinationFolder: _folder,
+        ),
+      );
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.delete && _activeSelection.isNotEmpty) {
+      unawaited(_deleteSelection());
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  Widget _selectionToolbar(AppLocalizations strings) {
+    if (_selection.isEmpty) return const SizedBox.shrink();
+    final actionable = _actionableSelection(_selection).isNotEmpty;
+    return Material(
+      color: Theme.of(context).colorScheme.secondaryContainer,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 8, 4),
+        child: Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 4,
+          children: [
+            ConstrainedText(
+              strings.fileManagerFolderAndFilesCount(
+                _selection.where(_snapshot.files.containsKey).length,
+                _selection.where(_snapshot.folders.contains).length,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            IconButton(
+              tooltip: strings.fileManagerCopy,
+              onPressed: !actionable
+                  ? null
+                  : () => _transferSelection(UnifiedDestinationOperation.copy),
+              icon: const Icon(Icons.content_copy),
+            ),
+            IconButton(
+              tooltip: strings.fileManagerMove,
+              onPressed: !actionable
+                  ? null
+                  : () => _transferSelection(UnifiedDestinationOperation.move),
+              icon: const Icon(Icons.drive_file_move_outlined),
+            ),
+            IconButton(
+              tooltip: strings.fileManagerDelete,
+              onPressed: actionable ? _deleteSelection : null,
+              icon: Icon(
+                Icons.delete_outline,
+                color: Theme.of(context).colorScheme.error,
+              ),
+            ),
+            IconButton(
+              tooltip: strings.fileManagerCancel,
+              onPressed: () => setState(() {
+                _selectionMode = false;
+                _selection.clear();
+                _selected = null;
+              }),
+              icon: const Icon(Icons.close),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _activateEntry(String path, VoidCallback normal) {
+    final keyboard = HardwareKeyboard.instance;
+    if (_selectionMode ||
+        keyboard.isShiftPressed ||
+        keyboard.isControlPressed ||
+        keyboard.isMetaPressed) {
+      _toggleSelection(path);
+    } else {
+      normal();
+    }
   }
 
   Future<void> _showCompactPreview(String path) async {
@@ -1438,87 +1921,94 @@ class _UnifiedFilesBrowserPageState
                 ),
               ],
             ),
-            body: LayoutBuilder(
-              builder: (context, constraints) {
-                _syncAdaptivePreview(constraints.maxWidth);
-                if (_lastAvailableSize != constraints.biggest) {
-                  _lastAvailableSize = constraints.biggest;
-                  _revealCurrentFolder();
-                }
-                final content = Column(
-                  children: [
-                    _buildFilters(strings),
-                    _buildBreadcrumbs(strings),
-                    Expanded(
-                      child: Row(
-                        children: [
-                          if (_showTree && constraints.maxWidth >= 840) ...[
-                            SizedBox(
-                              width: _treeWidth.clamp(200, 280),
-                              child: _buildTree(strings),
-                            ),
-                            MouseRegion(
-                              cursor: SystemMouseCursors.resizeColumn,
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onHorizontalDragUpdate: (details) {
-                                  final direction = Directionality.of(context);
-                                  final delta = direction == TextDirection.rtl
-                                      ? -details.delta.dx
-                                      : details.delta.dx;
-                                  setState(() {
-                                    _treeWidth = (_treeWidth + delta).clamp(
-                                      200,
-                                      280,
+            body: Focus(
+              autofocus: true,
+              onKeyEvent: _handleBrowserKey,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  _syncAdaptivePreview(constraints.maxWidth);
+                  if (_lastAvailableSize != constraints.biggest) {
+                    _lastAvailableSize = constraints.biggest;
+                    _revealCurrentFolder();
+                  }
+                  final content = Column(
+                    children: [
+                      _buildFilters(strings),
+                      _buildBreadcrumbs(strings),
+                      _selectionToolbar(strings),
+                      Expanded(
+                        child: Row(
+                          children: [
+                            if (_showTree && constraints.maxWidth >= 840) ...[
+                              SizedBox(
+                                width: _treeWidth.clamp(200, 280),
+                                child: _buildTree(strings),
+                              ),
+                              MouseRegion(
+                                cursor: SystemMouseCursors.resizeColumn,
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onHorizontalDragUpdate: (details) {
+                                    final direction = Directionality.of(
+                                      context,
                                     );
-                                    _userEditedPreferences.add('treeWidth');
-                                  });
-                                  _revealCurrentFolder();
-                                },
-                                onHorizontalDragEnd: (_) =>
-                                    unawaited(_saveTreeWidth()),
-                                onHorizontalDragCancel: () =>
-                                    unawaited(_saveTreeWidth()),
-                                child: const SizedBox(
-                                  width: 8,
-                                  child: Center(
-                                    child: VerticalDivider(width: 1),
+                                    final delta = direction == TextDirection.rtl
+                                        ? -details.delta.dx
+                                        : details.delta.dx;
+                                    setState(() {
+                                      _treeWidth = (_treeWidth + delta).clamp(
+                                        200,
+                                        280,
+                                      );
+                                      _userEditedPreferences.add('treeWidth');
+                                    });
+                                    _revealCurrentFolder();
+                                  },
+                                  onHorizontalDragEnd: (_) =>
+                                      unawaited(_saveTreeWidth()),
+                                  onHorizontalDragCancel: () =>
+                                      unawaited(_saveTreeWidth()),
+                                  child: const SizedBox(
+                                    width: 8,
+                                    child: Center(
+                                      child: VerticalDivider(width: 1),
+                                    ),
                                   ),
                                 ),
                               ),
+                            ],
+                            Expanded(
+                              child: _buildEntries(
+                                strings,
+                                folders,
+                                files,
+                                compact: constraints.maxWidth < 840,
+                              ),
                             ),
+                            if (_showPreview &&
+                                constraints.maxWidth >= 840 &&
+                                (!_showTree || constraints.maxWidth >= 1100))
+                              SizedBox(
+                                key: const Key('unified-preview-panel'),
+                                width: 280,
+                                child: _buildPreview(strings),
+                              ),
                           ],
-                          Expanded(
-                            child: _buildEntries(
-                              strings,
-                              folders,
-                              files,
-                              compact: constraints.maxWidth < 840,
-                            ),
-                          ),
-                          if (_showPreview &&
-                              constraints.maxWidth >= 840 &&
-                              (!_showTree || constraints.maxWidth >= 1100))
-                            SizedBox(
-                              key: const Key('unified-preview-panel'),
-                              width: 280,
-                              child: _buildPreview(strings),
-                            ),
-                        ],
+                        ),
                       ),
-                    ),
-                  ],
-                );
-                // An outer scaffold can shrink this area beneath a keyboard.
-                // Keep the browser usable at very short window heights too.
-                if (constraints.maxHeight < 240) {
-                  return SingleChildScrollView(
-                    primary: false,
-                    child: SizedBox(height: 240, child: content),
+                    ],
                   );
-                }
-                return content;
-              },
+                  // An outer scaffold can shrink this area beneath a keyboard.
+                  // Keep the browser usable at very short window heights too.
+                  if (constraints.maxHeight < 240) {
+                    return SingleChildScrollView(
+                      primary: false,
+                      child: SizedBox(height: 240, child: content),
+                    );
+                  }
+                  return content;
+                },
+              ),
             ),
             floatingActionButton: width < 840 && height >= 500
                 ? FloatingActionButton.extended(
@@ -1579,16 +2069,19 @@ class _UnifiedFilesBrowserPageState
             children: [
               SizedBox(
                 width: rootWidth,
-                child: TextButton(
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    minimumSize: Size.zero,
-                  ),
-                  onPressed: () => _navigate(''),
-                  child: ConstrainedText(
-                    strings.fileManagerRoot,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                child: _dropTarget(
+                  '',
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      minimumSize: Size.zero,
+                    ),
+                    onPressed: () => _navigate(''),
+                    child: ConstrainedText(
+                      strings.fileManagerRoot,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ),
               ),
@@ -1625,18 +2118,21 @@ class _UnifiedFilesBrowserPageState
               for (var i = firstKept; i < parts.length; i++) ...[
                 const Icon(Icons.chevron_right, size: 18),
                 Flexible(
-                  child: Tooltip(
-                    message: parts[i],
-                    child: TextButton(
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        minimumSize: Size.zero,
-                      ),
-                      onPressed: () => _navigate(parts.take(i + 1).join('/')),
-                      child: ConstrainedText(
-                        parts[i],
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                  child: _dropTarget(
+                    parts.take(i + 1).join('/'),
+                    Tooltip(
+                      message: parts[i],
+                      child: TextButton(
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          minimumSize: Size.zero,
+                        ),
+                        onPressed: () => _navigate(parts.take(i + 1).join('/')),
+                        child: ConstrainedText(
+                          parts[i],
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ),
                   ),
@@ -1777,6 +2273,7 @@ class _UnifiedFilesBrowserPageState
     final hasChildren = _treeChildrenByParent[path]?.isNotEmpty ?? false;
     final expanded = _expanded.contains(path);
     final selected = path == _folder;
+    final selectedForOperation = _selection.contains(path);
     final visibleLabel = path.isEmpty
         ? strings.fileManagerRoot
         : p.posix.basename(path);
@@ -1786,82 +2283,121 @@ class _UnifiedFilesBrowserPageState
       key: Key('unified-folder-tree:$path'),
       onEnter: (_) => _hoveredFolder.value = path,
       onExit: (_) => _hoveredFolder.value = null,
-      child: Material(
-        color: selected
-            ? scheme.primary.withValues(alpha: .105)
-            : Colors.transparent,
-        child: Semantics(
-          button: true,
-          selected: selected,
-          label: semanticLabel,
-          child: InkWell(
-            onTap: () {
-              _navigate(path);
-              _scaffoldKey.currentState?.closeDrawer();
-            },
-            child: SizedBox(
-              height: rowHeight,
-              child: Row(
-                children: [
-                  SizedBox(width: 4 + depth * step),
-                  SizedBox(
-                    width: arrowWidth,
-                    height: rowHeight,
-                    child: hasChildren
-                        ? IconButton(
-                            padding: EdgeInsets.zero,
-                            tooltip: expanded
-                                ? strings.fileManagerCollapse
-                                : strings.fileManagerExpand,
-                            onPressed: () {
-                              setState(() {
-                                if (!_expanded.add(path)) {
-                                  _expanded.remove(path);
-                                }
-                              });
-                              if (!expanded &&
-                                  _folder.isNotEmpty &&
-                                  (path.isEmpty ||
-                                      _folder.startsWith('$path/'))) {
-                                _revealCurrentFolder();
-                              }
-                            },
-                            icon: Icon(
-                              expanded
-                                  ? Icons.expand_more
-                                  : Icons.chevron_right,
+      child: _dropTarget(
+        path,
+        Material(
+          color: selected
+              ? scheme.primary.withValues(alpha: .105)
+              : selectedForOperation
+              ? scheme.secondaryContainer
+              : Colors.transparent,
+          child: Semantics(
+            button: true,
+            selected: selected || selectedForOperation,
+            label: semanticLabel,
+            child: GestureDetector(
+              onLongPressStart: path.isEmpty
+                  ? null
+                  : (details) =>
+                        unawaited(_showItemMenu(path, details.globalPosition)),
+              onSecondaryTapDown: path.isEmpty
+                  ? null
+                  : (details) =>
+                        unawaited(_showItemMenu(path, details.globalPosition)),
+              child: InkWell(
+                onTap: () {
+                  if (path.isNotEmpty &&
+                      (_selectionMode ||
+                          HardwareKeyboard.instance.isControlPressed ||
+                          HardwareKeyboard.instance.isMetaPressed ||
+                          HardwareKeyboard.instance.isShiftPressed)) {
+                    _toggleSelection(path);
+                  } else {
+                    _navigate(path);
+                    _scaffoldKey.currentState?.closeDrawer();
+                  }
+                },
+                child: SizedBox(
+                  height: rowHeight,
+                  child: Row(
+                    children: [
+                      SizedBox(width: 4 + depth * step),
+                      SizedBox(
+                        width: arrowWidth,
+                        height: rowHeight,
+                        child: hasChildren
+                            ? IconButton(
+                                padding: EdgeInsets.zero,
+                                tooltip: expanded
+                                    ? strings.fileManagerCollapse
+                                    : strings.fileManagerExpand,
+                                onPressed: () {
+                                  setState(() {
+                                    if (!_expanded.add(path)) {
+                                      _expanded.remove(path);
+                                    }
+                                  });
+                                  if (!expanded &&
+                                      _folder.isNotEmpty &&
+                                      (path.isEmpty ||
+                                          _folder.startsWith('$path/'))) {
+                                    _revealCurrentFolder();
+                                  }
+                                },
+                                icon: Icon(
+                                  expanded
+                                      ? Icons.expand_more
+                                      : Icons.chevron_right,
+                                  size: 18,
+                                ),
+                              )
+                            : null,
+                      ),
+                      path.isEmpty
+                          ? Icon(
+                              expanded && hasChildren
+                                  ? Icons.folder_open_rounded
+                                  : Icons.folder_rounded,
                               size: 18,
+                              color: scheme.onSurfaceVariant,
+                            )
+                          : _mouseDragHandle(
+                              path,
+                              Icon(
+                                expanded && hasChildren
+                                    ? Icons.folder_open_rounded
+                                    : Icons.folder_rounded,
+                                size: 18,
+                                color: selected
+                                    ? scheme.primary
+                                    : scheme.onSurfaceVariant,
+                              ),
                             ),
-                          )
-                        : null,
-                  ),
-                  Icon(
-                    expanded && hasChildren
-                        ? Icons.folder_open_rounded
-                        : Icons.folder_rounded,
-                    size: 18,
-                    color: selected ? scheme.primary : scheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Tooltip(
-                      message: visibleLabel,
-                      child: ConstrainedText(
-                        visibleLabel,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          fontSize: 13.5,
-                          fontWeight: selected
-                              ? FontWeight.w600
-                              : FontWeight.w400,
-                          color: selected ? scheme.primary : scheme.onSurface,
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Tooltip(
+                          message: visibleLabel,
+                          child: ConstrainedText(
+                            visibleLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  fontSize: 13.5,
+                                  fontWeight: selected
+                                      ? FontWeight.w600
+                                      : FontWeight.w400,
+                                  color: selected
+                                      ? scheme.primary
+                                      : scheme.onSurface,
+                                ),
+                          ),
                         ),
                       ),
-                    ),
+                      if (path.isNotEmpty) const SizedBox(width: 4),
+                    ],
                   ),
-                  if (path.isNotEmpty) const SizedBox(width: 4),
-                ],
+                ),
               ),
             ),
           ),
@@ -2073,85 +2609,125 @@ class _UnifiedFilesBrowserPageState
         },
       );
     }
-    return _selected == path
+    return _selection.contains(path)
         ? Icon(Icons.check_circle, color: Theme.of(context).colorScheme.primary)
         : null;
   }
 
-  Widget _gridFolderCard(String path) => Card(
-    child: InkWell(
-      key: Key('unified-grid-folder:$path'),
-      onTap: () => _navigate(path),
-      child: Semantics(
-        selected: path == _selected,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(
-                    Icons.folder_rounded,
-                    size: 48,
-                    color: Colors.amber,
+  Widget _gridFolderCard(String path) => _dropTarget(
+    path,
+    Card(
+      child: GestureDetector(
+        onLongPressStart: (details) =>
+            unawaited(_showItemMenu(path, details.globalPosition)),
+        onSecondaryTapDown: (details) =>
+            unawaited(_showItemMenu(path, details.globalPosition)),
+        child: InkWell(
+          key: Key('unified-grid-folder:$path'),
+          onTap: () => _activateEntry(path, () => _navigate(path)),
+          child: Semantics(
+            selected: _selection.contains(path),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      _mouseDragHandle(
+                        path,
+                        const Icon(
+                          Icons.folder_rounded,
+                          size: 48,
+                          color: Colors.amber,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      ConstrainedText(
+                        _query == null ? p.posix.basename(path) : path,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 4),
+                      ConstrainedText(
+                        _folderDetailText(path),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 12),
-                  ConstrainedText(
-                    _query == null ? p.posix.basename(path) : path,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 4),
-                  ConstrainedText(
-                    _folderDetailText(path),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+                if (_folderAction(path) case final action?)
+                  PositionedDirectional(top: 0, end: 0, child: action),
+                PositionedDirectional(
+                  top: 0,
+                  start: 0,
+                  child: _itemMenuButton(path),
+                ),
+              ],
             ),
-            if (_folderAction(path) case final action?)
-              PositionedDirectional(top: 0, end: 0, child: action),
-          ],
+          ),
         ),
       ),
     ),
   );
 
-  Widget _folderRow(String path) => ListTile(
-    key: Key('unified-folder-row:$path'),
-    dense: true,
-    minVerticalPadding: 0,
-    selected: path == _selected,
-    trailing: _folderAction(path),
-    leading: const Icon(Icons.folder, color: Colors.amber),
-    title: ConstrainedText(
-      p.posix.basename(path),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-    ),
-    subtitle: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (_query != null)
-          ConstrainedText(path, maxLines: 2, overflow: TextOverflow.ellipsis),
-        ConstrainedText(
-          _folderDetailText(path),
+  Widget _folderRow(String path) => GestureDetector(
+    onLongPressStart: (details) =>
+        unawaited(_showItemMenu(path, details.globalPosition)),
+    onSecondaryTapDown: (details) =>
+        unawaited(_showItemMenu(path, details.globalPosition)),
+    child: _dropTarget(
+      path,
+      ListTile(
+        key: Key('unified-folder-row:$path'),
+        dense: true,
+        minVerticalPadding: 0,
+        selected: _selection.contains(path),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_folderAction(path) != null) _folderAction(path)!,
+            _itemMenuButton(path),
+          ],
+        ),
+        leading: _mouseDragHandle(
+          path,
+          const Icon(Icons.folder, color: Colors.amber),
+        ),
+        title: ConstrainedText(
+          p.posix.basename(path),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.bodySmall
-              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
-      ],
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (_query != null)
+              ConstrainedText(
+                path,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ConstrainedText(
+              _folderDetailText(path),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+        onTap: () => _activateEntry(path, () => _navigate(path)),
+      ),
     ),
-    onTap: () => _navigate(path),
   );
 
   String _folderDetailText(String path) {
@@ -2170,131 +2746,175 @@ class _UnifiedFilesBrowserPageState
     AppLocalizations strings,
     String path,
     bool compact,
-  ) => ListTile(
-    selected: path == _selected,
-    leading: path == _selected
-        ? Badge(
-            backgroundColor: Theme.of(context).colorScheme.surface,
-            label: Icon(
-              Icons.check_circle,
-              size: 16,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            child: _thumbnail(path),
-          )
-        : _thumbnail(path),
-    title: ConstrainedText(
-      p.posix.basename(path),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-    ),
-    subtitle: ConstrainedText(
-      _query == null
-          ? '${formatFileSize(_snapshot.files[path]!.size)} · ${formatDate(_snapshot.files[path]!.modified.toLocal(), strings)}'
-          : '$path · ${formatFileSize(_snapshot.files[path]!.size)} · ${formatDate(_snapshot.files[path]!.modified.toLocal(), strings)}',
-      maxLines: _query == null ? 1 : 2,
-      overflow: TextOverflow.ellipsis,
-    ),
-    trailing: IconButton(
-      tooltip: _query == null
-          ? strings.fileManagerOpen
-          : strings.fileManagerLocate,
-      onPressed: () {
-        if (_query == null) {
-          unawaited(_open(path));
-        } else {
-          final parent = p.posix.dirname(path);
-          _navigate(parent == '.' ? '' : parent, locate: path);
-          if (compact) {
-            unawaited(_showCompactPreview(path));
-          }
-        }
-      },
-      icon: Icon(_query == null ? Icons.open_in_new : Icons.location_searching),
-    ),
-    onTap: () {
-      if (compact) {
-        unawaited(_showCompactPreview(path));
-      } else {
-        _selectPreview(path);
-      }
-    },
-  );
-
-  Widget _gridFileCard(AppLocalizations strings, String path, bool compact) {
-    final isSelected = path == _selected;
-    final scheme = Theme.of(context).colorScheme;
-    return Semantics(
-      container: true,
-      selected: isSelected,
-      label: path,
-      child: Card(
-        color: isSelected ? scheme.secondaryContainer : null,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: isSelected
-              ? BorderSide(color: scheme.primary, width: 2)
-              : BorderSide.none,
-        ),
-        child: Stack(
-          children: [
-            InkWell(
-              key: Key('unified-grid-file:$path'),
-              onTap: () {
-                if (compact) {
-                  unawaited(_showCompactPreview(path));
-                } else {
-                  _selectPreview(path);
-                }
-              },
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(child: Center(child: _gridThumbnail(path))),
-                    const SizedBox(height: 8),
-                    ConstrainedText(
-                      _query == null ? p.posix.basename(path) : path,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 4),
-                    ConstrainedText(
-                      '${formatFileSize(_snapshot.files[path]!.size)} · ${formatDate(_snapshot.files[path]!.modified.toLocal(), strings)}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
+  ) => GestureDetector(
+    onLongPressStart: (details) =>
+        unawaited(_showItemMenu(path, details.globalPosition)),
+    onSecondaryTapDown: (details) =>
+        unawaited(_showItemMenu(path, details.globalPosition)),
+    child: _dropTarget(
+      path,
+      ListTile(
+        selected: _selection.contains(path),
+        leading: _selection.contains(path)
+            ? Badge(
+                backgroundColor: Theme.of(context).colorScheme.surface,
+                label: Icon(
+                  Icons.check_circle,
+                  size: 16,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
-              ),
-            ),
-            PositionedDirectional(
-              top: 0,
-              end: 0,
-              child: IconButton(
-                tooltip: _query == null
-                    ? strings.fileManagerOpen
-                    : strings.fileManagerLocate,
-                onPressed: () {
-                  if (_query == null) {
-                    unawaited(_open(path));
-                    return;
-                  }
+                child: _mouseDragHandle(path, _thumbnail(path)),
+              )
+            : _mouseDragHandle(path, _thumbnail(path)),
+        title: ConstrainedText(
+          p.posix.basename(path),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        subtitle: ConstrainedText(
+          _query == null
+              ? '${formatFileSize(_snapshot.files[path]!.size)} · ${formatDate(_snapshot.files[path]!.modified.toLocal(), strings)}'
+              : '$path · ${formatFileSize(_snapshot.files[path]!.size)} · ${formatDate(_snapshot.files[path]!.modified.toLocal(), strings)}',
+          maxLines: _query == null ? 1 : 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _itemMenuButton(path),
+            IconButton(
+              tooltip: _query == null
+                  ? strings.fileManagerOpen
+                  : strings.fileManagerLocate,
+              onPressed: () {
+                if (_query == null) {
+                  unawaited(_open(path));
+                } else {
                   final parent = p.posix.dirname(path);
                   _navigate(parent == '.' ? '' : parent, locate: path);
-                  if (compact) {
-                    unawaited(_showCompactPreview(path));
-                  }
-                },
-                icon: Icon(
-                  _query == null ? Icons.open_in_new : Icons.location_searching,
-                  size: 18,
-                ),
+                  if (compact) unawaited(_showCompactPreview(path));
+                }
+              },
+              icon: Icon(
+                _query == null ? Icons.open_in_new : Icons.location_searching,
               ),
             ),
           ],
+        ),
+        onTap: () => _activateEntry(path, () {
+          if (compact) {
+            unawaited(_showCompactPreview(path));
+          } else {
+            _selectPreview(path);
+          }
+        }),
+      ),
+    ),
+  );
+
+  Widget _gridFileCard(AppLocalizations strings, String path, bool compact) {
+    final isSelected = _selection.contains(path);
+    final scheme = Theme.of(context).colorScheme;
+    return _dropTarget(
+      path,
+      Semantics(
+        container: true,
+        selected: isSelected,
+        label: path,
+        child: Card(
+          color: isSelected ? scheme.secondaryContainer : null,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: isSelected
+                ? BorderSide(color: scheme.primary, width: 2)
+                : BorderSide.none,
+          ),
+          child: GestureDetector(
+            onLongPressStart: (details) =>
+                unawaited(_showItemMenu(path, details.globalPosition)),
+            onSecondaryTapDown: (details) =>
+                unawaited(_showItemMenu(path, details.globalPosition)),
+            child: Stack(
+              children: [
+                InkWell(
+                  key: Key('unified-grid-file:$path'),
+                  onTap: () {
+                    if (_selectionMode ||
+                        HardwareKeyboard.instance.isControlPressed ||
+                        HardwareKeyboard.instance.isMetaPressed ||
+                        HardwareKeyboard.instance.isShiftPressed) {
+                      _toggleSelection(path);
+                    } else if (compact) {
+                      unawaited(_showCompactPreview(path));
+                    } else {
+                      _selectPreview(path);
+                    }
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(child: Center(child: _gridThumbnail(path))),
+                        const SizedBox(height: 8),
+                        ConstrainedText(
+                          _query == null ? p.posix.basename(path) : path,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        ConstrainedText(
+                          '${formatFileSize(_snapshot.files[path]!.size)} · ${formatDate(_snapshot.files[path]!.modified.toLocal(), strings)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                PositionedDirectional(
+                  top: 0,
+                  end: 0,
+                  child: IconButton(
+                    tooltip: _query == null
+                        ? strings.fileManagerOpen
+                        : strings.fileManagerLocate,
+                    onPressed: () {
+                      if (_query == null) {
+                        unawaited(_open(path));
+                        return;
+                      }
+                      final parent = p.posix.dirname(path);
+                      _navigate(parent == '.' ? '' : parent, locate: path);
+                      if (compact) {
+                        unawaited(_showCompactPreview(path));
+                      }
+                    },
+                    icon: Icon(
+                      _query == null
+                          ? Icons.open_in_new
+                          : Icons.location_searching,
+                      size: 18,
+                    ),
+                  ),
+                ),
+                PositionedDirectional(
+                  top: 0,
+                  start: 0,
+                  child: _itemMenuButton(path),
+                ),
+                PositionedDirectional(
+                  top: 48,
+                  start: 0,
+                  child: _mouseDragHandle(
+                    path,
+                    const Icon(Icons.drag_indicator),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

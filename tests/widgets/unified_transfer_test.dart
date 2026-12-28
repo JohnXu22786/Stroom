@@ -63,6 +63,7 @@ void main() {
     List<String> files, {
     bool move = false,
     List<String> folders = const [],
+    String? destinationFolder,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -81,6 +82,7 @@ void main() {
                       : UnifiedDestinationOperation.copy,
                   sourceFolders: folders,
                   sourceFiles: files,
+                  destinationFolder: destinationFolder,
                 );
               },
               child: const Text('Open'),
@@ -108,6 +110,18 @@ void main() {
     await tester.runAsync(() async {
       expect(await store.read('Dest/New/a'), [1]);
       expect(await store.read('a'), [1]);
+    });
+  });
+
+  testWidgets('direct paste destination skips the destination picker', (
+    tester,
+  ) async {
+    await open(tester, ['a'], destinationFolder: 'Dest');
+    await settle(tester, done);
+    expect(find.text('Copy'), findsNothing);
+    expect(result!.completed, {'a': 'Dest/a'});
+    await tester.runAsync(() async {
+      expect(await store.read('Dest/a'), [1]);
     });
   });
 

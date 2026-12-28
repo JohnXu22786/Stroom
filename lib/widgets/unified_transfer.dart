@@ -25,6 +25,7 @@ Future<UnifiedTransferResult> showUnifiedTransfer(
   required UnifiedDestinationOperation operation,
   required Iterable<String> sourceFolders,
   required Iterable<String> sourceFiles,
+  String? destinationFolder,
 }) async {
   final completed = <String, String>{};
   final skipped = <String>[];
@@ -55,14 +56,16 @@ Future<UnifiedTransferResult> showUnifiedTransfer(
     }
     current = null;
     if (!active()) return result(cancelled: true);
-    final folder = await showUnifiedDestinationPanel(
-      context,
-      initialFolder: initialFolder,
-      operation: operation,
-      sourceFolders: folders,
-      sourceFiles: files,
-      count: sources.length,
-    );
+    final folder =
+        destinationFolder ??
+        await showUnifiedDestinationPanel(
+          context,
+          initialFolder: initialFolder,
+          operation: operation,
+          sourceFolders: folders,
+          sourceFiles: files,
+          count: sources.length,
+        );
     if (folder == null || !active()) return result(cancelled: true);
 
     final move = operation == UnifiedDestinationOperation.move;
