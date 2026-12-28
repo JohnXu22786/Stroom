@@ -213,6 +213,7 @@ class _UnifiedFilesBrowserPageState
     if (oldWidget.isVisible != widget.isVisible) {
       _openRequest++;
       _refresh.setTabActive(widget.isVisible);
+      if (!widget.isVisible) _finishExchangeProgress();
     }
   }
 
@@ -1123,6 +1124,10 @@ class _UnifiedFilesBrowserPageState
   }
 
   Future<void> _exportSelection({Iterable<String>? paths}) async {
+    final route = ModalRoute.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    bool active() => mounted && widget.isVisible && (route?.isCurrent ?? true);
+    if (!active()) return;
     if (_exchangeRunning) {
       _reportExchangeAlreadyRunning();
       return;
@@ -1139,6 +1144,7 @@ class _UnifiedFilesBrowserPageState
     _setExchangeProgress(strings, title: strings.fileManagerExport);
     try {
       final store = await DirectoryMode.store('files');
+      if (!active()) return;
       final single = selected.length == 1 ? selected.single : null;
       if (single != null &&
           _snapshot.files.containsKey(single) &&
@@ -1151,6 +1157,7 @@ class _UnifiedFilesBrowserPageState
               ))) {
         final path = single;
         final bytes = await store.read(path);
+        if (!active()) return;
         final extension = p.posix.extension(path).replaceFirst('.', '');
         final result = await UnifiedFileExchange.exportSingleFile(
           fileName: p.posix.basename(path),
@@ -1159,16 +1166,16 @@ class _UnifiedFilesBrowserPageState
           dialogTitle: strings.fileManagerExport,
         );
         _finishExchangeProgress();
-        if (mounted && result.error != null) {
-          ScaffoldMessenger.of(context).showSnackBar(
+        if (active() && result.error != null) {
+          messenger.showSnackBar(
             SnackBar(
               content: Text(
                 strings.fileManagerExportError(result.error.toString()),
               ),
             ),
           );
-        } else if (mounted && !result.cancelled) {
-          ScaffoldMessenger.of(context).showSnackBar(
+        } else if (active() && !result.cancelled) {
+          messenger.showSnackBar(
             SnackBar(content: Text(strings.fileManagerFilesCount(1))),
           );
         }
@@ -1180,6 +1187,7 @@ class _UnifiedFilesBrowserPageState
         selectedPaths: selected,
         audioPaths: _audioPaths,
       );
+      if (!active()) return;
       final result = await UnifiedFileExchange.exportSelection(
         files: selection.files,
         folders: selection.folders,
@@ -1187,19 +1195,18 @@ class _UnifiedFilesBrowserPageState
         dialogTitle: strings.fileManagerExport,
       );
       _finishExchangeProgress();
-      if (!mounted || result.cancelled) return;
+      if (!active() || result.cancelled) return;
       final message = result.error == null
           ? strings.fileManagerFolderAndFilesCount(
               result.exportedFiles,
               result.exportedFolders,
             )
           : strings.fileManagerExportError(result.error.toString());
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
+      messenger.showSnackBar(SnackBar(content: Text(message)));
     } catch (error) {
       _finishExchangeProgress();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+      if (active()) {
+        messenger.showSnackBar(
           SnackBar(
             content: Text(strings.fileManagerExportError(error.toString())),
           ),
