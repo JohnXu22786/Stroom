@@ -4,6 +4,7 @@ import 'dart:async' show unawaited;
 import 'dart:convert';
 import 'dart:io';
 import 'website_cookie_turn.dart';
+import 'site_refresh.dart';
 
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:dio/dio.dart';
@@ -2865,6 +2866,9 @@ class LlmAccountConnectorService {
   Future<void> _forgetCookieSession(String ref) async {
     if (!ref.startsWith(_CookieAuth.prefix)) return;
     _cookieSessions.remove(ref);
+    _lastAppliedTurn.remove(ref);
+    _renewedThrough.remove(ref);
+    _cookieMaintenanceAttempt.remove(ref);
     _websiteCheckAfter.remove(ref);
     try {
       await preferences.remove(_deadlineKey(ref));
@@ -2931,6 +2935,14 @@ class LlmAccountConnectorService {
       final turn = WebsiteCookieTurn(origin, cookie);
       final header = homepage ? turn.homepageCookie(snapshot) : cookie;
       if (header.isEmpty) return;
+      final browserTurn = WebsiteCookieTurn(origin, cookie);
+      final refreshed = await refreshInSiteWindow(browserTurn, header, snapshot);
+      if (!active() || !await _maintenanceCurrent(account, cookie, snapshot) || !active()) return;
+      if (refreshed) {
+        dispatched();
+        await finishCookieTurn(account, browserTurn, expectedDeadlines: snapshot);
+        return;
+      }
       final client = _websiteMaintenanceClient();
       if (base == geminiWebBase) client.interceptors.add(geminiRequestGuard(maintenance: true));
       dispatched();

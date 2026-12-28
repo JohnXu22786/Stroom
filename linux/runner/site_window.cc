@@ -77,6 +77,8 @@ struct Login {
   GtkWidget* button;
   std::string host;
   int generation = 0;
+  std::string target;
+  size_t remaining = 0;
   bool busy = false;
   bool failed = false;
   FlValue* draft = nullptr;
@@ -85,6 +87,7 @@ struct Login {
   bool ready() const {
     if (!window || failed || webkit_web_view_is_loading(view)) return false;
     const char* url = webkit_web_view_get_uri(view);
+    if (!target.empty() && (!url || target != url)) return false;
     g_autoptr(GUri) parsed = url ? g_uri_parse(url, G_URI_FLAGS_NONE, nullptr) : nullptr;
     return parsed && !g_uri_get_userinfo(parsed) && g_uri_get_host(parsed) &&
            host == g_uri_get_host(parsed) && !g_strcmp0(g_uri_get_scheme(parsed), "https") &&
@@ -127,7 +130,7 @@ void received(GObject* source, GAsyncResult* result, gpointer data) {
   g_list_free_full(list, +[](gpointer value) { soup_cookie_free(static_cast<SoupCookie*>(value)); });
   if (!login->window) return;
   login->busy = false;
-  if (login->draft) gtk_widget_destroy(GTK_WIDGET(login->window));
+  if (login->draft || !login->target.empty()) gtk_widget_destroy(GTK_WIDGET(login->window));
   else gtk_widget_set_sensitive(login->button, login->ready());
 }
 
@@ -142,17 +145,47 @@ void confirm(GtkButton*, gpointer data) {
       new Request(login, login->generation));
 }
 
+using Session = std::shared_ptr<Login>;
+void seeded(GObject* source, GAsyncResult* result, gpointer data) {
+  std::unique_ptr<Session> holder(static_cast<Session*>(data));
+  auto login = *holder;
+  bool ok = webkit_cookie_manager_add_cookie_finish(WEBKIT_COOKIE_MANAGER(source), result, nullptr);
+  if (!login->window) return;
+  if (!ok) gtk_widget_destroy(GTK_WIDGET(login->window));
+  else if (--login->remaining == 0) webkit_web_view_load_uri(login->view, login->target.c_str());
+}
+
+void schedule(Session login, guint delay) {
+  g_timeout_add_full(G_PRIORITY_DEFAULT, delay, +[](gpointer data) -> gboolean {
+    auto* pending = static_cast<Request*>(data);
+    auto session = pending->first;
+    if (session->window) {
+      if (pending->second < 0) gtk_widget_destroy(GTK_WIDGET(session->window));
+      else if (pending->second == session->generation) confirm(nullptr, &session);
+    }
+    return G_SOURCE_REMOVE;
+  }, new Request(login, delay == 3000 ? login->generation : -1),
+  +[](gpointer p) { delete static_cast<Request*>(p); });
+}
+
 void handle(FlMethodChannel*, FlMethodCall* call, gpointer data) {
   const char* method = fl_method_call_get_name(call);
   if (!std::strcmp(method, "supported")) return reply(call, true);
   FlValue* arg = fl_method_call_get_args(call);
-  bool importing = !std::strcmp(method, "associate");
+  bool refresh = !std::strcmp(method, "refresh");
+  bool importing = refresh || !std::strcmp(method, "associate");
+  FlValue* seeds = nullptr;
   if (!arg) return reply(call, false);
   std::string host, url;
   const char* label = nullptr;
   if (importing && fl_value_get_type(arg) == FL_VALUE_TYPE_MAP) {
     auto* site = fl_value_lookup_string(arg, "host");
-    auto* action = fl_value_lookup_string(arg, "label");
+    auto* action = refresh ? site : fl_value_lookup_string(arg, "label");
+    if (refresh) {
+      seeds = fl_value_lookup_string(arg, "fields");
+      if (!seeds || fl_value_get_type(seeds) != FL_VALUE_TYPE_MAP || !fl_value_get_length(seeds))
+        return reply(call, false);
+    }
     if (!site || !action || fl_value_get_type(site) != FL_VALUE_TYPE_STRING ||
         fl_value_get_type(action) != FL_VALUE_TYPE_STRING) return reply(call, false);
     host = fl_value_get_string(site);
@@ -167,7 +200,7 @@ void handle(FlMethodChannel*, FlMethodCall* call, gpointer data) {
   auto* window = GTK_WINDOW(gtk_window_new(GTK_WINDOW_TOPLEVEL));
   gtk_window_set_transient_for(window, GTK_WINDOW(data));
   gtk_window_set_destroy_with_parent(window, TRUE);
-  gtk_window_set_modal(window, TRUE);
+  gtk_window_set_modal(window, !refresh);
   gtk_window_set_default_size(window, 900, 680);
   g_autoptr(WebKitWebContext) context = webkit_web_context_new_ephemeral();
   auto* view = WEBKIT_WEB_VIEW(webkit_web_view_new_with_context(context));
@@ -178,6 +211,10 @@ void handle(FlMethodChannel*, FlMethodCall* call, gpointer data) {
   login->window = window;
   login->view = view;
   login->host = host;
+  if (refresh) {
+    login->target = "https://" + host + (host == "gemini.google.com" ? "/app" : "/");
+    login->remaining = fl_value_get_length(seeds);
+  }
   auto* state = new std::shared_ptr<Login>(login);
   g_object_set_data_full(G_OBJECT(window), "login", state, +[](gpointer p) {
     delete static_cast<std::shared_ptr<Login>*>(p);
@@ -197,6 +234,12 @@ void handle(FlMethodChannel*, FlMethodCall* call, gpointer data) {
       auto login = *static_cast<std::shared_ptr<Login>*>(g_object_get_data(G_OBJECT(p), "login"));
       if (event == WEBKIT_LOAD_STARTED) login->failed = false;
       login->generation++;
+      if (event == WEBKIT_LOAD_FINISHED && !login->target.empty() && login->ready()) {
+        auto* resource = webkit_web_view_get_main_resource(login->view);
+        auto* response = resource ? webkit_web_resource_get_response(resource) : nullptr;
+        auto status = response ? webkit_uri_response_get_status_code(response) : 0;
+        if (status >= 200 && status < 300) schedule(login, 3000);
+      }
       if (login->window) gtk_widget_set_sensitive(login->button, !login->busy && login->ready());
     }), window, G_CONNECT_DEFAULT);
   }
@@ -212,6 +255,34 @@ void handle(FlMethodChannel*, FlMethodCall* call, gpointer data) {
     else fl_method_call_respond_success(FL_METHOD_CALL(pending), login->draft, nullptr);
     g_object_unref(pending);
   }), g_object_ref(call));
+  if (refresh) {
+    g_signal_connect_data(view, "decide-policy", G_CALLBACK(+[](WebKitWebView*, WebKitPolicyDecision* decision,
+        WebKitPolicyDecisionType type, gpointer p) -> gboolean {
+      if (type != WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION) return FALSE;
+      auto* action = webkit_navigation_policy_decision_get_navigation_action(
+          WEBKIT_NAVIGATION_POLICY_DECISION(decision));
+      auto* request = webkit_navigation_action_get_request(action);
+      if (!g_strcmp0(webkit_uri_request_get_uri(request), static_cast<const char*>(p)) &&
+          !g_strcmp0(webkit_uri_request_get_http_method(request), "GET")) return FALSE;
+      webkit_policy_decision_ignore(decision);
+      return TRUE;
+    }), g_strdup(login->target.c_str()), +[](gpointer p, GClosure*) { g_free(p); }, G_CONNECT_DEFAULT);
+    schedule(login, 14000);
+    auto* manager = webkit_web_context_get_cookie_manager(context);
+    for (size_t i = 0; i < fl_value_get_length(seeds); ++i) {
+      auto* key = fl_value_get_map_key(seeds, i);
+      auto* value = fl_value_get_map_value(seeds, i);
+      if (fl_value_get_type(key) != FL_VALUE_TYPE_STRING || fl_value_get_type(value) != FL_VALUE_TYPE_STRING ||
+          !stroom::SiteField(host, fl_value_get_string(key))) return gtk_widget_destroy(GTK_WIDGET(window));
+      auto* seed = soup_cookie_new(fl_value_get_string(key), fl_value_get_string(value), host.c_str(), "/", -1);
+      if (!seed) return gtk_widget_destroy(GTK_WIDGET(window));
+      soup_cookie_set_secure(seed, TRUE);
+      soup_cookie_set_http_only(seed, TRUE);
+      webkit_cookie_manager_add_cookie(manager, seed, nullptr, seeded, new Session(login));
+      soup_cookie_free(seed);
+    }
+    return;
+  }
   webkit_web_view_load_uri(view, url.c_str());
   gtk_widget_show_all(GTK_WIDGET(window));
 }

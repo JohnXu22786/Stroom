@@ -19,6 +19,7 @@ import io.flutter.plugin.platform.PlatformViewFactory
 import java.util.UUID
 
 private const val prefix = "stroom-login-"
+private var refreshId = -1
 private val activeProfiles = mutableSetOf<String>()
 private val sites = mapOf(
     "claude.ai" to setOf("sessionKey", "lastActiveOrg"),
@@ -34,7 +35,7 @@ private val sites = mapOf(
     "notrack.ai" to setOf("uid", "si_usr_id", "si_ses_id"),
 )
 
-internal fun registerSiteLogin(engine: FlutterEngine) {
+internal fun registerSiteLogin(engine: FlutterEngine, context: Context) {
     val messenger = engine.dartExecutor.binaryMessenger
     MethodChannel(messenger, "stroom/site-login").setMethodCallHandler { call, result ->
         if (call.method != "supported") return@setMethodCallHandler result.notImplemented()
@@ -42,6 +43,18 @@ internal fun registerSiteLogin(engine: FlutterEngine) {
             WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE) &&
                 WebViewFeature.isFeatureSupported(WebViewFeature.GET_COOKIE_INFO)
         }.getOrDefault(false))
+    }
+    MethodChannel(messenger, "stroom/site-window").setMethodCallHandler { call, result ->
+        if (call.method != "refresh") return@setMethodCallHandler result.notImplemented()
+        val site = call.argument<String>("host")
+        val fields = call.argument<Map<String, String>>("fields")
+        if (site == null || site !in sites || fields.isNullOrEmpty() ||
+            !sites.getValue(site).containsAll(fields.keys)) return@setMethodCallHandler result.success(null)
+        runCatching {
+            check(WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE) &&
+                WebViewFeature.isFeatureSupported(WebViewFeature.GET_COOKIE_INFO))
+            SiteLogin(context, messenger, site, --refreshId, fields, result)
+        }.onFailure { result.success(null) }
     }
     for (host in sites.keys) {
         engine.platformViewsController.registry.registerViewFactory(
@@ -53,7 +66,18 @@ internal fun registerSiteLogin(engine: FlutterEngine) {
     }
 }
 
-private class SiteLogin(context: Context, messenger: BinaryMessenger, private val host: String, id: Int) : PlatformView {
+private class SiteLogin(context: Context, messenger: BinaryMessenger, private val host: String, id: Int,
+    private val seeds: Map<String, String>? = null,
+    private var pending: MethodChannel.Result? = null) : PlatformView {
+    private val target = "https://$host/" + if (host == "gemini.google.com") "app" else ""
+    private val timer = android.os.Handler(android.os.Looper.getMainLooper())
+    private fun complete(value: Any?) {
+        val reply = pending ?: return
+        pending = null
+        timer.removeCallbacksAndMessages(null)
+        dispose()
+        reply.success(value)
+    }
     private val name = prefix + UUID.randomUUID()
     private val channel = MethodChannel(messenger, "stroom/site-login/$host/$id")
     private val web = WebView(context)
@@ -88,18 +112,52 @@ private class SiteLogin(context: Context, messenger: BinaryMessenger, private va
                 domStorageEnabled = true
             }
             web.webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: android.webkit.WebResourceRequest): Boolean =
+                    seeds != null && (!request.isForMainFrame || request.url.toString() != target || request.method != "GET")
+                override fun onReceivedHttpError(view: WebView, request: android.webkit.WebResourceRequest,
+                    response: android.webkit.WebResourceResponse) {
+                    if (seeds != null && request.isForMainFrame) timer.post { complete(null) }
+                }
+                override fun onReceivedError(view: WebView, request: android.webkit.WebResourceRequest,
+                    error: android.webkit.WebResourceError) {
+                    if (seeds != null && request.isForMainFrame) timer.post { complete(null) }
+                }
                 override fun onPageStarted(view: WebView, url: String, icon: Bitmap?) {
                     finished = null
+                    if (seeds != null) {
+                        if (url != target) timer.post { complete(null) }
+                        return
+                    }
                     if (!closed) channel.invokeMethod("location", location())
                 }
                 override fun onPageFinished(view: WebView, url: String) {
                     if (closed) return
                     finished = url
+                    if (seeds != null) {
+                        timer.postDelayed({
+                            complete(if (!closed && url == target && web.url == target)
+                                runCatching { readSession() }.getOrNull() else null)
+                        }, 3000)
+                        return
+                    }
                     channel.invokeMethod("location", location())
                 }
             }
-            web.loadUrl(if (host == "claude.ai") "https://claude.ai/login" else "https://$host/")
-        }.onFailure { unavailable = true }
+            if (seeds == null) {
+                web.loadUrl(if (host == "claude.ai") "https://claude.ai/login" else "https://$host/")
+            } else {
+                timer.postDelayed({ complete(null) }, 14000)
+                val manager = WebViewCompat.getProfile(web).cookieManager
+                var remaining = seeds.size
+                for ((key, value) in seeds) {
+                    manager.setCookie(target, "$key=$value; Secure; HttpOnly; Path=/") { ok ->
+                        if (!closed) {
+                            if (!ok) complete(null) else if (--remaining == 0) web.loadUrl(target)
+                        }
+                    }
+                }
+            }
+        }.onFailure { unavailable = true; complete(null) }
     }
 
     private fun location(): Map<String, Any> {
@@ -126,7 +184,7 @@ private class SiteLogin(context: Context, messenger: BinaryMessenger, private va
             if (key !in allowed && !(host == "www.perplexity.ai" && key.startsWith(allowed.single() + "."))) continue
             val attrs = parts.drop(1).map { it.lowercase() }
             if (key in fields || "secure" !in attrs || "path=/" !in attrs || "partitioned" in attrs) return null
-            if (host == "gemini.google.com" && attrs.any {
+            if ((seeds != null || host == "gemini.google.com") && attrs.any {
                     it.startsWith("domain=") && it.substringAfter('=').removePrefix(".") != host
                 }) return null
             val expiry = parts.drop(1).firstOrNull { it.startsWith("Expires=", ignoreCase = true) }

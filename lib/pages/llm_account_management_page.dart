@@ -8154,15 +8154,15 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 if (cookie && _endpoint.text.trim() == museBase)
                   const Text('ecto_1_sess=…; Authorization=…'),
                 if (cookie && _endpoint.text.trim() == geminiWebBase) ...[
-                  const Text('__Secure-1PSID=…; __Secure-1PSIDTS=…'),
+                  if (!_hasImportedWebsite) const Text('__Secure-1PSID=…; __Secure-1PSIDTS=…'),
                   Text(l10n?.llmGeminiCookieScope ??
                       '这些 Cookie 也可能用于其他 Google 服务。Stroom 仅将它们发送到 gemini.google.com。'),
                 ],
-                if (cookie && _endpoint.text.trim() == claudeWebBase)
+                if (!_hasImportedWebsite && cookie && _endpoint.text.trim() == claudeWebBase)
                   const Text('sessionKey=…; lastActiveOrg=… · claude-…'),
-                if (cookie && _endpoint.text.trim() == arenaBase)
+                if (!_hasImportedWebsite && cookie && _endpoint.text.trim() == arenaBase)
                   const Text('arena-auth-prod-v1=… · Arena model UUID'),
-                if (cookie && _endpoint.text.trim() == blackboxBase)
+                if (!_hasImportedWebsite && cookie && _endpoint.text.trim() == blackboxBase)
                   const Text('next-auth.session-token=…; validated=…'),
                 if (cookie && _endpoint.text.trim() == notionBase) ...[
                   Text(AppLocalizations.of(context)?.llmNotionRetention ??
