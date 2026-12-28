@@ -1,9 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
+import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -29,6 +30,20 @@ class _GatedPreferencesStore extends InMemorySharedPreferencesStore {
     await gate.future;
     return super.getAllWithParameters(parameters);
   }
+}
+
+class _TransferBrowserStore extends DirectoryStore {
+  _TransferBrowserStore(String documentsPath)
+    : super.native('files', documentsPath: documentsPath);
+
+  @override
+  Future<DirectorySnapshot> scanSnapshot() async => (
+    files: {
+      'copy-me.txt': (size: 12, modified: DateTime(2025)),
+      'move-me.txt': (size: 12, modified: DateTime(2025)),
+    },
+    folders: const <String>{},
+  );
 }
 
 class _BrowserStore extends Fake implements DirectoryStore {
@@ -262,6 +277,200 @@ void main() {
     );
   });
 
+  testWidgets(
+    'keyboard select all exposes actions and Escape clears selection',
+    (tester) async {
+      await pumpBrowser(tester);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Copy'), findsOneWidget);
+      expect(find.byTooltip('Move'), findsOneWidget);
+      expect(find.byTooltip('Delete'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Copy'), findsNothing);
+    },
+  );
+
+  testWidgets('deselecting the last item leaves no actionable selection', (
+    tester,
+  ) async {
+    await pumpBrowser(tester, initialSelection: 'root.txt');
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.tap(find.text('root.txt'));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Delete'), findsNothing);
+    expect(find.text('root.txt'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.tap(find.text('root.txt'));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const Key('unified-compact-preview-panel')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('touch selection can accumulate items after long press', (
+    tester,
+  ) async {
+    await pumpBrowser(tester);
+    await tester.longPress(find.text('root.txt'));
+    await tester.pumpAndSettle();
+    expect(find.text('Copy').last, findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('root.png'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Delete'), findsOneWidget);
+    expect(
+      tester
+          .widget<ListTile>(
+            find
+                .ancestor(
+                  of: find.text('root.png'),
+                  matching: find.byType(ListTile),
+                )
+                .first,
+          )
+          .selected,
+      isTrue,
+    );
+  });
+
+  testWidgets('page copy and move publish files through destination panel', (
+    tester,
+  ) async {
+    final base = await tester.runAsync(
+      () => Directory.systemTemp.createTemp('stroom-unified-page-transfer-'),
+    );
+    expect(base, isNotNull);
+    addTearDown(() async => base?.delete(recursive: true));
+    final rootPath = '${base!.path}/files';
+    await tester.runAsync(() async {
+      final root = Directory(rootPath);
+      await root.create(recursive: true);
+      await File('${root.path}/copy-me.txt').writeAsString('copy payload');
+      await File('${root.path}/move-me.txt').writeAsString('move payload');
+    });
+    final store = _TransferBrowserStore(base.path);
+    DirectoryMode.open = (_) => store;
+
+    Future<void> settlePage() async {
+      await tester.pump();
+      for (var index = 0; index < 3000; index++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        if (find.byType(LinearProgressIndicator).evaluate().isEmpty) {
+          await tester.pumpAndSettle();
+          return;
+        }
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 1)),
+        );
+      }
+      fail('Unified page transfer did not settle');
+    }
+
+    Future<void> waitForFile(String path, {required bool exists}) async {
+      for (var index = 0; index < 3000; index++) {
+        final current = await tester.runAsync(() => File(path).exists());
+        if (current == exists) return;
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 1)),
+        );
+      }
+      fail('Expected $path to ${exists ? 'exist' : 'be removed'}');
+    }
+
+    Future<void> createDestination(String name) async {
+      await tester.tap(find.byIcon(Icons.create_new_folder_outlined));
+      await settlePage();
+      await tester.enterText(find.byType(TextField), name);
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Create'));
+      await settlePage();
+      expect(find.text(name), findsOneWidget);
+    }
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const UnifiedFilesBrowserPage(),
+        ),
+      ),
+    );
+    await settlePage();
+
+    await tester.longPress(find.text('copy-me.txt'));
+    await settlePage();
+    await tester.tap(find.text('Copy').last);
+    await settlePage();
+    await createDestination('Copy destination');
+    await waitForFile('$rootPath/Copy destination/copy-me.txt', exists: false);
+    await settlePage();
+    await tester.tap(find.widgetWithText(FilledButton, 'Copy'));
+    await waitForFile('$rootPath/Copy destination/copy-me.txt', exists: true);
+    expect(
+      await tester.runAsync(
+        () => File('$rootPath/Copy destination/copy-me.txt').readAsString(),
+      ),
+      'copy payload',
+    );
+    expect(
+      await tester.runAsync(() => File('$rootPath/copy-me.txt').exists()),
+      isTrue,
+    );
+
+    await tester.longPress(find.text('move-me.txt'));
+    await settlePage();
+    await tester.tap(find.text('Move').last);
+    await settlePage();
+    await createDestination('Move destination');
+    await waitForFile('$rootPath/Move destination/move-me.txt', exists: false);
+    await tester.tap(find.widgetWithText(FilledButton, 'Move'));
+    await waitForFile('$rootPath/move-me.txt', exists: false);
+    expect(
+      await tester.runAsync(
+        () => File('$rootPath/Move destination/move-me.txt').readAsString(),
+      ),
+      'move payload',
+    );
+  });
+
+  testWidgets('compact item menu uses shared outlined popup surface', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await pumpBrowser(tester);
+    await tester.longPress(find.text('root.txt'));
+    await tester.pumpAndSettle();
+    expect(find.text('Copy').last, findsOneWidget);
+    final popup = find.ancestor(
+      of: find.text('Copy').last,
+      matching: find.byType(Material),
+    );
+    final material = tester.widget<Material>(popup.first);
+    expect(material.shape, isA<RoundedRectangleBorder>());
+    final side = (material.shape! as RoundedRectangleBorder).side;
+    expect(side.width, .5);
+    expect(
+      side.color,
+      Theme.of(tester.element(find.text('Copy').last))
+          .colorScheme
+          .outlineVariant
+          .withValues(alpha: .35),
+    );
+  });
+
   testWidgets('filter supersedes a delayed deep link', (tester) async {
     _BrowserStore.scanGate = Completer<void>();
     await pumpBrowser(tester, initialSelection: 'root.txt');
@@ -271,6 +480,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('root.png'), findsOneWidget);
     expect(find.text('root.txt'), findsNothing);
+  });
+
+  testWidgets('filter change clears selections that are no longer visible', (
+    tester,
+  ) async {
+    await pumpBrowser(tester, initialSelection: 'root.txt');
+    expect(find.byTooltip('Copy'), findsOneWidget);
+    await tester.tap(find.text('Images').last);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Copy'), findsNothing);
   });
 
   test('system opener can propagate platform failures', () async {
@@ -1010,7 +1229,12 @@ void main() {
     tester,
   ) async {
     await pumpBrowser(tester);
-    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byType(PopupMenuButton<String>),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Reorder Tabs'));
     await tester.pumpAndSettle();
@@ -1075,7 +1299,12 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await pumpBrowser(tester);
     Future<void> toggle(String label) async {
-      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byType(PopupMenuButton<String>),
+        ),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text(label).last);
       await tester.pumpAndSettle();
@@ -1103,7 +1332,12 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await pumpBrowser(tester);
     expect(find.byKey(const Key('unified-tree-scroll')), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byType(PopupMenuButton<String>),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Preview'));
     await tester.pumpAndSettle();
@@ -1123,11 +1357,21 @@ void main() {
       (i) => 'Level ${(i + 1).toString().padLeft(2, '0')}',
     ).join('/');
     await pumpBrowser(tester, initialFolder: deep);
-    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byType(PopupMenuButton<String>),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Preview'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byType(PopupMenuButton<String>),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Folders').last);
     await tester.pumpAndSettle();
@@ -1619,10 +1863,9 @@ void main() {
 
     final card = find.byKey(const Key('unified-grid-file:root.png'));
     final cardSurface = find.ancestor(of: card, matching: find.byType(Card));
-    final stack = find.descendant(
-      of: cardSurface,
-      matching: find.byType(Stack),
-    );
+    final stack = find
+        .descendant(of: cardSurface, matching: find.byType(Stack))
+        .first;
     final icon = find.descendant(
       of: cardSurface,
       matching: find.byIcon(Icons.open_in_new),
@@ -1746,7 +1989,12 @@ void main() {
     }
 
     await checkImages();
-    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byType(PopupMenuButton<String>),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Thumbnail view'));
     await tester.pumpAndSettle();
@@ -1920,7 +2168,7 @@ void main() {
         .ancestor(of: find.text('root.txt'), matching: find.byType(ListTile))
         .first;
     await tester.tap(
-      find.descendant(of: rootTextRow, matching: find.byType(IconButton)),
+      find.descendant(of: rootTextRow, matching: find.byTooltip('Open')),
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('Could not open file'), findsOneWidget);
