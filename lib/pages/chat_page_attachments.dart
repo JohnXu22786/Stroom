@@ -33,7 +33,8 @@ extension _ChatPageAttachmentsExt on _ChatPageState {
                     Expanded(
                       child: Text(
                         l10n.chatAttachmentDetails,
-                        style: Theme.of(panelContext).textTheme.titleMedium,
+                        style: Theme.of(panelContext).textTheme.titleLarge
+                            ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                     ),
                     IconButton(
@@ -98,28 +99,39 @@ extension _ChatPageAttachmentsExt on _ChatPageState {
     if (viewportWidth >= 600) {
       showDialog<void>(
         context: context,
+        barrierColor: Theme.of(context).colorScheme.scrim
+            .withValues(alpha: 0.23),
         builder: (dialogContext) => Dialog(
           constraints: BoxConstraints(
             maxWidth: 448,
-            maxHeight: MediaQuery.sizeOf(dialogContext).height * 0.8,
+            maxHeight: (MediaQuery.sizeOf(dialogContext).height * 0.8)
+                .clamp(0.0, 640.0)
+                .toDouble(),
           ),
+          backgroundColor: chatActionSurfaceColor(
+            Theme.of(dialogContext).colorScheme,
+          ),
+          surfaceTintColor: Colors.transparent,
           child: actions(dialogContext),
         ),
       );
     } else {
+      final viewport = MediaQuery.sizeOf(context);
       showModalBottomSheet<void>(
         context: context,
+        constraints: BoxConstraints(
+          maxWidth: double.infinity,
+          maxHeight: (viewport.height * 0.8).clamp(0.0, 640.0).toDouble(),
+        ),
+        useSafeArea: true,
+        backgroundColor: chatActionSurfaceColor(Theme.of(context).colorScheme),
+        barrierColor: Theme.of(context).colorScheme.scrim
+            .withValues(alpha: 0.23),
         showDragHandle: true,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
         isScrollControlled: true,
-        constraints: BoxConstraints(
-          maxWidth: double.infinity,
-          maxHeight: (MediaQuery.sizeOf(context).height * 0.8)
-              .clamp(0.0, 640.0)
-              .toDouble(),
-        ),
         builder: actions,
       );
     }

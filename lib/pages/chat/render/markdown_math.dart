@@ -12,13 +12,11 @@ import 'package:stroom/l10n/app_localizations.dart';
 import 'preview.dart';
 import 'source_selection.dart';
 
-/// How much larger a formula is set than the text around it.
-///
-/// Latin Modern's x-height is about 0.43 em against 0.53 for the sans the
-/// chat uses, so at the same nominal size a formula reads a size smaller
-/// than its sentence. KaTeX solves the same mismatch with 1.21 em; 1.2 puts
-/// `x` in `$x$` level with the x of the words beside it.
-const mathScale = 1.2;
+/// Inline formulas use a small optical correction to match chat text.
+const inlineMathScale = 1.2;
+
+/// Display formulas need more presence at their own line size.
+const displayMathScale = 1.5;
 
 /// Formulas in [MarkdownBody]: the gpt_markdown builders and the views they
 /// return. Static, so the builders are the same function on every build
@@ -91,6 +89,7 @@ class MathFormula extends StatelessWidget {
     ];
     // A formula in a heading is set bold, like the words around it.
     final bold = (style.fontWeight?.value ?? 400) >= 600;
+    final scale = display && !preview ? displayMathScale : inlineMathScale;
     Widget math = Math.tex(
       bold ? '\\boldsymbol{$tex}' : tex,
       displayMode: display,
@@ -99,7 +98,7 @@ class MathFormula extends StatelessWidget {
       block: false,
       wrap: false,
       overflow: MathOverflow.visible,
-      textStyle: TextStyle(fontSize: fontSize * mathScale, color: color),
+      textStyle: TextStyle(fontSize: fontSize * scale, color: color),
       textFonts: MathTextFonts.latinModern.withFallback(textFallback),
       // A closed formula is complete: an unfinished group is an error here,
       // shown as source rather than half-drawn.

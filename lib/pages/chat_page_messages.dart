@@ -222,6 +222,10 @@ extension _ChatPageMessagesExt on _ChatPageState {
         // Re-check after await: conversation might have switched during the
         // insertion.
         if (loadGeneration == _loadMoreGeneration) {
+          for (final message in batchMessages) {
+            final segments = _restoreSegments(message, _reasoningContents);
+            if (segments.isNotEmpty) _chatSegments[message.id] = segments;
+          }
           _loadedUpToIndex = newStart;
         }
       }
@@ -463,14 +467,18 @@ extension _ChatPageMessagesExt on _ChatPageState {
       await AppLogService.info('ChatPage', '开始加载 $msgCount 条消息到 _history');
       for (final msg in messages) {
         loadedHistory.add(msg);
-        final segments = _restoreSegments(msg, loadedReasoningContents);
-        if (segments.isNotEmpty) {
-          loadedChatSegments[msg.id] = segments;
-        }
       }
       final loadedUpToIndex = loadedHistory.length >= _ChatPageState._pageSize
           ? loadedHistory.length - _ChatPageState._pageSize
           : 0;
+      // Segment reconstruction can join and split persisted content and is
+      // only needed for rendered messages. Keep older history raw until its
+      // page is inserted, avoiding O(history) UI work on every topic switch.
+      for (var i = loadedUpToIndex; i < loadedHistory.length; i++) {
+        final msg = loadedHistory[i];
+        final segments = _restoreSegments(msg, loadedReasoningContents);
+        if (segments.isNotEmpty) loadedChatSegments[msg.id] = segments;
+      }
       await AppLogService.info(
         'ChatPage',
         '消息加载完成: _history 共 ${loadedHistory.length} 条, '

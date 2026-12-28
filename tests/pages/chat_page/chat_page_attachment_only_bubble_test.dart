@@ -28,7 +28,10 @@ import 'package:visibility_detector/visibility_detector.dart';
 /// Seeds [conversationsProvider] state directly (the async `_load()` is
 /// library-private and skipped by provider overrides) — this is the
 /// established pattern used by other conversation-seeded tests.
-Widget createChatTestAppWithMessages(List<ChatMessage> messages) {
+Widget createChatTestAppWithMessages(
+  List<ChatMessage> messages, {
+  Size? viewportSize,
+}) {
   SharedPreferences.setMockInitialValues({});
   final conversation = Conversation(
     id: 'test-conv-id',
@@ -49,7 +52,7 @@ Widget createChatTestAppWithMessages(List<ChatMessage> messages) {
         return ProviderEntriesNotifier();
       }),
     ],
-    child: const MaterialApp(
+    child: MaterialApp(
       locale: const Locale('zh', 'CN'),
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: const [
@@ -59,6 +62,12 @@ Widget createChatTestAppWithMessages(List<ChatMessage> messages) {
         GlobalCupertinoLocalizations.delegate,
       ],
       home: ChatPage(),
+      builder: (context, child) => viewportSize == null
+          ? child!
+          : MediaQuery(
+              data: MediaQuery.of(context).copyWith(size: viewportSize),
+              child: child!,
+            ),
     ),
   );
 }
@@ -117,10 +126,13 @@ Attachment _generatedImageAttachment() {
 /// Pumps until messages are loaded (same cadence as the existing tests).
 Future<void> _pumpLoadedChatPage(
   WidgetTester tester,
-  List<ChatMessage> messages,
-) async {
-  await tester.binding.setSurfaceSize(const Size(1200, 2000));
-  await tester.pumpWidget(createChatTestAppWithMessages(messages));
+  List<ChatMessage> messages, {
+  Size size = const Size(1200, 2000),
+}) async {
+  await tester.binding.setSurfaceSize(size);
+  await tester.pumpWidget(
+    createChatTestAppWithMessages(messages, viewportSize: size),
+  );
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 50));
   // Consume any pre-existing framework exceptions from flutter_chat_ui.
@@ -157,6 +169,32 @@ void main() {
       expect(find.text('doc.txt'), findsNWidgets(2));
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      'attachment action sheet includes the drag handle in its height cap',
+      (tester) async {
+        await _pumpLoadedChatPage(
+          tester,
+          [
+            _userMessage(
+              id: 'u',
+              content: '',
+              attachments: [_documentAttachment()],
+            ),
+          ],
+          size: const Size(320, 320),
+        );
+        await tester.tap(find.descendant(
+          of: find.byType(MessageAttachmentPreview),
+          matching: find.byIcon(Icons.more_vert),
+        ));
+        await tester.pumpAndSettle();
+
+        final sheet = tester.getRect(find.byType(BottomSheet));
+        expect(sheet.height, lessThanOrEqualTo(256));
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     testWidgets('Linux attachment actions retain Save without file sharing',
         (tester) async {

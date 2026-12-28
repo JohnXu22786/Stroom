@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
+import '../pages/chat/chat_action_surface.dart';
 
 import 'constrained_text.dart';
 
@@ -38,6 +39,8 @@ Future<void> showContextualActionMenu({
   final selected = await (wide
       ? showDialog<int>(
           context: context,
+          barrierColor: Theme.of(context).colorScheme.scrim
+              .withValues(alpha: 0.23),
           builder: (dialogContext) => _ActionDialog(
             title: title,
             excerpt: excerpt,
@@ -56,7 +59,11 @@ Future<void> showContextualActionMenu({
           useSafeArea: true,
           showDragHandle: true,
           isScrollControlled: true,
-          backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+          barrierColor: Theme.of(context).colorScheme.scrim
+              .withValues(alpha: 0.23),
+          backgroundColor: chatActionSurfaceColor(
+            Theme.of(context).colorScheme,
+          ),
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
           ),
@@ -94,6 +101,8 @@ class _ActionDialog extends StatelessWidget {
       child: Dialog(
         insetPadding: EdgeInsets.zero,
         constraints: const BoxConstraints(maxWidth: 448, maxHeight: 640),
+        backgroundColor: chatActionSurfaceColor(Theme.of(context).colorScheme),
+        surfaceTintColor: Colors.transparent,
         child: _ActionList(
           title: title,
           excerpt: excerpt,
@@ -139,7 +148,7 @@ class _ActionList extends StatelessWidget {
             children: [
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 8, 4, 12),
+                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
                   child: Text(
                     title,
                     maxLines: 2,
@@ -207,14 +216,14 @@ class _ActionButton extends StatelessWidget {
       style: TextButton.styleFrom(
         foregroundColor: color,
         iconColor: color,
-        minimumSize: const Size(0, 52),
+        minimumSize: const Size(0, 56),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
         alignment: AlignmentDirectional.centerStart,
       ),
       onPressed: onPressed,
       child: Row(
         children: [
-          Icon(action.icon, size: 22),
+          Icon(action.icon, size: 24),
           const SizedBox(width: 16),
           Expanded(child: ConstrainedText(action.label, maxLines: 2)),
         ],
