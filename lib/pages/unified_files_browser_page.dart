@@ -1007,7 +1007,7 @@ class _UnifiedFilesBrowserPageState
           total: total,
         ),
       );
-      if (!mounted) return;
+      if (!mounted || !active()) return;
       final cleanCancel =
           result.cancelled &&
           result.importedFiles == 0 &&
@@ -1020,7 +1020,7 @@ class _UnifiedFilesBrowserPageState
       } catch (error) {
         refreshError = error;
       }
-      if (!mounted) return;
+      if (!mounted || !active()) return;
       if (result.importedFiles == 0 &&
           result.importedFolders == 0 &&
           result.failures.isEmpty &&
