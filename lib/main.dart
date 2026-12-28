@@ -32,6 +32,9 @@ import 'services/notification_service.dart';
 import 'providers/locale_provider.dart';
 import 'widgets/startup_initialization_error_screen.dart';
 import 'widgets/release_error_widget.dart';
+import 'widgets/disable_desktop_drop_web_handlers_stub.dart'
+    if (dart.library.js_interop) 'widgets/disable_desktop_drop_web_handlers_web.dart'
+    as desktop_drop_web_handlers;
 
 String _sanitizeDiagnosticText(String value) {
   return value
@@ -300,6 +303,9 @@ Widget buildStartupAppRoot([Future<bool>? initializationComplete]) =>
     );
 
 Future<void> main() async {
+  if (kIsWeb) {
+    desktop_drop_web_handlers.disableDesktopDropWebHandlers();
+  }
   final startupClock = Stopwatch()..start();
   // 初始化全局错误处理（必须在 runApp 之前）
   _initGlobalErrorHandling();

@@ -99,9 +99,12 @@ dependencies:
   markdown: ^7.3.1
   protobuf: ^6.1.0
   web: ^1.1.2
-
+  desktop_drop: 0.5.0 # Keep pinned while the Web entrypoint disables its global handlers.
+  cross_file: ^0.3.5+5
 dev_dependencies:
   flutter_test:
+    sdk: flutter
+  flutter_web_plugins:
     sdk: flutter
   integration_test:
     sdk: flutter
@@ -116,7 +119,6 @@ dev_dependencies:
   # Used by tests to disable visibility_detector's debounce timer
   # (transitive via flutter_chat_ui, but must be declared to import it).
   visibility_detector: ^0.4.0+2
-  cross_file: ^0.3.5+5
   file_picker_platform_interface: ^4.2.0
   # Run collection sync integration tests against real SQLite transactions.
   sqflite_common_ffi: ^2.4.4
