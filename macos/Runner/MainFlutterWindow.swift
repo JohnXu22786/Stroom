@@ -11,6 +11,7 @@ class MainFlutterWindow: NSWindow {
     (NSApp.delegate as? AppDelegate)?.registerFlutterViewController(flutterViewController)
     RegisterGeneratedPlugins(registry: flutterViewController)
     let registrar = flutterViewController.registrar(forPlugin: "SiteLogin")
+    SiteRefresh.register(registrar.messenger)
     for host in ["claude.ai", "gemini.google.com", "grok.com", "arena.ai", "www.poe.com", "www.perplexity.ai", "zenmux.ai",
                  "conol.ai", "yuanbao.tencent.com", "notrack.ai", "app.blackbox.ai"] {
       registrar.register(SiteLoginFactory(registrar.messenger, host: host), withId: "stroom/site-login/\(host)")
@@ -22,6 +23,90 @@ class MainFlutterWindow: NSWindow {
 }
 
 import WebKit
+
+private final class SiteRefresh: NSObject, WKNavigationDelegate {
+  private var reply: FlutterResult?
+  private var web: WKWebView?
+  private var target: URL?
+  private var names = Set<String>()
+
+  static func register(_ messenger: FlutterBinaryMessenger) {
+    FlutterMethodChannel(name: "stroom/site-window", binaryMessenger: messenger)
+      .setMethodCallHandler { call, result in
+        guard call.method == "refresh", let args = call.arguments as? [String: Any],
+              let host = args["host"] as? String,
+              ["claude.ai", "gemini.google.com", "grok.com", "arena.ai", "www.poe.com",
+               "www.perplexity.ai", "zenmux.ai", "app.blackbox.ai"].contains(host),
+              let fields = args["fields"] as? [String: String], !fields.isEmpty,
+              let url = URL(string: "https://" + host + (host == "gemini.google.com" ? "/app" : "/"))
+        else { result(nil); return }
+        SiteRefresh().start(url, host, fields, result)
+      }
+  }
+
+  private func start(_ url: URL, _ host: String, _ fields: [String: String], _ result: @escaping FlutterResult) {
+    reply = result
+    target = url
+    names = Set(fields.keys)
+    let config = WKWebViewConfiguration()
+    config.websiteDataStore = .nonPersistent()
+    let view = WKWebView(frame: .zero, configuration: config)
+    web = view
+    view.navigationDelegate = self
+    DispatchQueue.main.asyncAfter(deadline: .now() + 14) { self.finish(nil) }
+    let group = DispatchGroup()
+    for (key, value) in fields {
+      let header = key + "=" + value + "; Path=/; Secure; HttpOnly"
+      let parsed = HTTPCookie.cookies(withResponseHeaderFields: ["Set-Cookie": header], for: url)
+      guard parsed.count == 1, let seed = parsed.first, seed.name == key, seed.value == value,
+            seed.domain == host, seed.isSecure, seed.isSessionOnly, seed.isHTTPOnly
+      else { finish(nil); return }
+      group.enter()
+      config.websiteDataStore.httpCookieStore.setCookie(seed) { group.leave() }
+    }
+    group.notify(queue: .main) { [weak self] in self?.web?.load(URLRequest(url: url)) }
+  }
+
+  func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+               decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+    let allowed = action.targetFrame?.isMainFrame == true && action.request.url == target &&
+        action.request.httpMethod == "GET"
+    decisionHandler(allowed ? .allow : .cancel)
+  }
+
+  func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
+               decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+    let status = (response.response as? HTTPURLResponse)?.statusCode ?? 0
+    decisionHandler(response.response.url == target && (200..<300).contains(status) ? .allow : .cancel)
+  }
+
+  func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+    DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+      guard let self = self, let view = self.web, view.url == self.target, !view.isLoading else { return }
+      view.configuration.websiteDataStore.httpCookieStore.getAllCookies { cookies in
+        guard self.web != nil, view.url == self.target, !view.isLoading else { return }
+        var fields = [String: String]()
+        var deadlines = [String: Int64]()
+        for cookie in cookies where self.names.contains(cookie.name) {
+          guard cookie.isSecure, cookie.path == "/", cookie.domain == self.target?.host,
+                fields[cookie.name] == nil else { self.finish(nil); return }
+          fields[cookie.name] = cookie.value
+          if let end = cookie.expiresDate { deadlines[cookie.name] = Int64(end.timeIntervalSince1970 * 1000) }
+        }
+        self.finish(["fields": fields, "deadlines": deadlines])
+      }
+    }
+  }
+
+  private func finish(_ value: Any?) {
+    let done = reply
+    reply = nil
+    web?.navigationDelegate = nil
+    web?.stopLoading()
+    web = nil
+    done?(value)
+  }
+}
 
 private final class SiteLoginFactory: NSObject, FlutterPlatformViewFactory {
   private let messenger: FlutterBinaryMessenger

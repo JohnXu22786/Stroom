@@ -75,7 +75,9 @@ Value Draft(const std::string& host, ICoreWebView2CookieList* cookies) {
 struct Login : std::enable_shared_from_this<Login> {
   HWND window = nullptr, button = nullptr, owner = nullptr;
   std::string host;
-  std::wstring root;
+  std::wstring root, target;
+  Map seeds;
+  bool refresh = false;
   Reply reply;
   ComPtr<ICoreWebView2Controller> controller;
   ComPtr<ICoreWebView2> view;
@@ -88,7 +90,7 @@ struct Login : std::enable_shared_from_this<Login> {
     RECT bounds{};
     GetClientRect(window, &bounds);
     const int footer = MulDiv(48, static_cast<int>(GetDpiForWindow(window)), 96);
-    bounds.bottom = std::max(0L, bounds.bottom - footer);
+    bounds.bottom = (std::max)(0L, bounds.bottom - footer);
     MoveWindow(button, 0, bounds.bottom, bounds.right, footer, TRUE);
     if (controller) controller->put_Bounds(bounds);
   }
@@ -101,7 +103,7 @@ struct Login : std::enable_shared_from_this<Login> {
   bool AtSite() {
     Text source;
     return window && view && SUCCEEDED(view->get_Source(&source.value)) && source.value &&
-           std::wstring(source.value).find(root) == 0;
+           (refresh ? target == source.value : std::wstring(source.value).find(root) == 0);
   }
 
   void Confirm() {
@@ -183,6 +185,10 @@ struct Login : std::enable_shared_from_this<Login> {
               FAILED(args->get_Uri(&uri.value)) || !uri.value ||
               std::wstring(uri.value).find(L"https://") != 0) return args->put_Cancel(TRUE);
           std::wstring address(uri.value);
+          if (self->refresh && address != self->target) {
+            self->Fail();
+            return args->put_Cancel(TRUE);
+          }
           auto authority = address.substr(8, address.find_first_of(L"/?#", 8) - 8);
           if (authority.find(L'@') != std::wstring::npos) return args->put_Cancel(TRUE);
           SetWindowTextW(self->window, authority.c_str());
@@ -196,7 +202,16 @@ struct Login : std::enable_shared_from_this<Login> {
           if (FAILED(args->get_NavigationId(&id)) || id != self->navigation) return S_OK;
           BOOL success = FALSE;
           self->ready = SUCCEEDED(args->get_IsSuccess(&success)) && success && self->AtSite();
-          EnableWindow(self->button, self->ready && !self->busy);
+          if (self->refresh) {
+            ComPtr<ICoreWebView2NavigationCompletedEventArgs2> info;
+            int status = 0;
+            if (!self->ready || FAILED(args->QueryInterface(IID_PPV_ARGS(&info))) ||
+                FAILED(info->get_HttpStatusCode(&status)) || status < 200 || status >= 300) {
+              self->Fail();
+            } else {
+              SetTimer(self->window, 2, 3000, nullptr);
+            }
+          } else EnableWindow(self->button, self->ready && !self->busy);
           return S_OK;
         });
     auto popup = Callback<ICoreWebView2NewWindowRequestedEventHandler>(
@@ -205,8 +220,25 @@ struct Login : std::enable_shared_from_this<Login> {
         });
     if (FAILED(view->add_NavigationStarting(starting.Get(), &token)) ||
         FAILED(view->add_NavigationCompleted(finished.Get(), &token)) ||
-        FAILED(view->add_NewWindowRequested(popup.Get(), &token)) ||
-        FAILED(view->Navigate((root + (host == "claude.ai" ? L"login" : L"")).c_str()))) Fail();
+        FAILED(view->add_NewWindowRequested(popup.Get(), &token))) return Fail();
+    if (refresh) {
+      ComPtr<ICoreWebView2_2> cookies;
+      ComPtr<ICoreWebView2CookieManager> manager;
+      ComPtr<ICoreWebView2Settings> settings;
+      if (FAILED(view.As(&cookies)) || FAILED(cookies->get_CookieManager(&manager)) ||
+          FAILED(view->get_Settings(&settings)) || FAILED(settings->put_AreDefaultScriptDialogsEnabled(FALSE))) return Fail();
+      for (const auto& item : seeds) {
+        auto* key = std::get_if<std::string>(&item.first);
+        auto* value = std::get_if<std::string>(&item.second);
+        ComPtr<ICoreWebView2Cookie> seed;
+        if (!key || !value || !stroom::SiteField(host, *key) ||
+            FAILED(manager->CreateCookie(Wide(*key).c_str(), Wide(*value).c_str(), Wide(host).c_str(), L"/", &seed)) ||
+            FAILED(seed->put_IsSecure(TRUE)) || FAILED(seed->put_IsHttpOnly(TRUE)) ||
+            FAILED(manager->AddOrUpdateCookie(seed.Get()))) return Fail();
+      }
+      seeds.clear();
+    }
+    if (FAILED(view->Navigate(target.c_str()))) Fail();
   }
 };
 
@@ -216,6 +248,11 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
   if (!ptr) return DefWindowProcW(hwnd, message, w, l);
   auto login = *ptr;
   switch (message) {
+    case WM_TIMER:
+      KillTimer(hwnd, w);
+      if (w == 1) login->Fail();
+      if (w == 2) login->Confirm();
+      return 0;
     case WM_SIZE:
       login->Layout();
       return 0;
@@ -237,7 +274,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
       if (login->controller) login->controller->Close();
       login->view.Reset();
       login->controller.Reset();
-      EnableWindow(login->owner, TRUE);
+      if (!login->refresh) EnableWindow(login->owner, TRUE);
       if (login->failed) login->reply->Error("unavailable");
       else login->reply->Success(login->draft);
       login->reply.reset();
@@ -252,13 +289,14 @@ std::unique_ptr<flutter::MethodChannel<Value>> RegisterSiteWindow(
   auto channel = std::make_unique<flutter::MethodChannel<Value>>(
       messenger, "stroom/site-window", &flutter::StandardMethodCodec::GetInstance());
   channel->SetMethodCallHandler([owner](const flutter::MethodCall<Value>& call, Reply result) {
-    if (call.method_name() != "associate" || !call.arguments()) return result->NotImplemented();
+    const bool refresh = call.method_name() == "refresh";
+    if ((!refresh && call.method_name() != "associate") || !call.arguments()) return result->NotImplemented();
     const auto* args = std::get_if<Map>(call.arguments());
     if (!args || !IsWindowEnabled(owner)) return result->Error("unavailable");
     const auto host = Argument(*args, "host");
     const auto folder = Wide(Argument(*args, "folder"));
     const auto label = Wide(Argument(*args, "label"));
-    if (!stroom::SiteFields().count(host) || folder.empty() || label.empty()) {
+    if (!stroom::SiteFields().count(host) || folder.empty() || (!refresh && label.empty())) {
       return result->Error("invalid");
     }
     WNDCLASSW wc{};
@@ -273,6 +311,16 @@ std::unique_ptr<flutter::MethodChannel<Value>> RegisterSiteWindow(
     login->owner = owner;
     login->host = host;
     login->root = L"https://" + Wide(host) + L"/";
+    login->refresh = refresh;
+    login->target = login->root;
+    if (refresh) {
+      auto it = args->find(Value("fields"));
+      if (it == args->end()) return result->Error("invalid");
+      auto* fields = std::get_if<Map>(&it->second);
+      if (!fields || fields->empty()) return result->Error("invalid");
+      login->seeds = *fields;
+      if (host == "gemini.google.com") login->target += L"app";
+    } else if (host == "claude.ai") login->target += L"login";
     HWND hwnd = CreateWindowW(wc.lpszClassName, Wide(host).c_str(), WS_OVERLAPPEDWINDOW,
         CW_USEDEFAULT, CW_USEDEFAULT, 900, 720, owner, nullptr, wc.hInstance, nullptr);
     if (!hwnd) return result->Error("unavailable");
@@ -282,8 +330,12 @@ std::unique_ptr<flutter::MethodChannel<Value>> RegisterSiteWindow(
     login->button = CreateWindowW(L"BUTTON", label.c_str(), WS_VISIBLE | WS_CHILD | WS_DISABLED,
         0, 0, 0, 0, hwnd, nullptr, wc.hInstance, nullptr);
     if (!login->button) return login->Fail();
-    EnableWindow(owner, FALSE);
-    ShowWindow(hwnd, SW_SHOW);
+    if (refresh) {
+      if (!SetTimer(hwnd, 1, 14000, nullptr)) return login->Fail();
+    } else {
+      EnableWindow(owner, FALSE);
+      ShowWindow(hwnd, SW_SHOW);
+    }
     login->Start(folder);
   });
   return channel;
