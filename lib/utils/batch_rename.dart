@@ -2,6 +2,7 @@ import 'package:characters/characters.dart';
 import 'package:path/path.dart' as p;
 
 import 'directory_store.dart' show DirectoryStore, directoryPathKey;
+import 'directory_file_kind.dart';
 import 'batch_rename_config.dart';
 import 'batch_rename_regex.dart';
 import 'manifest_bridge.dart';
@@ -281,18 +282,26 @@ List<BatchRenameEntry> _orderPhysicalRenames(
       if (companions != null && !entry.isFolder) {
         final sourceText = '${entry.id}.txt';
         final destinationText = '$path.txt';
-        if (path.toLowerCase().endsWith('.txt') ||
-            occupied.contains(key(destinationText)))
-          return false;
         if (companions.contains(sourceText)) {
-          if (ambiguous.contains(key(sourceText)) ||
+          if (path.toLowerCase().endsWith('.txt') ||
+              ambiguous.contains(key(sourceText)) ||
+              occupied.contains(key(destinationText)) ||
               !DirectoryStore.isValidPath(destinationText))
             return false;
           occupied.remove(key(sourceText));
           occupied.add(key(destinationText));
-        } else if (occupied.contains(key(sourceText))) {
-          // Undo must be able to return here without picking up unrelated text.
-          return false;
+        } else {
+          // Don't adopt an unrelated source sidecar during undo, and don't
+          // overwrite ordinary text that already occupies an audio target's
+          // companion path.
+          if (occupied.contains(key(sourceText)) ||
+              (DirectoryFileKindClassifier.matches(
+                    path,
+                    DirectoryFileKind.audio,
+                  ) &&
+                  occupied.contains(key(destinationText)))) {
+            return false;
+          }
         }
       }
       occupied.remove(key(entry.id));

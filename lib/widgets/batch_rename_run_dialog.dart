@@ -115,9 +115,10 @@ class _RunDialogState extends State<_RunDialog> {
               onProgress: _progress,
             );
       if (mounted) {
+        final nextHistory =
+            undo ? remainingBatchRenameHistory(_history!, result) : result;
         setState(() {
-          _history =
-              undo ? remainingBatchRenameHistory(_history!, result) : result;
+          _history = nextHistory;
           _result = result;
           _undone = undo;
         });
@@ -216,7 +217,11 @@ class _RunDialogState extends State<_RunDialog> {
           content: SizedBox(
             width: 540,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 400),
+              constraints: BoxConstraints(
+                maxHeight: (MediaQuery.sizeOf(context).height * 0.45)
+                    .clamp(160.0, 400.0)
+                    .toDouble(),
+              ),
               child: ListView(
                 key: const Key('batch_run_report'),
                 shrinkWrap: true,
@@ -276,7 +281,10 @@ class _RunDialogState extends State<_RunDialog> {
           actions: _running
               ? [
                   if (_undoing)
-                    Text(AppLocalizations.of(context)!.batchRunUndoing)
+                    Text(
+                      AppLocalizations.of(context)!.batchRunUndoing,
+                      key: const Key('batch_run_undoing'),
+                    )
                   else
                     TextButton(
                       key: const Key('batch_run_cancel'),
