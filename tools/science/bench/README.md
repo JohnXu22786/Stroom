@@ -60,6 +60,32 @@ maximum summed RSS and PSS, respectively. Sampling can miss short spikes and
 RSS double-counts shared pages. The console reports medians by position.
 A timeout or invalid result fails the run.
 
+## CI measurements
+
+The `science` integration test records the first and subsequent
+`drawTex`-to-SVG times for the shared fixtures. CI instruments the bundled
+WebView script before the integration test; the timer includes TeX worker
+startup and stops before SVG export to PNG. It excludes WebView page startup,
+Flutter validation, and PNG image-codec decoding. The first sample includes
+TeX worker startup. It reports the Flutter host's current and peak RSS. That process
+metric does not include an out-of-process browser engine where the platform
+runs one (including WKWebView, WebView2, WebKitGTK, or Android WebView). The CI
+check annotation carries the compact JSON so the measurements remain readable
+when Actions log archives are unavailable.
+
+The `science-bench` workflow records package payload sizes for the same native
+renderer inputs on Linux, Windows, macOS, iOS simulator, and Android emulator.
+It prints each native request time and the renderer process's peak RSS on all
+five targets. Desktop jobs also collect process-tree RSS/PSS across three
+trials. Native output is the outlined SVG stage and each request includes a
+fresh WAMR module instance, but excludes process and module loading, Flutter,
+PNG rasterization, and system WebView startup. Treat those timing stages as
+separate measurements rather than a direct same-stage latency comparison.
+Simulator and emulator values are CI-host results, not physical-device
+measurements. The system-WebView package estimate includes its TeX worker
+assets and excludes the separately bundled SMILES library and OS WebView
+runtime.
+
 ## Linux observations
 
 On Debian trixie x86-64 with GCC 14.2, WebKitGTK 2.54.5 and assets from

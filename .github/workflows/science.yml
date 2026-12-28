@@ -2,7 +2,6 @@ name: Offline diagrams
 
 on:
   pull_request:
-    branches: [main]
     paths:
       - '.github/workflows/science.yml'
       - 'integration_test/science_offline_test.dart'
@@ -33,6 +32,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.47.8
@@ -51,15 +53,28 @@ jobs:
           echo 'retry-all-errors' > "$RUNNER_TEMP/.curlrc"
           echo "CURL_HOME=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - run: flutter pub get
+      - name: Report system WebView payload size
+        run: |
+          mkdir -p "$RUNNER_TEMP/webview-metrics"
+          python tools/science/bench/package_size.py "$RUNNER_TEMP/webview-metrics" webview
+        shell: bash
+      - name: Instrument WebView SVG timings for CI
+        run: python tools/science/bench/instrument_webview.py
       - name: Test Linux bundle with WebKitGTK
         if: matrix.target == 'linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libmpv-dev libayatana-appindicator3-dev libsecret-1-dev libwebkit2gtk-4.1-dev libxi-dev
-          xvfb-run -a flutter test --no-pub -d linux integration_test/science_offline_test.dart
+          if xvfb-run -a flutter test --no-pub -d linux --dart-define=SCIENCE_BENCHMARK=true integration_test/science_offline_test.dart > "$RUNNER_TEMP/science-test.log" 2>&1; then status=0; echo passed > "$RUNNER_TEMP/science-test.status"; else status=$?; echo failed > "$RUNNER_TEMP/science-test.status"; fi
+          cat "$RUNNER_TEMP/science-test.log"
+          exit "$status"
       - name: Test WebView2 or WKWebView
         if: matrix.target == 'windows' || matrix.target == 'macos'
-        run: flutter test --no-pub -d ${{ matrix.target }} integration_test/science_offline_test.dart
+        run: |
+          if flutter test --no-pub -d ${{ matrix.target }} --dart-define=SCIENCE_BENCHMARK=true integration_test/science_offline_test.dart > "$RUNNER_TEMP/science-test.log" 2>&1; then status=0; echo passed > "$RUNNER_TEMP/science-test.status"; else status=$?; echo failed > "$RUNNER_TEMP/science-test.status"; fi
+          cat "$RUNNER_TEMP/science-test.log"
+          exit "$status"
+        shell: bash
       - name: Test iOS WKWebView
         if: matrix.target == 'ios'
         run: |
@@ -75,7 +90,7 @@ jobs:
           xcrun simctl bootstatus "$id" -b
           # Launch directly so native startup errors are visible even when
           # the app exits before the Dart VM service can start.
-          flutter build ios --debug --simulator --no-pub --dart-define=SCIENCE_REPORT=true -t integration_test/science_offline_test.dart
+          flutter build ios --debug --simulator --no-pub --dart-define=SCIENCE_REPORT=true --dart-define=SCIENCE_BENCHMARK=true -t integration_test/science_offline_test.dart
           app=build/ios/iphonesimulator/Runner.app
           bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
           xcrun simctl install "$id" "$app"
@@ -86,8 +101,14 @@ jobs:
           trap 'xcrun simctl terminate "$id" "$bundle" || true' EXIT
           for attempt in {1..100}; do
             if test -s "$report"; then
-              cat "$report"
+              status=$(cat "$report")
+              echo "$status" > "$RUNNER_TEMP/science-test.status"
+              echo "$status"
               grep -qx passed "$report" || exit 1
+              metrics="${report%science-result}science-metrics.json"
+              test -s "$metrics"
+              cp "$metrics" "$RUNNER_TEMP/webview-metrics/system-webview-results.json"
+              python3 -c 'import json,sys; print("::notice title=System WebView benchmark::" + json.dumps(json.load(open(sys.argv[1])), separators=(",", ":")))' "$metrics"
               exit 0
             fi
             kill -0 "$pid"
@@ -107,10 +128,21 @@ jobs:
           arch: x86_64
           target: google_apis
           ram-size: 4096M
-          script: flutter test -r expanded --no-pub -d emulator-5554 integration_test/science_offline_test.dart
+          script: bash -c 'if flutter test -r expanded --no-pub -d emulator-5554 --dart-define=SCIENCE_BENCHMARK=true integration_test/science_offline_test.dart > "$RUNNER_TEMP/science-test.log" 2>&1; then rc=0; echo passed > "$RUNNER_TEMP/science-test.status"; else rc=$?; echo failed > "$RUNNER_TEMP/science-test.status"; fi; cat "$RUNNER_TEMP/science-test.log"; exit "$rc"'
+      - name: Surface WebView measurements
+        if: always()
+        run: python tools/science/bench/summarize_webview.py "$RUNNER_TEMP/science-test.log" "$RUNNER_TEMP/webview-metrics" "$RUNNER_TEMP/science-test.status"
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: webview-package-${{ matrix.target }}
+          retention-days: 2
+          path: ${{ runner.temp }}/webview-metrics/*.json
 
   web:
     name: Render offline SVG and PNG in Chrome
+    if: github.event_name != 'pull_request' || github.base_ref == 'main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -71,6 +71,9 @@ jobs:
         with:
           name: tex-fixtures
           path: bundle
+      - name: Install desktop measurement dependency
+        if: matrix.target == 'linux' || matrix.target == 'windows' || matrix.target == 'macos'
+        run: python -m pip install psutil
       - name: Build standalone host
         run: |
           bash tools/science/bench/deps.sh deps
@@ -95,6 +98,13 @@ jobs:
           else
             cp "$MODE/renderer" "bundle/$MODE"
           fi
+      - name: Report native renderer package size
+        run: python tools/science/bench/package_size.py bundle "$MODE" "$MODULE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ matrix.target }}-${{ matrix.mode }}
+          retention-days: 2
+          path: bundle/${{ matrix.mode }}-package.json
       - name: Boot iOS simulator
         if: matrix.target == 'ios'
         run: |
@@ -116,6 +126,18 @@ jobs:
             tail -c 1500 compare.log | tr '\r\n' ' ' | sed 's/^/::error title=Comparison failed::/'
             exit 1
           fi
+          python tools/science/bench/summarize_native.py compare.log
+      - name: Measure native renderer
+        if: matrix.target == 'linux' || matrix.target == 'windows' || matrix.target == 'macos'
+        run: |
+          (cd bundle && python "$GITHUB_WORKSPACE/tools/science/bench/measure.py" "$MODE") | tee measurement.log
+          cat measurement.log >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: matrix.target == 'linux' || matrix.target == 'windows' || matrix.target == 'macos'
+        with:
+          name: metrics-${{ matrix.target }}-${{ matrix.mode }}
+          retention-days: 2
+          path: bundle/${{ matrix.mode }}.json
       - name: Enable Android emulator acceleration
         if: matrix.target == 'android'
         run: |
@@ -129,4 +151,4 @@ jobs:
           script: |
             adb push bundle /data/local/tmp/
             adb shell chmod 755 /data/local/tmp/bundle/$MODE
-            python tools/science/bench/verify.py bundle adb shell -T "cd /data/local/tmp/bundle && ./$MODE $MODULE"
+            bash -c 'python tools/science/bench/verify.py bundle adb shell -T "cd /data/local/tmp/bundle && ./$MODE $MODULE" > compare.log 2>&1; rc=$?; cat compare.log; if [ "$rc" -ne 0 ]; then exit "$rc"; fi; python tools/science/bench/summarize_native.py compare.log'

@@ -5,6 +5,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#if defined(_WIN32)
+#include <windows.h>
+#include <psapi.h>
+#else
+#include <sys/resource.h>
+#include <time.h>
+#endif
 #include "quickjs.h"
 #include "wasm_export.h"
 #include "zlib.h"
@@ -16,8 +23,35 @@ static wasm_exec_env_t env;
 static uint8_t *pack;
 static uint32_t pack_size;
 
+static double monotonic_ms(void) {
+#if defined(_WIN32)
+    LARGE_INTEGER count, frequency;
+    QueryPerformanceFrequency(&frequency);
+    QueryPerformanceCounter(&count);
+    return 1000.0 * (double)count.QuadPart / (double)frequency.QuadPart;
+#else
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return 1000.0 * now.tv_sec + now.tv_nsec / 1000000.0;
+#endif
+}
+
 static void fail(const char *message) {
-    fprintf(stderr, "%s\n", message ? message : "Probe failed");
+    const char *detail = message ? message : "Probe failed";
+    fprintf(stderr, "%s\n", detail);
+    // GitHub exposes annotations through check-runs even when log archives
+    // are unavailable to the caller. Keep allocator diagnostics actionable.
+    fputs("::error title=TeX renderer failed::", stdout);
+    for (const unsigned char *p = (const unsigned char *)detail; *p; p++) {
+        if (*p == '%') fputs("%25", stdout);
+        else if (*p == '\r') fputs("%0D", stdout);
+        else if (*p == '\n') fputs("%0A", stdout);
+        else if (*p == ':') fputs("%3A", stdout);
+        else if (*p == ',') fputs("%2C", stdout);
+        else fputc(*p, stdout);
+    }
+    fputc('\n', stdout);
+    fflush(stdout);
     exit(1);
 }
 
@@ -150,6 +184,7 @@ int main(int argc, char **argv) {
     JSValue render = JS_GetPropertyStr(ctx, global, "render");
     char line[65536];
     while (fgets(line, sizeof(line), stdin)) {
+        double started = monotonic_ms();
         instance = wasm_runtime_instantiate(module, 512 * 1024, 0, error, sizeof(error));
         if (!instance) fail(error);
         env = wasm_runtime_create_exec_env(instance, 512 * 1024);
@@ -164,6 +199,7 @@ int main(int argc, char **argv) {
         JSValue value = JS_PromiseResult(ctx, promise);
         if (JS_PromiseState(ctx, promise) != JS_PROMISE_FULFILLED) js_error(value);
         const char *output = JS_ToCString(ctx, value);
+        fprintf(stderr, "SCIENCE_NATIVE_RENDER_MS=%.3f\n", monotonic_ms() - started);
         puts(output);
         fflush(stdout);
         JS_FreeCString(ctx, output);
@@ -183,5 +219,22 @@ int main(int argc, char **argv) {
     wasm_runtime_destroy();
     free(pack);
     free(bytes);
+#if defined(_WIN32)
+    PROCESS_MEMORY_COUNTERS counters;
+    if (GetProcessMemoryInfo(GetCurrentProcess(), &counters, sizeof(counters)))
+        fprintf(stderr, "SCIENCE_NATIVE_MAX_RSS_BYTES=%llu\n",
+                (unsigned long long)counters.PeakWorkingSetSize);
+#else
+    struct rusage usage;
+    if (getrusage(RUSAGE_SELF, &usage) == 0) {
+        unsigned long long peak = (unsigned long long)usage.ru_maxrss;
+#if defined(__APPLE__)
+        /* Darwin reports ru_maxrss in bytes; Linux and Android report KiB. */
+#else
+        peak *= 1024;
+#endif
+        fprintf(stderr, "SCIENCE_NATIVE_MAX_RSS_BYTES=%llu\n", peak);
+    }
+#endif
     return 0;
 }
