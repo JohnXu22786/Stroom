@@ -1077,7 +1077,7 @@ class _UnifiedFilesBrowserPageState
           total: total,
         ),
       );
-      if (!mounted) return;
+      if (!mounted || !shouldContinue()) return;
       final cleanCancel =
           result.cancelled &&
           result.importedFiles == 0 &&
@@ -1092,6 +1092,7 @@ class _UnifiedFilesBrowserPageState
         refreshError = error;
       }
       if (!mounted ||
+          !shouldContinue() ||
           !widget.isVisible ||
           !(ModalRoute.of(context)?.isCurrent ?? true)) {
         return;
