@@ -62,6 +62,71 @@ Future<bool> supportsAndroidSiteLogin() async {
   }
 }
 
+Future<bool?> confirmGeminiScope(BuildContext context) {
+  final strings = AppLocalizations.of(context);
+  return showDialog<bool>(
+    context: context,
+    builder: (dialog) => AlertDialog(
+      scrollable: true,
+      title: const Text('Gemini'),
+      content: Text(strings?.llmGeminiCookieScope ??
+          'These cookies may also grant access to other Google services. Stroom sends them only to gemini.google.com.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialog, false),
+            child: Text(MaterialLocalizations.of(dialog).cancelButtonLabel)),
+        FilledButton(onPressed: () => Navigator.pop(dialog, true),
+            child: Text(strings?.llmRouteImport ?? 'Import')),
+      ],
+    ),
+  );
+}
+
+Future<String?> requestBlackboxValidation(BuildContext context) {
+  var input = '';
+  return showDialog<String>(
+    context: context,
+    builder: (dialog) => AlertDialog(
+      scrollable: true,
+      title: const Text('Blackbox'),
+      content: TextField(
+        obscureText: true, enableSuggestions: false, autocorrect: false,
+        decoration: const InputDecoration(labelText: 'validated'),
+        onChanged: (value) => input = value,
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialog),
+            child: Text(MaterialLocalizations.of(dialog).cancelButtonLabel)),
+        FilledButton(onPressed: () => Navigator.pop(dialog, input),
+            child: Text(AppLocalizations.of(dialog)?.llmRouteImport ?? 'Import')),
+      ],
+    ),
+  );
+}
+
+typedef SiteDraft = ({String cookie, Map<String, int> deadlines});
+
+SiteDraft? parseSiteDraft(String host, Map<Object?, Object?>? reply, {String? validation}) {
+  String? cookie;
+  final deadlines = <String, int>{};
+  final fields = reply?['fields'];
+  final expiry = reply?['deadlines'];
+  if (fields is Map<Object?, Object?> && expiry is Map) {
+    for (final entry in expiry.entries) {
+      final name = entry.key;
+      final end = entry.value;
+      if (name is! String || !fields.containsKey(name) || end is! int ||
+          end <= DateTime.now().millisecondsSinceEpoch) return null;
+      deadlines[name] = end;
+    }
+    cookie = siteLoginCookie(host, fields);
+    if (validation != null && cookie != null) {
+      cookie = blackboxLoginDraft(cookie, validation);
+    }
+  }
+  if (cookie == null || (host == 'app.blackbox.ai' && validation == null)) return null;
+  return (cookie: cookie, deadlines: Map<String, int>.unmodifiable(deadlines));
+}
+
 class SiteLoginPage extends StatefulWidget {
   final String host;
   final String? reconnectName;
@@ -126,22 +191,7 @@ class _SiteLoginPageState extends State<SiteLoginPage> {
     bool current() => mounted && navigation == _navigation && _ready &&
         channel == _channel && ModalRoute.of(context)?.isCurrent == true;
     if (widget.host == 'gemini.google.com') {
-      final strings = AppLocalizations.of(context);
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (dialog) => AlertDialog(
-          scrollable: true,
-          title: const Text('Gemini'),
-          content: Text(strings?.llmGeminiCookieScope ??
-              'These cookies may also grant access to other Google services. Stroom sends them only to gemini.google.com.'),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(dialog, false),
-                child: Text(MaterialLocalizations.of(dialog).cancelButtonLabel)),
-            FilledButton(onPressed: () => Navigator.pop(dialog, true),
-                child: Text(strings?.llmRouteImport ?? 'Import')),
-          ],
-        ),
-      );
+      final confirmed = await confirmGeminiScope(context);
       if (!mounted) return;
       if (!current() || confirmed != true) {
         setState(() => _busy = false);
@@ -150,60 +200,27 @@ class _SiteLoginPageState extends State<SiteLoginPage> {
     }
     String? validation;
     if (widget.host == 'app.blackbox.ai') {
-      var input = '';
-      validation = await showDialog<String>(
-        context: context,
-        builder: (dialog) => AlertDialog(
-          scrollable: true,
-          title: const Text('Blackbox'),
-          content: TextField(
-            obscureText: true, enableSuggestions: false, autocorrect: false,
-            decoration: const InputDecoration(labelText: 'validated'),
-            onChanged: (value) => input = value,
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(dialog),
-                child: Text(MaterialLocalizations.of(dialog).cancelButtonLabel)),
-            FilledButton(onPressed: () => Navigator.pop(dialog, input),
-                child: Text(AppLocalizations.of(dialog)?.llmRouteImport ?? 'Import')),
-          ],
-        ),
-      );
+      validation = await requestBlackboxValidation(context);
       if (!mounted) return;
       if (validation == null || !current()) {
         setState(() => _busy = false);
         return;
       }
     }
-    String? cookie;
-    final deadlines = <String, int>{};
+    SiteDraft? draft;
     try {
       final reply = await channel.invokeMapMethod<Object?, Object?>('import');
-      final fields = reply?['fields'];
-      final expiry = reply?['deadlines'];
-      if (fields is Map<Object?, Object?> && expiry is Map) {
-        for (final entry in expiry.entries) {
-          final name = entry.key;
-          final end = entry.value;
-          if (name is! String || !fields.containsKey(name) || end is! int ||
-              end <= DateTime.now().millisecondsSinceEpoch) throw const FormatException();
-          deadlines[name] = end;
-        }
-        cookie = siteLoginCookie(widget.host, fields);
-        if (validation != null && cookie != null) {
-          cookie = blackboxLoginDraft(cookie, validation);
-        }
-      }
+      draft = parseSiteDraft(widget.host, reply, validation: validation);
     } on Exception {
       // Never show platform errors containing session data.
     }
     if (!mounted) return;
     setState(() {
       _busy = false;
-      _failed = cookie == null;
+      _failed = draft == null;
     });
-    if (!current() || cookie == null) return;
-    widget.onImport(cookie, Map.unmodifiable(deadlines));
+    if (!current() || draft == null) return;
+    widget.onImport(draft.cookie, draft.deadlines);
     Navigator.of(context).pop();
   }
 

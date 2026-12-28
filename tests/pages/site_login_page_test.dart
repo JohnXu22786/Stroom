@@ -6,6 +6,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/pages/site_login_page.dart';
 
 void main() {
+  test('native draft requires valid deadlines and a matching site', () {
+    const host = 'www.poe.com';
+    final expiry = DateTime.now().millisecondsSinceEpoch + 60000;
+    final dates = {'p-b': expiry};
+    final response = {'fields': {'p-b': 'mock'}, 'deadlines': dates};
+    expect(parseSiteDraft(host, null), isNull);
+    expect(parseSiteDraft('claude.ai', response), isNull);
+    final draft = parseSiteDraft(host, response)!;
+    expect(draft.cookie, 'p-b=mock');
+    dates['p-b'] = 0;
+    expect(draft.deadlines['p-b'], expiry);
+    expect(parseSiteDraft(host, response), isNull);
+    dates['p-b'] = expiry;
+    dates['other'] = expiry;
+    expect(parseSiteDraft(host, response), isNull);
+  });
+
   test('Gemini accepts only the scoped field pair', () {
     const host = 'gemini.google.com';
     const fields = {'__Secure-1PSID': 'mock'};
