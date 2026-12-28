@@ -215,37 +215,52 @@ class _WebDropTargetState extends State<_WebDropTarget> {
           ? widget.captureDropHandler?.call() ?? widget.onDrop
           : null;
       final entries = <UnifiedImportEntry>[];
+      final collectionFailures = <String>[];
       final rootNames = <String>{};
       for (final root in roots) {
         if (!isActive()) return;
-        if (root.entry case final entry?) {
-          final rootName = entry.isDirectory
-              ? widget.uniqueRootName(entry.name, rootNames)
-              : entry.name;
-          await _appendEntry(entries, entry, '', rootName, isActive);
-          continue;
-        }
-        final file = root.file;
-        if (file != null) {
-          entries.add(
-            UnifiedImportEntry.fileFromSource(file.name, () async {
-              if (!isActive()) {
-                throw StateError('Drop target is no longer active');
-              }
-              final bytes = await _readFile(file);
-              if (!isActive()) {
-                throw StateError('Drop target is no longer active');
-              }
-              return bytes;
-            }),
+        try {
+          if (root.entry case final entry?) {
+            final rootName = entry.isDirectory
+                ? widget.uniqueRootName(entry.name, rootNames)
+                : entry.name;
+            await _appendEntry(entries, entry, '', rootName, isActive);
+            continue;
+          }
+          final file = root.file;
+          if (file != null) {
+            entries.add(
+              UnifiedImportEntry.fileFromSource(file.name, () async {
+                if (!isActive()) {
+                  throw StateError('Drop target is no longer active');
+                }
+                final bytes = await _readFile(file);
+                if (!isActive()) {
+                  throw StateError('Drop target is no longer active');
+                }
+                return bytes;
+              }),
+            );
+          }
+        } catch (error) {
+          final entry = root.entry;
+          final name = entry?.name ?? root.file?.name ?? '';
+          collectionFailures.add(
+            name.isEmpty ? error.toString() : '$name: $error',
           );
         }
       }
       if (!isActive()) return;
       if (cancellationHandler != null) {
-        await cancellationHandler(entries, isActive, const <String>[]);
+        await cancellationHandler(entries, isActive, collectionFailures);
       } else {
-        await handler!(entries);
+        if (collectionFailures.isNotEmpty) {
+          _reportError(
+            StateError(collectionFailures.join('\n')),
+            shouldContinue: isActive,
+          );
+        }
+        if (isActive()) await handler!(entries);
       }
     } catch (error) {
       _reportError(error, shouldContinue: isActive);
