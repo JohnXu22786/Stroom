@@ -153,6 +153,22 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
   ConsumerState<ChatComposerWidget> createState() => ChatComposerWidgetState();
 }
 
+class _PendingAttachmentImport {
+  _PendingAttachmentImport({
+    required this.id,
+    required this.fileName,
+    required this.bytes,
+    required this.origin,
+  });
+
+  final String id;
+  final String fileName;
+  final Uint8List bytes;
+  final _PendingAttachmentOrigin origin;
+  bool saving = true;
+  Object? error;
+}
+
 class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     with WidgetsBindingObserver {
   late final ConversationsNotifier _conversationsNotifier;
@@ -160,6 +176,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   final _textController = TextEditingController();
   final _focusNode = FocusNode();
   final List<Attachment> _pendingAttachments = [];
+  final List<_PendingAttachmentImport> _pendingAttachmentImports = [];
   final Map<String, Uint8List> _pendingImageBytes = {};
   final GlobalKey _composerKey = GlobalKey();
   late VoidCallback _openAddMenu;
@@ -509,6 +526,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
       // import finishes.
       if (oldWidget.editingMessageId != null) {
         _pendingAttachmentDraftGeneration++;
+        _pendingAttachmentImports.clear();
         _savingImages.clear();
       }
       // The warning refers to the previous conversation's messages — a
@@ -647,6 +665,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     _dismissOwnedPanels();
     WidgetsBinding.instance.removeObserver(this);
     _draftTimer?.cancel();
+    _pendingAttachmentImports.clear();
     _editWarningTimer?.cancel();
     _editWarningFadeOutTimer?.cancel();
     _shortHeightScrollController.dispose();
@@ -749,7 +768,8 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // ── Pending attachments row (reorderable) ──
-            if (hasAttachments) _buildPendingAttachmentsRow(),
+            if (hasAttachments || _pendingAttachmentImports.isNotEmpty)
+              _buildPendingAttachmentsRow(),
 
             // Keep the safety note separate from the edit controls so the
             // user can read it and still cancel editing from this row.

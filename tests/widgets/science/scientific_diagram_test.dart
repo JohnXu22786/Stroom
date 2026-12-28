@@ -308,6 +308,32 @@ void main() {
           findsOneWidget);
     });
   }
+  testWidgets('compact toolbar reserves the diagram viewport below it', (
+    tester,
+  ) async {
+    final renderer = ScienceRenderer(
+        (_) async => {'svg': '<svg viewBox="0 0 333 198"><path d="M0 0L333 198"/></svg>'});
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      home: Scaffold(
+        body: SizedBox(
+          width: 400,
+          child: ScientificDiagram(
+            language: 'tikz',
+            source: r'\draw (0,0)--(1,1);',
+            streaming: false,
+            renderer: renderer,
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final toolbar = tester.getRect(find.byIcon(Icons.fullscreen));
+    final diagram = tester.getRect(find.byType(SvgPicture));
+    expect(diagram.top, greaterThanOrEqualTo(toolbar.bottom));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('streaming, stale results, source, zoom, dialog and theme', (
     tester,
   ) async {
@@ -360,12 +386,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(calls.last.dark, isTrue);
     expect(find.byType(SvgPicture), findsOneWidget);
-    bool enabled(IconData icon) =>
-        tester
-            .widget<IconButton>(find.widgetWithIcon(IconButton, icon))
-            .onPressed !=
-        null;
-    expect(enabled(Icons.zoom_out), isFalse);
+    await tester.tap(find.byIcon(Icons.more_horiz));
+    await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.zoom_in));
     await tester.pump();
     expect(
@@ -376,21 +398,23 @@ void main() {
           .getMaxScaleOnAxis(),
       greaterThan(1),
     );
-    expect(enabled(Icons.zoom_out), isTrue);
     final controller = tester
         .widget<InteractiveViewer>(find.byType(InteractiveViewer))
         .transformationController!;
     controller.value = Matrix4.diagonal3Values(8, 8, 1);
     await tester.pump();
-    expect(enabled(Icons.zoom_in), isFalse);
-    expect(enabled(Icons.zoom_out), isTrue);
+    await tester.tap(find.byIcon(Icons.more_horiz));
+    await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.zoom_out));
     await tester.pump();
-    expect(enabled(Icons.zoom_in), isTrue);
     await tester.tap(find.byIcon(Icons.fullscreen));
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsOneWidget);
-    await tester.tap(find.byType(CloseButton));
+    await tester.tap(find.byIcon(Icons.more_horiz).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.more_horiz));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.code));
     await tester.pumpAndSettle();

@@ -207,7 +207,7 @@ class _ScientificDiagramState extends State<ScientificDiagram> {
         }
         if (snapshot.hasError) return _failure(snapshot.error);
         return SizedBox(
-          height: 300,
+          height: 240,
           child: _Preview(
             image: snapshot.requireData,
             fallback: _failure,
@@ -299,56 +299,101 @@ class _PreviewState extends State<_Preview> {
       clipBehavior: Clip.antiAlias,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final center = constraints.biggest.center(Offset.zero);
-          return Stack(
-            fit: StackFit.expand,
+          final canvasHeight = (constraints.maxHeight - 48).clamp(1.0, 10000.0);
+          final center = Offset(constraints.maxWidth / 2, canvasHeight / 2);
+          return Column(
             children: [
-              InteractiveViewer(
-                transformationController: _transform,
-                minScale: 1,
-                maxScale: 8,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 52, 8, 8),
-                  child: image,
-                ),
-              ),
               Align(
                 alignment: Alignment.topRight,
                 child: Material(
-                  color: colors.surfaceContainerHighest.withValues(alpha: 0.85),
-                  borderRadius: BorderRadius.circular(24),
-                  child: ValueListenableBuilder<Matrix4>(
-                    valueListenable: _transform,
-                    builder: (context, transform, _) {
-                      final scale = transform.getMaxScaleOnAxis();
-                      return Wrap(children: [
-                        IconButton(
-                          tooltip: l.chatZoomOut,
-                          icon: const Icon(Icons.zoom_out),
-                          onPressed:
-                              scale <= 1 ? null : () => _zoom(0.8, center),
-                        ),
-                        IconButton(
-                          tooltip: l.chatZoomIn,
-                          icon: const Icon(Icons.zoom_in),
-                          onPressed:
-                              scale >= 8 ? null : () => _zoom(1.25, center),
-                        ),
-                        if (widget.showSource != null) ...[
-                          IconButton(
-                            tooltip: l.htmlFullscreen,
-                            icon: const Icon(Icons.fullscreen),
-                            onPressed: _fullscreen,
+                  color: colors.surface.withValues(alpha: 0.88),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                    side: BorderSide(
+                        color: colors.outlineVariant.withValues(alpha: 0.45),
+                        width: 0.5),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: l.htmlFullscreen,
+                        icon: const Icon(Icons.fullscreen, size: 22),
+                        onPressed: _fullscreen,
+                      ),
+                      PopupMenuButton<String>(
+                        tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+                        icon: const Icon(Icons.more_horiz, size: 22),
+                        onSelected: (action) {
+                          switch (action) {
+                            case 'zoom_in':
+                              _zoom(1.25, center);
+                              break;
+                            case 'zoom_out':
+                              _zoom(0.8, center);
+                              break;
+                            case 'source':
+                              widget.showSource?.call();
+                              break;
+                            case 'close':
+                              Navigator.of(context).pop();
+                              break;
+                          }
+                        },
+                        itemBuilder: (context) => [
+                          PopupMenuItem(
+                            value: 'zoom_in',
+                            child: ListTile(
+                              leading: const Icon(Icons.zoom_in),
+                              title: Text(l.chatZoomIn),
+                              contentPadding: EdgeInsets.zero,
+                              visualDensity: VisualDensity.compact,
+                            ),
                           ),
-                          IconButton(
-                            tooltip: l.mermaidSourceButton,
-                            icon: const Icon(Icons.code),
-                            onPressed: widget.showSource,
+                          PopupMenuItem(
+                            value: 'zoom_out',
+                            child: ListTile(
+                              leading: const Icon(Icons.zoom_out),
+                              title: Text(l.chatZoomOut),
+                              contentPadding: EdgeInsets.zero,
+                              visualDensity: VisualDensity.compact,
+                            ),
                           ),
-                        ] else
-                          const CloseButton(),
-                      ]);
-                    },
+                          if (widget.showSource != null)
+                            PopupMenuItem(
+                              value: 'source',
+                              child: ListTile(
+                                leading: const Icon(Icons.code),
+                                title: Text(l.mermaidSourceButton),
+                                contentPadding: EdgeInsets.zero,
+                                visualDensity: VisualDensity.compact,
+                              ),
+                            )
+                          else
+                            PopupMenuItem(
+                              value: 'close',
+                              child: ListTile(
+                                leading: const Icon(Icons.close),
+                                title: Text(MaterialLocalizations.of(context)
+                                    .closeButtonLabel),
+                                contentPadding: EdgeInsets.zero,
+                                visualDensity: VisualDensity.compact,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Expanded(
+                child: InteractiveViewer(
+                  transformationController: _transform,
+                  minScale: 1,
+                  maxScale: 8,
+                  child: Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: image,
                   ),
                 ),
               ),

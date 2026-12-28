@@ -265,6 +265,105 @@ void main() {
   });
 
   group('对话附件草稿', () {
+    testWidgets('failed local attachment save can be retried without sending a partial draft',
+        (tester) async {
+      final container = _buildContainer();
+      final key = GlobalKey<ChatComposerWidgetState>();
+      var attempts = 0;
+      var sends = 0;
+      final saveStarted = Completer<void>();
+      final saveGate = Completer<void>();
+      AttachmentStorage.saveFileOverrideForTesting = (fileName, bytes) async {
+        attempts++;
+        if (attempts == 1) {
+          saveStarted.complete();
+          await saveGate.future;
+          throw StateError('temporary write failure');
+        }
+        return 'attachments/retried.bin';
+      };
+      AttachmentStorage.deleteFileOverrideForTesting = (path) async => true;
+      await tester.pumpWidget(_composer(
+        container: container,
+        key: key,
+        initialDraftText: 'keep this draft',
+        onSend: (text, attachments) => sends++,
+      ));
+
+      late Future<void> import;
+      await tester.runAsync(() async {
+        import = key.currentState!.addPendingAttachmentForTesting(
+          'notes.txt',
+          Uint8List.fromList([1, 2, 3]),
+        );
+        await saveStarted.future;
+      });
+      await tester.pump();
+      expect(find.text('notes.txt'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      final sendButton = tester.widget<IconButton>(
+        find.widgetWithIcon(IconButton, Icons.arrow_upward_rounded),
+      );
+      expect(sendButton.onPressed, isNull);
+
+      saveGate.complete();
+      await tester.runAsync(() => import);
+      await tester.pump();
+      final l10n = AppLocalizations.of(tester.element(find.text('notes.txt')))!;
+      final errorLabel = l10n.chatAttachmentImportFailed(l10n.chatCannotLoadFile);
+      expect(find.text(errorLabel), findsOneWidget);
+      expect(key.currentState!.pendingAttachmentsForTesting, isEmpty);
+      expect(sends, 0);
+
+      await tester.tap(find.byTooltip(l10n.actionRetry));
+      await tester.pumpAndSettle();
+
+      expect(attempts, 2);
+      expect(key.currentState!.pendingAttachmentsForTesting, hasLength(1));
+      expect(find.text(errorLabel), findsNothing);
+      expect(sends, 0);
+    });
+
+    testWidgets('failed local attachment can be dismissed to unblock sending',
+        (tester) async {
+      final container = _buildContainer();
+      final key = GlobalKey<ChatComposerWidgetState>();
+      AttachmentStorage.saveFileOverrideForTesting = (fileName, bytes) async {
+        throw StateError('storage unavailable');
+      };
+      await tester.pumpWidget(_composer(
+        container: container,
+        key: key,
+        initialDraftText: 'keep this draft',
+        onSend: (text, attachments) {},
+      ));
+      await key.currentState!.addPendingAttachmentForTesting(
+        'notes.txt',
+        Uint8List.fromList([1, 2, 3]),
+      );
+      await tester.pump();
+
+      final pendingChip = find.byWidgetPredicate(
+        (widget) =>
+            widget.key is ValueKey<String> &&
+            (widget.key! as ValueKey<String>)
+                .value
+                .startsWith('pending_import_'),
+      );
+      expect(pendingChip, findsOneWidget);
+      await tester.tap(find.descendant(
+        of: pendingChip,
+        matching: find.byIcon(Icons.close),
+      ));
+      await tester.pump();
+
+      expect(pendingChip, findsNothing);
+      final sendButton = tester.widget<IconButton>(
+        find.widgetWithIcon(IconButton, Icons.arrow_upward_rounded),
+      );
+      expect(sendButton.onPressed, isNotNull);
+    });
+
     testWidgets(
       'conversation and edit draft switches discard in-flight imports',
       (tester) async {

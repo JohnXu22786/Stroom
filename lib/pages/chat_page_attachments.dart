@@ -1,6 +1,13 @@
 part of 'chat_page.dart';
 
 extension _ChatPageAttachmentsExt on _ChatPageState {
+  bool get _supportsSystemFileShare =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.macOS ||
+          defaultTargetPlatform == TargetPlatform.windows);
+
   Widget _buildMessageAttachmentPreview(Attachment att) {
     return MessageAttachmentPreview(
       attachment: att,
@@ -21,11 +28,23 @@ extension _ChatPageAttachmentsExt on _ChatPageState {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-                child: Text(
-                  attachment.fileName,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(panelContext).textTheme.titleMedium,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: ConstrainedText(
+                        attachment.fileName,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(panelContext).textTheme.titleMedium,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: MaterialLocalizations.of(panelContext)
+                          .closeButtonLabel,
+                      onPressed: () => Navigator.of(panelContext).pop(),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
                 ),
               ),
               ListTile(
@@ -44,6 +63,23 @@ extension _ChatPageAttachmentsExt on _ChatPageState {
                   _saveAttachmentToDevice(attachment);
                 },
               ),
+              if (_supportsSystemFileShare) ...[
+                const Divider(),
+                ListTile(
+                  leading: const Icon(Icons.share_outlined),
+                  title: Text(
+                    MaterialLocalizations.of(panelContext).shareButtonLabel,
+                  ),
+                  onTap: () {
+                    final box = panelContext.findRenderObject() as RenderBox?;
+                    final origin = box != null && box.hasSize
+                        ? box.localToGlobal(Offset.zero) & box.size
+                        : null;
+                    Navigator.of(panelContext).pop();
+                    _shareAttachment(attachment, sharePositionOrigin: origin);
+                  },
+                ),
+              ],
             ],
           ),
         ),
@@ -71,10 +107,51 @@ extension _ChatPageAttachmentsExt on _ChatPageState {
         isScrollControlled: true,
         constraints: BoxConstraints(
           maxWidth: double.infinity,
-          maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+          maxHeight: (MediaQuery.sizeOf(context).height * 0.8)
+              .clamp(0.0, 640.0)
+              .toDouble(),
         ),
         builder: actions,
       );
+    }
+  }
+
+  Future<void> _shareAttachment(
+    Attachment attachment, {
+    Rect? sharePositionOrigin,
+  }) async {
+    final l10n = AppLocalizations.of(context)!;
+    try {
+      final data = await AttachmentStorage.readFile(attachment.storagePath);
+      if (data == null || data.isEmpty) {
+        throw StateError(l10n.chatCannotLoadFile);
+      }
+      if (!mounted) return;
+      final safeName = p.basename(sanitizeFileName(attachment.fileName)).trim();
+      final result = await SharePlus.instance.share(
+        ShareParams(
+          files: [
+            XFile.fromData(
+              data,
+              name: safeName.isEmpty ? 'attachment' : safeName,
+              mimeType: attachment.mimeType.isEmpty
+                  ? 'application/octet-stream'
+                  : attachment.mimeType,
+            ),
+          ],
+          fileNameOverrides: [safeName.isEmpty ? 'attachment' : safeName],
+          sharePositionOrigin: sharePositionOrigin,
+        ),
+      );
+      if (result.status == ShareResultStatus.unavailable && mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l10n.chatCannotLoadFile)));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l10n.chatCannotLoadFile)));
+      }
     }
   }
 

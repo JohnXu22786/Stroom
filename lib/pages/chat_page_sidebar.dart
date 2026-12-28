@@ -63,6 +63,35 @@ extension _ChatNavigation on _ChatPageState {
     }
   }
 
+  Future<void> _searchTopic(Conversation topic, Assistant? assistant) async {
+    final request = ++_switchRequest;
+    final admission = _savingUserMessage;
+    if (admission != null) await admission.future;
+    if (!mounted || request != _switchRequest) return;
+    _closeDrawer();
+    ref.read(selectedAssistantIdProvider.notifier).state = assistant?.id;
+    ref.read(conversationsProvider.notifier).selectConversation(
+          topic.id,
+          bindIfUnassigned: assistant?.id,
+        );
+    if (!mounted ||
+        request != _switchRequest ||
+        ref.read(activeConversationIdProvider) != topic.id) {
+      return;
+    }
+    setState(() {
+      _isSearching = true;
+      _searchMode = SearchMode.current;
+      _searchQuery = '';
+      _searchTextController.clear();
+      _searchMatches.clear();
+      _searchMatchFirstIndexByMessageId.clear();
+      _currentMatchIndex = 0;
+      _liveMarkdownSearchPreviews.clear();
+      _pendingSearchScroll = null;
+    });
+  }
+
   Widget _buildChatShell(Widget page, Assistant? assistant) {
     final cs = Theme.of(context).colorScheme;
     return LayoutBuilder(builder: (context, constraints) {
@@ -105,6 +134,9 @@ extension _ChatNavigation on _ChatPageState {
                 .read(conversationsProvider.notifier)
                 .selectConversation(topic.id, bindIfUnassigned: assistant?.id);
           },
+          onSearchTopic: (topic) => _searchTopic(topic, assistant),
+          onRenameTopic: _showRenameConversationDialog,
+          onDeleteTopic: _confirmDeleteConversation,
           onNew: () => _newTopic(assistant),
           onClose: compact
               ? _closeDrawer
@@ -189,6 +221,9 @@ class _ChatSidebar extends ConsumerStatefulWidget {
       required this.onMarket,
       required this.onEdit,
       required this.onTopic,
+      required this.onSearchTopic,
+      required this.onRenameTopic,
+      required this.onDeleteTopic,
       required this.onNew,
       required this.onClose,
       required this.onRail,
@@ -201,12 +236,37 @@ class _ChatSidebar extends ConsumerStatefulWidget {
   final ValueChanged<bool> onPreview;
   final VoidCallback onCreate, onMarket;
   final ValueChanged<Conversation> onTopic;
+  final ValueChanged<Conversation> onSearchTopic;
+  final ValueChanged<Conversation> onRenameTopic, onDeleteTopic;
   final VoidCallback onNew, onClose, onRail, manageAssistants, manageTopics;
   @override
   ConsumerState<_ChatSidebar> createState() => _ChatSidebarState();
 }
 
 class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
+  void _openTopicActions(BuildContext context, Conversation topic,
+      AppLocalizations l) {
+    showContextualActionMenu(
+      context: context,
+      title: l.assistantMoreActions,
+      actions: [
+        ContextualAction(icon: Icons.search, label: l.chatSearchMessages,
+            onPressed: () => widget.onSearchTopic(topic)),
+        ContextualAction(icon: Icons.edit_outlined,
+            label: l.chatEditConversationTitle,
+            onPressed: () => widget.onRenameTopic(topic)),
+        ContextualAction(
+            icon: topic.isPinned ? Icons.push_pin_outlined : Icons.push_pin,
+            label: topic.isPinned ? l.conversationUnpin : l.conversationPin,
+            onPressed: () => ref.read(conversationsProvider.notifier)
+                .togglePin(topic.id)),
+        ContextualAction(icon: Icons.delete_outline, label: l.actionDelete,
+            destructive: true,
+            onPressed: () => widget.onDeleteTopic(topic)),
+      ],
+    );
+  }
+
   SharedPreferences? _preferences;
 
   @override
@@ -586,32 +646,50 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                                           .labelSmall
                                           ?.copyWith(
                                               color: cs.onSurfaceVariant))),
-                            ListTile(
-                                dense: true,
-                                contentPadding:
-                                    const EdgeInsets.symmetric(horizontal: 12),
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12)),
-                                selected: active == c.id,
-                                selectedTileColor: cs.surfaceContainerHighest,
-                                selectedColor: cs.onSurface,
-                                title: ConstrainedText(
-                                    c.title.isEmpty
-                                        ? l.conversationNew
-                                        : c.title,
-                                    maxLines: 1,
-                                    style: TextStyle(
-                                        fontWeight: active == c.id
-                                            ? FontWeight.bold
-                                            : FontWeight.normal)),
-                                trailing: c.isPinned
-                                    ? const Icon(Icons.push_pin_outlined,
-                                        size: 16)
-                                    : c.isUnread(
-                                            isRunning: running.contains(c.id))
-                                        ? const Icon(Icons.circle, size: 8)
-                                        : null,
-                                onTap: () => widget.onTopic(c))
+                            CallbackShortcuts(
+                              bindings: {
+                                const SingleActivator(
+                                    LogicalKeyboardKey.contextMenu): () =>
+                                    _openTopicActions(context, c, l),
+                                const SingleActivator(LogicalKeyboardKey.f10,
+                                    shift: true): () =>
+                                    _openTopicActions(context, c, l),
+                              },
+                              child: GestureDetector(
+                                onSecondaryTap: () =>
+                                    _openTopicActions(context, c, l),
+                                child: ListTile(
+                                  dense: true,
+                                  contentPadding:
+                                      const EdgeInsets.symmetric(horizontal: 12),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12)),
+                                  selected: active == c.id,
+                                  selectedTileColor:
+                                      cs.surfaceContainerHighest,
+                                  selectedColor: cs.onSurface,
+                                  title: ConstrainedText(
+                                      c.title.isEmpty
+                                          ? l.conversationNew
+                                          : c.title,
+                                      maxLines: 1,
+                                      style: TextStyle(
+                                          fontWeight: active == c.id
+                                              ? FontWeight.bold
+                                              : FontWeight.normal)),
+                                  onTap: () => widget.onTopic(c),
+                                  onLongPress: () =>
+                                      _openTopicActions(context, c, l),
+                                  trailing: c.isPinned
+                                      ? const Icon(Icons.push_pin_outlined,
+                                          size: 16)
+                                      : c.isUnread(
+                                              isRunning: running.contains(c.id))
+                                          ? const Icon(Icons.circle, size: 8)
+                                          : null,
+                                ),
+                              ),
+                            ),
                           ]
                         ]
                       ])),

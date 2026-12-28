@@ -1007,6 +1007,34 @@ void main() {
       await _flushPendingTimers(tester);
     });
 
+    testWidgets('long error without raw data still opens readable details',
+        (tester) async {
+      const errorText =
+          '错误: simulated interruption with a long explanation that remains available in the details view when raw request and response data are not present. The connection closed before the assistant could finish, and the message can be retried after checking the provider settings.';
+      final error = ChatMessage(
+        id: 'a-error-long',
+        role: 'assistant',
+        content: errorText,
+        isError: true,
+      );
+      final manager = _HangingStreamManager();
+
+      await tester.pumpWidget(_buildTestApp(manager, history: [error]));
+      for (int i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      expect(find.byIcon(Icons.preview), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.preview));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('raw request and response data'), findsOneWidget);
+      expect(find.textContaining('provider settings.'), findsOneWidget);
+      Navigator.of(tester.element(find.byType(Dialog))).pop();
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _flushPendingTimers(tester);
+    });
+
     testWidgets(
         'shows the tool call card and a single reasoning button (no '
         'phantom "思考" pile, no hidden tool call)', (tester) async {

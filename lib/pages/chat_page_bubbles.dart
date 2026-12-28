@@ -617,7 +617,7 @@ extension _ChatPageBubblesExt on _ChatPageState {
               style: TextStyle(color: cs.onSurface),
             ),
           ],
-          if (onRetry != null ||
+          if (onRetry != null || errorText.length > 120 ||
               (chatMsg != null &&
                   (chatMsg.rawRequest != null || chatMsg.rawResponse != null)))
             Wrap(
@@ -631,14 +631,20 @@ extension _ChatPageBubblesExt on _ChatPageState {
                     icon: const Icon(Icons.refresh),
                     label: Text(AppLocalizations.of(context)!.actionRetry),
                   ),
-                if (chatMsg != null &&
-                    (chatMsg.rawRequest != null || chatMsg.rawResponse != null))
+                if ((chatMsg != null &&
+                        (chatMsg.rawRequest != null ||
+                            chatMsg.rawResponse != null)) ||
+                    errorText.length > 120)
                   TextButton.icon(
                     icon: const Icon(Icons.preview, size: 18),
                     label: Text(
                       AppLocalizations.of(context)!.chatViewErrorDetails,
                     ),
-                    onPressed: () => _showErrorDetailDialog(context, message.id),
+                    onPressed: () => _showErrorDetailDialog(
+                      context,
+                      message.id,
+                      fallbackErrorText: errorText,
+                    ),
                   ),
               ],
             ),

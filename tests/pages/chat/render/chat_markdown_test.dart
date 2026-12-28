@@ -657,6 +657,12 @@ void main() {
     expect(repairStreamingMarkdown('hello **world'), 'hello **world**');
     expect(normalizeMath(r'cost $5 and $10'), r'cost $5 and $10');
   });
+  test('an unmatched currency marker does not absorb a following list', () {
+    const source = r'$5' + '\n- item';
+    expect(normalizeMath(source, streaming: true), source);
+    const prose = r'$5' + '\nThe price is lower-than-before.';
+    expect(normalizeMath(prose, streaming: true), prose);
+  });
   test('preview reattaches to an excerpt and advances the live sequence', () {
     final preview = LiveMarkdownPreview.fromExcerpt('start', 'end',
         sourceLength: 20000, initialUpdates: 71, lastSequence: 90);
@@ -1193,12 +1199,36 @@ void main() {
     expect(normalizeMath(fenced), fenced);
   });
 
+  test('math delimiters stop at backtick and tilde fences', () {
+    for (final fence in ['```', '~~~']) {
+      for (final source in [
+        r'$x +' + '\n' + fence + '\n' + r'y$' + '\n' + fence,
+        r'$$x +' + '\n' + fence + '\n' + r'y$$' + '\n' + fence,
+        r'\(x +' + '\n' + fence + '\n' + r'y\)' + '\n' + fence,
+        r'\[x +' + '\n' + fence + '\n' + r'y\]' + '\n' + fence,
+        r'\begin{align}' + '\n' + r'x&=1' + '\n' + fence + '\n' +
+            r'y&=2' + '\n' + r'\end{align}' + '\n' + fence,
+      ]) {
+        expect(normalizeMath(source, streaming: true), source, reason: source);
+      }
+    }
+  });
+
   testWidgets('display environments stay math and copy original syntax',
       (tester) async {
+    final rowBreakCases = [
+      r'\begin{gather}x=1' + '\\' + '\n' + r'y=2\end{gather}',
+      r'\begin{flalign}x&=1' + '\\' + '\n' + r'y&=2\end{flalign}',
+      r'\begin{matrix}a&b' + '\\' + '\n' + r'c&d\end{matrix}',
+    ];
+    for (final source in rowBreakCases) {
+      expect(normalizeMath(source), contains('\\\\\n'));
+    }
     for (final raw in [
       r'\begin{equation}x=1\end{equation}',
       r'\begin{align}x&=1\\y&=2\end{align}',
-      r'\begin{gather}x=1\\y=2\end{gather}'
+      r'\begin{gather}x=1\\y=2\end{gather}',
+      ...rowBreakCases,
     ]) {
       await tester.pumpWidget(
           host(raw + '\n\nx', search: (query: 'x', start: 0, current: 0)));

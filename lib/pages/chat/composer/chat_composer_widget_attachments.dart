@@ -8,9 +8,9 @@ part of 'chat_composer_widget.dart';
 
 extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
   _PendingAttachmentOrigin _capturePendingAttachmentOrigin() => (
-        conversationId: widget.conversationId,
-        draftGeneration: _pendingAttachmentDraftGeneration,
-      );
+    conversationId: widget.conversationId,
+    draftGeneration: _pendingAttachmentDraftGeneration,
+  );
 
   // ═══════════════════════════════════════════════════════════════
   // Attachment / File pickers
@@ -219,17 +219,78 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     _PendingAttachmentOrigin? origin,
     bool scheduleDraftSave = true,
   }) async {
+    if (!mounted) return;
     final attachmentOrigin = origin ?? _capturePendingAttachmentOrigin();
+    final pending = _PendingAttachmentImport(
+      id: UniqueKey().toString(),
+      fileName: fileName,
+      bytes: bytes,
+      origin: attachmentOrigin,
+    );
+    setState(() => _pendingAttachmentImports.add(pending));
+    await _savePendingAttachmentImport(
+      pending,
+      scheduleDraftSave: scheduleDraftSave,
+    );
+  }
+
+  Future<void> _retryPendingAttachmentImport(String id) async {
+    _PendingAttachmentImport? pending;
+    for (final item in _pendingAttachmentImports) {
+      if (item.id == id) {
+        pending = item;
+        break;
+      }
+    }
+    final current = pending;
+    if (current == null || current.saving) return;
+    setState(() {
+      current.saving = true;
+      current.error = null;
+    });
+    await _savePendingAttachmentImport(current);
+  }
+
+  void _removePendingAttachmentImport(String id) {
+    final index = _pendingAttachmentImports.indexWhere((item) => item.id == id);
+    if (index < 0) return;
+    setState(() => _pendingAttachmentImports.removeAt(index));
+  }
+
+  Future<void> _savePendingAttachmentImport(
+    _PendingAttachmentImport pending, {
+    bool scheduleDraftSave = true,
+  }) async {
+    final fileName = pending.fileName;
+    final bytes = pending.bytes;
+    final attachmentOrigin = pending.origin;
     final mimeType = lookupMimeType(fileName) ?? 'application/octet-stream';
     final fileType = mimeType.startsWith('image/')
         ? 'image'
         : mimeType.startsWith('video/')
-            ? 'video'
-            : mimeType.startsWith('audio/')
-                ? 'audio'
-                : 'document';
-    final storagePath = await AttachmentStorage.saveFile(fileName, bytes);
+        ? 'video'
+        : mimeType.startsWith('audio/')
+        ? 'audio'
+        : 'document';
+    String storagePath;
+    try {
+      storagePath = await AttachmentStorage.saveFile(fileName, bytes);
+    } catch (error) {
+      if (mounted && _pendingAttachmentImports.contains(pending)) {
+        if (widget.conversationId != attachmentOrigin.conversationId ||
+            _pendingAttachmentDraftGeneration != attachmentOrigin.draftGeneration) {
+          setState(() => _pendingAttachmentImports.remove(pending));
+        } else {
+          setState(() {
+            pending.saving = false;
+            pending.error = error;
+          });
+        }
+      }
+      return;
+    }
     if (!mounted ||
+        !_pendingAttachmentImports.contains(pending) ||
         widget.conversationId != attachmentOrigin.conversationId ||
         _pendingAttachmentDraftGeneration != attachmentOrigin.draftGeneration) {
       // A conversation/draft switch may have completed while the file was
@@ -239,8 +300,12 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
       } catch (_) {
         // Stale-import cleanup is best-effort and must not surface as an error.
       }
+      if (mounted && _pendingAttachmentImports.contains(pending)) {
+        setState(() => _pendingAttachmentImports.remove(pending));
+      }
       return;
     }
+    setState(() => _pendingAttachmentImports.remove(pending));
     final hash = AttachmentStorage.computeHash(bytes);
 
     // Immediately compute base64 for the attachment so it's cached
@@ -434,12 +499,14 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     // - 编辑模式 + 原消息附件：**不立即清理**——用户可能取消编辑，
     //   原消息仍引用该附件；确定重发时（_handleSubmitted 编辑分支）
     //   再统一清理。
-    final isOriginalEditFile = editingMessageId != null &&
+    final isOriginalEditFile =
+        editingMessageId != null &&
         (composerAtStart.editingMessageAttachments?.any(
               (a) => a.storagePath == att.storagePath,
             ) ??
             false);
-    final originalEditUsesHash = editingMessageId != null &&
+    final originalEditUsesHash =
+        editingMessageId != null &&
         (composerAtStart.editingMessageAttachments?.any(
               (a) => a.hash == att.hash,
             ) ??
@@ -449,10 +516,7 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
       _removedEditAttachments.add(att);
     } else if (cacheConversationId == null) {
       unawaited(
-        _deleteCompressedCacheAfterPreCompress(
-          att,
-          conversationId: null,
-        ),
+        _deleteCompressedCacheAfterPreCompress(att, conversationId: null),
       );
     } else {
       _conversationsNotifier.queueDraftAttachmentCacheDelete(
@@ -508,24 +572,21 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
   }) {
     var cacheDeleteQueued = false;
     for (final att in _pendingAttachments) {
-      final originalFileStillReferenced = originalAttachments?.any(
+      final originalFileStillReferenced =
+          originalAttachments?.any(
             (original) => original.storagePath == att.storagePath,
           ) ??
           false;
       if (originalFileStillReferenced) continue;
 
       unawaited(_deletePendingAttachmentFile(att.storagePath));
-      final originalCacheStillReferenced = originalAttachments?.any(
-            (original) => original.hash == att.hash,
-          ) ??
+      final originalCacheStillReferenced =
+          originalAttachments?.any((original) => original.hash == att.hash) ??
           false;
       if (!originalCacheStillReferenced) {
         if (conversationId == null) {
           unawaited(
-            _deleteCompressedCacheAfterPreCompress(
-              att,
-              conversationId: null,
-            ),
+            _deleteCompressedCacheAfterPreCompress(att, conversationId: null),
           );
         } else {
           _conversationsNotifier.queueDraftAttachmentCacheDelete(
@@ -586,17 +647,24 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
         generation == _pendingAttachmentDraftGeneration &&
         _pendingAttachments.contains(att);
     try {
-      final edited = await previewAndEditImage(context,
-          imageBytes: imageBytes, fileName: att.fileName, onSaving: () {
-        if (current()) {
-          setState(
-              () => _savingImages[att.id] = (token: token, bytes: imageBytes));
-        }
-      });
+      final edited = await previewAndEditImage(
+        context,
+        imageBytes: imageBytes,
+        fileName: att.fileName,
+        onSaving: () {
+          if (current()) {
+            setState(
+              () => _savingImages[att.id] = (token: token, bytes: imageBytes),
+            );
+          }
+        },
+      );
       if (edited == null || !current()) return;
       setState(() => _savingImages[att.id] = (token: token, bytes: edited));
       await _updatePendingAttachmentAfterEdit(
-          _pendingAttachments.indexOf(att), edited);
+        _pendingAttachments.indexOf(att),
+        edited,
+      );
     } finally {
       if (mounted &&
           generation == _pendingAttachmentDraftGeneration &&
@@ -658,8 +726,9 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
       // being written. Publish only if this is still the latest request for
       // the attachment; otherwise its file has no owner and must be cleaned up.
       final currentIndex = mounted
-          ? _pendingAttachments
-              .indexWhere((attachment) => attachment.id == oldAtt.id)
+          ? _pendingAttachments.indexWhere(
+              (attachment) => attachment.id == oldAtt.id,
+            )
           : -1;
       if (currentIndex < 0 ||
           editSessionGeneration != _pendingAttachmentDraftGeneration ||
@@ -698,10 +767,12 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
         );
         if (replacedAtt.hash != updatedAtt.hash) {
           if (oldCacheConversationId == null) {
-            unawaited(_deleteCompressedCacheAfterPreCompress(
-              replacedAtt,
-              conversationId: null,
-            ));
+            unawaited(
+              _deleteCompressedCacheAfterPreCompress(
+                replacedAtt,
+                conversationId: null,
+              ),
+            );
           } else {
             _conversationsNotifier.queueDraftAttachmentCacheDelete(
               conversationId: oldCacheConversationId,
@@ -720,13 +791,15 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
           await _conversationsNotifier.persistSnapshotForAttachmentCleanup();
         }
       } else {
-        final isOriginalEditFile = widget.editingMessageAttachments?.any(
+        final isOriginalEditFile =
+            widget.editingMessageAttachments?.any(
               (a) =>
                   a.id == replacedAtt.id &&
                   a.storagePath == replacedAtt.storagePath,
             ) ??
             false;
-        final originalEditUsesHash = widget.editingMessageAttachments?.any(
+        final originalEditUsesHash =
+            widget.editingMessageAttachments?.any(
               (a) => a.hash == replacedAtt.hash,
             ) ??
             false;

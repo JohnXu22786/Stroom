@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, listEquals, setEquals, visibleForTesting;
+    show defaultTargetPlatform, kIsWeb, listEquals, setEquals, visibleForTesting;
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
@@ -11,6 +11,7 @@ import '../l10n/app_localizations.dart';
 
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:flutter_chat_core/flutter_chat_core.dart';
 import 'package:flutter_chat_ui/flutter_chat_ui.dart' hide ChatMessage;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,6 +24,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../widgets/markdown_extensions.dart';
 import '../widgets/constrained_text.dart';
+import '../widgets/contextual_action_menu.dart';
 import '../widgets/message_attachment_preview.dart';
 import '../widgets/temporary_countdown_capsule.dart';
 import '../widgets/science/scientific_diagram.dart';

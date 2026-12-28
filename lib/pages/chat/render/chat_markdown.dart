@@ -119,12 +119,11 @@ class ChatMarkdown extends StatefulWidget {
             decorationThickness: .6),
         hr: HrStyle(thickness: .5, color: colors.outlineVariant),
         table: TableStyle(
-          borderColor: colors.onSurface.withValues(
-              alpha: theme.brightness == Brightness.dark ? .18 : .14),
-          borderWidth: .5,
+          borderColor: colors.outlineVariant.withValues(alpha: .55),
+          borderWidth: 1,
           borderRadius: const Radius.circular(12),
           headerBackground: colors.surfaceContainerHigh,
-          cellPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          cellPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           columnWidth: const MinColumnWidth(
               IntrinsicColumnWidth(), FixedColumnWidth(260)),
           overflow: TableOverflow.scroll,

@@ -398,7 +398,10 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(_appFor(activeId: 'c-main', convTitle: '主对话'));
     await tester.pumpAndSettle();
-    expect(find.text('发送消息以开始对话。'), findsOneWidget);
+    // The empty assistant welcome now includes its identity instead of the
+    // previous generic send-a-message copy; the title confirms this fixture
+    // loaded the intended conversation before testing its temporary toggle.
+    expect(find.text('主对话'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('chat-more')));
     await tester.pumpAndSettle();

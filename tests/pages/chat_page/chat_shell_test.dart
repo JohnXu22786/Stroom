@@ -403,7 +403,13 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const ValueKey(true)), 'Writ');
       await tester.pumpAndSettle();
-      expect(find.text('Research'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(ListTile),
+          matching: find.text('Research'),
+        ),
+        findsNothing,
+      );
       if (select) {
         await tester.tap(find.text('Writing'));
       } else {
@@ -691,6 +697,45 @@ void main() {
     expect(find.text('1/1'), findsNothing);
   });
 
+  testWidgets('topic actions open current search on the selected topic',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(shell(initialMessages: [
+      ChatMessage(
+          id: 'needle',
+          role: 'user',
+          content: 'needle',
+          createdAt: DateTime(2025))
+    ]));
+    await tester.pumpAndSettle();
+    final scope =
+        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+    await tester.tap(find.byIcon(Icons.search).first);
+    await tester.pumpAndSettle();
+    final searchField = find.byType(TextField).first;
+    await tester.enterText(searchField, 'needle');
+    await tester.pumpAndSettle();
+    expect(find.text('1/1'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.search_off));
+    await tester.pumpAndSettle();
+
+    final topic = find.text('Old notes');
+    Focus.of(tester.element(topic)).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Search messages'));
+    await tester.pumpAndSettle();
+
+    expect(scope.read(activeConversationIdProvider), 'old');
+    expect(find.byIcon(Icons.search_off), findsOneWidget);
+    expect(find.byType(TextField).first, findsOneWidget);
+    expect(tester.widget<TextField>(find.byType(TextField).first).controller?.text,
+        isEmpty);
+    expect(find.text('1/1'), findsNothing);
+  });
+
   testWidgets('resizing the viewport dismisses the previous composer anchor',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 740));
@@ -788,17 +833,23 @@ void main() {
     await tester.pumpAndSettle();
     final composer = find.byType(ChatComposerWidget);
     final state = tester.state<ChatComposerWidgetState>(composer);
+    final initialTop = tester.getRect(composer).top;
     final attachment = state.addPendingAttachmentForTesting(
         'note.txt', Uint8List.fromList([1]),
         scheduleDraftSave: false);
+    await tester.pump();
+    expect(tester.getRect(composer).top, lessThan(initialTop));
     await tester.tap(find.text('low'));
-    await tester.pumpAndSettle();
-    final top = tester.getRect(composer).top;
+    await tester.pump(const Duration(milliseconds: 300));
+    final topWhileSaving = tester.getRect(composer).top;
+    expect(find.byType(BackdropFilter), findsOneWidget);
+    expect(tester.getRect(find.byType(BackdropFilter)).bottom,
+        closeTo(topWhileSaving, 1));
     save.complete('attachments/note.txt');
     await tester.pump();
     await attachment;
     await tester.pumpAndSettle();
-    expect(tester.getRect(composer).top, lessThan(top));
+    expect(tester.getRect(composer).top, closeTo(topWhileSaving, 1));
     expect(tester.getRect(find.byType(BackdropFilter)).bottom,
         closeTo(tester.getRect(composer).top, 1));
   });
@@ -1004,10 +1055,10 @@ void main() {
         buttons: kSecondaryMouseButton, kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     expect(find.text('2026-01-05 12:30'), findsOneWidget);
-    expect(find.byIcon(Icons.copy), findsOneWidget);
+    expect(find.byIcon(Icons.copy_outlined), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.copy), findsNothing);
+    expect(find.byIcon(Icons.copy_outlined), findsNothing);
     final anchor = find.byKey(const ValueKey('message-actions-focus'));
     Focus.of(tester.element(anchor)).requestFocus();
     await tester.pump();

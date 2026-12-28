@@ -46,9 +46,9 @@ class MermaidRenderWidget extends StatefulWidget {
 }
 
 class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
+  GlobalKey<MermaidCanvasState> _canvasKey = GlobalKey<MermaidCanvasState>();
   late bool _showSource = widget.testOnlyShowSourceCode ?? false;
   bool _isSaving = false;
-  int _generation = 0;
 
   @override
   void didUpdateWidget(covariant MermaidRenderWidget oldWidget) {
@@ -225,7 +225,7 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
     final strings = AppLocalizations.of(context)!;
     final empty = widget.mermaidCode.trim().isEmpty;
     final colors = Theme.of(context).colorScheme;
-    final height = widget.expand ? double.infinity : widget.height ?? 300;
+    final height = widget.expand ? double.infinity : widget.height ?? 240;
     return SizedBox(
         height: height,
         child: Stack(children: [
@@ -247,10 +247,10 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
                                       textAlign: TextAlign.center),
                                 ])))
                           : MermaidCanvas(
-                              key: ValueKey(_generation),
+                              key: _canvasKey,
                               source: widget.mermaidCode,
-                              showZoomControls:
-                                  widget.showToolbar || widget.showZoomControls,
+                              showZoomControls: widget.showZoomControls ||
+                                  (widget.expand && widget.showToolbar),
                               errorBuilder: (context, error) =>
                                   _buildErrorWidget(
                                       colors, error.toString()))))),
@@ -258,27 +258,78 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
             Align(
                 alignment: AlignmentDirectional.topEnd,
                 child: Material(
-                    color: colors.surfaceContainerHighest.withValues(alpha: .9),
-                    shape: const StadiumBorder(),
-                    child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          IconButton(
-                              tooltip: strings.mermaidFullscreen,
-                              onPressed: () => showMermaidPreviewDialog(
-                                  context: context,
-                                  mermaidCode: widget.mermaidCode),
-                              icon: const Icon(Icons.fullscreen)),
-                          IconButton(
-                              tooltip: strings.mermaidSaveButton,
-                              onPressed: _saveAsMmd,
-                              icon: const Icon(Icons.save)),
-                          IconButton(
-                              tooltip: strings.mermaidSourceButton,
-                              onPressed: () =>
-                                  setState(() => _showSource = true),
-                              icon: const Icon(Icons.code)),
-                        ])))),
+                    color: colors.surface.withValues(alpha: .88),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                        side: BorderSide(
+                            color: colors.outlineVariant.withValues(alpha: .45),
+                            width: 0.5)),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      IconButton(
+                          tooltip: strings.mermaidFullscreen,
+                          onPressed: () => showMermaidPreviewDialog(
+                              context: context,
+                              mermaidCode: widget.mermaidCode),
+                          icon: const Icon(Icons.fullscreen)),
+                      PopupMenuButton<String>(
+                          tooltip: MaterialLocalizations.of(context)
+                              .showMenuTooltip,
+                          icon: const Icon(Icons.more_horiz, size: 22),
+                          onSelected: (action) {
+                            if (action == 'zoom_in') {
+                              _canvasKey.currentState?.zoomIn();
+                            } else if (action == 'zoom_out') {
+                              _canvasKey.currentState?.zoomOut();
+                            } else if (action == 'fit') {
+                              _canvasKey.currentState?.fit();
+                            } else if (action == 'save') {
+                              _saveAsMmd();
+                            } else if (action == 'source') {
+                              setState(() => _showSource = true);
+                            }
+                          },
+                          itemBuilder: (context) => [
+                                if (!widget.expand) ...[
+                                  PopupMenuItem(
+                                      value: 'zoom_in',
+                                      child: ListTile(
+                                          leading: const Icon(Icons.zoom_in),
+                                          title: Text(strings.mermaidZoomIn),
+                                          contentPadding: EdgeInsets.zero,
+                                          visualDensity: VisualDensity.compact)),
+                                  PopupMenuItem(
+                                      value: 'zoom_out',
+                                      child: ListTile(
+                                          leading: const Icon(Icons.zoom_out),
+                                          title: Text(strings.mermaidZoomOut),
+                                          contentPadding: EdgeInsets.zero,
+                                          visualDensity: VisualDensity.compact)),
+                                  PopupMenuItem(
+                                      value: 'fit',
+                                      child: ListTile(
+                                          leading: const Icon(Icons.fit_screen),
+                                          title: Text(strings.mermaidWorkspaceFit),
+                                          contentPadding: EdgeInsets.zero,
+                                          visualDensity: VisualDensity.compact)),
+                                  const PopupMenuDivider(),
+                                ],
+                                PopupMenuItem(
+                                    value: 'save',
+                                    child: ListTile(
+                                        leading: const Icon(Icons.save),
+                                        title: Text(strings.mermaidSaveButton),
+                                        contentPadding: EdgeInsets.zero,
+                                        visualDensity: VisualDensity.compact)),
+                                PopupMenuItem(
+                                    value: 'source',
+                                    child: ListTile(
+                                        leading: const Icon(Icons.code),
+                                        title:
+                                            Text(strings.mermaidSourceButton),
+                                        contentPadding: EdgeInsets.zero,
+                                        visualDensity: VisualDensity.compact)),
+                              ]),
+                    ]))),
           if (!empty && _showSource)
             Positioned.fill(
                 child: CodeBlockSourceView(
@@ -297,7 +348,7 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
         ]));
   }
 
-  void _retry() => setState(() => _generation++);
+  void _retry() => setState(() => _canvasKey = GlobalKey<MermaidCanvasState>());
 
   Widget _buildErrorWidget(ColorScheme cs, String message) {
     return LayoutBuilder(

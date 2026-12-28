@@ -76,7 +76,8 @@ bool _isStructuredMath(String body) {
 
 /// Repair a single trailing slash used as an alignment row break.
 String _repairMathRowBreaks(String body) {
-  if (!RegExp(r'\\begin\{(?:align\*?|aligned|alignat\*?|alignedat|split|cases)\}')
+  if (!RegExp(
+          r'\\begin\{(?:align\*?|aligned|alignat\*?|alignedat|split|cases|gather\*?|flalign\*?|multline\*?|matrix|pmatrix|bmatrix|Bmatrix|vmatrix|Vmatrix|smallmatrix)\}')
       .hasMatch(body)) return body;
   final output = StringBuffer();
   for (var i = 0; i < body.length; i++) {
@@ -187,16 +188,27 @@ int inlineDollarCloser(String text, int open) {
 /// Closer for `\(...\)` / `\[...\]`, refusing to cross a Markdown fence.
 int mathDelimiterCloser(String text, int from, String closer) {
   final end = text.indexOf(closer, from);
-  if (end < 0) return -1;
-  for (var newline = text.indexOf('\n', from);
-      newline >= 0 && newline < end;
-      newline = text.indexOf('\n', newline + 1)) {
+  return end < 0 || _hasFenceBefore(text, from, end) ? -1 : end;
+}
+
+/// Whether a Markdown fence opens after [from] and before [end]. When [end]
+/// is omitted, inspect the rest of the source. All math delimiters and bare
+/// environments use this boundary so a formula cannot absorb fenced code.
+bool _hasFenceBefore(String text, int from, [int? end]) {
+  var newline = text.indexOf('\n', from);
+  while (newline >= 0 && (end == null || newline < end)) {
     final lineStart = newline + 1;
+    if (end != null && lineStart >= end) return false;
     final lineEnd = text.indexOf('\n', lineStart);
-    final line = text.substring(lineStart, lineEnd < 0 ? text.length : lineEnd);
-    if (_Fence.open(line) != null) return -1;
+    final stop = end == null
+        ? lineEnd
+        : (lineEnd < 0 || lineEnd >= end ? end : lineEnd);
+    if (_Fence.open(text.substring(lineStart, stop < 0 ? text.length : stop)) !=
+        null) return true;
+    if (lineEnd < 0 || (end != null && lineEnd >= end)) return false;
+    newline = lineEnd;
   }
-  return end;
+  return false;
 }
 
 /// `5 and 10` between two dollars (`$5 and 10$`): an amount followed by words
@@ -206,11 +218,22 @@ bool _readsAsPrices(String body) {
   if (!body.contains(RegExp(r'\s'))) return false;
   // Opening Markdown emphasis before the next formula is not an operator.
   final candidate = body.replaceFirst(RegExp(r'\s[*_~]+$'), '');
-  return !candidate.contains(RegExp(r'[\\^_{}=+<>*/×÷−-]'));
+  if (candidate.contains(RegExp(r'[\\^_{}=+<>*/×÷−]'))) return false;
+  final hasArithmeticHyphen = RegExp(r'(?:\d-\d|\s-\s)').hasMatch(candidate) ||
+      RegExp(r'\b([A-Za-z]+)-([A-Za-z]+)\b').allMatches(candidate).any(
+          (match) => match.group(1)!.length == 1 && match.group(2)!.length == 1);
+  return !hasArithmeticHyphen;
 }
 
-bool _looksLikeMultilineMath(String body) =>
-    RegExp(r'[\\^_{}=+<>*/×÷−-]').hasMatch(body);
+bool _looksLikeMultilineMath(String body) {
+  final lines = body.split('\n');
+  if (lines.skip(1).any((line) => RegExp(
+          r'^[ \t]*(?:[-+*][ \t]+|\d+[.)][ \t]+|#{1,6}[ \t]+|>[ \t]?|`{3,}|~{3,})')
+      .hasMatch(line))) {
+    return false;
+  }
+  return RegExp(r'[\\^_{}=+<>*/×÷−-]').hasMatch(body);
+}
 
 /// The closing `$$` of a display formula whose body starts at [from], or
 /// -1. The formula does not run into a code fence.
@@ -227,10 +250,7 @@ int displayDollarCloser(String text, int from) {
   if (end == -1) return -1;
   final body = text.substring(from, end);
   if (body.trim().isEmpty) return -1;
-  for (final line in body.split('\n').skip(1)) {
-    if (_Fence.open(line) != null) return -1;
-  }
-  return end;
+  return _hasFenceBefore(text, from, end) ? -1 : end;
 }
 
 class _MathScanner {
@@ -398,13 +418,16 @@ class _MathScanner {
       if (c == _backslash && i + 1 < _n) {
         final env = displayEnvironment.matchAsPrefix(text, i);
         if (env != null) {
-          _display(i, env.end, delimiter: 0);
-          i = env.end;
-          continue;
+          if (!_hasFenceBefore(text, i, env.end)) {
+            _display(i, env.end, delimiter: 0);
+            i = env.end;
+            continue;
+          }
         }
         if (streaming &&
             text.substring(lineStart, i).trim().isEmpty &&
-            _structuredEnvironment.matchAsPrefix(text, i) != null) {
+            _structuredEnvironment.matchAsPrefix(text, i) != null &&
+            !_hasFenceBefore(text, i)) {
           _pending(i, 0, lineStart);
           return _out.toString();
         }
@@ -434,9 +457,7 @@ class _MathScanner {
         }
         if ((next == _openBracket || text[i + 1] == '(') &&
             streaming &&
-            mathDelimiterCloser(
-                    text, i + 2, next == _openBracket ? r'\]' : r'\)') <
-                0) {
+            !_hasFenceBefore(text, i + 2)) {
           _pending(i, 2, lineStart);
           return _out.toString();
         }
@@ -453,7 +474,9 @@ class _MathScanner {
             i = end + 2;
             continue;
           }
-          if (streaming && _hasDisplayBody(i + 2)) {
+          if (streaming &&
+              _hasDisplayBody(i + 2) &&
+              !_hasFenceBefore(text, i + 2)) {
             _pending(i, 2, lineStart);
             return _out.toString();
           }
@@ -477,13 +500,15 @@ class _MathScanner {
         }
         if (streaming &&
             _inlineDollarCanOpen(text, i) &&
-            _startsStructuredMath(text.substring(i + 1))) {
+            _startsStructuredMath(text.substring(i + 1)) &&
+            !_hasFenceBefore(text, i + 1)) {
           _pending(i, 1, lineStart);
           return _out.toString();
         }
         final remaining = text.substring(i + 1);
         if (streaming && remaining.contains('\n') &&
-            _looksLikeMultilineMath(remaining) && !_readsAsPrices(remaining)) {
+            _looksLikeMultilineMath(remaining) && !_readsAsPrices(remaining) &&
+            !_hasFenceBefore(text, i + 1)) {
           _pending(i, 1, lineStart);
           return _out.toString();
         }

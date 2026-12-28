@@ -3,28 +3,93 @@ part of 'chat_composer_widget.dart';
 extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
   /// ── Pending attachments row (reorderable) ──
   Widget _buildPendingAttachmentsRow() {
+    final l10n = AppLocalizations.of(context)!;
+    final attachmentCount = _pendingAttachments.length;
     return Container(
       height: 56 + MediaQuery.textScalerOf(context).scale(40),
       padding: const EdgeInsets.only(left: 12, top: 8),
       child: ReorderableListView.builder(
         scrollDirection: Axis.horizontal,
         buildDefaultDragHandles: false,
-        itemCount: _pendingAttachments.length,
-        onReorderItem: _onReorderPendingAttachment,
+        itemCount: attachmentCount + _pendingAttachmentImports.length,
+        onReorderItem: (oldIndex, newIndex) {
+          if (oldIndex < attachmentCount) {
+            _onReorderPendingAttachment(oldIndex, newIndex.clamp(0, attachmentCount));
+          }
+        },
         itemBuilder: (ctx, i) {
+          if (i >= attachmentCount) {
+            final pending = _pendingAttachmentImports[i - attachmentCount];
+            final cs = Theme.of(ctx).colorScheme;
+            return Container(
+              key: ValueKey('pending_import_${pending.id}'),
+              constraints: const BoxConstraints(maxWidth: 300),
+              margin: const EdgeInsets.only(right: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: cs.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                SizedBox.square(
+                  dimension: 24,
+                  child: pending.saving
+                      ? CircularProgressIndicator(
+                          strokeWidth: 2,
+                          semanticsLabel: l10n.chatLoadingConversation,
+                        )
+                      : Icon(Icons.insert_drive_file_outlined, color: cs.error),
+                ),
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 128,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ConstrainedText(pending.fileName, maxLines: 1,
+                          overflow: TextOverflow.ellipsis),
+                      if (pending.error != null)
+                        Text(l10n.chatAttachmentImportFailed(l10n.chatCannotLoadFile),
+                            maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: cs.error, fontSize: 11)),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: pending.error != null
+                      ? l10n.actionRetry
+                      : MaterialLocalizations.of(ctx).deleteButtonTooltip,
+                  onPressed: () => pending.error != null
+                      ? _retryPendingAttachmentImport(pending.id)
+                      : _removePendingAttachmentImport(pending.id),
+                  icon: Icon(pending.error != null ? Icons.refresh : Icons.close,
+                      color: pending.error != null ? cs.error : cs.onSurfaceVariant),
+                ),
+                if (pending.error != null)
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: MaterialLocalizations.of(ctx).deleteButtonTooltip,
+                    onPressed: () => _removePendingAttachmentImport(pending.id),
+                    icon: Icon(Icons.close, color: cs.onSurfaceVariant),
+                  ),
+              ]),
+            );
+          }
           final att = _pendingAttachments[i];
           return _PendingAttachmentDragStartListener(
             key: ValueKey('pending_att_${att.id}'),
             index: i,
             child: ImageSaveProgress(
-                saving: _savingImages.containsKey(att.id),
-                child: FilePreviewChip(
-                  attachment: att,
-                  imageBytes: _savingImages[att.id]?.bytes ??
-                      _pendingImageBytes[att.id],
-                  onRemove: () => _removePendingAttachment(i),
-                  onTap: () => _onTapPendingAttachment(i),
-                )),
+              saving: _savingImages.containsKey(att.id),
+              child: FilePreviewChip(
+                attachment: att,
+                imageBytes: _savingImages[att.id]?.bytes ?? _pendingImageBytes[att.id],
+                onRemove: () => _removePendingAttachment(i),
+                onTap: () => _onTapPendingAttachment(i),
+              ),
+            ),
           );
         },
       ),
@@ -233,6 +298,7 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
           tooltip: AppLocalizations.of(context)!.actionSend,
           onPressed: widget.canSubmit?.call() != false &&
                   _savingImages.isEmpty &&
+                  _pendingAttachmentImports.isEmpty &&
                   (hasText || hasAttachments)
               ? () => _handleSubmitted(_textController.text)
               : null,
@@ -240,66 +306,40 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     ]);
   }
 
-  /// ── Edit mode capsule ──
-  /// Centered in its row (same position as the warning pill it replaces)
-  /// and fades in when it returns after the warning is dismissed.
+  /// ── Edit mode row ──
+  /// Keeps the edit action and its cancel control visible under the warning.
   Widget _buildEditModeCapsule({required ColorScheme cs}) {
     return Padding(
       padding: const EdgeInsets.only(left: 12, right: 12, top: 6, bottom: 0),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          return Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: constraints.maxWidth),
-                child: TweenAnimationBuilder<double>(
+          return TweenAnimationBuilder<double>(
                   tween: Tween(begin: 0, end: 1),
                   duration: ChatComposerWidgetState._editWarningFadeOutDuration,
                   builder: (context, value, child) =>
                       Opacity(opacity: value, child: child),
                   child: Container(
                     key: const Key('editModeCapsule'),
-                    decoration: BoxDecoration(
-                      color: cs.primary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: cs.primary.withValues(alpha: 0.3),
-                        width: 1,
-                      ),
-                    ),
+                    width: constraints.maxWidth,
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 4,
+                      horizontal: 8,
+                      vertical: 2,
                     ),
-                    child: Wrap(
-                      alignment: WrapAlignment.center,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 4,
+                    child: Row(
                       children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.edit_outlined,
-                                size: 16, color: cs.primary),
-                            const SizedBox(width: 6),
-                            ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxWidth: (constraints.maxWidth - 124)
-                                    .clamp(72.0, double.infinity),
-                              ),
-                              child: ConstrainedText(
+                        Icon(Icons.edit_outlined, size: 20, color: cs.primary),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: ConstrainedText(
                                 AppLocalizations.of(context)!.chatEditMessage,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: 13,
+                                  fontSize: 14,
                                   fontWeight: FontWeight.w500,
                                   color: cs.primary,
                                 ),
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
                         TextButton(
                           key: const Key('editModeCancelButton'),
@@ -308,18 +348,22 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                             minimumSize: const Size(48, 40),
                             padding: const EdgeInsets.symmetric(horizontal: 8),
                           ),
-                          child: Text(
-                            AppLocalizations.of(context)!.actionCancel,
-                            style: TextStyle(color: cs.primary),
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: (constraints.maxWidth * .35)
+                                  .clamp(48.0, 140.0),
+                            ),
+                            child: ConstrainedText(
+                              AppLocalizations.of(context)!.actionCancel,
+                              maxLines: 1,
+                              style: TextStyle(color: cs.primary),
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                ),
-              ),
-            ],
-          );
+                );
         },
       ),
     );

@@ -609,14 +609,21 @@ extension _ChatPageUiExt on _ChatPageState {
     );
   }
 
-  void _showErrorDetailDialog(BuildContext context, String messageId) {
+  void _showErrorDetailDialog(
+    BuildContext context,
+    String messageId, {
+    String? fallbackErrorText,
+  }) {
     final chatMsg = _history.where((m) => m.id == messageId).firstOrNull;
     if (chatMsg == null) return;
 
     showDataDetailDialog(
       context: context,
       rawRequest: chatMsg.rawRequest,
-      rawResponse: chatMsg.rawResponse,
+      rawResponse: chatMsg.rawResponse ??
+          (fallbackErrorText == null
+              ? null
+              : {'error': fallbackErrorText}),
     );
   }
 
@@ -826,40 +833,73 @@ extension _ChatPageUiExt on _ChatPageState {
               })),
       if (wide) newTopic,
       divider,
-      PopupMenuButton<String>(
-        key: const ValueKey('chat-more'),
-        iconColor: cs.primary,
-        tooltip: l.assistantMoreActions,
-        icon: Icon(!wide && isTemporary ? Icons.timer : Icons.more_horiz),
-        onSelected: (value) {
-          if (conversation == null) return;
-          if (value == 'rename') {
-            _showRenameConversationDialog(conversation);
-          } else if (value == 'temporary') {
-            toggleTemporary();
-          }
-        },
-        itemBuilder: (ctx) => [
-          if (status != null) PopupMenuItem(enabled: false, child: status),
-          for (final (key, icon, text) in [
-            ('rename', Icons.edit_outlined, l.chatEditConversationTitle),
-            if (!wide)
-              (
-                'temporary',
-                isTemporary ? Icons.timer : Icons.timer_outlined,
-                isTemporary ? l.conversationKeep : l.conversationTemporary
-              ),
-          ])
-            PopupMenuItem(
-                value: key,
-                enabled: conversation != null,
-                child: Row(children: [
-                  Icon(icon, size: 18),
-                  const SizedBox(width: 12),
-                  Flexible(child: ConstrainedText(text, maxLines: 2)),
-                ])),
-        ],
-      ),
+      if (conversation == null)
+        PopupMenuButton<String>(
+          key: const ValueKey('chat-more'),
+          tooltip: l.assistantMoreActions,
+          iconColor: cs.primary,
+          icon: Icon(!wide && isTemporary ? Icons.timer : Icons.more_horiz),
+          itemBuilder: (_) => [
+            PopupMenuItem<String>(
+              enabled: false,
+              child: Row(children: [
+                Icon(Icons.timer_outlined, size: 20),
+                const SizedBox(width: 12),
+                Flexible(child: ConstrainedText(l.conversationTemporary,
+                    maxLines: 1)),
+              ]),
+            ),
+          ],
+        )
+      else
+        IconButton(
+          key: const ValueKey('chat-more'),
+          tooltip: l.assistantMoreActions,
+          icon: Icon(!wide && isTemporary ? Icons.timer : Icons.more_horiz,
+              size: 24, color: cs.primary),
+          onPressed: () => showContextualActionMenu(
+                  context: context,
+                  title: l.conversationsTitle,
+                  status: status,
+                  actions: [
+                    ContextualAction(
+                      icon: Icons.search,
+                      label: l.chatSearchMessages,
+                      onPressed: () => setState(() {
+                        _isSearching = true;
+                        _searchMode = SearchMode.current;
+                      }),
+                    ),
+                    ContextualAction(
+                      icon: Icons.edit_outlined,
+                      label: l.chatEditConversationTitle,
+                      onPressed: () => _showRenameConversationDialog(conversation),
+                    ),
+                    ContextualAction(
+                      icon: isTemporary ? Icons.timer : Icons.timer_outlined,
+                      label: isTemporary ? l.conversationKeep : l.conversationTemporary,
+                      onPressed: toggleTemporary,
+                    ),
+                    ContextualAction(
+                      icon: conversation.isPinned
+                          ? Icons.push_pin_outlined
+                          : Icons.push_pin,
+                      label: conversation.isPinned
+                          ? l.conversationUnpin
+                          : l.conversationPin,
+                      onPressed: () => ref
+                          .read(conversationsProvider.notifier)
+                          .togglePin(conversation.id),
+                    ),
+                    ContextualAction(
+                      icon: Icons.delete_outline,
+                      label: l.actionDelete,
+                      destructive: true,
+                      onPressed: () => _confirmDeleteConversation(conversation),
+                    ),
+                  ],
+                ),
+        ),
     ]));
     return IconButtonTheme(
         data: IconButtonThemeData(
@@ -962,6 +1002,34 @@ extension _ChatPageUiExt on _ChatPageState {
       controller.dispose();
       hintStatesController.dispose();
     });
+  }
+
+  Future<void> _confirmDeleteConversation(Conversation conversation) async {
+    final l = AppLocalizations.of(context)!;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: ConstrainedText(l.conversationDeleteTitle, maxLines: 1),
+        content: Text(l.conversationDeleteNamed(
+            conversation.title.isEmpty ? l.conversationNew : conversation.title)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: ConstrainedText(l.actionCancel, maxLines: 1),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: TextButton.styleFrom(
+                foregroundColor: Theme.of(dialogContext).colorScheme.error),
+            child: ConstrainedText(l.actionDelete, maxLines: 1),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      await ref.read(conversationsProvider.notifier)
+          .deleteConversation(conversation.id);
+    }
   }
 
   void _saveConversationTitle(

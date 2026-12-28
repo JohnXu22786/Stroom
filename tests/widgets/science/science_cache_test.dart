@@ -46,6 +46,11 @@ void main() {
   tearDown(() => folder.delete(recursive: true));
   ScienceRenderer restart({String revision = '1'}) => ScienceRenderer(draw,
       disk: ScienceCache(store: ScienceStore(folder.path), revision: revision));
+  test('default cache revision matches the platform renderer', () {
+    final cache = ScienceCache(store: ScienceStore(folder.path));
+    expect(cache.revision,
+        Platform.isLinux ? 'science-linux-aot-v1-1600' : 'science-v1-1600');
+  });
   test('warmup coalesces TeX families, recovers and cannot poison rendering',
       () async {
     final started = <String>[];

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:stroom/widgets/constrained_text.dart';
+import 'package:stroom/widgets/contextual_action_menu.dart';
 import 'package:stroom/widgets/modal_bottom_sheet_constraints.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 
@@ -241,114 +242,50 @@ class MessageActionRow extends StatelessWidget {
     final l = AppLocalizations.of(context)!;
     final text = _currentText.trim();
     HapticFeedback.mediumImpact();
-    final action = await showModalBottomSheet<VoidCallback>(
-        context: context,
-        constraints: modalBottomSheetWidthConstraints(context),
-        isScrollControlled: true,
-        useSafeArea: true,
-        builder: (sheet) {
-          final theme = Theme.of(sheet);
-          final colors = theme.colorScheme;
-          Widget item(IconData icon, String label, VoidCallback action,
-              {bool destructive = false}) {
-            final color = destructive ? colors.error : colors.onSurface;
-            return TextButton(
-                style: TextButton.styleFrom(
-                    foregroundColor: color,
-                    iconColor: color,
-                    minimumSize: const Size(0, 48),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 10),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14))),
-                onPressed: () => Navigator.pop(sheet, action),
-                child: Row(children: [
-                  Icon(icon, size: 20),
-                  const SizedBox(width: 12),
-                  Expanded(child: ConstrainedText(label, maxLines: 1)),
-                ]));
-          }
-
-          Widget group(List<Widget> children) => Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Material(
-                  color: colors.surface,
-                  borderRadius: BorderRadius.circular(16),
-                  child: Column(
-                      mainAxisSize: MainAxisSize.min, children: children)));
-          final primary = [
-            if (text.isNotEmpty) ...[
-              item(Icons.copy, l.chatCopy, () {
-                onCopy();
-                if (isAi)
-                  ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
-                      content: Text(l.chatCopied),
+    final actions = <ContextualAction>[
+      if (text.isNotEmpty) ...[
+        ContextualAction(icon: Icons.copy_outlined, label: l.chatCopy,
+            onPressed: () {
+              onCopy();
+              if (isAi) ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                  SnackBar(content: Text(l.chatCopied),
                       duration: const Duration(seconds: 1)));
-              }),
-              item(Icons.text_fields, l.chatSelectText,
-                  () => _selectText(context)),
-              if (isAi && onSave != null)
-                item(Icons.save_outlined, l.actionSave, onSave!),
-            ],
-          ];
-          return ConstrainedBox(
-              constraints: BoxConstraints(
-                  maxHeight:
-                      (MediaQuery.sizeOf(sheet).height * .8).clamp(0, 640)),
-              child: SafeArea(
-                  child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(children: [
-                              Expanded(
-                                  child: Text(
-                                      timestamp ?? l.assistantMoreActions,
-                                      style: theme.textTheme.labelMedium
-                                          ?.copyWith(
-                                              color: colors.onSurfaceVariant))),
-                              const CloseButton(),
-                            ]),
-                            if (text.isNotEmpty)
-                              _excerpt(
-                                  text,
-                                  theme.textTheme.bodyMedium?.copyWith(
-                                      color: colors.onSurfaceVariant)),
-                            if (primary.isNotEmpty) group(primary),
-                            if (onRetryOrEdit != null)
-                              group([
-                                item(
-                                    isAi ? Icons.refresh : Icons.edit_outlined,
-                                    isAi ? l.actionRetry : l.actionEdit,
-                                    onRetryOrEdit!)
-                              ]),
-                            if (onDelete != null ||
-                                showRawData ||
-                                showJsonInspection)
-                              group([
-                                if (isAi && showRawData)
-                                  item(Icons.data_exploration,
-                                      l.chatViewResponseData, onViewRawData!),
-                                if (isAi && showJsonInspection)
-                                  item(Icons.code, l.chatInspectJson,
-                                      onJsonInspection!),
-                                if (onDelete != null) ...[
-                                  if (primary.isNotEmpty ||
-                                      onRetryOrEdit != null ||
-                                      showRawData ||
-                                      showJsonInspection)
-                                    const Divider(height: 1),
-                                  item(Icons.delete_outline, l.actionDelete,
-                                      onDelete!,
-                                      destructive: true),
-                                ],
-                              ]),
-                          ]))));
-        });
-    if (context.mounted) action?.call();
+            }),
+        ContextualAction(icon: Icons.text_fields, label: l.chatSelectText,
+            onPressed: () => _selectText(context)),
+        if (isAi && onSave != null)
+          ContextualAction(icon: Icons.save_outlined, label: l.actionSave,
+              onPressed: onSave!),
+      ],
+      if (onRetryOrEdit != null)
+        ContextualAction(icon: isAi ? Icons.refresh : Icons.edit_outlined,
+            label: isAi ? l.actionRetry : l.actionEdit,
+            onPressed: onRetryOrEdit!),
+      if (isAi && showRawData)
+        ContextualAction(icon: Icons.data_exploration,
+            label: l.chatViewResponseData, onPressed: onViewRawData!),
+      if (isAi && showJsonInspection)
+        ContextualAction(icon: Icons.code, label: l.chatInspectJson,
+            onPressed: onJsonInspection!),
+      if (onDelete != null)
+        ContextualAction(icon: Icons.delete_outline, label: l.actionDelete,
+            destructive: true, onPressed: onDelete!),
+    ];
+    await showContextualActionMenu(
+      context: context,
+      title: timestamp ?? l.assistantMoreActions,
+      excerptWidget: text.isEmpty
+          ? null
+          : _excerpt(
+              text,
+              Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+      actions: actions,
+    );
   }
+
 }
 
 /// Sent messages have no persistent footer. Use the same commands as the

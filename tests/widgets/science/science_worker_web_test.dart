@@ -11,6 +11,11 @@ import 'package:stroom/widgets/science/science_cache_native.dart'
 import 'package:web/web.dart' as web;
 
 void main() {
+  test('default web cache revision matches renderer output settings', () {
+    expect(ScienceCache(store: ScienceStore('stroom-science-web-test')).revision,
+        'science-v1-1600');
+  });
+
   test('IndexedDB survives restart and evicts the deleted conversation',
       () async {
     var calls = 0;
