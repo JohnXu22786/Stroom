@@ -2506,7 +2506,11 @@ Future<AccountBrowser?> _loginBrowser(
   BuildContext context,
   String connectorType, {
   bool embedded = false,
+  bool website = false,
 }) => chooseAccountBrowser(
+  linuxSiteWindow: website && !kIsWeb && Platform.isLinux
+      ? () => const MethodChannel('stroom/site-window').invokeMethod<bool>('supported')
+      : null,
   platform: Theme.of(context).platform,
   windowsVersion: () => WebViewEnvironment.getAvailableVersion(),
   embedded: embedded,
@@ -6197,10 +6201,24 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     final uri = target();
     if (uri == null) return;
     final browser = await _loginBrowser(
-      context, _providerPresetId ?? _connectorType, embedded: website,
+      context, _providerPresetId ?? _connectorType, embedded: website, website: website,
     );
     if (!mounted || browser == null || uri != target() || _saving) return;
     if (website && browser == AccountBrowser.embedded) {
+      if (!kIsWeb && Platform.isLinux) {
+        try {
+          final opened = await const MethodChannel('stroom/site-window')
+              .invokeMethod<bool>('open', uri.toString());
+          if (opened == true) return;
+        } catch (_) {
+          // Keep the draft intact if the native window could not open.
+        }
+        if (mounted && !_saving && uri == target()) {
+          setState(() => _error = AppLocalizations.of(context)?.llmAccountGuideOpenLinkFailed ??
+              'Could not open the provider console. Try opening its official address in a browser.');
+        }
+        return;
+      }
       final base = _endpoint.text.trim();
       final original = widget.account;
       bool emptySiteDraft() => identical(widget.account, original) &&

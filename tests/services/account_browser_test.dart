@@ -12,6 +12,7 @@ void main() {
     bool? choice,
     bool ask = false,
     Future<String?> Function()? version,
+    Future<bool?> Function()? linux,
   }) async {
     var prompts = 0;
     final browser = await chooseAccountBrowser(
@@ -20,6 +21,7 @@ void main() {
       embedded: embedded,
       embeddedOnly: only,
       windowsVersion: version,
+      linuxSiteWindow: linux,
       supportsTab: () async {
         if (tab == null) throw UnsupportedError('no tab');
         return tab;
@@ -78,6 +80,20 @@ void main() {
       },
     );
   }
+  test('Linux offers WebKit only for supported website sign-in', () async {
+    const platform = TargetPlatform.linux;
+    expect(await resolve(platform, embedded: true, linux: () async => true,
+        choice: true, ask: true), AccountBrowser.embedded);
+    expect(await resolve(platform, embedded: true, linux: () async => true,
+        choice: false, ask: true), AccountBrowser.system);
+    expect(await resolve(platform, embedded: true, linux: () async => true,
+        ask: true), isNull);
+    expect(await resolve(platform, embedded: true, only: true,
+        linux: () async => true), isNull);
+    expect(await resolve(platform, embedded: true, linux: () async => throw StateError('missing')),
+        AccountBrowser.systemOnly);
+  });
+
   test('Linux offers no missing plugin or incompatible fallback', () async {
     expect(
       await resolve(TargetPlatform.linux, embedded: true),
