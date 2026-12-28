@@ -2832,6 +2832,7 @@ class LlmAccountConnectorService {
         _ => null,
       };
 
+  final _lastAppliedTurn = <String, int>{};
   final _renewedThrough = <String, int>{};
 
   static const rotatingCookieSites = {
@@ -3007,6 +3008,7 @@ class LlmAccountConnectorService {
         final session = _cookieSessions[ref];
         if (old == null || (session != null && session.stored != old) ||
             (session?.value ?? old) != turn.initial) return;
+        if (turn.started <= (_lastAppliedTurn[ref] ?? 0)) return;
         if (turn.revoked && turn.started <= (_renewedThrough[ref] ?? 0)) return;
         if (turn.revoked && expectedDeadlines == null) {
           noteRejectedCookie(active);
@@ -3060,6 +3062,7 @@ class LlmAccountConnectorService {
             }
             stored = value;
           }
+          _lastAppliedTurn[ref] = turn.started;
           _renewedThrough[ref] = WebsiteCookieTurn.latestStarted;
           _websiteCheckAfter.remove(ref);
         }
@@ -3125,6 +3128,7 @@ class LlmAccountConnectorService {
     try {
       final accounts = await listAccounts();
       final refs = accounts.map((a) => a.credentialRef).toSet();
+      _lastAppliedTurn.removeWhere((ref, _) => !refs.contains(ref));
       _renewedThrough.removeWhere((ref, _) => !refs.contains(ref));
       _cookieSessions.removeWhere((ref, _) => !refs.contains(ref));
       _cookieMaintenanceAttempt.removeWhere((ref, _) => !refs.contains(ref));
