@@ -9,8 +9,63 @@ const path = require('node:path');
 const { once } = require('node:events');
 const { spawn } = require('node:child_process');
 const test = require('node:test');
+const workerCompat = require('../assets/mobile-node/worker_compat.cjs');
+const { pathToFileURL } = require('node:url');
 
 const brokerPath = path.resolve(__dirname, '../assets/mobile-node/broker.cjs');
+
+test('fast-uri fallback is exact-path, exact-expression, and reports safe runtime state', () => {
+  const packageRoot = path.join(os.tmpdir(), 'stroom-worker-compat');
+  const fastUriPath = path.join(packageRoot, '@demo', 'server', 'node_modules', 'fast-uri', 'index.js');
+  const url = pathToFileURL(fastUriPath).href;
+  const messages = [];
+  let hook;
+  const state = workerCompat.installFastUriCompatibility({
+    packageRoot,
+    parentPort: { postMessage: frame => messages.push(frame) },
+    moduleApi: { registerHooks: hooks => { hook = hooks.load; } },
+    regexPropertyEscapes: false,
+  });
+  const source = 'const encodedASCIIHost = !/' + String.fromCharCode(92) +
+    'P{ASCII}/u.test(resolvedHost);';
+  const loaded = hook(url, {}, () => ({ format: 'module', source }));
+  assert.equal(state.fastUriFallback, 'APPLIED');
+  assert.equal(
+    loaded.source,
+    'const encodedASCIIHost = !/[^' + String.fromCharCode(92) +
+      'x00-' + String.fromCharCode(92) + 'x7f]/u.test(resolvedHost);',
+  );
+  assert.match(messages.at(-1).value, /REGEX_PROPERTY_ESCAPES_UNSUPPORTED_FAST_URI_FALLBACK_APPLIED$/);
+
+  const outside = pathToFileURL(path.join(os.tmpdir(), 'untrusted', 'fast-uri', 'index.js')).href;
+  const untouched = hook(outside, {}, () => ({ format: 'module', source }));
+  assert.equal(untouched.source, source);
+
+  const error = Object.assign(new SyntaxError('private file path /data/user/0'), {
+    code: 'ERR_UNKNOWN_FILE_EXTENSION',
+  });
+  const diagnostic = workerCompat.classifyConsoleError(['Error running script:', error], state);
+  assert.match(diagnostic, /^MCP_WORKER_DIAGNOSTIC_MODULE_FORMAT_SYNTAXERROR_ERR_UNKNOWN_FILE_EXTENSION_REGEX_PROPERTY_ESCAPES_UNSUPPORTED_FAST_URI_FALLBACK_APPLIED$/);
+  assert.doesNotMatch(diagnostic, /private|data\/user/);
+});
+
+test('unknown fast-uri source patterns and unapproved error codes stay untouched', () => {
+  const packageRoot = path.join(os.tmpdir(), 'stroom-worker-compat');
+  let hook;
+  const state = workerCompat.installFastUriCompatibility({
+    packageRoot,
+    moduleApi: { registerHooks: hooks => { hook = hooks.load; } },
+    regexPropertyEscapes: false,
+  });
+  const url = pathToFileURL(path.join(packageRoot, 'node_modules', 'fast-uri', 'index.js')).href;
+  const source = 'export const unchanged = true;';
+  assert.equal(hook(url, {}, () => ({ format: 'module', source })).source, source);
+  assert.equal(state.fastUriFallback, 'PATTERN_NOT_FOUND');
+  const privateCode = Object.assign(new Error('private path'), { code: 'PRIVATE_SECRET' });
+  const diagnostic = workerCompat.classifyConsoleError([privateCode], state);
+  assert.match(diagnostic, /^MCP_WORKER_DIAGNOSTIC_CONSOLE_ERROR_ERROR_REGEX_PROPERTY_ESCAPES_UNSUPPORTED_FAST_URI_FALLBACK_PATTERN_NOT_FOUND$/);
+  assert.doesNotMatch(diagnostic, /private|secret/);
+});
 
 function proof(token, challenge) {
   return crypto.createHmac('sha256', token).update(challenge, 'utf8').digest('hex');
@@ -205,6 +260,10 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'stroom-mobile-mcp-'));
   const stagedBroker = path.join(directory, 'broker.cjs');
   fs.copyFileSync(brokerPath, stagedBroker);
+  fs.copyFileSync(
+    path.resolve(__dirname, '../assets/mobile-node/worker_compat.cjs'),
+    path.join(directory, 'worker_compat.cjs'),
+  );
   const packageRoot = path.join(directory, 'mcp-packages');
   fs.writeFileSync(path.join(directory, 'packages.bundle.cjs'), `
     exports.manage = async ({ root, spec, action }) => {
@@ -261,6 +320,11 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
   });
   assert.ok(started.result, started.error);
   assert.equal(typeof started.result.serverId, 'string');
+  assert.match(
+    started.result.compatibility,
+    /^MCP_WORKER_COMPAT_REGEX_PROPERTY_ESCAPES_(?:SUPPORTED|UNSUPPORTED)_FAST_URI_FALLBACK_(?:NOT_NEEDED|PENDING|APPLIED|HOOK_UNAVAILABLE|SOURCE_UNAVAILABLE|PATTERN_NOT_FOUND|PATTERN_AMBIGUOUS)$/,
+  );
+  const compatibilitySuffix = started.result.compatibility.replace('MCP_WORKER_COMPAT_', '');
   const id = started.result.serverId;
   const value = 'MCP 工具 🙂';
   await host.request('mcp.write', { serverId: id, line: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'echo', params: { value } }) });
@@ -324,11 +388,11 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
     serverId: serverId(),
     command: 'node', args: [throwsSyntaxError], env: {}, packageRoot,
   });
-  assert.equal(failedStartup.error, 'MCP_WORKER_STARTUP_ERROR');
+  assert.equal(failedStartup.error, `MCP_WORKER_STARTUP_ERROR_${compatibilitySuffix}`);
   assert.equal(fs.readFileSync(counter, 'utf8'), 'x');
   const startupEvent = await host.nextEvent('failed startup error');
   assert.equal(startupEvent.type, 'error');
-  assert.equal(startupEvent.value, 'MCP_WORKER_RUNTIME_ERROR');
+  assert.equal(startupEvent.value, failedStartup.error);
   assert.equal((await host.nextEvent('failed startup exit')).event, 'mcp.exit');
 
   const consoleFailure = path.join(packageRoot, 'console-error-exit.cjs');
@@ -345,7 +409,7 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
   });
   assert.equal(
     diagnosedStartup.error,
-    'MCP_WORKER_DIAGNOSTIC_MODULE_NOT_FOUND_ERROR_ERR_MODULE_NOT_FOUND',
+    `MCP_WORKER_DIAGNOSTIC_MODULE_NOT_FOUND_ERROR_ERR_MODULE_NOT_FOUND_${compatibilitySuffix}`,
   );
   assert.doesNotMatch(diagnosedStartup.error, /private|data\/user/);
   assert.equal((await host.nextEvent('diagnosed worker exit')).id, diagnosedId);
@@ -361,7 +425,10 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
   const privateCodeStart = await host.request('mcp.start', {
     serverId: serverId(), command: 'node', args: [unapprovedCodeFailure], env: {}, packageRoot,
   });
-  assert.equal(privateCodeStart.error, 'MCP_WORKER_DIAGNOSTIC_CONSOLE_ERROR_ERROR');
+  assert.equal(
+    privateCodeStart.error,
+    `MCP_WORKER_DIAGNOSTIC_CONSOLE_ERROR_ERROR_${compatibilitySuffix}`,
+  );
   assert.doesNotMatch(privateCodeStart.error, /private|data\/user/);
   assert.equal((await host.nextEvent('unapproved worker exit')).event, 'mcp.exit');
 

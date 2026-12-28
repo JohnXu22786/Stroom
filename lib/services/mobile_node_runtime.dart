@@ -138,6 +138,12 @@ class MobileNodeRuntime {
         throw const FormatException(
             'Node broker returned an invalid MCP server id.');
       }
+      final compatibility = result['compatibility'];
+      if (compatibility is String &&
+          RegExp(r'^MCP_WORKER_COMPAT_[A-Z0-9_]{1,128}$')
+              .hasMatch(compatibility)) {
+        debugPrintSynchronously(compatibility);
+      }
       return serverId;
     } catch (_) {
       try {
@@ -570,6 +576,8 @@ class MobileNodeRuntime {
     await _stageAsset('packages.bundle.cjs',
         File(paths.join(directory.path, 'packages.bundle.cjs')));
     await _stageAsset('broker.cjs', target);
+    await _stageAsset('worker_compat.cjs',
+        File(paths.join(directory.path, 'worker_compat.cjs')));
     return target;
   }
 
