@@ -17,6 +17,7 @@ import '../utils/directory_store.dart';
 import '../utils/folder_path_utils.dart';
 import '../utils/natural_sort.dart';
 import '../utils/video_preview.dart';
+import '../widgets/browser_context_menu_guard.dart';
 import '../widgets/constrained_text.dart';
 import '../widgets/file_manager_utils.dart';
 import '../widgets/stroom_menu_style.dart';
@@ -128,12 +129,19 @@ class _UnifiedFilesBrowserPageState
   final _hoveredFolder = ValueNotifier<String?>(null);
   String? _requestedFolder;
   final _scaffoldKey = GlobalKey<ScaffoldState>();
+  final _entriesContextMenuArea = GlobalKey();
+  final _treeContextMenuArea = GlobalKey();
+  final _contextMenuGuardToken = Object();
   late final ProviderSubscription<int> _parentNavigationSubscription;
   late final ProviderSubscription<int> _filesResetSubscription;
 
   @override
   void initState() {
     super.initState();
+    BrowserContextMenuGuard.register(
+      _contextMenuGuardToken,
+      _containsContextMenuArea,
+    );
     final selection = widget.initialSelection;
     _requestedFolder =
         widget.initialFolder ??
@@ -173,6 +181,23 @@ class _UnifiedFilesBrowserPageState
     unawaited(_restorePreferences());
   }
 
+  bool _containsContextMenuArea(Offset position) {
+    if (!mounted ||
+        !widget.isVisible ||
+        !(ModalRoute.of(context)?.isCurrent ?? true) ||
+        FocusManager.instance.primaryFocus?.context?.widget is EditableText) {
+      return false;
+    }
+    for (final key in [_entriesContextMenuArea, _treeContextMenuArea]) {
+      final renderObject = key.currentContext?.findRenderObject();
+      if (renderObject is RenderBox && renderObject.hasSize) {
+        final origin = renderObject.localToGlobal(Offset.zero);
+        if ((origin & renderObject.size).contains(position)) return true;
+      }
+    }
+    return false;
+  }
+
   @override
   void didUpdateWidget(covariant UnifiedFilesBrowserPage oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -184,6 +209,7 @@ class _UnifiedFilesBrowserPageState
 
   @override
   void dispose() {
+    BrowserContextMenuGuard.unregister(_contextMenuGuardToken);
     _hoveredFolder.dispose();
     _refresh.dispose();
     _parentNavigationSubscription.close();
@@ -1052,6 +1078,7 @@ class _UnifiedFilesBrowserPageState
     }
     if (result.completed.isNotEmpty) {
       await _refresh.refresh();
+      if (!mounted) return;
       if (operation == UnifiedDestinationOperation.move) {
         setState(() {
           _selection.removeAll(result.completed.keys);
@@ -1067,6 +1094,32 @@ class _UnifiedFilesBrowserPageState
     final sources = _actionableSelection(paths ?? _activeSelection);
     if (sources.isEmpty) return;
     final strings = AppLocalizations.of(context)!;
+    final ordered = sources.toList()
+      ..sort((a, b) => a.length.compareTo(b.length));
+    final roots = <String>[];
+    for (final source in ordered) {
+      if (!roots.any((parent) => source.startsWith('$parent/'))) {
+        roots.add(source);
+      }
+    }
+    final plans = <(String, UnifiedFilePlan)>[];
+    try {
+      for (final source in roots) {
+        final plan = await UnifiedFileOperations.plan(
+          UnifiedFileAction.delete,
+          source,
+          protectedSources: sources,
+        );
+        plans.add((source, plan));
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(strings.fileManagerDeleteFailed(error))),
+      );
+      return;
+    }
+    if (!mounted) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -1097,24 +1150,11 @@ class _UnifiedFilesBrowserPageState
       ),
     );
     if (confirmed != true || !mounted) return;
-    final ordered = sources.toList()
-      ..sort((a, b) => a.length.compareTo(b.length));
-    final roots = <String>[];
-    for (final source in ordered) {
-      if (!roots.any((parent) => source.startsWith('$parent/'))) {
-        roots.add(source);
-      }
-    }
     Object? error;
     final completed = <String>{};
     final generation = _refresh.changeGeneration;
-    for (final source in roots) {
+    for (final (source, plan) in plans) {
       try {
-        final plan = await UnifiedFileOperations.plan(
-          UnifiedFileAction.delete,
-          source,
-          protectedSources: sources,
-        );
         await plan.commit();
         completed.add(source);
       } catch (caught) {
@@ -1706,7 +1746,14 @@ class _UnifiedFilesBrowserPageState
               if (open) _revealCurrentFolder();
             },
             drawer: width < 840
-                ? Drawer(child: SafeArea(child: _buildTree(strings)))
+                ? Drawer(
+                    child: SafeArea(
+                      child: KeyedSubtree(
+                        key: _treeContextMenuArea,
+                        child: _buildTree(strings),
+                      ),
+                    ),
+                  )
                 : null,
             appBar: AppBar(
               backgroundColor: Theme.of(context).colorScheme.surface,
@@ -1942,7 +1989,10 @@ class _UnifiedFilesBrowserPageState
                             if (_showTree && constraints.maxWidth >= 840) ...[
                               SizedBox(
                                 width: _treeWidth.clamp(200, 280),
-                                child: _buildTree(strings),
+                                child: KeyedSubtree(
+                                  key: _treeContextMenuArea,
+                                  child: _buildTree(strings),
+                                ),
                               ),
                               MouseRegion(
                                 cursor: SystemMouseCursors.resizeColumn,
@@ -1978,11 +2028,14 @@ class _UnifiedFilesBrowserPageState
                               ),
                             ],
                             Expanded(
-                              child: _buildEntries(
-                                strings,
-                                folders,
-                                files,
-                                compact: constraints.maxWidth < 840,
+                              child: KeyedSubtree(
+                                key: _entriesContextMenuArea,
+                                child: _buildEntries(
+                                  strings,
+                                  folders,
+                                  files,
+                                  compact: constraints.maxWidth < 840,
+                                ),
                               ),
                             ),
                             if (_showPreview &&

@@ -42,7 +42,7 @@ class _TransferBrowserStore extends DirectoryStore {
       'copy-me.txt': (size: 12, modified: DateTime(2025)),
       'move-me.txt': (size: 12, modified: DateTime(2025)),
     },
-    folders: {'Archive'},
+    folders: const <String>{},
   );
 }
 
@@ -353,7 +353,6 @@ void main() {
     await tester.runAsync(() async {
       final root = Directory(rootPath);
       await root.create(recursive: true);
-      await Directory('${root.path}/Archive').create();
       await File('${root.path}/copy-me.txt').writeAsString('copy payload');
       await File('${root.path}/move-me.txt').writeAsString('move payload');
     });
@@ -387,6 +386,16 @@ void main() {
       fail('Expected $path to ${exists ? 'exist' : 'be removed'}');
     }
 
+    Future<void> createDestination(String name) async {
+      await tester.tap(find.byIcon(Icons.create_new_folder_outlined));
+      await settlePage();
+      await tester.enterText(find.byType(TextField), name);
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Create'));
+      await settlePage();
+      expect(find.text(name), findsOneWidget);
+    }
+
     await tester.pumpWidget(
       ProviderScope(
         child: MaterialApp(
@@ -402,13 +411,14 @@ void main() {
     await settlePage();
     await tester.tap(find.text('Copy').last);
     await settlePage();
-    await tester.tap(find.text('Archive').last);
+    await createDestination('Copy destination');
+    await waitForFile('$rootPath/Copy destination/copy-me.txt', exists: false);
     await settlePage();
     await tester.tap(find.widgetWithText(FilledButton, 'Copy'));
-    await waitForFile('$rootPath/Archive/copy-me.txt', exists: true);
+    await waitForFile('$rootPath/Copy destination/copy-me.txt', exists: true);
     expect(
       await tester.runAsync(
-        () => File('$rootPath/Archive/copy-me.txt').readAsString(),
+        () => File('$rootPath/Copy destination/copy-me.txt').readAsString(),
       ),
       'copy payload',
     );
@@ -421,13 +431,13 @@ void main() {
     await settlePage();
     await tester.tap(find.text('Move').last);
     await settlePage();
-    await tester.tap(find.text('Archive').last);
-    await settlePage();
+    await createDestination('Move destination');
+    await waitForFile('$rootPath/Move destination/move-me.txt', exists: false);
     await tester.tap(find.widgetWithText(FilledButton, 'Move'));
     await waitForFile('$rootPath/move-me.txt', exists: false);
     expect(
       await tester.runAsync(
-        () => File('$rootPath/Archive/move-me.txt').readAsString(),
+        () => File('$rootPath/Move destination/move-me.txt').readAsString(),
       ),
       'move payload',
     );
