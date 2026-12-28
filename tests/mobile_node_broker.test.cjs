@@ -265,6 +265,19 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
     path.join(directory, 'worker_compat.cjs'),
   );
   const packageRoot = path.join(directory, 'mcp-packages');
+  const terminateCount = path.join(directory, 'terminate-count.txt');
+  const delayedTerminate = path.join(directory, 'delay-terminate.cjs');
+  fs.writeFileSync(delayedTerminate, `
+    const { Worker } = require('node:worker_threads');
+    const originalTerminate = Worker.prototype.terminate;
+    Worker.prototype.terminate = function () {
+      require('node:fs').appendFileSync(${JSON.stringify(terminateCount)}, 'called\\n');
+      return new Promise((resolve, reject) => setTimeout(() => {
+        try { Promise.resolve(originalTerminate.call(this)).then(resolve, reject); }
+        catch (error) { reject(error); }
+      }, 150));
+    };
+  `);
   fs.writeFileSync(path.join(directory, 'packages.bundle.cjs'), `
     exports.manage = async ({ root, spec, action }) => {
       if (!require('node:fs').statSync(root).isDirectory()) throw Error('missing root');
@@ -284,7 +297,11 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const host = createHost(server, token);
-  const child = spawn(process.execPath, [stagedBroker, '127.0.0.1', String(server.address().port), token], { stdio: 'ignore' });
+  const child = spawn(process.execPath, [
+    '--require', delayedTerminate,
+    stagedBroker, '127.0.0.1', String(server.address().port), token,
+  ], { stdio: 'ignore' });
+  const childExited = once(child, 'exit').then(([code]) => code);
   t.after(async () => {
     if (child.exitCode === null && child.signalCode === null) child.kill();
     host.close();
@@ -332,7 +349,8 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
   assert.equal(response.event, 'mcp.server');
   assert.equal(response.id, id);
   assert.equal(JSON.parse(response.value).params.value, value);
-  assert.deepEqual((await host.request('mcp.stop', { serverId: id })).result, { stopped: true });
+  assert.deepEqual((await host.request('mcp.stop', { serverId: id })).result,
+    { stopped: true });
   assert.equal((await host.nextEvent('direct worker exit')).event, 'mcp.exit');
 
   const packagePath = path.join(packageRoot, '@scope', 'fixture');
@@ -362,7 +380,18 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
   const npxResponse = await host.nextEvent('npx worker response');
   assert.equal(npxResponse.id, npxId);
   assert.equal(JSON.parse(npxResponse.value).params.value, value);
-  await host.request('mcp.stop', { serverId: npxId });
+  assert.equal((await manage('remove')).error, 'MCP_PACKAGE_IN_USE');
+  fs.writeFileSync(terminateCount, '');
+  const clientDisposal = host.request('mcp.stop', { serverId: npxId });
+  const duplicateDisposal = host.request('mcp.stop', { serverId: npxId });
+  const runtimeStop = host.request('runtime.stop');
+  assert.deepEqual((await runtimeStop).result, { stopped: true });
+  assert.deepEqual((await clientDisposal).result, { stopped: true });
+  assert.deepEqual((await duplicateDisposal).result, { stopped: true });
+  assert.equal(fs.readFileSync(terminateCount, 'utf8').trim().split('\n').length, 1);
+  assert.deepEqual((await host.request('runtime.start')).result, { started: true });
+  assert.deepEqual((await manage('remove')).result,
+    { name: '@scope/fixture', version: null, bytes: 0 });
   assert.equal((await host.nextEvent('npx worker exit')).event, 'mcp.exit');
   assert.ok((await manage('remove')).result);
   fs.writeFileSync(path.join(packagePath, 'package.json'), JSON.stringify({
@@ -478,4 +507,15 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
   assert.equal(JSON.parse(dynamicResponse.value).id, 4);
   await host.request('mcp.stop', { serverId: dynamicId });
   assert.equal((await host.nextEvent('CommonJS dynamic import exit')).event, 'mcp.exit');
+
+  const shutdownStarted = await host.request('mcp.start', {
+    serverId: serverId(), command: 'node', args: [fixture], env: {}, packageRoot,
+  });
+  assert.ok(shutdownStarted.result, shutdownStarted.error);
+  const unawaitedDisposal = host.request('mcp.stop', {
+    serverId: shutdownStarted.result.serverId,
+  });
+  assert.deepEqual((await host.request('runtime.shutdown')).result, { shutdown: true });
+  assert.deepEqual((await unawaitedDisposal).result, { stopped: true });
+  assert.equal(await childExited, 0);
 });

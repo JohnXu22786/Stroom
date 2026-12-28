@@ -21,6 +21,8 @@ const servers = new Map();
 // Keep the entry registered until actual exit, even after mcp.stop removes
 // the server from the message routing table.
 const runningEntries = new Map();
+const workerTerminations = new Map();
+const stoppingServers = new Map();
 let changingPackages = false;
 const startingServers = new Set();
 const cancelledStarts = new Set();
@@ -94,6 +96,25 @@ function hasValidProof(actual, challenge) {
   return received.length === expected.length && crypto.timingSafeEqual(received, expected);
 }
 
+function terminateWorker(worker) {
+  let termination = workerTerminations.get(worker);
+  if (termination) return termination;
+  termination = Promise.resolve().then(() => worker.terminate());
+  workerTerminations.set(worker, termination);
+  termination.then(
+    () => {
+      workerTerminations.delete(worker);
+      runningEntries.delete(worker);
+    },
+    () => workerTerminations.delete(worker),
+  );
+  return termination;
+}
+
+function terminateRunningWorkers() {
+  return Promise.all([...runningEntries.keys()].map(terminateWorker));
+}
+
 function cleanupArtifacts() {
   for (const file of [__filename, shutdownFile, workerShimFile]) {
     try { fs.rmSync(file, { force: true }); } catch (_) {}
@@ -105,7 +126,7 @@ function stopHost(socket = currentSocket) {
   clearInterval(shutdownPoll);
   if (retryTimer) clearTimeout(retryTimer);
   socket?.destroy();
-  for (const server of servers.values()) server.worker.terminate().catch(() => {});
+  for (const worker of runningEntries.keys()) terminateWorker(worker).catch(() => {});
   servers.clear();
   startingServers.clear();
   cancelledStarts.clear();
@@ -190,7 +211,7 @@ function handle(request, socket) {
     case 'runtime.stop':
       active = false;
       for (const id of startingServers) cancelledStarts.add(id);
-      return Promise.all([...servers.values()].map(server => server.worker.terminate()))
+      return terminateRunningWorkers()
         .then(() => { servers.clear(); return { stopped: true }; });
     case 'runtime.echo':
       if (!active) throw new Error('Broker session is stopped');
@@ -223,7 +244,7 @@ function handle(request, socket) {
           !env || typeof env !== 'object' || Array.isArray(env) ||
           typeof packageRoot !== 'string') throw new Error('Invalid MCP server configuration');
       if (typeof serverId !== 'string' || !/^mcp-[0-9a-f]{64}$/.test(serverId) ||
-          servers.has(serverId) || startingServers.has(serverId)) throw new Error('Invalid or duplicate MCP server id');
+          servers.has(serverId) || startingServers.has(serverId) || stoppingServers.has(serverId)) throw new Error('Invalid or duplicate MCP server id');
       const id = serverId;
       startingServers.add(id);
       const root = packageDirectory(packageRoot);
@@ -429,10 +450,18 @@ function handle(request, socket) {
     case 'mcp.stop': {
       const id = String(request.params.serverId);
       if (startingServers.has(id)) cancelledStarts.add(id);
+      const stopping = stoppingServers.get(id);
+      if (stopping) return stopping;
       const server = servers.get(id);
       if (!server) return { stopped: true };
       servers.delete(id);
-      return server.worker.terminate().then(() => ({ stopped: true }));
+      const termination = terminateWorker(server.worker).then(() => ({ stopped: true }));
+      stoppingServers.set(id, termination);
+      termination.then(
+        () => stoppingServers.delete(id),
+        () => stoppingServers.delete(id),
+      );
+      return termination;
     }
     case 'runtime.shutdown':
       active = false;
@@ -440,7 +469,7 @@ function handle(request, socket) {
       clearInterval(shutdownPoll);
       if (retryTimer) clearTimeout(retryTimer);
       for (const id of startingServers) cancelledStarts.add(id);
-      return Promise.all([...servers.values()].map(server => server.worker.terminate()))
+      return terminateRunningWorkers()
         .then(() => {
           servers.clear();
           setImmediate(() => {
