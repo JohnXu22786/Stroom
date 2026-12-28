@@ -1010,14 +1010,19 @@ class _UnifiedFileDropTargetState extends State<UnifiedFileDropTarget> {
         if (!isActive()) return;
         final bookmark = item.extraAppleBookmark;
         if (bookmark != null) {
-          final accessed = await DesktopDrop.instance
-              .startAccessingSecurityScopedResource(bookmark: bookmark);
-          if (!accessed) {
+          try {
+            final accessed = await DesktopDrop.instance
+                .startAccessingSecurityScopedResource(bookmark: bookmark);
+            if (!accessed) {
+              deniedPaths.add(item.path);
+              accessFailures.add('${item.path}: Unable to access dropped item');
+              continue;
+            }
+            bookmarks.add(bookmark);
+          } catch (error) {
             deniedPaths.add(item.path);
-            accessFailures.add('${item.path}: Unable to access dropped item');
-            continue;
+            accessFailures.add('${item.path}: $error');
           }
-          bookmarks.add(bookmark);
           if (!isActive()) return;
         }
       }
