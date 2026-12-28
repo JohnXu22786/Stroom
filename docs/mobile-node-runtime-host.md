@@ -60,16 +60,30 @@ Node runs the bundled JavaScript broker and connects to a Dart-owned server on
 127.0.0.1 using a fresh 256-bit token. The server accepts loopback peers only.
 Requests and responses use a correlated JSON-lines envelope, with a 1 MiB
 frame limit, 60-second startup timeout, and 15-second request timeout. The API
-exposes `request(method, params)`, plus health and UTF-8 echo probes. The broker
-is intentionally small; it does not spawn subprocesses or install packages.
+exposes `request(method, params)`, plus health and UTF-8 echo probes. Mobile
+local MCP servers run as Node `worker_threads` as their actual main entrypoint,
+with a preloaded input/output shim for line-oriented stdio. The Dart MCP client uses the same initialize, list, and
+call flow as desktop stdio; Android and iOS do not use `Process.start`.
+`npx -y package[@version] [server arguments...]` resolves an already installed
+package inside the app-private package root. Package installation and management
+remain a separate feature.
 `runtime.stop` stops the active broker session while keeping the single Node
 engine and loopback listener available for a later `runtime.start`. Socket
 disconnects retry the authenticated connection with bounded backoff. The
 terminal `shutdown()` API ends Node naturally; the process-wide engine cannot
 be initialized again until the app process is restarted.
 
+The stable package root is `<application-support>/mcp-packages/`. The next
+installer phase should store each package under its npm name relative to that
+root (for example `@scope/name`), with `package.json` recording the installed
+version. `npx` version selectors choose the matching installed package version;
+the broker accepts exact `major.minor.patch` versions or `latest` and never
+downloads packages or starts a shell. A direct `node`
+configuration may use an entry script contained under the same root.
+
 The integration test checks Node v26.15.1, round-trips multilingual text,
-stops the broker, and starts it again. CI prints the first-start-to-probe time
+lists and calls tools through a local MCP fixture, exercises worker crash
+recovery, stops the broker, and starts it again. CI prints the first-start-to-probe time
 and reports the APK/app and staged runtime sizes. These measurements are for
 GitHub-hosted simulators and should not be used as production budgets. The
 upstream Android x86_64 library is about 86.3 MB. The staged iOS simulator

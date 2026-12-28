@@ -16,6 +16,10 @@ function proof(token, challenge) {
   return crypto.createHmac('sha256', token).update(challenge, 'utf8').digest('hex');
 }
 
+function serverId() {
+  return `mcp-${crypto.randomBytes(32).toString('hex')}`;
+}
+
 function createHost(server, token) {
   let brokerSocket;
   let brokerAuthenticatedResolve;
@@ -30,6 +34,8 @@ function createHost(server, token) {
   let hostChallenge;
   let nextId = 0;
   const pending = new Map();
+  const events = [];
+  const eventWaiters = [];
   const sockets = new Set();
 
   server.on('connection', socket => {
@@ -45,6 +51,12 @@ function createHost(server, token) {
       while ((newline = buffer.indexOf('\n')) >= 0) {
         const frame = JSON.parse(buffer.slice(0, newline));
         buffer = buffer.slice(newline + 1);
+        if (frame.event) {
+          const waiter = eventWaiters.shift();
+          if (waiter) waiter(frame);
+          else events.push(frame);
+          continue;
+        }
         if (handshakeStage === 0) {
           assert.equal(frame.type, 'hello');
           assert.equal(frame.token, undefined, 'broker must not disclose its shared secret');
@@ -130,6 +142,13 @@ function createHost(server, token) {
         brokerSocket.write(`${JSON.stringify({ id, method, params })}\n`);
       });
     },
+    nextEvent(label = 'event') {
+      if (events.length) return Promise.resolve(events.shift());
+      return new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => reject(new Error(`Timed out waiting for broker ${label}`)), 3000);
+        eventWaiters.push(frame => { clearTimeout(timeout); resolve(frame); });
+      });
+    },
   };
 }
 
@@ -179,4 +198,138 @@ test('broker authenticates both loopback peers and serves lifecycle plus UTF-8 r
   assert.deepEqual((await host.request('runtime.shutdown')).result, { shutdown: true });
   const code = await childExited;
   assert.equal(code, 0);
+});
+
+test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it', { timeout: 10000 }, async t => {
+  const token = crypto.randomBytes(32).toString('hex');
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'stroom-mobile-mcp-'));
+  const stagedBroker = path.join(directory, 'broker.cjs');
+  fs.copyFileSync(brokerPath, stagedBroker);
+  const packageRoot = path.join(directory, 'mcp-packages');
+  fs.mkdirSync(packageRoot);
+  const fixture = path.join(packageRoot, 'fixture.cjs');
+  fs.writeFileSync(fixture, "#!/usr/bin/env node\n'use strict';\nif (require.main !== module) throw new Error('entrypoint was not loaded as main');\nlet input = '';\nprocess.stdin.on('data', chunk => { input += chunk.toString('utf8'); let newline; while ((newline = input.indexOf('\\n')) >= 0) { const output = Buffer.from(input.slice(0, newline) + '\\n'); const emoji = output.indexOf(Buffer.from('🙂')); const split = emoji < 0 ? output.length : emoji + 2; process.stdout.write(output.subarray(0, split)); process.stdout.write(output.subarray(split)); input = input.slice(newline + 1); } });\n");
+  const server = net.createServer();
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const host = createHost(server, token);
+  const child = spawn(process.execPath, [stagedBroker, '127.0.0.1', String(server.address().port), token], { stdio: 'ignore' });
+  t.after(async () => {
+    if (child.exitCode === null && child.signalCode === null) child.kill();
+    host.close();
+    server.close();
+    if (server.listening) await once(server, 'close');
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+  await host.brokerAuthenticated;
+  const started = await host.request('mcp.start', {
+    serverId: serverId(),
+    command: 'node', args: [fixture], env: {}, packageRoot,
+  });
+  assert.ok(started.result, started.error);
+  assert.equal(typeof started.result.serverId, 'string');
+  const id = started.result.serverId;
+  const value = 'MCP 工具 🙂';
+  await host.request('mcp.write', { serverId: id, line: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'echo', params: { value } }) });
+  const response = await host.nextEvent('direct worker response');
+  assert.equal(response.event, 'mcp.server');
+  assert.equal(response.id, id);
+  assert.equal(JSON.parse(response.value).params.value, value);
+  assert.deepEqual((await host.request('mcp.stop', { serverId: id })).result, { stopped: true });
+  assert.equal((await host.nextEvent('direct worker exit')).event, 'mcp.exit');
+
+  const packagePath = path.join(packageRoot, '@scope', 'fixture');
+  fs.mkdirSync(path.join(packagePath, 'dist'), { recursive: true });
+  fs.writeFileSync(path.join(packagePath, 'package.json'), JSON.stringify({
+    name: '@scope/fixture', version: '1.2.3', bin: { 'alternate-cli-name': 'dist/server.cjs' },
+  }));
+  fs.copyFileSync(fixture, path.join(packagePath, 'dist/server.cjs'));
+  const npxStarted = await host.request('mcp.start', {
+    serverId: serverId(),
+    command: 'npx',
+    args: ['-y', '@scope/fixture@1.2.3', '--server-flag'],
+    env: {},
+    packageRoot,
+  });
+  const npxId = npxStarted.result.serverId;
+  await host.request('mcp.write', { serverId: npxId, line: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'echo', params: { value } }) });
+  const npxResponse = await host.nextEvent('npx worker response');
+  assert.equal(npxResponse.id, npxId);
+  assert.equal(JSON.parse(npxResponse.value).params.value, value);
+  await host.request('mcp.stop', { serverId: npxId });
+  assert.equal((await host.nextEvent('npx worker exit')).event, 'mcp.exit');
+  fs.writeFileSync(path.join(packagePath, 'package.json'), JSON.stringify({
+    name: '@scope/fixture', version: '2.0.0', bin: { 'alternate-cli-name': 'dist/server.cjs' },
+  }));
+  const upgraded = await host.request('mcp.start', {
+    serverId: serverId(),
+    command: 'npx', args: ['-y', '@scope/fixture@2.0.0'], env: {}, packageRoot,
+  });
+  assert.ok(upgraded.result, upgraded.error);
+  await host.request('mcp.stop', { serverId: upgraded.result.serverId });
+  assert.equal((await host.nextEvent('upgraded worker exit')).event, 'mcp.exit');
+  const unsupportedVersion = await host.request('mcp.start', {
+    serverId: serverId(),
+    command: 'npx', args: ['-y', '@scope/fixture@2'], env: {}, packageRoot,
+  });
+  assert.equal(unsupportedVersion.error, 'Broker request failed');
+
+  const counter = path.join(packageRoot, 'syntax-effect.txt');
+  const throwsSyntaxError = path.join(packageRoot, 'throws-syntax-error.cjs');
+  fs.writeFileSync(throwsSyntaxError, `require('node:fs').appendFileSync(${JSON.stringify(counter)}, 'x'); throw new SyntaxError('runtime failure');\n`);
+  const failedStartup = await host.request('mcp.start', {
+    serverId: serverId(),
+    command: 'node', args: [throwsSyntaxError], env: {}, packageRoot,
+  });
+  assert.equal(failedStartup.error, 'Broker request failed');
+  assert.equal(fs.readFileSync(counter, 'utf8'), 'x');
+  assert.equal((await host.nextEvent('failed startup error')).type, 'error');
+  assert.equal((await host.nextEvent('failed startup exit')).event, 'mcp.exit');
+
+  const outside = path.join(directory, 'outside.cjs');
+  fs.writeFileSync(outside, 'module.exports = {};\n');
+  fs.symlinkSync(outside, path.join(packageRoot, 'escape.cjs'));
+  const escaped = await host.request('mcp.start', {
+    serverId: serverId(),
+    command: 'node', args: ['escape.cjs'], env: {}, packageRoot,
+  });
+  assert.equal(escaped.error, 'Broker request failed');
+  const directoryEntry = path.join(packageRoot, 'entry-directory');
+  fs.mkdirSync(directoryEntry);
+  fs.writeFileSync(path.join(directoryEntry, 'package.json'), JSON.stringify({ main: '../../outside.cjs' }));
+  const directoryStart = await host.request('mcp.start', {
+    serverId: serverId(),
+    command: 'node', args: ['entry-directory'], env: {}, packageRoot,
+  });
+  assert.equal(directoryStart.error, 'Broker request failed');
+
+  const esmFixture = path.join(packageRoot, 'fixture.mjs');
+  fs.writeFileSync(esmFixture, "import { setTimeout as delay } from 'node:timers/promises';\nawait delay(1);\nif (import.meta.main) setTimeout(() => process.stdin.on('data', chunk => process.stdout.write(chunk)), 50);\n");
+  const esmStarted = await host.request('mcp.start', {
+    serverId: serverId(),
+    command: 'node', args: [esmFixture], env: {}, packageRoot,
+  });
+  const esmId = esmStarted.result.serverId;
+  await host.request('mcp.write', { serverId: esmId, line: '{"jsonrpc":"2.0","id":3}' });
+  const esmResponse = await host.nextEvent('esm worker response');
+  assert.equal(esmResponse.id, esmId);
+  assert.equal(JSON.parse(esmResponse.value).id, 3);
+  await host.request('mcp.stop', { serverId: esmId });
+  assert.equal((await host.nextEvent('esm worker exit')).event, 'mcp.exit');
+
+  fs.writeFileSync(path.join(packageRoot, 'dynamic-dependency.mjs'), "export const transportReady = true;\n");
+  const cjsImportFixture = path.join(packageRoot, 'dynamic-import.cjs');
+  fs.writeFileSync(cjsImportFixture, "process.stdin.on('data', async chunk => { const { transportReady } = await import('./dynamic-dependency.mjs'); if (transportReady) process.stdout.write(chunk); });\n");
+  const dynamicStarted = await host.request('mcp.start', {
+    serverId: serverId(),
+    command: 'node', args: [cjsImportFixture], env: {}, packageRoot,
+  });
+  assert.ok(dynamicStarted.result, dynamicStarted.error);
+  const dynamicId = dynamicStarted.result.serverId;
+  await host.request('mcp.write', { serverId: dynamicId, line: '{"jsonrpc":"2.0","id":4}' });
+  const dynamicResponse = await host.nextEvent('CommonJS dynamic import response');
+  assert.equal(dynamicResponse.id, dynamicId);
+  assert.equal(JSON.parse(dynamicResponse.value).id, 4);
+  await host.request('mcp.stop', { serverId: dynamicId });
+  assert.equal((await host.nextEvent('CommonJS dynamic import exit')).event, 'mcp.exit');
 });

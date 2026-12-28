@@ -5,11 +5,17 @@ import 'dart:io' show Process, ProcessStartMode;
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/foundation.dart'
-    show debugPrint, kIsWeb, visibleForTesting;
+    show
+        debugPrint,
+        defaultTargetPlatform,
+        kIsWeb,
+        TargetPlatform,
+        visibleForTesting;
 
 import '../models/mcp.dart';
 import 'sse_client.dart';
 import 'app_log_service.dart';
+import 'mobile_node_runtime.dart';
 
 // ============================================================================
 // MCP 远程传输函数类型（可注入以便测试）
@@ -178,10 +184,13 @@ enum _McpClientState { created, connecting, connected, disconnected, disposed }
 /// - **sse / streamable HTTP**: 全端可用（使用 HTTP POST + SSE 响应，
 ///   支持所有平台的条件导出 SSE 客户端）
 class McpClient {
+  static final MobileNodeRuntime _mobileNodeRuntime = MobileNodeRuntime.shared;
   final McpServerConfig config;
 
   _McpClientState _state = _McpClientState.created;
   Process? _process;
+  String? _mobileServerId;
+  StreamSubscription<MobileNodeEvent>? _mobileEventSubscription;
   StreamSubscription<String>? _stdoutSubscription;
   StreamSubscription<String>? _stderrSubscription;
 
@@ -323,6 +332,12 @@ class McpClient {
   /// 是否已释放
   bool get isDisposed => _state == _McpClientState.disposed;
 
+  bool get _usesMobileStdio =>
+      config.transportType == McpTransportType.stdio &&
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
   /// 获取缓存的工具列表
   List<McpTool> get cachedTools => List.unmodifiable(_cachedTools);
 
@@ -363,6 +378,7 @@ class McpClient {
       switch (config.transportType) {
         case McpTransportType.stdio:
           await _connectStdio();
+          if (_state == _McpClientState.disposed) return false;
           await _sendInitialize();
         case McpTransportType.sse:
           // _connectSse 内部自行发送 initialize（streamable HTTP 模式下
@@ -373,11 +389,18 @@ class McpClient {
       // 连接期间被 dispose()：不复活已释放的客户端（否则后续
       // callTool 会对空 _process/已取消的 SSE 请求超时 30s）。
       if (_state == _McpClientState.disposed) return false;
+      if (_usesMobileStdio && _mobileServerId == null) {
+        throw StateError(
+            'Mobile MCP worker disconnected during initialization.');
+      }
       _state = _McpClientState.connected;
       await AppLogService.info('McpClient', 'MCP 服务器连接成功: ${config.name}');
       return true;
     } catch (e) {
       debugPrint('McpClient.connect failed for ${config.name}: $e');
+      if (_usesMobileStdio && _mobileServerId != null) {
+        _failMobileSession(Exception('Mobile MCP connection failed.'));
+      }
       // dispose() 后的失败不得把 disposed 状态覆盖回 disconnected
       //（否则后续 connect() 会重新拉起一个已释放客户端的连接）。
       if (_state != _McpClientState.disposed) {
@@ -392,6 +415,56 @@ class McpClient {
     // stdio 传输仅桌面端可用（iOS/Android/Web 不支持启动子进程）
     if (kIsWeb) {
       throw UnsupportedError('stdio MCP 在 Web 平台上不可用。请使用 SSE (远程) MCP 服务器。');
+    }
+
+    if (_usesMobileStdio) {
+      final root = await _mobileNodeRuntime.packageRoot;
+      if (_state == _McpClientState.disposed) return;
+      _mobileEventSubscription = _mobileNodeRuntime.events.listen((event) {
+        if (event.serverId != _mobileServerId) return;
+        if (event.kind == 'stdout' && event.value != null) {
+          _handleMessage(event.value!);
+        } else if (event.kind == 'exit' || event.kind == 'error') {
+          final error = Exception(
+            event.kind == 'exit'
+                ? 'MCP server exited unexpectedly with code ${event.exitCode}.'
+                : 'MCP server worker failed.',
+          );
+          if (_state != _McpClientState.disposed) {
+            _state = _McpClientState.disconnected;
+          }
+          _mobileServerId = null;
+          _completePendingRequestsWithError(error);
+          unawaited(_mobileEventSubscription?.cancel());
+          _mobileEventSubscription = null;
+          if (event.kind == 'error') {
+            unawaited(
+              _mobileNodeRuntime
+                  .stopMcpServer(event.serverId)
+                  .catchError((_) {}),
+            );
+          }
+        }
+      });
+      try {
+        _mobileServerId = await _mobileNodeRuntime.startMcpServerAt(
+          command: config.command!,
+          args: List<String>.from(config.args ?? const []),
+          env: Map<String, String>.from(config.env),
+          packageRoot: root.path,
+        );
+        if (_state == _McpClientState.disposed) {
+          await _mobileEventSubscription?.cancel();
+          _mobileEventSubscription = null;
+          await _mobileNodeRuntime.stopMcpServer(_mobileServerId!);
+          _mobileServerId = null;
+        }
+      } catch (_) {
+        await _mobileEventSubscription?.cancel();
+        _mobileEventSubscription = null;
+        rethrow;
+      }
+      return;
     }
 
     try {
@@ -675,15 +748,22 @@ class McpClient {
 
   Future<void> _sendInitialize() async {
     await AppLogService.info('McpClient', '发送 initialize 请求: ${config.name}');
-    final request = JsonRpcUtils.buildRequest('initialize', {
+    final params = {
       'protocolVersion': '2024-11-05',
       'capabilities': {},
       'clientInfo': {
         'name': 'stroom',
         'version': '0.2.13',
       },
-    });
-    await _sendMessage(request);
+    };
+    if (_usesMobileStdio) {
+      if (_mobileServerId == null) {
+        throw StateError('Mobile MCP worker is not connected.');
+      }
+      await _sendRequest('initialize', params);
+    } else {
+      await _sendMessage(JsonRpcUtils.buildRequest('initialize', params));
+    }
 
     // 发送 notifications/initialized 通知（无 id，符合 MCP 规范）
     final notification =
@@ -697,7 +777,15 @@ class McpClient {
 
     switch (config.transportType) {
       case McpTransportType.stdio:
-        _process?.stdin.writeln(message);
+        final serverId = _mobileServerId;
+        if (_usesMobileStdio) {
+          if (serverId == null) {
+            throw StateError('Mobile MCP worker is not connected.');
+          }
+          await _mobileNodeRuntime.writeMcpServer(serverId, message);
+        } else {
+          _process?.stdin.writeln(message);
+        }
         break;
       case McpTransportType.sse:
         if (_mode == _RemoteMode.streamableHttp) {
@@ -837,8 +925,9 @@ class McpClient {
       // onError/onDone 兜底）重复到达，二次 complete 会抛 StateError。
       if (completer != null && !completer.isCompleted) {
         if (msg.error != null) {
-          completer.completeError(
-              Exception('MCP error: ${msg.error!['message'] ?? msg.error}'));
+          completer.completeError(_McpServerException(
+            'MCP error: ${msg.error!['message'] ?? msg.error}',
+          ));
         } else {
           completer.complete(msg.result ?? {});
         }
@@ -922,23 +1011,52 @@ class McpClient {
     final request = McpMessage.request(method, params);
     final completer = Completer<Map<String, dynamic>>();
     _pendingRequests[request.id!] = completer;
+    // The broker write is asynchronous. Attach an error listener before it so
+    // disposal/disconnection cannot surface an unhandled completer error.
+    unawaited(completer.future
+        .then<void>((_) {}, onError: (Object _, StackTrace _) {}));
 
-    await _sendMessage(request.toJsonString());
+    try {
+      await _sendMessage(request.toJsonString());
+      return await completer.future.timeout(
+        const Duration(seconds: 30),
+        onTimeout: () {
+          _pendingRequests.remove(request.id);
+          if (config.transportType == McpTransportType.sse &&
+              _state != _McpClientState.disposed) {
+            _state = _McpClientState.disconnected;
+          } else if (_mobileServerId != null) {
+            _failMobileSession(
+              TimeoutException('MCP request timed out: $method'),
+            );
+          }
+          throw TimeoutException('MCP request timed out: $method');
+        },
+      );
+    } catch (error) {
+      _pendingRequests.remove(request.id);
+      if (_mobileServerId != null &&
+          (method == 'initialize' || error is! _McpServerException)) {
+        _failMobileSession(Exception('Mobile MCP request failed: $method'));
+      }
+      rethrow;
+    }
+  }
 
-    return await completer.future.timeout(
-      const Duration(seconds: 30),
-      onTimeout: () {
-        // 超时：清除 pending，避免 completer 永久残留（下次同名请求/
-        // 断线清理会重复 complete）。仅远程传输标记断开以便重连——stdio
-        // 进程的断开由进程退出回调负责，此处不改变其语义。
-        _pendingRequests.remove(request.id);
-        if (config.transportType == McpTransportType.sse &&
-            _state != _McpClientState.disposed) {
-          _state = _McpClientState.disconnected;
-        }
-        throw TimeoutException('MCP request timed out: $method');
-      },
-    );
+  void _failMobileSession(Exception error) {
+    final serverId = _mobileServerId;
+    _mobileServerId = null;
+    unawaited(_mobileEventSubscription?.cancel());
+    _mobileEventSubscription = null;
+    if (_state != _McpClientState.disposed) {
+      _state = _McpClientState.disconnected;
+    }
+    _completePendingRequestsWithError(error);
+    if (serverId != null) {
+      unawaited(
+        _mobileNodeRuntime.stopMcpServer(serverId).catchError((_) {}),
+      );
+    }
   }
 
   /// Complete all pending requests with an error (e.g., on connection drop).
@@ -961,6 +1079,8 @@ class McpClient {
     _stdoutSubscription = null;
     _stderrSubscription?.cancel();
     _stderrSubscription = null;
+    _mobileEventSubscription?.cancel();
+    _mobileEventSubscription = null;
 
     // Cancel SSE subscription and in-flight requests
     _sseSubscription?.cancel();
@@ -982,11 +1102,27 @@ class McpClient {
     // 完成所有挂起的请求（带错误）
     _completePendingRequestsWithError(Exception('Client disposed'));
 
+    final mobileServerId = _mobileServerId;
+    _mobileServerId = null;
+    if (mobileServerId != null) {
+      unawaited(
+        _mobileNodeRuntime.stopMcpServer(mobileServerId).catchError((_) {}),
+      );
+    }
     _process?.kill();
     _process = null;
     _cachedTools = [];
     AppLogService.info('McpClient', 'MCP 客户端已释放: ${config.name}');
   }
+}
+
+class _McpServerException implements Exception {
+  const _McpServerException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
 }
 
 // ============================================================================

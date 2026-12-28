@@ -3,6 +3,8 @@
 const net = require('node:net');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
+const { Worker } = require('node:worker_threads');
+const path = require('node:path');
 
 const [host, portText, token] = process.argv.slice(2);
 const port = Number(portText);
@@ -15,10 +17,58 @@ let terminal = false;
 let retryDelayMs = 100;
 let retryTimer = null;
 let currentSocket = null;
+const servers = new Map();
+const startingServers = new Set();
+const cancelledStarts = new Set();
+const wiredServerSockets = new WeakSet();
 let disconnectedAt = Date.now();
 const shutdownFile = `${__filename}.${token}.shutdown`;
+const workerShimFile = `${__filename}.${token}.worker.cjs`;
 const maxFrameBytes = 1024 * 1024;
 const maxReconnectMs = 120000;
+const workerShim = `
+'use strict';
+const { parentPort, workerData } = require('node:worker_threads');
+if (workerData && workerData.stroomMobileMcpWorker === true) {
+const output = process.stdout;
+output.write = (chunk, encoding, callback) => {
+  parentPort.postMessage({ type: 'stdout', value: Buffer.isBuffer(chunk) || chunk instanceof Uint8Array ? chunk : Buffer.from(String(chunk), typeof encoding === 'string' ? encoding : 'utf8') });
+  if (typeof encoding === 'function') encoding();
+  if (typeof callback === 'function') callback();
+  return true;
+};
+const stdin = process.stdin;
+const pendingInput = [];
+let pendingInputBytes = 0;
+const originalOn = stdin.on.bind(stdin);
+stdin.on = (event, listener) => {
+  const result = originalOn(event, listener);
+  if (event === 'data' && pendingInputBytes > 0) {
+    for (const chunk of pendingInput) stdin.emit('data', chunk);
+    pendingInput.length = 0;
+    pendingInputBytes = 0;
+  }
+  return result;
+};
+stdin.addListener = stdin.on;
+for (const [key, value] of Object.entries(workerData.env)) process.env[key] = value;
+parentPort.on('message', value => {
+  if (value.type === 'stdin') {
+    const chunk = Buffer.from(value.value, 'utf8');
+    if (stdin.listenerCount('data') > 0) stdin.emit('data', chunk);
+    else {
+      pendingInputBytes += chunk.length;
+      if (pendingInputBytes > 1024 * 1024) {
+        parentPort.postMessage({ type: 'error', value: 'MCP input buffer exceeds the 1 MiB limit' });
+        parentPort.close();
+        process.exit(1);
+      } else pendingInput.push(chunk);
+    }
+  } else if (value.type === 'close') stdin.emit('end');
+});
+setImmediate(() => parentPort.postMessage({ type: 'ready' }));
+}
+`;
 
 function proof(challenge) {
   return crypto.createHmac('sha256', token).update(challenge, 'utf8').digest('hex');
@@ -32,7 +82,7 @@ function hasValidProof(actual, challenge) {
 }
 
 function cleanupArtifacts() {
-  for (const file of [__filename, shutdownFile]) {
+  for (const file of [__filename, shutdownFile, workerShimFile]) {
     try { fs.rmSync(file, { force: true }); } catch (_) {}
   }
 }
@@ -42,6 +92,10 @@ function stopHost(socket = currentSocket) {
   clearInterval(shutdownPoll);
   if (retryTimer) clearTimeout(retryTimer);
   socket?.destroy();
+  for (const server of servers.values()) server.worker.terminate().catch(() => {});
+  servers.clear();
+  startingServers.clear();
+  cancelledStarts.clear();
   cleanupArtifacts();
 }
 
@@ -66,21 +120,198 @@ function handle(request, socket) {
       return { started: true };
     case 'runtime.stop':
       active = false;
-      return { stopped: true };
+      for (const id of startingServers) cancelledStarts.add(id);
+      return Promise.all([...servers.values()].map(server => server.worker.terminate()))
+        .then(() => { servers.clear(); return { stopped: true }; });
     case 'runtime.echo':
       if (!active) throw new Error('Broker session is stopped');
       if (typeof request.params.value !== 'string') throw new Error('echo.value must be a string');
       return { value: request.params.value };
+    case 'mcp.start': {
+      if (!active) throw new Error('Broker session is stopped');
+      const { serverId, command, args = [], env = {}, packageRoot } = request.params;
+      if (typeof command !== 'string' || !Array.isArray(args) ||
+          !args.every(value => typeof value === 'string') ||
+          !env || typeof env !== 'object' || Array.isArray(env) ||
+          typeof packageRoot !== 'string') throw new Error('Invalid MCP server configuration');
+      if (typeof serverId !== 'string' || !/^mcp-[0-9a-f]{64}$/.test(serverId) ||
+          servers.has(serverId) || startingServers.has(serverId)) throw new Error('Invalid or duplicate MCP server id');
+      const id = serverId;
+      startingServers.add(id);
+      const requestedRoot = path.resolve(packageRoot);
+      const supportRoot = path.dirname(path.resolve(__filename));
+      if (!fs.existsSync(requestedRoot)) throw new Error('MCP package root does not exist');
+      const root = fs.realpathSync(requestedRoot);
+      const realSupportRoot = fs.realpathSync(supportRoot);
+      if (!root.startsWith(realSupportRoot + path.sep)) throw new Error('MCP package root must be inside app-private storage');
+      let entry = command;
+      let workerArgs = args;
+      if (command.split(/[\\/]/).pop() === 'npx') {
+        const packageIndex = args.findIndex(value => !value.startsWith('-'));
+        if (packageIndex < 0) throw new Error('npx MCP configuration must include a package name');
+        const packageSpecifier = args[packageIndex];
+        const lastSlash = packageSpecifier.lastIndexOf('/');
+        const versionSeparator = packageSpecifier.lastIndexOf('@');
+        const requestedVersion = versionSeparator > (packageSpecifier.startsWith('@') ? lastSlash : -1)
+          ? packageSpecifier.slice(versionSeparator + 1) : null;
+        const packageName = versionSeparator > (packageSpecifier.startsWith('@') ? lastSlash : -1)
+          ? packageSpecifier.slice(0, versionSeparator) : packageSpecifier;
+        if (!/^(@[a-z0-9._-]+\/)?[a-z0-9._-]+$/i.test(packageName)) throw new Error('Invalid npx package name');
+        if (requestedVersion && requestedVersion !== 'latest' && !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(requestedVersion)) {
+          throw new Error('Mobile npx supports exact package versions or @latest');
+        }
+        const packagePath = path.resolve(root, packageName);
+        if (!packagePath.startsWith(root + path.sep)) throw new Error('Package path escapes the app package root');
+        const realPackagePath = fs.realpathSync(packagePath);
+        if (!realPackagePath.startsWith(root + path.sep)) throw new Error('MCP package resolves outside the app package root');
+        const manifestPath = fs.realpathSync(path.join(realPackagePath, 'package.json'));
+        if (!manifestPath.startsWith(realPackagePath + path.sep)) throw new Error('MCP package manifest escapes its install directory');
+        const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+        if (requestedVersion && requestedVersion !== 'latest' && manifest.version !== requestedVersion) {
+          throw new Error('Installed MCP package version does not match npx configuration');
+        }
+        const bin = typeof manifest.bin === 'string' ? manifest.bin :
+          (manifest.bin && (manifest.bin[manifest.name.split('/').pop()] ||
+            (Object.keys(manifest.bin).length === 1 ? Object.values(manifest.bin)[0] : null)));
+        if (typeof bin !== 'string') throw new Error('Installed MCP package has no default executable');
+        entry = fs.realpathSync(path.resolve(realPackagePath, bin));
+        if (!entry.startsWith(realPackagePath + path.sep)) throw new Error('Package executable escapes its install directory');
+        workerArgs = args.slice(packageIndex + 1);
+      } else if (command === 'node') {
+        entry = workerArgs.shift();
+        if (!entry) throw new Error('Node MCP configuration must include an entry script');
+        entry = fs.realpathSync(path.resolve(root, entry));
+        if (!entry.startsWith(root + path.sep)) throw new Error('MCP entry escapes the app package root');
+      } else {
+        throw new Error('Mobile MCP only supports Node.js entrypoints and installed npx packages');
+      }
+      if (!fs.statSync(entry).isFile()) throw new Error('MCP entrypoint must resolve to a regular file');
+      if (!fs.existsSync(workerShimFile)) {
+        fs.writeFileSync(workerShimFile, workerShim, { flag: 'wx', mode: 0o600 });
+      }
+      const worker = new Worker(entry, {
+        argv: workerArgs,
+        execArgv: [...process.execArgv, '--require', workerShimFile],
+        workerData: { entry, env, stroomMobileMcpWorker: true },
+      });
+      let resolveReady;
+      let rejectReady;
+      const ready = new Promise((resolve, reject) => {
+        resolveReady = resolve;
+        rejectReady = reject;
+      });
+      const server = { worker, socket, outputBuffer: Buffer.alloc(0), ready: false };
+      servers.set(id, server);
+      if (!wiredServerSockets.has(socket)) {
+        wiredServerSockets.add(socket);
+        socket.once('close', () => {
+          for (const [serverId, item] of servers) {
+            if (item.socket === socket) {
+              servers.delete(serverId);
+              item.worker.terminate().catch(() => {});
+            }
+          }
+        });
+      }
+      let startupTimeout;
+      const abortStart = error => {
+        if (server.ready) return;
+        servers.delete(id);
+        startingServers.delete(id);
+        cancelledStarts.delete(id);
+        if (startupTimeout) clearTimeout(startupTimeout);
+        rejectReady(error);
+        worker.terminate().catch(() => {});
+      };
+      worker.on('message', event => {
+        if (event && event.type === 'ready') {
+          server.ready = true;
+          resolveReady();
+          return;
+        }
+        if (event && (event.type === 'stdout' || event.type === 'error')) {
+          if (!server.ready && event.type === 'stdout') return;
+          if (event.type === 'error') rejectReady(new Error('MCP worker failed to load its entrypoint'));
+          try {
+            if (event.type === 'error') {
+              abortStart(new Error('MCP worker failed to load its entrypoint'));
+              write(socket, { event: 'mcp.server', id, type: 'error', value: event.value });
+            }
+            else {
+              const chunk = Buffer.from(event.value);
+              server.outputBuffer = Buffer.concat([server.outputBuffer, chunk]);
+              let newline;
+              while ((newline = server.outputBuffer.indexOf(10)) >= 0) {
+                const line = server.outputBuffer.subarray(0, newline).toString('utf8');
+                server.outputBuffer = server.outputBuffer.subarray(newline + 1);
+                if (Buffer.byteLength(line, 'utf8') > maxFrameBytes) throw new Error('MCP response exceeds frame limit');
+                write(socket, { event: 'mcp.server', id, type: 'stdout', value: line });
+              }
+              if (server.outputBuffer.length > maxFrameBytes) throw new Error('MCP response exceeds frame limit');
+            }
+          } catch (_) { worker.terminate().catch(() => {}); servers.delete(id); }
+        }
+      });
+      worker.on('exit', code => {
+        servers.delete(id);
+        if (!server.ready) abortStart(new Error('MCP worker exited during startup'));
+        startingServers.delete(id);
+        cancelledStarts.delete(id);
+        try { write(socket, { event: 'mcp.exit', id, code }); } catch (_) {}
+      });
+      worker.on('error', error => {
+        if (!server.ready) abortStart(new Error('MCP worker failed during startup'));
+        else servers.delete(id);
+        try { write(socket, { event: 'mcp.server', id, type: 'error', value: String(error?.message || 'MCP worker failed unexpectedly') }); } catch (_) {}
+      });
+      startupTimeout = setTimeout(() => abortStart(new Error('MCP worker startup timed out')), 14000);
+      return ready.then(async () => {
+        clearTimeout(startupTimeout);
+        if (cancelledStarts.delete(id)) {
+          startingServers.delete(id);
+          servers.delete(id);
+          await worker.terminate();
+          throw new Error('MCP worker startup was cancelled');
+        }
+        startingServers.delete(id);
+        return { serverId: id, entry };
+      }, error => {
+        clearTimeout(startupTimeout);
+        startingServers.delete(id);
+        cancelledStarts.delete(id);
+        throw error;
+      });
+    }
+    case 'mcp.write': {
+      const server = servers.get(String(request.params.serverId));
+      if (!server) throw new Error('MCP server is not running');
+      if (typeof request.params.line !== 'string' || Buffer.byteLength(request.params.line, 'utf8') > maxFrameBytes) throw new Error('Invalid MCP input frame');
+      server.worker.postMessage({ type: 'stdin', value: `${request.params.line}\n` });
+      return { written: true };
+    }
+    case 'mcp.stop': {
+      const id = String(request.params.serverId);
+      if (startingServers.has(id)) cancelledStarts.add(id);
+      const server = servers.get(id);
+      if (!server) return { stopped: true };
+      servers.delete(id);
+      return server.worker.terminate().then(() => ({ stopped: true }));
+    }
     case 'runtime.shutdown':
       active = false;
       terminal = true;
       clearInterval(shutdownPoll);
       if (retryTimer) clearTimeout(retryTimer);
-      setImmediate(() => {
-        socket.end();
-        cleanupArtifacts();
-      });
-      return { shutdown: true };
+      for (const id of startingServers) cancelledStarts.add(id);
+      return Promise.all([...servers.values()].map(server => server.worker.terminate()))
+        .then(() => {
+          servers.clear();
+          setImmediate(() => {
+            socket.end();
+            cleanupArtifacts();
+          });
+          return { shutdown: true };
+        });
     default:
       if (!active) throw new Error('Broker session is stopped');
       throw new Error(`Unsupported broker method: ${request.method}`);
@@ -144,9 +375,22 @@ function connect() {
       let request;
       try {
         request = JSON.parse(line);
-        const result = handle(request, socket);
-        write(socket, { id: request.id, result });
+        Promise.resolve(handle(request, socket)).then(result => {
+          if (!socket.destroyed) write(socket, { id: request.id, result });
+        }).catch(() => {
+          if (request.method === 'mcp.start' && typeof request.params?.serverId === 'string') {
+            startingServers.delete(request.params.serverId);
+            cancelledStarts.delete(request.params.serverId);
+          }
+          if (!socket.destroyed && typeof request.id === 'string') {
+            try { write(socket, { id: request.id.slice(0, 128), error: 'Broker request failed' }); } catch (_) { socket.destroy(); }
+          }
+        });
       } catch (error) {
+        if (request?.method === 'mcp.start' && typeof request.params?.serverId === 'string') {
+          startingServers.delete(request.params.serverId);
+          cancelledStarts.delete(request.params.serverId);
+        }
         if (request && typeof request.id === 'string') {
           try {
             write(socket, { id: request.id.slice(0, 128), error: 'Broker request failed' });
