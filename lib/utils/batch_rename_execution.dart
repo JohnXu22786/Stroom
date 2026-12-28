@@ -1,6 +1,7 @@
 import 'package:path/path.dart' as p;
 
 import 'batch_rename.dart';
+import 'directory_store.dart' show directoryPathKey;
 import 'manifest_bridge.dart';
 
 /// A detached view of the names and paths affected by a batch. File contents,
@@ -23,8 +24,9 @@ class BatchRenameSnapshot {
         (texts != null && !texts.containsAll(other.companions!)) ||
         folders.length != other.folders.length ||
         !folders.containsAll(other.folders) ||
-        files.length != other.files.length)
+        files.length != other.files.length) {
       return false;
+    }
     final byId = {for (final f in other.files) f.id: f};
     return files.every((f) {
       final other = byId[f.id];
@@ -77,7 +79,10 @@ class BatchRenameSnapshot {
       folders.map(move).toSet(),
       companions: companions
           ?.map(
-            (path) => !entry.isFolder && path == '${entry.id}.txt'
+            (path) =>
+                !entry.isFolder &&
+                    directoryPathKey(path) ==
+                        directoryPathKey('${entry.id}.txt')
                 ? '${_renamedId(entry.id, entry)}.txt'
                 : move(path),
           )
@@ -166,16 +171,18 @@ Future<BatchRenameExecution> executeBatchRename({
     );
     if (!plan.canApply || !latest.canApply) {
       error = BatchRenameExecution.conflictError;
-    } else
+    } else {
       entries = latest.directoryEntries;
+    }
   }
-  if (error != null)
+  if (error != null) {
     return BatchRenameExecution(
       completed: [],
       after: initial,
       total: entries.length,
       error: error,
     );
+  }
   return _run(
     entries,
     initial,
@@ -221,8 +228,9 @@ BatchRenameExecution? remainingBatchRenameHistory(
   BatchRenameExecution original,
   BatchRenameExecution attempt,
 ) {
-  if (attempt.completed.isEmpty && !original.after.sameNames(attempt.after))
+  if (attempt.completed.isEmpty && !original.after.sameNames(attempt.after)) {
     return null;
+  }
   if (attempt.completed.isEmpty && attempt.verified) return original;
   final left = original.completed.length - attempt.completed.length;
   if (left == 0) return null;
@@ -246,13 +254,14 @@ Future<BatchRenameExecution> _run(
   var expected = initial;
   final completed = <BatchRenameChange>[];
   for (final entry in entries) {
-    if (shouldCancel?.call() ?? false)
+    if (shouldCancel?.call() ?? false) {
       return BatchRenameExecution(
         completed: completed,
         after: expected,
         total: entries.length,
         cancelled: true,
       );
+    }
     try {
       final current = await readSnapshot();
       if (!(expected.sameNames(current))) {
@@ -264,13 +273,14 @@ Future<BatchRenameExecution> _run(
           verified: false,
         );
       }
-      if (shouldCancel?.call() ?? false)
+      if (shouldCancel?.call() ?? false) {
         return BatchRenameExecution(
           completed: completed,
           after: expected,
           total: entries.length,
           cancelled: true,
         );
+      }
       final oldName = entry.isFolder
           ? entry.id.split('/').last
           : expected.files.firstWhere((f) => f.id == entry.id).name;
