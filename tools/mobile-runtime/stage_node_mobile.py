@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import json
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -87,6 +88,13 @@ def main() -> int:
     else:
         abis = []
 
+    tools = ROOT / "tools/mobile-runtime"
+    subprocess.run(
+        ["npm", "ci", "--ignore-scripts", "--include=dev", "--no-audit", "--no-fund"],
+        cwd=tools, check=True,
+    )
+    subprocess.run(["node", "bundle.cjs"], cwd=tools, check=True)
+
     url, expected_hash = ARTIFACTS[args.platform]
     with tempfile.TemporaryDirectory(prefix="stroom-node-mobile-") as temp:
         archive_path = Path(temp) / "runtime.zip"
@@ -139,6 +147,6 @@ def main() -> int:
 if __name__ == "__main__":
     try:
         raise SystemExit(main())
-    except (OSError, ValueError, zipfile.BadZipFile) as error:
+    except (OSError, ValueError, zipfile.BadZipFile, subprocess.CalledProcessError) as error:
         print(f"Node Mobile staging failed: {error}", file=sys.stderr)
         raise SystemExit(1)
