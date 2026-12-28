@@ -1056,13 +1056,12 @@ class _UnifiedFilesBrowserPageState
     required String destination,
     List<String> collectionFailures = const <String>[],
   }) async {
+    if (!shouldContinue()) return;
     if (_exchangeRunning) {
       _reportExchangeAlreadyRunning();
       return;
     }
-    if (!shouldContinue() || (entries.isEmpty && collectionFailures.isEmpty)) {
-      return;
-    }
+    if (entries.isEmpty && collectionFailures.isEmpty) return;
     final strings = AppLocalizations.of(context)!;
     setState(() => _exchangeRunning = true);
     try {
