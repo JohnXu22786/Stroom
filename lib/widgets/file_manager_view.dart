@@ -160,6 +160,7 @@ class _FileManagerViewState<T extends FileRecord>
   String _currentFolder = '';
   bool _showGridView = false;
   bool _batchRenameActive = false;
+  bool _currentFolderWasRemoved = false;
   BatchRenameExecution? _lastBatchRename;
 
   /// 缓存缩略图 Widget，避免勾选等操作触发 setState 时重新从磁盘读取
@@ -205,9 +206,8 @@ class _FileManagerViewState<T extends FileRecord>
       );
       if (_selectedIds.isEmpty) _selectionMode = false;
     }
-    if (!_batchRenameActive &&
-        _currentFolder.isNotEmpty &&
-        !widget.folders.contains(_currentFolder)) {
+    if (_currentFolder.isNotEmpty && !widget.folders.contains(_currentFolder)) {
+      _currentFolderWasRemoved = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _recoverFolder();
       });
@@ -346,7 +346,10 @@ class _FileManagerViewState<T extends FileRecord>
 
   void _recoverFolder() {
     if (!mounted || _batchRenameActive) return;
-    var folder = _currentFolder;
+    var folder = _currentFolderWasRemoved
+        ? widget.manifestBridge.getParentFolderPath(_currentFolder)
+        : _currentFolder;
+    _currentFolderWasRemoved = false;
     while (folder.isNotEmpty && !widget.folders.contains(folder)) {
       folder = widget.manifestBridge.getParentFolderPath(folder);
     }
@@ -354,6 +357,7 @@ class _FileManagerViewState<T extends FileRecord>
   }
 
   void _setCurrentFolder(String folder) {
+    _currentFolderWasRemoved = false;
     setState(() => _currentFolder = folder);
     if (widget.isActiveTab) widget.config.onCurrentFolderChanged?.call(folder);
   }

@@ -53,7 +53,7 @@ class _TestFileRecord
 
   @override
   _TestFileRecord copyWithName(String name) => _TestFileRecord(
-        id: id,
+        id: name,
         name: name,
         hash: hash,
         format: format,
@@ -201,6 +201,14 @@ Future<void> _selectFiles(WidgetTester tester, List<String> ids) async {
       await tester.pump();
       await tester.tap(item);
     }
+    await tester.pumpAndSettle();
+  }
+}
+
+Future<void> _showBatchRenamePreview(WidgetTester tester) async {
+  final previewTab = find.byKey(const Key('batch_preview_tab'));
+  if (previewTab.evaluate().isNotEmpty) {
+    await tester.tap(previewTab);
     await tester.pumpAndSettle();
   }
 }
@@ -478,6 +486,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('batch_num_switch')));
     await tester.pumpAndSettle();
+    await _showBatchRenamePreview(tester);
 
     // 按名称升序：party → 1_party.mov，vacation → 2_vacation.mp4
     expect(find.text('1_party.mov'), findsOneWidget);
@@ -531,6 +540,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('batch_num_switch')));
     await tester.pumpAndSettle();
+    await _showBatchRenamePreview(tester);
     // 升序：alpha → 1，beta → 2
     expect(find.text('1_alpha.mp4'), findsOneWidget);
     expect(find.text('2_beta.mov'), findsOneWidget);
@@ -592,6 +602,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('batch_num_switch')));
     await tester.pumpAndSettle();
+    await _showBatchRenamePreview(tester);
     expect(find.text('1_recent.txt'), findsOneWidget);
     expect(find.text('2_old.txt'), findsOneWidget);
   });
@@ -630,6 +641,7 @@ void main() {
       'pic',
     );
     await tester.pumpAndSettle();
+    await _showBatchRenamePreview(tester);
 
     // 预览中 photo 项出现冲突
     expect(find.text('同一文件夹内存在同名文件'), findsOneWidget);
@@ -680,6 +692,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('batch_num_switch')));
     await tester.pumpAndSettle();
+    await _showBatchRenamePreview(tester);
     expect(find.text('1_MyFolder'), findsOneWidget);
     expect(find.text('2_notes.txt'), findsOneWidget);
 
@@ -789,6 +802,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('batch_delete_switch')));
     await tester.pumpAndSettle();
+    await _showBatchRenamePreview(tester);
     expect(find.text('_alpha.mp4'), findsOneWidget);
 
     // 数量输入 0 → 校验提示在窄屏下正常渲染（不溢出）
@@ -855,7 +869,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('请输入数字'), findsOneWidget);
     expect(tester.widget<FilledButton>(applyBtn).onPressed, isNull);
+    await _showBatchRenamePreview(tester);
     expect(find.text('bc.mp4'), findsOneWidget); // 预览仍按上次有效数量 1
+    final rulesTab = find.byKey(const Key('batch_rules_tab'));
+    if (rulesTab.evaluate().isNotEmpty) {
+      await tester.tap(rulesTab);
+      await tester.pumpAndSettle();
+    }
 
     // 输入新数字（2）→ 提示消失，应用按钮恢复可用，
     // 且预览按新数量计算：abc 删除前 2 字符 → c.mp4
@@ -1007,6 +1027,7 @@ void main() {
     final applyBtn = find.byKey(const Key('batch_rename_apply_btn'));
     expect(tester.widget<FilledButton>(applyBtn).onPressed, isNull);
     // ≤0 不提交配置：预览仍按上次有效数量 1 计算（abc → bc.mp4）
+    await _showBatchRenamePreview(tester);
     expect(find.text('bc.mp4'), findsOneWidget);
   });
 }

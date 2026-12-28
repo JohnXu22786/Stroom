@@ -43,8 +43,12 @@ mixin Movable<Self> {
 extension VisibleFileName on FileRecord {
   String get visibleFileName => id.substring(id.lastIndexOf('/') + 1);
 
-  String get visibleFormat =>
-      format.isNotEmpty ? id.substring(id.lastIndexOf('.') + 1) : format;
+  String get visibleFormat {
+    if (format.isEmpty) return format;
+    final fileName = visibleFileName;
+    final dot = fileName.lastIndexOf('.');
+    return dot < 0 ? format : fileName.substring(dot + 1);
+  }
 
   String exportFileName(String outputFormat) => outputFormat == format
       ? visibleFileName
