@@ -6207,7 +6207,7 @@ void main() {
       final folderLoadStarted = Completer<void>();
       final finishFolderLoad = Completer<void>();
       beforeFolderLoad = () async {
-        folderLoadStarted.complete();
+        if (!folderLoadStarted.isCompleted) folderLoadStarted.complete();
         await finishFolderLoad.future;
       };
       addTearDown(() => beforeFolderLoad = null);
@@ -7510,6 +7510,11 @@ void main() {
         await tester.tap(find.text('从应用相册选择'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
+        await _pumpUntil(
+          tester,
+          () => find.text('缺失图片.png').evaluate().isNotEmpty,
+        );
+        await (await ImageManifest.library.store).delete('缺失图片.png');
 
         // Tap the checkbox to toggle selection (this triggers read)
         final checkboxes = find.byType(Checkbox);
