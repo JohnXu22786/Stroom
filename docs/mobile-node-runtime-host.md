@@ -7,8 +7,10 @@ npm packages are compatible or safe to execute.
 
 ## Reproducible setup
 
-The staging script downloads only the pinned RockinChaos Node Mobile v26.15.1
-release artifacts. It checks the archive SHA-256, Node version and tag, upstream
+Install Node.js and npm on the build host. The staging script runs npm ci
+with lifecycle scripts disabled and bundles the locked JavaScript installer
+into assets/mobile-node/packages.bundle.cjs before Flutter packages the app.
+It also downloads the pinned RockinChaos Node Mobile v26.15.1 release artifacts. It checks the archive SHA-256, Node version and tag, upstream
 Node source commit, and the declared ABI slices before writing generated files.
 No runtime binary is committed to the repository.
 
@@ -59,27 +61,40 @@ simulator-only setup.
 Node runs the bundled JavaScript broker and connects to a Dart-owned server on
 127.0.0.1 using a fresh 256-bit token. The server accepts loopback peers only.
 Requests and responses use a correlated JSON-lines envelope, with a 1 MiB
-frame limit, 60-second startup timeout, and 15-second request timeout. The API
+frame limit, 60-second startup timeout, and 15-second request timeout (five minutes for installs and updates). The API
 exposes `request(method, params)`, plus health and UTF-8 echo probes. Mobile
 local MCP servers run as Node `worker_threads` as their actual main entrypoint,
 with a preloaded input/output shim for line-oriented stdio. The Dart MCP client uses the same initialize, list, and
 call flow as desktop stdio; Android and iOS do not use `Process.start`.
 `npx -y package[@version] [server arguments...]` resolves an already installed
-package inside the app-private package root. Package installation and management
-remain a separate feature.
+package inside the app-private package root.
 `runtime.stop` stops the active broker session while keeping the single Node
 engine and loopback listener available for a later `runtime.start`. Socket
 disconnects retry the authenticated connection with bounded backoff. The
 terminal `shutdown()` API ends Node naturally; the process-wide engine cannot
 be initialized again until the app process is restarted.
 
-The stable package root is `<application-support>/mcp-packages/`. The next
-installer phase should store each package under its npm name relative to that
-root (for example `@scope/name`), with `package.json` recording the installed
-version. `npx` version selectors choose the matching installed package version;
-the broker accepts exact `major.minor.patch` versions or `latest` and never
-downloads packages or starts a shell. A direct `node`
-configuration may use an entry script contained under the same root.
+## Import and manage a local server
+
+1. Open MCP settings and import a JSON configuration. AI review is selected
+   by default. You can explicitly skip review. Import leaves the group off.
+2. Open the saved stdio server inside that group. For example, use
+   `{"mcpServers":{"everything":{"command":"npx","args":["-y","@modelcontextprotocol/server-everything@2025.12.18"]}}}`.
+   Confirm installation in the npm section and check the installed version
+   and size. Opening a configuration never installs a package.
+3. Enable the group and the MCP master switch. The agent can discover tools
+   and call them on demand. Disable the group before updating or uninstalling.
+   Configurations sharing a package name share one installation under
+   `<application-support>/mcp-packages/`. Exact versions stay pinned on update.
+4. The installer uses the public npm registry, accepts exact versions or
+   latest, checks tarball integrity and skips lifecycle scripts. Packages
+   requiring native addons or build scripts may fail. Only enable trusted
+   code. Review covers configuration, not downloaded dependencies. Node
+   workers have the app's permissions.
+
+The simulator workflow needs access to registry.npmjs.org. It parses the
+example, installs it, verifies disabled and enabled agent routing, calls
+echo with multilingual text, disables the group and removes the package.
 
 The integration test checks Node v26.15.1, round-trips multilingual text,
 lists and calls tools through a local MCP fixture, exercises worker crash

@@ -18,7 +18,7 @@ METRIC = re.compile(
     r"first_start_to_probe_ms=(\d+)"
 )
 HTTP_429 = re.compile(
-    r"(?i)(?:\bHTTP(?:/[0-9]+(?:\.[0-9]+)?)?[ \t]+429\b|"
+    r"(?i)(?:\bMCP_PACKAGE_RATE_LIMIT\b|\bHTTP(?:/[0-9]+(?:\.[0-9]+)?)?[ \t]+429\b|"
     r"\bHTTP[ \t]+(?:response[ \t]+)?(?:status(?:[ \t]+code)?|code)"
     r"[ \t]*[:=][ \t]*429\b|"
     r"\bstatus(?:[ \t]+code)?[ \t]*[:=]?[ \t]+429\b|"
@@ -75,6 +75,42 @@ def is_http_429(text: str) -> bool:
     return False
 
 
+PROBE_LINE = re.compile(
+    r"MOBILE_NODE_STAGE|MCP_PACKAGE_|MCP_(?:START|WORKER)_|PlatformException|TimeoutException|"
+    r"SocketException|TestFailure|Bad state:|Null check operator|Expected:|Actual:|(?:^|\s)Why:|"
+    r"EXCEPTION CAUGHT|Unhandled Exception|Fatal signal|FATAL EXCEPTION",
+    re.I,
+)
+STACK_LINE = re.compile(r"(?:^|\s)#[0-3]\s")
+
+
+def failure_details(lines: list[str]) -> str:
+    # Check-run annotations can truncate at 4096 bytes. Reserve room for
+    # test failures, stack context and the last errors even after verbose D8.
+    probe, locations, stack, errors, messages = [], [], [], [], []
+    for index, line in enumerate(lines):
+        if index and "was thrown running a test:" in lines[index - 1]:
+            messages.append(index)
+        elif "mobile_node_runtime_test.dart:" in line:
+            locations.append(index)
+        elif PROBE_LINE.search(line):
+            probe.append(index)
+        elif STACK_LINE.search(line):
+            stack.append(index)
+        elif ERROR_LINE.search(line):
+            errors.append(index)
+    selected = probe[-7:] + messages[-2:] + locations[-2:] + stack[-3:] + errors[-3:]
+    if not selected:
+        selected = list(range(max(0, len(lines) - 17), len(lines)))
+    details = []
+    for index in sorted(selected):
+        safe = sanitize(lines[index]).encode()
+        if len(safe) > 220:
+            safe = safe[:100] + b" ... " + safe[-115:]
+        details.append(safe.decode(errors="ignore"))
+    return "\n".join(details)
+
+
 def main() -> int:
     if len(sys.argv) != 3 or sys.argv[1] not in {
         "failure",
@@ -105,10 +141,7 @@ def main() -> int:
         )
         return 1
 
-    selected = [line for line in lines if ERROR_LINE.search(line)]
-    if not selected:
-        selected = lines[-20:]
-    details = sanitize("\n".join(selected[-20:]))[:12000]
+    details = failure_details(lines)
     details = details.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
     print(
         "::error title=Android Node Mobile integration test failed::"

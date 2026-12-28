@@ -9,8 +9,63 @@ const path = require('node:path');
 const { once } = require('node:events');
 const { spawn } = require('node:child_process');
 const test = require('node:test');
+const workerCompat = require('../assets/mobile-node/worker_compat.cjs');
+const { pathToFileURL } = require('node:url');
 
 const brokerPath = path.resolve(__dirname, '../assets/mobile-node/broker.cjs');
+
+test('fast-uri fallback is exact-path, exact-expression, and reports safe runtime state', () => {
+  const packageRoot = path.join(os.tmpdir(), 'stroom-worker-compat');
+  const fastUriPath = path.join(packageRoot, '@demo', 'server', 'node_modules', 'fast-uri', 'index.js');
+  const url = pathToFileURL(fastUriPath).href;
+  const messages = [];
+  let hook;
+  const state = workerCompat.installFastUriCompatibility({
+    packageRoot,
+    parentPort: { postMessage: frame => messages.push(frame) },
+    moduleApi: { registerHooks: hooks => { hook = hooks.load; } },
+    regexPropertyEscapes: false,
+  });
+  const source = 'const encodedASCIIHost = !/' + String.fromCharCode(92) +
+    'P{ASCII}/u.test(resolvedHost);';
+  const loaded = hook(url, {}, () => ({ format: 'module', source }));
+  assert.equal(state.fastUriFallback, 'APPLIED');
+  assert.equal(
+    loaded.source,
+    'const encodedASCIIHost = !/[^' + String.fromCharCode(92) +
+      'x00-' + String.fromCharCode(92) + 'x7f]/u.test(resolvedHost);',
+  );
+  assert.match(messages.at(-1).value, /REGEX_PROPERTY_ESCAPES_UNSUPPORTED_FAST_URI_FALLBACK_APPLIED$/);
+
+  const outside = pathToFileURL(path.join(os.tmpdir(), 'untrusted', 'fast-uri', 'index.js')).href;
+  const untouched = hook(outside, {}, () => ({ format: 'module', source }));
+  assert.equal(untouched.source, source);
+
+  const error = Object.assign(new SyntaxError('private file path /data/user/0'), {
+    code: 'ERR_UNKNOWN_FILE_EXTENSION',
+  });
+  const diagnostic = workerCompat.classifyConsoleError(['Error running script:', error], state);
+  assert.match(diagnostic, /^MCP_WORKER_DIAGNOSTIC_MODULE_FORMAT_SYNTAXERROR_ERR_UNKNOWN_FILE_EXTENSION_REGEX_PROPERTY_ESCAPES_UNSUPPORTED_FAST_URI_FALLBACK_APPLIED$/);
+  assert.doesNotMatch(diagnostic, /private|data\/user/);
+});
+
+test('unknown fast-uri source patterns and unapproved error codes stay untouched', () => {
+  const packageRoot = path.join(os.tmpdir(), 'stroom-worker-compat');
+  let hook;
+  const state = workerCompat.installFastUriCompatibility({
+    packageRoot,
+    moduleApi: { registerHooks: hooks => { hook = hooks.load; } },
+    regexPropertyEscapes: false,
+  });
+  const url = pathToFileURL(path.join(packageRoot, 'node_modules', 'fast-uri', 'index.js')).href;
+  const source = 'export const unchanged = true;';
+  assert.equal(hook(url, {}, () => ({ format: 'module', source })).source, source);
+  assert.equal(state.fastUriFallback, 'PATTERN_NOT_FOUND');
+  const privateCode = Object.assign(new Error('private path'), { code: 'PRIVATE_SECRET' });
+  const diagnostic = workerCompat.classifyConsoleError([privateCode], state);
+  assert.match(diagnostic, /^MCP_WORKER_DIAGNOSTIC_CONSOLE_ERROR_ERROR_REGEX_PROPERTY_ESCAPES_UNSUPPORTED_FAST_URI_FALLBACK_PATTERN_NOT_FOUND$/);
+  assert.doesNotMatch(diagnostic, /private|secret/);
+});
 
 function proof(token, challenge) {
   return crypto.createHmac('sha256', token).update(challenge, 'utf8').digest('hex');
@@ -205,7 +260,36 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'stroom-mobile-mcp-'));
   const stagedBroker = path.join(directory, 'broker.cjs');
   fs.copyFileSync(brokerPath, stagedBroker);
+  fs.copyFileSync(
+    path.resolve(__dirname, '../assets/mobile-node/worker_compat.cjs'),
+    path.join(directory, 'worker_compat.cjs'),
+  );
   const packageRoot = path.join(directory, 'mcp-packages');
+  const terminateCount = path.join(directory, 'terminate-count.txt');
+  const delayedTerminate = path.join(directory, 'delay-terminate.cjs');
+  fs.writeFileSync(delayedTerminate, `
+    const { Worker } = require('node:worker_threads');
+    const originalTerminate = Worker.prototype.terminate;
+    Worker.prototype.terminate = function () {
+      require('node:fs').appendFileSync(${JSON.stringify(terminateCount)}, 'called\\n');
+      return new Promise((resolve, reject) => setTimeout(() => {
+        try { Promise.resolve(originalTerminate.call(this)).then(resolve, reject); }
+        catch (error) { reject(error); }
+      }, 150));
+    };
+  `);
+  fs.writeFileSync(path.join(directory, 'packages.bundle.cjs'), `
+    exports.manage = async ({ root, spec, action }) => {
+      if (!require('node:fs').statSync(root).isDirectory()) throw Error('missing root');
+      if (action === 'dns') throw Object.assign(new Error('private'), { cause: { code: 'ENOTFOUND' } });
+      if (action === 'other') throw new Error('private');
+      if (action === 'update') {
+        while (!require('node:fs').existsSync(root + '/release')) {
+          await new Promise(resolve => setTimeout(resolve, 10));
+        }
+      }
+      return { name: spec, version: null, bytes: 0 };
+    };`);
   fs.mkdirSync(packageRoot);
   const fixture = path.join(packageRoot, 'fixture.cjs');
   fs.writeFileSync(fixture, "#!/usr/bin/env node\n'use strict';\nif (require.main !== module) throw new Error('entrypoint was not loaded as main');\nlet input = '';\nprocess.stdin.on('data', chunk => { input += chunk.toString('utf8'); let newline; while ((newline = input.indexOf('\\n')) >= 0) { const output = Buffer.from(input.slice(0, newline) + '\\n'); const emoji = output.indexOf(Buffer.from('🙂')); const split = emoji < 0 ? output.length : emoji + 2; process.stdout.write(output.subarray(0, split)); process.stdout.write(output.subarray(split)); input = input.slice(newline + 1); } });\n");
@@ -213,7 +297,11 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const host = createHost(server, token);
-  const child = spawn(process.execPath, [stagedBroker, '127.0.0.1', String(server.address().port), token], { stdio: 'ignore' });
+  const child = spawn(process.execPath, [
+    '--require', delayedTerminate,
+    stagedBroker, '127.0.0.1', String(server.address().port), token,
+  ], { stdio: 'ignore' });
+  const childExited = once(child, 'exit').then(([code]) => code);
   t.after(async () => {
     if (child.exitCode === null && child.signalCode === null) child.kill();
     host.close();
@@ -222,12 +310,38 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
     fs.rmSync(directory, { recursive: true, force: true });
   });
   await host.brokerAuthenticated;
+  const manage = (action, root = packageRoot) =>
+    host.request('package.manage', { action, root, spec: '@scope/fixture' });
+  assert.ok((await manage('status', directory)).error);
+  assert.ok((await manage('status', packageRoot + '/../mcp-packages')).error);
+  fs.renameSync(packageRoot, packageRoot + '-real');
+  fs.symlinkSync(packageRoot + '-real', packageRoot);
+  assert.ok((await manage('status')).error);
+  assert.equal((await host.request('mcp.start', {
+    serverId: serverId(), command: 'node', args: ['fixture.cjs'], env: {}, packageRoot,
+  })).error, 'MCP_START_ROOT_INVALID');
+  fs.unlinkSync(packageRoot);
+  assert.deepEqual((await manage('status')).result,
+    { name: '@scope/fixture', version: null, bytes: 0 });
+  const pathAlias = path.join(directory, 'support-alias');
+  fs.symlinkSync(directory, pathAlias, 'dir');
+  assert.deepEqual((await manage('status', path.join(pathAlias, 'mcp-packages'))).result,
+    { name: '@scope/fixture', version: null, bytes: 0 });
+  assert.equal((await manage('dns')).error, 'MCP_PACKAGE_DNS');
+  assert.equal((await manage('other')).error, 'MCP_PACKAGE_FAILED');
+  fs.renameSync(path.join(packageRoot + '-real', 'fixture.cjs'), fixture);
   const started = await host.request('mcp.start', {
     serverId: serverId(),
-    command: 'node', args: [fixture], env: {}, packageRoot,
+    command: 'node', args: [fixture], env: {},
+    packageRoot: path.join(pathAlias, 'mcp-packages'),
   });
   assert.ok(started.result, started.error);
   assert.equal(typeof started.result.serverId, 'string');
+  assert.match(
+    started.result.compatibility,
+    /^MCP_WORKER_COMPAT_REGEX_PROPERTY_ESCAPES_(?:SUPPORTED|UNSUPPORTED)_FAST_URI_FALLBACK_(?:NOT_NEEDED|PENDING|APPLIED|HOOK_UNAVAILABLE|SOURCE_UNAVAILABLE|PATTERN_NOT_FOUND|PATTERN_AMBIGUOUS)$/,
+  );
+  const compatibilitySuffix = started.result.compatibility.replace('MCP_WORKER_COMPAT_', '');
   const id = started.result.serverId;
   const value = 'MCP 工具 🙂';
   await host.request('mcp.write', { serverId: id, line: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'echo', params: { value } }) });
@@ -235,7 +349,8 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
   assert.equal(response.event, 'mcp.server');
   assert.equal(response.id, id);
   assert.equal(JSON.parse(response.value).params.value, value);
-  assert.deepEqual((await host.request('mcp.stop', { serverId: id })).result, { stopped: true });
+  assert.deepEqual((await host.request('mcp.stop', { serverId: id })).result,
+    { stopped: true });
   assert.equal((await host.nextEvent('direct worker exit')).event, 'mcp.exit');
 
   const packagePath = path.join(packageRoot, '@scope', 'fixture');
@@ -244,6 +359,12 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
     name: '@scope/fixture', version: '1.2.3', bin: { 'alternate-cli-name': 'dist/server.cjs' },
   }));
   fs.copyFileSync(fixture, path.join(packagePath, 'dist/server.cjs'));
+  const updating = manage('update');
+  assert.ok((await host.request('mcp.start', {
+    serverId: serverId(), command: 'npx', args: ['@scope/fixture'], packageRoot,
+  })).error);
+  fs.writeFileSync(path.join(packageRoot, 'release'), '');
+  assert.ok((await updating).result);
   const npxStarted = await host.request('mcp.start', {
     serverId: serverId(),
     command: 'npx',
@@ -252,12 +373,27 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
     packageRoot,
   });
   const npxId = npxStarted.result.serverId;
+  for (const action of ['install', 'update', 'remove']) {
+    assert.equal((await manage(action)).error, 'MCP_PACKAGE_IN_USE');
+  }
   await host.request('mcp.write', { serverId: npxId, line: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'echo', params: { value } }) });
   const npxResponse = await host.nextEvent('npx worker response');
   assert.equal(npxResponse.id, npxId);
   assert.equal(JSON.parse(npxResponse.value).params.value, value);
-  await host.request('mcp.stop', { serverId: npxId });
+  assert.equal((await manage('remove')).error, 'MCP_PACKAGE_IN_USE');
+  fs.writeFileSync(terminateCount, '');
+  const clientDisposal = host.request('mcp.stop', { serverId: npxId });
+  const duplicateDisposal = host.request('mcp.stop', { serverId: npxId });
+  const runtimeStop = host.request('runtime.stop');
+  assert.deepEqual((await runtimeStop).result, { stopped: true });
+  assert.deepEqual((await clientDisposal).result, { stopped: true });
+  assert.deepEqual((await duplicateDisposal).result, { stopped: true });
+  assert.equal(fs.readFileSync(terminateCount, 'utf8').trim().split('\n').length, 1);
+  assert.deepEqual((await host.request('runtime.start')).result, { started: true });
+  assert.deepEqual((await manage('remove')).result,
+    { name: '@scope/fixture', version: null, bytes: 0 });
   assert.equal((await host.nextEvent('npx worker exit')).event, 'mcp.exit');
+  assert.ok((await manage('remove')).result);
   fs.writeFileSync(path.join(packagePath, 'package.json'), JSON.stringify({
     name: '@scope/fixture', version: '2.0.0', bin: { 'alternate-cli-name': 'dist/server.cjs' },
   }));
@@ -272,7 +408,7 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
     serverId: serverId(),
     command: 'npx', args: ['-y', '@scope/fixture@2'], env: {}, packageRoot,
   });
-  assert.equal(unsupportedVersion.error, 'Broker request failed');
+  assert.equal(unsupportedVersion.error, 'MCP_START_CONFIGURATION_INVALID');
 
   const counter = path.join(packageRoot, 'syntax-effect.txt');
   const throwsSyntaxError = path.join(packageRoot, 'throws-syntax-error.cjs');
@@ -281,10 +417,49 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
     serverId: serverId(),
     command: 'node', args: [throwsSyntaxError], env: {}, packageRoot,
   });
-  assert.equal(failedStartup.error, 'Broker request failed');
+  assert.equal(failedStartup.error, `MCP_WORKER_STARTUP_ERROR_${compatibilitySuffix}`);
   assert.equal(fs.readFileSync(counter, 'utf8'), 'x');
-  assert.equal((await host.nextEvent('failed startup error')).type, 'error');
+  const startupEvent = await host.nextEvent('failed startup error');
+  assert.equal(startupEvent.type, 'error');
+  assert.equal(startupEvent.value, failedStartup.error);
   assert.equal((await host.nextEvent('failed startup exit')).event, 'mcp.exit');
+
+  const consoleFailure = path.join(packageRoot, 'console-error-exit.cjs');
+  fs.writeFileSync(consoleFailure, `
+    const error = Object.assign(new Error('private path /data/user/0/app/files'), {
+      code: 'ERR_MODULE_NOT_FOUND',
+    });
+    console.error('Error running script:', error);
+    process.exit(1);
+  `);
+  const diagnosedId = serverId();
+  const diagnosedStartup = await host.request('mcp.start', {
+    serverId: diagnosedId, command: 'node', args: [consoleFailure], env: {}, packageRoot,
+  });
+  assert.equal(
+    diagnosedStartup.error,
+    `MCP_WORKER_DIAGNOSTIC_MODULE_NOT_FOUND_ERROR_ERR_MODULE_NOT_FOUND_${compatibilitySuffix}`,
+  );
+  assert.doesNotMatch(diagnosedStartup.error, /private|data\/user/);
+  assert.equal((await host.nextEvent('diagnosed worker exit')).id, diagnosedId);
+
+  const unapprovedCodeFailure = path.join(packageRoot, 'console-error-private-code.cjs');
+  fs.writeFileSync(unapprovedCodeFailure, `
+    const error = Object.assign(new Error('private message'), {
+      code: 'PRIVATE_/data/user/0/app/files',
+    });
+    console.error('Error running script:', error);
+    process.exit(1);
+  `);
+  const privateCodeStart = await host.request('mcp.start', {
+    serverId: serverId(), command: 'node', args: [unapprovedCodeFailure], env: {}, packageRoot,
+  });
+  assert.equal(
+    privateCodeStart.error,
+    `MCP_WORKER_DIAGNOSTIC_CONSOLE_ERROR_ERROR_${compatibilitySuffix}`,
+  );
+  assert.doesNotMatch(privateCodeStart.error, /private|data\/user/);
+  assert.equal((await host.nextEvent('unapproved worker exit')).event, 'mcp.exit');
 
   const outside = path.join(directory, 'outside.cjs');
   fs.writeFileSync(outside, 'module.exports = {};\n');
@@ -293,7 +468,7 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
     serverId: serverId(),
     command: 'node', args: ['escape.cjs'], env: {}, packageRoot,
   });
-  assert.equal(escaped.error, 'Broker request failed');
+  assert.equal(escaped.error, 'MCP_START_ENTRY_INVALID');
   const directoryEntry = path.join(packageRoot, 'entry-directory');
   fs.mkdirSync(directoryEntry);
   fs.writeFileSync(path.join(directoryEntry, 'package.json'), JSON.stringify({ main: '../../outside.cjs' }));
@@ -301,7 +476,7 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
     serverId: serverId(),
     command: 'node', args: ['entry-directory'], env: {}, packageRoot,
   });
-  assert.equal(directoryStart.error, 'Broker request failed');
+  assert.equal(directoryStart.error, 'MCP_START_ENTRY_INVALID');
 
   const esmFixture = path.join(packageRoot, 'fixture.mjs');
   fs.writeFileSync(esmFixture, "import { setTimeout as delay } from 'node:timers/promises';\nawait delay(1);\nif (import.meta.main) setTimeout(() => process.stdin.on('data', chunk => process.stdout.write(chunk)), 50);\n");
@@ -332,4 +507,15 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
   assert.equal(JSON.parse(dynamicResponse.value).id, 4);
   await host.request('mcp.stop', { serverId: dynamicId });
   assert.equal((await host.nextEvent('CommonJS dynamic import exit')).event, 'mcp.exit');
+
+  const shutdownStarted = await host.request('mcp.start', {
+    serverId: serverId(), command: 'node', args: [fixture], env: {}, packageRoot,
+  });
+  assert.ok(shutdownStarted.result, shutdownStarted.error);
+  const unawaitedDisposal = host.request('mcp.stop', {
+    serverId: shutdownStarted.result.serverId,
+  });
+  assert.deepEqual((await host.request('runtime.shutdown')).result, { shutdown: true });
+  assert.deepEqual((await unawaitedDisposal).result, { stopped: true });
+  assert.equal(await childExited, 0);
 });

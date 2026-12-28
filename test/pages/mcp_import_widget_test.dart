@@ -79,6 +79,22 @@ void main() {
     expect(
         notifier.findMcpGroup(entry.configs.single.groupId!)!.enabled, isFalse);
     expect(find.text('AI 审核建议'), findsNothing);
+
+    final card = find.byKey(const ValueKey('config_mcp_0'));
+    await tester.scrollUntilVisible(card, 200);
+    await tester.tap(card);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.drag(find.byType(ListView).last, const Offset(0, -300));
+    await tester.pump();
+    expect(find.text('参数'), findsWidgets);
+    expect(
+        find.text('本地 npm 包'),
+        const bool.fromEnvironment('STROOM_NODE_MOBILE')
+            ? findsOneWidget
+            : findsNothing);
+    expect(
+        notifier.findMcpGroup(entry.configs.single.groupId!)!.enabled, isFalse);
   });
 
   testWidgets(

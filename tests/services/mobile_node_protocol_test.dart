@@ -61,6 +61,22 @@ void main() {
       },
     );
 
+    test('package downloads may outlast the regular request timeout', () async {
+      final directory = await _newBrokerTestDirectory();
+      final broker = _FakeMobileNode();
+      final runtime = MobileNodeRuntime(
+        supportedOverride: true,
+        launcher: broker.start,
+        requestTimeout: const Duration(milliseconds: 50),
+        brokerFileProvider: () async => File('${directory.path}/broker.cjs'),
+      );
+      await runtime.start();
+      addTearDown(runtime.shutdown);
+      final result =
+          await runtime.request('package.manage', {'action': 'install'});
+      expect(result['version'], '1.2.3');
+    });
+
     test('cleans a failed native launch and can bind again', () async {
       final directory = await _newBrokerTestDirectory();
       final broker = _FakeMobileNode();
@@ -559,6 +575,14 @@ class _FakeMobileNode {
         final method = frame['method'] as String;
         Map<String, dynamic> result;
         switch (method) {
+          case 'package.manage':
+            Future<void>.delayed(const Duration(milliseconds: 120), () {
+              socket.write('${jsonEncode({
+                    'id': frame['id'],
+                    'result': {'version': '1.2.3'}
+                  })}\n');
+            });
+            return;
           case 'runtime.health':
             result = {'version': 'v26.15.1'};
             break;

@@ -428,7 +428,7 @@ class McpClient {
           final error = Exception(
             event.kind == 'exit'
                 ? 'MCP server exited unexpectedly with code ${event.exitCode}.'
-                : 'MCP server worker failed.',
+                : 'MCP server worker failed${event.value == null ? '.' : ' (${event.value}).'}',
           );
           if (_state != _McpClientState.disposed) {
             _state = _McpClientState.disconnected;

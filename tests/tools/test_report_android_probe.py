@@ -9,10 +9,31 @@ sys.path.insert(
     str(Path(__file__).resolve().parents[2] / "tools" / "mobile-runtime"),
 )
 
-from report_android_probe import ERROR_LINE, is_http_429, sanitize
+from report_android_probe import ERROR_LINE, failure_details, is_http_429, sanitize
 
 
 class AndroidProbeDiagnosticSanitizationTest(unittest.TestCase):
+    def test_preserves_probe_details_across_verbose_gradle_noise(self) -> None:
+        noise = "D8: exception " + "dex " * 4000
+        details = failure_details([
+            noise,
+            "MOBILE_NODE_STAGE install",
+            "PlatformException(NODE_BROKER_ERROR, MCP_PACKAGE_DNS)",
+            "The following _TypeError was thrown running a test:",
+            "Null check operator used on a null value",
+            "Expected: 11",
+            "Actual: 0",
+            "#0 verify (mobile_node_runtime_test.dart:134:5)",
+            *[f"#{n} framework (binding.dart:42:5)" for n in range(1, 15)],
+            *[noise] * 30,
+            "Error: " + "很" * 6000 + " final cause token=private",
+        ])
+        self.assertLessEqual(len(details.encode()), 4096)
+        for part in ("install", "MCP_PACKAGE_DNS", "Expected: 11",
+                     "Actual: 0", "134:5", "final cause", "Null check operator"):
+            self.assertIn(part, details)
+        self.assertNotIn("private", details)
+
     def test_redacts_quoted_and_prefixed_credential_fields(self) -> None:
         cases = (
             ('Exception: {"token":"private-value"}', "private-value"),
@@ -61,9 +82,21 @@ class AndroidProbeDiagnosticSanitizationTest(unittest.TestCase):
             ERROR_LINE,
         )
 
+    def test_failure_details_include_safe_mobile_worker_diagnostics(self) -> None:
+        details = failure_details([
+            "MCP_START_ROOT_INVALID",
+            "MCP_WORKER_RUNTIME_ERROR",
+            "MCP_WORKER_DIAGNOSTIC_MODULE_NOT_FOUND_ERROR_ERR_MODULE_NOT_FOUND",
+        ])
+
+        self.assertIn("MCP_START_ROOT_INVALID", details)
+        self.assertIn("MCP_WORKER_RUNTIME_ERROR", details)
+        self.assertIn("MCP_WORKER_DIAGNOSTIC_MODULE_NOT_FOUND_ERROR_ERR_MODULE_NOT_FOUND", details)
+
     def test_retry_filter_rejects_elapsed_time_429_without_http_status(self) -> None:
         self.assertTrue(is_http_429("Received status code 429 from Maven."))
         self.assertTrue(is_http_429("HTTP/1.1 429 Too Many Requests"))
+        self.assertTrue(is_http_429("PlatformException(NODE_BROKER_ERROR, MCP_PACKAGE_RATE_LIMIT)"))
         self.assertFalse(is_http_429("[ +429 ms] Resolving Gradle dependencies"))
         self.assertFalse(is_http_429("HTTP request took 429 ms"))
         self.assertFalse(is_http_429("HTTP\n[ +429 ms] unrelated build failure"))
