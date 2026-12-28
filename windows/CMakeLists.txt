@@ -57,6 +57,9 @@ add_subdirectory("runner")
 # them to the application.
 include(flutter/generated_plugins.cmake)
 
+# Share the WebView2 SDK pinned by the registered in-app browser plugin.
+add_dependencies(${BINARY_NAME} flutter_inappwebview_windows_DEPENDENCIES_DOWNLOAD)
+
 
 # === Installation ===
 # Support files are copied into place next to the executable, so that it can

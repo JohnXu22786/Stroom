@@ -6175,7 +6175,8 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
   Future<void> _openOfficialApiKeyPage() => _openProviderPage(false);
 
   bool get _canImportWebsite {
-    if (kIsWeb || !(Platform.isIOS || Platform.isMacOS || Platform.isAndroid)) return false;
+    if (kIsWeb || !(Platform.isIOS || Platform.isMacOS || Platform.isAndroid ||
+        Platform.isLinux || Platform.isWindows)) return false;
     final original = widget.account;
     final base = _endpoint.text.trim();
     return (original == null ? !widget.hasCredential :
@@ -6196,6 +6197,19 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         expiry.generation == _credentialInputGeneration && expiry.base == _endpoint.text.trim();
   }
 
+  Future<void> _removeLoginFolder(Directory folder) async {
+    // WebView2 may briefly retain file handles after the route exits.
+    for (final delay in [0, 200, 800, 2000]) {
+      if (delay > 0) await Future<void>.delayed(Duration(milliseconds: delay));
+      try {
+        await folder.delete(recursive: true);
+        break;
+      } on FileSystemException {
+        // This unique temporary folder is never reused.
+      }
+    }
+  }
+
   Future<void> _openProviderPage(bool website) async {
     Uri? target() => website ? _websiteLoginUri : _officialApiKeyUri;
     final uri = target();
@@ -6205,6 +6219,54 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     );
     if (!mounted || browser == null || uri != target() || _saving) return;
     if (website && browser == AccountBrowser.embedded) {
+      if (!kIsWeb && (Platform.isLinux || Platform.isWindows) && _canImportWebsite) {
+        final generation = _credentialInputGeneration;
+        final original = widget.account;
+        final base = _endpoint.text.trim();
+        final host = Uri.parse(base).host;
+        final strings = AppLocalizations.of(context);
+        bool current() => mounted && !_saving && identical(original, widget.account) &&
+            generation == _credentialInputGeneration && _endpoint.text.trim() == base &&
+            uri == target() && _canImportWebsite && ModalRoute.of(context)?.isCurrent == true;
+        if (host == 'gemini.google.com' && await confirmGeminiScope(context) != true) return;
+        if (!current()) return;
+        Directory? folder;
+        try {
+          if (Platform.isWindows) folder = await Directory.systemTemp.createTemp('stroom-login-');
+          if (!current()) return;
+          final label = original == null ? strings?.llmRouteImport ?? 'Import'
+              : strings?.llmReauthorize ?? 'Reauthorize';
+          final reply = await const MethodChannel('stroom/site-window')
+              .invokeMapMethod<Object?, Object?>('associate', {
+                'host': host,
+                'label': original == null ? '$label · $host' : '$label · ${original.displayName} · $host',
+                if (folder != null) 'folder': folder.path,
+              });
+          if (!current() || reply == null) return;
+          String? validation;
+          if (host == 'app.blackbox.ai') {
+            validation = await requestBlackboxValidation(context);
+            if (!current() || validation == null) return;
+          }
+          final draft = parseSiteDraft(host, reply, validation: validation);
+          if (draft != null && current()) {
+            setState(() {
+              _credential.text = draft.cookie;
+              _credentialInputGeneration++;
+              _siteExpiry = (generation: _credentialInputGeneration, base: base, deadlines: draft.deadlines);
+              _credentialInputError = null;
+              _draftChanged = true;
+            });
+            return;
+          }
+        } on Exception {
+          // Never display transport details from a login window.
+        } finally {
+          if (folder != null) await _removeLoginFolder(folder);
+        }
+        if (current()) setState(() => _error = strings?.llmAccountGuideOpenLinkFailed ?? 'Sign-in failed.');
+        return;
+      }
       if (!kIsWeb && Platform.isLinux) {
         try {
           final opened = await const MethodChannel('stroom/site-window')
@@ -6274,18 +6336,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         } catch (_) {
           // The native window may already have been destroyed.
         }
-        if (folder != null) {
-          // WebView2 may briefly retain file handles after the route exits.
-          for (final delay in [0, 200, 800, 2000]) {
-            if (delay > 0) await Future<void>.delayed(Duration(milliseconds: delay));
-            try {
-              await folder.delete(recursive: true);
-              break;
-            } on FileSystemException {
-              // This unique temporary folder is never reused.
-            }
-          }
-        }
+        if (folder != null) await _removeLoginFolder(folder);
       }
       // Closing the login page does not prove the website authorized this account.
       if (!mounted || result != false || uri != target() || _saving) return;

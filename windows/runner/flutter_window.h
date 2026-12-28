@@ -31,6 +31,7 @@ class FlutterWindow : public Win32Window {
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
 
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> site_channel_;
   // The Zed keychain channel must outlive its method handler.
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       zed_keychain_channel_;
