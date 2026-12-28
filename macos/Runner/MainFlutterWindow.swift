@@ -11,7 +11,7 @@ class MainFlutterWindow: NSWindow {
     (NSApp.delegate as? AppDelegate)?.registerFlutterViewController(flutterViewController)
     RegisterGeneratedPlugins(registry: flutterViewController)
     let registrar = flutterViewController.registrar(forPlugin: "SiteLogin")
-    for host in ["claude.ai", "grok.com", "arena.ai", "www.poe.com", "www.perplexity.ai", "zenmux.ai",
+    for host in ["claude.ai", "gemini.google.com", "grok.com", "arena.ai", "www.poe.com", "www.perplexity.ai", "zenmux.ai",
                  "conol.ai", "yuanbao.tencent.com", "notrack.ai", "app.blackbox.ai"] {
       registrar.register(SiteLoginFactory(registrar.messenger, host: host), withId: "stroom/site-login/\(host)")
     }
@@ -65,6 +65,7 @@ private final class SiteLoginView: WKWebView {
   private func accepts(_ cookie: HTTPCookie) -> Bool {
     switch loginHost {
     case "claude.ai": return ["sessionKey", "lastActiveOrg"].contains(cookie.name)
+    case "gemini.google.com": return ["__Secure-1PSID", "__Secure-1PSIDTS"].contains(cookie.name)
     case "grok.com": return ["sso", "sso-rw"].contains(cookie.name)
     case "arena.ai": return cookie.name == "arena-auth-prod-v1"
     case "www.poe.com": return cookie.name == "p-b"

@@ -6,6 +6,39 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/pages/site_login_page.dart';
 
 void main() {
+  test('Gemini accepts only the scoped field pair', () {
+    const host = 'gemini.google.com';
+    const fields = {'__Secure-1PSID': 'mock'};
+    expect(siteLoginCookie(host, fields), '__Secure-1PSID=mock');
+    expect(siteLoginCookie(host, {...fields, 'unrelated': 'x'}), isNull);
+    expect(siteLoginCookie('accounts.google.com', fields), isNull);
+  });
+
+  testWidgets('cancel Gemini scope confirmation before reading the session', (tester) async {
+    const channel = MethodChannel('stroom/site-login/gemini.google.com/7');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final calls = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      return {'host': 'gemini.google.com', 'ready': true};
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    late ValueChanged<int> created;
+    await tester.pumpWidget(MaterialApp(home: SiteLoginPage(
+      host: 'gemini.google.com',
+      onImport: (_, __) => fail('unexpected import'),
+      testView: (ready) { created = ready; return const SizedBox(); },
+    )));
+    created(7);
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('gemini.google.com Cookie'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(calls, ['observe']);
+  });
+
   testWidgets('Android login requires profile and cookie info support', (tester) async {
     const channel = MethodChannel('stroom/site-login');
     final messenger = tester.binding.defaultBinaryMessenger;

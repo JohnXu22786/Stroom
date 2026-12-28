@@ -22,6 +22,7 @@ private const val prefix = "stroom-login-"
 private val activeProfiles = mutableSetOf<String>()
 private val sites = mapOf(
     "claude.ai" to setOf("sessionKey", "lastActiveOrg"),
+    "gemini.google.com" to setOf("__Secure-1PSID", "__Secure-1PSIDTS"),
     "grok.com" to setOf("sso", "sso-rw"),
     "www.poe.com" to setOf("p-b"),
     "arena.ai" to setOf("arena-auth-prod-v1"),
@@ -125,6 +126,9 @@ private class SiteLogin(context: Context, messenger: BinaryMessenger, private va
             if (key !in allowed && !(host == "www.perplexity.ai" && key.startsWith(allowed.single() + "."))) continue
             val attrs = parts.drop(1).map { it.lowercase() }
             if (key in fields || "secure" !in attrs || "path=/" !in attrs || "partitioned" in attrs) return null
+            if (host == "gemini.google.com" && attrs.any {
+                    it.startsWith("domain=") && it.substringAfter('=').removePrefix(".") != host
+                }) return null
             val expiry = parts.drop(1).firstOrNull { it.startsWith("Expires=", ignoreCase = true) }
             if (expiry != null) {
                 val raw = expiry.substringAfter('=')

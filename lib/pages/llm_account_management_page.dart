@@ -6186,7 +6186,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
           _credential.text.isEmpty && _authType == 'cookie' &&
           const {
             claudeWebBase, grokBase, arenaBase, poeWebBase, perplexityBase, zenMuxStudioBase,
-            conolBase, yuanbaoBase, notrackBase, blackboxBase,
+            conolBase, yuanbaoBase, notrackBase, blackboxBase, geminiWebBase,
           }.contains(base);
   }
 

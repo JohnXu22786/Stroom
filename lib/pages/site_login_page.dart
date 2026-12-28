@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../l10n/app_localizations.dart';
 import '../services/arena_web.dart';
 import '../services/claude_web.dart';
+import '../services/gemini_web.dart';
 import '../services/grok_web_chat.dart';
 import '../services/perplexity_web_chat.dart';
 
@@ -30,6 +31,7 @@ String? siteLoginCookie(String host, Map<Object?, Object?>? fields) {
   if (cookie.length > 8192) return null;
   final valid = switch (host) {
     'claude.ai' => claudeWebSession(cookie) != null,
+    'gemini.google.com' => geminiCookie(cookie),
     'grok.com' => validGrokCookie(cookie),
     'arena.ai' => arenaCookie(cookie),
     'www.poe.com' => fields.length == 1 && fields.containsKey('p-b'),
@@ -81,6 +83,7 @@ class _SiteLoginPageState extends State<SiteLoginPage> {
   String _host = '';
   bool _ready = false;
   bool _unavailable = false;
+  int _navigation = 0;
 
   Future<void> _created(int id) async {
     if (!mounted) return;
@@ -91,6 +94,7 @@ class _SiteLoginPageState extends State<SiteLoginPage> {
     void update(Object? data) {
       if (!mounted || channel != _channel || data is! Map) return;
       setState(() {
+        _navigation++;
         _unavailable = data['unavailable'] == true;
         _host = data['host'] is String ? data['host'] as String : '';
         _ready = _host == widget.host && data['ready'] == true;
@@ -100,7 +104,9 @@ class _SiteLoginPageState extends State<SiteLoginPage> {
       if (call.method == 'location') update(call.arguments);
     });
     try {
-      update(await channel.invokeMethod<Object?>('observe'));
+      final before = _navigation;
+      final initial = await channel.invokeMethod<Object?>('observe');
+      if (before == _navigation) update(initial);
     } on Exception {
       update(const {'host': '', 'ready': false});
     }
@@ -116,6 +122,32 @@ class _SiteLoginPageState extends State<SiteLoginPage> {
     final channel = _channel;
     if (!_ready || _busy || channel == null) return;
     setState(() => _busy = true);
+    final navigation = _navigation;
+    bool current() => mounted && navigation == _navigation && _ready &&
+        channel == _channel && ModalRoute.of(context)?.isCurrent == true;
+    if (widget.host == 'gemini.google.com') {
+      final strings = AppLocalizations.of(context);
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          scrollable: true,
+          title: const Text('Gemini'),
+          content: Text(strings?.llmGeminiCookieScope ??
+              'These cookies may also grant access to other Google services. Stroom sends them only to gemini.google.com.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialog, false),
+                child: Text(MaterialLocalizations.of(dialog).cancelButtonLabel)),
+            FilledButton(onPressed: () => Navigator.pop(dialog, true),
+                child: Text(strings?.llmRouteImport ?? 'Import')),
+          ],
+        ),
+      );
+      if (!mounted) return;
+      if (!current() || confirmed != true) {
+        setState(() => _busy = false);
+        return;
+      }
+    }
     String? validation;
     if (widget.host == 'app.blackbox.ai') {
       var input = '';
@@ -138,7 +170,7 @@ class _SiteLoginPageState extends State<SiteLoginPage> {
         ),
       );
       if (!mounted) return;
-      if (validation == null || !_ready || channel != _channel || ModalRoute.of(context)?.isCurrent != true) {
+      if (validation == null || !current()) {
         setState(() => _busy = false);
         return;
       }
@@ -170,7 +202,7 @@ class _SiteLoginPageState extends State<SiteLoginPage> {
       _busy = false;
       _failed = cookie == null;
     });
-    if (!_ready || cookie == null || channel != _channel || ModalRoute.of(context)?.isCurrent != true) return;
+    if (!current() || cookie == null) return;
     widget.onImport(cookie, Map.unmodifiable(deadlines));
     Navigator.of(context).pop();
   }
