@@ -780,8 +780,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
                 cs: cs,
                 fadingOut: _editWarningFadingOut,
               ),
-            if (widget.editingMessageId != null)
-              _buildEditModeCapsule(cs: cs),
+            if (widget.editingMessageId != null) _buildEditModeCapsule(cs: cs),
             // ── Input row ──
             _buildInputRow(cs: cs),
             _buildChipsSettingsRow(

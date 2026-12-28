@@ -336,7 +336,8 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
 
   void _handleSubmitted(String text) {
     if (widget.canSubmit?.call() == false) return;
-    if (_savingImages.isNotEmpty || _pendingAttachmentImports.isNotEmpty) return;
+    if (_savingImages.isNotEmpty || _pendingAttachmentImports.isNotEmpty)
+      return;
     if (text.trim().isEmpty && _pendingAttachments.isEmpty) return;
     if (_pendingAttachments.any((a) => a.missingOriginal)) {
       final s = AppLocalizations.of(context)!;

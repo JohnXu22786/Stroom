@@ -9,40 +9,41 @@ Widget _app(
   VoidCallback action, {
   double height = 800,
   int actionCount = 1,
-}) => MaterialApp(
-  supportedLocales: AppLocalizations.supportedLocales,
-  localizationsDelegates: const [
-    AppLocalizations.delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-  ],
-  home: Builder(
-    builder: (context) => Scaffold(
-      body: Center(
-        child: TextButton(
-          onPressed: () => showContextualActionMenu(
-            context: context,
-            title: 'Topic actions',
-            actions: List.generate(
-              actionCount,
-              (index) => ContextualAction(
-                icon: Icons.edit_outlined,
-                label: index == 0 ? 'Rename' : 'Action $index',
-                onPressed: action,
+}) =>
+    MaterialApp(
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: Center(
+            child: TextButton(
+              onPressed: () => showContextualActionMenu(
+                context: context,
+                title: 'Topic actions',
+                actions: List.generate(
+                  actionCount,
+                  (index) => ContextualAction(
+                    icon: Icons.edit_outlined,
+                    label: index == 0 ? 'Rename' : 'Action $index',
+                    onPressed: action,
+                  ),
+                ),
               ),
+              child: const Text('Open'),
             ),
           ),
-          child: const Text('Open'),
         ),
       ),
-    ),
-  ),
-  builder: (context, child) => MediaQuery(
-    data: MediaQuery.of(context).copyWith(size: Size(width, height)),
-    child: child!,
-  ),
-);
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(size: Size(width, height)),
+        child: child!,
+      ),
+    );
 
 void main() {
   testWidgets('phone actions use a rounded sheet and run the selected action', (

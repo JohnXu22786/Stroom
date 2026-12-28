@@ -732,7 +732,8 @@ void main() {
     expect(scope.read(activeConversationIdProvider), 'old');
     expect(find.byIcon(Icons.search_off), findsOneWidget);
     expect(find.byType(TextField).first, findsOneWidget);
-    expect(tester.widget<TextField>(find.byType(TextField).first).controller?.text,
+    expect(
+        tester.widget<TextField>(find.byType(TextField).first).controller?.text,
         isEmpty);
     expect(find.text('1/1'), findsNothing);
   });

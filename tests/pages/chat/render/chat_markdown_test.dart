@@ -63,7 +63,8 @@ void main() {
     expect(SourceProjection(r'**a $x$ b**').slice(0, 5), r'**a $x$ b**');
   });
   test('mixed formula, table, code and diagram selection retains source', () {
-    const source = 'Start **bold** ' + r'$x$' +
+    const source = 'Start **bold** ' +
+        r'$x$' +
         '\n\n| Heading | Value |\n|---|---|\n| `code` | ' +
         r'$y$' +
         ' |\n\n```mermaid\ngraph TD\nA-->B\n```\n\nFinish';
@@ -1151,13 +1152,21 @@ void main() {
   testWidgets('multiline math and single-dollar environments render and copy',
       (tester) async {
     const multiline = r'$x +' + '\n' + r'y$';
-    const structured = r'$\begin{aligned}' + '\n' +
-        'x&=1\\' + '\n' + r'y&=2' + '\n' +
+    const structured = r'$\begin{aligned}' +
+        '\n' +
+        'x&=1\\' +
+        '\n' +
+        r'y&=2' +
+        '\n' +
         r'\end{aligned}$';
     const matrix = r'\begin{matrix}a&b\\c&d\end{matrix}';
-    const scenario = r'$\begin{cases}' + '\n' +
-        r'2v_{\text{甲}}=v_{\text{乙}}' + '\\' + '\n' +
-        r'v_{\text{甲}}+v_{\text{乙}}=v_0' + '\n' +
+    const scenario = r'$\begin{cases}' +
+        '\n' +
+        r'2v_{\text{甲}}=v_{\text{乙}}' +
+        '\\' +
+        '\n' +
+        r'v_{\text{甲}}+v_{\text{乙}}=v_0' +
+        '\n' +
         r'\end{cases}$';
 
     for (final source in [
@@ -1188,8 +1197,7 @@ void main() {
     expect(copied.sublist(copied.length - 3), [structured, matrix, scenario]);
     expect(normalizeMath(r'$$x' + '\n' + r'y$$'), contains(r'\['));
     expect(normalizeMath(r'\(x' + '\n' + r'y\)'), contains(r'\('));
-    expect(
-        normalizeMath(r'$\begin{cases}x=1\\', streaming: true),
+    expect(normalizeMath(r'$\begin{cases}x=1\\', streaming: true),
         contains(pendingMathLanguage));
     expect(normalizeMath(r'$x +' + '\n' + 'y', streaming: true),
         contains(pendingMathLanguage));
@@ -1214,8 +1222,17 @@ void main() {
         r'$$x +' + '\n' + fence + '\n' + r'y$$' + '\n' + fence,
         r'\(x +' + '\n' + fence + '\n' + r'y\)' + '\n' + fence,
         r'\[x +' + '\n' + fence + '\n' + r'y\]' + '\n' + fence,
-        r'\begin{align}' + '\n' + r'x&=1' + '\n' + fence + '\n' +
-            r'y&=2' + '\n' + r'\end{align}' + '\n' + fence,
+        r'\begin{align}' +
+            '\n' +
+            r'x&=1' +
+            '\n' +
+            fence +
+            '\n' +
+            r'y&=2' +
+            '\n' +
+            r'\end{align}' +
+            '\n' +
+            fence,
       ]) {
         expect(normalizeMath(source, streaming: true), source, reason: source);
       }

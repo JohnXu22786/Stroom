@@ -153,7 +153,8 @@ void main() {
       },
     );
 
-    testWidgets('cancel action on capsule triggers onEditCancel', (tester) async {
+    testWidgets('cancel action on capsule triggers onEditCancel',
+        (tester) async {
       String? cancelResult;
       await tester.binding.setSurfaceSize(const Size(1200, 2000));
       await tester.pumpWidget(

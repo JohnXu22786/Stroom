@@ -3,7 +3,12 @@ import 'dart:convert';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, kIsWeb, listEquals, setEquals, visibleForTesting;
+    show
+        defaultTargetPlatform,
+        kIsWeb,
+        listEquals,
+        setEquals,
+        visibleForTesting;
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 

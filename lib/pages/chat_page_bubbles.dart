@@ -604,7 +604,8 @@ extension _ChatPageBubblesExt on _ChatPageState {
               ),
             ],
           ),
-          if (onRetry != null || errorText.length > 120 ||
+          if (onRetry != null ||
+              errorText.length > 120 ||
               (chatMsg != null &&
                   (chatMsg.rawRequest != null || chatMsg.rawResponse != null)))
             Padding(

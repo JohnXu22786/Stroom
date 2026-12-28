@@ -244,23 +244,28 @@ class _ChatSidebar extends ConsumerStatefulWidget {
 }
 
 class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
-  void _openTopicActions(BuildContext context, Conversation topic,
-      AppLocalizations l) {
+  void _openTopicActions(
+      BuildContext context, Conversation topic, AppLocalizations l) {
     showContextualActionMenu(
       context: context,
       title: l.chatManageTopics,
       actions: [
-        ContextualAction(icon: Icons.search, label: l.chatSearchMessages,
+        ContextualAction(
+            icon: Icons.search,
+            label: l.chatSearchMessages,
             onPressed: () => widget.onSearchTopic(topic)),
-        ContextualAction(icon: Icons.edit_outlined,
+        ContextualAction(
+            icon: Icons.edit_outlined,
             label: l.chatEditConversationTitle,
             onPressed: () => widget.onRenameTopic(topic)),
         ContextualAction(
             icon: topic.isPinned ? Icons.push_pin_outlined : Icons.push_pin,
             label: topic.isPinned ? l.conversationUnpin : l.conversationPin,
-            onPressed: () => ref.read(conversationsProvider.notifier)
-                .togglePin(topic.id)),
-        ContextualAction(icon: Icons.delete_outline, label: l.actionDelete,
+            onPressed: () =>
+                ref.read(conversationsProvider.notifier).togglePin(topic.id)),
+        ContextualAction(
+            icon: Icons.delete_outline,
+            label: l.actionDelete,
             destructive: true,
             onPressed: () => widget.onDeleteTopic(topic)),
       ],
@@ -649,24 +654,23 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                             CallbackShortcuts(
                               bindings: {
                                 const SingleActivator(
-                                    LogicalKeyboardKey.contextMenu): () =>
-                                    _openTopicActions(context, c, l),
+                                        LogicalKeyboardKey.contextMenu):
+                                    () => _openTopicActions(context, c, l),
                                 const SingleActivator(LogicalKeyboardKey.f10,
-                                    shift: true): () =>
-                                    _openTopicActions(context, c, l),
+                                        shift: true):
+                                    () => _openTopicActions(context, c, l),
                               },
                               child: GestureDetector(
                                 onSecondaryTap: () =>
                                     _openTopicActions(context, c, l),
                                 child: ListTile(
                                   dense: true,
-                                  contentPadding:
-                                      const EdgeInsets.symmetric(horizontal: 12),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 12),
                                   shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(12)),
                                   selected: active == c.id,
-                                  selectedTileColor:
-                                      cs.surfaceContainerHighest,
+                                  selectedTileColor: cs.surfaceContainerHighest,
                                   selectedColor: cs.onSurface,
                                   title: ConstrainedText(
                                       c.title.isEmpty

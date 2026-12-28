@@ -322,7 +322,8 @@ class _PreviewState extends State<_Preview> {
                         onPressed: _fullscreen,
                       ),
                       PopupMenuButton<String>(
-                        tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+                        tooltip:
+                            MaterialLocalizations.of(context).showMenuTooltip,
                         icon: const Icon(Icons.more_horiz, size: 22),
                         onSelected: (action) {
                           switch (action) {

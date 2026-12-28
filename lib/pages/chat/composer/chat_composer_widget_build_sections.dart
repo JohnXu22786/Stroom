@@ -14,7 +14,8 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
         itemCount: attachmentCount + _pendingAttachmentImports.length,
         onReorderItem: (oldIndex, newIndex) {
           if (oldIndex < attachmentCount) {
-            _onReorderPendingAttachment(oldIndex, newIndex.clamp(0, attachmentCount));
+            _onReorderPendingAttachment(
+                oldIndex, newIndex.clamp(0, attachmentCount));
           }
         },
         itemBuilder: (ctx, i) {
@@ -47,11 +48,14 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      ConstrainedText(pending.fileName, maxLines: 1,
-                          overflow: TextOverflow.ellipsis),
+                      ConstrainedText(pending.fileName,
+                          maxLines: 1, overflow: TextOverflow.ellipsis),
                       if (pending.error != null)
-                        Text(l10n.chatAttachmentImportFailed(l10n.chatCannotLoadFile),
-                            maxLines: 1, overflow: TextOverflow.ellipsis,
+                        Text(
+                            l10n.chatAttachmentImportFailed(
+                                l10n.chatCannotLoadFile),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(color: cs.error, fontSize: 11)),
                     ],
                   ),
@@ -64,8 +68,11 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                   onPressed: () => pending.error != null
                       ? _retryPendingAttachmentImport(pending.id)
                       : _removePendingAttachmentImport(pending.id),
-                  icon: Icon(pending.error != null ? Icons.refresh : Icons.close,
-                      color: pending.error != null ? cs.error : cs.onSurfaceVariant),
+                  icon: Icon(
+                      pending.error != null ? Icons.refresh : Icons.close,
+                      color: pending.error != null
+                          ? cs.error
+                          : cs.onSurfaceVariant),
                 ),
                 if (pending.error != null)
                   IconButton(
@@ -85,7 +92,8 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
               saving: _savingImages.containsKey(att.id),
               child: FilePreviewChip(
                 attachment: att,
-                imageBytes: _savingImages[att.id]?.bytes ?? _pendingImageBytes[att.id],
+                imageBytes:
+                    _savingImages[att.id]?.bytes ?? _pendingImageBytes[att.id],
                 onRemove: () => _removePendingAttachment(i),
                 onTap: () => _onTapPendingAttachment(i),
               ),
@@ -314,56 +322,56 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
       child: LayoutBuilder(
         builder: (context, constraints) {
           return TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0, end: 1),
-                  duration: ChatComposerWidgetState._editWarningFadeOutDuration,
-                  builder: (context, value, child) =>
-                      Opacity(opacity: value, child: child),
-                  child: Container(
-                    key: const Key('editModeCapsule'),
-                    width: constraints.maxWidth,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.edit_outlined, size: 20, color: cs.primary),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: ConstrainedText(
-                                AppLocalizations.of(context)!.chatEditMessage,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w500,
-                                  color: cs.primary,
-                                ),
-                          ),
-                        ),
-                        TextButton(
-                          key: const Key('editModeCancelButton'),
-                          onPressed: widget.onEditCancel,
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size(48, 40),
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                          ),
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxWidth: (constraints.maxWidth * .35)
-                                  .clamp(48.0, 140.0),
-                            ),
-                            child: ConstrainedText(
-                              AppLocalizations.of(context)!.actionCancel,
-                              maxLines: 1,
-                              style: TextStyle(color: cs.primary),
-                            ),
-                          ),
-                        ),
-                      ],
+            tween: Tween(begin: 0, end: 1),
+            duration: ChatComposerWidgetState._editWarningFadeOutDuration,
+            builder: (context, value, child) =>
+                Opacity(opacity: value, child: child),
+            child: Container(
+              key: const Key('editModeCapsule'),
+              width: constraints.maxWidth,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 8,
+                vertical: 2,
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.edit_outlined, size: 20, color: cs.primary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ConstrainedText(
+                      AppLocalizations.of(context)!.chatEditMessage,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: cs.primary,
+                      ),
                     ),
                   ),
-                );
+                  TextButton(
+                    key: const Key('editModeCancelButton'),
+                    onPressed: widget.onEditCancel,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 40),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth:
+                            (constraints.maxWidth * .35).clamp(48.0, 140.0),
+                      ),
+                      child: ConstrainedText(
+                        AppLocalizations.of(context)!.actionCancel,
+                        maxLines: 1,
+                        style: TextStyle(color: cs.primary),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
         },
       ),
     );

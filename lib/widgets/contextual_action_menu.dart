@@ -39,8 +39,8 @@ Future<void> showContextualActionMenu({
   final selected = await (wide
       ? showDialog<int>(
           context: context,
-          barrierColor: Theme.of(context).colorScheme.scrim
-              .withValues(alpha: 0.23),
+          barrierColor:
+              Theme.of(context).colorScheme.scrim.withValues(alpha: 0.23),
           builder: (dialogContext) => _ActionDialog(
             title: title,
             excerpt: excerpt,
@@ -59,8 +59,8 @@ Future<void> showContextualActionMenu({
           useSafeArea: true,
           showDragHandle: true,
           isScrollControlled: true,
-          barrierColor: Theme.of(context).colorScheme.scrim
-              .withValues(alpha: 0.23),
+          barrierColor:
+              Theme.of(context).colorScheme.scrim.withValues(alpha: 0.23),
           backgroundColor: chatActionSurfaceColor(
             Theme.of(context).colorScheme,
           ),
@@ -96,24 +96,25 @@ class _ActionDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Align(
-    child: SizedBox(
-      width: 448,
-      child: Dialog(
-        insetPadding: EdgeInsets.zero,
-        constraints: const BoxConstraints(maxWidth: 448, maxHeight: 640),
-        backgroundColor: chatActionSurfaceColor(Theme.of(context).colorScheme),
-        surfaceTintColor: Colors.transparent,
-        child: _ActionList(
-          title: title,
-          excerpt: excerpt,
-          excerptWidget: excerptWidget,
-          status: status,
-          actions: actions,
-          onSelected: (index) => Navigator.of(context).pop(index),
+        child: SizedBox(
+          width: 448,
+          child: Dialog(
+            insetPadding: EdgeInsets.zero,
+            constraints: const BoxConstraints(maxWidth: 448, maxHeight: 640),
+            backgroundColor:
+                chatActionSurfaceColor(Theme.of(context).colorScheme),
+            surfaceTintColor: Colors.transparent,
+            child: _ActionList(
+              title: title,
+              excerpt: excerpt,
+              excerptWidget: excerptWidget,
+              status: status,
+              actions: actions,
+              onSelected: (index) => Navigator.of(context).pop(index),
+            ),
+          ),
         ),
-      ),
-    ),
-  );
+      );
 }
 
 class _ActionList extends StatelessWidget {
@@ -175,8 +176,7 @@ class _ActionList extends StatelessWidget {
               (excerpt != null && excerpt!.trim().isNotEmpty)) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
-              child:
-                  excerptWidget ??
+              child: excerptWidget ??
                   Text(
                     excerpt!,
                     maxLines: 3,

@@ -621,9 +621,7 @@ extension _ChatPageUiExt on _ChatPageState {
       context: context,
       rawRequest: chatMsg.rawRequest,
       rawResponse: chatMsg.rawResponse ??
-          (fallbackErrorText == null
-              ? null
-              : {'error': fallbackErrorText}),
+          (fallbackErrorText == null ? null : {'error': fallbackErrorText}),
     );
   }
 
@@ -845,8 +843,9 @@ extension _ChatPageUiExt on _ChatPageState {
               child: Row(children: [
                 Icon(Icons.timer_outlined, size: 20),
                 const SizedBox(width: 12),
-                Flexible(child: ConstrainedText(l.conversationTemporary,
-                    maxLines: 1)),
+                Flexible(
+                    child:
+                        ConstrainedText(l.conversationTemporary, maxLines: 1)),
               ]),
             ),
           ],
@@ -858,47 +857,48 @@ extension _ChatPageUiExt on _ChatPageState {
           icon: Icon(!wide && isTemporary ? Icons.timer : Icons.more_horiz,
               size: 24, color: cs.primary),
           onPressed: () => showContextualActionMenu(
-                  context: context,
-                  title: l.chatManageTopics,
-                  status: status,
-                  actions: [
-                    ContextualAction(
-                      icon: Icons.search,
-                      label: l.chatSearchMessages,
-                      onPressed: () => setState(() {
-                        _isSearching = true;
-                        _searchMode = SearchMode.current;
-                      }),
-                    ),
-                    ContextualAction(
-                      icon: Icons.edit_outlined,
-                      label: l.chatEditConversationTitle,
-                      onPressed: () => _showRenameConversationDialog(conversation),
-                    ),
-                    ContextualAction(
-                      icon: isTemporary ? Icons.timer : Icons.timer_outlined,
-                      label: isTemporary ? l.conversationKeep : l.conversationTemporary,
-                      onPressed: toggleTemporary,
-                    ),
-                    ContextualAction(
-                      icon: conversation.isPinned
-                          ? Icons.push_pin_outlined
-                          : Icons.push_pin,
-                      label: conversation.isPinned
-                          ? l.conversationUnpin
-                          : l.conversationPin,
-                      onPressed: () => ref
-                          .read(conversationsProvider.notifier)
-                          .togglePin(conversation.id),
-                    ),
-                    ContextualAction(
-                      icon: Icons.delete_outline,
-                      label: l.actionDelete,
-                      destructive: true,
-                      onPressed: () => _confirmDeleteConversation(conversation),
-                    ),
-                  ],
-                ),
+            context: context,
+            title: l.chatManageTopics,
+            status: status,
+            actions: [
+              ContextualAction(
+                icon: Icons.search,
+                label: l.chatSearchMessages,
+                onPressed: () => setState(() {
+                  _isSearching = true;
+                  _searchMode = SearchMode.current;
+                }),
+              ),
+              ContextualAction(
+                icon: Icons.edit_outlined,
+                label: l.chatEditConversationTitle,
+                onPressed: () => _showRenameConversationDialog(conversation),
+              ),
+              ContextualAction(
+                icon: isTemporary ? Icons.timer : Icons.timer_outlined,
+                label:
+                    isTemporary ? l.conversationKeep : l.conversationTemporary,
+                onPressed: toggleTemporary,
+              ),
+              ContextualAction(
+                icon: conversation.isPinned
+                    ? Icons.push_pin_outlined
+                    : Icons.push_pin,
+                label: conversation.isPinned
+                    ? l.conversationUnpin
+                    : l.conversationPin,
+                onPressed: () => ref
+                    .read(conversationsProvider.notifier)
+                    .togglePin(conversation.id),
+              ),
+              ContextualAction(
+                icon: Icons.delete_outline,
+                label: l.actionDelete,
+                destructive: true,
+                onPressed: () => _confirmDeleteConversation(conversation),
+              ),
+            ],
+          ),
         ),
     ]));
     return IconButtonTheme(
@@ -1010,8 +1010,9 @@ extension _ChatPageUiExt on _ChatPageState {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: ConstrainedText(l.conversationDeleteTitle, maxLines: 1),
-        content: Text(l.conversationDeleteNamed(
-            conversation.title.isEmpty ? l.conversationNew : conversation.title)),
+        content: Text(l.conversationDeleteNamed(conversation.title.isEmpty
+            ? l.conversationNew
+            : conversation.title)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -1027,7 +1028,8 @@ extension _ChatPageUiExt on _ChatPageState {
       ),
     );
     if (confirmed == true && mounted) {
-      await ref.read(conversationsProvider.notifier)
+      await ref
+          .read(conversationsProvider.notifier)
           .deleteConversation(conversation.id);
     }
   }

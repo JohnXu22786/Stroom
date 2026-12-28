@@ -127,6 +127,7 @@ FUNCTIONAL_SUITES: dict[str, tuple[str, ...]] = {
         "widgets/search_markdown_highlight_test.dart",
         "widgets/chat_file_picker*_test.dart",
         "widgets/mcp_*_test.dart",
+        "widgets/contextual_action_menu_test.dart",
     ),
     "files-data": (
         "data_*_test.dart",
