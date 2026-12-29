@@ -192,6 +192,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         // 4. 如果在主页，不做任何操作，不退出应用
       },
       child: Scaffold(
+        extendBody: isPortrait,
         body: Row(
           children: [
             // 较宽（横向）的屏幕显示左侧导航栏
