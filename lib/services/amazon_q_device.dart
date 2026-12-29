@@ -101,6 +101,7 @@ final class AmazonQDeviceGrant {
       final bundle = <String, dynamic>{
         ..._client,
         'oidcRegion': 'us-east-1',
+        'authMethod': 'builder-id',
         'access_token': token,
         'refresh_token': _required(data, 'refreshToken'),
         'expires_at': DateTime.now().toUtc().add(Duration(seconds: ttl)).toIso8601String(),

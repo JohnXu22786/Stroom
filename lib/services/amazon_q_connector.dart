@@ -36,13 +36,29 @@ abstract final class AmazonQConnector {
     'gpt-5.6-luna',
   };
 
-  static Uri chatUri(String region) =>
-      _uri(region, '/generateAssistantResponse');
+  static Uri chatUri(String region, {bool kiro = false}) {
+    final target = _uri(region, '/generateAssistantResponse');
+    return kiro && target.host == 'q.us-east-1.amazonaws.com'
+        ? target.replace(host: 'codewhisperer.us-east-1.amazonaws.com')
+        : target;
+  }
 
-  static Uri modelsUri(String region) => _uri(
-        region,
+  static String? profileRegion(Object? arn) {
+    if (arn == null) return null;
+    final match = arn is String
+        ? RegExp(r'^arn:aws:codewhisperer:(us-east-1|eu-central-1):[0-9]*:profile/[a-zA-Z0-9._-]+$').firstMatch(arn)
+        : null;
+    if (match == null) throw const FormatException('Invalid Kiro profile ARN');
+    return match.group(1);
+  }
+
+  static Uri modelsUri(String region, {String? profileArn}) => _uri(
+        profileRegion(profileArn) ?? region,
         '/ListAvailableModels',
-      ).replace(queryParameters: const {'origin': 'AI_EDITOR'});
+      ).replace(queryParameters: {
+        'origin': 'AI_EDITOR',
+        if (profileArn != null) 'profileArn': profileArn,
+      });
 
   static Uri _uri(String rawRegion, String path) {
     final region = rawRegion.trim().toLowerCase();
@@ -137,6 +153,7 @@ abstract final class AmazonQConnector {
       throw const FormatException('Invalid Amazon Q credential import.');
     }
     final credential = Map<String, dynamic>.from(decoded);
+    profileRegion(credential['profileArn']);
     String? read(List<String> keys) {
       for (final key in keys) {
         final value = credential[key];
