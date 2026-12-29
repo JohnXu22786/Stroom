@@ -955,54 +955,13 @@ extension _ChatPageUiExt on _ChatPageState {
   }
 
   void _showRenameConversationDialog(Conversation conversation) {
-    final controller = TextEditingController(text: conversation.title);
-    final hintStatesController = MaterialStatesController();
     showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: ConstrainedText(
-          AppLocalizations.of(context)!.conversationRename,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          statesController: hintStatesController,
-          decoration: InputDecoration(
-            hint: ConstrainedInputHint(
-              AppLocalizations.of(context)!.conversationRenameHint,
-              statesController: hintStatesController,
-            ),
-            border: OutlineInputBorder(),
-          ),
-          onSubmitted: (_) =>
-              _saveConversationTitle(dialogContext, conversation, controller),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: ConstrainedText(
-              AppLocalizations.of(context)!.actionCancel,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          TextButton(
-            onPressed: () =>
-                _saveConversationTitle(dialogContext, conversation, controller),
-            child: ConstrainedText(
-              AppLocalizations.of(context)!.actionConfirm,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
+      builder: (dialogContext) => _RenameConversationDialog(
+        conversation: conversation,
+        onSave: _saveConversationTitle,
       ),
-    ).whenComplete(() {
-      controller.dispose();
-      hintStatesController.dispose();
-    });
+    );
   }
 
   Future<void> _confirmDeleteConversation(Conversation conversation) async {
@@ -1462,5 +1421,88 @@ extension _ChatPageUiExt on _ChatPageState {
     String two(int n) => n.toString().padLeft(2, '0');
     return 'chat_message_${now.year}${two(now.month)}${two(now.day)}'
         '_${two(now.hour)}${two(now.minute)}${two(now.second)}';
+  }
+}
+
+class _RenameConversationDialog extends StatefulWidget {
+  const _RenameConversationDialog({
+    required this.conversation,
+    required this.onSave,
+  });
+
+  final Conversation conversation;
+  final void Function(
+    BuildContext dialogContext,
+    Conversation conversation,
+    TextEditingController controller,
+  )
+  onSave;
+
+  @override
+  State<_RenameConversationDialog> createState() =>
+      _RenameConversationDialogState();
+}
+
+class _RenameConversationDialogState extends State<_RenameConversationDialog> {
+  late final TextEditingController _controller;
+  final MaterialStatesController _hintStatesController =
+      MaterialStatesController();
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.conversation.title);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _hintStatesController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    return AlertDialog(
+      title: ConstrainedText(
+        l.conversationRename,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        statesController: _hintStatesController,
+        decoration: InputDecoration(
+          hint: ConstrainedInputHint(
+            l.conversationRenameHint,
+            statesController: _hintStatesController,
+          ),
+          border: OutlineInputBorder(),
+        ),
+        onSubmitted: (_) =>
+            widget.onSave(context, widget.conversation, _controller),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: ConstrainedText(
+            l.actionCancel,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        TextButton(
+          onPressed: () =>
+              widget.onSave(context, widget.conversation, _controller),
+          child: ConstrainedText(
+            l.actionConfirm,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    );
   }
 }
