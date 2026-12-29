@@ -384,13 +384,22 @@ void main() {
       });
       await BackupService.restoreFromBytesForTest(backupBytes);
 
-      // Should not throw and per-part versions should remain current
+      // A backup without preferences must not invent chat data. The selected
+      // empty settings/task categories still migrate, while untouched legacy
+      // parts keep the versions expanded from the existing global version.
       final prefs = await SharedPreferences.getInstance();
       final stored = await DataMigrationService.getStoredPartVersions();
-      for (final entry in DataMigrationService.currentPartVersions.entries) {
-        expect(stored[entry.key], equals(entry.value),
-            reason: 'part ${entry.key}');
-      }
+      expect(stored, {
+        DataMigrationService.partChat: 1,
+        DataMigrationService.partSettings: 2,
+        DataMigrationService.partPictures: 2,
+        DataMigrationService.partAudio: 2,
+        DataMigrationService.partVideos: 2,
+        DataMigrationService.partTexts: 2,
+        DataMigrationService.partTasks: 2,
+        DataMigrationService.partAnki: 0,
+        DataMigrationService.partBrowserCookies: 0,
+      });
       expect(prefs.containsKey('data_format_version'), isFalse,
           reason: '旧全局 key 迁移后退役');
     });

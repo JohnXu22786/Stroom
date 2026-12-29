@@ -3513,10 +3513,22 @@ class BackupService {
         }
 
         if (!(metadata.isDirectoryArchive)) {
-          final converted = await _convertLegacyArchiveStagedFiles(
-            metadata,
-            stagedEntries,
-          );
+          final List<
+              ({
+                String subDir,
+                String fileName,
+                Future<Uint8List> Function() loadBytes
+              })> converted;
+          try {
+            converted = await _convertLegacyArchiveStagedFiles(
+              metadata,
+              stagedEntries,
+            );
+          } on ArgumentError catch (error) {
+            throw DataManagementPreflightException(
+              '旧版备份中的媒体文件路径冲突，已取消导入：$error',
+            );
+          }
           stagedEntries.clear();
           for (final entry in converted) {
             final stagedFile = File(
@@ -5461,10 +5473,24 @@ class BackupService {
       final bool caseInsensitive;
       final bool normalizationInsensitive;
       final override = restorePathsCaseInsensitiveForTesting;
+      final directoryStoreTarget = const {
+            'pictures',
+            'videos',
+            'texts',
+            'tts_audio',
+            'attachments'
+          }.contains(directory) ||
+          (directory == 'files' && DirectoryMode.unified);
       if (override != null) {
-        caseInsensitive = override;
+        // DirectoryStore enforces case-folded path identity on every host.
+        // Test overrides can model platform lookup rules, but cannot make a
+        // DirectoryStore publish accept paths its own index treats as equal.
+        caseInsensitive = override || directoryStoreTarget;
         normalizationInsensitive =
             restorePathsNormalizationInsensitiveForTesting ?? false;
+      } else if (directoryStoreTarget) {
+        caseInsensitive = true;
+        normalizationInsensitive = false;
       } else if (kIsWeb || WebFileStore.isTestMode) {
         caseInsensitive = false;
         normalizationInsensitive = false;
@@ -5493,9 +5519,9 @@ class BackupService {
         comparableDestination = unorm.nfc(comparableDestination);
       }
       if (caseInsensitive) {
-        comparableDestination = _caseInsensitiveRestorePath(
-          comparableDestination,
-        );
+        comparableDestination = directoryStoreTarget
+            ? directoryPathKey(comparableDestination)
+            : _caseInsensitiveRestorePath(comparableDestination);
       }
 
       final candidate = (
@@ -5556,8 +5582,7 @@ class BackupService {
           if (restorePathsCaseExpansionInsensitiveForTesting == true &&
                   expandedPathsOverlap ||
               windowsOverrideMatches ||
-              (override == null &&
-                  await _restoreTargetPathsOverlap(previous, candidate))) {
+              await _restoreTargetPathsOverlap(previous, candidate)) {
             throw const DataManagementPreflightException(
               '备份中的媒体路径在当前设备上重名。为避免覆盖文件，已取消导入。',
             );
@@ -6525,10 +6550,14 @@ class BackupService {
         entries.where((entry) => entry.subDir == 'attachments').toList();
     if (attachmentEntries.isNotEmpty) {
       final preferredNames = _legacyAttachmentNames(metadata);
+      final seenStagedPaths = <String>{};
+      final uniqueAttachmentEntries = attachmentEntries
+          .where((entry) => seenStagedPaths.add(entry.fileName))
+          .toList();
       final attachmentPlan = DirectoryMigrationPlan.build(
         root: 'attachments',
         files: [
-          for (final entry in attachmentEntries)
+          for (final entry in uniqueAttachmentEntries)
             LegacyDirectoryFile(
               id: entry.fileName,
               folder: p.posix.dirname(entry.fileName) == '.'
@@ -6550,7 +6579,7 @@ class BackupService {
         for (final file in attachmentPlan.files)
           file.source.legacyStoragePath.substring('attachments/'.length): file,
       };
-      for (final entry in attachmentEntries) {
+      for (final entry in uniqueAttachmentEntries) {
         final file = targets[entry.fileName]!;
         converted.add((
           subDir: 'attachments',
@@ -6843,23 +6872,38 @@ class BackupService {
       }
     }
 
-    final attachmentSources =
-        entries.where((entry) => entry.subDir == 'attachments').toList();
+    final attachmentSources = entries
+        .where((entry) =>
+            entry.subDir == 'attachments' ||
+            entry.subDir == 'task_flow_attachments')
+        .toList();
     if (attachmentSources.isNotEmpty) {
       final preferredNames = _legacyAttachmentNames(metadata);
+      final stagedAttachmentPaths = <String>{};
+      final uniqueAttachmentSources = attachmentSources.where((entry) {
+        // Direct and task-flow aliases can stage to the same path. The restore
+        // preflight verifies their bytes; collapse only sources that share the
+        // exact staged path. Distinct files with a shared display name must
+        // reach DirectoryMigrationPlan so it can allocate separate names.
+        if (!stagedAttachmentPaths.add(entry.path)) {
+          consumed.add('${entry.subDir}/${entry.fileName}');
+          return false;
+        }
+        return true;
+      }).toList();
       final plan = DirectoryMigrationPlan.build(
         root: 'attachments',
         files: [
-          for (final entry in attachmentSources)
+          for (final entry in uniqueAttachmentSources)
             LegacyDirectoryFile(
-              id: entry.fileName,
+              id: '${entry.subDir}/${entry.fileName}',
               folder: p.posix.dirname(entry.fileName) == '.'
                   ? ''
                   : p.posix.dirname(entry.fileName),
               fileName: p.posix.basename(
                 preferredNames[entry.fileName] ?? entry.fileName,
               ),
-              legacyStoragePath: 'attachments/${entry.fileName}',
+              legacyStoragePath: '${entry.subDir}/${entry.fileName}',
               legacyAliases: [
                 'temp_edited/${p.posix.basename(entry.fileName)}',
               ],
@@ -6876,11 +6920,15 @@ class BackupService {
         ));
         consumed.add(file.source.legacyStoragePath);
       }
+      consumed.addAll(
+        attachmentSources.map((entry) => '${entry.subDir}/${entry.fileName}'),
+      );
     }
     converted.addAll([
       for (final entry in entries)
-        if (!((entry.subDir == 'attachments' &&
-                consumed.contains('attachments/${entry.fileName}')) ||
+        if (!(((entry.subDir == 'attachments' ||
+                    entry.subDir == 'task_flow_attachments') &&
+                consumed.contains('${entry.subDir}/${entry.fileName}')) ||
             schemas.any(
               (schema) =>
                   schema.root == entry.subDir &&
