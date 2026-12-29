@@ -230,124 +230,134 @@ void main() {
     );
   });
 
-  test('replays a Trae request once after a 401 refresh', () async {
-    final requests = <RequestOptions>[];
-    var sessionAttempts = 0;
-    var refreshAttempts = 0;
-    final dio = Dio()
-      ..httpClientAdapter = _FunctionalAdapter((options) async {
-        requests.add(options);
-        if (options.uri.path.endsWith('/ExchangeToken')) {
-          refreshAttempts++;
-          return ResponseBody.fromString(
-            jsonEncode({
-              'ResponseMetadata': {},
-              'Result': {
-                'Token': _testJwt({'web_id': 'web-$refreshAttempts'}),
-                'RefreshToken': 'refresh-${refreshAttempts + 1}',
-                'TokenExpireAt': DateTime.utc(
-                  2030,
-                  1,
-                  2,
-                ).millisecondsSinceEpoch,
+  for (final status in [401, 403]) {
+    test('Trae replays only an authentication error ($status)', () async {
+      final requests = <RequestOptions>[];
+      var sessionAttempts = 0;
+      var refreshAttempts = 0;
+      final dio = Dio()
+        ..httpClientAdapter = _FunctionalAdapter((options) async {
+          requests.add(options);
+          if (options.uri.path.endsWith('/ExchangeToken')) {
+            refreshAttempts++;
+            return ResponseBody.fromString(
+              jsonEncode({
+                'ResponseMetadata': {},
+                'Result': {
+                  'Token': _testJwt({'web_id': 'web-$refreshAttempts'}),
+                  'RefreshToken': 'refresh-${refreshAttempts + 1}',
+                  'TokenExpireAt': DateTime.utc(
+                    2030,
+                    1,
+                    2,
+                  ).millisecondsSinceEpoch,
+                },
+              }),
+              200,
+              headers: const {
+                'content-type': ['application/json'],
               },
-            }),
-            200,
-            headers: const {
-              'content-type': ['application/json'],
-            },
-          );
-        }
-        if (options.uri.path.endsWith('/chat_sessions')) {
-          sessionAttempts++;
-          if (sessionAttempts == 1) return ResponseBody.fromString('{}', 401);
-          return ResponseBody.fromString(
-            jsonEncode({
-              'code': 0,
-              'data': {
-                'chat_session_id': 'session-1',
-                'message_id': 'message-1',
+            );
+          }
+          if (options.uri.path.endsWith('/chat_sessions')) {
+            sessionAttempts++;
+            if (sessionAttempts == 1) return ResponseBody.fromString('{}', status);
+            return ResponseBody.fromString(
+              jsonEncode({
+                'code': 0,
+                'data': {
+                  'chat_session_id': 'session-1',
+                  'message_id': 'message-1',
+                },
+              }),
+              200,
+              headers: const {
+                'content-type': ['application/json'],
               },
-            }),
-            200,
-            headers: const {
-              'content-type': ['application/json'],
-            },
-          );
-        }
-        return ResponseBody.fromString('event: done\ndata: {}\n\n', 200);
+            );
+          }
+          return ResponseBody.fromString('event: done\ndata: {}\n\n', 200);
+        });
+      final service = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(),
+        credentialStore: _MemoryCredentials(),
+        dio: dio,
+      );
+      final originalToken = _testJwt({'web_id': 'web-0'});
+      final callback = Uri.http('127.0.0.1:43210', '/authorize', {
+        'loginTraceID': 'state-123456789012345678901234567890',
+        'userJwt': jsonEncode({
+          'ClientID': 'client-1',
+          'Token': originalToken,
+          'RefreshToken': 'refresh-1',
+          'TokenExpireAt': DateTime.now()
+              .toUtc()
+              .subtract(const Duration(minutes: 1))
+              .millisecondsSinceEpoch,
+        }),
+        'userInfo': jsonEncode({'UserID': 'user-1'}),
       });
-    final service = LlmAccountConnectorService(
-      preferences: _MemoryPreferences(),
-      credentialStore: _MemoryCredentials(),
-      dio: dio,
-    );
-    final originalToken = _testJwt({'web_id': 'web-0'});
-    final callback = Uri.http('127.0.0.1:43210', '/authorize', {
-      'loginTraceID': 'state-123456789012345678901234567890',
-      'userJwt': jsonEncode({
-        'ClientID': 'client-1',
-        'Token': originalToken,
-        'RefreshToken': 'refresh-1',
-        'TokenExpireAt': DateTime.now()
-            .toUtc()
-            .subtract(const Duration(minutes: 1))
-            .millisecondsSinceEpoch,
-      }),
-      'userInfo': jsonEncode({'UserID': 'user-1'}),
+      final account = await service.saveAccount(
+        LlmAccount(
+          id: 'trae-callback-401',
+          connectorType: 'trae',
+          authType: 'session_token',
+          displayName: 'Trae callback account',
+          status: LlmAccountStatus.ready,
+          models: [
+            LlmUpstreamModel(
+              id: 'trae-model',
+              upstreamModelId: 'solo-model',
+              displayName: 'SOLO model',
+            ),
+          ],
+        ),
+        secret: TraeSoloCredential.fromCallbackUri(
+          callback,
+          expectedState: 'state-123456789012345678901234567890',
+        ).toStoredValue(),
+        traeCallbackIssued: true,
+      );
+
+      final attempt = LlmConnectorHttpClient(accountService: service, dio: dio).request(
+        account: account,
+        modelId: 'solo-model',
+        body: const {
+          'messages': [
+            {'role': 'user', 'content': 'hello'},
+          ],
+        },
+        stream: true,
+      );
+
+      if (status == 403) {
+        await expectLater(attempt, throwsA(isA<LlmConnectorHttpException>()
+            .having((error) => error.statusCode, 'statusCode', 403)));
+        expect(sessionAttempts, 1);
+        expect(refreshAttempts, 1); // Only the expired initial credential.
+        return;
+      }
+      await attempt;
+      final sessionRequests = requests
+          .where((request) => request.uri.path.endsWith('/chat_sessions'))
+          .toList();
+      expect(sessionRequests, hasLength(2));
+      expect(
+        sessionRequests.first.headers['Authorization'],
+        'Cloud-IDE-JWT ${_testJwt({'web_id': 'web-1'})}',
+      );
+      expect(
+        sessionRequests.last.headers['Authorization'],
+        'Cloud-IDE-JWT ${_testJwt({'web_id': 'web-2'})}',
+      );
+      final refreshRequests = requests
+          .where((request) => request.uri.path.endsWith('/ExchangeToken'))
+          .toList();
+      expect(refreshRequests, hasLength(2));
+      expect(refreshRequests.first.data['RefreshToken'], 'refresh-1');
+      expect(refreshRequests.last.data['RefreshToken'], 'refresh-2');
     });
-    final account = await service.saveAccount(
-      LlmAccount(
-        id: 'trae-callback-401',
-        connectorType: 'trae',
-        authType: 'session_token',
-        displayName: 'Trae callback account',
-        status: LlmAccountStatus.ready,
-        models: [
-          LlmUpstreamModel(
-            id: 'trae-model',
-            upstreamModelId: 'solo-model',
-            displayName: 'SOLO model',
-          ),
-        ],
-      ),
-      secret: TraeSoloCredential.fromCallbackUri(
-        callback,
-        expectedState: 'state-123456789012345678901234567890',
-      ).toStoredValue(),
-      traeCallbackIssued: true,
-    );
-
-    await LlmConnectorHttpClient(accountService: service, dio: dio).request(
-      account: account,
-      modelId: 'solo-model',
-      body: const {
-        'messages': [
-          {'role': 'user', 'content': 'hello'},
-        ],
-      },
-      stream: true,
-    );
-
-    final sessionRequests = requests
-        .where((request) => request.uri.path.endsWith('/chat_sessions'))
-        .toList();
-    expect(sessionRequests, hasLength(2));
-    expect(
-      sessionRequests.first.headers['Authorization'],
-      'Cloud-IDE-JWT ${_testJwt({'web_id': 'web-1'})}',
-    );
-    expect(
-      sessionRequests.last.headers['Authorization'],
-      'Cloud-IDE-JWT ${_testJwt({'web_id': 'web-2'})}',
-    );
-    final refreshRequests = requests
-        .where((request) => request.uri.path.endsWith('/ExchangeToken'))
-        .toList();
-    expect(refreshRequests, hasLength(2));
-    expect(refreshRequests.first.data['RefreshToken'], 'refresh-1');
-    expect(refreshRequests.last.data['RefreshToken'], 'refresh-2');
-  });
+  }
 
   test('maps failed Trae refreshes to authentication required', () async {
     for (final expired in [true, false]) {

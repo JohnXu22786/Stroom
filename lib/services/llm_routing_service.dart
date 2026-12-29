@@ -157,7 +157,8 @@ class LlmRequestErrorClassifier {
     if (code.contains('rate_limit') || code.contains('rate-limit')) {
       return LlmRequestFailureKind.rateLimited;
     }
-    if (status == 403) return LlmRequestFailureKind.authentication;
+    // A generic 403 can be a model restriction. Only explicit auth errors
+    // above justify cooling down the entire account.
     if (status == 402) return LlmRequestFailureKind.quotaExhausted;
     if (status == 429) return LlmRequestFailureKind.rateLimited;
     if (status == 408) return LlmRequestFailureKind.connection;
