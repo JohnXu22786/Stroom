@@ -267,6 +267,7 @@ extension _ChatStreamManagerFinalizeExt on ChatStreamManager {
               ? List<int>.from(state.toolCallRoundStarts)
               : (state.accumulatedToolCalls.isNotEmpty ? [0] : null),
           blocks: blocks,
+          loadedSkillIds: state.loadedSkillIds.toList(),
         );
         state.history.add(msg);
         assistantMessage = msg;

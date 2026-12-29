@@ -18,7 +18,16 @@ class ToolCallStartEvent extends ChatEvent {
 class ToolCallCompleteEvent extends ChatEvent {
   final String toolCallId;
   final String result;
-  ToolCallCompleteEvent(this.toolCallId, this.result);
+  final String? loadedSkillId;
+  final String? loadedSkillName;
+  final bool isError;
+  ToolCallCompleteEvent(
+    this.toolCallId,
+    this.result, {
+    this.loadedSkillId,
+    this.loadedSkillName,
+    this.isError = false,
+  });
 }
 
 /// Reasoning text chunk emitted during streaming.

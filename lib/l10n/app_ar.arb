@@ -7567,7 +7567,7 @@
   "capabilitiesMySkillsSection": "مهاراتي",
   "capabilitiesGlobalSkills": "تفعيل المهارات للجميع",
   "capabilitiesNewSkillsDefaultAll": "تُفعّل المهارات الجديدة لجميع المساعدين تلقائيًا.",
-  "capabilitiesIntelligentUiDescription": "يحفظ التفضيل فقط دون إضافة تعليمات أو عرض واجهة.",
+  "capabilitiesIntelligentUiDescription": "أنشئ مخططات ونماذج وعروضًا تفاعلية.",
   "capabilitiesAllAssistants": "متاح لجميع المساعدين",
   "capabilitiesManageAssistants": "إدارة أذونات المساعدين",
   "capabilitiesAssistantAccessSubtitle": "تسري الأذونات العامة ما لم تُعطّل هنا.",
@@ -7579,5 +7579,7 @@
   "capabilitiesAssistantFollowGlobal": "يتبع الإعدادات العامة",
   "capabilitiesAssistantEnabled": "مفعّل لهذا المساعد",
   "capabilitiesAssistantDisabled": "معطّل لهذا المساعد",
-  "capabilitiesDisabledGlobally": "معطّل للجميع"
+  "capabilitiesDisabledGlobally": "معطّل للجميع",
+  "skillLoadedLabel": "تم تحميل المهارة · {name}",
+  "skillFailedLabel": "تعذر تحميل المهارة · {name}"
 }

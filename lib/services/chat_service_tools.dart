@@ -10,7 +10,11 @@ extension _ChatServiceToolsExt on ChatService {
   ///   真实工具，模型需要改用真实工具名重试）。
   /// - 调用名已在某服务器的工具缓存中（模型从上一条错误信息得知的真实
   ///   工具名）：确保连接后直接调用。
-  Future<String> _executeTool(String name, Map<String, dynamic> args) async {
+  Future<String> _executeTool(
+    String name,
+    Map<String, dynamic> args, {
+    void Function(String id, String name)? onSkillLoaded,
+  }) async {
     final locale = _localeOverride?.call();
     final l10n = appLocalizationsForLocale(locale);
     final routeSeparator = l10n.localeName.startsWith('en') ? ', ' : '、';
@@ -39,7 +43,10 @@ extension _ChatServiceToolsExt on ChatService {
       }
       final id = args['id'];
       if (id is! String) return 'A valid skill ID is required.';
-      final result = await _skillRequestBudget?.load(id) ??
+      final result = await _skillRequestBudget?.load(
+            id,
+            onSuccess: (skillName) => onSkillLoaded?.call(id, skillName),
+          ) ??
           'Skill loading is unavailable for this request.';
       final loadedContent = _skillRequestBudget?.contentFor(id);
       if (loadedContent != null) {

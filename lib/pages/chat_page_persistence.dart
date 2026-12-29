@@ -373,6 +373,7 @@ extension _ChatPagePersistenceExt on _ChatPageState {
     if (convId != null && _pendingSendConvIds.contains(convId)) return null;
     if (_savingUserMessage != null) return null;
     var manualSkillPrompt = '';
+    final manualSkillNames = <String, String>{};
     if (manualSkillIds.isNotEmpty) {
       final assistants = ref.read(assistantProvider);
       final conversation = convId == null
@@ -400,7 +401,7 @@ extension _ChatPagePersistenceExt on _ChatPageState {
         return null;
       }
       try {
-        final skills = await SkillLibrary.instance.list();
+        final skills = await SkillToolService.availableSkills();
         final chosen = skills
             .where((skill) => manualSkillIds.contains(skill.id))
             .toList(growable: false);
@@ -415,9 +416,19 @@ extension _ChatPagePersistenceExt on _ChatPageState {
           }
           return null;
         }
-        manualSkillPrompt = SkillToolService.formatManualPrompt({
-          for (final skill in chosen) skill.name: skill.body,
-        });
+        final bodies = <String, String>{};
+        for (final skill in chosen) {
+          manualSkillNames[skill.id] = skill.name;
+          // Local names can coincide with a built-in name.
+          final label = bodies.containsKey(skill.name)
+              ? '${skill.name} (${skill.id})'
+              : skill.name;
+          bodies[label] = SkillToolService.bodyFor(skill);
+        }
+        if (bodies.length != chosen.length) {
+          throw StateError('A selected skill is no longer available.');
+        }
+        manualSkillPrompt = SkillToolService.formatManualPrompt(bodies);
       } on ArgumentError catch (error) {
         await AppLogService.warning('ChatPage', '本次技能内容超过请求限制：$error');
         if (mounted) {
@@ -587,6 +598,7 @@ extension _ChatPagePersistenceExt on _ChatPageState {
           historyOnSuccess: requestHistory,
           manualSkillIds: manualSkillIds,
           manualSkillPrompt: manualSkillPrompt,
+          manualSkillNames: manualSkillNames,
         );
         await saveFuture;
         successful = result != null &&

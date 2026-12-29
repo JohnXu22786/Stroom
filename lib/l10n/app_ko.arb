@@ -7567,7 +7567,7 @@
   "capabilitiesMySkillsSection": "내 스킬",
   "capabilitiesGlobalSkills": "모든 스킬 활성화",
   "capabilitiesNewSkillsDefaultAll": "새 스킬은 기본적으로 모든 어시스턴트에 활성화됩니다.",
-  "capabilitiesIntelligentUiDescription": "설정만 저장합니다. 지침을 추가하거나 화면을 그리지 않습니다.",
+  "capabilitiesIntelligentUiDescription": "대화형 차트, 양식 및 데모를 만듭니다.",
   "capabilitiesAllAssistants": "모든 어시스턴트에서 사용 가능",
   "capabilitiesManageAssistants": "어시스턴트 권한 관리",
   "capabilitiesAssistantAccessSubtitle": "여기에서 끄지 않으면 전역 권한을 따릅니다.",
@@ -7579,5 +7579,7 @@
   "capabilitiesAssistantFollowGlobal": "전역 설정 따름",
   "capabilitiesAssistantEnabled": "이 어시스턴트에서 켬",
   "capabilitiesAssistantDisabled": "이 어시스턴트에서 끔",
-  "capabilitiesDisabledGlobally": "전체 사용 중지"
+  "capabilitiesDisabledGlobally": "전체 사용 중지",
+  "skillLoadedLabel": "스킬 로드 완료 · {name}",
+  "skillFailedLabel": "스킬 로드 실패 · {name}"
 }

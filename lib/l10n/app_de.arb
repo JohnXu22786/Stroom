@@ -7567,7 +7567,7 @@
   "capabilitiesMySkillsSection": "Meine Fähigkeiten",
   "capabilitiesGlobalSkills": "Fähigkeiten global aktivieren",
   "capabilitiesNewSkillsDefaultAll": "Neue Fähigkeiten sind standardmäßig für alle Assistenten aktiviert.",
-  "capabilitiesIntelligentUiDescription": "Nur eine Einstellung. Es werden weder Anweisungen ergänzt noch Oberflächen erzeugt.",
+  "capabilitiesIntelligentUiDescription": "Interaktive Diagramme, Formulare und Demos erstellen.",
   "capabilitiesAllAssistants": "Für alle Assistenten verfügbar",
   "capabilitiesManageAssistants": "Assistentenberechtigungen verwalten",
   "capabilitiesAssistantAccessSubtitle": "Globale Berechtigungen gelten, sofern hier nicht deaktiviert.",
@@ -7579,5 +7579,7 @@
   "capabilitiesAssistantFollowGlobal": "Globale Einstellungen gelten",
   "capabilitiesAssistantEnabled": "Für diesen Assistenten aktiviert",
   "capabilitiesAssistantDisabled": "Für diesen Assistenten deaktiviert",
-  "capabilitiesDisabledGlobally": "Global deaktiviert"
+  "capabilitiesDisabledGlobally": "Global deaktiviert",
+  "skillLoadedLabel": "Fähigkeit geladen · {name}",
+  "skillFailedLabel": "Laden fehlgeschlagen · {name}"
 }

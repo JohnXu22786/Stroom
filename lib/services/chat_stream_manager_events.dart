@@ -163,17 +163,25 @@ extension _ChatStreamManagerEventsExt on ChatStreamManager {
         for (var i = 0; i < state.toolCalls.length; i++) {
           if (state.toolCalls[i].id == e.toolCallId) {
             state.toolCalls[i] = state.toolCalls[i].copyWith(
-              status: ToolCallStatus.completed,
+              status:
+                  e.isError ? ToolCallStatus.error : ToolCallStatus.completed,
               result: e.result,
+              loadedSkillId: e.loadedSkillId,
+              loadedSkillName: e.loadedSkillName,
             );
             break;
           }
         }
         state.updateAccumulatedToolCall(
           e.toolCallId,
-          (call) =>
-              call.copyWith(status: ToolCallStatus.completed, result: e.result),
+          (call) => call.copyWith(
+            status: e.isError ? ToolCallStatus.error : ToolCallStatus.completed,
+            result: e.result,
+            loadedSkillId: e.loadedSkillId,
+            loadedSkillName: e.loadedSkillName,
+          ),
         );
+        if (e.loadedSkillId != null) state.loadedSkillIds.add(e.loadedSkillId!);
         _pushToProvider(
           convId,
           streamingToolCallsProvider,

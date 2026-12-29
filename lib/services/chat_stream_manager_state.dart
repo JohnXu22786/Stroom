@@ -871,6 +871,7 @@ class _ConversationStreamState {
 
   /// Accumulator for tool calls across streaming rounds (used for history).
   final List<ToolCallData> accumulatedToolCalls = [];
+  final Set<String> loadedSkillIds = {};
 
   /// Indices into [toolCalls] where each new tool-call round begins.
   /// Used by buildAgentChainSegments to correctly group consecutive

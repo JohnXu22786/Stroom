@@ -6,6 +6,7 @@ import 'package:stroom/models/chat_message.dart';
 import 'package:stroom/models/message_block.dart';
 import 'package:stroom/widgets/constrained_text.dart';
 import 'package:stroom/providers/chat_api_shared.dart' show usageNumberToDouble;
+import 'package:stroom/models/tool_call.dart';
 import '../chat_types.dart'
     show formatCost, formatTokenCount, hasValidToolCallRoundStarts;
 
@@ -37,7 +38,7 @@ Widget? replyFootnote(
       (input != null && output != null ? input + cache + output : null);
   final cost = metric('total_cost') ?? metric('cost');
   final tools = message.toolCalls?.isNotEmpty == true
-      ? message.toolCalls!.length
+      ? message.toolCalls!.length - message.toolCalls!.receiptCount
       : message.blocks?.whereType<ToolCallBlock>().length ?? 0;
   // Tool boundaries can mark silent rounds. Ignore unfilled trailing
   // text and reasoning slots created while waiting for another token.
@@ -45,7 +46,7 @@ Widget? replyFootnote(
       (values?.lastIndexWhere((s) => s.trim().isNotEmpty) ?? -1) + 1;
   // Legacy histories discard empty slots, so their section count is
   // unreliable when there are tools but no validated round boundaries.
-  final starts = message.toolCallRoundStarts ?? const <int>[];
+  final starts = message.toolCalls?.requestRoundStarts(message.toolCallRoundStarts) ?? const <int>[];
   final toolRounds =
       hasValidToolCallRoundStarts(tools, starts) ? starts.length : 0;
   final steps = max(

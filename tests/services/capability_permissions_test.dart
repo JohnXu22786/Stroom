@@ -50,10 +50,38 @@ void main() {
       expect(await store.allowedSkillIdsFor(boundAssistant), {
         legacy.id,
         added.id,
+        kIntelligentUiCapabilityId,
       });
       final off = (await store.read()).copyWith(skillsEnabled: false);
       await store.write(off);
       expect(await store.allowedSkillIdsFor(boundAssistant), isEmpty);
+    },
+  );
+
+  test(
+    'built-in Intelligent UI is granted by default and follows gates',
+    () async {
+      final store = CapabilityPermissionStore.instance;
+      final assistant = Assistant(name: 'Assistant', prompt: '');
+      expect(
+        await store.allowedSkillIdsFor(assistant),
+        contains(kIntelligentUiCapabilityId),
+      );
+      expect(
+        await store.allowedSkillIdsFor(
+          assistant.copyWith(deniedSkillIds: {kIntelligentUiCapabilityId}),
+        ),
+        isNot(contains(kIntelligentUiCapabilityId)),
+      );
+      await store.write(
+        (await store.read()).copyWith(
+          disabledSkillIds: {kIntelligentUiCapabilityId},
+        ),
+      );
+      expect(
+        await store.allowedSkillIdsFor(assistant),
+        isNot(contains(kIntelligentUiCapabilityId)),
+      );
     },
   );
 

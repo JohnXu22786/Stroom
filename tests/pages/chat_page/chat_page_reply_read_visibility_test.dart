@@ -56,6 +56,7 @@ class _ControlledStreamManager extends ChatStreamManager {
     bool replaceHistoryOnError = false,
     List<ToolDefinition> tools = const [],
     List<String> manualSkillIds = const [],
+    Map<String, String> manualSkillNames = const {},
     Set<String>? authorizedSkillIds,
     String skillPrompt = '',
     bool reasoning = false,

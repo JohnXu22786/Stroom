@@ -7532,5 +7532,21 @@
   "settingsDestinationProviderSettings": "Provider Settings",
   "settingsDestinationSystemAssistantContext": "System Assistant & Context",
   "settingsDestinationDataPrivacy": "Data & Privacy",
-  "settingsDestinationAbout": "About Stroom"
+  "settingsDestinationAbout": "About Stroom",
+  "skillLoadedLabel": "Loaded skill · {name}",
+  "@skillLoadedLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skillFailedLabel": "Skill loading failed · {name}",
+  "@skillFailedLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

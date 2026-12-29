@@ -7567,7 +7567,7 @@
   "capabilitiesMySkillsSection": "Minhas habilidades",
   "capabilitiesGlobalSkills": "Ativar habilidades globalmente",
   "capabilitiesNewSkillsDefaultAll": "Novas habilidades são ativadas por padrão para todos os assistentes.",
-  "capabilitiesIntelligentUiDescription": "Apenas uma preferência. Não adiciona instruções nem gera interfaces.",
+  "capabilitiesIntelligentUiDescription": "Crie gráficos, formulários e demos interativas.",
   "capabilitiesAllAssistants": "Disponível para todos os assistentes",
   "capabilitiesManageAssistants": "Gerenciar permissões dos assistentes",
   "capabilitiesAssistantAccessSubtitle": "As permissões globais se aplicam salvo se desativadas aqui.",
@@ -7579,5 +7579,7 @@
   "capabilitiesAssistantFollowGlobal": "Segue as configurações globais",
   "capabilitiesAssistantEnabled": "Ativado para este assistente",
   "capabilitiesAssistantDisabled": "Desativado para este assistente",
-  "capabilitiesDisabledGlobally": "Desativado globalmente"
+  "capabilitiesDisabledGlobally": "Desativado globalmente",
+  "skillLoadedLabel": "Habilidade carregada · {name}",
+  "skillFailedLabel": "Falha ao carregar habilidade · {name}"
 }

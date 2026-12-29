@@ -7577,7 +7577,7 @@
   "capabilitiesMySkillsSection": "My skills",
   "capabilitiesGlobalSkills": "Skills enabled globally",
   "capabilitiesNewSkillsDefaultAll": "New skills are enabled for all assistants by default.",
-  "capabilitiesIntelligentUiDescription": "Preference only. This does not add instructions or render UI by itself.",
+  "capabilitiesIntelligentUiDescription": "Create interactive charts, forms and demos on demand.",
   "capabilitiesAllAssistants": "Available to all assistants",
   "capabilitiesManageAssistants": "Manage assistant permissions",
   "capabilitiesAssistantAccessSubtitle": "Follow global permissions unless disabled here.",
@@ -7596,5 +7596,21 @@
   "capabilitiesAssistantFollowGlobal": "Follows global settings",
   "capabilitiesAssistantEnabled": "Enabled for this assistant",
   "capabilitiesAssistantDisabled": "Disabled for this assistant",
-  "capabilitiesDisabledGlobally": "Disabled globally"
+  "capabilitiesDisabledGlobally": "Disabled globally",
+  "skillLoadedLabel": "Loaded skill · {name}",
+  "@skillLoadedLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skillFailedLabel": "Skill loading failed · {name}",
+  "@skillFailedLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

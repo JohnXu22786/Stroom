@@ -13280,7 +13280,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get capabilitiesIntelligentUiDescription =>
-      'Nur eine Einstellung. Es werden weder Anweisungen ergänzt noch Oberflächen erzeugt.';
+      'Interaktive Diagramme, Formulare und Demos erstellen.';
 
   @override
   String get capabilitiesAllAssistants => 'Für alle Assistenten verfügbar';
@@ -13324,6 +13324,16 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get capabilitiesDisabledGlobally => 'Global deaktiviert';
+
+  @override
+  String skillLoadedLabel(String name) {
+    return 'Fähigkeit geladen · $name';
+  }
+
+  @override
+  String skillFailedLabel(String name) {
+    return 'Laden fehlgeschlagen · $name';
+  }
 }
 
 /// The translations for German, as used in Germany (`de_DE`).
@@ -26601,7 +26611,7 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
 
   @override
   String get capabilitiesIntelligentUiDescription =>
-      'Nur eine Einstellung. Es werden weder Anweisungen ergänzt noch Oberflächen erzeugt.';
+      'Interaktive Diagramme, Formulare und Demos erstellen.';
 
   @override
   String get capabilitiesAllAssistants => 'Für alle Assistenten verfügbar';
@@ -26645,4 +26655,14 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
 
   @override
   String get capabilitiesDisabledGlobally => 'Global deaktiviert';
+
+  @override
+  String skillLoadedLabel(String name) {
+    return 'Fähigkeit geladen · $name';
+  }
+
+  @override
+  String skillFailedLabel(String name) {
+    return 'Laden fehlgeschlagen · $name';
+  }
 }

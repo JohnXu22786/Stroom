@@ -584,6 +584,8 @@ extension ChatServiceStreamingExt on ChatService {
           // 注意：并行后取消只能丢弃结果，不能取消已启动的工具——
           // 已启动的工具副作用（文件写入/外部调用）会执行完毕。
           final pendingResults = <Future<String>>[];
+          final loadedSkillIdsByCallId = <String, String>{};
+          final loadedSkillNamesByCallId = <String, String>{};
 
           for (final tc in toolCallRefs) {
             if (_isCancelledByUser) break;
@@ -610,7 +612,16 @@ extension ChatServiceStreamingExt on ChatService {
 
             controller.add(ToolCallStartEvent(toolCallData));
             neutralCalls.add(neutral);
-            pendingResults.add(_runTool(name, parsedArgs));
+            pendingResults.add(
+              _runTool(
+                name,
+                parsedArgs,
+                onSkillLoaded: (id, skillName) {
+                  loadedSkillIdsByCallId[neutral.id] = id;
+                  loadedSkillNamesByCallId[neutral.id] = skillName;
+                },
+              ),
+            );
           }
 
           // 执行期间被取消：跳过 complete 事件（controller 已关闭，
@@ -625,8 +636,18 @@ extension ChatServiceStreamingExt on ChatService {
               final storedResult = neutralCalls[i].name == kLoadSkillToolName
                   ? SkillToolService.historySafeResult(executed[i])
                   : executed[i];
+              final skillId = loadedSkillIdsByCallId[neutralCalls[i].id];
               controller.add(
-                ToolCallCompleteEvent(neutralCalls[i].id, storedResult),
+                ToolCallCompleteEvent(
+                  neutralCalls[i].id,
+                  storedResult,
+                  loadedSkillId: skillId,
+                  loadedSkillName:
+                      loadedSkillNamesByCallId[neutralCalls[i].id],
+                  isError:
+                      neutralCalls[i].name == kLoadSkillToolName &&
+                      skillId == null,
+                ),
               );
               results.add(
                 ToolCallResult(
@@ -728,10 +749,18 @@ extension ChatServiceStreamingExt on ChatService {
   /// Never throws: the returned future always completes with a result
   /// string, so [Future.wait] on the batch can't fail as a whole and one
   /// failing tool doesn't abort its siblings.
-  Future<String> _runTool(String name, Map<String, dynamic> args) async {
+  Future<String> _runTool(
+    String name,
+    Map<String, dynamic> args, {
+    void Function(String id, String name)? onSkillLoaded,
+  }) async {
     String result;
     try {
-      result = await _executeTool(name, args);
+      result = await _executeTool(
+        name,
+        args,
+        onSkillLoaded: onSkillLoaded,
+      );
     } catch (e) {
       result = 'Error: $e';
     }

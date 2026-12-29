@@ -43,16 +43,20 @@ class _ToolCallCardState extends State<ToolCallCard>
       preview:
           summary.trim().replaceAll(RegExp(r'\s+'), ' ').replaceAll('**', ''),
       ellipsis: true,
-      expanded: expanded,
+      expanded: data.loadedSkillId == null && expanded,
       error: data.status == ToolCallStatus.error,
-      onToggle: toggleExpansion,
-      icon: data.status == ToolCallStatus.error
-          ? Icon(Icons.error_outline, semanticLabel: l.statusFailed)
-          : Icon(icon),
-      badge: data.status == ToolCallStatus.running
-          ? const SizedBox.square(
-              dimension: 14, child: CircularProgressIndicator(strokeWidth: 2))
-          : data.compactedAt == null
+      onToggle: data.loadedSkillId == null ? toggleExpansion : null,
+      icon:
+          data.status == ToolCallStatus.error
+              ? Icon(Icons.error_outline, semanticLabel: l.statusFailed)
+              : Icon(icon),
+      badge:
+          data.status == ToolCallStatus.running
+              ? const SizedBox.square(
+                dimension: 14,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+              : data.compactedAt == null
               ? null
               : Text(l.toolCallCompacted,
                   style: TextStyle(
@@ -64,9 +68,9 @@ class _ToolCallCardState extends State<ToolCallCard>
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (label != data.name)
+            if (label != data.name && data.loadedSkillId == null)
               Text(data.name, style: theme.textTheme.labelMedium),
-            if (data.arguments.isNotEmpty) ...[
+            if (data.arguments.isNotEmpty && data.loadedSkillId == null) ...[
               const SizedBox(height: 4),
               Text(
                 _formatArgs(data.arguments),
@@ -77,7 +81,7 @@ class _ToolCallCardState extends State<ToolCallCard>
                 ),
               ),
             ],
-            if (data.result != null) ...[
+            if (data.result != null && data.loadedSkillId == null) ...[
               const SizedBox(height: 6),
               Container(
                 width: double.infinity,
@@ -120,6 +124,20 @@ class _ToolCallCardState extends State<ToolCallCard>
 /// Keep unknown MCP tool names and all original details on expansion.
 (IconData, String, String) _toolSummary(ToolCallData tool, AppLocalizations l) {
   final args = tool.arguments;
+  if (tool.loadedSkillId != null) {
+    return (
+      Icons.auto_awesome,
+      l.skillLoadedLabel(tool.loadedSkillName ?? tool.loadedSkillId!),
+      '',
+    );
+  }
+  if (tool.name == 'load_skill' && tool.status == ToolCallStatus.error) {
+    return (
+      Icons.error_outline,
+      l.skillFailedLabel(tool.arguments['id']?.toString() ?? ''),
+      '',
+    );
+  }
   String value(List<String> keys) {
     for (final key in keys) {
       final v = args[key];
@@ -140,7 +158,7 @@ class _ToolCallCardState extends State<ToolCallCard>
       return (
         Icons.search,
         l.conversationSearch,
-        value(['query', 'q', 'pattern'])
+        value(['query', 'q', 'pattern']),
       );
     case 'read_file' ||
           'read' ||
@@ -158,7 +176,7 @@ class _ToolCallCardState extends State<ToolCallCard>
       return (
         Icons.terminal,
         l.chatToolRun,
-        value(['command', 'cmd', 'script'])
+        value(['command', 'cmd', 'script']),
       );
     case 'web_fetch' || 'fetch' || 'fetch_url':
       return (Icons.language, l.chatToolFetch, value(['url', 'uri']));
@@ -173,13 +191,13 @@ class _ToolCallCardState extends State<ToolCallCard>
       return (
         Icons.checklist,
         l.chatToolUpdateTasks,
-        active?['content']?.toString() ?? ''
+        active?['content']?.toString() ?? '',
       );
     default:
       return (
         Icons.build_outlined,
         tool.name,
-        value(['query', 'path', 'url', 'title', 'name'])
+        value(['query', 'path', 'url', 'title', 'name']),
       );
   }
 }

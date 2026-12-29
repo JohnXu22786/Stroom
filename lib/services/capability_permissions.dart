@@ -6,8 +6,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/assistant.dart';
 import '../providers/provider_config.dart';
 import 'skill_library.dart';
+import 'intelligent_ui_skill.dart';
 
-const String kIntelligentUiCapabilityId = 'builtin:intelligent_ui';
+const String kIntelligentUiCapabilityId = kIntelligentUiSkillId;
 const String _capabilitySettingsKey = 'capability_permissions_v1';
 
 /// Persisted global capability gates. Assistant exceptions live on [Assistant]
@@ -89,16 +90,21 @@ class CapabilityPermissionStore {
     final permissions = await read();
     if (!permissions.skillsEnabled) return const {};
     final skills = await SkillLibrary.instance.list();
-    return skills
-        .where(
-          (skill) =>
-              !permissions.disabledSkillIds.contains(skill.id) &&
-              !assistant.deniedSkillIds.contains(skill.id) &&
-              (skill.defaultAllAssistants ||
-                  assistant.skillIds.contains(skill.id)),
-        )
-        .map((skill) => skill.id)
-        .toSet();
+    return {
+      ...skills
+          .where(
+            (skill) =>
+                skill.id != kIntelligentUiSkillId &&
+                !permissions.disabledSkillIds.contains(skill.id) &&
+                !assistant.deniedSkillIds.contains(skill.id) &&
+                (skill.defaultAllAssistants ||
+                    assistant.skillIds.contains(skill.id)),
+          )
+          .map((skill) => skill.id),
+      if (!permissions.disabledSkillIds.contains(kIntelligentUiSkillId) &&
+          !assistant.deniedSkillIds.contains(kIntelligentUiSkillId))
+        kIntelligentUiSkillId,
+    };
   }
 
   Future<bool> allowsSkillFor(Assistant assistant, String id) async =>

@@ -7561,7 +7561,7 @@
   "capabilitiesMySkillsSection": "我的技能",
   "capabilitiesGlobalSkills": "全局启用技能",
   "capabilitiesNewSkillsDefaultAll": "新技能默认对所有助手启用。",
-  "capabilitiesIntelligentUiDescription": "仅保存偏好设置；此项不会自行添加指令或渲染界面。",
+  "capabilitiesIntelligentUiDescription": "按需生成交互式图表、表单和演示。",
   "capabilitiesAllAssistants": "对所有助手可用",
   "capabilitiesManageAssistants": "管理助手权限",
   "capabilitiesAssistantAccessSubtitle": "默认遵循全局权限，可在此单独关闭。",
@@ -7575,5 +7575,7 @@
       }
     }
   },
-  "capabilitiesResetAssistant": "恢复助手默认权限"
+  "capabilitiesResetAssistant": "恢复助手默认权限",
+  "skillLoadedLabel": "已加载技能 · {name}",
+  "skillFailedLabel": "技能加载失败 · {name}"
 }

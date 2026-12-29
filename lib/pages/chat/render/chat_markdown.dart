@@ -11,6 +11,9 @@ import 'package:stroom/widgets/mermaid_render_widget.dart';
 import 'package:stroom/widgets/science/scientific_diagram.dart';
 import 'package:stroom/widgets/science/science_renderer.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:stroom/widgets/intelligent_ui/intelligent_ui_block.dart';
+import 'intelligent_ui_scope.dart';
+import 'intelligent_ui_fences.dart';
 import 'markdown_math.dart';
 import 'live_markdown_preview.dart';
 import 'math_syntax.dart';
@@ -564,6 +567,41 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
         ? _frozenSlice
         : _preview?.selectionSource(
             widget.fullTextOnInvalidation ?? () => widget.data);
+    // Isolate OpenUI before Markdown repair can turn a truncated fence into
+    // a closed one. Keep each surrounding text run on the native selection path.
+    if (!raw && plain == null && widget.search == null && text.contains('```openui')) {
+      final scope = context.dependOnInheritedWidgetOfExactType<IntelligentUiScope>();
+      if (scope != null) {
+        final fences = intelligentUiFences(text, streaming: _streaming);
+        if (fences.isNotEmpty) {
+          final children = <Widget>[];
+          var offset = 0;
+          void markdown(int end, {bool live = false}) {
+            final data = text.substring(offset, end);
+            if (data.trim().isNotEmpty) {
+              children.add(ChatMarkdown(data: data, streaming: live,
+                selectable: widget.selectable, secondary: widget.secondary));
+            }
+          }
+          for (final (index, fence) in fences.indexed) {
+            markdown(fence.start);
+            final id = '${scope.scopeId}:v1:$index';
+            children.add(IntelligentUiBlock(
+              key: ValueKey(id),
+              scopeId: id,
+              source: fence.source,
+              complete: fence.closed,
+              enabled: scope.enabled,
+              onSubmit: scope.enabled && fence.closed ? scope.onSubmit : null,
+            ));
+            offset = fence.end;
+          }
+          markdown(text.length, live: _streaming);
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min, children: children);
+        }
+      }
+    }
     final body = plain != null
         ? Text.rich(plain, style: Theme.of(context).textTheme.bodyMedium)
         : raw

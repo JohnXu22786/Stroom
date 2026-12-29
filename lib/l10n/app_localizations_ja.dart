@@ -12755,8 +12755,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get capabilitiesNewSkillsDefaultAll => '新しいスキルは既定ですべてのアシスタントに有効です。';
 
   @override
-  String get capabilitiesIntelligentUiDescription =>
-      '設定のみを保存します。指示の追加や画面の描画は行いません。';
+  String get capabilitiesIntelligentUiDescription => 'グラフやフォーム、デモを生成します。';
 
   @override
   String get capabilitiesAllAssistants => 'すべてのアシスタントで利用可能';
@@ -12795,6 +12794,16 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get capabilitiesDisabledGlobally => '全体で無効';
+
+  @override
+  String skillLoadedLabel(String name) {
+    return 'スキルを読み込みました · $name';
+  }
+
+  @override
+  String skillFailedLabel(String name) {
+    return 'スキルの読み込みに失敗 · $name';
+  }
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -25547,8 +25556,7 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get capabilitiesNewSkillsDefaultAll => '新しいスキルは既定ですべてのアシスタントに有効です。';
 
   @override
-  String get capabilitiesIntelligentUiDescription =>
-      '設定のみを保存します。指示の追加や画面の描画は行いません。';
+  String get capabilitiesIntelligentUiDescription => 'グラフやフォーム、デモを生成します。';
 
   @override
   String get capabilitiesAllAssistants => 'すべてのアシスタントで利用可能';
@@ -25587,4 +25595,14 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get capabilitiesDisabledGlobally => '全体で無効';
+
+  @override
+  String skillLoadedLabel(String name) {
+    return 'スキルを読み込みました · $name';
+  }
+
+  @override
+  String skillFailedLabel(String name) {
+    return 'スキルの読み込みに失敗 · $name';
+  }
 }

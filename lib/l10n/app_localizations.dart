@@ -21741,7 +21741,7 @@ abstract class AppLocalizations {
   /// No description provided for @capabilitiesIntelligentUiDescription.
   ///
   /// In en, this message translates to:
-  /// **'Preference only. This does not add instructions or render UI by itself.'**
+  /// **'Create interactive charts, forms and demos on demand.'**
   String get capabilitiesIntelligentUiDescription;
 
   /// No description provided for @capabilitiesAllAssistants.
@@ -21815,6 +21815,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Disabled globally'**
   String get capabilitiesDisabledGlobally;
+
+  /// No description provided for @skillLoadedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Loaded skill · {name}'**
+  String skillLoadedLabel(String name);
+
+  /// No description provided for @skillFailedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill loading failed · {name}'**
+  String skillFailedLabel(String name);
 }
 
 class _AppLocalizationsDelegate

@@ -261,11 +261,11 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                           final selectedIds =
                               selected.where(widget.skillIds.contains).toList();
                           try {
-                            final skills = await SkillLibrary.instance.list();
+                            final skills = await SkillToolService.availableSkills();
                             if (!mounted) return;
                             final estimate = skills
                                 .where((skill) => selectedIds.contains(skill.id))
-                                .fold<int>(0, (size, skill) => size + skill.body.length);
+                                .fold<int>(0, (size, skill) => size + SkillToolService.bodyFor(skill).length);
                             _setSelectedSkillIds(
                               selectedIds,
                               sizeEstimate: estimate,

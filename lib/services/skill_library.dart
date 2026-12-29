@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import 'package:yaml/yaml.dart';
 
 import '../models/local_skill.dart';
+import 'intelligent_ui_skill.dart';
 
 const _storageKey = 'local_skill_library_v1';
 const _backupPrefix = 'local_skill_library_backup_';
@@ -47,7 +48,9 @@ class SkillLibrary {
     final names = <String>{};
     for (final skill in skills) {
       _validate(skill.name, skill.description, skill.body);
-      if (!ids.add(skill.id) || !names.add(skill.name.toLowerCase())) {
+      if (skill.id == kIntelligentUiSkillId ||
+          !ids.add(skill.id) ||
+          !names.add(skill.name.toLowerCase())) {
         throw const FormatException('Duplicate skill ID or name in library.');
       }
     }
@@ -312,7 +315,9 @@ class SkillLibrary {
     final names = <String>{};
     for (final skill in skills) {
       _validate(skill.name, skill.description, skill.body);
-      if (!ids.add(skill.id) || !names.add(skill.name.toLowerCase())) {
+      if (skill.id == kIntelligentUiSkillId ||
+          !ids.add(skill.id) ||
+          !names.add(skill.name.toLowerCase())) {
         throw const FormatException('Duplicate skill ID or name in backup.');
       }
     }

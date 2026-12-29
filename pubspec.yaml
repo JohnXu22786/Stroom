@@ -110,6 +110,8 @@ dependencies:
   markdown: ^7.3.1
   protobuf: ^6.1.0
   web: ^1.1.2
+  ai_sdk_openui: 4.0.0
+  open_intelligent_ui_core: 4.0.0
 
 dev_dependencies:
   flutter_test:

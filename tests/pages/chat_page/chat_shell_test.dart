@@ -385,12 +385,14 @@ void main() {
       }
       expect(find.byKey(const ValueKey('rail-a')), findsOneWidget);
       expect(find.text('Old notes'), findsNothing);
-      await tester.tap(find.byIcon(Icons.timer_outlined));
+      final temporary = find.byKey(const ValueKey('chat-temporary-toggle'));
+      expect(tester.widget<IconButton>(temporary).isSelected, isFalse);
+      await tester.tap(temporary);
       await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.timer), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.timer));
+      expect(tester.widget<IconButton>(temporary).isSelected, isTrue);
+      await tester.tap(temporary);
       await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.timer_outlined), findsOneWidget);
+      expect(tester.widget<IconButton>(temporary).isSelected, isFalse);
     });
   }
 
@@ -972,6 +974,13 @@ void main() {
         lessThan(tester.getTopLeft(find.widgetWithText(ListTile, 'GPT-5')).dy));
   });
 
+  Future<void> openCurrentSearch(WidgetTester tester) async {
+    await tester.tap(find.byKey(const ValueKey('chat-more')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Search messages'));
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('switching to an empty topic clears search results',
       (tester) async {
     await tester.pumpWidget(shell());
@@ -983,8 +992,7 @@ void main() {
           id: 'msg', role: 'user', content: 'needle', createdAt: DateTime(2025))
     ]);
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.search));
-    await tester.pumpAndSettle();
+    await openCurrentSearch(tester);
     await tester.enterText(find.byType(TextField).first, 'needle');
     await tester.pumpAndSettle();
     expect(find.text('1/1'), findsOneWidget);
@@ -1008,13 +1016,12 @@ void main() {
     await tester.pumpAndSettle();
     final scope =
         ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
-    await tester.tap(find.byIcon(Icons.search).first);
-    await tester.pumpAndSettle();
+    await openCurrentSearch(tester);
     final searchField = find.byType(TextField).first;
     await tester.enterText(searchField, 'needle');
     await tester.pumpAndSettle();
     expect(find.text('1/1'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.search_off));
+    await tester.tap(find.byTooltip('Close search'));
     await tester.pumpAndSettle();
 
     final topic = find.text('Old notes');
@@ -1027,7 +1034,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(scope.read(activeConversationIdProvider), 'old');
-    expect(find.byIcon(Icons.search_off), findsOneWidget);
+    expect(find.byTooltip('Close search'), findsOneWidget);
     expect(find.byType(TextField).first, findsOneWidget);
     expect(tester.widget<TextField>(find.byType(TextField).first).controller?.text,
         isEmpty);
@@ -1536,8 +1543,7 @@ void main() {
     await tester.pumpAndSettle();
     final scope =
         ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
-    await tester.tap(find.byIcon(Icons.search));
-    await tester.pumpAndSettle();
+    await openCurrentSearch(tester);
     await tester.tap(find.text('All conversations'));
     await tester.pumpAndSettle();
     Navigator.of(tester.element(find.byType(MessageSearchPage))).pop({
@@ -1570,8 +1576,7 @@ void main() {
                 createdAt: DateTime(2025)),
           ]),
     ];
-    await tester.tap(find.byIcon(Icons.search));
-    await tester.pumpAndSettle();
+    await openCurrentSearch(tester);
     await tester.tap(find.text('All conversations'));
     await tester.pumpAndSettle();
     final search = find.byType(MessageSearchPage);

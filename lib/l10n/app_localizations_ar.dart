@@ -13193,7 +13193,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get capabilitiesIntelligentUiDescription =>
-      'يحفظ التفضيل فقط دون إضافة تعليمات أو عرض واجهة.';
+      'أنشئ مخططات ونماذج وعروضًا تفاعلية.';
 
   @override
   String get capabilitiesAllAssistants => 'متاح لجميع المساعدين';
@@ -13233,6 +13233,16 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get capabilitiesDisabledGlobally => 'معطّل للجميع';
+
+  @override
+  String skillLoadedLabel(String name) {
+    return 'تم تحميل المهارة · $name';
+  }
+
+  @override
+  String skillFailedLabel(String name) {
+    return 'تعذر تحميل المهارة · $name';
+  }
 }
 
 /// The translations for Arabic, as used in Saudi Arabia (`ar_SA`).
@@ -26423,7 +26433,7 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get capabilitiesIntelligentUiDescription =>
-      'يحفظ التفضيل فقط دون إضافة تعليمات أو عرض واجهة.';
+      'أنشئ مخططات ونماذج وعروضًا تفاعلية.';
 
   @override
   String get capabilitiesAllAssistants => 'متاح لجميع المساعدين';
@@ -26463,4 +26473,14 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get capabilitiesDisabledGlobally => 'معطّل للجميع';
+
+  @override
+  String skillLoadedLabel(String name) {
+    return 'تم تحميل المهارة · $name';
+  }
+
+  @override
+  String skillFailedLabel(String name) {
+    return 'تعذر تحميل المهارة · $name';
+  }
 }

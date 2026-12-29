@@ -46,6 +46,31 @@ void main() {
     expect(reads, 1);
   });
 
+  test(
+    'built-in Intelligent UI resolves to fenced registry instructions',
+    () async {
+      final loaded = await SkillToolService.loadSkillResult(
+        'builtin:intelligent_ui',
+        allowedIds: {'builtin:intelligent_ui'},
+        loadedIds: {},
+        listSkills: () async => const [],
+      );
+
+      expect(loaded.loaded, isTrue);
+      expect(loaded.content, contains('```openui'));
+      expect(loaded.content, contains('root = Col(...)'));
+      expect(loaded.content, contains('Card('));
+      expect(loaded.content, isNot(contains('HtmlView(')));
+      expect(loaded.content, isNot(contains('Link(')));
+      expect(loaded.content, isNot(contains("@OpenUrl")));
+      expect(loaded.content, isNot(contains("@CopyToClipboard")));
+      expect(loaded.content, isNot(contains('SearchImage(')));
+      expect(loaded.content, isNot(contains('Query(')));
+      expect(loaded.content, contains('ordinary Markdown outside them'));
+      expect(loaded.content, isNot(contains('ENTIRE response must be valid')));
+    },
+  );
+
   test('manual or repeated skill loads do not return the body again', () async {
     const body = 'Do not duplicate';
     final loaded = <String>{};
@@ -185,6 +210,7 @@ void main() {
 
       expect(await budget.load(skill.id), body);
       expect(budget.contentFor(skill.id), body);
+      expect(budget.nameFor(skill.id), 'Prefix body');
       expect(
         SkillToolService.redactRequestBody(
           {'content': body},

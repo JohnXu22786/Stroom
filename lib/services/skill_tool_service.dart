@@ -3,21 +3,24 @@ import 'dart:async';
 import '../models/local_skill.dart';
 import '../models/tool_call.dart';
 import 'skill_library.dart';
+import 'intelligent_ui_skill.dart';
 
 const String kLoadSkillToolName = 'load_skill';
 
 class SkillLoadResult {
-  const SkillLoadResult(this.content, {required this.loaded});
+  const SkillLoadResult(this.content, {required this.loaded, this.name});
 
   final String content;
   final bool loaded;
+  final String? name;
 }
 
 /// Defines and executes the read-only, request-scoped skill tool.
 class SkillToolService {
   static const ToolDefinition definition = ToolDefinition(
     name: kLoadSkillToolName,
-    description: 'Load the full instructions for one skill available to the current assistant. Call only when those instructions are relevant to the user request.',
+    description:
+        'Load the full instructions for one skill available to the current assistant. Call only when those instructions are relevant to the user request.',
     parameters: {
       'type': 'object',
       'properties': {
@@ -53,19 +56,31 @@ class SkillToolService {
     );
   }
 
+  static Future<List<LocalSkill>> availableSkills() async => [
+    ...(await SkillLibrary.instance.list()).where(
+      (skill) => skill.id != kIntelligentUiSkillId,
+    ),
+    IntelligentUiSkill.listing,
+  ];
+
+  static String bodyFor(LocalSkill skill) => skill.id == kIntelligentUiSkillId
+      ? IntelligentUiSkill.loadInstructions()
+      : skill.body;
+
   static Future<String> loadSkill(
     String id, {
     required Set<String> allowedIds,
     Set<String> manualIds = const {},
     required Set<String> loadedIds,
     Future<List<LocalSkill>> Function()? listSkills,
-  }) async => (await loadSkillResult(
-    id,
-    allowedIds: allowedIds,
-    manualIds: manualIds,
-    loadedIds: loadedIds,
-    listSkills: listSkills,
-  )).content;
+  }) async =>
+      (await loadSkillResult(
+        id,
+        allowedIds: allowedIds,
+        manualIds: manualIds,
+        loadedIds: loadedIds,
+        listSkills: listSkills,
+      )).content;
 
   static Future<SkillLoadResult> loadSkillResult(
     String id, {
@@ -92,11 +107,18 @@ class SkillToolService {
         loaded: false,
       );
     }
+    if (id == kIntelligentUiSkillId) {
+      return SkillLoadResult(
+        IntelligentUiSkill.loadInstructions(),
+        loaded: true,
+        name: kIntelligentUiSkillName,
+      );
+    }
     final skills = await (listSkills ?? SkillLibrary.instance.list)();
     final skill = skills.where((candidate) => candidate.id == id).firstOrNull;
     return skill == null
         ? const SkillLoadResult('Skill is no longer available.', loaded: false)
-        : SkillLoadResult(skill.body, loaded: true);
+        : SkillLoadResult(skill.body, loaded: true, name: skill.name);
   }
 
   static String historySafeResult(String _) =>
@@ -108,9 +130,8 @@ class SkillToolService {
     Map<String, dynamic> body,
     Iterable<String> skillContents,
   ) {
-    final contents = skillContents
-        .where((content) => content.isNotEmpty)
-        .toList();
+    final contents =
+        skillContents.where((content) => content.isNotEmpty).toList();
     Object? redact(Object? value) {
       if (value is String) {
         var redacted = value;
@@ -156,11 +177,15 @@ class SkillToolRequestBudget {
   final Future<bool> Function(String id)? isSkillAllowed;
   final Set<String> _loadedIds = {};
   final Map<String, String> _loadedContents = {};
+  final Map<String, String> _loadedNames = {};
   int _charsUsed;
   int _loads = 0;
   Future<void> _tail = Future<void>.value();
 
-  Future<String> load(String id) {
+  Future<String> load(
+    String id, {
+    void Function(String skillName)? onSuccess,
+  }) {
     final result = Completer<String>();
     _tail = _tail
         .then((_) async {
@@ -170,9 +195,10 @@ class SkillToolRequestBudget {
             );
             return;
           }
-          final allowedNow = isSkillAllowed == null
-              ? allowedIds.contains(id)
-              : await isSkillAllowed!(id);
+          final allowedNow =
+              isSkillAllowed == null
+                  ? allowedIds.contains(id)
+                  : await isSkillAllowed!(id);
           if (!allowedNow) {
             result.complete('Skill is not available to this assistant.');
             return;
@@ -195,7 +221,10 @@ class SkillToolRequestBudget {
           _loads++;
           _charsUsed += body.length;
           _loadedContents[id] = body;
+          final skillName = loadResult.name ?? id;
+          _loadedNames[id] = skillName;
           result.complete(body);
+          onSuccess?.call(skillName);
         })
         .catchError((Object _) {
           if (!result.isCompleted) {
@@ -206,4 +235,5 @@ class SkillToolRequestBudget {
   }
 
   String? contentFor(String id) => _loadedContents[id];
+  String? nameFor(String id) => _loadedNames[id];
 }

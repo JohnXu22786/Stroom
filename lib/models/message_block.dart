@@ -62,6 +62,9 @@ class ToolCallBlock extends MessageBlock {
 
   /// 工具结果被 prune 的时间戳（软删除标记）。
   /// 非 null 时 [result] 已被替换为占位文本。
+  final String? loadedSkillId;
+  final String? loadedSkillName;
+  final bool presentationOnly;
   final DateTime? compactedAt;
 
   const ToolCallBlock({
@@ -70,6 +73,9 @@ class ToolCallBlock extends MessageBlock {
     this.arguments = const {},
     this.status = ToolCallStatus.pending,
     this.result,
+    this.loadedSkillId,
+    this.loadedSkillName,
+    this.presentationOnly = false,
     this.compactedAt,
   });
 
@@ -90,6 +96,9 @@ class ToolCallBlock extends MessageBlock {
       arguments: args is Map ? Map<String, dynamic>.from(args) : const {},
       status: _parseStatus(map['status'] as String?),
       result: map['result'] as String?,
+      loadedSkillId: map['loadedSkillId'] as String?,
+      loadedSkillName: map['loadedSkillName'] as String?,
+      presentationOnly: map['presentationOnly'] == true,
       compactedAt: compactedAt,
     );
   }
@@ -109,6 +118,9 @@ class ToolCallBlock extends MessageBlock {
         'arguments': arguments,
         'status': status.name,
         if (result != null) 'result': result,
+        if (loadedSkillId != null) 'loadedSkillId': loadedSkillId,
+        if (loadedSkillName != null) 'loadedSkillName': loadedSkillName,
+        if (presentationOnly) 'presentationOnly': presentationOnly,
         if (compactedAt != null) 'compactedAt': compactedAt!.toIso8601String(),
       };
 
@@ -123,6 +135,9 @@ class ToolCallBlock extends MessageBlock {
         arguments: Map.from(arguments),
         status: status ?? this.status,
         result: result ?? this.result,
+        loadedSkillId: loadedSkillId,
+        loadedSkillName: loadedSkillName,
+        presentationOnly: presentationOnly,
         compactedAt: compactedAt ?? this.compactedAt,
       );
 }

@@ -214,6 +214,19 @@ List<MessageSegment> buildAgentChainSegments({
   bool isLastReasoningStreaming = false,
   List<int>? toolCallRoundStarts,
 }) {
+  final offset = toolCalls.receiptCount;
+  if (offset > 0) {
+    return [
+      ...toolCalls.take(offset).map(ToolCallSegment.new),
+      ...buildAgentChainSegments(
+        reasoningSections: reasoningSections,
+        textChunks: textChunks,
+        toolCalls: toolCalls.sublist(offset),
+        isLastReasoningStreaming: isLastReasoningStreaming,
+        toolCallRoundStarts: toolCalls.requestRoundStarts(toolCallRoundStarts),
+      ),
+    ];
+  }
   // When round boundaries are known (from live streaming), use the
   // round-based algorithm that correctly groups consecutive tool calls.
   // When not known (historical data), fall back to the legacy 1:1 pairing.
@@ -398,6 +411,9 @@ List<MessageSegment> blocksToSegments(List<MessageBlock> blocks) {
           :final arguments,
           :final status,
           :final result,
+          :final loadedSkillId,
+          :final loadedSkillName,
+          :final presentationOnly,
           :final compactedAt
         ):
         segs.add(ToolCallSegment(ToolCallData(
@@ -406,6 +422,9 @@ List<MessageSegment> blocksToSegments(List<MessageBlock> blocks) {
           arguments: arguments,
           status: status,
           result: result,
+          loadedSkillId: loadedSkillId,
+          loadedSkillName: loadedSkillName,
+          presentationOnly: presentationOnly,
           compactedAt: compactedAt,
         )));
       case ErrorBlock(:final message):
@@ -421,7 +440,14 @@ List<MessageBlock> legacyToBlocks({
   required List<ToolCallData> toolCalls,
   required List<int> toolCallRoundStarts,
 }) {
-  final blocks = <MessageBlock>[];
+  final offset = toolCalls.receiptCount;
+  final blocks = <MessageBlock>[
+    for (final call in toolCalls.take(offset)) ToolCallBlock.fromMap(call.toMap()),
+  ];
+  if (offset > 0) {
+    toolCallRoundStarts = toolCalls.requestRoundStarts(toolCallRoundStarts)!;
+    toolCalls = toolCalls.sublist(offset);
+  }
   final hasValidRoundStarts =
       hasValidToolCallRoundStarts(toolCalls.length, toolCallRoundStarts);
   final numRounds = hasValidRoundStarts
@@ -453,6 +479,8 @@ List<MessageBlock> legacyToBlocks({
         arguments: tc.arguments,
         status: tc.status,
         result: tc.result,
+        loadedSkillId: tc.loadedSkillId,
+        loadedSkillName: tc.loadedSkillName,
         compactedAt: tc.compactedAt,
       ));
     }

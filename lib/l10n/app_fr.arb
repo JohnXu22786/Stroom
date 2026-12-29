@@ -7567,7 +7567,7 @@
   "capabilitiesMySkillsSection": "Mes compétences",
   "capabilitiesGlobalSkills": "Activer les compétences globalement",
   "capabilitiesNewSkillsDefaultAll": "Les nouvelles compétences sont activées par défaut pour tous les assistants.",
-  "capabilitiesIntelligentUiDescription": "Préférence uniquement. Aucune instruction ni interface générée.",
+  "capabilitiesIntelligentUiDescription": "Créez des graphiques, formulaires et démos interactifs.",
   "capabilitiesAllAssistants": "Disponible pour tous les assistants",
   "capabilitiesManageAssistants": "Gérer les autorisations des assistants",
   "capabilitiesAssistantAccessSubtitle": "Les autorisations globales s’appliquent sauf désactivation ici.",
@@ -7579,5 +7579,7 @@
   "capabilitiesAssistantFollowGlobal": "Suit les paramètres globaux",
   "capabilitiesAssistantEnabled": "Activé pour cet assistant",
   "capabilitiesAssistantDisabled": "Désactivé pour cet assistant",
-  "capabilitiesDisabledGlobally": "Désactivé globalement"
+  "capabilitiesDisabledGlobally": "Désactivé globalement",
+  "skillLoadedLabel": "Compétence chargée · {name}",
+  "skillFailedLabel": "Échec du chargement · {name}"
 }

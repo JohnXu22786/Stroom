@@ -10,6 +10,7 @@ import '../../l10n/app_localizations.dart';
 import '../../models/local_skill.dart';
 import '../../providers/assistant_provider.dart';
 import '../../services/skill_library.dart';
+import '../../services/skill_tool_service.dart';
 
 /// Selects the local skills enabled for one assistant.
 class SkillPicker {
@@ -91,7 +92,11 @@ class _SkillPickerDialogState extends State<_SkillPickerDialog> {
 
   Future<void> _load() async {
     try {
-      final skills = await SkillLibrary.instance.list();
+      // The assistant editor binds local IDs only. Built-in access is managed
+      // in Capabilities. The composer passes the actual permission set.
+      final skills = widget.allowedIds == null
+          ? await SkillLibrary.instance.list()
+          : await SkillToolService.availableSkills();
       if (!mounted) return;
       setState(() {
         _skills = skills;

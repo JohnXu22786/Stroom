@@ -13311,7 +13311,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get capabilitiesIntelligentUiDescription =>
-      'Solo una preferencia. No añade instrucciones ni genera interfaces.';
+      'Crea gráficos, formularios y demos interactivas.';
 
   @override
   String get capabilitiesAllAssistants =>
@@ -13352,6 +13352,16 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get capabilitiesDisabledGlobally => 'Desactivado globalmente';
+
+  @override
+  String skillLoadedLabel(String name) {
+    return 'Habilidad cargada · $name';
+  }
+
+  @override
+  String skillFailedLabel(String name) {
+    return 'Error al cargar la habilidad · $name';
+  }
 }
 
 /// The translations for Spanish Castilian, as used in Spain (`es_ES`).
@@ -26662,7 +26672,7 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
 
   @override
   String get capabilitiesIntelligentUiDescription =>
-      'Solo una preferencia. No añade instrucciones ni genera interfaces.';
+      'Crea gráficos, formularios y demos interactivas.';
 
   @override
   String get capabilitiesAllAssistants =>
@@ -26703,4 +26713,14 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
 
   @override
   String get capabilitiesDisabledGlobally => 'Desactivado globalmente';
+
+  @override
+  String skillLoadedLabel(String name) {
+    return 'Habilidad cargada · $name';
+  }
+
+  @override
+  String skillFailedLabel(String name) {
+    return 'Error al cargar la habilidad · $name';
+  }
 }

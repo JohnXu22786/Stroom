@@ -93,7 +93,7 @@ class ResponsesProtocol implements ChatProtocol {
       final isCurrentUserMessage = messageIndex == currentUserMessageIndex;
       if (isCurrentUserMessage) attachmentBudget.allowCurrentBytes();
       final messageContent = contentCache?.contentFor(msg) ?? msg.content;
-      final calls = msg.toolCalls;
+      final calls = msg.requestToolCalls;
       final hasToolCalls = calls != null && calls.isNotEmpty;
       final parts = <Map<String, dynamic>>[];
       for (final part in orderedMessageParts(
@@ -395,7 +395,7 @@ class ResponsesProtocol implements ChatProtocol {
         final toolCalls = calls;
         final textSections = msg.textSections;
         final reasoningSections = msg.reasoningSections;
-        final starts = _roundStarts(toolCalls.length, msg.toolCallRoundStarts);
+        final starts = _roundStarts(toolCalls.length, msg.toolCalls?.requestRoundStarts(msg.toolCallRoundStarts));
 
         for (var round = 0; round < starts.length; round++) {
           final start = starts[round];

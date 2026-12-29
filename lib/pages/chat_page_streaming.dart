@@ -329,6 +329,7 @@ extension _ChatPageStreamingExt on _ChatPageState {
     bool replaceHistoryOnError = false,
     List<String> manualSkillIds = const [],
     String manualSkillPrompt = '',
+    Map<String, String> manualSkillNames = const {},
   }) async {
     final effectiveConvId =
         capturedConvId ?? ref.read(activeConversationIdProvider) ?? '';
@@ -395,7 +396,7 @@ extension _ChatPageStreamingExt on _ChatPageState {
     if (canOfferSkillTool) {
       try {
         final allowedIds = authorizedSkillIds;
-        final skills = (await SkillLibrary.instance.list())
+        final skills = (await SkillToolService.availableSkills())
             .where((skill) => allowedIds.contains(skill.id))
             .toList(growable: false);
         if (skills.isNotEmpty) {
@@ -428,10 +429,12 @@ extension _ChatPageStreamingExt on _ChatPageState {
         .toList();
     final manualSkillIdsAllowed =
         manualSkillIds.where(authorizedSkillIds.contains).toSet();
-    final scopedManualSkillPrompt =
-        manualSkillIdsAllowed.length == manualSkillIds.toSet().length
-            ? manualSkillPrompt
-            : '';
+    // Treat the manual prompt and its receipts atomically if access changed.
+    if (manualSkillIdsAllowed.length != manualSkillIds.toSet().length ||
+        manualSkillPrompt.isEmpty) {
+      manualSkillIdsAllowed.clear();
+    }
+    final scopedManualSkillPrompt = manualSkillIdsAllowed.isEmpty ? '' : manualSkillPrompt;
     final reasoning = ref.read(reasoningEnabledProvider);
     final reasoningEffort = ref.read(reasoningEffortProvider);
     final reasoningParamValues = ref.read(reasoningParamValuesProvider);
@@ -521,6 +524,7 @@ extension _ChatPageStreamingExt on _ChatPageState {
         replaceHistoryOnError: replaceHistoryOnError,
         tools: filteredTools,
         manualSkillIds: manualSkillIdsAllowed.toList(),
+        manualSkillNames: manualSkillNames,
         authorizedSkillIds: authorizedSkillIds,
         skillPrompt: scopedManualSkillPrompt,
         assistant: selectedAssistant,

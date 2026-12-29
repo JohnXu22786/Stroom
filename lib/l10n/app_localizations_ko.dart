@@ -12747,8 +12747,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get capabilitiesNewSkillsDefaultAll => '새 스킬은 기본적으로 모든 어시스턴트에 활성화됩니다.';
 
   @override
-  String get capabilitiesIntelligentUiDescription =>
-      '설정만 저장합니다. 지침을 추가하거나 화면을 그리지 않습니다.';
+  String get capabilitiesIntelligentUiDescription => '대화형 차트, 양식 및 데모를 만듭니다.';
 
   @override
   String get capabilitiesAllAssistants => '모든 어시스턴트에서 사용 가능';
@@ -12787,6 +12786,16 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get capabilitiesDisabledGlobally => '전체 사용 중지';
+
+  @override
+  String skillLoadedLabel(String name) {
+    return '스킬 로드 완료 · $name';
+  }
+
+  @override
+  String skillFailedLabel(String name) {
+    return '스킬 로드 실패 · $name';
+  }
 }
 
 /// The translations for Korean, as used in Republic of Korea (`ko_KR`).
@@ -25531,8 +25540,7 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get capabilitiesNewSkillsDefaultAll => '새 스킬은 기본적으로 모든 어시스턴트에 활성화됩니다.';
 
   @override
-  String get capabilitiesIntelligentUiDescription =>
-      '설정만 저장합니다. 지침을 추가하거나 화면을 그리지 않습니다.';
+  String get capabilitiesIntelligentUiDescription => '대화형 차트, 양식 및 데모를 만듭니다.';
 
   @override
   String get capabilitiesAllAssistants => '모든 어시스턴트에서 사용 가능';
@@ -25571,4 +25579,14 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get capabilitiesDisabledGlobally => '전체 사용 중지';
+
+  @override
+  String skillLoadedLabel(String name) {
+    return '스킬 로드 완료 · $name';
+  }
+
+  @override
+  String skillFailedLabel(String name) {
+    return '스킬 로드 실패 · $name';
+  }
 }

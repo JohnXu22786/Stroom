@@ -940,7 +940,7 @@ int fixedRequestTextBodyReserve(
         }
       }
     }
-    for (final call in message.toolCalls ?? const []) {
+    for (final call in message.requestToolCalls ?? const []) {
       // Tool calls are expanded into provider-specific JSON objects. Reserve
       // each persisted string and arguments map plus ample per-call structure
       // so an older attachment cannot crowd out a tool result on a later turn.
@@ -1352,4 +1352,16 @@ String effectiveEndpointType(
     return providerEndpointType;
   }
   return 'openai';
+}
+
+/// Manual skill receipts share the timeline UI with MCP but are not protocol
+/// calls. Only real tool requests and their paired replies belong in history.
+extension RequestTools on ChatMessage {
+  List<ToolCallData>? get requestToolCalls {
+    final calls = toolCalls;
+    if (calls == null || !calls.any((item) => item.presentationOnly)) {
+      return calls;
+    }
+    return calls.where((item) => !item.presentationOnly).toList(growable: false);
+  }
 }

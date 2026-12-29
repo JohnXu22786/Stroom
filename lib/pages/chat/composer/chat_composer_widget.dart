@@ -29,7 +29,7 @@ import 'package:stroom/models/tool_call.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/services/chat_protocol.dart';
 import 'package:stroom/pages/assistant/skill_picker.dart';
-import 'package:stroom/services/skill_library.dart';
+import 'package:stroom/services/skill_tool_service.dart';
 
 import 'package:stroom/services/chat_adapter.dart' show AvailableModel;
 import 'package:stroom/utils/provider_model_identity.dart';
@@ -183,6 +183,17 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   final _savingImages = <String, ({Completer<void> token, Uint8List bytes})>{};
   final _textController = TextEditingController();
   final _focusNode = FocusNode();
+
+  /// A UI action can only prepare a draft. The user still reviews and sends it.
+  void insertUiDraft(String text) {
+    if (!mounted || widget.editingMessageId != null || text.trim().isEmpty) return;
+    final current = _textController.text;
+    final draft = current.isEmpty ? text : '$current\n$text';
+    _textController.value = TextEditingValue(
+      text: draft, selection: TextSelection.collapsed(offset: draft.length),
+    );
+    _focusNode.requestFocus();
+  }
   final List<Attachment> _pendingAttachments = [];
   List<String> _selectedSkillIds = const [];
   bool _sendingSkillMessage = false;

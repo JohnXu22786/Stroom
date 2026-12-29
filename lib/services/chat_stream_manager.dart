@@ -24,6 +24,7 @@ import 'chat_adapter.dart';
 import 'chat_protocol.dart' show rebuildToolResultText;
 import 'attachment_storage.dart';
 import 'chat_service.dart' show ChatService;
+import 'skill_tool_service.dart' show kLoadSkillToolName;
 import 'context_manager.dart';
 import 'chat_retry_policy.dart'
     show
@@ -247,6 +248,10 @@ class ChatStreamManager {
     ref.read(streamingToolCallRoundStartsProvider(convId).notifier).state = [];
   }
 
+  /// Skill IDs activated in the active response, including manual selections.
+  List<String> loadedSkillIdsFor(String convId) =>
+      List.unmodifiable(_streams[convId]?.loadedSkillIds ?? const <String>{});
+
   /// The streaming message ID for a specific conversation.
   String? streamingMsgIdFor(String convId) => _streams[convId]?.streamingMsgId;
 
@@ -345,6 +350,7 @@ class ChatStreamManager {
     bool replaceHistoryOnError = false,
     List<ToolDefinition> tools = const [],
     List<String> manualSkillIds = const [],
+    Map<String, String> manualSkillNames = const {},
     Set<String>? authorizedSkillIds,
     String skillPrompt = '',
     bool reasoning = false,
@@ -387,9 +393,26 @@ class ChatStreamManager {
       ..resultCompleter = resultCompleter;
     state.onContinuation = _pendingContinuationHandlers.remove(convId);
     state.history = List.from(history);
-    state.historyOnSuccess = historyOnSuccess == null
-        ? null
-        : List<ChatMessage>.from(historyOnSuccess);
+    state.loadedSkillIds.addAll(manualSkillIds);
+    for (final id in manualSkillIds.toSet()) {
+      final name = manualSkillNames[id] ?? id;
+      final manualSkillCall = ToolCallData(
+        id: 'manual_skill_$id',
+        name: kLoadSkillToolName,
+        arguments: {'id': id},
+        status: ToolCallStatus.completed,
+        loadedSkillId: id,
+        loadedSkillName: name,
+        presentationOnly: true,
+      );
+      state.toolCalls.add(manualSkillCall);
+      state.addAccumulatedToolCall(manualSkillCall);
+    }
+    if (state.toolCalls.isNotEmpty) state.toolCallRoundStarts.add(0);
+    state.historyOnSuccess =
+        historyOnSuccess == null
+            ? null
+            : List<ChatMessage>.from(historyOnSuccess);
     state.replaceHistoryOnError = replaceHistoryOnError;
     state.lastTextUpdate = DateTime.now();
     state.lastReasoningUpdate = DateTime.now();
@@ -433,7 +456,7 @@ class ChatStreamManager {
     // completion (see streamingConversationsProvider docs).
     _setProvider(streamingConversationsProvider, <String>{
       ..._ref?.read(streamingConversationsProvider) ?? const {},
-      convId
+      convId,
     });
 
     // Push initial state to this conversation's family providers
@@ -466,10 +489,17 @@ class ChatStreamManager {
     // - 每请求提交一次，service 复用/异常清理也不会重复提交（双计）。
     // 压缩请求运行在独立的瞬时 service 上（chat_stream_manager_
     // compaction.dart 中显式接线 _commitUsage），此回调只覆盖主请求。
-    snappedChatService?.onUsageEvent =
-        (usage, {required bool recordInput, double? costIncrement}) {
-      _commitUsage(convId, usage,
-          recordInput: recordInput, costIncrementOverride: costIncrement);
+    snappedChatService?.onUsageEvent = (
+      usage, {
+      required bool recordInput,
+      double? costIncrement,
+    }) {
+      _commitUsage(
+        convId,
+        usage,
+        recordInput: recordInput,
+        costIncrementOverride: costIncrement,
+      );
     };
 
     // ── 上下文管理：摘要注入 + 发送量过滤 + 超限自动压缩 ──
@@ -858,8 +888,12 @@ class ChatStreamManager {
   ///
   /// fire-and-forget（不 await）：幂等的增量累加 + 防抖持久化，
   /// 多请求并发提交安全。
-  void _commitUsage(String convId, Map<String, dynamic> usage,
-      {required bool recordInput, double? costIncrementOverride}) {
+  void _commitUsage(
+    String convId,
+    Map<String, dynamic> usage, {
+    required bool recordInput,
+    double? costIncrementOverride,
+  }) {
     final ref = _ref;
     if (ref == null) return;
     try {

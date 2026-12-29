@@ -13108,7 +13108,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get capabilitiesIntelligentUiDescription =>
-      'Preference only. This does not add instructions or render UI by itself.';
+      'Create interactive charts, forms and demos on demand.';
 
   @override
   String get capabilitiesAllAssistants => 'Available to all assistants';
@@ -13155,6 +13155,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get capabilitiesDisabledGlobally => 'Disabled globally';
+
+  @override
+  String skillLoadedLabel(String name) {
+    return 'Loaded skill · $name';
+  }
+
+  @override
+  String skillFailedLabel(String name) {
+    return 'Skill loading failed · $name';
+  }
 }
 
 /// The translations for English, as used in the United States (`en_US`).
@@ -26169,4 +26179,14 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get settingsDestinationAbout => 'About Stroom';
+
+  @override
+  String skillLoadedLabel(String name) {
+    return 'Loaded skill · $name';
+  }
+
+  @override
+  String skillFailedLabel(String name) {
+    return 'Skill loading failed · $name';
+  }
 }

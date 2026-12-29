@@ -7567,7 +7567,7 @@
   "capabilitiesMySkillsSection": "マイスキル",
   "capabilitiesGlobalSkills": "スキルを全体で有効にする",
   "capabilitiesNewSkillsDefaultAll": "新しいスキルは既定ですべてのアシスタントに有効です。",
-  "capabilitiesIntelligentUiDescription": "設定のみを保存します。指示の追加や画面の描画は行いません。",
+  "capabilitiesIntelligentUiDescription": "グラフやフォーム、デモを生成します。",
   "capabilitiesAllAssistants": "すべてのアシスタントで利用可能",
   "capabilitiesManageAssistants": "アシスタントの権限を管理",
   "capabilitiesAssistantAccessSubtitle": "ここで無効にしない限り、全体の権限に従います。",
@@ -7579,5 +7579,7 @@
   "capabilitiesAssistantFollowGlobal": "全体設定に従う",
   "capabilitiesAssistantEnabled": "このアシスタントで有効",
   "capabilitiesAssistantDisabled": "このアシスタントで無効",
-  "capabilitiesDisabledGlobally": "全体で無効"
+  "capabilitiesDisabledGlobally": "全体で無効",
+  "skillLoadedLabel": "スキルを読み込みました · {name}",
+  "skillFailedLabel": "スキルの読み込みに失敗 · {name}"
 }

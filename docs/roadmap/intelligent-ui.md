@@ -1,6 +1,12 @@
 # Stroom Intelligent UI 调研与后续规划
 
-适用分支 `v0.7-new-chat-UI`，调研基线 `efb9f2e3`。本页记录目标、证据和待验证方案，尚未接入产品。先做 [Skill 系统与助手编辑器](skills-and-assistants.md)。Visual Math 本轮不动。旧 v0.7 的整页 Web 消息方案不适用于当前原生聊天分支。
+适用分支 `v0.7-new-chat-UI`，调研基线 `efb9f2e3`。下文保留早期调研和候选方案。已接入版本见[使用指南](../skills-guide.md)。依赖 [Skill 系统与助手编辑器](skills-and-assistants.md)。Visual Math 本轮不动。旧 v0.7 的整页 Web 消息方案不适用于当前原生聊天分支。
+
+## 当前实现
+
+采用 MIT 许可的 `ai_sdk_openui` 与 `open_intelligent_ui_core` 4.0.0。保留 Markdown，按回答的成功加载记录识别顶层 `openui` 围栏，使用 Flutter 控件。只开放本地状态操作和显式写入草稿。此范围优先于后文的候选设计。
+
+用 o200k_base 计数，目录中这条技能简介为 20 tokens，按需加载的完整指令为 6,065 tokens，均不含工具封装和其他技能。没有对真实模型做压缩提示词的生成质量对比，暂保留组件签名。上游 45 个样例的解析、流式分块和求值测试不代表所有组件都向宿主开放。
 
 ## 目标与已有能力
 

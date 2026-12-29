@@ -36,6 +36,22 @@ Widget _wrap(ToolCallData data) => MaterialApp(
     );
 
 void main() {
+  testWidgets('successful skill rows never expand private instructions',
+      (tester) async {
+    await tester.pumpWidget(_wrap(const ToolCallData(
+      id: '1',
+      name: 'load_skill',
+      arguments: {'id': 'private'},
+      loadedSkillId: 'private',
+      loadedSkillName: 'Review',
+      status: ToolCallStatus.completed,
+      result: 'secret instructions',
+    )));
+    await tester.pumpAndSettle();
+    expect(find.text('已加载技能 · Review'), findsOneWidget);
+    expect(find.textContaining('secret'), findsNothing);
+    expect(find.byIcon(Icons.expand_more), findsNothing);
+  });
   group('ToolCallCard - collapsible display', () {
     testWidgets('multiline tool preview keeps all command lines',
         (tester) async {

@@ -1,6 +1,27 @@
 part of 'chat_stream_manager_test.dart';
 
 void chatStreamManagerGroup4() {
+  test('manual receipt survives a response without provider tool calls', () async {
+    SharedPreferences.setMockInitialValues({});
+    final manager = ChatStreamManager();
+    manager.adapter.forceService(_makeChatService(_MockProvider([
+      [AIStreamEvent('answer')],
+    ])));
+    final result = await manager.startStreaming(
+      text: 'Query',
+      convId: 'manual-receipt',
+      history: [_userMsg('Query', 'u1')],
+      manualSkillIds: const ['local', 'local'],
+      manualSkillNames: const {'local': 'Review'},
+      skillPrompt: 'Private instructions',
+    );
+    final msg = ChatMessage.fromMap(result.assistantMessage!.toMap());
+    expect(msg.loadedSkillIds, ['local']);
+    expect(msg.toolCalls!.single.presentationOnly, isTrue);
+    expect(msg.toolCalls!.single.loadedSkillName, 'Review');
+    expect(msg.content, 'answer');
+    expect(msg.toolCalls!.single.result, isNull);
+  });
   group('ChatStreamManager - reasoning buffer non-duplication', () {
     test(
         'each reasoning section contains only its own content (not previous sections)',

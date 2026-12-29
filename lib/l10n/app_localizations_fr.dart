@@ -13344,7 +13344,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get capabilitiesIntelligentUiDescription =>
-      'Préférence uniquement. Aucune instruction ni interface générée.';
+      'Créez des graphiques, formulaires et démos interactifs.';
 
   @override
   String get capabilitiesAllAssistants => 'Disponible pour tous les assistants';
@@ -13386,6 +13386,16 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get capabilitiesDisabledGlobally => 'Désactivé globalement';
+
+  @override
+  String skillLoadedLabel(String name) {
+    return 'Compétence chargée · $name';
+  }
+
+  @override
+  String skillFailedLabel(String name) {
+    return 'Échec du chargement · $name';
+  }
 }
 
 /// The translations for French, as used in France (`fr_FR`).
@@ -26727,7 +26737,7 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
 
   @override
   String get capabilitiesIntelligentUiDescription =>
-      'Préférence uniquement. Aucune instruction ni interface générée.';
+      'Créez des graphiques, formulaires et démos interactifs.';
 
   @override
   String get capabilitiesAllAssistants => 'Disponible pour tous les assistants';
@@ -26769,4 +26779,14 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
 
   @override
   String get capabilitiesDisabledGlobally => 'Désactivé globalement';
+
+  @override
+  String skillLoadedLabel(String name) {
+    return 'Compétence chargée · $name';
+  }
+
+  @override
+  String skillFailedLabel(String name) {
+    return 'Échec du chargement · $name';
+  }
 }

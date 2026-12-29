@@ -4,6 +4,20 @@ import 'package:stroom/models/tool_call.dart';
 
 void main() {
   group('ChatMessage rawRequest/rawResponse', () {
+    test('persists loaded skill IDs with the assistant response', () {
+      final message = ChatMessage(
+        role: 'assistant',
+        content: 'Answer',
+        loadedSkillIds: const ['skill-a', 'skill-a'],
+      );
+
+      final restored = ChatMessage.fromMap(message.toMap());
+
+      expect(restored.loadedSkillIds, ['skill-a']);
+      expect(message.toMap().toString(), isNot(contains('skill body')));
+      expect(restored.copyWith(content: 'Updated').loadedSkillIds, ['skill-a']);
+    });
+
     test('toMap includes rawRequest and rawResponse when set', () {
       final msg = ChatMessage(
         role: 'assistant',
@@ -17,7 +31,7 @@ void main() {
         rawResponse: {
           'statusCode': 404,
           'data': {
-            'error': {'message': 'Not Found'}
+            'error': {'message': 'Not Found'},
           },
         },
       );
@@ -57,7 +71,7 @@ void main() {
         'rawResponse': {
           'statusCode': 404,
           'data': {
-            'error': {'message': 'Not Found'}
+            'error': {'message': 'Not Found'},
           },
         },
       };
@@ -97,7 +111,7 @@ void main() {
           'body': {
             'model': 'gpt-4',
             'messages': [
-              {'role': 'user', 'content': 'Hello'}
+              {'role': 'user', 'content': 'Hello'},
             ],
           },
         },
@@ -106,7 +120,7 @@ void main() {
           'data': {
             'error': {
               'message': 'Internal Server Error',
-              'type': 'server_error'
+              'type': 'server_error',
             },
           },
         },

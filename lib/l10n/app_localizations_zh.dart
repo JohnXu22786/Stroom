@@ -12427,7 +12427,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get capabilitiesNewSkillsDefaultAll => '新技能默认对所有助手启用。';
 
   @override
-  String get capabilitiesIntelligentUiDescription => '仅保存偏好设置；此项不会自行添加指令或渲染界面。';
+  String get capabilitiesIntelligentUiDescription => '按需生成交互式图表、表单和演示。';
 
   @override
   String get capabilitiesAllAssistants => '对所有助手可用';
@@ -12466,6 +12466,16 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get capabilitiesDisabledGlobally => '已全局关闭';
+
+  @override
+  String skillLoadedLabel(String name) {
+    return '已加载技能 · $name';
+  }
+
+  @override
+  String skillFailedLabel(String name) {
+    return '技能加载失败 · $name';
+  }
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -24868,7 +24878,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get capabilitiesNewSkillsDefaultAll => '新技能默认对所有助手启用。';
 
   @override
-  String get capabilitiesIntelligentUiDescription => '仅保存偏好设置；此项不会自行添加指令或渲染界面。';
+  String get capabilitiesIntelligentUiDescription => '按需生成交互式图表、表单和演示。';
 
   @override
   String get capabilitiesAllAssistants => '对所有助手可用';
@@ -24891,5 +24901,15 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   @override
   String capabilitiesAssistantUsage(int count) {
     return '$count 个助手';
+  }
+
+  @override
+  String skillLoadedLabel(String name) {
+    return '已加载技能 · $name';
+  }
+
+  @override
+  String skillFailedLabel(String name) {
+    return '技能加载失败 · $name';
   }
 }

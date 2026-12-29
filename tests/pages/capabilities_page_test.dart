@@ -39,7 +39,7 @@ void main() {
 
     expect(find.byKey(const Key('capabilities-detail-pane')), findsOneWidget);
     expect(find.text('Intelligent UI'), findsWidgets);
-    expect(find.textContaining('Preference only'), findsOneWidget);
+    expect(find.textContaining('Create interactive charts'), findsOneWidget);
     expect(find.text('Review Checklist'), findsOneWidget);
   });
 

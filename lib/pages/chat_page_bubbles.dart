@@ -650,9 +650,45 @@ extension _ChatPageBubblesExt on _ChatPageState {
   /// Shared by the normal assistant bubble (text messages) and the
   /// textStream bubble so both render tool calls and reasoning identically
   /// during streaming.
+  Widget _withUiReceipt(Widget child, String? topic, String messageId, int part,
+      ChatMessage? saved) {
+    if (topic == null) return child;
+    final manager = ref.read(chatStreamManagerProvider);
+    final activated = saved?.loadedSkillIds.contains(kIntelligentUiCapabilityId) == true ||
+        (manager.streamingMsgIdFor(topic) == messageId &&
+            manager.loadedSkillIdsFor(topic).contains(kIntelligentUiCapabilityId));
+    if (!activated) return child;
+    return Consumer(builder: (context, scopedRef, _) {
+      final conversation = scopedRef.watch(conversationsProvider).where((c) => c.id == topic).firstOrNull;
+      final assistant = resolveAssistantForSend(
+        conversationAssistantId: conversation?.assistantId,
+        sessionAssistant: scopedRef.watch(selectedAssistantProvider),
+        assistants: scopedRef.watch(assistantProvider),
+      );
+      final allowed = assistant != null && conversation != null &&
+          scopedRef.watch(effectiveAssistantSkillIdsProvider(assistant.id))
+          .asData?.value.contains(kIntelligentUiCapabilityId) == true;
+      return IntelligentUiScope(
+        scopeId: '$topic:$messageId:$part',
+        enabled: allowed,
+        onSubmit: (text) async {
+          if (!allowed || text.length > 16000 ||
+              !await CapabilityPermissionStore.instance.allowsSkillForAssistantId(
+                assistant.id, kIntelligentUiCapabilityId)) return;
+          if (!mounted || !context.mounted ||
+              ref.read(activeConversationIdProvider) != topic) return;
+          final composer = _composerStateKey.currentState;
+          if (composer is ChatComposerWidgetState) composer.insertUiDraft(text);
+        },
+        child: child,
+      );
+    });
+  }
+
   List<Widget> _buildSegmentWidgets({
     required String messageId,
     required List<MessageSegment> segments,
+    ChatMessage? receipt,
     required bool isDark,
     required bool isStreaming,
     required bool hasSearchMatch,
@@ -690,6 +726,8 @@ extension _ChatPageBubblesExt on _ChatPageState {
                     ? reasoning[seg.sectionIndex].isNotEmpty
                     : reasoning[seg.sectionIndex].trim().isNotEmpty)))
         .toList();
+    final uiTopic = ref.read(activeConversationIdProvider);
+    var answerPart = 0;
     var toolIndex = 0;
     final plan = !canFold ||
             messageId == _keptOpenTurnId ||
@@ -707,7 +745,9 @@ extension _ChatPageBubblesExt on _ChatPageState {
       final widgets = segmentIndex == plan?.answerIndex ? answer : process;
       switch (seg) {
         case TextSegment s:
-          void addReply(Widget child) => widgets.add(child);
+          final part = answerPart++;
+          void addReply(Widget child) => widgets.add(
+              _withUiReceipt(child, uiTopic, messageId, part, receipt));
           if (s.liveMarkdownAppend != null) {
             final seed = s.liveMarkdownSeed ?? '';
             final append = s.liveMarkdownAppend!;
@@ -1091,6 +1131,7 @@ extension _ChatPageBubblesExt on _ChatPageState {
           for (var i = segmentIndex; i < mergedSegments.length; i++) {
             final item = mergedSegments[i];
             if (item is! ToolCallSegment ||
+                item.data.loadedSkillId != null ||
                 item.data.status != ToolCallStatus.completed) {
               break;
             }
@@ -1194,6 +1235,7 @@ extension _ChatPageBubblesExt on _ChatPageState {
             )
           else if (segments != null && segments.isNotEmpty)
             ..._buildSegmentWidgets(
+              receipt: saved,
               messageId: message.id,
               segments: segments,
               isDark: isDark,
@@ -1203,6 +1245,7 @@ extension _ChatPageBubblesExt on _ChatPageState {
             )
           else if (reasoningSections != null && reasoningSections.isNotEmpty)
             ..._buildSegmentWidgets(
+              receipt: saved,
               messageId: message.id,
               segments: [
                 for (var i = 0; i < reasoningSections.length; i++)
@@ -1215,7 +1258,7 @@ extension _ChatPageBubblesExt on _ChatPageState {
               canFold: canFold,
             )
           else
-            ChatMarkdown(
+            _withUiReceipt(ChatMarkdown(
                 data: message.text,
                 streaming: isStreaming && _streamingMsgId == message.id,
                 search: hasSearchMatch
@@ -1224,7 +1267,7 @@ extension _ChatPageBubblesExt on _ChatPageState {
                         start: _searchMatchFirstIndexByMessageId[message.id]!,
                         current: _currentMatchIndex
                       )
-                    : null),
+                    : null), activeId, message.id, 0, saved),
           if (assistantAttachments.isNotEmpty)
             Padding(
               key: const ValueKey('assistant-message-attachment-area'),

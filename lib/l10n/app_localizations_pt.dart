@@ -13278,7 +13278,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get capabilitiesIntelligentUiDescription =>
-      'Apenas uma preferência. Não adiciona instruções nem gera interfaces.';
+      'Crie gráficos, formulários e demos interativas.';
 
   @override
   String get capabilitiesAllAssistants =>
@@ -13321,6 +13321,16 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get capabilitiesDisabledGlobally => 'Desativado globalmente';
+
+  @override
+  String skillLoadedLabel(String name) {
+    return 'Habilidade carregada · $name';
+  }
+
+  @override
+  String skillFailedLabel(String name) {
+    return 'Falha ao carregar habilidade · $name';
+  }
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -26597,7 +26607,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get capabilitiesIntelligentUiDescription =>
-      'Apenas uma preferência. Não adiciona instruções nem gera interfaces.';
+      'Crie gráficos, formulários e demos interativas.';
 
   @override
   String get capabilitiesAllAssistants =>
@@ -26640,4 +26650,14 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get capabilitiesDisabledGlobally => 'Desativado globalmente';
+
+  @override
+  String skillLoadedLabel(String name) {
+    return 'Habilidade carregada · $name';
+  }
+
+  @override
+  String skillFailedLabel(String name) {
+    return 'Falha ao carregar habilidade · $name';
+  }
 }
