@@ -13170,6 +13170,37 @@ class AppLocalizationsDe extends AppLocalizations {
   String chatSkillsSizeEstimate(int count) {
     return '~$count Zeichen';
   }
+
+  @override
+  String get temporaryConversationRetention =>
+      'Aufbewahrungsdauer temporärer Chats';
+
+  @override
+  String get temporaryConversationRetentionDescription =>
+      'Nach dem Aktivieren eines temporären Chats wird sofort ein Timer angezeigt. Der Countdown beginnt erst beim Verlassen und der Chat wird nach Ablauf gelöscht.';
+
+  @override
+  String get temporaryConversationRetentionPickerTitle =>
+      'Aufbewahrungsdauer temporärer Chats';
+
+  @override
+  String get temporaryConversationRetentionResumeDescription =>
+      'Wenn du zu einem temporären Chat zurückkehrst, pausiert der Countdown. Beim nächsten Verlassen läuft er mit dieser Dauer weiter.';
+
+  @override
+  String get temporaryConversationDuration5Minutes => '5 Minuten';
+
+  @override
+  String get temporaryConversationDuration15Minutes => '15 Minuten';
+
+  @override
+  String get temporaryConversationDuration30Minutes => '30 Minuten';
+
+  @override
+  String get temporaryConversationDuration1Hour => '1 Stunde';
+
+  @override
+  String get temporaryConversationDuration24Hours => '24 Stunden';
 }
 
 /// The translations for German, as used in Germany (`de_DE`).
@@ -26337,4 +26368,35 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   String chatSkillsSizeEstimate(int count) {
     return '~$count Zeichen';
   }
+
+  @override
+  String get temporaryConversationRetention =>
+      'Aufbewahrungsdauer temporärer Chats';
+
+  @override
+  String get temporaryConversationRetentionDescription =>
+      'Nach dem Aktivieren eines temporären Chats wird sofort ein Timer angezeigt. Der Countdown beginnt erst beim Verlassen und der Chat wird nach Ablauf gelöscht.';
+
+  @override
+  String get temporaryConversationRetentionPickerTitle =>
+      'Aufbewahrungsdauer temporärer Chats';
+
+  @override
+  String get temporaryConversationRetentionResumeDescription =>
+      'Wenn du zu einem temporären Chat zurückkehrst, pausiert der Countdown. Beim nächsten Verlassen läuft er mit dieser Dauer weiter.';
+
+  @override
+  String get temporaryConversationDuration5Minutes => '5 Minuten';
+
+  @override
+  String get temporaryConversationDuration15Minutes => '15 Minuten';
+
+  @override
+  String get temporaryConversationDuration30Minutes => '30 Minuten';
+
+  @override
+  String get temporaryConversationDuration1Hour => '1 Stunde';
+
+  @override
+  String get temporaryConversationDuration24Hours => '24 Stunden';
 }

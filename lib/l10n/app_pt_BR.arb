@@ -7534,5 +7534,14 @@
         "type": "int"
       }
     }
-  }
+  },
+  "temporaryConversationRetention": "Retenção de conversas temporárias",
+  "temporaryConversationRetentionDescription": "Ao ativar uma conversa temporária, a cápsula do temporizador aparece imediatamente. A contagem começa ao sair da conversa e ela é apagada ao terminar.",
+  "temporaryConversationRetentionPickerTitle": "Retenção de conversas temporárias",
+  "temporaryConversationRetentionResumeDescription": "Ao voltar a uma conversa temporária, a contagem pausa. Ela retoma com esta duração na próxima vez que sair.",
+  "temporaryConversationDuration5Minutes": "5 minutos",
+  "temporaryConversationDuration15Minutes": "15 minutos",
+  "temporaryConversationDuration30Minutes": "30 minutos",
+  "temporaryConversationDuration1Hour": "1 hora",
+  "temporaryConversationDuration24Hours": "24 horas"
 }

@@ -7518,5 +7518,14 @@
         "type": "int"
       }
     }
-  }
+  },
+  "temporaryConversationRetention": "临时对话保留时长",
+  "temporaryConversationRetentionDescription": "开启临时对话后立即显示时间胶囊。停留在对话中不会倒计时，离开后才开始计时，到期自动删除。",
+  "temporaryConversationRetentionPickerTitle": "临时对话保留时长",
+  "temporaryConversationRetentionResumeDescription": "返回临时对话时会暂停倒计时；下次离开时按此时长重新计时。",
+  "temporaryConversationDuration5Minutes": "5 分钟",
+  "temporaryConversationDuration15Minutes": "15 分钟",
+  "temporaryConversationDuration30Minutes": "30 分钟",
+  "temporaryConversationDuration1Hour": "1 小时",
+  "temporaryConversationDuration24Hours": "24 小时"
 }

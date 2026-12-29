@@ -9,6 +9,7 @@ import '../l10n/app_localizations.dart';
 import '../models/built_in_assistants.dart';
 import '../providers/context_management_provider.dart';
 import '../providers/system_assistant_provider.dart';
+import '../providers/temporary_conversation_settings_provider.dart';
 import '../providers/provider_config.dart';
 import '../providers/provider_config_display_names.dart';
 import '../providers/update_provider.dart';

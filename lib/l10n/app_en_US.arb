@@ -7513,5 +7513,14 @@
         "type": "int"
       }
     }
-  }
+  },
+  "temporaryConversationRetention": "Temporary chat retention",
+  "temporaryConversationRetentionDescription": "Temporary chats show a timer capsule as soon as they are enabled. The countdown starts only after you leave the conversation; it is deleted when time runs out.",
+  "temporaryConversationRetentionPickerTitle": "Temporary chat retention",
+  "temporaryConversationRetentionResumeDescription": "Returning to a temporary chat pauses the countdown. It resumes with this duration the next time you leave.",
+  "temporaryConversationDuration5Minutes": "5 minutes",
+  "temporaryConversationDuration15Minutes": "15 minutes",
+  "temporaryConversationDuration30Minutes": "30 minutes",
+  "temporaryConversationDuration1Hour": "1 hour",
+  "temporaryConversationDuration24Hours": "24 hours"
 }

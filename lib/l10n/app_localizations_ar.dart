@@ -13084,6 +13084,37 @@ class AppLocalizationsAr extends AppLocalizations {
   String chatSkillsSizeEstimate(int count) {
     return 'حوالي $count حرفًا';
   }
+
+  @override
+  String get temporaryConversationRetention =>
+      'مدة الاحتفاظ بالمحادثات المؤقتة';
+
+  @override
+  String get temporaryConversationRetentionDescription =>
+      'عند تفعيل محادثة مؤقتة، تظهر كبسولة المؤقت فورًا. يبدأ العد التنازلي بعد مغادرة المحادثة فقط، وتُحذف عند انتهاء المدة.';
+
+  @override
+  String get temporaryConversationRetentionPickerTitle =>
+      'مدة الاحتفاظ بالمحادثات المؤقتة';
+
+  @override
+  String get temporaryConversationRetentionResumeDescription =>
+      'عند العودة إلى محادثة مؤقتة، يتوقف العد مؤقتًا. ويُستأنف بهذه المدة عند مغادرتها مجددًا.';
+
+  @override
+  String get temporaryConversationDuration5Minutes => '٥ دقائق';
+
+  @override
+  String get temporaryConversationDuration15Minutes => '١٥ دقيقة';
+
+  @override
+  String get temporaryConversationDuration30Minutes => '٣٠ دقيقة';
+
+  @override
+  String get temporaryConversationDuration1Hour => 'ساعة واحدة';
+
+  @override
+  String get temporaryConversationDuration24Hours => '٢٤ ساعة';
 }
 
 /// The translations for Arabic, as used in Saudi Arabia (`ar_SA`).
@@ -26165,4 +26196,35 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String chatSkillsSizeEstimate(int count) {
     return 'حوالي $count حرفًا';
   }
+
+  @override
+  String get temporaryConversationRetention =>
+      'مدة الاحتفاظ بالمحادثات المؤقتة';
+
+  @override
+  String get temporaryConversationRetentionDescription =>
+      'عند تفعيل محادثة مؤقتة، تظهر كبسولة المؤقت فورًا. يبدأ العد التنازلي بعد مغادرة المحادثة فقط، وتُحذف عند انتهاء المدة.';
+
+  @override
+  String get temporaryConversationRetentionPickerTitle =>
+      'مدة الاحتفاظ بالمحادثات المؤقتة';
+
+  @override
+  String get temporaryConversationRetentionResumeDescription =>
+      'عند العودة إلى محادثة مؤقتة، يتوقف العد مؤقتًا. ويُستأنف بهذه المدة عند مغادرتها مجددًا.';
+
+  @override
+  String get temporaryConversationDuration5Minutes => '٥ دقائق';
+
+  @override
+  String get temporaryConversationDuration15Minutes => '١٥ دقيقة';
+
+  @override
+  String get temporaryConversationDuration30Minutes => '٣٠ دقيقة';
+
+  @override
+  String get temporaryConversationDuration1Hour => 'ساعة واحدة';
+
+  @override
+  String get temporaryConversationDuration24Hours => '٢٤ ساعة';
 }

@@ -7534,5 +7534,14 @@
         "type": "int"
       }
     }
-  }
+  },
+  "temporaryConversationRetention": "مدة الاحتفاظ بالمحادثات المؤقتة",
+  "temporaryConversationRetentionDescription": "عند تفعيل محادثة مؤقتة، تظهر كبسولة المؤقت فورًا. يبدأ العد التنازلي بعد مغادرة المحادثة فقط، وتُحذف عند انتهاء المدة.",
+  "temporaryConversationRetentionPickerTitle": "مدة الاحتفاظ بالمحادثات المؤقتة",
+  "temporaryConversationRetentionResumeDescription": "عند العودة إلى محادثة مؤقتة، يتوقف العد مؤقتًا. ويُستأنف بهذه المدة عند مغادرتها مجددًا.",
+  "temporaryConversationDuration5Minutes": "٥ دقائق",
+  "temporaryConversationDuration15Minutes": "١٥ دقيقة",
+  "temporaryConversationDuration30Minutes": "٣٠ دقيقة",
+  "temporaryConversationDuration1Hour": "ساعة واحدة",
+  "temporaryConversationDuration24Hours": "٢٤ ساعة"
 }

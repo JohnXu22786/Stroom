@@ -12651,6 +12651,35 @@ class AppLocalizationsJa extends AppLocalizations {
   String chatSkillsSizeEstimate(int count) {
     return '約 $count 文字';
   }
+
+  @override
+  String get temporaryConversationRetention => '一時チャットの保持時間';
+
+  @override
+  String get temporaryConversationRetentionDescription =>
+      '一時チャットを有効にすると、すぐにタイマーが表示されます。会話を離れるとカウントダウンが始まり、時間切れで削除されます。';
+
+  @override
+  String get temporaryConversationRetentionPickerTitle => '一時チャットの保持時間';
+
+  @override
+  String get temporaryConversationRetentionResumeDescription =>
+      '一時チャットに戻るとカウントダウンは一時停止します。次に離れると、この時間で再開します。';
+
+  @override
+  String get temporaryConversationDuration5Minutes => '5 分';
+
+  @override
+  String get temporaryConversationDuration15Minutes => '15 分';
+
+  @override
+  String get temporaryConversationDuration30Minutes => '30 分';
+
+  @override
+  String get temporaryConversationDuration1Hour => '1 時間';
+
+  @override
+  String get temporaryConversationDuration24Hours => '24 時間';
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -25299,4 +25328,33 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String chatSkillsSizeEstimate(int count) {
     return '約 $count 文字';
   }
+
+  @override
+  String get temporaryConversationRetention => '一時チャットの保持時間';
+
+  @override
+  String get temporaryConversationRetentionDescription =>
+      '一時チャットを有効にすると、すぐにタイマーが表示されます。会話を離れるとカウントダウンが始まり、時間切れで削除されます。';
+
+  @override
+  String get temporaryConversationRetentionPickerTitle => '一時チャットの保持時間';
+
+  @override
+  String get temporaryConversationRetentionResumeDescription =>
+      '一時チャットに戻るとカウントダウンは一時停止します。次に離れると、この時間で再開します。';
+
+  @override
+  String get temporaryConversationDuration5Minutes => '5 分';
+
+  @override
+  String get temporaryConversationDuration15Minutes => '15 分';
+
+  @override
+  String get temporaryConversationDuration30Minutes => '30 分';
+
+  @override
+  String get temporaryConversationDuration1Hour => '1 時間';
+
+  @override
+  String get temporaryConversationDuration24Hours => '24 時間';
 }

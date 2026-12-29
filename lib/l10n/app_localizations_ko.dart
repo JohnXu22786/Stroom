@@ -12643,6 +12643,35 @@ class AppLocalizationsKo extends AppLocalizations {
   String chatSkillsSizeEstimate(int count) {
     return '약 $count자';
   }
+
+  @override
+  String get temporaryConversationRetention => '임시 대화 보관 기간';
+
+  @override
+  String get temporaryConversationRetentionDescription =>
+      '임시 대화를 켜면 즉시 타이머가 표시됩니다. 대화에서 나간 뒤에만 카운트다운이 시작되며 시간이 지나면 삭제됩니다.';
+
+  @override
+  String get temporaryConversationRetentionPickerTitle => '임시 대화 보관 기간';
+
+  @override
+  String get temporaryConversationRetentionResumeDescription =>
+      '임시 대화로 돌아오면 카운트다운이 일시 중지됩니다. 다음에 나갈 때 이 기간으로 다시 시작됩니다.';
+
+  @override
+  String get temporaryConversationDuration5Minutes => '5분';
+
+  @override
+  String get temporaryConversationDuration15Minutes => '15분';
+
+  @override
+  String get temporaryConversationDuration30Minutes => '30분';
+
+  @override
+  String get temporaryConversationDuration1Hour => '1시간';
+
+  @override
+  String get temporaryConversationDuration24Hours => '24시간';
 }
 
 /// The translations for Korean, as used in Republic of Korea (`ko_KR`).
@@ -25283,4 +25312,33 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String chatSkillsSizeEstimate(int count) {
     return '약 $count자';
   }
+
+  @override
+  String get temporaryConversationRetention => '임시 대화 보관 기간';
+
+  @override
+  String get temporaryConversationRetentionDescription =>
+      '임시 대화를 켜면 즉시 타이머가 표시됩니다. 대화에서 나간 뒤에만 카운트다운이 시작되며 시간이 지나면 삭제됩니다.';
+
+  @override
+  String get temporaryConversationRetentionPickerTitle => '임시 대화 보관 기간';
+
+  @override
+  String get temporaryConversationRetentionResumeDescription =>
+      '임시 대화로 돌아오면 카운트다운이 일시 중지됩니다. 다음에 나갈 때 이 기간으로 다시 시작됩니다.';
+
+  @override
+  String get temporaryConversationDuration5Minutes => '5분';
+
+  @override
+  String get temporaryConversationDuration15Minutes => '15분';
+
+  @override
+  String get temporaryConversationDuration30Minutes => '30분';
+
+  @override
+  String get temporaryConversationDuration1Hour => '1시간';
+
+  @override
+  String get temporaryConversationDuration24Hours => '24시간';
 }
