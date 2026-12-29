@@ -116,9 +116,8 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
   @override
   void initState() {
     super.initState();
-    _editorMode = widget.initialShowPreview
-        ? EditorMode.split
-        : EditorMode.edit;
+    _editorMode =
+        widget.initialShowPreview ? EditorMode.split : EditorMode.edit;
   }
 
   @override
@@ -248,10 +247,10 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
     final currentCode = _codeController.text;
     final snippetWithUniqueDiagramEntityId =
         MermaidTemplates.assignUniqueDiagramEntityId(
-          currentCode,
-          snippet,
-          _selectedTypeId,
-        );
+      currentCode,
+      snippet,
+      _selectedTypeId,
+    );
     final snippetWithUniqueFlowchartSubgraphId = _selectedTypeId == 'flowchart'
         ? MermaidTemplates.assignUniqueFlowchartSubgraphId(
             currentCode,
@@ -266,9 +265,9 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
         : snippetWithUniqueFlowchartSubgraphId;
     final snippetWithUniqueRequirementId =
         MermaidTemplates.assignUniqueRequirementId(
-          currentCode,
-          snippetWithUniqueFlowchartNodeIds,
-        );
+      currentCode,
+      snippetWithUniqueFlowchartNodeIds,
+    );
     final insertionPoint = currentCode.lastIndexOf('\n');
     if (insertionPoint >= 0) {
       final codeToPreserve = currentCode.endsWith('\n')
@@ -393,8 +392,7 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
         onRefreshFolders: () async => TextManifest.getAllFolders(),
       );
 
-      final unchangedName =
-          fileNameController.text == existingRecord?.name;
+      final unchangedName = fileNameController.text == existingRecord?.name;
       final userFileName = unchangedName
           ? fileNameController.text
           : fileNameController.text.trim();
@@ -410,8 +408,8 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
 
       final baseName =
           !unchangedName && userFileName.toLowerCase().endsWith('.mmd')
-          ? userFileName.substring(0, userFileName.length - '.mmd'.length)
-          : userFileName;
+              ? userFileName.substring(0, userFileName.length - '.mmd'.length)
+              : userFileName;
       if (baseName.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(l10n.mermaidEditorEmptyFileName)),
@@ -439,9 +437,8 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
       final bytes = Uint8List.fromList(utf8.encode(content));
 
       // Use user-provided filename (without extension for storage consistency)
-      final saveName = existingRecord == null
-          ? '$baseName-$typeLabel'
-          : baseName;
+      final saveName =
+          existingRecord == null ? '$baseName-$typeLabel' : baseName;
       widget.testOnlyBeforeChartFolderNameLock?.call();
       final fileName = await MermaidFolderNameLock.withLock(
         selectedFolder,
@@ -544,8 +541,8 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
           else
             IconButton(
               icon: const Icon(Icons.save, size: 20),
-              tooltip: AppLocalizations.of(context)!
-                  .mermaidEditorSaveToTextStorage,
+              tooltip:
+                  AppLocalizations.of(context)!.mermaidEditorSaveToTextStorage,
               onPressed: _isSaveFlowActive ? null : _saveChart,
             ),
         ],
@@ -630,10 +627,10 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
                                       index >= 2) {
                                     final currentSnippet =
                                         MermaidTemplates.getSnippets(
-                                              'requirement',
-                                              code: _codeController.text,
-                                              strings: l10n,
-                                            )
+                                      'requirement',
+                                      code: _codeController.text,
+                                      strings: l10n,
+                                    )
                                             .firstWhere(
                                               (item) => item.$1 == label,
                                               orElse: () => (label, ''),
@@ -645,18 +642,18 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
                                   } else {
                                     final snippetToInsert =
                                         _selectedTypeId == 'gitGraph' &&
-                                            index == 3
-                                        ? MermaidTemplates.getSnippets(
+                                                index == 3
+                                            ? MermaidTemplates.getSnippets(
                                                 'gitGraph',
                                                 code: _codeController.text,
                                                 strings: l10n,
                                               )
-                                              .firstWhere(
-                                                (item) => item.$1 == label,
-                                                orElse: () => (label, ''),
-                                              )
-                                              .$2
-                                        : snippet;
+                                                .firstWhere(
+                                                  (item) => item.$1 == label,
+                                                  orElse: () => (label, ''),
+                                                )
+                                                .$2
+                                            : snippet;
                                     if (snippetToInsert.isNotEmpty) {
                                       _insertSnippet(snippetToInsert);
                                     }
@@ -758,9 +755,8 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
         }
 
         // Vertical layout for narrow split mode, edit mode, or preview mode
-        final editorHeight = isSplitMode
-            ? availableHeight * _splitEditorHeightRatio
-            : 0.0;
+        final editorHeight =
+            isSplitMode ? availableHeight * _splitEditorHeightRatio : 0.0;
 
         return Stack(
           children: [

@@ -198,7 +198,8 @@ void main() {
         createdAt: DateTime.utc(2024),
         size: bytes.length,
       );
-      await putText(TextManifest.library, htmlRecord.storageFileName, htmlSource);
+      await putText(
+          TextManifest.library, htmlRecord.storageFileName, htmlSource);
       htmlRecord = await seedFile(TextManifest.library, htmlRecord);
 
       await tester.pumpWidget(_buildTestApp(htmlRecord, htmlSource));
@@ -520,8 +521,7 @@ void main() {
       expect(savedRecord.hash, isEmpty);
     });
 
-    testWidgets('save changes bytes at the same visible path',
-        (tester) async {
+    testWidgets('save changes bytes at the same visible path', (tester) async {
       await enterEditMode(tester);
 
       // Modify the content
@@ -553,7 +553,8 @@ void main() {
           createdAt: DateTime.now(),
           size: originalBytes.length,
         );
-        await putBytes(TextManifest.library,
+        await putBytes(
+          TextManifest.library,
           subtitleFile.storageFileName,
           originalBytes,
         );
@@ -607,7 +608,8 @@ void main() {
         createdAt: DateTime.now(),
         size: originalBytes.length,
       );
-      await putBytes(TextManifest.library, firstRecord.storageFileName, originalBytes);
+      await putBytes(
+          TextManifest.library, firstRecord.storageFileName, originalBytes);
       firstRecord = await seedFile(TextManifest.library, firstRecord);
       await putBytes(TextManifest.library, secondRecord.id, originalBytes);
       secondRecord = await seedFile(TextManifest.library, secondRecord);
@@ -681,7 +683,8 @@ void main() {
 
     testWidgets('initial page shows correct title', (tester) async {
       final customFile = TextRecord(
-        id: 'my_document.txt', name: 'my_document',
+        id: 'my_document.txt',
+        name: 'my_document',
         hash: testFile.hash,
         format: 'txt',
         createdAt: DateTime.now(),
@@ -809,7 +812,8 @@ void main() {
 
     testWidgets('renders empty content without error', (tester) async {
       final emptyFile = TextRecord(
-        id: 'empty_file.txt', name: 'empty_file',
+        id: 'empty_file.txt',
+        name: 'empty_file',
         hash: testFile.hash,
         format: 'txt',
         createdAt: DateTime.now(),

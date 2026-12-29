@@ -68,12 +68,10 @@ void main() {
     expect(renameButton, findsOneWidget);
     expect(tester.widget<IconButton>(renameButton).onPressed, isNotNull);
     await tester.tap(find.byTooltip('Rename').last);
-    for (
-      var i = 0;
-      i < 100 &&
-          find.byKey(const Key('batch_rename_dialog')).evaluate().isEmpty;
-      i++
-    ) {
+    for (var i = 0;
+        i < 100 &&
+            find.byKey(const Key('batch_rename_dialog')).evaluate().isEmpty;
+        i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 10)),
       );

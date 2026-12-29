@@ -58,23 +58,19 @@ void main() {
           ),
         ),
       );
-      for (
-        var i = 0;
-        i < 100 && find.text('notes.txt').evaluate().isEmpty;
-        i++
-      ) {
+      for (var i = 0;
+          i < 100 && find.text('notes.txt').evaluate().isEmpty;
+          i++) {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 10)),
         );
         await tester.pump();
       }
       await tester.tap(find.text('notes.txt').first);
-      for (
-        var i = 0;
-        i < 100 &&
-            find.text('preview remains on original file').evaluate().isEmpty;
-        i++
-      ) {
+      for (var i = 0;
+          i < 100 &&
+              find.text('preview remains on original file').evaluate().isEmpty;
+          i++) {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 10)),
         );
@@ -82,12 +78,10 @@ void main() {
       }
       expect(find.text('preview remains on original file'), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.f2);
-      for (
-        var i = 0;
-        i < 100 &&
-            find.byKey(const Key('fm_rename_file_dialog')).evaluate().isEmpty;
-        i++
-      ) {
+      for (var i = 0;
+          i < 100 &&
+              find.byKey(const Key('fm_rename_file_dialog')).evaluate().isEmpty;
+          i++) {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 10)),
         );

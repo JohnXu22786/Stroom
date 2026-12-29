@@ -80,9 +80,8 @@ class AttachmentStorage {
     final original = p.posix.basename(fileName.replaceAll('\\', '/'));
     final ext = p.posix.extension(original);
     final id = ' (${_uuid.v4()})';
-    final suffix = DirectoryStore.isValidPath('attachment$id$ext')
-        ? '$id$ext'
-        : id;
+    final suffix =
+        DirectoryStore.isValidPath('attachment$id$ext') ? '$id$ext' : id;
     final stem = p.posix.basenameWithoutExtension(original);
     final prefix = StringBuffer();
     var remaining = 255 - utf8.encode(suffix).length;
@@ -108,7 +107,7 @@ class AttachmentStorage {
 
   @visibleForTesting
   static Future<String> Function(String, Uint8List)?
-  saveEditedFileOverrideForTesting;
+      saveEditedFileOverrideForTesting;
 
   @visibleForTesting
   static Future<bool> Function(String)? deleteFileOverrideForTesting;
@@ -117,8 +116,7 @@ class AttachmentStorage {
   static Future<bool> Function({
     required String? conversationId,
     required String hash,
-  })?
-  deleteCompressedImageOverrideForTesting;
+  })? deleteCompressedImageOverrideForTesting;
 
   @visibleForTesting
   static Future<String?> Function({
@@ -126,18 +124,17 @@ class AttachmentStorage {
     required String hash,
     required Uint8List bytes,
     required String mimeType,
-  })?
-  saveCompressedImageOverrideForTesting;
+  })? saveCompressedImageOverrideForTesting;
 
   @visibleForTesting
   static Future<Uint8List?> Function(String)? readFileOverrideForTesting;
 
   static Future<Uint8List?> Function(String, {required int? maxBytes})?
-  readFileBoundedOverrideForTesting;
+      readFileBoundedOverrideForTesting;
 
   @visibleForTesting
   static Future<void> Function(String, Uint8List)?
-  restoreFileOverrideForTesting;
+      restoreFileOverrideForTesting;
 
   @visibleForTesting
   static Set<String> Function(String)? deletionIdentitiesOverrideForTesting;

@@ -14,7 +14,9 @@ import 'package:stroom/utils/web_file_store.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('directory mode native backup restores ordinary tree paths and empty folders', () async {
+  test(
+      'directory mode native backup restores ordinary tree paths and empty folders',
+      () async {
     SharedPreferences.setMockInitialValues({});
     StartupPreferences.debugUseLegacyPreferencesForTesting = true;
     WebFileStore.enableTestMode();
@@ -22,8 +24,8 @@ void main() {
       'stroom-directory-backup-',
     );
     DirectoryMode.enabled = true;
-    DirectoryMode.open = (root) =>
-        DirectoryStore.native(root, documentsPath: docs.path);
+    DirectoryMode.open =
+        (root) => DirectoryStore.native(root, documentsPath: docs.path);
     addTearDown(() async {
       DirectoryMode.enabled = false;
       DirectoryMode.open = null;
@@ -154,7 +156,9 @@ void main() {
     );
   });
 
-  test('unified backup keeps one copy of each file and selective restore preserves other types', () async {
+  test(
+      'unified backup keeps one copy of each file and selective restore preserves other types',
+      () async {
     SharedPreferences.setMockInitialValues({});
     StartupPreferences.debugUseLegacyPreferencesForTesting = true;
     WebFileStore.enableTestMode();
@@ -163,8 +167,8 @@ void main() {
     );
     DirectoryMode.enabled = true;
     DirectoryMode.unified = true;
-    DirectoryMode.open = (root) =>
-        DirectoryStore.native(root, documentsPath: docs.path);
+    DirectoryMode.open =
+        (root) => DirectoryStore.native(root, documentsPath: docs.path);
     addTearDown(() async {
       DirectoryMode.enabled = false;
       DirectoryMode.unified = false;
@@ -255,9 +259,8 @@ void main() {
     final manifest = jsonDecode(
       utf8.decode(
         archive.files
-                .singleWhere((file) => file.name == 'manifest.json')
-                .content
-            as List<int>,
+            .singleWhere((file) => file.name == 'manifest.json')
+            .content as List<int>,
       ),
     ) as Map<String, dynamic>;
     expect(
@@ -292,10 +295,8 @@ void main() {
       archive.files.where((file) => file.name.endsWith('README.txt')).length,
       1,
     );
-    final unknownInventory =
-        (manifest['fileInventories']
-                as Map<String, dynamic>)[_unifiedUnknownArchivePrefix]
-            as List;
+    final unknownInventory = (manifest['fileInventories']
+        as Map<String, dynamic>)[_unifiedUnknownArchivePrefix] as List;
     expect(
       unknownInventory.map((entry) => (entry as Map)['path']),
       contains('$_unifiedUnknownArchivePrefix/shared/unknown.bin'),
@@ -414,9 +415,8 @@ void main() {
     final textFolderManifest = jsonDecode(
       utf8.decode(
         textBackupArchive
-                .singleWhere((entry) => entry.name == 'directory_manifest.json')
-                .content
-            as List<int>,
+            .singleWhere((entry) => entry.name == 'directory_manifest.json')
+            .content as List<int>,
       ),
     ) as Map<String, dynamic>;
     expect(
@@ -520,7 +520,9 @@ void main() {
     expect(
       (await files.list(
         'shared',
-      )).any((entry) => entry.path == 'shared/legacy-empty' && entry.isFolder),
+      ))
+          .any(
+              (entry) => entry.path == 'shared/legacy-empty' && entry.isFolder),
       isTrue,
     );
 

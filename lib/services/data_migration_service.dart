@@ -3,8 +3,7 @@ import 'directory_mode.dart';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart'
-    show debugPrint, kIsWeb;
+import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/tts_models.dart';
@@ -426,9 +425,8 @@ class DataMigrationService {
       final check = await DataIntegrityChecker.checkCurrentData();
       if (check.hasCorruption) {
         if (kIsWeb) {
-          final description = check.corruptions
-              .map((issue) => issue.message)
-              .join('; ');
+          final description =
+              check.corruptions.map((issue) => issue.message).join('; ');
           throw StartupDataValidationUnavailable.migration(
             StateError('Post-migration data validation failed: $description'),
           );
@@ -736,8 +734,8 @@ class DataMigrationService {
         // destination's legacy table after replacing those categories.
         stored[part] =
             _mediaParts.contains(part) && backupVersion < currentVersion
-            ? currentVersion
-            : backupVersion;
+                ? currentVersion
+                : backupVersion;
       }
     }
     if (!deferCommit) {
@@ -756,9 +754,8 @@ class DataMigrationService {
       }
       final check = await DataIntegrityChecker.checkCurrentData();
       if (check.hasCorruption) {
-        final description = check.corruptions
-            .map((issue) => issue.message)
-            .join('; ');
+        final description =
+            check.corruptions.map((issue) => issue.message).join('; ');
         throw StartupDataValidationUnavailable.migration(
           StateError('Restored data validation failed: $description'),
         );
@@ -849,12 +846,14 @@ class DataMigrationService {
   /// 实现见 data_migration_old_configs.dart）。
   static Future<void> _migrateOldChatConfigs(
     StartupMigrationPreferences prefs,
-  ) => DataMigrationOldConfigs.migrateOldChatConfigs(prefs);
+  ) =>
+      DataMigrationOldConfigs.migrateOldChatConfigs(prefs);
 
   /// 修复 provider_entries 中 id 为 null 的条目（委托 [DataMigrationOldConfigs]）。
   static Future<void> _fixNullIdsInProviderEntries(
     StartupMigrationPreferences prefs,
-  ) => DataMigrationOldConfigs.fixNullIdsInProviderEntries(prefs);
+  ) =>
+      DataMigrationOldConfigs.fixNullIdsInProviderEntries(prefs);
 
   /// pictures/audio/videos/texts v0 → v1: 移除共享 folders 表，
   /// 全部改为每个类型独立的文件夹表。
@@ -991,8 +990,7 @@ Map<String, Object?> _transformLegacyConversations(String raw) {
       if (existingBlocks is List && existingBlocks.isNotEmpty) continue;
       try {
         final blocks = legacyToBlocks(
-          reasoningSections:
-              (message['reasoningSections'] as List<dynamic>?)
+          reasoningSections: (message['reasoningSections'] as List<dynamic>?)
                   ?.cast<String>() ??
               [],
           textChunks:
@@ -1005,7 +1003,7 @@ Map<String, Object?> _transformLegacyConversations(String raw) {
               .toList(),
           toolCallRoundStarts:
               (message['toolCallRoundStarts'] as List<dynamic>?)?.cast<int>() ??
-              [],
+                  [],
         );
         if (blocks.isNotEmpty) {
           message['blocks'] = blocks.map((block) => block.toMap()).toList();

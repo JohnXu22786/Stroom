@@ -77,8 +77,8 @@ web.FileSystemDirectoryEntry _browserDirectoryEntry(
   jsDirectory['fullPath'] = '/$name'.toJS;
   jsDirectory['filesystem'] = filesystem;
   jsDirectory['createReader'] = (() => reader).toJS;
-  (reader
-      as JSObject)['readEntries'] = ((JSFunction success, [JSFunction? error]) {
+  (reader as JSObject)['readEntries'] =
+      ((JSFunction success, [JSFunction? error]) {
     final entries = batchIndex < batches.length
         ? batches[batchIndex++]
         : <web.FileSystemEntry>[];
@@ -98,8 +98,8 @@ web.FileSystemDirectoryEntry _browserDirectoryEntryWithReadError() {
   jsDirectory['fullPath'] = '/broken'.toJS;
   jsDirectory['filesystem'] = web.document.createElement('div');
   jsDirectory['createReader'] = (() => reader).toJS;
-  (reader
-      as JSObject)['readEntries'] = ((JSFunction success, [JSFunction? error]) {
+  (reader as JSObject)['readEntries'] =
+      ((JSFunction success, [JSFunction? error]) {
     error?.callAsFunction(reader, web.DOMException('reader failed'));
   }).toJS;
   return directory as web.FileSystemDirectoryEntry;
@@ -547,9 +547,8 @@ void main() {
       uniqueRootName: UnifiedFileDropTarget.uniqueDropRootName,
       shouldContinue: stopCollection,
     );
-    final partialFileCount = partial.entries
-        .where((entry) => !entry.isFolder)
-        .length;
+    final partialFileCount =
+        partial.entries.where((entry) => !entry.isFolder).length;
     expect(partialFileCount, greaterThan(0));
     expect(partialFileCount, lessThan(205));
 

@@ -106,8 +106,10 @@ void main() {
       ],
     };
 
-    expect(TaskReferences('attachments', 'old.png', 'new.png').conversation(
-        conversation), isTrue);
+    expect(
+        TaskReferences('attachments', 'old.png', 'new.png')
+            .conversation(conversation),
+        isTrue);
     expect(conversation['messages'][0]['text'],
         'attachments/old.png is mentioned here');
     expect(conversation['messages'][0]['attachments'][0]['storagePath'],
@@ -116,7 +118,8 @@ void main() {
         'attachments/new.png');
   });
 
-  test('unified files changes update all library-specific relative schemas', () {
+  test('unified files changes update all library-specific relative schemas',
+      () {
     final synthesis = <String, dynamic>{
       'folder': 'old/sub',
       'replaceRecordId': 'old/item.wav',
@@ -133,8 +136,14 @@ void main() {
     };
     final flow = <String, dynamic>{
       'blocks': [
-        {'typeKey': 'ocr', 'params': {'saveFolder': 'old'}},
-        {'typeKey': 'tts', 'params': {'saveFolder': 'old/sub'}},
+        {
+          'typeKey': 'ocr',
+          'params': {'saveFolder': 'old'}
+        },
+        {
+          'typeKey': 'tts',
+          'params': {'saveFolder': 'old/sub'}
+        },
       ],
     };
     final change = TaskReferences('files', 'old', 'new');
@@ -167,8 +176,8 @@ void main() {
       'unrelatedPath': 'videos/old/sub/result.txt',
       'text': 'texts/old/sub/result.txt',
     };
-    final change = TaskReferences('texts', 'old', 'new',
-        destinationRoot: 'files');
+    final change =
+        TaskReferences('texts', 'old', 'new', destinationRoot: 'files');
 
     expect(change.background(row), isTrue);
     expect(row['resultFolder'], 'new/sub');
@@ -183,23 +192,24 @@ void main() {
       'inputManifestStoragePath': 'old/song.mp3',
       'inputText': 'tts_audio/old/song.mp3',
     };
-    final change = TaskReferences('tts_audio', 'old', 'new',
-        destinationRoot: 'files');
+    final change =
+        TaskReferences('tts_audio', 'old', 'new', destinationRoot: 'files');
 
     expect(change.execution(row), isTrue);
     expect(row['inputManifestStoragePath'], 'new/song.mp3');
     expect(row['inputText'], 'files/new/song.mp3');
   });
 
-  test('destination root changes execution text paths for unchanged relative path',
+  test(
+      'destination root changes execution text paths for unchanged relative path',
       () {
     final row = <String, dynamic>{
       'inputManifestType': 'audio',
       'inputManifestStoragePath': 'same/song.mp3',
       'inputText': 'tts_audio/same/song.mp3',
     };
-    final change = TaskReferences('tts_audio', 'same', 'same',
-        destinationRoot: 'files');
+    final change =
+        TaskReferences('tts_audio', 'same', 'same', destinationRoot: 'files');
 
     expect(change.execution(row), isTrue);
     expect(row['inputManifestStoragePath'], 'same/song.mp3');
@@ -216,8 +226,7 @@ void main() {
         '/documents/files/new/a.txt');
     expect(change.resolved('/documents/texts/older/a.txt'),
         '/documents/texts/older/a.txt');
-    expect(change.resolved('/other/texts/old/a.txt'),
-        '/other/texts/old/a.txt');
+    expect(change.resolved('/other/texts/old/a.txt'), '/other/texts/old/a.txt');
   });
 
   test('most specific reference mapping wins over parent folder mapping', () {
@@ -237,29 +246,39 @@ void main() {
     expect(TaskReferences.remapRelative('pictures', 'old/clip.mp4', mappings),
         'old/clip.mp4');
     expect(
-        TaskReferences.remapRelative(
-            'texts', 'old/child/item.txt', [TaskReferences('texts', 'old', null)]),
+        TaskReferences.remapRelative('texts', 'old/child/item.txt',
+            [TaskReferences('texts', 'old', null)]),
         isNull);
   });
 
   if (kIsWeb) {
-    test('early Web snapshots upgrade once without replacing newer tasks', () async {
+    test('early Web snapshots upgrade once without replacing newer tasks',
+        () async {
       const key = 'synthesis/tasks.json';
       const other = 'task_flows/flows.json';
       const recovery = 'task_snapshots_recovery/$other';
       addTearDown(() async {
-        for (final path in [key, other, 'task_snapshots/$key', 'task_snapshots/$other', recovery]) {
+        for (final path in [
+          key,
+          other,
+          'task_snapshots/$key',
+          'task_snapshots/$other',
+          recovery
+        ]) {
           await WebFileStore.delete(path);
         }
       });
       await WebFileStore.delete(key);
-      await WebFileStore.write('task_snapshots/$key', utf8.encode('[{"id":"old"}]'));
-      await WebFileStore.write('task_snapshots/$other', utf8.encode('[{"id":"first"}]'));
+      await WebFileStore.write(
+          'task_snapshots/$key', utf8.encode('[{"id":"old"}]'));
+      await WebFileStore.write(
+          'task_snapshots/$other', utf8.encode('[{"id":"first"}]'));
       await WebTaskSnapshots.save(other, '[{"id":"new"}]');
       await WebFileStore.migrateTaskSnapshots();
       expect(await WebTaskSnapshots.load(key), '[{"id":"old"}]');
       expect(await WebTaskSnapshots.load(other), '[{"id":"new"}]');
-      expect(utf8.decode((await WebFileStore.read(recovery))!), '[{"id":"first"}]');
+      expect(utf8.decode((await WebFileStore.read(recovery))!),
+          '[{"id":"first"}]');
       await WebFileStore.delete(key);
       await WebFileStore.migrateTaskSnapshots();
       expect(await WebTaskSnapshots.load(key), isNull);

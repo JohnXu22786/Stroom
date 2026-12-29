@@ -127,7 +127,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         }
         final flowManaged =
             task.metadata[catcatch_task.CatCatchTask.flowManagedSelectionKey] ==
-            'true';
+                'true';
         final flowCandidates = task
             .metadata[catcatch_task.CatCatchTask.flowSelectionCandidatesKey];
         if (task.status.name == 'running' &&
@@ -214,9 +214,8 @@ class _HomePageState extends ConsumerState<HomePage> {
             ),
           ],
         ),
-        bottomNavigationBar: isPortrait
-            ? _buildBottomNavigationBar(context)
-            : null,
+        bottomNavigationBar:
+            isPortrait ? _buildBottomNavigationBar(context) : null,
       ),
     );
   }

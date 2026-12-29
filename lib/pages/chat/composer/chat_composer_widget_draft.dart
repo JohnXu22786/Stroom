@@ -21,12 +21,13 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   /// 产物）也会触发一次保存，把可零等待的载荷落进草稿。
   List<String> _draftAttSignature([
     List<Attachment>? attachments,
-  ]) => (attachments ?? _pendingAttachments)
-      .map(
-        (a) =>
-            '${a.id}:${(a.storagePath)}:${a.fileType}:${a.missingOriginal}:${a.base64Data?.length ?? 0}',
-      )
-      .toList();
+  ]) =>
+      (attachments ?? _pendingAttachments)
+          .map(
+            (a) =>
+                '${a.id}:${(a.storagePath)}:${a.fileType}:${a.missingOriginal}:${a.base64Data?.length ?? 0}',
+          )
+          .toList();
 
   /// 生成待保存的附件草稿快照（深拷贝，与 pending 列表无引用共享）。
   ///
@@ -104,20 +105,19 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
         unawaited(
           _conversationsNotifier
               .saveDraftAndWait(
-                convId,
-                textToSave,
-                draftAttachments: draftAttachments,
-              )
+            convId,
+            textToSave,
+            draftAttachments: draftAttachments,
+          )
               .then((saved) {
-                if (!saved) {
-                  debugPrint('[ChatComposer] draft save after dispose failed');
-                }
-              })
-              .catchError((Object e) {
-                debugPrint(
-                  '[ChatComposer] failed to save draft after dispose: $e',
-                );
-              }),
+            if (!saved) {
+              debugPrint('[ChatComposer] draft save after dispose failed');
+            }
+          }).catchError((Object e) {
+            debugPrint(
+              '[ChatComposer] failed to save draft after dispose: $e',
+            );
+          }),
         );
       } catch (e) {
         debugPrint('[ChatComposer] failed to save draft after dispose: $e');

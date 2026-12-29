@@ -86,11 +86,10 @@ final taskFlowExecutionRestorationProvider = FutureProvider<bool>((ref) async {
   } catch (error, stackTrace) {
     debugPrint('Failed to restore task flow executions: $error\n$stackTrace');
   }
-  ref
-      .read(taskFlowExecutionRestoreStatusProvider.notifier)
-      .state = flowExecutionsRestored
-      ? FlowExecutionRestoreStatus.ready
-      : FlowExecutionRestoreStatus.failed;
+  ref.read(taskFlowExecutionRestoreStatusProvider.notifier).state =
+      flowExecutionsRestored
+          ? FlowExecutionRestoreStatus.ready
+          : FlowExecutionRestoreStatus.failed;
   return flowExecutionsRestored;
 });
 
@@ -190,11 +189,10 @@ final catcatchStartupProvider = FutureProvider<void>((ref) async {
   final flowExecutionsRestored = await ref.read(
     taskFlowExecutionRestorationProvider.future,
   );
-  ref
-      .read(taskFlowExecutionRestoreStatusProvider.notifier)
-      .state = flowExecutionsRestored
-      ? FlowExecutionRestoreStatus.ready
-      : FlowExecutionRestoreStatus.failed;
+  ref.read(taskFlowExecutionRestoreStatusProvider.notifier).state =
+      flowExecutionsRestored
+          ? FlowExecutionRestoreStatus.ready
+          : FlowExecutionRestoreStatus.failed;
   if (flowExecutionsRestored) {
     await ref.read(taskFlowExecutionServiceProvider).restorePendingExecutions();
   }

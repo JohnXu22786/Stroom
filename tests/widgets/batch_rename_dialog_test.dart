@@ -290,13 +290,13 @@ void main() {
       addTearDown(() => DirectoryMode.enabled = false);
       var folders = {'a'};
       Widget page() => _buildTestApp(
-        _buildFileManagerView(
-          records: [],
-          folders: folders,
-          refreshedFolders: () => folders,
-          onRenameFolder: (_, name) async => folders = {name},
-        ),
-      );
+            _buildFileManagerView(
+              records: [],
+              folders: folders,
+              refreshedFolders: () => folders,
+              onRenameFolder: (_, name) async => folders = {name},
+            ),
+          );
       await tester.pumpWidget(page());
       await tester.longPress(find.byKey(const Key('fm_folder_a')));
       await tester.pumpAndSettle();

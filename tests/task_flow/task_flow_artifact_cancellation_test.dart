@@ -151,11 +151,11 @@ void main() {
   }
 
   TaskFlowBlock blockFor(BlockType type) => TaskFlowBlock(
-    typeKey: type,
-    params: {
-      'modelRef': {'configId': 'config', 'modelId': 'model'},
-    },
-  );
+        typeKey: type,
+        params: {
+          'modelRef': {'configId': 'config', 'modelId': 'model'},
+        },
+      );
 
   for (final type in [BlockType.asr, BlockType.ocr]) {
     test('${type.name} late response cannot save after cancellation', () async {
@@ -166,8 +166,8 @@ void main() {
       final source =
           await File('${directory.path}/input.${isAsr ? 'wav' : 'png'}')
               .writeAsBytes(
-                isAsr ? pcmToWav(Uint8List.fromList([0, 0])) : _validPng(),
-              );
+        isAsr ? pcmToWav(Uint8List.fromList([0, 0])) : _validPng(),
+      );
       final pending = isAsr
           ? executeAsrBlock(
               block: blockFor(type),
@@ -232,8 +232,8 @@ void main() {
       final source =
           await File('${directory.path}/active.${isAsr ? 'wav' : 'png'}')
               .writeAsBytes(
-                isAsr ? pcmToWav(Uint8List.fromList([0, 0])) : _validPng(),
-              );
+        isAsr ? pcmToWav(Uint8List.fromList([0, 0])) : _validPng(),
+      );
       final result = await (isAsr
           ? executeAsrBlock(
               block: blockFor(type),
@@ -369,14 +369,14 @@ void main() {
   });
 
   Future<String> separateVideo(String input) => executeAudioSeparationBlock(
-    def: BlockTypeDefinition.audioSeparation,
-    block: TaskFlowBlock(typeKey: BlockType.audioSeparation),
-    input: input,
-    execId: execId,
-    execNotifier: executions,
-    flowSubTask: subTask,
-    bgNotifier: background,
-  );
+        def: BlockTypeDefinition.audioSeparation,
+        block: TaskFlowBlock(typeKey: BlockType.audioSeparation),
+        input: input,
+        execId: execId,
+        execNotifier: executions,
+        flowSubTask: subTask,
+        bgNotifier: background,
+      );
 
   test(
     'temporary audio outputs have independent names for identical data',
@@ -391,8 +391,8 @@ void main() {
 
   test('separates a video stored behind a WebFileStore key', () async {
     const key = 'videos/library_clip.mp4';
-    final video = await File('tests/fixtures/catcatch/audio_only.mp4')
-        .readAsBytes();
+    final video =
+        await File('tests/fixtures/catcatch/audio_only.mp4').readAsBytes();
     await (await DirectoryMode.store('videos'))
         .write(key.substring('videos/'.length), video);
 
@@ -403,10 +403,10 @@ void main() {
   });
 
   test('separates a video from a native file path', () async {
-    final video = await File('tests/fixtures/catcatch/audio_only.mp4')
-        .readAsBytes();
-    final inputFile = await File('${directory.path}/native_clip.mp4')
-        .writeAsBytes(video);
+    final video =
+        await File('tests/fixtures/catcatch/audio_only.mp4').readAsBytes();
+    final inputFile =
+        await File('${directory.path}/native_clip.mp4').writeAsBytes(video);
 
     final outputPath = await separateVideo(inputFile.path);
 
@@ -451,8 +451,8 @@ void main() {
 
   test('active flow still reads and separates a WebFileStore input', () async {
     const key = 'videos/active_read.mp4';
-    final video = await File('tests/fixtures/catcatch/audio_only.mp4')
-        .readAsBytes();
+    final video =
+        await File('tests/fixtures/catcatch/audio_only.mp4').readAsBytes();
     await (await DirectoryMode.store('videos'))
         .write(key.substring('videos/'.length), video);
     final extracted = pcmToWav(Uint8List.fromList([0, 0]));
@@ -537,8 +537,8 @@ void main() {
   );
 
   test('active flow persists separated audio without hashing', () async {
-    final source = await File('${directory.path}/active_metadata.mp4')
-        .writeAsBytes([1]);
+    final source =
+        await File('${directory.path}/active_metadata.mp4').writeAsBytes([1]);
     final extracted = pcmToWav(Uint8List.fromList([0, 0]));
     var metadataCalls = 0;
 
@@ -607,8 +607,8 @@ void main() {
   test(
     'cancellation releases an active separation wait before work finishes',
     () async {
-      final source = await File('${directory.path}/input.mp4')
-          .writeAsBytes([1]);
+      final source =
+          await File('${directory.path}/input.mp4').writeAsBytes([1]);
       final entered = Completer<void>();
       final release = Completer<Uint8List>();
       final extracted = pcmToWav(Uint8List.fromList([0, 0]));
@@ -652,8 +652,8 @@ void main() {
   );
 
   test('cancellation after audio write removes unreferenced output', () async {
-    final source = await File('${directory.path}/written.mp4')
-        .writeAsBytes([1]);
+    final source =
+        await File('${directory.path}/written.mp4').writeAsBytes([1]);
     final extracted = pcmToWav(Uint8List.fromList([0, 0]));
     final sibling = await FileManifest.library.save(
       '',

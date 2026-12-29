@@ -129,13 +129,16 @@ Future<FlowPayload> catCatchOutputPayload(
     '.mov' => type == IOType.audio ? 'audio/quicktime' : 'video/quicktime',
     '.webm' || '.weba' => type == IOType.audio ? 'audio/webm' : 'video/webm',
     '.mkv' ||
-    '.mka' => type == IOType.audio ? 'audio/x-matroska' : 'video/x-matroska',
+    '.mka' =>
+      type == IOType.audio ? 'audio/x-matroska' : 'video/x-matroska',
     '.ogg' ||
     '.ogv' ||
-    '.opus' => type == IOType.audio ? 'audio/ogg' : 'video/ogg',
+    '.opus' =>
+      type == IOType.audio ? 'audio/ogg' : 'video/ogg',
     '.avi' => type == IOType.audio ? 'audio/x-msvideo' : 'video/x-msvideo',
     '.flv' => type == IOType.audio ? 'audio/x-flv' : 'video/x-flv',
-    '.mpeg' || '.mpg' =>
+    '.mpeg' ||
+    '.mpg' =>
       type == IOType.audio ? 'audio/x-mpeg-program-stream' : 'video/mpeg',
     _ => null,
   };
@@ -214,15 +217,14 @@ class TaskFlowExecutionService {
         .firstOrNull;
     final awaitingBrowserRecovery =
         task?.status == catcatch.TaskStatus.paused &&
-        task?.metadata[catcatch.CatCatchTask.webViewRecoveryRequiredKey] ==
-            'true';
+            task?.metadata[catcatch.CatCatchTask.webViewRecoveryRequiredKey] ==
+                'true';
     if (task == null ||
         (task.status != catcatch.TaskStatus.running &&
             !(awaitingBrowserRecovery && !selecting))) {
       return null;
     }
-    final awaitingSelection =
-        task.selectedMedia == null &&
+    final awaitingSelection = task.selectedMedia == null &&
         (task.detectedMedia.length > 1 ||
             task.metadata['deferSingleResourceSelection'] == 'true') &&
         task.steps.any(
@@ -240,8 +242,7 @@ class TaskFlowExecutionService {
       return null;
     }
     return _notifier.executions.where((execution) {
-      final isBrowserRecoveryContinuation =
-          !selecting &&
+      final isBrowserRecoveryContinuation = !selecting &&
           awaitingBrowserRecovery &&
           _manualCatCatchWaits[taskId] == execution.id &&
           execution.status == FlowExecutionStatus.paused;
@@ -260,8 +261,7 @@ class TaskFlowExecutionService {
 
   void _releaseManualCatCatchSlot(String executionId, String taskId) {
     if (_manualCatCatchActions.contains(taskId)) return;
-    final waiting =
-        _manualCatCatchExecution(taskId, true) ??
+    final waiting = _manualCatCatchExecution(taskId, true) ??
         _manualCatCatchExecution(taskId, false);
     if (waiting?.id != executionId) return;
     _manualCatCatchWaits[taskId] = executionId;
@@ -290,23 +290,22 @@ class TaskFlowExecutionService {
           task?.metadata[catcatch.CatCatchTask.flowSelectionCandidatesKey];
       if (encoded != null) {
         final candidates = (jsonDecode(encoded) as List).cast<String>().toSet();
-        final identityVersioned =
-            task?.metadata.containsKey(
+        final identityVersioned = task?.metadata.containsKey(
               catcatch.CatCatchTask.flowSelectionCandidatesIdentityVersionKey,
             ) ??
             false;
         final allowed = selectedMediaIdentity == null
             ? !identityVersioned &&
-                  selectedMediaUrl != null &&
-                  candidates.contains(selectedMediaUrl)
+                selectedMediaUrl != null &&
+                candidates.contains(selectedMediaUrl)
             : selectedMediaUrl != null &&
-                  catcatch.CatCatchTask.flowSelectionCandidateAllowed(
-                    candidates: candidates,
-                    identity: selectedMediaIdentity,
-                    url: selectedMediaUrl,
-                    hasByteRange: selectedMediaHasByteRange,
-                    identityVersioned: identityVersioned,
-                  );
+                catcatch.CatCatchTask.flowSelectionCandidateAllowed(
+                  candidates: candidates,
+                  identity: selectedMediaIdentity,
+                  url: selectedMediaUrl,
+                  hasByteRange: selectedMediaHasByteRange,
+                  identityVersioned: identityVersioned,
+                );
         if (!(allowed)) {
           return false;
         }
@@ -431,9 +430,9 @@ class TaskFlowExecutionService {
   }
 
   List<FlowRunInput> _expandedInputs(List<FlowRunInput> inputs) => [
-    for (final input in inputs)
-      if (input.childInputs.isNotEmpty) ...input.childInputs else input,
-  ];
+        for (final input in inputs)
+          if (input.childInputs.isNotEmpty) ...input.childInputs else input,
+      ];
 
   Future<List<String>> _launchFlowMany(
     String flowId,
@@ -477,30 +476,31 @@ class TaskFlowExecutionService {
   List<FlowSubTask> _steps(
     TaskFlowDefinition flow, {
     List<FlowRunInput> initialInputs = const [],
-  }) => flow.blocks.asMap().entries.map((entry) {
-    final block = entry.value;
-    final def = block.getDefinition();
-    return FlowSubTask(
-      blockTypeKey: block.typeKey.name,
-      blockLabel: def?.label ?? block.typeKey.name,
-      subTaskId: 'pending_${block.typeKey.name}_${entry.key}',
-      subTaskType: subTaskTypeFor(def?.typeKey),
-      status: TaskStatus.waiting,
-      childOperations: entry.key == 0
-          ? initialInputs
-                .asMap()
-                .entries
-                .map(
-                  (input) => FlowChildOperation(
-                    sourceIndex: input.value.sourceIndex ?? input.key,
-                    input: input.value.text,
-                    durationSec: input.value.durationSec,
-                  ),
-                )
-                .toList(growable: false)
-          : const [],
-    );
-  }).toList();
+  }) =>
+      flow.blocks.asMap().entries.map((entry) {
+        final block = entry.value;
+        final def = block.getDefinition();
+        return FlowSubTask(
+          blockTypeKey: block.typeKey.name,
+          blockLabel: def?.label ?? block.typeKey.name,
+          subTaskId: 'pending_${block.typeKey.name}_${entry.key}',
+          subTaskType: subTaskTypeFor(def?.typeKey),
+          status: TaskStatus.waiting,
+          childOperations: entry.key == 0
+              ? initialInputs
+                  .asMap()
+                  .entries
+                  .map(
+                    (input) => FlowChildOperation(
+                      sourceIndex: input.value.sourceIndex ?? input.key,
+                      input: input.value.text,
+                      durationSec: input.value.durationSec,
+                    ),
+                  )
+                  .toList(growable: false)
+              : const [],
+        );
+      }).toList();
 
   Future<List<String>> _submit(
     FlowLaunchSnapshot snapshot,
@@ -612,15 +612,14 @@ class TaskFlowExecutionService {
     } catch (error) {
       debugPrint('[TaskFlow] Failed to clean orphaned temporary files: $error');
     }
-    final waiting =
-        _notifier.executions
-            .where(
-              (e) =>
-                  e.status == FlowExecutionStatus.waiting ||
-                  e.status == FlowExecutionStatus.paused,
-            )
-            .toList()
-          ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    final waiting = _notifier.executions
+        .where(
+          (e) =>
+              e.status == FlowExecutionStatus.waiting ||
+              e.status == FlowExecutionStatus.paused,
+        )
+        .toList()
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
     final batches = <String, List<TaskFlowExecution>>{};
     for (final e in waiting) {
       if (e.snapshot == null) {
@@ -779,17 +778,15 @@ class TaskFlowExecutionService {
       inputs,
       providers: snapshot.resolveProviders(_ref.read(providerEntriesProvider)),
       assistants: snapshot.resolveAssistants(_ref.read(assistantProvider)),
-      fallbackChatEndpointType: _ref
-          .read(chatStreamManagerProvider)
-          .adapter
-          .endpointType,
+      fallbackChatEndpointType:
+          _ref.read(chatStreamManagerProvider).adapter.endpointType,
     );
     // The test-only block runner bypasses ChatAdapter; production chat blocks
     // need a captured endpoint. The adapter has no implicit first-model
     // fallback when an assistant has no binding or usable legacy name.
     if (_ref.read(taskFlowBlockRunnerProvider) == null) {
-      final selected = (snapshot.toMap()['chatModels'] as List? ?? [])
-          .cast<Map>();
+      final selected =
+          (snapshot.toMap()['chatModels'] as List? ?? []).cast<Map>();
       final blocks = snapshot.flow.blocks;
       for (var index = 0; index < blocks.length; index++) {
         final block = blocks[index];
@@ -809,8 +806,7 @@ class TaskFlowExecutionService {
   String get _unavailable =>
       appLocalizationsForLocale(_ref.read(localeProvider))
           .taskFlowUiSelectedFilesUnavailable(1);
-  String _failure(Object error) =>
-      error is FlowFileChanged ||
+  String _failure(Object error) => error is FlowFileChanged ||
           error is FileSystemException ||
           error is DirectoryEntryUnavailable
       ? _unavailable
@@ -831,35 +827,33 @@ class TaskFlowExecutionService {
         step.childOperations.every((op) => op.result != null)) {
       return FlowPayload.collection([
         for (final op in step.childOperations) op.result!,
-      ], type: payload.type).captureVersions();
+      ], type: payload.type)
+          .captureVersions();
     }
     if (payload.fileVersion == null) return payload.captureVersions();
     final producer = sourceIndex == null
         ? step.subTaskId
         : step.childOperations
-                  .where((op) => op.sourceIndex == sourceIndex)
-                  .firstOrNull
-                  ?.taskId ??
-              step.subTaskId;
+                .where((op) => op.sourceIndex == sourceIndex)
+                .firstOrNull
+                ?.taskId ??
+            step.subTaskId;
     final path = switch (step.subTaskType) {
-      'synthesis' =>
-        _ref
-            .read(taskListProvider)
-            .where((t) => t.id == producer)
-            .firstOrNull
-            ?.downloadedFilePath,
-      'catcatch' =>
-        _ref
-            .read(catcatchTasksProvider)
-            .where((t) => t.id == producer)
-            .firstOrNull
-            ?.downloadedFilePath,
-      _ =>
-        _ref
-            .read(backgroundTasksProvider)
-            .where((t) => t.id == producer)
-            .firstOrNull
-            ?.downloadedFilePath,
+      'synthesis' => _ref
+          .read(taskListProvider)
+          .where((t) => t.id == producer)
+          .firstOrNull
+          ?.downloadedFilePath,
+      'catcatch' => _ref
+          .read(catcatchTasksProvider)
+          .where((t) => t.id == producer)
+          .firstOrNull
+          ?.downloadedFilePath,
+      _ => _ref
+          .read(backgroundTasksProvider)
+          .where((t) => t.id == producer)
+          .firstOrNull
+          ?.downloadedFilePath,
     };
     if (path == null || path.isEmpty) throw const FlowFileChanged();
     return FlowPayload.fromValue(
@@ -1011,8 +1005,7 @@ class TaskFlowExecutionService {
       _resumePending[id] = revision;
       try {
         final activeType = _activeBlockTypes[id];
-        final awaitingManualChoice =
-            activeType == BlockType.catcatch &&
+        final awaitingManualChoice = activeType == BlockType.catcatch &&
             _manualCatCatchWaits.containsValue(id);
         if ((activeType == BlockType.catcatch || activeType == BlockType.tts) &&
             !awaitingManualChoice &&
@@ -1137,8 +1130,7 @@ class TaskFlowExecutionService {
     if (current == null) return;
     final remaining = flow.blocks.skip(prefix).toList();
     if (remaining.isNotEmpty) {
-      final resumeInputs =
-          data.items
+      final resumeInputs = data.items
               ?.map(
                 (item) => FlowRunInput(
                   text: item.value,
@@ -1167,10 +1159,8 @@ class TaskFlowExecutionService {
           _ref.read(assistantProvider),
           blocks: remaining,
         ),
-        fallbackChatEndpointType: _ref
-            .read(chatStreamManagerProvider)
-            .adapter
-            .endpointType,
+        fallbackChatEndpointType:
+            _ref.read(chatStreamManagerProvider).adapter.endpointType,
       );
       current = _currentControl(id, revision);
       if (current == null) return;
@@ -1270,9 +1260,7 @@ class TaskFlowExecutionService {
           _ref.read(catcatchTasksProvider.notifier).resumeTask(step.subTaskId);
         case 'synthesis':
           final model = synthesis[step.id]!;
-          _ref
-              .read(taskListProvider.notifier)
-              .resumeTask(
+          _ref.read(taskListProvider.notifier).resumeTask(
                 step.subTaskId,
                 providerConfig: model.config,
                 modelConfig: model.model,
@@ -1365,21 +1353,19 @@ class TaskFlowExecutionService {
     // the execution is cancelled. Delete now, then remove any late temporary
     // output again if that worker eventually unwinds.
     unawaited(
-      worker
-          .whenComplete(() async {
-            try {
-              await FlowTemporaryArtifactStorage.deleteExecution(executionId);
-            } catch (error) {
-              debugPrint(
-                '[TaskFlow] Failed to clean late cancelled artifacts: $error',
-              );
-            }
-          })
-          .catchError((Object error) {
-            debugPrint(
-              '[TaskFlow] Cancelled worker ended with an error: $error',
-            );
-          }),
+      worker.whenComplete(() async {
+        try {
+          await FlowTemporaryArtifactStorage.deleteExecution(executionId);
+        } catch (error) {
+          debugPrint(
+            '[TaskFlow] Failed to clean late cancelled artifacts: $error',
+          );
+        }
+      }).catchError((Object error) {
+        debugPrint(
+          '[TaskFlow] Cancelled worker ended with an error: $error',
+        );
+      }),
     );
   }
 
@@ -1442,15 +1428,12 @@ class TaskFlowExecutionService {
   }) async {
     final initial = _execution(executionId);
     if (initial == null) return;
-    for (
-      var index = 0;
-      index + 1 < flow.blocks.length && index + 1 < initial.subTasks.length;
-      index++
-    ) {
+    for (var index = 0;
+        index + 1 < flow.blocks.length && index + 1 < initial.subTasks.length;
+        index++) {
       final execution = _execution(executionId);
       if (execution == null) return;
-      final canClean =
-          allowPausedOrFailed ||
+      final canClean = allowPausedOrFailed ||
           execution.status == FlowExecutionStatus.running ||
           execution.status == FlowExecutionStatus.waiting;
       if (!(canClean)) return;
@@ -1608,8 +1591,8 @@ class TaskFlowExecutionService {
     List<FlowPayload> results, {
     List<FlowRunInput>? inputs,
   }) {
-    final step = _execution(id)!.subTasks
-        .firstWhere((step) => step.id == stepId);
+    final step =
+        _execution(id)!.subTasks.firstWhere((step) => step.id == stepId);
     final bySource = {
       for (final child in step.childOperations) child.sourceIndex: child.result,
     };
@@ -1639,15 +1622,14 @@ class TaskFlowExecutionService {
       final activeStep = execution.subTasks
           .where((candidate) => candidate.id == step.id)
           .firstOrNull;
-      final taskIds =
-          {
-            activeStep?.subTaskId,
-            ...?activeStep?.childOperations
-                .map((child) => child.taskId)
-                .whereType<String>(),
-          }..removeWhere(
-            (taskId) => taskId == null || taskId.startsWith('pending_'),
-          );
+      final taskIds = {
+        activeStep?.subTaskId,
+        ...?activeStep?.childOperations
+            .map((child) => child.taskId)
+            .whereType<String>(),
+      }..removeWhere(
+          (taskId) => taskId == null || taskId.startsWith('pending_'),
+        );
       for (final taskId in taskIds.whereType<String>()) {
         catcatchNotifier.removeTask(taskId);
       }
@@ -1663,7 +1645,8 @@ class TaskFlowExecutionService {
       }
       final input = inputs[index];
       final sourceIndex = input.sourceIndex ?? index;
-      var saved = _execution(executionId)!.subTasks
+      var saved = _execution(executionId)!
+          .subTasks
           .firstWhere((candidate) => candidate.id == step.id)
           .childOperations
           .where((child) => child.sourceIndex == sourceIndex)
@@ -1725,34 +1708,33 @@ class TaskFlowExecutionService {
           bgNotifier: _ref.read(backgroundTasksProvider.notifier),
           taskListNotifier: _ref.read(taskListProvider.notifier),
           providerEntries: providerEntries,
-          inputDurationSec: input.hasDurationSecOverride
-              ? 0
-              : input.durationSec,
+          inputDurationSec:
+              input.hasDurationSecOverride ? 0 : input.durationSec,
           catCatchDurationOverride: input.hasDurationSecOverride
               ? input.durationSec
               : input.durationSec > 0
-              ? input.durationSec
-              : null,
+                  ? input.durationSec
+                  : null,
           nextInputType: nextInputType,
           temporaryOutput: temporaryOutput,
           onCatCatchTaskCreated: (taskId) async {
-            final current = _execution(executionId)!.subTasks
+            final current = _execution(executionId)!
+                .subTasks
                 .firstWhere((candidate) => candidate.id == step.id)
                 .childOperations
                 .where((child) => child.sourceIndex == sourceIndex)
                 .firstOrNull;
-            final operation =
-                (current ??
-                        FlowChildOperation(
-                          sourceIndex: sourceIndex,
-                          input: input.text,
-                          durationSec: input.durationSec,
-                        ))
-                    .copyWith(
-                      taskId: taskId,
-                      outcome: FlowStepOutcome.running,
-                      clearError: true,
-                    );
+            final operation = (current ??
+                    FlowChildOperation(
+                      sourceIndex: sourceIndex,
+                      input: input.text,
+                      durationSec: input.durationSec,
+                    ))
+                .copyWith(
+              taskId: taskId,
+              outcome: FlowStepOutcome.running,
+              clearError: true,
+            );
             if (!(await notifier.updateChildOperation(
               executionId,
               step.id,
@@ -1793,23 +1775,23 @@ class TaskFlowExecutionService {
               step.id,
               sourceIndex: sourceIndex,
             );
-          final current = _execution(executionId)!.subTasks
+          final current = _execution(executionId)!
+              .subTasks
               .firstWhere((candidate) => candidate.id == step.id)
               .childOperations
               .where((child) => child.sourceIndex == sourceIndex)
               .firstOrNull;
-          final operation =
-              (current ??
-                      FlowChildOperation(
-                        sourceIndex: sourceIndex,
-                        input: input.text,
-                        durationSec: input.durationSec,
-                      ))
-                  .copyWith(
-                    outcome: FlowStepOutcome.succeeded,
-                    result: savedResult,
-                    clearError: true,
-                  );
+          final operation = (current ??
+                  FlowChildOperation(
+                    sourceIndex: sourceIndex,
+                    input: input.text,
+                    durationSec: input.durationSec,
+                  ))
+              .copyWith(
+            outcome: FlowStepOutcome.succeeded,
+            result: savedResult,
+            clearError: true,
+          );
           if (!(await notifier.updateChildOperation(
             executionId,
             step.id,
@@ -1836,17 +1818,16 @@ class TaskFlowExecutionService {
             .childOperations
             .where((entry) => entry.sourceIndex == sourceIndex)
             .firstOrNull;
-        final operation =
-            (child ??
-                    FlowChildOperation(
-                      sourceIndex: sourceIndex,
-                      input: input.text,
-                      durationSec: input.durationSec,
-                    ))
-                .copyWith(
-                  outcome: FlowStepOutcome.failed,
-                  error: _failure(error),
-                );
+        final operation = (child ??
+                FlowChildOperation(
+                  sourceIndex: sourceIndex,
+                  input: input.text,
+                  durationSec: input.durationSec,
+                ))
+            .copyWith(
+          outcome: FlowStepOutcome.failed,
+          error: _failure(error),
+        );
         if (!(await notifier.updateChildOperation(
           executionId,
           step.id,
@@ -1937,18 +1918,15 @@ class TaskFlowExecutionService {
   Future<bool> _clearTemporaryTaskFileReference(FlowSubTask step) async {
     for (final taskId in step.temporaryFileReferenceTaskIdsToClear) {
       final cleared = switch (step.subTaskType) {
-        'catcatch' =>
-          await _ref
-              .read(catcatchTasksProvider.notifier)
-              .clearDownloadedFilePath(taskId),
-        'synthesis' =>
-          await _ref
-              .read(taskListProvider.notifier)
-              .clearDownloadedFilePath(taskId),
-        _ =>
-          await _ref
-              .read(backgroundTasksProvider.notifier)
-              .clearDownloadedFilePath(taskId),
+        'catcatch' => await _ref
+            .read(catcatchTasksProvider.notifier)
+            .clearDownloadedFilePath(taskId),
+        'synthesis' => await _ref
+            .read(taskListProvider.notifier)
+            .clearDownloadedFilePath(taskId),
+        _ => await _ref
+            .read(backgroundTasksProvider.notifier)
+            .clearDownloadedFilePath(taskId),
       };
       if (!(cleared)) return false;
     }
@@ -2052,8 +2030,7 @@ class TaskFlowExecutionService {
 
           if (scheduler.holds(id) &&
               _execution(id)?.status != FlowExecutionStatus.paused &&
-              !_resumePending.containsKey(id))
-            break;
+              !_resumePending.containsKey(id)) break;
           if (!(await _ensureBlockSlot(id, scheduler, weight))) return;
         }
 
@@ -2300,9 +2277,8 @@ class TaskFlowExecutionService {
         ? _ref.read(chatStreamManagerProvider)
         : null;
     _stopActions[execId] = (e) {
-      final activeStep = e.subTasks
-          .where((s) => s.id == flowSubTask.id)
-          .firstOrNull;
+      final activeStep =
+          e.subTasks.where((s) => s.id == flowSubTask.id).firstOrNull;
       final realId = activeStep?.subTaskId ?? flowSubTask.subTaskId;
       if (realId.startsWith('pending_')) {
         if (flowSubTask.subTaskType != 'catcatch') return;
@@ -2407,7 +2383,8 @@ class TaskFlowExecutionService {
           }
 
           final child = currentInput();
-          final existing = _execution(execId)?.subTasks
+          final existing = _execution(execId)
+              ?.subTasks
               .where((step) => step.id == flowSubTask.id)
               .firstOrNull
               ?.childOperations
@@ -2493,7 +2470,8 @@ class TaskFlowExecutionService {
               if (!(temporaryOutput))
                 output = await _checkpoint(output, execId, flowSubTask.id);
               outputs.add(output);
-              final liveStep = _execution(execId)?.subTasks
+              final liveStep = _execution(execId)
+                  ?.subTasks
                   .where((step) => step.id == flowSubTask.id)
                   .firstOrNull;
               final succeeded = operation.copyWith(
@@ -2515,7 +2493,8 @@ class TaskFlowExecutionService {
                 error is FlowSchedulerCancelledException) {
               rethrow;
             }
-            final liveStep = _execution(execId)?.subTasks
+            final liveStep = _execution(execId)
+                ?.subTasks
                 .where((step) => step.id == flowSubTask.id)
                 .firstOrNull;
             final failed = operation.copyWith(
@@ -2595,13 +2574,12 @@ class TaskFlowExecutionService {
 
     final readSelected = input.fileVersion != null
         ? ({int? maxBytes}) =>
-              input.readCurrent(currentPayload, maxBytes: maxBytes)
+            input.readCurrent(currentPayload, maxBytes: maxBytes)
         : null;
     switch (def.typeKey) {
       case BlockType.catcatch:
-        IOType? actualType = block
-            .outputTypesForNext(nextInputType)
-            .singleOrNull;
+        IOType? actualType =
+            block.outputTypesForNext(nextInputType).singleOrNull;
         FlowPayload? outputPayload;
         final result = await executeCatCatchBlock(
           def: def,
@@ -2618,8 +2596,7 @@ class TaskFlowExecutionService {
             _ref.read(localeProvider),
           ).notificationBannerTaskFailedHeading,
           // Explicit middle-block overrides take precedence, including zero.
-          durationSecOverride:
-              catCatchDurationOverride ??
+          durationSecOverride: catCatchDurationOverride ??
               (inputDurationSec > 0 ? inputDurationSec : null),
           nextInputType: nextInputType,
           onManualWait: (taskId) => _releaseManualCatCatchSlot(execId, taskId),
@@ -2765,9 +2742,8 @@ class TaskFlowExecutionService {
             : null;
         return FlowPayload.fromValue(
           await executeChatBlock(
-            currentPayload: input.isFile || input.isCollection
-                ? currentPayload
-                : null,
+            currentPayload:
+                input.isFile || input.isCollection ? currentPayload : null,
             unavailable: _unavailable,
             block: block,
             def: def,
@@ -2786,10 +2762,8 @@ class TaskFlowExecutionService {
               chatAssistant,
               providerEntries,
               modelReference: modelReference,
-              fallback: _ref
-                  .read(chatStreamManagerProvider)
-                  .adapter
-                  .endpointType,
+              fallback:
+                  _ref.read(chatStreamManagerProvider).adapter.endpointType,
             ),
           ),
           def.outputType,

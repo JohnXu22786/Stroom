@@ -10,12 +10,12 @@ import 'chat_service_shared.dart' show audioFormatFromMimeType, imageExtension;
 // ============================================================================
 
 bool _isSupportedOpenAiAudioMimeType(String mimeType) => const {
-  'audio/mpeg',
-  'audio/mp3',
-  'audio/wav',
-  'audio/x-wav',
-  'audio/wave',
-}.contains(mimeType.split(';').first.trim().toLowerCase());
+      'audio/mpeg',
+      'audio/mp3',
+      'audio/wav',
+      'audio/x-wav',
+      'audio/wave',
+    }.contains(mimeType.split(';').first.trim().toLowerCase());
 
 bool _isPdfAttachment(Attachment attachment) =>
     attachment.mimeType.split(';').first.trim().toLowerCase() ==
@@ -45,10 +45,9 @@ class OpenAIProtocol implements ChatProtocol {
     final result = <Map<String, dynamic>>[];
     final fileInputLimit = (maxFileInputBytes ?? maxUnconfiguredFileInputBytes)
         .clamp(0, maxUnconfiguredFileInputBytes);
-    final availableFileInputBytes =
-        (fileInputLimit -
-                providerFileReferenceBytes(history, providerFileReferences))
-            .clamp(0, fileInputLimit);
+    final availableFileInputBytes = (fileInputLimit -
+            providerFileReferenceBytes(history, providerFileReferences))
+        .clamp(0, fileInputLimit);
     final inlineAttachmentBodyLimit = inlineAttachmentRequestBodyLimit(
       maxRequestBodyBytes,
     );
@@ -62,7 +61,7 @@ class OpenAIProtocol implements ChatProtocol {
       currentMessageText: currentUserMessageIndex < 0
           ? null
           : contentCache?.contentFor(history[currentUserMessageIndex]) ??
-                history[currentUserMessageIndex].content,
+              history[currentUserMessageIndex].content,
       reservedFixedBodyBytes: fixedRequestTextBodyReserve(
         history,
         currentUserMessageIndex: currentUserMessageIndex,
@@ -160,8 +159,7 @@ class OpenAIProtocol implements ChatProtocol {
               });
               continue;
             }
-            final outcome =
-                currentFileInputs.imageOutcomes[att] ??
+            final outcome = currentFileInputs.imageOutcomes[att] ??
                 await readInlineImageAttachmentBase64(
                   att,
                   attachmentBudget,
@@ -190,11 +188,8 @@ class OpenAIProtocol implements ChatProtocol {
                 break;
             }
             final mimeType = outcome.mimeType ?? att.mimeType;
-            final normalizedMimeType = mimeType
-                .split(';')
-                .first
-                .trim()
-                .toLowerCase();
+            final normalizedMimeType =
+                mimeType.split(';').first.trim().toLowerCase();
             if (!const {
               'image/png',
               'image/jpeg',
@@ -432,8 +427,7 @@ class OpenAIProtocol implements ChatProtocol {
               final historyFileBudget = remaining > currentFileInputReserve
                   ? remaining - currentFileInputReserve
                   : 0;
-              final outcome =
-                  currentFileInputs.takeRawAttachmentOutcome(att) ??
+              final outcome = currentFileInputs.takeRawAttachmentOutcome(att) ??
                   await readRawAttachmentBytesBounded(
                     att,
                     maxBytes: minNonNull(

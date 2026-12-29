@@ -10,8 +10,8 @@ import '../utils/video_manifest.dart';
 
 final videoRecordsProvider =
     StateNotifierProvider<VideoRecordsNotifier, List<VideoRecord>>(
-      (ref) => VideoRecordsNotifier(),
-    );
+  (ref) => VideoRecordsNotifier(),
+);
 
 // ============================================================================
 // 文件夹列表
@@ -19,8 +19,8 @@ final videoRecordsProvider =
 
 final videoFolderListProvider =
     StateNotifierProvider<VideoFolderListNotifier, Set<String>>(
-      (ref) => VideoFolderListNotifier(),
-    );
+  (ref) => VideoFolderListNotifier(),
+);
 
 // ============================================================================
 // 视图模式（false = 列表，true = 缩略图/网格）
@@ -28,10 +28,10 @@ final videoFolderListProvider =
 
 final videoViewModeProvider =
     StateNotifierProvider<VideoViewModeNotifier, bool>((ref) {
-      final notifier = VideoViewModeNotifier();
-      notifier.load();
-      return notifier;
-    });
+  final notifier = VideoViewModeNotifier();
+  notifier.load();
+  return notifier;
+});
 
 // ============================================================================
 // 文件夹列表 Notifier

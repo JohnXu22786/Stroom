@@ -199,7 +199,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Add a record so the dialog can open (not empty state)
-      await seedFile(VideoManifest.library,
+      await seedFile(
+        VideoManifest.library,
         VideoRecord(
           name: '测试视频',
           hash: 'test_hash_vid',
@@ -246,7 +247,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Add a test video record to the manifest
-      await seedFile(VideoManifest.library,
+      await seedFile(
+        VideoManifest.library,
         VideoRecord(
           name: '测试视频',
           hash: 'test_video_hash',
@@ -277,7 +279,8 @@ void main() {
         await tester.pumpAndSettle();
 
         // Add a test video record (file won't exist in test environment)
-        await seedFile(VideoManifest.library,
+        await seedFile(
+          VideoManifest.library,
           VideoRecord(
             name: '缺失视频',
             hash: 'missing_video_hash',
@@ -311,7 +314,8 @@ void main() {
         await tester.pumpAndSettle();
 
         // Add a record in a subfolder
-        await seedFile(VideoManifest.library,
+        await seedFile(
+          VideoManifest.library,
           VideoRecord(
             name: '视频子文件夹',
             hash: 'test_nested_hash',
@@ -342,7 +346,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Add a record so the dialog is not empty
-      await seedFile(VideoManifest.library,
+      await seedFile(
+        VideoManifest.library,
         VideoRecord(
           name: '测试视频',
           hash: 'test_hash',
@@ -477,7 +482,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Add a test video record
-      await seedFile(VideoManifest.library,
+      await seedFile(
+        VideoManifest.library,
         VideoRecord(
           name: '测试视频1',
           hash: 'test_hash_1',

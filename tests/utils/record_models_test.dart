@@ -124,13 +124,13 @@ void main() {
       DirectoryMode.enabled = true;
       addTearDown(() => DirectoryMode.enabled = false);
       TextRecord subtitle(String format, String id) => TextRecord(
-        id: id,
-        name: 'transcript',
-        hash: 'h_subtitle',
-        format: format,
-        createdAt: DateTime(2026),
-        size: 10,
-      );
+            id: id,
+            name: 'transcript',
+            hash: 'h_subtitle',
+            format: format,
+            createdAt: DateTime(2026),
+            size: 10,
+          );
 
       expect(subtitle('txt', 'texts/a.txt').storagePath, 'texts/a.txt');
       expect(subtitle('srt', 'texts/a.srt').storagePath, 'texts/a.srt');
@@ -283,8 +283,8 @@ void main() {
     });
 
     test('dbRowToRecord maps snake_case keys to camelCase', () {
-      final epoch = DateTime.parse('2024-05-01T10:20:30.000')
-          .millisecondsSinceEpoch;
+      final epoch =
+          DateTime.parse('2024-05-01T10:20:30.000').millisecondsSinceEpoch;
       final record = dbRowToRecord({
         'id': 'r1',
         'created_at': epoch,

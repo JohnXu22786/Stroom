@@ -25,8 +25,7 @@ class TaskFlowInputCleanup {
   static Future<void> Function(
     Iterable<String> references, {
     VoidCallback? onQueued,
-  })?
-  enqueueAndRetryOverrideForTesting;
+  })? enqueueAndRetryOverrideForTesting;
 
   static Future<void> enqueueAll(Iterable<String> references) {
     final additions = references.toSet();

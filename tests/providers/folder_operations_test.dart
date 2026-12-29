@@ -18,7 +18,8 @@ import '../support/directory_fixtures.dart';
 void main() {
   useTestDirectories();
 
-  test('audio provider derives WAV duration again after a folder move', () async {
+  test('audio provider derives WAV duration again after a folder move',
+      () async {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final audio = FileManifest.library;

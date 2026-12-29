@@ -366,13 +366,13 @@ class DataIntegrityChecker {
         if (_isFlutterTest && e is MissingPluginException) {
           debugPrint('[DataIntegrityChecker] 跳过测试环境中不可用的 ManifestDatabase 插件');
         } else {
-        issues.add(
-          DataIntegrityIssue(
-            part: 'media',
-            message: 'ManifestDatabase 无法打开/校验: $e',
-            isCorruption: true,
-          ),
-        );
+          issues.add(
+            DataIntegrityIssue(
+              part: 'media',
+              message: 'ManifestDatabase 无法打开/校验: $e',
+              isCorruption: true,
+            ),
+          );
         }
       }
     }

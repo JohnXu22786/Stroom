@@ -83,9 +83,8 @@ class _HealthState extends ConsumerState<AttachmentHealthPage> {
     setState(() => _busy = true);
     try {
       final data = file.toMap();
-      final files = pick
-          ? await FilePicker.pickFiles(type: FileType.any)
-          : null;
+      final files =
+          pick ? await FilePicker.pickFiles(type: FileType.any) : null;
       if (files != null && files.isEmpty) return;
       if (files != null && await files.first.length() != file.fileSize) {
         throw const FormatException();

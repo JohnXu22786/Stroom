@@ -10,8 +10,8 @@ import '../utils/image_manifest.dart';
 
 final imageRecordsProvider =
     StateNotifierProvider<ImageRecordsNotifier, List<ImageRecord>>(
-      (ref) => ImageRecordsNotifier(),
-    );
+  (ref) => ImageRecordsNotifier(),
+);
 
 // ============================================================================
 // 文件夹列表
@@ -19,8 +19,8 @@ final imageRecordsProvider =
 
 final imageFolderListProvider =
     StateNotifierProvider<ImageFolderListNotifier, Set<String>>(
-      (ref) => ImageFolderListNotifier(),
-    );
+  (ref) => ImageFolderListNotifier(),
+);
 
 // ============================================================================
 // 视图模式（false = 列表，true = 缩略图/网格）
@@ -28,10 +28,10 @@ final imageFolderListProvider =
 
 final imageViewModeProvider =
     StateNotifierProvider<ImageViewModeNotifier, bool>((ref) {
-      final notifier = ImageViewModeNotifier();
-      notifier.load();
-      return notifier;
-    });
+  final notifier = ImageViewModeNotifier();
+  notifier.load();
+  return notifier;
+});
 
 // ============================================================================
 // 文件夹列表 Notifier

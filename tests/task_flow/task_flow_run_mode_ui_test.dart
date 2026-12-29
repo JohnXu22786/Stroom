@@ -222,7 +222,8 @@ void main() {
         });
         validRecord = await seedFile(ImageManifest.library, validRecord);
         await seedFile(ImageManifest.library, unresolvedRecord);
-        await putBytes(ImageManifest.library,
+        await putBytes(
+          ImageManifest.library,
           validRecord.storagePath,
           Uint8List.fromList([1, 2, 3, 4]),
         );
@@ -301,7 +302,7 @@ void main() {
         final previous = PathProviderPlatform.instance;
         final directory = Directory.systemTemp.createTempSync('flow_repick_');
         PathProviderPlatform.instance = _Documents(directory.path);
-      DirectoryMode.open = null;
+        DirectoryMode.open = null;
         DirectoryMode.enabled = true;
         addTearDown(() {
           DirectoryMode.enabled = false;
@@ -384,7 +385,8 @@ void main() {
         directory.deleteSync(recursive: true);
       });
       await seedFile(ImageManifest.library, record);
-      await putBytes(ImageManifest.library,
+      await putBytes(
+        ImageManifest.library,
         record.storagePath,
         Uint8List.fromList([1, 2, 3, 4]),
       );
@@ -525,7 +527,7 @@ void main() {
         final originalDocuments = PathProviderPlatform.instance;
         FilePickerPlatform.instance = _InputPicker(source.path);
         PathProviderPlatform.instance = _Documents(directory.path);
-      DirectoryMode.open = null;
+        DirectoryMode.open = null;
         addTearDown(() {
           FilePickerPlatform.instance = originalPicker;
           PathProviderPlatform.instance = originalDocuments;

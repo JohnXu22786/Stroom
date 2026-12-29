@@ -40,8 +40,8 @@ class ImageRecord
     DateTime? modifiedAt,
     required this.size,
     this.folder = '',
-  }) : modifiedAt = modifiedAt ?? createdAt,
-       id = id ?? 'img_${const Uuid().v4()}';
+  })  : modifiedAt = modifiedAt ?? createdAt,
+        id = id ?? 'img_${const Uuid().v4()}';
 
   /// 实体文件存储名
   String get storageFileName => id;
@@ -50,15 +50,15 @@ class ImageRecord
   String get storagePath => storageFileName;
 
   Map<String, dynamic> toMap() => {
-    'id': id,
-    'name': name,
-    'hash': hash,
-    'format': format,
-    'createdAt': createdAt.toIso8601String(),
-    'modifiedAt': modifiedAt.toIso8601String(),
-    'size': size,
-    'folder': folder,
-  };
+        'id': id,
+        'name': name,
+        'hash': hash,
+        'format': format,
+        'createdAt': createdAt.toIso8601String(),
+        'modifiedAt': modifiedAt.toIso8601String(),
+        'size': size,
+        'folder': folder,
+      };
 
   factory ImageRecord.fromMap(Map<String, dynamic> map) {
     final createdAt = map['createdAt'] != null
@@ -81,43 +81,44 @@ class ImageRecord
 
   @override
   ImageRecord copyWithName(String name) => ImageRecord(
-    id: id,
-    name: name,
-    hash: hash,
-    format: format,
-    createdAt: createdAt,
-    modifiedAt: modifiedAt,
-    size: size,
-    folder: folder,
-  );
+        id: id,
+        name: name,
+        hash: hash,
+        format: format,
+        createdAt: createdAt,
+        modifiedAt: modifiedAt,
+        size: size,
+        folder: folder,
+      );
 
   @override
   ImageRecord copyWithFolder(String folder) => ImageRecord(
-    id: id,
-    name: name,
-    hash: hash,
-    format: format,
-    createdAt: createdAt,
-    modifiedAt: modifiedAt,
-    size: size,
-    folder: folder,
-  );
+        id: id,
+        name: name,
+        hash: hash,
+        format: format,
+        createdAt: createdAt,
+        modifiedAt: modifiedAt,
+        size: size,
+        folder: folder,
+      );
 
   ImageRecord copyWith({
     String? name,
     String? folder,
     int? size,
     DateTime? modifiedAt,
-  }) => ImageRecord(
-    id: id,
-    name: name ?? this.name,
-    hash: hash,
-    format: format,
-    createdAt: createdAt,
-    modifiedAt: modifiedAt ?? this.modifiedAt,
-    size: size ?? this.size,
-    folder: folder ?? this.folder,
-  );
+  }) =>
+      ImageRecord(
+        id: id,
+        name: name ?? this.name,
+        hash: hash,
+        format: format,
+        createdAt: createdAt,
+        modifiedAt: modifiedAt ?? this.modifiedAt,
+        size: size ?? this.size,
+        folder: folder ?? this.folder,
+      );
 }
 
 /// Transient views of the files in pictures. All mutations use DirectoryLibrary.
@@ -149,7 +150,8 @@ abstract final class ImageManifest {
   static List<String> getChildFolderPaths(
     String parent, [
     List<String>? paths,
-  ]) => FolderPathUtils.getChildFolderPaths(parent, paths?.toSet() ?? {});
+  ]) =>
+      FolderPathUtils.getChildFolderPaths(parent, paths?.toSet() ?? {});
   static String? validateFolderName(String name) =>
       FolderPathUtils.validateFolderName(name);
 }

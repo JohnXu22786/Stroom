@@ -35,8 +35,8 @@ import '../../task_flow/services/flow_temporary_artifact_storage.dart';
 /// 管理所有下载任务的生命周期：创建、执行、暂停、重试、删除。
 final catcatchTasksProvider =
     StateNotifierProvider<CatCatchNotifier, List<CatCatchTask>>((ref) {
-      return CatCatchNotifier(ref);
-    });
+  return CatCatchNotifier(ref);
+});
 
 // =============================================================================
 // StateNotifier
@@ -100,8 +100,8 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
     final nextDelaySeconds = _taskRestoreRetryDelaySeconds * 2;
     _taskRestoreRetryDelaySeconds =
         nextDelaySeconds < _maximumTaskRestoreRetryDelaySeconds
-        ? nextDelaySeconds
-        : _maximumTaskRestoreRetryDelaySeconds;
+            ? nextDelaySeconds
+            : _maximumTaskRestoreRetryDelaySeconds;
   }
 
   void _cancelTaskRestoreRetry({bool resetDelay = false}) {
@@ -421,8 +421,7 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
     }
 
     // 如果重试的步骤在 downloading 之前，需要清除 selectedMedia 让用户重新选择
-    final clearSelection =
-        StepType.values.indexOf(stepType) <
+    final clearSelection = StepType.values.indexOf(stepType) <
         StepType.values.indexOf(StepType.downloading);
 
     final updatedTask = task.copyWith(
@@ -532,20 +531,20 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
   }
 
   List<CatCatchTask> _groupChildren(CatCatchTask parent) => [
-    for (final id in parent.groupChildIds)
-      for (final task in state)
-        if (task.id == id) task,
-  ];
+        for (final id in parent.groupChildIds)
+          for (final task in state)
+            if (task.id == id) task,
+      ];
 
   CatCatchTask _resetGroupChild(CatCatchTask task) => task.copyWith(
-    status: TaskStatus.waiting,
-    progress: 0,
-    clearError: true,
-    clearCompletedAt: true,
-    clearDownloadedFilePath: true,
-    clearSelectedMedia: true,
-    steps: StepType.values.map((type) => StepStatus.pending(type)).toList(),
-  );
+        status: TaskStatus.waiting,
+        progress: 0,
+        clearError: true,
+        clearCompletedAt: true,
+        clearDownloadedFilePath: true,
+        clearSelectedMedia: true,
+        steps: StepType.values.map((type) => StepStatus.pending(type)).toList(),
+      );
 
   void _updateGroupStatus(
     String parentId,
@@ -578,15 +577,13 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
     if (children.any((child) => child.status == TaskStatus.running)) return;
     final next = children.where((child) => child.status == TaskStatus.waiting);
     if (next.isEmpty) {
-      final failedCount = children
-          .where((child) => child.status == TaskStatus.failed)
-          .length;
+      final failedCount =
+          children.where((child) => child.status == TaskStatus.failed).length;
       _updateGroupStatus(
         parentId,
         failedCount == 0 ? TaskStatus.completed : TaskStatus.failed,
-        error: failedCount == 0
-            ? null
-            : '$failedCount child download(s) failed',
+        error:
+            failedCount == 0 ? null : '$failedCount child download(s) failed',
       );
       return;
     }
@@ -835,9 +832,8 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
     final downloadsDir = p.join(catcatchDir, 'downloads');
     final convertedDir = p.join(catcatchDir, 'converted');
     for (final artifact in _mediaDerivedArtifacts(task, appDir)) {
-      final managedDir = p.isWithin(convertedDir, artifact.path)
-          ? convertedDir
-          : downloadsDir;
+      final managedDir =
+          p.isWithin(convertedDir, artifact.path) ? convertedDir : downloadsDir;
       if (!(await _isCanonicalPathWithin(
         artifact.path,
         managedDir,
@@ -912,9 +908,8 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
     // The downloader writes the non-dot temp file while the executor checks
     // the dot-prefixed variant when resuming.
     final tempSuffix = DefaultRules.tempFileSuffix;
-    final taskSuffix = base64Url
-        .encode(utf8.encode(task.id))
-        .replaceAll('=', '');
+    final taskSuffix =
+        base64Url.encode(utf8.encode(task.id)).replaceAll('=', '');
     final artifacts = <FileSystemEntity>[
       File(p.join(downloadDir, '$fileName$tempSuffix')),
       File(p.join(downloadDir, '$fileName.$taskSuffix$tempSuffix')),
@@ -1064,12 +1059,11 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
     final encodedCandidates =
         state[index].metadata[CatCatchTask.flowSelectionCandidatesKey];
     if (encodedCandidates != null) {
-      final candidates = (jsonDecode(encodedCandidates) as List)
-          .cast<String>()
-          .toSet();
+      final candidates =
+          (jsonDecode(encodedCandidates) as List).cast<String>().toSet();
       final identityVersioned = state[index].metadata.containsKey(
-        CatCatchTask.flowSelectionCandidatesIdentityVersionKey,
-      );
+            CatCatchTask.flowSelectionCandidatesIdentityVersionKey,
+          );
       if (!(CatCatchTask.flowSelectionCandidateAllowed(
         candidates: candidates,
         identity: media.selectionIdentity,
@@ -1363,17 +1357,18 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
     required CatCatchTask task,
     required void Function(CatCatchTask updated) onUpdate,
     required CancelToken cancelToken,
-  }) => TaskExecutor.executeTask(
-    currentTask: () => mounted
-        ? state
-              .where((item) => item.runtimeIdentity == task.runtimeIdentity)
-              .firstOrNull
-        : null,
-    task: task,
-    onUpdate: onUpdate,
-    cancelToken: cancelToken,
-    locale: ref.read(localeProvider),
-  );
+  }) =>
+      TaskExecutor.executeTask(
+        currentTask: () => mounted
+            ? state
+                .where((item) => item.runtimeIdentity == task.runtimeIdentity)
+                .firstOrNull
+            : null,
+        task: task,
+        onUpdate: onUpdate,
+        cancelToken: cancelToken,
+        locale: ref.read(localeProvider),
+      );
 
   @visibleForTesting
   Future<String?> retryFromStepForTask({
@@ -1381,18 +1376,19 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
     required StepType fromStep,
     required void Function(CatCatchTask updated) onUpdate,
     required CancelToken cancelToken,
-  }) => TaskExecutor.retryFromStep(
-    currentTask: () => mounted
-        ? state
-              .where((item) => item.runtimeIdentity == task.runtimeIdentity)
-              .firstOrNull
-        : null,
-    task: task,
-    fromStep: fromStep,
-    onUpdate: onUpdate,
-    cancelToken: cancelToken,
-    locale: ref.read(localeProvider),
-  );
+  }) =>
+      TaskExecutor.retryFromStep(
+        currentTask: () => mounted
+            ? state
+                .where((item) => item.runtimeIdentity == task.runtimeIdentity)
+                .firstOrNull
+            : null,
+        task: task,
+        fromStep: fromStep,
+        onUpdate: onUpdate,
+        cancelToken: cancelToken,
+        locale: ref.read(localeProvider),
+      );
 
   void _markTaskFailedAfterBackgroundServiceStartup(String taskId) {
     final index = state.lastIndexWhere((current) => current.id == taskId);
@@ -1571,17 +1567,15 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
             final runtimeUpdate = updated.copyWith(
               url: current.url,
               expectedDurationSec: current.expectedDurationSec,
-              title: current.title != task.title
-                  ? current.title
-                  : updated.title,
+              title:
+                  current.title != task.title ? current.title : updated.title,
               createdAt: current.createdAt,
               statusChangedAt: updated.status == task.status
                   ? current.statusChangedAt
                   : updated.statusChangedAt,
               metadata: mergedMetadata,
             );
-            final next =
-                current.status == TaskStatus.paused &&
+            final next = current.status == TaskStatus.paused &&
                     updated.status == TaskStatus.running
                 // 如果外部已将任务暂停，保留暂停状态，不覆盖
                 ? runtimeUpdate.copyWith(status: TaskStatus.paused)
@@ -1799,13 +1793,11 @@ MediaResource recoveredBrowserMediaResource({
 }) {
   final (name, ext) = SniffingEngine.parseFileName(url);
   final normalizedMimeType = mimeType?.split(';').first.trim().toLowerCase();
-  final isPlaylist =
-      ['m3u8', 'm3u', 'mpd'].contains(ext) ||
+  final isPlaylist = ['m3u8', 'm3u', 'mpd'].contains(ext) ||
       normalizedMimeType == 'application/vnd.apple.mpegurl' ||
       normalizedMimeType == 'application/x-mpegurl' ||
       normalizedMimeType == 'application/dash+xml';
-  final isPlayableByMime =
-      normalizedMimeType?.startsWith('audio/') == true ||
+  final isPlayableByMime = normalizedMimeType?.startsWith('audio/') == true ||
       normalizedMimeType?.startsWith('video/') == true;
   return MediaResource(
     url: url,
@@ -1813,8 +1805,7 @@ MediaResource recoveredBrowserMediaResource({
     ext: ext,
     mimeType: mimeType,
     initiator: initiator,
-    isPlayable:
-        !isPlaylist &&
+    isPlayable: !isPlaylist &&
         (isPlayableByMime || (ext.isNotEmpty && !['ts', 'ev1'].contains(ext))),
     isPlaylist: isPlaylist,
   );

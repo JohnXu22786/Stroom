@@ -14,9 +14,9 @@ class BatchRenameSnapshot {
     List<BatchRenameItem> files,
     Set<String> folders, {
     Set<String>? companions,
-  }) : files = List.unmodifiable(files),
-       folders = Set.unmodifiable(folders),
-       companions = companions == null ? null : Set.unmodifiable(companions);
+  })  : files = List.unmodifiable(files),
+        folders = Set.unmodifiable(folders),
+        companions = companions == null ? null : Set.unmodifiable(companions);
 
   bool sameNames(BatchRenameSnapshot other) {
     final texts = companions;
@@ -53,13 +53,12 @@ class BatchRenameSnapshot {
     final parent = entry.isFolder && entry.id.contains('/')
         ? entry.id.substring(0, entry.id.lastIndexOf('/'))
         : '';
-    final target = parent.isEmpty
-        ? entry.newBaseName
-        : '$parent/${entry.newBaseName}';
+    final target =
+        parent.isEmpty ? entry.newBaseName : '$parent/${entry.newBaseName}';
     String move(String path) =>
         entry.isFolder && (path == entry.id || path.startsWith('${entry.id}/'))
-        ? '$target${path.substring(entry.id.length)}'
-        : path;
+            ? '$target${path.substring(entry.id.length)}'
+            : path;
     return BatchRenameSnapshot(
       [
         for (final f in files)
@@ -79,8 +78,7 @@ class BatchRenameSnapshot {
       folders.map(move).toSet(),
       companions: companions
           ?.map(
-            (path) =>
-                !entry.isFolder &&
+            (path) => !entry.isFolder &&
                     directoryPathKey(path) ==
                         directoryPathKey('${entry.id}.txt')
                 ? '${_renamedId(entry.id, entry)}.txt'
@@ -151,8 +149,8 @@ Future<BatchRenameExecution> executeBatchRename({
     if (item.isFolder
         ? !initial.folders.contains(item.id)
         : byId[item.id]?.name != item.name ||
-              byId[item.id]?.folder != item.folder ||
-              byId[item.id]?.format != item.format) {
+            byId[item.id]?.folder != item.folder ||
+            byId[item.id]?.format != item.format) {
       error = '文件列表已变化，请重新打开重命名预览';
       break;
     }
@@ -291,8 +289,8 @@ Future<BatchRenameExecution> _run(
         isFolder: entry.isFolder,
         id: entry.isFolder
             ? (parent.isEmpty
-                  ? entry.newBaseName
-                  : '$parent/${entry.newBaseName}')
+                ? entry.newBaseName
+                : '$parent/${entry.newBaseName}')
             : BatchRenameSnapshot._renamedId(entry.id, entry),
         newBaseName: oldName,
       );
@@ -301,12 +299,10 @@ Future<BatchRenameExecution> _run(
         return id;
       }
 
-      final sourcePath = entry.isFolder
-          ? entry.id
-          : filePath(expected, entry.id);
-      final targetPath = entry.isFolder
-          ? reverse.id
-          : filePath(next, reverse.id);
+      final sourcePath =
+          entry.isFolder ? entry.id : filePath(expected, entry.id);
+      final targetPath =
+          entry.isFolder ? reverse.id : filePath(next, reverse.id);
       onProgress?.call(completed.length, entries.length, sourcePath);
       await (entry.isFolder ? renameFolder : renameFile)(
         entry.id,

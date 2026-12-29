@@ -45,8 +45,8 @@ class TextRecord
     required this.size,
     this.folder = '',
     this.textLength = 0,
-  }) : modifiedAt = modifiedAt ?? createdAt,
-       id = id ?? 'txt_${const Uuid().v4()}';
+  })  : modifiedAt = modifiedAt ?? createdAt,
+        id = id ?? 'txt_${const Uuid().v4()}';
 
   /// 实体文件存储名
   String get storageFileName => id;
@@ -59,16 +59,16 @@ class TextRecord
   String get storagePath => storageFileName;
 
   Map<String, dynamic> toMap() => {
-    'id': id,
-    'name': name,
-    'hash': hash,
-    'format': format,
-    'createdAt': createdAt.toIso8601String(),
-    'modifiedAt': modifiedAt.toIso8601String(),
-    'size': size,
-    'folder': folder,
-    'textLength': textLength,
-  };
+        'id': id,
+        'name': name,
+        'hash': hash,
+        'format': format,
+        'createdAt': createdAt.toIso8601String(),
+        'modifiedAt': modifiedAt.toIso8601String(),
+        'size': size,
+        'folder': folder,
+        'textLength': textLength,
+      };
 
   factory TextRecord.fromMap(Map<String, dynamic> map) {
     final createdAt = map['createdAt'] != null
@@ -92,42 +92,42 @@ class TextRecord
 
   @override
   TextRecord copyWithName(String name) => TextRecord(
-    id: id,
-    name: name,
-    hash: hash,
-    format: format,
-    createdAt: createdAt,
-    modifiedAt: modifiedAt,
-    size: size,
-    folder: folder,
-    textLength: textLength,
-  );
+        id: id,
+        name: name,
+        hash: hash,
+        format: format,
+        createdAt: createdAt,
+        modifiedAt: modifiedAt,
+        size: size,
+        folder: folder,
+        textLength: textLength,
+      );
 
   /// 修改文件格式（重命名时通过下拉框切换扩展名）
   TextRecord copyWithFormat(String format) => TextRecord(
-    id: id,
-    name: name,
-    hash: hash,
-    format: format,
-    createdAt: createdAt,
-    modifiedAt: modifiedAt,
-    size: size,
-    folder: folder,
-    textLength: textLength,
-  );
+        id: id,
+        name: name,
+        hash: hash,
+        format: format,
+        createdAt: createdAt,
+        modifiedAt: modifiedAt,
+        size: size,
+        folder: folder,
+        textLength: textLength,
+      );
 
   @override
   TextRecord copyWithFolder(String folder) => TextRecord(
-    id: id,
-    name: name,
-    hash: hash,
-    format: format,
-    createdAt: createdAt,
-    modifiedAt: modifiedAt,
-    size: size,
-    folder: folder,
-    textLength: textLength,
-  );
+        id: id,
+        name: name,
+        hash: hash,
+        format: format,
+        createdAt: createdAt,
+        modifiedAt: modifiedAt,
+        size: size,
+        folder: folder,
+        textLength: textLength,
+      );
 
   TextRecord copyWith({
     String? name,
@@ -135,17 +135,18 @@ class TextRecord
     int? size,
     int? textLength,
     DateTime? modifiedAt,
-  }) => TextRecord(
-    id: id,
-    name: name ?? this.name,
-    hash: hash,
-    format: format,
-    createdAt: createdAt,
-    modifiedAt: modifiedAt ?? this.modifiedAt,
-    size: size ?? this.size,
-    folder: folder ?? this.folder,
-    textLength: textLength ?? this.textLength,
-  );
+  }) =>
+      TextRecord(
+        id: id,
+        name: name ?? this.name,
+        hash: hash,
+        format: format,
+        createdAt: createdAt,
+        modifiedAt: modifiedAt ?? this.modifiedAt,
+        size: size ?? this.size,
+        folder: folder ?? this.folder,
+        textLength: textLength ?? this.textLength,
+      );
 }
 
 /// Transient views of the files in texts. All mutations use DirectoryLibrary.
@@ -177,7 +178,8 @@ abstract final class TextManifest {
   static List<String> getChildFolderPaths(
     String parent, [
     List<String>? paths,
-  ]) => FolderPathUtils.getChildFolderPaths(parent, paths?.toSet() ?? {});
+  ]) =>
+      FolderPathUtils.getChildFolderPaths(parent, paths?.toSet() ?? {});
   static String? validateFolderName(String name) =>
       FolderPathUtils.validateFolderName(name);
   static Future<List<TextRecord>> loadRecordsUncached() => library.records();

@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-
 import 'file_manifest.dart';
 import 'directory_store.dart';
 

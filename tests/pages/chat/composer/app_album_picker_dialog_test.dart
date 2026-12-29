@@ -215,7 +215,8 @@ void main() {
     final png = await tester.runAsync(_createEnginePng);
     await tester.runAsync(() async {
       await putBytes(ImageManifest.library, 'pending-read.png', png!);
-      await seedFile(ImageManifest.library,
+      await seedFile(
+        ImageManifest.library,
         ImageRecord(
           id: 'pending-read',
           name: 'pending-read',
@@ -228,7 +229,8 @@ void main() {
       );
       if (includeReplacement) {
         await putBytes(ImageManifest.library, 'replacement-read.png', png);
-        await seedFile(ImageManifest.library,
+        await seedFile(
+          ImageManifest.library,
           ImageRecord(
             id: 'replacement-read',
             name: 'replacement-read',
@@ -307,7 +309,8 @@ void main() {
         await tester.runAsync(() async {
           for (final name in ['tap-first', 'tap-second']) {
             await putBytes(ImageManifest.library, '$name-hash.png', png!);
-            await seedFile(ImageManifest.library,
+            await seedFile(
+              ImageManifest.library,
               ImageRecord(
                 id: name,
                 name: name,
@@ -633,7 +636,8 @@ void main() {
       // Seed the test-mode image library with one real image.
       await tester.runAsync(() async {
         await putBytes(ImageManifest.library, 'gate-hash.png', png!);
-        await seedFile(ImageManifest.library,
+        await seedFile(
+          ImageManifest.library,
           ImageRecord(
             name: 'gate-image',
             hash: 'gate-hash',
@@ -754,7 +758,8 @@ void main() {
     final png = await tester.runAsync(_createEnginePng);
     await tester.runAsync(() async {
       await putBytes(ImageManifest.library, 'nested-album.png', png!);
-      await seedFile(ImageManifest.library,
+      await seedFile(
+        ImageManifest.library,
         ImageRecord(
           name: 'nested-album',
           hash: 'nested-album',

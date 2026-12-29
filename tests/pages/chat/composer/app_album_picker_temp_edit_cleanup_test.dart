@@ -82,7 +82,8 @@ void main() {
     final png = await tester.runAsync(_createEnginePng);
     await tester.runAsync(() async {
       await putBytes(ImageManifest.library, 'temp-edit-hash.png', png!);
-      await seedFile(ImageManifest.library,
+      await seedFile(
+        ImageManifest.library,
         ImageRecord(
           name: 'temp-edit-image',
           hash: 'temp-edit-hash',

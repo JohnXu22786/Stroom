@@ -134,8 +134,7 @@ void main() {
       bgNotifier: notifier,
       saveFolder: '',
       errorPrefix: '音频提取失败: ',
-      workerExtract: (_) async =>
-          (audioBytes: audioBytes, format: 'wav'),
+      workerExtract: (_) async => (audioBytes: audioBytes, format: 'wav'),
     );
 
     expect(notifier.state, hasLength(1));

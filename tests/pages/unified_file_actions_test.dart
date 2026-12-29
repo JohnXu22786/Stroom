@@ -70,36 +70,36 @@ class _ActionsHarnessState extends ConsumerState<_ActionsHarness> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: ListView(
-      children: [
-        FilledButton(
-          key: const ValueKey('typed-open'),
-          onPressed: widget.path == null
-              ? null
-              : () => UnifiedFileActions.open(
-                  context,
-                  ref,
-                  relativePath: widget.path!,
-                  onChanged: widget.onChanged,
-                  canOpen: () => widget.allowOpen,
-                ),
-          child: const Text('Open'),
+        body: ListView(
+          children: [
+            FilledButton(
+              key: const ValueKey('typed-open'),
+              onPressed: widget.path == null
+                  ? null
+                  : () => UnifiedFileActions.open(
+                        context,
+                        ref,
+                        relativePath: widget.path!,
+                        onChanged: widget.onChanged,
+                        canOpen: () => widget.allowOpen,
+                      ),
+              child: const Text('Open'),
+            ),
+            for (var i = 0; i < _create.length; i++)
+              TextButton(
+                key: ValueKey('create-$i'),
+                onPressed: () => _create[i].invoke(),
+                child: Text(_create[i].label),
+              ),
+            for (var i = 0; i < _file.length; i++)
+              TextButton(
+                key: ValueKey('file-$i'),
+                onPressed: () => _file[i].invoke(),
+                child: Text(_file[i].label),
+              ),
+          ],
         ),
-        for (var i = 0; i < _create.length; i++)
-          TextButton(
-            key: ValueKey('create-$i'),
-            onPressed: () => _create[i].invoke(),
-            child: Text(_create[i].label),
-          ),
-        for (var i = 0; i < _file.length; i++)
-          TextButton(
-            key: ValueKey('file-$i'),
-            onPressed: () => _file[i].invoke(),
-            child: Text(_file[i].label),
-          ),
-      ],
-    ),
-  );
+      );
 }
 
 Widget _app({
@@ -107,18 +107,19 @@ Widget _app({
   bool allowOpen = true,
   Key? key,
   required Future<void> Function() onChanged,
-}) => ProviderScope(
-  child: MaterialApp(
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
-    supportedLocales: AppLocalizations.supportedLocales,
-    home: _ActionsHarness(
-      key: key,
-      path: path,
-      allowOpen: allowOpen,
-      onChanged: onChanged,
-    ),
-  ),
-);
+}) =>
+    ProviderScope(
+      child: MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: _ActionsHarness(
+          key: key,
+          path: path,
+          allowOpen: allowOpen,
+          onChanged: onChanged,
+        ),
+      ),
+    );
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

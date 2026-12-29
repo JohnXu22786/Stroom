@@ -10,13 +10,13 @@ import 'package:stroom/utils/directory_store.dart';
 
 class _DeleteGuardStore extends DirectoryStore {
   _DeleteGuardStore(String documentsPath)
-    : super.native('files', documentsPath: documentsPath);
+      : super.native('files', documentsPath: documentsPath);
 
   @override
   Future<DirectorySnapshot> scanSnapshot() async => (
-    files: {'copy-me.txt': (size: 8, modified: DateTime(2025))},
-    folders: const <String>{},
-  );
+        files: {'copy-me.txt': (size: 8, modified: DateTime(2025))},
+        folders: const <String>{},
+      );
 }
 
 void main() {

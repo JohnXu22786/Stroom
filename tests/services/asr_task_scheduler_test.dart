@@ -46,7 +46,7 @@ class _ControlledAdapter implements HttpClientAdapter {
   final String Function(int index)? responseBodyForCall;
   final FutureOr<void> Function(int index)? beforeResponse;
   final DioException? Function(RequestOptions options, int index)?
-  exceptionForCall;
+      exceptionForCall;
   final calls = <RequestOptions>[];
   final requestStarted = Completer<void>();
   final cancelObserved = Completer<void>();
@@ -249,8 +249,7 @@ class _FailOnceOnSuccessfulChunkCheckpoint extends BackgroundTaskNotifier {
     Map<String, dynamic>? retryData,
   ) {
     final chunks = retryData?['chunks'];
-    final includesSuccess =
-        chunks is List &&
+    final includesSuccess = chunks is List &&
         chunks.any(
           (chunk) =>
               chunk is Map && chunk['status'] == AsrChunkStatus.succeeded.name,
@@ -329,7 +328,7 @@ void main() {
     _ControlledAdapter adapter, {
     required List<AsrTaskAudio> audios,
     AsrConfig config = _config,
-    Future<void> Function(String,Uint8List)? writeText,
+    Future<void> Function(String, Uint8List)? writeText,
     void Function()? onSaved,
     String? sourceTaskId,
     BackgroundTaskNotifier? taskNotifier,
@@ -643,25 +642,25 @@ void main() {
       );
 
       AsrTaskAudio lazyAudio(String name) => AsrTaskAudio(
-        bytes: Uint8List(0),
-        name: name,
-        format: 'wav',
-        byteLength: source.length,
-        onSourceReleased: () => releasedSources++,
-        loadBytesWithCancellation: (cancelToken) async {
-          throwIfAsrAudioCanceled(cancelToken);
-          loadCount++;
-          activeLoads++;
-          if (activeLoads > maxActiveLoads) maxActiveLoads = activeLoads;
-          try {
-            await Future<void>.delayed(Duration.zero);
-            throwIfAsrAudioCanceled(cancelToken);
-            return Uint8List.fromList(source);
-          } finally {
-            activeLoads--;
-          }
-        },
-      );
+            bytes: Uint8List(0),
+            name: name,
+            format: 'wav',
+            byteLength: source.length,
+            onSourceReleased: () => releasedSources++,
+            loadBytesWithCancellation: (cancelToken) async {
+              throwIfAsrAudioCanceled(cancelToken);
+              loadCount++;
+              activeLoads++;
+              if (activeLoads > maxActiveLoads) maxActiveLoads = activeLoads;
+              try {
+                await Future<void>.delayed(Duration.zero);
+                throwIfAsrAudioCanceled(cancelToken);
+                return Uint8List.fromList(source);
+              } finally {
+                activeLoads--;
+              }
+            },
+          );
 
       final run = scheduler(
         adapter,
@@ -954,8 +953,7 @@ void main() {
       final wav = pcmToWav(Uint8List(32000));
       final adapter = _ControlledAdapter(
         failures: [null, DioExceptionType.connectionTimeout],
-        responseBodyForCall: (index) =>
-            '1\n00:00:00,000 --> 00:00:00,100\n'
+        responseBodyForCall: (index) => '1\n00:00:00,000 --> 00:00:00,100\n'
             'recognized $configuredApiKey chunk ${index + 1}\n',
       );
       final run = scheduler(
@@ -1200,7 +1198,9 @@ void main() {
     },
   );
 
-  test('removing a queued retry child before preparation updates its source snapshot', () async {
+  test(
+      'removing a queued retry child before preparation updates its source snapshot',
+      () async {
     const firstAudio = [1, 2, 3];
     const secondAudio = [4, 5, 6];
     final sourceTaskId = notifier.addTask(
@@ -1312,7 +1312,8 @@ void main() {
     },
   );
 
-  test('URL retry records redact credentials and require source reselection', () async {
+  test('URL retry records redact credentials and require source reselection',
+      () async {
     const secrets = [
       'opaque-userinfo-secret',
       'opaque-query-secret',
@@ -1531,11 +1532,9 @@ void main() {
     );
     notifier.removeTask(taskId);
     await notifier.pendingPersistence;
-    for (
-      var attempt = 0;
-      attempt < 100 && retryFiles.files.isNotEmpty;
-      attempt++
-    ) {
+    for (var attempt = 0;
+        attempt < 100 && retryFiles.files.isNotEmpty;
+        attempt++) {
       await Future<void>.delayed(const Duration(milliseconds: 10));
     }
 
@@ -1814,7 +1813,8 @@ void main() {
       expect(
         changedModelAdapter.calls,
         hasLength(1),
-        reason: 'a completed attempt with another stable model identity must not suppress this source audio',
+        reason:
+            'a completed attempt with another stable model identity must not suppress this source audio',
       );
     },
   );
@@ -2131,7 +2131,9 @@ void main() {
     },
   );
 
-  test('repeated checkpoint write failures preserve completed chunks for restart retry', () async {
+  test(
+      'repeated checkpoint write failures preserve completed chunks for restart retry',
+      () async {
     final checkpointNotifier = _FailOnceOnSuccessfulChunkCheckpoint(
       failureCount: 2,
     );
@@ -2222,7 +2224,9 @@ void main() {
     expect(secondAdapter.calls, hasLength(2));
   });
 
-  test('restarted retry does not resend a chunk whose checkpoint could not persist', () async {
+  test(
+      'restarted retry does not resend a chunk whose checkpoint could not persist',
+      () async {
     final blockedRoot = File('${directory.path}/blocked-task-storage');
     await blockedRoot.writeAsString('not a directory');
     final config = _config.copyWith(
@@ -2458,7 +2462,8 @@ void main() {
     },
   );
 
-  test('direct fail-closed retry preserves prior successful checkpoint text', () async {
+  test('direct fail-closed retry preserves prior successful checkpoint text',
+      () async {
     final config = _config.copyWith(
       maxFileSizeBytes: 12000,
       chunking: 'fixedSize',
@@ -2510,7 +2515,8 @@ void main() {
     service.close();
   });
 
-  test('scheduled fail-closed retry keeps durable partial result text', () async {
+  test('scheduled fail-closed retry keeps durable partial result text',
+      () async {
     final adapter = _ControlledAdapter();
     final wav = pcmToWav(Uint8List(32000));
     const priorChunks = [
@@ -3233,7 +3239,9 @@ void main() {
     },
   );
 
-  test('durable single-request results are reused after result-save failure and restart', () async {
+  test(
+      'durable single-request results are reused after result-save failure and restart',
+      () async {
     final wav = pcmToWav(Uint8List(32000));
     final firstAdapter = _ControlledAdapter();
     final first = scheduler(
@@ -3308,7 +3316,9 @@ void main() {
     );
   });
 
-  test('single-request VTT checkpoint preserves original subtitle after save failure and restart', () async {
+  test(
+      'single-request VTT checkpoint preserves original subtitle after save failure and restart',
+      () async {
     const originalSubtitle =
         'WEBVTT\n\ncue-17\n00:00:00.000 --> 00:00:01.000 align:start\n'
         '<v Speaker><i>Hello</i></v>\n';
@@ -3388,7 +3398,9 @@ void main() {
     );
   });
 
-  test('URL VTT checkpoint preserves original subtitle after save failure and restart', () async {
+  test(
+      'URL VTT checkpoint preserves original subtitle after save failure and restart',
+      () async {
     const url = 'https://media.example.test/subtitle.wav';
     const originalSubtitle =
         'WEBVTT\n\ncue-18\n00:00:00.000 --> 00:00:01.000 align:start\n'
@@ -3646,7 +3658,8 @@ void main() {
       expect(
         retryAdapter.calls,
         hasLength(3),
-        reason: 'sidecar successes from another sanitized config snapshot must not skip requests',
+        reason:
+            'sidecar successes from another sanitized config snapshot must not skip requests',
       );
       expect(
         notifier.taskById(retry.taskIds.single)!.status,
@@ -3655,7 +3668,9 @@ void main() {
     },
   );
 
-  test('task chunks from a different config are not reused without a matching sidecar', () async {
+  test(
+      'task chunks from a different config are not reused without a matching sidecar',
+      () async {
     final previousConfig = _config.copyWith(
       maxFileSizeBytes: 12000,
       chunking: 'fixedSize',
@@ -3929,7 +3944,8 @@ void main() {
     );
   });
 
-  test('changing stable model identity does not reuse old chunk outputs', () async {
+  test('changing stable model identity does not reuse old chunk outputs',
+      () async {
     final config = _config.copyWith(
       maxFileSizeBytes: 12000,
       chunking: 'fixedSize',
@@ -4048,7 +4064,8 @@ void main() {
       expect(
         changedAdapter.calls,
         hasLength(1),
-        reason: 'a completed task with a stale config snapshot must not suppress retrying this audio',
+        reason:
+            'a completed task with a stale config snapshot must not suppress retrying this audio',
       );
     },
   );
@@ -4102,9 +4119,8 @@ void main() {
     );
     expect(sparseLegacyAdapter.calls, hasLength(3));
 
-    final stalePlanFingerprint = planFingerprints.single == 'f' * 64
-        ? 'e' * 64
-        : 'f' * 64;
+    final stalePlanFingerprint =
+        planFingerprints.single == 'f' * 64 ? 'e' * 64 : 'f' * 64;
     final stalePriorChunks = [
       for (final chunk in firstChunks)
         AsrChunkResult.fromMap({
@@ -4273,9 +4289,7 @@ void main() {
       expect(adapter.calls, hasLength(greaterThan(1)));
       expect(adapter.calls.first.contentType, contains('application/json'));
       expect(
-        adapter.calls
-            .skip(1)
-            .every(
+        adapter.calls.skip(1).every(
               (request) => request.contentType!.contains('multipart/form-data'),
             ),
         isTrue,

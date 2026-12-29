@@ -54,13 +54,12 @@ Future<bool> _mutateGalleryFolderPath({
   final sourceRecordLocations = {
     for (final record in sourceRecords) record.id: record.folder,
   };
-  final sourceFolders =
-      folders
-          .where(
-            (folder) => folder == sourcePath || folder.startsWith(sourcePrefix),
-          )
-          .toSet()
-        ..add(sourcePath);
+  final sourceFolders = folders
+      .where(
+        (folder) => folder == sourcePath || folder.startsWith(sourcePrefix),
+      )
+      .toSet()
+    ..add(sourcePath);
   final mappedFolders = sourceFolders
       .map(
         (folder) => folder == sourcePath
@@ -96,14 +95,12 @@ Future<bool> _mutateGalleryFolderPath({
                 record.folder.startsWith(sourcePrefix),
           )
           .toList();
-      final currentSourceFolders =
-          currentFolders
-              .where(
-                (folder) =>
-                    folder == sourcePath || folder.startsWith(sourcePrefix),
-              )
-              .toSet()
-            ..add(sourcePath);
+      final currentSourceFolders = currentFolders
+          .where(
+            (folder) => folder == sourcePath || folder.startsWith(sourcePrefix),
+          )
+          .toSet()
+        ..add(sourcePath);
       final currentRecordLocations = {
         for (final record in currentSourceRecords) record.id: record.folder,
       };
@@ -120,9 +117,8 @@ Future<bool> _mutateGalleryFolderPath({
       final liveExcludedIds = copy
           ? const <String>{}
           : currentSourceRecords.map((record) => record.id).toSet();
-      final liveExcludedFolders = copy
-          ? const <String>{}
-          : currentSourceFolders;
+      final liveExcludedFolders =
+          copy ? const <String>{} : currentSourceFolders;
       final liveUnrelatedRecords = currentRecords
           .where((record) => !liveExcludedIds.contains(record.id))
           .toList();
@@ -321,9 +317,8 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
     var success = false;
     try {
       final picker = ImagePicker();
-      final file =
-          await (widget.testCameraPicker?.call() ??
-              picker.pickImage(source: ImageSource.camera));
+      final file = await (widget.testCameraPicker?.call() ??
+          picker.pickImage(source: ImageSource.camera));
       if (file == null) return;
       if (!mounted) return;
 
@@ -736,9 +731,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
             files: archiveFiles,
             folders: {
               ...names,
-              ...ref
-                  .read(imageFolderListProvider)
-                  .where(
+              ...ref.read(imageFolderListProvider).where(
                     (folder) => names.any(
                       (name) => folder == name || folder.startsWith('$name/'),
                     ),
@@ -776,9 +769,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
 
       final selectedFolders = <String>{
         ...names,
-        ...ref
-            .read(imageFolderListProvider)
-            .where(
+        ...ref.read(imageFolderListProvider).where(
               (folder) => names.any(
                 (name) => folder == name || folder.startsWith('$name/'),
               ),
@@ -1057,8 +1048,8 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
         _refresh.acknowledgeChanges();
       },
       onMoveFile: (id, targetFolder) async {
-        final conflictMessage = AppLocalizations.of(context)!
-            .fileManagerMoveNameConflict;
+        final conflictMessage =
+            AppLocalizations.of(context)!.fileManagerMoveNameConflict;
         final source = records.firstWhere((record) => record.id == id);
         final moved = await withGalleryVisibleNameLocks(
           [source.folder, targetFolder],
@@ -1121,8 +1112,8 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
         _refresh.acknowledgeChanges();
       },
       onMoveFiles: (ids, targetFolder) async {
-        final conflictMessage = AppLocalizations.of(context)!
-            .fileManagerMoveNameConflict;
+        final conflictMessage =
+            AppLocalizations.of(context)!.fileManagerMoveNameConflict;
         for (final id in ids) {
           final source = records.firstWhere((record) => record.id == id);
           final moved = await withGalleryVisibleNameLocks(
@@ -1158,8 +1149,8 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
         _refresh.acknowledgeChanges();
       },
       onMoveFolders: (names, targetFolder) async {
-        final conflictMessage = AppLocalizations.of(context)!
-            .fileManagerFolderSelfConflict;
+        final conflictMessage =
+            AppLocalizations.of(context)!.fileManagerFolderSelfConflict;
         for (final name in names) {
           final destinationPath = _galleryFolderDestination(name, targetFolder);
           final moved = await _mutateGalleryFolderPath(
@@ -1182,8 +1173,8 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
         return _exportFolder(name);
       },
       onRenameFolder: (oldName, newName) async {
-        final conflictMessage = AppLocalizations.of(context)!
-            .fileManagerTargetFolderConflict;
+        final conflictMessage =
+            AppLocalizations.of(context)!.fileManagerTargetFolderConflict;
         final parent = ImageManifest.getParentFolderPath(oldName);
         final name = newName;
         final destinationPath = parent.isEmpty ? name : '$parent/$name';
@@ -1200,8 +1191,8 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
         _refresh.acknowledgeChanges();
       },
       onMoveFolder: (sourceName, targetParent) async {
-        final conflictMessage = AppLocalizations.of(context)!
-            .fileManagerFolderSelfConflict;
+        final conflictMessage =
+            AppLocalizations.of(context)!.fileManagerFolderSelfConflict;
         final destinationPath = _galleryFolderDestination(
           sourceName,
           targetParent,
@@ -1219,8 +1210,8 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
         _refresh.acknowledgeChanges();
       },
       onCopyFolder: (sourceName, targetParent) async {
-        final conflictMessage = AppLocalizations.of(context)!
-            .fileManagerFolderConflict;
+        final conflictMessage =
+            AppLocalizations.of(context)!.fileManagerFolderConflict;
         final destinationPath = _galleryFolderDestination(
           sourceName,
           targetParent,
@@ -1249,8 +1240,8 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
         _refresh.acknowledgeChanges();
       },
       onCreateFolder: (name) async {
-        final conflictMessage = AppLocalizations.of(context)!
-            .fileManagerFolderConflict;
+        final conflictMessage =
+            AppLocalizations.of(context)!.fileManagerFolderConflict;
         final created = await createGalleryFolderIfNameAvailable(
           name,
           () => ref.read(imageRecordsProvider.notifier).createFolder(name),

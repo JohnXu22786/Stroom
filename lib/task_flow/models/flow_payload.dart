@@ -28,10 +28,10 @@ class FlowTemporaryArtifact {
   });
 
   Map<String, dynamic> toMap() => {
-    'executionId': executionId,
-    'blockId': blockId,
-    'reference': reference,
-  };
+        'executionId': executionId,
+        'blockId': blockId,
+        'reference': reference,
+      };
 
   factory FlowTemporaryArtifact.fromMap(Map<String, dynamic> map) =>
       FlowTemporaryArtifact(
@@ -67,12 +67,12 @@ class FlowPayload {
   final List<FlowPayload>? items;
 
   const FlowPayload.text(this.text, {this.type = IOType.text})
-    : fileReference = null,
-      fileVersion = null,
-      fileName = null,
-      mimeType = null,
-      temporaryArtifact = null,
-      items = null;
+      : fileReference = null,
+        fileVersion = null,
+        fileName = null,
+        mimeType = null,
+        temporaryArtifact = null,
+        items = null;
 
   const FlowPayload.file({
     required this.fileReference,
@@ -85,13 +85,13 @@ class FlowPayload {
   }) : items = null;
 
   FlowPayload.collection(List<FlowPayload> items, {this.type = IOType.any})
-    : items = List.unmodifiable(items),
-      text = '',
-      fileReference = null,
-      fileVersion = null,
-      fileName = null,
-      mimeType = null,
-      temporaryArtifact = null;
+      : items = List.unmodifiable(items),
+        text = '',
+        fileReference = null,
+        fileVersion = null,
+        fileName = null,
+        mimeType = null,
+        temporaryArtifact = null;
 
   factory FlowPayload.fromValue(
     String value,
@@ -100,39 +100,40 @@ class FlowPayload {
     String? mimeType,
     String? fileName,
     FlowTemporaryArtifact? temporaryArtifact,
-  }) => isFileType(type)
-      ? FlowPayload.file(
-          fileReference: value,
-          fileVersion: fileVersion,
-          type: type,
-          mimeType: mimeType,
-          fileName: fileName,
-          temporaryArtifact: temporaryArtifact,
-        )
-      : FlowPayload.text(value, type: type);
+  }) =>
+      isFileType(type)
+          ? FlowPayload.file(
+              fileReference: value,
+              fileVersion: fileVersion,
+              type: type,
+              mimeType: mimeType,
+              fileName: fileName,
+              temporaryArtifact: temporaryArtifact,
+            )
+          : FlowPayload.text(value, type: type);
 
   bool get isFile => fileReference != null;
   bool get isCollection => items != null;
   String get value => fileReference ?? text;
 
   static bool isFileType(IOType type) => const [
-    IOType.audio,
-    IOType.image,
-    IOType.video,
-    IOType.file,
-  ].contains(type);
+        IOType.audio,
+        IOType.image,
+        IOType.video,
+        IOType.file,
+      ].contains(type);
 
   Map<String, dynamic> toMap() => {
-    'type': type.name,
-    'text': text,
-    if (fileVersion != null) 'fileVersion': fileVersion,
-    if (fileReference != null) 'fileReference': fileReference,
-    if (fileName != null) 'fileName': fileName,
-    if (mimeType != null) 'mimeType': mimeType,
-    if (temporaryArtifact != null)
-      'temporaryArtifact': temporaryArtifact!.toMap(),
-    if (items != null) 'items': items!.map((item) => item.toMap()).toList(),
-  };
+        'type': type.name,
+        'text': text,
+        if (fileVersion != null) 'fileVersion': fileVersion,
+        if (fileReference != null) 'fileReference': fileReference,
+        if (fileName != null) 'fileName': fileName,
+        if (mimeType != null) 'mimeType': mimeType,
+        if (temporaryArtifact != null)
+          'temporaryArtifact': temporaryArtifact!.toMap(),
+        if (items != null) 'items': items!.map((item) => item.toMap()).toList(),
+      };
 
   Future<FlowPayload> captureVersions() async {
     if (temporaryArtifact != null) return this;
@@ -164,26 +165,26 @@ class FlowPayload {
   Future<Uint8List> readCurrent(
     Future<FlowPayload> Function() current, {
     int? maxBytes,
-  }) => DirectoryMode.read(() async {
-    final latest = await current();
-    if (fileVersion == null ||
-        latest.fileVersion != fileVersion ||
-        latest.fileReference == null)
-      throw const FlowFileChanged();
-    final entry = await DirectoryMode.locate(latest.fileReference!);
-    if (entry == null) throw const FlowFileChanged();
-    final store = await DirectoryMode.store(entry.root);
-    try {
-      if (await store.version(entry.relative) != fileVersion)
-        throw const FlowFileChanged();
-      final data = await store.read(entry.relative, maxBytes: maxBytes);
-      if (await store.version(entry.relative) != fileVersion)
-        throw const FlowFileChanged();
-      return data;
-    } on DirectoryEntryUnavailable {
-      throw const FlowFileChanged();
-    }
-  });
+  }) =>
+      DirectoryMode.read(() async {
+        final latest = await current();
+        if (fileVersion == null ||
+            latest.fileVersion != fileVersion ||
+            latest.fileReference == null) throw const FlowFileChanged();
+        final entry = await DirectoryMode.locate(latest.fileReference!);
+        if (entry == null) throw const FlowFileChanged();
+        final store = await DirectoryMode.store(entry.root);
+        try {
+          if (await store.version(entry.relative) != fileVersion)
+            throw const FlowFileChanged();
+          final data = await store.read(entry.relative, maxBytes: maxBytes);
+          if (await store.version(entry.relative) != fileVersion)
+            throw const FlowFileChanged();
+          return data;
+        } on DirectoryEntryUnavailable {
+          throw const FlowFileChanged();
+        }
+      });
 
   Future<bool> versionMatches() async {
     if (fileVersion == null) return true;
@@ -236,27 +237,28 @@ String flowFileMimeType(
   List<int>? headerBytes,
   String? mimeType,
 }) {
-  final detected =
-      lookupMimeType(reference, headerBytes: headerBytes) ??
+  final detected = lookupMimeType(reference, headerBytes: headerBytes) ??
       'application/octet-stream';
   String normalized(String mime) => mime.split(';').first.trim().toLowerCase();
   String? containerFamily(String mime) => switch (normalized(mime)) {
-    'audio/mp4' ||
-    'audio/x-m4a' ||
-    'video/mp4' ||
-    'audio/quicktime' ||
-    'video/quicktime' => 'iso',
-    'audio/webm' ||
-    'audio/weba' ||
-    'video/webm' ||
-    'audio/x-matroska' ||
-    'video/x-matroska' => 'ebml',
-    'audio/x-msvideo' || 'video/x-msvideo' => 'avi',
-    'audio/x-flv' || 'video/x-flv' => 'flv',
-    'audio/ogg' || 'video/ogg' || 'application/ogg' => 'ogg',
-    'audio/x-mpeg-program-stream' || 'video/mpeg' => 'mpeg',
-    _ => null,
-  };
+        'audio/mp4' ||
+        'audio/x-m4a' ||
+        'video/mp4' ||
+        'audio/quicktime' ||
+        'video/quicktime' =>
+          'iso',
+        'audio/webm' ||
+        'audio/weba' ||
+        'video/webm' ||
+        'audio/x-matroska' ||
+        'video/x-matroska' =>
+          'ebml',
+        'audio/x-msvideo' || 'video/x-msvideo' => 'avi',
+        'audio/x-flv' || 'video/x-flv' => 'flv',
+        'audio/ogg' || 'video/ogg' || 'application/ogg' => 'ogg',
+        'audio/x-mpeg-program-stream' || 'video/mpeg' => 'mpeg',
+        _ => null,
+      };
   final family = containerFamily(detected);
   if (family != null &&
       mimeType != null &&

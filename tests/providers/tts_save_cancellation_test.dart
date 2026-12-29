@@ -77,9 +77,8 @@ void main() {
   Future<SynthesisTask> waitForStatus(String id, TaskStatus status) async {
     final deadline = DateTime.now().add(const Duration(seconds: 5));
     while (DateTime.now().isBefore(deadline)) {
-      final task = container
-          .read(taskListProvider)
-          .singleWhere((t) => t.id == id);
+      final task =
+          container.read(taskListProvider).singleWhere((t) => t.id == id);
       if (task.status == status) return task;
       await Future<void>.delayed(const Duration(milliseconds: 10));
     }
@@ -592,9 +591,8 @@ void main() {
         replaceRecordId: original.id,
         replaceVersion: await FileManifest.library.replacementVersion(original),
       );
-      final task = container
-          .read(taskListProvider)
-          .firstWhere((t) => t.id == taskId);
+      final task =
+          container.read(taskListProvider).firstWhere((t) => t.id == taskId);
       expect(
         task.copyWith(status: TaskStatus.failed).replaceRecordId,
         original.id,

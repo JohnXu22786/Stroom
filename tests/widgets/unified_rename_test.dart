@@ -14,10 +14,10 @@ import 'package:stroom/utils/manifest_bridge.dart';
 import 'package:stroom/widgets/unified_rename.dart';
 
 Widget _app(Widget child) => MaterialApp(
-  supportedLocales: AppLocalizations.supportedLocales,
-  localizationsDelegates: AppLocalizations.localizationsDelegates,
-  home: Scaffold(body: child),
-);
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      home: Scaffold(body: child),
+    );
 
 void main() {
   late Directory temp;

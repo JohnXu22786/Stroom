@@ -129,7 +129,10 @@ Future<(String, String)> computeAudioMetaWithEventLoopYield(
   Uint8List audioBytes,
 ) async {
   await _yieldFrame();
-  return ('audio-${const Uuid().v4()}', normalizeAudioFormat(detectAudioFormat(audioBytes)));
+  return (
+    'audio-${const Uuid().v4()}',
+    normalizeAudioFormat(detectAudioFormat(audioBytes))
+  );
 }
 
 /// Yields to the event loop so the Flutter framework can render a frame

@@ -24,8 +24,7 @@ Future<Uri?> saveFileWithType({
   String mimeType = 'application/octet-stream',
   String? initialDirectory,
 }) async {
-  final isDesktop =
-      !kIsWeb &&
+  final isDesktop = !kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.linux ||
           defaultTargetPlatform == TargetPlatform.macOS ||
           defaultTargetPlatform == TargetPlatform.windows);
@@ -68,17 +67,17 @@ String filePickerLocationLabel(Uri location) {
 // Decomposition exposes Greek iota-subscript case folds. Avoid uppercase
 // expansions elsewhere when they merge distinct names.
 String _exportPathComparisonKey(String path) => unorm.nfc(
-  unorm.nfd(path).runes.map((rune) {
-    if (rune == 0x0345) return 'ι';
-    final character = String.fromCharCode(rune);
-    final uppercase = character.toUpperCase();
-    final expands = uppercase.runes.length > 1;
-    final isGreek = rune >= 0x1F00 && rune <= 0x1FFF;
-    return expands && !isGreek
-        ? character.toLowerCase()
-        : uppercase.toLowerCase();
-  }).join(),
-);
+      unorm.nfd(path).runes.map((rune) {
+        if (rune == 0x0345) return 'ι';
+        final character = String.fromCharCode(rune);
+        final uppercase = character.toUpperCase();
+        final expands = uppercase.runes.length > 1;
+        final isGreek = rune >= 0x1F00 && rune <= 0x1FFF;
+        return expands && !isGreek
+            ? character.toLowerCase()
+            : uppercase.toLowerCase();
+      }).join(),
+    );
 
 /// Returns the comparison key used by user-visible export path validation.
 String userVisibleExportPathComparisonKey(String path) =>

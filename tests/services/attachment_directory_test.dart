@@ -420,7 +420,8 @@ void main() {
       Attachment(
         fileName: 'report.docx',
         fileType: 'document',
-        mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        mimeType:
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         storagePath: path,
         fileSize: bytes.length,
         hash: '',
@@ -638,7 +639,9 @@ void main() {
     },
   );
 
-  test('recovery marks exact missing paths without an index and verifies repair copies', () async {
+  test(
+      'recovery marks exact missing paths without an index and verifies repair copies',
+      () async {
     final reference = <String, dynamic>{
       'storagePath': 'attachments/a.txt',
       'fileName': 'a.txt',

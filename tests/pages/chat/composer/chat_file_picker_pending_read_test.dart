@@ -31,7 +31,8 @@ void main() {
     };
 
     await tester.runAsync(() async {
-      await seedFile(TextManifest.library,
+      await seedFile(
+        TextManifest.library,
         TextRecord(
           name: 'pending',
           hash: 'pending',
@@ -375,7 +376,8 @@ void main() {
     };
 
     await tester.runAsync(() async {
-      await seedFile(TextManifest.library,
+      await seedFile(
+        TextManifest.library,
         TextRecord(
           name: 'repeated',
           hash: 'repeated',
@@ -418,7 +420,8 @@ void main() {
     };
 
     await tester.runAsync(() async {
-      await seedFile(TextManifest.library,
+      await seedFile(
+        TextManifest.library,
         TextRecord(
           name: 'selected',
           hash: 'selected',
@@ -449,7 +452,8 @@ void main() {
     readTextBytes = (_) => pendingRead.future;
 
     await tester.runAsync(() async {
-      await seedFile(TextManifest.library,
+      await seedFile(
+        TextManifest.library,
         TextRecord(
           name: 'pending',
           hash: 'pending',
@@ -475,11 +479,11 @@ void main() {
   });
 
   testWidgets('preview chip removal removes a selected file', (tester) async {
-    readTextBytes =
-        (_) async => Uint8List.fromList([1]);
+    readTextBytes = (_) async => Uint8List.fromList([1]);
 
     await tester.runAsync(() async {
-      await seedFile(TextManifest.library,
+      await seedFile(
+        TextManifest.library,
         TextRecord(
           name: 'pending',
           hash: 'pending',
@@ -523,7 +527,8 @@ void main() {
 
     await tester.runAsync(() async {
       for (final name in ['pending', 'selected']) {
-        await seedFile(TextManifest.library,
+        await seedFile(
+          TextManifest.library,
           TextRecord(
             name: name,
             hash: name,
@@ -570,7 +575,8 @@ void main() {
     };
 
     await tester.runAsync(() async {
-      await seedFile(TextManifest.library,
+      await seedFile(
+        TextManifest.library,
         TextRecord(
           name: 'pending',
           hash: 'pending',
@@ -655,10 +661,10 @@ void _expectOnlyKnownScaleThreeChromeOverflows(WidgetTester tester) {
 
 Future<void> _seedPdf(WidgetTester tester, String name) async {
   // ignore: invalid_use_of_visible_for_testing_member
-  readTextBytes =
-      (_) async => Uint8List.fromList([1, 2, 3]);
+  readTextBytes = (_) async => Uint8List.fromList([1, 2, 3]);
   await tester.runAsync(() async {
-    await seedFile(TextManifest.library,
+    await seedFile(
+      TextManifest.library,
       TextRecord(
         name: name,
         format: 'pdf',

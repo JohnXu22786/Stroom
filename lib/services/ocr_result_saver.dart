@@ -28,8 +28,8 @@ class OcrResultSaver {
     required this.folder,
     required this.onSaved,
     CancelToken? cancelToken,
-  }) : _taskGeneration = notifier.taskById(taskId),
-       _cancelToken = cancelToken ?? CancelToken();
+  })  : _taskGeneration = notifier.taskById(taskId),
+        _cancelToken = cancelToken ?? CancelToken();
 
   void cancel() => _cancelToken.cancel('已取消');
 
@@ -135,8 +135,8 @@ class OcrResultSaver {
         return path is String
             ? path
             : current.resultFolder.isNotEmpty
-            ? current.resultFolder
-            : folder;
+                ? current.resultFolder
+                : folder;
       }
 
       final output = await TextManifest.library.saveOutput(

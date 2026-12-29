@@ -30,10 +30,10 @@ class _TaskEntry {
   final MaterialStatesController urlHintStates = MaterialStatesController();
 
   _TaskEntry({String? initialUrl, int? initialDurationSec})
-    : urlController = TextEditingController(text: initialUrl ?? ''),
-      hourController = TextEditingController(),
-      minuteController = TextEditingController(),
-      secondController = TextEditingController() {
+      : urlController = TextEditingController(text: initialUrl ?? ''),
+        hourController = TextEditingController(),
+        minuteController = TextEditingController(),
+        secondController = TextEditingController() {
     if (initialDurationSec != null && initialDurationSec > 0) {
       final h = initialDurationSec ~/ 3600;
       final m = (initialDurationSec % 3600) ~/ 60;
@@ -158,8 +158,7 @@ class _CatCatchPageState extends ConsumerState<CatCatchPage> {
     final captured = await Navigator.push<String>(
       context,
       MaterialPageRoute(
-        builder:
-            widget.browserPageBuilder ??
+        builder: widget.browserPageBuilder ??
             (_) => const BrowserPage(initialUrl: 'https://www.google.com'),
       ),
     );
@@ -281,9 +280,7 @@ class _CatCatchPageState extends ConsumerState<CatCatchPage> {
         await DirectoryMode.activeChange;
       }
       if (!(mounted)) return;
-      await ref
-          .read(catcatchTasksProvider.notifier)
-          .addTaskGroup(
+      await ref.read(catcatchTasksProvider.notifier).addTaskGroup(
             validEntries,
             videoFolder: _videoFolder,
             audioFolder: _audioFolder,

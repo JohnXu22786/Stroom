@@ -41,15 +41,15 @@ class LegacyDirectoryFile {
     Future<Uint8List?> Function()? loadCompanionBytes,
     int? companionByteLength,
     bool? companionAvailable,
-  }) : _bytes = bytes == null ? null : Uint8List.fromList(bytes),
-       _loadBytes = loadBytes,
-       byteLength = byteLength ?? bytes?.length ?? 0,
-       _companionBytes = companionBytes == null
-           ? null
-           : Uint8List.fromList(companionBytes),
-       _loadCompanionBytes = loadCompanionBytes,
-       companionByteLength = companionByteLength ?? companionBytes?.length ?? 0,
-       _companionAvailable = companionAvailable {
+  })  : _bytes = bytes == null ? null : Uint8List.fromList(bytes),
+        _loadBytes = loadBytes,
+        byteLength = byteLength ?? bytes?.length ?? 0,
+        _companionBytes =
+            companionBytes == null ? null : Uint8List.fromList(companionBytes),
+        _loadCompanionBytes = loadCompanionBytes,
+        companionByteLength =
+            companionByteLength ?? companionBytes?.length ?? 0,
+        _companionAvailable = companionAvailable {
     if (_bytes == null && _loadBytes == null) {
       throw ArgumentError('A byte source is required');
     }
@@ -141,19 +141,19 @@ class DirectoryMigrationPlan {
   final Map<String, String> folderTargets;
 
   List<DirectoryReferenceMapping> get referenceMappings => [
-    for (final entry in recordTargets.entries)
-      DirectoryReferenceMapping(root, entry.key, entry.value),
-    for (final entry in storageTargets.entries)
-      DirectoryReferenceMapping(
-        root,
-        entry.key.startsWith('$root/')
-            ? entry.key.substring(root.length + 1)
-            : entry.key,
-        entry.value.first,
-      ),
-    for (final entry in folderTargets.entries)
-      DirectoryReferenceMapping(root, entry.key, entry.value),
-  ];
+        for (final entry in recordTargets.entries)
+          DirectoryReferenceMapping(root, entry.key, entry.value),
+        for (final entry in storageTargets.entries)
+          DirectoryReferenceMapping(
+            root,
+            entry.key.startsWith('$root/')
+                ? entry.key.substring(root.length + 1)
+                : entry.key,
+            entry.value.first,
+          ),
+        for (final entry in folderTargets.entries)
+          DirectoryReferenceMapping(root, entry.key, entry.value),
+      ];
 
   /// Translate one concrete value only. Shared legacy hashes resolve to the
   /// first deterministic target for path-only records; each manifest record
@@ -163,19 +163,18 @@ class DirectoryMigrationPlan {
     if (idTarget != null) return idTarget;
     if (value == root) return '';
     final prefix = '$root/';
-    final relative = value.startsWith(prefix)
-        ? value.substring(prefix.length)
-        : value;
+    final relative =
+        value.startsWith(prefix) ? value.substring(prefix.length) : value;
     final paths = storageTargets[value] ?? storageTargets['$root/$relative'];
     if (paths != null && paths.isNotEmpty) return paths.first;
     return folderTargets[relative];
   }
 
   int get totalBytes => files.fold<int>(
-    0,
-    (sum, file) =>
-        sum + file.source.byteLength + file.source.companionByteLength,
-  );
+        0,
+        (sum, file) =>
+            sum + file.source.byteLength + file.source.companionByteLength,
+      );
 
   static DirectoryMigrationPlan build({
     required String root,
@@ -295,9 +294,8 @@ class DirectoryMigrationPlan {
         claimed,
         folder: true,
         forbidden: (candidate) {
-          final target = targetParent.isEmpty
-              ? candidate
-              : '$targetParent/$candidate';
+          final target =
+              targetParent.isEmpty ? candidate : '$targetParent/$candidate';
           return target != source && reservedLegacyPaths.contains(target);
         },
       );
@@ -323,20 +321,19 @@ class DirectoryMigrationPlan {
         forbidden: (candidate) {
           final target = parent.isEmpty ? candidate : '$parent/$candidate';
           final companionTarget = '$target.txt';
-          final ownSources =
-              <String>{
-                entry.id,
-                entry.legacyStoragePath,
-                ...entry.legacyAliases,
-                if (entry.companionLegacyStoragePath != null)
-                  entry.companionLegacyStoragePath!,
-                ...entry.companionLegacyAliases,
-              }.map((value) {
-                final normalized = value.replaceAll('\\', '/');
-                return normalized.startsWith('$root/')
-                    ? normalized.substring(root.length + 1)
-                    : normalized;
-              }).toSet();
+          final ownSources = <String>{
+            entry.id,
+            entry.legacyStoragePath,
+            ...entry.legacyAliases,
+            if (entry.companionLegacyStoragePath != null)
+              entry.companionLegacyStoragePath!,
+            ...entry.companionLegacyAliases,
+          }.map((value) {
+            final normalized = value.replaceAll('\\', '/');
+            return normalized.startsWith('$root/')
+                ? normalized.substring(root.length + 1)
+                : normalized;
+          }).toSet();
           return (reservedLegacyPaths.contains(target) &&
                   !ownSources.contains(target)) ||
               (entry.hasCompanion &&
@@ -552,8 +549,7 @@ abstract final class DirectoryCutoverCoordinator {
     required Future<void> Function(
       Map<String, DirectoryMigrationPlan> plans,
       String recoveryPath,
-    )
-    rewriteReferences,
+    ) rewriteReferences,
   }) async {
     if (await completed(documentsPath: documentsPath)) return;
     final requiredBytes = plans.values.fold<int>(
@@ -569,9 +565,9 @@ abstract final class DirectoryCutoverCoordinator {
     }
     var stagingSuffix = DateTime.now().microsecondsSinceEpoch;
     Map<String, String> stagingNames() => {
-      for (final root in plans.keys)
-        root: '.stroom-tmp-migration-v1-$stagingSuffix-$root',
-    };
+          for (final root in plans.keys)
+            root: '.stroom-tmp-migration-v1-$stagingSuffix-$root',
+        };
     var selectedStagingNames = stagingNames();
     while (selectedStagingNames.values.any(
       (name) => Directory(p.join(documentsPath, name)).existsSync(),
@@ -661,8 +657,7 @@ abstract final class DirectoryCutoverCoordinator {
     required Future<void> Function(
       Map<String, DirectoryMigrationPlan> plans,
       String? recoveryPath,
-    )
-    rewriteReferences,
+    ) rewriteReferences,
   }) async {
     if (await completed()) return;
     await idbFactoryBrowser.deleteDatabase('stroom_directories_migration');
@@ -821,9 +816,8 @@ abstract final class DirectoryCutoverCoordinator {
       );
       if (await stagingDirectory.exists()) {
         final owner = File(p.join(stagingDirectory.path, _stagingOwner));
-        final children = await stagingDirectory
-            .list(followLinks: false)
-            .toList();
+        final children =
+            await stagingDirectory.list(followLinks: false).toList();
         if (await owner.exists()) {
           final ownerText = await owner.readAsString();
           final expected = '${entry.key}\n${entry.value}';
@@ -926,7 +920,8 @@ abstract final class DirectoryReferenceMigration {
   static Future<void> backupReferences(
     String documentsPath,
     String recoveryPath,
-  ) => _backupNativeReferences(documentsPath, recoveryPath);
+  ) =>
+      _backupNativeReferences(documentsPath, recoveryPath);
 
   static Future<void> _backupNativeReferences(
     String documentsPath,
@@ -1287,10 +1282,8 @@ abstract final class LegacyDirectoryPlans {
         );
       }
       if (entity is! File) continue;
-      final relative = p
-          .relative(entity.path, from: root.path)
-          .split(p.separator)
-          .join('/');
+      final relative =
+          p.relative(entity.path, from: root.path).split(p.separator).join('/');
       final key = 'attachments/$relative';
       final stat = await entity.stat();
       final basename = p.posix.basename(relative);
@@ -1298,14 +1291,12 @@ abstract final class LegacyDirectoryPlans {
       result.add(
         LegacyDirectoryFile(
           id: key,
-          folder: p.posix.dirname(relative) == '.'
-              ? ''
-              : p.posix.dirname(relative),
+          folder:
+              p.posix.dirname(relative) == '.' ? '' : p.posix.dirname(relative),
           fileName: _attachmentFileName(preferred, basename),
           legacyStoragePath: key,
-          legacyAliases: relative.contains('/')
-              ? const []
-              : ['temp_edited/$relative'],
+          legacyAliases:
+              relative.contains('/') ? const [] : ['temp_edited/$relative'],
           byteLength: stat.size,
           loadBytes: entity.readAsBytes,
         ),
@@ -1408,11 +1399,10 @@ abstract final class LegacyDirectoryPlans {
   }) async {
     final fallbackCompanion =
         companionFallback == null || companionFallback.isEmpty
-        ? null
-        : Uint8List.fromList(utf8.encode(companionFallback));
-    final probedCompanion = companionPath == null
-        ? null
-        : await read(companionPath);
+            ? null
+            : Uint8List.fromList(utf8.encode(companionFallback));
+    final probedCompanion =
+        companionPath == null ? null : await read(companionPath);
     final companionAvailable =
         fallbackCompanion != null || probedCompanion != null;
     return LegacyDirectoryFile(

@@ -286,8 +286,7 @@ List<BatchRenameEntry> _orderPhysicalRenames(
           if (path.toLowerCase().endsWith('.txt') ||
               ambiguous.contains(key(sourceText)) ||
               occupied.contains(key(destinationText)) ||
-              !DirectoryStore.isValidPath(destinationText))
-            return false;
+              !DirectoryStore.isValidPath(destinationText)) return false;
           occupied.remove(key(sourceText));
           occupied.add(key(destinationText));
         } else {
@@ -335,10 +334,8 @@ BatchRenamePlan computeBatchRenamePlan({
   Set<String> excludedKeys = const {},
   Map<String, String> overrides = const {},
 }) {
-  final selectedFileIds = items
-      .where((i) => !i.isFolder)
-      .map((i) => i.id)
-      .toSet();
+  final selectedFileIds =
+      items.where((i) => !i.isFolder).map((i) => i.id).toSet();
 
   // 1. 排序（文件夹组在前，文件组在后；编号按此顺序分配）
   final sorted = _sortItems(items, config);
@@ -356,8 +353,7 @@ BatchRenamePlan computeBatchRenamePlan({
       final folderIndex = folderSequences[item.folder] ?? 0;
       try {
         if (configError != null) throw FormatException(configError);
-        newBase =
-            overrides[item.key] ??
+        newBase = overrides[item.key] ??
             _applyOps(item, sequence, folderIndex, config);
         if (newBase != item.name)
           error = _validateName(newBase, item.isFolder, bridge);
@@ -560,9 +556,10 @@ String _applyOps(
             'folder' => item.folder.split('/').last,
             'ext' => item.format,
             'n' => _formatNumber(
-              op.start + (op.restartPerFolder ? folderIndex : index) * op.step,
-              op.digits,
-            ),
+                op.start +
+                    (op.restartPerFolder ? folderIndex : index) * op.step,
+                op.digits,
+              ),
             'created' => _date(item.createdAt, '创建时间'),
             'modified' => _date(item.modifiedAt, '修改时间'),
             _ => throw const FormatException('未知模板变量'),
@@ -585,9 +582,9 @@ String _applyOps(
         final start = switch (op.position) {
           BatchRenameDeletePos.start => 0,
           BatchRenameDeletePos.end => (chars.length - op.count).clamp(
-            0,
-            chars.length,
-          ),
+              0,
+              chars.length,
+            ),
           BatchRenameDeletePos.atIndex => (op.index - 1).clamp(0, chars.length),
         };
         chars.removeRange(start, (start + op.count).clamp(start, chars.length));
@@ -606,15 +603,14 @@ String _applyOps(
         name = switch (op.mode) {
           BatchRenameCaseMode.upper => name.toUpperCase(),
           BatchRenameCaseMode.lower => name.toLowerCase(),
-          BatchRenameCaseMode.firstUpper =>
-            name.isEmpty
-                ? name
-                : name.characters.first.toUpperCase() +
-                      name.characters.skip(1).toString(),
+          BatchRenameCaseMode.firstUpper => name.isEmpty
+              ? name
+              : name.characters.first.toUpperCase() +
+                  name.characters.skip(1).toString(),
           BatchRenameCaseMode.title => name.toLowerCase().replaceAllMapped(
-            RegExp(r'(^|[\s_\-])([^\s_\-])', unicode: true),
-            (m) => '${m[1]}${m[2]!.toUpperCase()}',
-          ),
+                RegExp(r'(^|[\s_\-])([^\s_\-])', unicode: true),
+                (m) => '${m[1]}${m[2]!.toUpperCase()}',
+              ),
         };
       case BatchCleanupOp():
         if (op.collapseWhitespace) name = name.replaceAll(RegExp(r'\s+'), ' ');
@@ -646,9 +642,8 @@ void _resolveNameConflicts(
   ManifestBridge bridge, {
   required bool suffix,
 }) {
-  final changing = results
-      .where((r) => r.isChanged && r.error == null)
-      .toList();
+  final changing =
+      results.where((r) => r.isChanged && r.error == null).toList();
   final keys = changing.map((r) => r.item.key).toSet();
   final occupied = <String>{};
   String key(bool folder, String parent, String name, {String format = ''}) {
@@ -862,9 +857,8 @@ List<BatchRenameEntry> _buildFolderEntries(
     var picked = -1;
     for (var i = 0; i < pending.length; i++) {
       final r = pending[i];
-      final localTarget = r.item.folder.isEmpty
-          ? r.baseName
-          : '${r.item.folder}/${r.baseName}';
+      final localTarget =
+          r.item.folder.isEmpty ? r.baseName : '${r.item.folder}/${r.baseName}';
       final hasPendingChild = unprocessed.any(
         (path) => path.startsWith('${r.item.id}/'),
       );

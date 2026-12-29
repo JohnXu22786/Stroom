@@ -97,7 +97,8 @@ Future<void> _expectSamePageFilesTapResetsFolder(
   WidgetTester tester, {
   required Size screenSize,
 }) async {
-  await seedFile(TextManifest.library,
+  await seedFile(
+    TextManifest.library,
     TextRecord(
       name: 'nested_note',
       hash: 'nested-note-hash',

@@ -11,13 +11,13 @@ import 'package:stroom/widgets/browser_context_menu_guard.dart';
 
 class _WebGuardStore extends DirectoryStore {
   _WebGuardStore()
-    : super.web('files', databaseName: 'context_menu_guard_test');
+      : super.web('files', databaseName: 'context_menu_guard_test');
 
   @override
   Future<DirectorySnapshot> scanSnapshot() async => (
-    files: {'root.txt': (size: 4, modified: DateTime(2025))},
-    folders: {'Archive'},
-  );
+        files: {'root.txt': (size: 4, modified: DateTime(2025))},
+        folders: {'Archive'},
+      );
 }
 
 void main() {

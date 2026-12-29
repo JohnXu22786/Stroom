@@ -7412,7 +7412,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Add a record so the dialog can open (not empty state)
-      await seedFile(ImageManifest.library,
+      await seedFile(
+        ImageManifest.library,
         ImageRecord(
           name: '测试图片',
           hash: 'test_hash_abc',
@@ -7463,7 +7464,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Add a test image record to the manifest
-      await seedFile(ImageManifest.library,
+      await seedFile(
+        ImageManifest.library,
         ImageRecord(
           name: '测试图片',
           hash: 'test_hash_123',
@@ -7494,7 +7496,8 @@ void main() {
         await tester.pumpAndSettle();
 
         // Add a test image record (file won't exist in test environment)
-        await seedFile(ImageManifest.library,
+        await seedFile(
+          ImageManifest.library,
           ImageRecord(
             name: '缺失图片',
             hash: 'missing_hash',
@@ -7539,7 +7542,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Add a record so the dialog opens
-      await seedFile(ImageManifest.library,
+      await seedFile(
+        ImageManifest.library,
         ImageRecord(
           name: '测试图片',
           hash: 'test_hash_close',

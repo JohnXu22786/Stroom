@@ -64,10 +64,10 @@ void main() {
   });
 
   test('cancel while save resolves storage leaves no completed copy', () async {
-    final source = await File(p.join(directory.path, 'source.bin'))
-        .writeAsBytes(
-          await File('tests/fixtures/catcatch/video_only.mp4').readAsBytes(),
-        );
+    final source =
+        await File(p.join(directory.path, 'source.bin')).writeAsBytes(
+      await File('tests/fixtures/catcatch/video_only.mp4').readAsBytes(),
+    );
     final task = CatCatchTask(
       id: 'cancel-during-save',
       url: 'https://example.invalid/source',
@@ -107,26 +107,27 @@ void main() {
   });
 
   CatCatchTask taskFor(String id, String path) => CatCatchTask(
-    id: id,
-    url: 'https://example.invalid/source',
-    expectedDurationSec: 3,
-    createdAt: DateTime.now(),
-    downloadedFilePath: path,
-    steps: [for (final type in StepType.values) StepStatus.pending(type)],
-  );
+        id: id,
+        url: 'https://example.invalid/source',
+        expectedDurationSec: 3,
+        createdAt: DateTime.now(),
+        downloadedFilePath: path,
+        steps: [for (final type in StepType.values) StepStatus.pending(type)],
+      );
 
   Future<String> save(
     CatCatchTask task, {
     CancelToken? token,
     Future<void> Function()? afterRecordAdded,
-  }) => executeSave(
-    task: task,
-    steps: List<StepStatus>.from(task.steps),
-    sourcePath: task.downloadedFilePath,
-    onUpdate: (_) {},
-    cancelToken: token,
-    afterRecordAdded: afterRecordAdded,
-  );
+  }) =>
+      executeSave(
+        task: task,
+        steps: List<StepStatus>.from(task.steps),
+        sourcePath: task.downloadedFilePath,
+        onUpdate: (_) {},
+        cancelToken: token,
+        afterRecordAdded: afterRecordAdded,
+      );
 
   Future<List<int>> videoBytes(int tag) async {
     final fixture = await File(
@@ -144,8 +145,8 @@ void main() {
     'cancel after video insertion rolls back record and completed copy',
     () async {
       final bytes = await videoBytes(1);
-      final source = await File(p.join(directory.path, 'clip.mp4'))
-          .writeAsBytes(bytes);
+      final source =
+          await File(p.join(directory.path, 'clip.mp4')).writeAsBytes(bytes);
       final token = CancelToken();
       final entered = Completer<void>();
       final release = Completer<void>();
@@ -244,8 +245,8 @@ void main() {
     'cancel after Ogg audio insertion rolls back its gallery record',
     () async {
       final bytes = await audioOggBytes();
-      final source = await File(p.join(directory.path, 'audio.ogg'))
-          .writeAsBytes(bytes);
+      final source =
+          await File(p.join(directory.path, 'audio.ogg')).writeAsBytes(bytes);
       final token = CancelToken();
       final entered = Completer<void>();
       final release = Completer<void>();
@@ -274,8 +275,8 @@ void main() {
     'flow fallback rolls back a record when its execution is cancelled',
     () async {
       final bytes = await videoBytes(10);
-      final source = await File(p.join(directory.path, 'flow.mp4'))
-          .writeAsBytes(bytes);
+      final source =
+          await File(p.join(directory.path, 'flow.mp4')).writeAsBytes(bytes);
       final task = taskFor('flow', source.path);
       final entered = Completer<void>();
       final release = Completer<void>();

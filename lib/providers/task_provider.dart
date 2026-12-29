@@ -36,8 +36,8 @@ import '../task_flow/services/flow_temporary_artifact_storage.dart';
 
 final taskListProvider =
     StateNotifierProvider<TaskListNotifier, List<SynthesisTask>>(
-      (ref) => TaskListNotifier(ref),
-    );
+  (ref) => TaskListNotifier(ref),
+);
 
 class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
   final Ref ref;
@@ -55,7 +55,7 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
 
   @visibleForTesting
   Future<Uint8List> Function(String, Map<String, dynamic>, CancelToken)?
-  debugSynthesize;
+      debugSynthesize;
 
   Future<void>? _pendingWrite;
   Completer<void>? _removalBarrier;
@@ -156,8 +156,7 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
       if (volumeParam != null) {
         params['volume'] = double.tryParse(volumeParam) ?? synthConfig.volume;
       }
-      final requestedFormat =
-          task.customParams?['response_format'] ??
+      final requestedFormat = task.customParams?['response_format'] ??
           task.customParams?['format'] ??
           synthConfig.format;
       // Parse JSON-type custom param values from string to actual JSON
@@ -326,9 +325,8 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
       }
       final strings = appLocalizationsForLocale(ref.read(localeProvider));
       final String origMsg = e.message ?? e.error?.toString() ?? '';
-      final String extra = origMsg.isNotEmpty
-          ? strings.ttsErrorOriginalError(origMsg)
-          : '';
+      final String extra =
+          origMsg.isNotEmpty ? strings.ttsErrorOriginalError(origMsg) : '';
       String errorMsg;
       switch (e.type) {
         case DioExceptionType.connectionTimeout:
@@ -349,8 +347,7 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
         case DioExceptionType.badResponse:
           final statusCode = e.response?.statusCode ?? 0;
           final body = e.response?.data;
-          errorMsg =
-              strings.ttsErrorApiResponse(
+          errorMsg = strings.ttsErrorApiResponse(
                 body != null ? ': $body' : '',
                 statusCode.toString(),
               ) +
@@ -380,7 +377,7 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
       final errorMsg = e is tts_provider_base.SynthesisException
           ? e.message
           : appLocalizationsForLocale(ref.read(localeProvider))
-                .ttsErrorSynthesisFailed('$e');
+              .ttsErrorSynthesisFailed('$e');
       _updateTask(
         task.id,
         TaskStatus.failed,
@@ -536,9 +533,8 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
         'folder': task.folder,
         'replaceRecordId': task.replaceRecordId,
         'replaceVersion': task.replaceVersion,
-        'customParams': task.customParams == null
-            ? null
-            : Map.of(task.customParams!),
+        'customParams':
+            task.customParams == null ? null : Map.of(task.customParams!),
         'downloadedFilePath': task.downloadedFilePath,
         'outputVersion': task.outputVersion,
       },
@@ -564,8 +560,8 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
       final customParams = task.customParams == null
           ? null
           : (Map<String, String>.from(task.customParams!)
-              ..remove(flowTemporaryExecutionIdKey)
-              ..remove(flowTemporaryBlockIdKey));
+            ..remove(flowTemporaryExecutionIdKey)
+            ..remove(flowTemporaryBlockIdKey));
       return task.copyWith(
         clearDownloadedFilePath: true,
         customParams: customParams,
@@ -638,8 +634,8 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
         outputVersion: outputVersion,
         completedAt:
             status == TaskStatus.completed || status == TaskStatus.failed
-            ? DateTime.now()
-            : null,
+                ? DateTime.now()
+                : null,
       );
     }).toList();
     _persistTasks();
@@ -649,13 +645,11 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
   /// The caller holds the publication queue until the task is updated.
   /// Cancellation removes only this version of the output and its source.
   Future<
-    ({
-      String? filePath,
-      String? outputVersion,
-      Future<void> Function() rollback,
-    })?
-  >
-  _saveAudioFile(
+      ({
+        String? filePath,
+        String? outputVersion,
+        Future<void> Function() rollback,
+      })?> _saveAudioFile(
     Uint8List audioData,
     String format,
     String text, {
@@ -675,9 +669,9 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
       filePath: output.path,
       outputVersion: output.record.fileVersion,
       rollback: () => FileManifest.library.discard(
-        output.record,
-        sourceVersion: output.sourceVersion,
-      ),
+            output.record,
+            sourceVersion: output.sourceVersion,
+          ),
     );
   }
 

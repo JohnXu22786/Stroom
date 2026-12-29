@@ -140,8 +140,10 @@ void main() {
   ) async {
     final semantics = tester.ensureSemantics();
     await tester.runAsync(() async {
-      await putText(TextManifest.library, 'picker-chrome-note.txt', 'safe fixture');
-      await seedFile(TextManifest.library,
+      await putText(
+          TextManifest.library, 'picker-chrome-note.txt', 'safe fixture');
+      await seedFile(
+        TextManifest.library,
         TextRecord(
           name: 'picker-chrome-note',
           hash: 'picker-chrome-note',
@@ -481,8 +483,10 @@ void main() {
   ) async {
     final semantics = tester.ensureSemantics();
     await tester.runAsync(() async {
-      await putText(TextManifest.library, 'picker-chrome-anchor.txt', 'safe fixture');
-      await seedFile(TextManifest.library,
+      await putText(
+          TextManifest.library, 'picker-chrome-anchor.txt', 'safe fixture');
+      await seedFile(
+        TextManifest.library,
         TextRecord(
           name: 'picker-chrome-anchor',
           hash: 'picker-chrome-anchor',
@@ -493,7 +497,8 @@ void main() {
       for (var index = 0; index < 20; index++) {
         final name = 'picker-chrome-long-$index';
         await putText(TextManifest.library, '$name.txt', 'safe fixture');
-        await seedFile(TextManifest.library,
+        await seedFile(
+          TextManifest.library,
           TextRecord(
             name: name,
             hash: name,
@@ -585,8 +590,10 @@ void main() {
     tester,
   ) async {
     await tester.runAsync(() async {
-      await putText(TextManifest.library, 'picker-chrome-note.txt', 'safe fixture');
-      await seedFile(TextManifest.library,
+      await putText(
+          TextManifest.library, 'picker-chrome-note.txt', 'safe fixture');
+      await seedFile(
+        TextManifest.library,
         TextRecord(
           name: 'picker-chrome-note',
           hash: 'picker-chrome-note',
@@ -654,8 +661,10 @@ void main() {
     tester,
   ) async {
     await tester.runAsync(() async {
-      await putText(TextManifest.library, 'picker-chrome-note.txt', 'safe fixture');
-      await seedFile(TextManifest.library,
+      await putText(
+          TextManifest.library, 'picker-chrome-note.txt', 'safe fixture');
+      await seedFile(
+        TextManifest.library,
         TextRecord(
           name: 'picker-chrome-note',
           hash: 'picker-chrome-note',

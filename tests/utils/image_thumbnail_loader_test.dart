@@ -74,7 +74,8 @@ void main() {
     expect(await ImageThumbnailLoader.loadThumbnail(file), isNull);
   });
   group('scaling', () {
-    testWidgets('generateThumbnail returns null for undecodable bytes instead '
+    testWidgets(
+        'generateThumbnail returns null for undecodable bytes instead '
         'of falling back to the original (avoids caching full images)', (
       tester,
     ) async {
@@ -86,7 +87,8 @@ void main() {
       expect(result, isNull);
     });
 
-    testWidgets('generateThumbnail decodes a real image to a bounded PNG '
+    testWidgets(
+        'generateThumbnail decodes a real image to a bounded PNG '
         'without upscaling small sources', (tester) async {
       final png = await tester.runAsync(_createEnginePng);
       final result = await tester.runAsync(
@@ -102,7 +104,8 @@ void main() {
       );
     });
 
-    testWidgets('generateThumbnail keeps the aspect ratio of wide images '
+    testWidgets(
+        'generateThumbnail keeps the aspect ratio of wide images '
         '(regression: forcing 256×256 decode squashed panoramas)', (
       tester,
     ) async {
@@ -118,13 +121,13 @@ void main() {
       expect(
         h,
         64,
-        reason:
-            'wide image must keep its 4:1 ratio, not be squashed into '
+        reason: 'wide image must keep its 4:1 ratio, not be squashed into '
             'a 256×256 square',
       );
     });
 
-    testWidgets('generateThumbnail keeps the aspect ratio of tall images '
+    testWidgets(
+        'generateThumbnail keeps the aspect ratio of tall images '
         '(regression: forcing 256×256 decode stretched portraits)', (
       tester,
     ) async {
@@ -140,8 +143,7 @@ void main() {
       expect(
         w,
         64,
-        reason:
-            'tall image must keep its 1:4 ratio, not be stretched into '
+        reason: 'tall image must keep its 1:4 ratio, not be stretched into '
             'a 256×256 square',
       );
     });

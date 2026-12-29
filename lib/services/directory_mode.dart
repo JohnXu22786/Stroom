@@ -28,9 +28,9 @@ abstract final class DirectoryMode {
   /// Prepare durable task rows before a destructive operation. The callback
   /// registers its compensating write before touching the first notifier.
   static Future<void> Function(String root, String from, String? to)?
-  prepareChange;
+      prepareChange;
   static Future<void> Function(String path, String before, String after)?
-  prepareTextEdit;
+      prepareTextEdit;
   static Future<void> Function()? rollback;
 
   // Task output writers resolve their destination inside this same queue.
@@ -94,59 +94,60 @@ abstract final class DirectoryMode {
     Future<T> Function() commit, {
     ({String from, String? to})? companion,
     bool replace = false,
-  }) => _enqueue(() async {
-    root = canonicalRoot(root);
-    final primary = (root: root, from: from, to: to);
-    final events = <DirectoryChange>[
-      // Clear references to the displaced file before moving any source
-      // references to that same path.
-      if (replace) (root: root, from: to!, to: null),
-      primary,
-      if (companion != null)
-        (root: root, from: companion.from, to: companion.to),
-    ];
-    final T result;
-    _active = Completer<DirectoryChange?>();
-    DirectoryChange? committed;
-    try {
-      for (final event in events) {
-        if (event.from == event.to) continue;
-        // prepareChange installs its own rollback, even if it then throws.
-        final previousUndo = rollback;
-        rollback = null;
+  }) =>
+      _enqueue(() async {
+        root = canonicalRoot(root);
+        final primary = (root: root, from: from, to: to);
+        final events = <DirectoryChange>[
+          // Clear references to the displaced file before moving any source
+          // references to that same path.
+          if (replace) (root: root, from: to!, to: null),
+          primary,
+          if (companion != null)
+            (root: root, from: companion.from, to: companion.to),
+        ];
+        final T result;
+        _active = Completer<DirectoryChange?>();
+        DirectoryChange? committed;
         try {
-          await prepareChange?.call(root, event.from, event.to);
-        } finally {
-          if (previousUndo != null) {
-            final undo = rollback;
-            rollback = () async {
-              try {
-                await undo?.call();
-              } finally {
-                await previousUndo();
+          for (final event in events) {
+            if (event.from == event.to) continue;
+            // prepareChange installs its own rollback, even if it then throws.
+            final previousUndo = rollback;
+            rollback = null;
+            try {
+              await prepareChange?.call(root, event.from, event.to);
+            } finally {
+              if (previousUndo != null) {
+                final undo = rollback;
+                rollback = () async {
+                  try {
+                    await undo?.call();
+                  } finally {
+                    await previousUndo();
+                  }
+                };
               }
-            };
+            }
           }
+          result = await commit();
+          committed = primary;
+        } catch (_) {
+          await rollback?.call();
+          rethrow;
+        } finally {
+          rollback = null;
+          _active!.complete(committed);
+          _active = null;
         }
-      }
-      result = await commit();
-      committed = primary;
-    } catch (_) {
-      await rollback?.call();
-      rethrow;
-    } finally {
-      rollback = null;
-      _active!.complete(committed);
-      _active = null;
-    }
-    for (final event in events) {
-      _changes.add(event);
-    }
-    for (final event in events) {
-      await onChange?.call(root, event.from, event.to);
-    }
-    return result;
-  });
+        for (final event in events) {
+          _changes.add(event);
+        }
+        for (final event in events) {
+          await onChange?.call(root, event.from, event.to);
+        }
+        return result;
+      });
 
   /// Parse only the actual library root. Never guess from a basename or
   /// a matching directory segment in an unrelated absolute path.
@@ -172,14 +173,12 @@ abstract final class DirectoryMode {
           ? '$root/'
           : '${p.join(documents, root)}${p.separator}';
       if (value.startsWith(prefix)) {
-        final relative = value
-            .substring(prefix.length)
-            .replaceAll(p.separator, '/');
+        final relative =
+            value.substring(prefix.length).replaceAll(p.separator, '/');
         if (!DirectoryStore.isValidPath(relative))
           throw DirectoryEntryUnavailable(value);
-        final logicalRoot = unified && root == 'files'
-            ? _typedRootFor(relative) ?? root
-            : root;
+        final logicalRoot =
+            unified && root == 'files' ? _typedRootFor(relative) ?? root : root;
         return (root: logicalRoot, relative: relative);
       }
     }

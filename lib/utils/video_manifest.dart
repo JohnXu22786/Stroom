@@ -42,8 +42,8 @@ class VideoRecord
     required this.size,
     this.folder = '',
     this.duration = 0,
-  }) : modifiedAt = modifiedAt ?? createdAt,
-       id = id ?? 'vid_${const Uuid().v4()}';
+  })  : modifiedAt = modifiedAt ?? createdAt,
+        id = id ?? 'vid_${const Uuid().v4()}';
 
   /// 实体文件存储名
   String get storageFileName => id;
@@ -52,16 +52,16 @@ class VideoRecord
   String get storagePath => storageFileName;
 
   Map<String, dynamic> toMap() => {
-    'id': id,
-    'name': name,
-    'hash': hash,
-    'format': format,
-    'createdAt': createdAt.toIso8601String(),
-    'modifiedAt': modifiedAt.toIso8601String(),
-    'size': size,
-    'folder': folder,
-    'duration': duration,
-  };
+        'id': id,
+        'name': name,
+        'hash': hash,
+        'format': format,
+        'createdAt': createdAt.toIso8601String(),
+        'modifiedAt': modifiedAt.toIso8601String(),
+        'size': size,
+        'folder': folder,
+        'duration': duration,
+      };
 
   factory VideoRecord.fromMap(Map<String, dynamic> map) {
     final createdAt = map['createdAt'] != null
@@ -85,29 +85,29 @@ class VideoRecord
 
   @override
   VideoRecord copyWithName(String name) => VideoRecord(
-    id: id,
-    name: name,
-    hash: hash,
-    format: format,
-    createdAt: createdAt,
-    modifiedAt: modifiedAt,
-    size: size,
-    folder: folder,
-    duration: duration,
-  );
+        id: id,
+        name: name,
+        hash: hash,
+        format: format,
+        createdAt: createdAt,
+        modifiedAt: modifiedAt,
+        size: size,
+        folder: folder,
+        duration: duration,
+      );
 
   @override
   VideoRecord copyWithFolder(String folder) => VideoRecord(
-    id: id,
-    name: name,
-    hash: hash,
-    format: format,
-    createdAt: createdAt,
-    modifiedAt: modifiedAt,
-    size: size,
-    folder: folder,
-    duration: duration,
-  );
+        id: id,
+        name: name,
+        hash: hash,
+        format: format,
+        createdAt: createdAt,
+        modifiedAt: modifiedAt,
+        size: size,
+        folder: folder,
+        duration: duration,
+      );
 
   VideoRecord copyWith({
     String? name,
@@ -115,17 +115,18 @@ class VideoRecord
     int? size,
     int? duration,
     DateTime? modifiedAt,
-  }) => VideoRecord(
-    id: id,
-    name: name ?? this.name,
-    hash: hash,
-    format: format,
-    createdAt: createdAt,
-    modifiedAt: modifiedAt ?? this.modifiedAt,
-    size: size ?? this.size,
-    folder: folder ?? this.folder,
-    duration: duration ?? this.duration,
-  );
+  }) =>
+      VideoRecord(
+        id: id,
+        name: name ?? this.name,
+        hash: hash,
+        format: format,
+        createdAt: createdAt,
+        modifiedAt: modifiedAt ?? this.modifiedAt,
+        size: size ?? this.size,
+        folder: folder ?? this.folder,
+        duration: duration ?? this.duration,
+      );
 }
 
 /// Transient views of the files in videos. All mutations use DirectoryLibrary.
@@ -157,7 +158,8 @@ abstract final class VideoManifest {
   static List<String> getChildFolderPaths(
     String parent, [
     List<String>? paths,
-  ]) => FolderPathUtils.getChildFolderPaths(parent, paths?.toSet() ?? {});
+  ]) =>
+      FolderPathUtils.getChildFolderPaths(parent, paths?.toSet() ?? {});
   static String? validateFolderName(String name) =>
       FolderPathUtils.validateFolderName(name);
 }

@@ -12,13 +12,13 @@ import 'package:stroom/services/manifest_database.dart';
 import 'package:stroom/widgets/constrained_text.dart';
 
 Widget _buildTestApp() => const ProviderScope(
-  child: MaterialApp(
-    locale: Locale('zh', 'CN'),
-    supportedLocales: AppLocalizations.supportedLocales,
-    home: FilesPage(isEmbeddedInHome: true),
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
-  ),
-);
+      child: MaterialApp(
+        locale: Locale('zh', 'CN'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: FilesPage(isEmbeddedInHome: true),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+      ),
+    );
 
 void main() {
   useTestDirectories(widgets: true);
@@ -137,8 +137,8 @@ void main() {
     Navigator.of(tester.element(find.text('Home base'))).pushNamed('/files');
     await tester.pumpAndSettle();
     expect(find.byType(UnifiedFilesBrowserPage), findsOneWidget);
-    final didPop = await Navigator.of(tester.element(find.byType(FilesPage)))
-        .maybePop();
+    final didPop =
+        await Navigator.of(tester.element(find.byType(FilesPage))).maybePop();
     expect(didPop, isTrue);
     await tester.pumpAndSettle();
     expect(find.text('Home base'), findsOneWidget);

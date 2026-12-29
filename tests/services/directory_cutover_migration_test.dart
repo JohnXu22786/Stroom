@@ -20,7 +20,9 @@ void main() {
     );
   }
 
-  test('directory cutover allocates stable paths for duplicates and keeps mappings', () {
+  test(
+      'directory cutover allocates stable paths for duplicates and keeps mappings',
+      () {
     // Regression: equal display names and shared legacy bytes must become
     // independent ordinary files, while task IDs keep an exact target mapping.
     final plan = DirectoryMigrationPlan.build(
@@ -241,8 +243,9 @@ void main() {
         [1, 2],
       );
       final recovery = documents.listSync().whereType<Directory>().singleWhere(
-        (entry) => entry.path.contains('.stroom-recovery-directory-cutover-v1'),
-      );
+            (entry) =>
+                entry.path.contains('.stroom-recovery-directory-cutover-v1'),
+          );
       expect(
         await File('${recovery.path}/texts/old-hash.txt').readAsString(),
         'old',
@@ -286,13 +289,13 @@ void main() {
           .writeAsStringSync('texts\n.stroom-tmp-migration-v1-123-texts');
       File('${documents.path}/.stroom-directory-cutover-journal.json')
           .writeAsStringSync(
-            jsonEncode({
-              'recovery': '.stroom-recovery-directory-cutover-v1-123',
-              'staging': {'texts': '.stroom-tmp-migration-v1-123-texts'},
-              'roots': {'texts': true},
-              'phase': 'publishing',
-            }),
-          );
+        jsonEncode({
+          'recovery': '.stroom-recovery-directory-cutover-v1-123',
+          'staging': {'texts': '.stroom-tmp-migration-v1-123-texts'},
+          'roots': {'texts': true},
+          'phase': 'publishing',
+        }),
+      );
 
       await DirectoryCutoverCoordinator.recoverInterruptedNative(
         documents.path,
@@ -371,13 +374,13 @@ void main() {
         ..writeAsStringSync('user data');
       File('${documents.path}/.stroom-directory-cutover-journal.json')
           .writeAsStringSync(
-            jsonEncode({
-              'recovery': '.stroom-recovery-directory-cutover-v1-456',
-              'staging': {'texts': '.stroom-tmp-migration-v1-789-texts'},
-              'roots': {'texts': true},
-              'phase': 'publishing',
-            }),
-          );
+        jsonEncode({
+          'recovery': '.stroom-recovery-directory-cutover-v1-456',
+          'staging': {'texts': '.stroom-tmp-migration-v1-789-texts'},
+          'roots': {'texts': true},
+          'phase': 'publishing',
+        }),
+      );
 
       await expectLater(
         DirectoryCutoverCoordinator.recoverInterruptedNative(documents.path),
@@ -395,13 +398,13 @@ void main() {
     await Directory('${documents.path}/$stagingName').create();
     await File('${documents.path}/.stroom-directory-cutover-journal.json')
         .writeAsString(
-          jsonEncode({
-            'recovery': '.stroom-recovery-directory-cutover-v1-654',
-            'staging': {'texts': stagingName},
-            'roots': {'texts': false},
-            'phase': 'rewriting_references',
-          }),
-        );
+      jsonEncode({
+        'recovery': '.stroom-recovery-directory-cutover-v1-654',
+        'staging': {'texts': stagingName},
+        'roots': {'texts': false},
+        'phase': 'rewriting_references',
+      }),
+    );
 
     await DirectoryCutoverCoordinator.recoverInterruptedNative(documents.path);
 
@@ -420,13 +423,13 @@ void main() {
       });
       await File('${documents.path}/.stroom-directory-cutover-journal.json')
           .writeAsString(
-            jsonEncode({
-              'recovery': '../escape',
-              'staging': <String, String>{},
-              'roots': <String, bool>{},
-              'phase': 'rewriting_references',
-            }),
-          );
+        jsonEncode({
+          'recovery': '../escape',
+          'staging': <String, String>{},
+          'roots': <String, bool>{},
+          'phase': 'rewriting_references',
+        }),
+      );
 
       await expectLater(
         DirectoryCutoverCoordinator.recoverInterruptedNative(documents.path),

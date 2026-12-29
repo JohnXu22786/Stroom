@@ -155,9 +155,9 @@ class _TextDirectory extends Fake implements DirectoryStore {
 
   @override
   Future<DirectorySnapshot> scanSnapshot() async => (
-    files: {sourceName: (size: 1, modified: DateTime.now())},
-    folders: const <String>{},
-  );
+        files: {sourceName: (size: 1, modified: DateTime.now())},
+        folders: const <String>{},
+      );
 
   @override
   Future<Uint8List> read(String path, {int? maxBytes}) async =>

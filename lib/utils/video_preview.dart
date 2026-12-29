@@ -48,16 +48,14 @@ abstract final class VideoPreview {
     if (hit != null) return Future.value(hit);
     return _pending.putIfAbsent(
       key,
-      () => _load(record)
-          .then((preview) {
-            if (preview != null && generation == _generation) {
-              _cache.put(key, preview);
-            }
-            return preview;
-          })
-          .whenComplete(() {
-            _pending.remove(key);
-          }),
+      () => _load(record).then((preview) {
+        if (preview != null && generation == _generation) {
+          _cache.put(key, preview);
+        }
+        return preview;
+      }).whenComplete(() {
+        _pending.remove(key);
+      }),
     );
   }
 

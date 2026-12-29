@@ -121,10 +121,10 @@ class StartupSequenceController {
     AppLocalizations Function()? localizations,
     bool enableDirectoryCutover = true,
     Future<void> Function()? legacyOrphanCleanup,
-  }) : _localizations =
-           localizations ?? (() => appLocalizationsForLocale(null)),
-       _enableDirectoryCutover = enableDirectoryCutover,
-       _legacyOrphanCleanup = legacyOrphanCleanup;
+  })  : _localizations =
+            localizations ?? (() => appLocalizationsForLocale(null)),
+        _enableDirectoryCutover = enableDirectoryCutover,
+        _legacyOrphanCleanup = legacyOrphanCleanup;
 
   final AppLocalizations Function() _localizations;
   final bool _enableDirectoryCutover;
@@ -241,24 +241,23 @@ class StartupSequenceController {
       if (repairResult.skippedDueToFreeze || repairResult.frozen) {
         final status = await DataSafetyManager.loadStatus();
         final unreadable = repairResult.statusUnreadable || status.isUnreadable;
-        final migrationFailure =
-            !unreadable &&
+        final migrationFailure = !unreadable &&
             status.isFrozen &&
             status.failedMigration != null &&
             status.preMigrationDataSafe == true;
         final blocked = unreadable
             ? l10n.startupSafetyStatusUnreadable
             : migrationFailure
-            ? l10n.startupSafetyMigrationFailedNoChanges(
-                status.failedMigration!,
-              )
-            : l10n.startupSafetyDataCorrupted;
+                ? l10n.startupSafetyMigrationFailedNoChanges(
+                    status.failedMigration!,
+                  )
+                : l10n.startupSafetyDataCorrupted;
         final block = await _createBlock(
           reason: unreadable
               ? StartupBlockReason.unreadableSafetyState
               : migrationFailure
-              ? StartupBlockReason.migrationFailedNoChanges
-              : StartupBlockReason.dataCorrupted,
+                  ? StartupBlockReason.migrationFailedNoChanges
+                  : StartupBlockReason.dataCorrupted,
           message: blocked,
           status: status,
         );
@@ -312,23 +311,22 @@ class StartupSequenceController {
 
       final postMigrationStatus = await DataSafetyManager.loadStatus();
       if (postMigrationStatus.isFrozen || postMigrationStatus.isUnreadable) {
-        final migrationFailure =
-            postMigrationStatus.isFrozen &&
+        final migrationFailure = postMigrationStatus.isFrozen &&
             postMigrationStatus.failedMigration != null &&
             postMigrationStatus.preMigrationDataSafe == true;
         final blocked = postMigrationStatus.isUnreadable
             ? l10n.startupSafetyStatusUnreadableAfterChecks
             : migrationFailure
-            ? l10n.startupSafetyMigrationFailedRestored(
-                postMigrationStatus.failedMigration!,
-              )
-            : l10n.startupSafetyDataCorrupted;
+                ? l10n.startupSafetyMigrationFailedRestored(
+                    postMigrationStatus.failedMigration!,
+                  )
+                : l10n.startupSafetyDataCorrupted;
         final block = await _createBlock(
           reason: postMigrationStatus.isUnreadable
               ? StartupBlockReason.unreadableSafetyState
               : migrationFailure
-              ? StartupBlockReason.migrationFailedRestored
-              : StartupBlockReason.dataCorrupted,
+                  ? StartupBlockReason.migrationFailedRestored
+                  : StartupBlockReason.dataCorrupted,
           message: blocked,
           status: postMigrationStatus,
         );
@@ -352,8 +350,8 @@ class StartupSequenceController {
       if (_enableDirectoryCutover) {
         final directoryCutoverComplete =
             await DirectoryCutoverCoordinator.completed(
-              documentsPath: kIsWeb ? null : await AppStorage.directory,
-            );
+          documentsPath: kIsWeb ? null : await AppStorage.directory,
+        );
         if (!directoryCutoverComplete) {
           _publish(l10n.startupProgressDataFormat, '2/5');
           final plans = await LegacyDirectoryPlans.readAll();
@@ -491,8 +489,8 @@ class StartupSequenceController {
         warning != null
             ? l10n.startupProgressCompleteWithWarnings(warning)
             : migrationResult.needsMigration
-            ? l10n.startupProgressCompleteAfterMigration
-            : l10n.startupProgressReady,
+                ? l10n.startupProgressCompleteAfterMigration
+                : l10n.startupProgressReady,
         '5/5',
         isWorking: false,
       );
@@ -618,8 +616,8 @@ String startupIssueDisplayMessage(String message, AppLocalizations l10n) {
       '${nestedProviderItem[2]}[${nestedProviderItem[3]}]',
     );
   }
-  final conversationEntry = RegExp(r'^conversations\[(\d+)\]: 会话为 null 或类型无效$')
-      .firstMatch(message);
+  final conversationEntry =
+      RegExp(r'^conversations\[(\d+)\]: 会话为 null 或类型无效$').firstMatch(message);
   if (conversationEntry != null) {
     return l10n.startupIssueConversationInvalid(conversationEntry[1]!);
   }
