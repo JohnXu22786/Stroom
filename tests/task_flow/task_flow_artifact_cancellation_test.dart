@@ -701,6 +701,32 @@ void main() {
     expect(await TextManifest.loadRecords(), isEmpty);
   });
 
+  test('text save resolves the selected folder inside serialized output',
+      () async {
+    await TextManifest.addFolder('before');
+    await TextManifest.addFolder('after');
+    final releaseOutput = Completer<void>();
+    final queuedOutput = DirectoryMode.output(() async {
+      await releaseOutput.future;
+    });
+    var selectedFolder = 'before';
+    final saving = saveTextForFlow(
+      'latest folder',
+      currentFolder: () => selectedFolder,
+    );
+    selectedFolder = 'after';
+    releaseOutput.complete();
+    await queuedOutput;
+    final path = await saving;
+
+    expect(path, isNotNull);
+    final records = await TextManifest.loadRecords();
+    expect(records.single.folder, 'after');
+    expect(await TextManifest.getAllFolders(), {'before', 'after'});
+    expect(await TextManifest.readText(records.single.storageFileName),
+        'latest folder');
+  });
+
   test('text commit guard is checked again after record lookup', () async {
     var checks = 0;
     final path = await saveTextForFlow(

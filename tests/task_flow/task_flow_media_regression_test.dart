@@ -426,6 +426,7 @@ void main() {
       final bytes = [1, 2, 3];
       final source =
           await File('${directory.path}/speech.wav').writeAsBytes(bytes);
+      AppStorage.resetCache();
       final gate = documents.gate = Completer<void>();
       final pending = runChat(source);
       await documents.entered.future.timeout(const Duration(seconds: 5));

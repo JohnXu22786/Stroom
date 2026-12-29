@@ -25,10 +25,34 @@ import '../../models/task_flow_exception.dart';
 import '../../providers/task_flow_execution_provider.dart';
 import 'shared_helpers.dart';
 
-/// Ordinary file names already contain the title.
 @visibleForTesting
-String asrOutputTitleFromRecords(String input, List<AudioRecord> records) =>
-    '语音识别_${p.basenameWithoutExtension(input)}';
+String asrOutputTitleFromRecords(String input, List<AudioRecord> records) {
+  final basename = p.basenameWithoutExtension(input);
+  final matchingNames = records
+      .where((record) =>
+          record.hash == basename ||
+          p.basenameWithoutExtension(record.id) == basename)
+      .map((record) => record.name.trim())
+      .where((name) => name.isNotEmpty)
+      .toSet();
+  final title = matchingNames.length == 1 ? matchingNames.single : basename;
+  return '语音识别_$title';
+}
+
+@visibleForTesting
+Future<String> asrOutputTitle(
+  String input, {
+  Future<List<AudioRecord>> Function()? loadRecords,
+}) async {
+  try {
+    return asrOutputTitleFromRecords(
+      input,
+      await (loadRecords ?? FileManifest.loadRecords)(),
+    );
+  } catch (_) {
+    return asrOutputTitleFromRecords(input, const []);
+  }
+}
 
 Future<String> executeAsrBlock({
   required TaskFlowBlock block,
@@ -47,8 +71,19 @@ Future<String> executeAsrBlock({
   /// Allows the response to be held and released in cancellation tests.
   Future<String> Function(Uint8List, String)? requestAsr,
   AsrService Function(AsrConfig config)? asrServiceFactory,
+  Future<List<AudioRecord>> Function()? loadAudioRecordsForTitle,
 }) async {
-  final title = asrOutputTitleFromRecords(input, const []);
+  final title = await asrOutputTitle(
+    input,
+    loadRecords: loadAudioRecordsForTitle,
+  );
+  if (!isFlowExecutionActive(execNotifier, execId)) {
+    throw BlockExecutionException(
+      '任务流已结束或删除',
+      blockType: def.typeKey.name,
+      blockTitle: def.label,
+    );
+  }
   final taskId = const Uuid().v4();
   execNotifier.updateSubTaskId(execId, flowSubTask.id, taskId);
   execNotifier.updateSubTaskStatus(execId, flowSubTask.id, TaskStatus.running);

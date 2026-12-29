@@ -160,7 +160,13 @@ void main() {
   }.entries) {
     test('${entry.key.name} reaches the existing protocol as an attachment',
         () async {
-      final bytes = Uint8List.fromList([1, 2, 3, 4]);
+      final bytes = switch (entry.key) {
+        IOType.image => Uint8List.fromList(image.encodePng(
+            image.Image(width: 1, height: 1),
+          )),
+        IOType.audio => _validWav(),
+        _ => Uint8List.fromList([1, 2, 3, 4]),
+      };
       final file =
           await File('${directory.path}/${entry.value.$1}').writeAsBytes(bytes);
       final message = await prepareFlowChatMessage(
@@ -569,3 +575,39 @@ void main() {
     expect(message.attachments.single.fileSize, 10 * 1024 * 1024 + 1);
   });
 }
+
+Uint8List _validWav() => Uint8List.fromList([
+      ...ascii.encode('RIFF'),
+      38,
+      0,
+      0,
+      0,
+      ...ascii.encode('WAVEfmt '),
+      16,
+      0,
+      0,
+      0,
+      1,
+      0,
+      1,
+      0,
+      0x40,
+      0x1f,
+      0,
+      0,
+      0x80,
+      0x3e,
+      0,
+      0,
+      2,
+      0,
+      16,
+      0,
+      ...ascii.encode('data'),
+      2,
+      0,
+      0,
+      0,
+      0,
+      0,
+    ]);

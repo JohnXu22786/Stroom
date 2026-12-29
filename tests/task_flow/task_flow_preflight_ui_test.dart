@@ -7,6 +7,7 @@ import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/unified_task_list/task_flow_card.dart';
 import 'package:stroom/providers/assistant_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
+import 'package:stroom/providers/tts_state_provider.dart';
 import 'package:stroom/task_flow/models/block_type_definition.dart';
 import 'package:stroom/task_flow/models/task_flow_definition.dart';
 import 'package:stroom/task_flow/pages/task_flow_builder_page.dart';
@@ -44,6 +45,13 @@ void main() {
         overrides: [
           taskFlowListProvider.overrideWith((ref) => flows),
           taskFlowExecutionsProvider.overrideWith((ref) => executions),
+          assistantProvider.overrideWith((ref) => AssistantsNotifier()),
+          providerEntriesProvider.overrideWith(
+            (ref) => _Entries(const ProviderEntriesState()),
+          ),
+          synthesisConfigProvider.overrideWith(
+            (ref) => SynthesisConfigNotifier(),
+          ),
         ],
         child: MaterialApp(
             locale: const Locale('zh', 'CN'),
@@ -55,6 +63,7 @@ void main() {
     await tester.pump();
     await tester.ensureVisible(find.text('开始任务流'));
     await tester.tap(find.text('开始任务流'));
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pumpAndSettle();
     expect(find.text('语音合成 设置'), findsOneWidget);
     expect(executions.state, isEmpty);

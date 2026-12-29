@@ -448,6 +448,11 @@ void main() {
       findsNothing,
       reason: 'audio/page folders do not exist in the text manifest',
     );
+    expect(
+      find.byKey(const Key('folder_picker_start_create_btn')),
+      findsNothing,
+      reason: 'task-flow output folders must already exist in the text gallery',
+    );
   });
 
   testWidgets('chat block panel shows assistant picker and input note', (

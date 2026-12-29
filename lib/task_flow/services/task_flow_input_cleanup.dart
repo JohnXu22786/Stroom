@@ -40,19 +40,21 @@ class TaskFlowInputCleanup {
   }
 
   @visibleForTesting
-  static Future<void> Function(String, String)? beforeDiscardForTesting;
+  static Future<void> Function(String, String?)? beforeDiscardForTesting;
 
-  static Future<void> discard(String path, String? version) async {
+  static Future<bool> discard(String path, String? version) async {
     final relative = AttachmentStorage.relativePath(path);
-    if (relative == null || version == null) return;
+    if (relative == null || version == null) return false;
     try {
       await beforeDiscardForTesting?.call(path, version);
       await (await AttachmentStorage.directory).deleteFileIfVersion(
         relative,
         version,
       );
+      return true;
     } on DirectoryEntryUnavailable {
       // Already removed or moved by the user.
+      return true;
     }
   }
 
@@ -106,9 +108,13 @@ class TaskFlowInputCleanup {
       try {
         if (reference.startsWith('[')) {
           final entry = jsonDecode(reference) as List;
-          await discard(entry[0] as String, entry[1] as String);
+          if (!await discard(entry[0] as String, entry[1] as String)) {
+            continue;
+          }
         } else {
-          await discard(reference, null);
+          // Legacy queue entries do not retain the selected file identity.
+          // Keep them pending instead of deleting whatever now occupies path.
+          continue;
         }
         _inMemoryPendingReferences.remove(reference);
         await _updatePending((references) => references..remove(reference));
