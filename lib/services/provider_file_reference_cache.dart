@@ -120,33 +120,6 @@ class ProviderFileReferenceCache {
           continue;
         }
 
-        String? contentHash;
-        try {
-          contentHash = await _hashFile(path, cancelToken);
-        } catch (_) {
-          if (cancelToken?.isCancelled == true) return refs;
-          // A file may disappear after the earlier size and prefix checks.
-          // Leave it for protocol assembly so normal missing-file handling runs.
-          continue;
-        }
-        if (cancelToken?.isCancelled == true) return refs;
-        if (contentHash == null) continue;
-        final key = '${protocol}\n${endpoint}\n${attachment.storagePath}\n'
-            '${provider.fileUploadCacheNamespace}\n${fileSize}\n$contentHash';
-        final cached = attachment.missingOriginal ? null : _references[key];
-        if (cached != null && _now().isBefore(cached.expiresAt)) {
-          refs[attachment.id] = cached.id;
-          refs.uploads[(attachment.id, attachment.storagePath)] = (
-            id: cached.id,
-            size: fileSize,
-          );
-          if (protocol != 'anthropic') {
-            openAiRequestFileBytes += fileSize;
-          }
-          continue;
-        }
-        // Re-read on send: a file may have been replaced in place.
-        if (cancelToken?.isCancelled == true) return refs;
         Directory? uploadDirectory;
         try {
           uploadDirectory = await Directory.systemTemp.createTemp(
@@ -164,12 +137,30 @@ class ProviderFileReferenceCache {
             if (cancelToken?.isCancelled == true) return refs;
             continue;
           }
+          if (await uploadSnapshot.length() != fileSize ||
+              !hasPdfHeader(await uploadSnapshot.openRead(0, 5).first)) {
+            continue;
+          }
           final snapshotHash = await _hashFile(
             uploadSnapshot.path,
             cancelToken,
           );
           if (cancelToken?.isCancelled == true) return refs;
-          if (snapshotHash != contentHash) continue;
+          if (snapshotHash == null) continue;
+          final key = '${protocol}\n${endpoint}\n${attachment.storagePath}\n'
+              '${provider.fileUploadCacheNamespace}\n${fileSize}\n$snapshotHash';
+          final cached = attachment.missingOriginal ? null : _references[key];
+          if (cached != null && _now().isBefore(cached.expiresAt)) {
+            refs[attachment.id] = cached.id;
+            refs.uploads[(attachment.id, attachment.storagePath)] = (
+              id: cached.id,
+              size: fileSize,
+            );
+            if (protocol != 'anthropic') {
+              openAiRequestFileBytes += fileSize;
+            }
+            continue;
+          }
           final id = await provider.uploadPdfFile(
             uploadSnapshot.path,
             attachment.fileName,
