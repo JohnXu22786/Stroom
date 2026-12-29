@@ -96,6 +96,7 @@ Set<String> llmRoutedChatSupportedConnectorTypes(String endpointType) =>
       'zcode.cli' => const {'zcode-cli'},
       'ollama.chat' => const {'ollama'},
       'openai' || 'openai.chat_completions' => {
+          'google-ultra',
           'claude',
           'gemini',
           'aistudio',

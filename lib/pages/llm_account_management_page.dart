@@ -381,6 +381,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
           for (final entry in const {
             'claude': 'Claude',
             'gemini': 'Gemini',
+            'google-ultra': 'Google AI Ultra',
             'deepseek': 'DeepSeek',
             'moonshot': 'Kimi',
           }.entries)
@@ -11193,7 +11194,7 @@ String? _featuredBrand(String id) => switch (pairedGatewayRoutes[id]?.provider ?
   'volcengine-coding-plan' || 'byteplus' => 'Doubao/Volcengine',
   'fireworks' => 'Fireworks AI',
   'github' || 'ghe-copilot' => 'GitHub Copilot',
-  'gemini-gateway' || 'agy-cli' || 'gemini-cli' || 'antigravity' || 'gemini' || 'gemini-web' || 'gemini-interactions' || 'aistudio' ||
+  'google-ultra' || 'gemini-gateway' || 'agy-cli' || 'gemini-cli' || 'antigravity' || 'gemini' || 'gemini-web' || 'gemini-interactions' || 'aistudio' ||
   'vertex' || 'vertex-partner' => 'Google',
   'groq' => 'Groq',
   'huggingface' || 'huggingchat' => 'Hugging Face',
