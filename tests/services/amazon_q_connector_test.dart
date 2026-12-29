@@ -12,6 +12,18 @@ import 'package:stroom/providers/llm_routed_chat_provider.dart';
 
 void main() {
   group('Amazon Q Developer connector', () {
+    test('reauthorization retains only currently granted model mappings', () {
+      final prior = AmazonQConnector.parseModels({
+        'models': [{'modelId': 'retained'}, {'modelId': 'removed'}],
+      });
+      final remote = AmazonQConnector.parseModels({
+        'models': [{'modelId': 'retained'}, {'modelId': 'added'}],
+      });
+      final models = AmazonQConnector.authorizedModels('personal', remote, prior);
+      expect(models.first, same(prior.first));
+      expect(models.map((model) => model.id), ['amazon-q:retained', 'personal:amazon-q:added']);
+    });
+
     test('registers Amazon Q OAuth separately from Bedrock and Kiro', () {
       final connector = LlmConnectorRegistry.find('amazon-q');
 

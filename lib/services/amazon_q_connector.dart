@@ -53,6 +53,25 @@ abstract final class AmazonQConnector {
     return Uri.https('q.$region.amazonaws.com', path);
   }
 
+  /// Keep model-group references for models still granted after sign-in.
+  static List<LlmUpstreamModel> authorizedModels(
+    String accountId,
+    List<LlmUpstreamModel> discovered,
+    Iterable<LlmUpstreamModel> configured,
+  ) {
+    final previous = {for (final model in configured) model.upstreamModelId: model};
+    return [
+      for (final model in discovered)
+        previous[model.upstreamModelId] ?? LlmUpstreamModel(
+          id: '$accountId:amazon-q:${model.upstreamModelId}',
+          upstreamModelId: model.upstreamModelId,
+          displayName: model.displayName,
+          capabilities: model.capabilities,
+          config: model.config,
+        ),
+    ];
+  }
+
   /// Q returns an account-specific model list. Do not guess models when the
   /// account does not expose them; model IDs and names come from AWS.
   static List<LlmUpstreamModel> parseModels(Object? value) {
