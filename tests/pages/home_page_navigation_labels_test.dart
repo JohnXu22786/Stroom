@@ -11,7 +11,9 @@ void main() {
       widget is SvgPicture &&
       widget.bytesLoader is SvgAssetLoader &&
       (widget.bytesLoader as SvgAssetLoader).assetName ==
-          'assets/icons/phosphor/$name.svg');
+          (name.startsWith('home_')
+              ? 'assets/icons/mingcute/$name.svg'
+              : 'assets/icons/phosphor/$name.svg'));
 
   void expectDestination(WidgetTester tester, String name, bool selected) {
     final svg = icon('${name}_${selected ? 'fill' : 'regular'}');
