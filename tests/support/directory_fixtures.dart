@@ -339,6 +339,22 @@ class _WidgetDirectory extends DirectoryStore {
               parentPath.isEmpty ? candidate : '$parentPath/$candidate';
         } while (occupied(targetPath));
       }
+      final sourceDirectory = Directory(_path(source));
+      void validateDirectory(Directory directory) {
+        for (final entry in directory.listSync(followLinks: false)) {
+          final name = p.basename(entry.path);
+          if (!DirectoryStore.isValidPath(name)) {
+            throw DirectoryEntryUnavailable('Unsafe directory entry: $name');
+          }
+          if (entry is Directory) {
+            validateDirectory(entry);
+          } else if (entry is! File) {
+            throw DirectoryEntryUnavailable('Unsafe directory entry: $name');
+          }
+        }
+      }
+
+      validateDirectory(sourceDirectory);
       final target = Directory(_path(targetPath));
       void copyDirectory(Directory from, Directory to) {
         to.createSync(recursive: true);
@@ -354,7 +370,12 @@ class _WidgetDirectory extends DirectoryStore {
         }
       }
 
-      copyDirectory(Directory(_path(source)), target);
+      try {
+        copyDirectory(sourceDirectory, target);
+      } catch (_) {
+        if (target.existsSync()) target.deleteSync(recursive: true);
+        rethrow;
+      }
       return targetPath;
     }
     return write(destination, await read(source), exact: exact);
