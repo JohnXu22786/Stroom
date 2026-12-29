@@ -1,6 +1,7 @@
 import 'dart:collection';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 
 import '../models/chat_message.dart';
@@ -53,6 +54,9 @@ class ProviderFileReferenceCache {
     required CancelToken? cancelToken,
   }) async {
     if (!supportsEndpoint(endpoint, protocol)) return const {};
+    final now = _now();
+    _references
+        .removeWhere((_, reference) => !now.isBefore(reference.expiresAt));
     final refs = PreparedFileReferences();
     var currentIndex = -1;
     for (var i = history.length - 1; i >= 0; i--) {
@@ -115,17 +119,61 @@ class ProviderFileReferenceCache {
             openAiRequestFileBytes + fileSize > openAiRequestFileLimit) {
           continue;
         }
-        // Re-read on send: a file may have been replaced in place.
-        if (cancelToken?.isCancelled == true) return refs;
+
+        Directory? uploadDirectory;
         try {
+          uploadDirectory = await Directory.systemTemp.createTemp(
+            'stroom-provider-upload-',
+          );
+          final uploadSnapshot = File(
+            '${uploadDirectory.path}/attachment.pdf',
+          );
+          final copied = await _copyForUpload(
+            File(path),
+            uploadSnapshot,
+            cancelToken,
+          );
+          if (!copied) {
+            if (cancelToken?.isCancelled == true) return refs;
+            continue;
+          }
+          if (await uploadSnapshot.length() != fileSize ||
+              !hasPdfHeader(await uploadSnapshot.openRead(0, 5).first)) {
+            continue;
+          }
+          final snapshotHash = await _hashFile(
+            uploadSnapshot.path,
+            cancelToken,
+          );
+          if (cancelToken?.isCancelled == true) return refs;
+          if (snapshotHash == null) continue;
+          final key = '${protocol}\n${endpoint}\n${attachment.storagePath}\n'
+              '${provider.fileUploadCacheNamespace}\n${fileSize}\n$snapshotHash';
+          final cached = attachment.missingOriginal ? null : _references[key];
+          if (cached != null && _now().isBefore(cached.expiresAt)) {
+            refs[attachment.id] = cached.id;
+            refs.uploads[(attachment.id, attachment.storagePath)] = (
+              id: cached.id,
+              size: fileSize,
+            );
+            if (protocol != 'anthropic') {
+              openAiRequestFileBytes += fileSize;
+            }
+            continue;
+          }
           final id = await provider.uploadPdfFile(
-            path,
+            uploadSnapshot.path,
             attachment.fileName,
             cancelToken: cancelToken,
           );
           if (id == null || id.isEmpty) continue;
+          if (cancelToken?.isCancelled == true) return refs;
 
           refs[attachment.id] = id;
+          _references[key] = (
+            id: id,
+            expiresAt: _now().add(_cacheLifetime),
+          );
 
           refs.uploads[(attachment.id, attachment.storagePath)] = (
             id: id,
@@ -138,6 +186,14 @@ class ProviderFileReferenceCache {
         } catch (_) {
           // A failed current attachment is surfaced below by protocol assembly;
           // historical attachments remain placeholders.
+        } finally {
+          if (uploadDirectory != null) {
+            try {
+              await uploadDirectory.delete(recursive: true);
+            } catch (_) {
+              // A temporary upload copy is best-effort cleanup after the request.
+            }
+          }
         }
       }
     }
@@ -150,4 +206,39 @@ class ProviderFileReferenceCache {
   }
 
   static set nowForTesting(DateTime Function() now) => _now = now;
+
+  static Future<String?> _hashFile(
+      String path, CancelToken? cancelToken) async {
+    final digest =
+        await sha256.bind(_readForHash(File(path), cancelToken)).first;
+    return cancelToken?.isCancelled == true ? null : digest.toString();
+  }
+
+  static Stream<List<int>> _readForHash(
+    File file,
+    CancelToken? cancelToken,
+  ) async* {
+    await for (final chunk in file.openRead()) {
+      if (cancelToken?.isCancelled == true) return;
+      yield chunk;
+    }
+  }
+
+  static Future<bool> _copyForUpload(
+    File source,
+    File destination,
+    CancelToken? cancelToken,
+  ) async {
+    final sink = destination.openWrite();
+    try {
+      await for (final chunk in source.openRead()) {
+        if (cancelToken?.isCancelled == true) return false;
+        sink.add(chunk);
+      }
+      await sink.flush();
+      return cancelToken?.isCancelled != true;
+    } finally {
+      await sink.close();
+    }
+  }
 }

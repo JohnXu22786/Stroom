@@ -73,9 +73,7 @@ class OpenAIProtocol implements ChatProtocol {
       ),
       maxImageInputBytes: maxImageInputBytes,
       includeAttachment: (attachment) =>
-          providerFileReference(attachment, providerFileReferences) == null &&
-          (attachment.fileType != 'image' ||
-              canReadImageAttachment(attachment.mimeType)),
+          providerFileReference(attachment, providerFileReferences) == null,
     );
     final currentFileInputReserve = currentFileInputs.reservedBytes;
     final attachmentBudget = RequestAttachmentBudget(inlineAttachmentBodyLimit)

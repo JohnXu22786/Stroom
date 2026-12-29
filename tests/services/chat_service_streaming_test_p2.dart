@@ -20,7 +20,9 @@ void chatServiceStreamingGroup2() {
 
     test('image attachment with cached base64 produces image_url content part',
         () async {
-      final imageBytes = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47]);
+      final imageBytes = Uint8List.fromList(
+        img.encodePng(img.Image(width: 1, height: 1)),
+      );
       final b64 = base64Encode(imageBytes);
       final att = Attachment(
         fileName: 'photo.png',
@@ -62,7 +64,7 @@ void chatServiceStreamingGroup2() {
     test(
         'audio attachment with cached base64 produces input_audio content part',
         () async {
-      final audioBytes = Uint8List.fromList([0xFF, 0xF3, 0x44, 0x00]);
+      final audioBytes = Uint8List.fromList([0xff, 0xfb, 0x90, 0x64]);
       final b64 = base64Encode(audioBytes);
       final att = Attachment(
         fileName: 'audio.mp3',
@@ -104,7 +106,18 @@ void chatServiceStreamingGroup2() {
     });
 
     test('video attachment produces video_url content part', () async {
-      final videoBytes = Uint8List.fromList([0x00, 0x00, 0x00, 0x1C]);
+      final videoBytes = Uint8List.fromList([
+        0,
+        0,
+        0,
+        24,
+        ...utf8.encode('ftypisom'),
+        0,
+        0,
+        2,
+        0,
+        ...utf8.encode('isomiso2'),
+      ]);
       final b64 = base64Encode(videoBytes);
       final att = Attachment(
         fileName: 'video.mp4',
@@ -392,6 +405,40 @@ void chatServiceStreamingGroup2() {
 
   group('OpenAI audio attachment formats', () {
     test('sends MP3 and WAV as input_audio parts', () async {
+      final mp3 = base64Encode([0xff, 0xfb, 0x90, 0x64]);
+      final wav = base64Encode([
+        ...utf8.encode('RIFF'),
+        36,
+        0,
+        0,
+        0,
+        ...utf8.encode('WAVEfmt '),
+        16,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        0,
+        0x80,
+        0x3e,
+        0,
+        0,
+        0,
+        0x7d,
+        0,
+        0,
+        2,
+        0,
+        16,
+        0,
+        ...utf8.encode('data'),
+        0,
+        0,
+        0,
+        0,
+      ]);
       final attachments = [
         Attachment(
           fileName: 'sample.mp3',
@@ -400,15 +447,17 @@ void chatServiceStreamingGroup2() {
           hash: 'mp3',
           storagePath: '/nonexistent',
           fileSize: 4,
-        )..base64Data = 'AQIDBA==',
+          base64Data: mp3,
+        ),
         Attachment(
           fileName: 'sample.wav',
           mimeType: 'Audio/WAV; codecs=pcm',
           fileType: 'audio',
           hash: 'wav',
           storagePath: '/nonexistent',
-          fileSize: 4,
-        )..base64Data = 'AQIDBA==',
+          fileSize: base64Decode(wav).length,
+          base64Data: wav,
+        ),
       ];
       final request = await const OpenAIProtocol().buildRequest(
         history: [

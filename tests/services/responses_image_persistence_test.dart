@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:stroom/models/chat_message.dart';
 import 'package:stroom/providers/chat_api_provider.dart';
@@ -10,6 +11,7 @@ import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/services/chat_service.dart';
 import 'package:stroom/services/chat_stream_manager.dart';
 import 'package:stroom/services/attachment_storage.dart';
+import 'package:stroom/services/storage_service.dart';
 
 class _TestPathProvider extends PathProviderPlatform {
   _TestPathProvider(this.root);
@@ -32,6 +34,7 @@ void main() {
     final directory = await Directory.systemTemp.createTemp('responses-image-');
     final priorPlatform = PathProviderPlatform.instance;
     PathProviderPlatform.instance = _TestPathProvider(directory.path);
+    AppStorage.resetCache();
     try {
       final bytes = Uint8List.fromList([137, 80, 78, 71, 1, 2, 3]);
       final fileName = 'generated.png';
@@ -60,6 +63,7 @@ void main() {
       expect(await AttachmentStorage.readFile(storagePath), bytes);
     } finally {
       PathProviderPlatform.instance = priorPlatform;
+      AppStorage.resetCache();
       await directory.delete(recursive: true);
     }
   });
@@ -70,8 +74,13 @@ void main() {
       final directory = await Directory.systemTemp.createTemp(
         'responses-stream-image-',
       );
+      final imageBytes = Uint8List.fromList(
+        img.encodePng(img.Image(width: 1, height: 1)),
+      );
+      final imageBase64 = base64Encode(imageBytes);
       final priorPlatform = PathProviderPlatform.instance;
       PathProviderPlatform.instance = _TestPathProvider(directory.path);
+      AppStorage.resetCache();
       final manager = ChatStreamManager();
       try {
         manager.adapter.forceService(
@@ -94,7 +103,7 @@ void main() {
                   'output_index': 0,
                   'item': {
                     'type': 'image_generation_call',
-                    'result': 'iVBORwECAw==',
+                    'result': imageBase64,
                   },
                 },
                 {
@@ -103,7 +112,7 @@ void main() {
                     'output': [
                       {
                         'type': 'image_generation_call',
-                        'result': 'iVBORwECAw==',
+                        'result': imageBase64,
                       },
                     ],
                   },
@@ -131,7 +140,7 @@ void main() {
           await AttachmentStorage.readFile(
             assistant.attachments.single.storagePath,
           ),
-          Uint8List.fromList([137, 80, 78, 71, 1, 2, 3]),
+          imageBytes,
         );
         expect(assistant.toMap().toString(), isNot(contains('iVBORw')));
         expect(
@@ -141,6 +150,7 @@ void main() {
       } finally {
         manager.dispose();
         PathProviderPlatform.instance = priorPlatform;
+        AppStorage.resetCache();
         await directory.delete(recursive: true);
       }
     },
