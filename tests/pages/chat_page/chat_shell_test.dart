@@ -132,6 +132,36 @@ Rect _composerSurfaceRect(WidgetTester tester) {
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  testWidgets('the keyboard dismiss button clears the last user message',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.binding.setSurfaceSize(const Size(387, 516));
+    addTearDown(() {
+      tester.view.resetViewInsets();
+      tester.binding.setSurfaceSize(null);
+    });
+    await tester.pumpWidget(shell(initialMessages: [
+      for (var i = 0; i < 12; i++)
+        ChatMessage(id: 'u$i', role: 'user', content: 'Message $i'),
+    ]));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(TextField).last);
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 220);
+    await tester.pumpAndSettle();
+    final down = find.byIcon(Icons.arrow_downward);
+    if (down.evaluate().isNotEmpty) {
+      await tester.tap(down);
+      await tester.pumpAndSettle();
+    }
+
+    final message = find.text('Message 11', findRichText: true).first;
+    final dismiss = find.byIcon(Icons.keyboard_hide);
+    expect(tester.getBottomLeft(message).dy,
+        lessThan(tester.getTopLeft(dismiss).dy));
+  });
+
   testWidgets('composer retains floating clearance in short viewports',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(387, 516));
