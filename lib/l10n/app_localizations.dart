@@ -21114,18 +21114,6 @@ abstract class AppLocalizations {
   /// **'Readmodel'**
   String get mermaidWorkspaceReadmodel;
 
-  /// No description provided for @inAppNotificationsTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'In-app notifications'**
-  String get inAppNotificationsTitle;
-
-  /// No description provided for @inAppNotificationsDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Show task updates inside Stroom while you use the app.'**
-  String get inAppNotificationsDescription;
-
   /// No description provided for @systemNotificationsTitle.
   ///
   /// In en, this message translates to:
@@ -21135,7 +21123,7 @@ abstract class AppLocalizations {
   /// No description provided for @systemNotificationsDescription.
   ///
   /// In en, this message translates to:
-  /// **'Send task alerts through your operating system when Stroom is in the background.'**
+  /// **'Use system alerts when Stroom is in the background or in-app notifications are off.'**
   String get systemNotificationsDescription;
 
   /// No description provided for @notificationInboxHeading.

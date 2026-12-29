@@ -7396,6 +7396,8 @@
   "mermaidWorkspaceCommand": "Commande",
   "mermaidWorkspaceProcessor": "Processeur",
   "mermaidWorkspaceReadmodel": "Modèle de lecture",
+  "systemNotificationsTitle": "Notifications système",
+  "systemNotificationsDescription": "Utiliser les notifications système lorsque Stroom est en arrière-plan ou que les notifications dans l’application sont désactivées.",
   "notificationInboxHeading": "Notifications non lues",
   "notificationInboxRead": "Lu",
   "notificationInboxReadAll": "Tout marquer comme lu",

@@ -7396,6 +7396,8 @@
   "mermaidWorkspaceCommand": "أمر",
   "mermaidWorkspaceProcessor": "معالج",
   "mermaidWorkspaceReadmodel": "نموذج القراءة",
+  "systemNotificationsTitle": "إشعارات النظام",
+  "systemNotificationsDescription": "استخدم إشعارات النظام عندما يكون Stroom في الخلفية أو عند إيقاف الإشعارات داخل التطبيق.",
   "notificationInboxHeading": "إشعارات غير مقروءة",
   "notificationInboxRead": "تمت القراءة",
   "notificationInboxReadAll": "تحديد الكل كمقروء",

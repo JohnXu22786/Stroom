@@ -12075,18 +12075,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mermaidWorkspaceReadmodel => '读取模型';
 
   @override
-  String get inAppNotificationsTitle => 'In-app notifications';
-
-  @override
-  String get inAppNotificationsDescription =>
-      'Show task updates inside Stroom while you use the app.';
-
-  @override
-  String get systemNotificationsTitle => 'System notifications';
+  String get systemNotificationsTitle => '系统通知';
 
   @override
   String get systemNotificationsDescription =>
-      'Send task alerts through your operating system when Stroom is in the background.';
+      'Stroom 在后台运行或应用内通知关闭时，通过系统发送提醒。';
 
   @override
   String get notificationInboxHeading => '未读通知';
@@ -24189,16 +24182,11 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get mermaidWorkspaceReadmodel => '读取模型';
 
   @override
-  String get inAppNotificationsTitle => '应用内通知';
-
-  @override
-  String get inAppNotificationsDescription => '使用 Stroom 时在应用内显示任务动态。';
-
-  @override
   String get systemNotificationsTitle => '系统通知';
 
   @override
-  String get systemNotificationsDescription => 'Stroom 在后台时通过操作系统发送任务提醒。';
+  String get systemNotificationsDescription =>
+      'Stroom 在后台运行或应用内通知关闭时，通过系统发送提醒。';
 
   @override
   String get notificationInboxHeading => '未读通知';

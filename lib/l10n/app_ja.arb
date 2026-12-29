@@ -7396,6 +7396,8 @@
   "mermaidWorkspaceCommand": "コマンド",
   "mermaidWorkspaceProcessor": "プロセッサ",
   "mermaidWorkspaceReadmodel": "読み取りモデル",
+  "systemNotificationsTitle": "システム通知",
+  "systemNotificationsDescription": "Stroom がバックグラウンドにあるとき、またはアプリ内通知がオフのときにシステム通知を使用します。",
   "notificationInboxHeading": "未読の通知",
   "notificationInboxRead": "既読にする",
   "notificationInboxReadAll": "すべて既読にする",

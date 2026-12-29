@@ -12394,18 +12394,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get mermaidWorkspaceReadmodel => '읽기 모델';
 
   @override
-  String get inAppNotificationsTitle => 'In-app notifications';
-
-  @override
-  String get inAppNotificationsDescription =>
-      'Show task updates inside Stroom while you use the app.';
-
-  @override
-  String get systemNotificationsTitle => 'System notifications';
+  String get systemNotificationsTitle => '시스템 알림';
 
   @override
   String get systemNotificationsDescription =>
-      'Send task alerts through your operating system when Stroom is in the background.';
+      'Stroom이 백그라운드에 있거나 앱 내 알림이 꺼져 있을 때 시스템 알림을 사용합니다.';
 
   @override
   String get notificationInboxHeading => '읽지 않은 알림';
@@ -24826,6 +24819,13 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get mermaidWorkspaceReadmodel => '읽기 모델';
+
+  @override
+  String get systemNotificationsTitle => '시스템 알림';
+
+  @override
+  String get systemNotificationsDescription =>
+      'Stroom이 백그라운드에 있거나 앱 내 알림이 꺼져 있을 때 시스템 알림을 사용합니다.';
 
   @override
   String get notificationInboxHeading => '읽지 않은 알림';

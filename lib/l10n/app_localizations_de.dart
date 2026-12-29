@@ -12890,18 +12890,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get mermaidWorkspaceReadmodel => 'Lesemodell';
 
   @override
-  String get inAppNotificationsTitle => 'In-app notifications';
-
-  @override
-  String get inAppNotificationsDescription =>
-      'Show task updates inside Stroom while you use the app.';
-
-  @override
-  String get systemNotificationsTitle => 'System notifications';
+  String get systemNotificationsTitle => 'Systembenachrichtigungen';
 
   @override
   String get systemNotificationsDescription =>
-      'Send task alerts through your operating system when Stroom is in the background.';
+      'Systembenachrichtigungen anzeigen, wenn Stroom im Hintergrund läuft oder In-App-Benachrichtigungen deaktiviert sind.';
 
   @override
   String get notificationInboxHeading => 'Ungelesene Benachrichtigungen';
@@ -25820,6 +25813,13 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
 
   @override
   String get mermaidWorkspaceReadmodel => 'Lesemodell';
+
+  @override
+  String get systemNotificationsTitle => 'Systembenachrichtigungen';
+
+  @override
+  String get systemNotificationsDescription =>
+      'Systembenachrichtigungen anzeigen, wenn Stroom im Hintergrund läuft oder In-App-Benachrichtigungen deaktiviert sind.';
 
   @override
   String get notificationInboxHeading => 'Ungelesene Benachrichtigungen';

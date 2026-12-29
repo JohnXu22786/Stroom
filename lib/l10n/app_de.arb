@@ -7396,6 +7396,8 @@
   "mermaidWorkspaceCommand": "Befehl",
   "mermaidWorkspaceProcessor": "Prozessor",
   "mermaidWorkspaceReadmodel": "Lesemodell",
+  "systemNotificationsTitle": "Systembenachrichtigungen",
+  "systemNotificationsDescription": "Systembenachrichtigungen anzeigen, wenn Stroom im Hintergrund läuft oder In-App-Benachrichtigungen deaktiviert sind.",
   "notificationInboxHeading": "Ungelesene Benachrichtigungen",
   "notificationInboxRead": "Gelesen",
   "notificationInboxReadAll": "Alle als gelesen markieren",

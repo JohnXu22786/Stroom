@@ -7380,6 +7380,8 @@
   "mermaidWorkspaceCommand": "命令",
   "mermaidWorkspaceProcessor": "处理器",
   "mermaidWorkspaceReadmodel": "读取模型",
+  "systemNotificationsTitle": "系统通知",
+  "systemNotificationsDescription": "Stroom 在后台运行或应用内通知关闭时，通过系统发送提醒。",
   "notificationInboxHeading": "未读通知",
   "notificationInboxRead": "已读",
   "notificationInboxReadAll": "全部已读",

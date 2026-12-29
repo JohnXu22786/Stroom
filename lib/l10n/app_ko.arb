@@ -7396,6 +7396,8 @@
   "mermaidWorkspaceCommand": "명령",
   "mermaidWorkspaceProcessor": "프로세서",
   "mermaidWorkspaceReadmodel": "읽기 모델",
+  "systemNotificationsTitle": "시스템 알림",
+  "systemNotificationsDescription": "Stroom이 백그라운드에 있거나 앱 내 알림이 꺼져 있을 때 시스템 알림을 사용합니다.",
   "notificationInboxHeading": "읽지 않은 알림",
   "notificationInboxRead": "읽음",
   "notificationInboxReadAll": "모두 읽음으로 표시",
