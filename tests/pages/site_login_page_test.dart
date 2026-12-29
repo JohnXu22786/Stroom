@@ -5,7 +5,19 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/pages/site_login_page.dart';
 
+import 'package:stroom/services/blackbox_web.dart';
+
 void main() {
+  test('Blackbox accepts a single session and resolves validation per request', () {
+    final session = blackboxSession('next-auth.session-token=mock')!;
+    expect(session.validation, isEmpty);
+    expect(blackboxSession('next-auth.session-token=mock; other=x'), isNull);
+    expect(blackboxValidation('saved', configured: ' configured '), 'configured');
+    expect(blackboxValidation('saved', configured: ''), 'saved');
+    final first = blackboxValidation('', configured: '');
+    expect(first, hasLength(36));
+    expect(blackboxValidation('', configured: ''), isNot(first));
+  });
   test('native draft requires valid deadlines and a matching site', () {
     const host = 'www.poe.com';
     final expiry = DateTime.now().millisecondsSinceEpoch + 60000;
@@ -102,9 +114,9 @@ void main() {
     for (final name in ['next-auth.session-token', '__Secure-next-auth.session-token']) {
       final session = siteLoginCookie('app.blackbox.ai', {name: 'mock'});
       expect(session, '$name=mock');
-      expect(blackboxLoginDraft(session!, 'value'), '$name=mock; validated=value');
-      expect(blackboxLoginDraft(session, ''), isNull);
-      expect(blackboxLoginDraft(session, 'a; extra=b'), isNull);
+      expect(parseSiteDraft('app.blackbox.ai', {
+        'fields': {name: 'mock'}, 'deadlines': <String, int>{},
+      })?.cookie, '$name=mock');
     }
     expect(siteLoginCookie('app.blackbox.ai', {
       'next-auth.session-token': 'a', '__Secure-next-auth.session-token': 'b',

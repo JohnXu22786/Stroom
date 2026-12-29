@@ -6243,12 +6243,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 if (folder != null) 'folder': folder.path,
               });
           if (!current() || reply == null) return;
-          String? validation;
-          if (host == 'app.blackbox.ai') {
-            validation = await requestBlackboxValidation(context);
-            if (!current() || validation == null) return;
-          }
-          final draft = parseSiteDraft(host, reply, validation: validation);
+          final draft = parseSiteDraft(host, reply);
           if (draft != null && current()) {
             setState(() {
               _credential.text = draft.cookie;
@@ -8136,7 +8131,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 if (!_hasImportedWebsite && cookie && _endpoint.text.trim() == arenaBase)
                   const Text('arena-auth-prod-v1=… · Arena model UUID'),
                 if (!_hasImportedWebsite && cookie && _endpoint.text.trim() == blackboxBase)
-                  const Text('next-auth.session-token=…; validated=…'),
+                  const Text('next-auth.session-token=…'),
                 if (cookie && _endpoint.text.trim() == notionBase) ...[
                   Text(AppLocalizations.of(context)?.llmNotionRetention ??
                       'Each message saves a new conversation in your Notion workspace.'),
@@ -11442,7 +11437,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         key: const ValueKey('llm_blackbox_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
         title: const ConstrainedText('Blackbox', maxLines: 1),
-        subtitle: Text('$importLabel · Cookie · validated'),
+                  subtitle: Text('$importLabel · Cookie'),
         onTap: () => select('blackbox-web|cookie'),
       ));
     }
