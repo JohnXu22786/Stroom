@@ -42,7 +42,6 @@ import 'trae_solo_connector.dart';
 import 'zed_hosted_connector.dart';
 import 'conol_chat.dart';
 import 'huggingchat_client.dart';
-import 'kimi_web_chat.dart';
 import 'yuanbao_chat.dart';
 import 'notrack_chat.dart';
 import 'arena_web.dart';
@@ -67,7 +66,6 @@ import 'm365_web.dart';
 import 'm365_web_authorization.dart';
 import 'twinmind_authorization.dart';
 import 'website_grant.dart';
-import 'kimi_web_authorization.dart';
 import 'twinmind_catalog.dart';
 import 'chatplayground_http.dart';
 import 'promptql_transport.dart';
@@ -652,18 +650,6 @@ abstract final class LlmConnectorRegistry {
       authTypes: {'graph_delegated'},
     ),
     if (!kIsWeb) LlmConnectorDefinition(
-      id: 'deepseek-web',
-      displayName: 'DeepSeek Web',
-      protocol: LlmNativeProtocol.openAIChatCompletions,
-      authTypes: {'session_token'},
-    ),
-    if (!kIsWeb) LlmConnectorDefinition(
-      id: 'kimi-web',
-      displayName: 'Kimi Web',
-      protocol: LlmNativeProtocol.openAIChatCompletions,
-      authTypes: {'session_token'},
-    ),
-    if (!kIsWeb) LlmConnectorDefinition(
       id: 'venice-web',
       displayName: 'Venice Web',
       protocol: LlmNativeProtocol.openAIChatCompletions,
@@ -1142,7 +1128,7 @@ abstract final class LlmConnectorRegistry {
         'devin-cli-agentic' => 'devin.acp',
         'auggie' => 'auggie.cli',
         'cursor' => 'cursor.agent_connect_rpc',
-        'trae' || 'syntx' || 'copilot-m365-web' || 'twinmind' || 'copilot-web' || 'promptql' || 'chatplayground' || 'adapta-web' || 'venice-web' || 'kimi-web' || 'deepseek-web' || 'm365-graph' || 'uc' => 'openai',
+        'trae' || 'syntx' || 'copilot-m365-web' || 'twinmind' || 'copilot-web' || 'promptql' || 'chatplayground' || 'adapta-web' || 'venice-web' || 'm365-graph' || 'uc' => 'openai',
         'bedrock' => 'openai',
         'openai-compatibility' ||
         'openai-api' ||
@@ -1212,7 +1198,7 @@ const _promptQlPrefix = 'stroom.llm.promptql.';
 const _playgroundPrefix = 'stroom.llm.chatplayground.';
 const _copilotWebPrefix = 'stroom.llm.copilot-web.';
 const _m365Prefix = 'stroom.llm.m365web.';
-const _websiteSessions = {'copilot-m365-web', 'syntx', 'twinmind', 'copilot-web', 'promptql', 'chatplayground', 'adapta-web', 'venice-web', 'kimi-web', 'deepseek-web', 'uc'};
+const _websiteSessions = {'copilot-m365-web', 'syntx', 'twinmind', 'copilot-web', 'promptql', 'chatplayground', 'adapta-web', 'venice-web', 'uc'};
 bool _websiteSessionReference(String ref) =>
     ref.startsWith(_m365Prefix) || ref.startsWith(_syntxPrefix) || ref.startsWith(_twinMindPrefix) || ref.startsWith(_copilotWebPrefix) || ref.startsWith(_promptQlPrefix) || ref.startsWith(_playgroundPrefix) || ref.startsWith(_adaptaPrefix) || ref.startsWith(_deepSeekWebPrefix) || ref.startsWith(_kimiWebPrefix) || ref.startsWith(_venicePrefix) || ref.startsWith(_ucPrefix);
 String _websiteSessionBinding(LlmAccount account) {
@@ -1224,16 +1210,6 @@ String _websiteSessionBinding(LlmAccount account) {
     if (kIsWeb) throw const LlmAccountConnectorException();
     final scope = jsonEncode([account.id, 'wss://substrate.office.com']);
     return '$_m365Prefix${crypto.sha256.convert(utf8.encode(scope))}.';
-  }
-  if (account.connectorType == 'deepseek-web') {
-    if (kIsWeb) throw const LlmAccountConnectorException();
-    final scope = jsonEncode([account.id, 'https://chat.deepseek.com']);
-    return '$_deepSeekWebPrefix${crypto.sha256.convert(utf8.encode(scope))}.';
-  }
-  if (account.connectorType == 'kimi-web') {
-    if (kIsWeb) throw const LlmAccountConnectorException();
-    final scope = jsonEncode([account.id, 'https://www.kimi.ai']);
-    return '$_kimiWebPrefix${crypto.sha256.convert(utf8.encode(scope))}.';
   }
   if (account.connectorType == 'venice-web') {
     if (kIsWeb) throw const LlmAccountConnectorException();
@@ -1479,7 +1455,7 @@ class LlmAccountConnectorService {
     if (rejectedAccess != null && cached != null && cached.access != rejectedAccess) return;
     if (ref != null && ref.startsWith(_websiteSessionBinding(account))) {
       if (rejectedAccess != null &&
-          const {'copilot-m365-web', 'twinmind', 'kimi-web'}.contains(account.connectorType)) {
+          const {'copilot-m365-web', 'twinmind'}.contains(account.connectorType)) {
         final until = _earlyWebRefresh[ref];
         // Duplicate failures may arrive while the next access is pending.
         if (cached == null && until != null) return;
@@ -2042,9 +2018,7 @@ class LlmAccountConnectorService {
   Future<String> _renewWebAccess(String site, String ref, String previous) async {
     final client = graphHttp();
     try {
-      final grant = site == 'kimi-web'
-          ? await renewKimiWeb(client, previous)
-          : site == 'twinmind'
+      final grant = site == 'twinmind'
           ? await twinAuthorization.renew(client, previous)
           : await webAuthorization.renew(client, previous);
       final lease = await LlmAccountMigrationService.acquireCredentialTransaction();
@@ -3243,7 +3217,7 @@ class LlmAccountConnectorService {
     await checkBinding();
     if (value == null) throw const LlmAccountConnectorException();
     final site = account.connectorType;
-    if (const {'twinmind', 'copilot-m365-web', 'kimi-web'}.contains(site) && value.startsWith('{')) {
+    if (const {'twinmind', 'copilot-m365-web'}.contains(site) && value.startsWith('{')) {
       final cached = _webAccess[ref];
       if (cached != null && cached.stored == value &&
           (maintenance == null || !websiteJwtExpired(cached.access, skew: 120)) &&
@@ -3273,8 +3247,8 @@ class LlmAccountConnectorService {
       noteRejectedWebsiteSession(account);
       throw const LlmConnectorAuthenticationRequired();
     }
-    if (const {'syntx', 'twinmind', 'chatplayground', 'kimi-web', 'adapta-web',
-        'copilot-web', 'uc', 'deepseek-web'}.contains(site) && websiteJwtExpired(value)) {
+    if (const {'syntx', 'twinmind', 'chatplayground', 'adapta-web',
+        'copilot-web', 'uc'}.contains(site) && websiteJwtExpired(value)) {
       noteRejectedWebsiteSession(account);
       throw const LlmConnectorAuthenticationRequired();
     }
@@ -3439,7 +3413,7 @@ class LlmAccountConnectorService {
     }
     if (_websiteSessions.contains(account.connectorType)) {
       _websiteSessionBinding(account);
-      if (const {'uc', 'venice-web', 'kimi-web', 'deepseek-web'}.contains(account.connectorType)) return account.models;
+      if (const {'uc', 'venice-web'}.contains(account.connectorType)) return account.models;
       if (!refreshRemote && account.models.isNotEmpty) return account.models;
       try {
         Future<String> credential() => readWebsiteSession(account);
@@ -7460,22 +7434,7 @@ class LlmAccountConnectorService {
         (secret != null || account.credentialRef == null)) {
       throw const LlmAccountConnectorException();
     }
-    if (account.connectorType == 'deepseek-web' && secret != null) {
-      final raw = secret.trim();
-      if (raw.startsWith('{') || raw.startsWith('[')) {
-        try {
-          final wrapper = jsonDecode(raw);
-          final token = wrapper is Map ? wrapper['value'] : null;
-          if (token is! String || token.isEmpty || RegExp(r'\s').hasMatch(token)) {
-            throw const LlmAccountConnectorException();
-          }
-          secret = token;
-        } on FormatException {
-          throw const LlmAccountConnectorException();
-        }
-      }
-    }
-    if (const {'kimi-web', 'twinmind'}.contains(account.connectorType) && account.authType == 'session_token' &&
+    if (account.connectorType == 'twinmind' && account.authType == 'session_token' &&
         secret != null && secret.startsWith('{')) {
       return _importWebsiteGrant(account, secret);
     }
@@ -7487,9 +7446,7 @@ class LlmAccountConnectorService {
       final client = graphHttp();
       try {
         _websiteSessionBinding(account);
-        final grant = account.connectorType == 'kimi-web'
-            ? await renewKimiWeb(client, secret, importing: true)
-            : await twinAuthorization.connect(client, secret);
+        final grant = await twinAuthorization.connect(client, secret);
         final saved = await _saveAccount(account, secret: grant.stored, webGrant: grant);
         _webAccess[saved.credentialRef!] = grant;
         return saved;
@@ -7590,7 +7547,7 @@ class LlmAccountConnectorService {
         (record) => record['id'] == account.id,
       );
       final previous = index < 0 ? null : currentRecords[index];
-      if (webGrant != null && const {'twinmind', 'kimi-web'}.contains(account.connectorType) &&
+      if (webGrant != null && account.connectorType == 'twinmind' &&
           (previous != null || account.credentialRef != null)) {
         final ref = account.credentialRef;
         if (previous == null || ref == null || previous['credentialRef'] != ref ||
@@ -7599,9 +7556,7 @@ class LlmAccountConnectorService {
           throw const LlmAccountConnectorException();
         }
         final prior = await credentialStore.read(ref);
-        if (prior == null || !(account.connectorType == 'kimi-web'
-            ? sameKimiUser(prior, webGrant)
-            : twinAuthorization.matchesPrevious(prior, webGrant))) {
+        if (prior == null || !twinAuthorization.matchesPrevious(prior, webGrant)) {
           throw const LlmAccountConnectorException();
         }
       }
@@ -7787,7 +7742,7 @@ class LlmAccountConnectorService {
         }
         // Previously routed turns must never inherit a replacement Cookie.
         if (secret != null &&
-            (reconnectWeb || (webGrant != null && const {'twinmind', 'kimi-web'}.contains(account.connectorType) && previousReference != null) ||
+            (reconnectWeb || (webGrant != null && account.connectorType == 'twinmind' && previousReference != null) ||
               binding == null || !reference.startsWith(binding) ||
                 ((account.authType == 'cookie' || _websiteSessions.contains(account.connectorType)) && previousReference != null &&
                     await credentialStore.read(previousReference) != secret))) {
@@ -8401,12 +8356,7 @@ class LlmAccountConnectorService {
     if (visibleSites.containsKey(account.connectorType)) {
       throw const LlmAccountConnectorException();
     }
-    if (account.connectorType == 'deepseek-web' && (account.models.isEmpty ||
-        account.models.any((m) => !const {'standard', 'expert'}.contains(m.upstreamModelId)))) {
-      throw const LlmAccountConnectorException();
-    }
-    if (account.connectorType == 'kimi-web' && (account.models.isEmpty ||
-        account.models.any((m) => !kimiWebModelIds.contains(m.upstreamModelId)))) {
+    if (const {'deepseek-web', 'kimi-web'}.contains(account.connectorType)) {
       throw const LlmAccountConnectorException();
     }
     if (_websiteSessions.contains(account.connectorType)) _websiteSessionBinding(account);

@@ -10,7 +10,6 @@ import 'conol_chat.dart';
 import 'freebuff_run.dart';
 import 'qwenwork.dart';
 import 'visible_chat.dart';
-import 'deepseek_chat_request.dart';
 import 'huggingchat_client.dart';
 import 'yuanbao_chat.dart';
 import 'notrack_chat.dart';
@@ -33,8 +32,6 @@ import 'adapta_chat.dart';
 import 'uc_persona_socket.dart';
 import 'uc_session.dart';
 import 'venice_web_chat.dart';
-import 'kimi_web_chat.dart';
-import '../providers/kimi_web_stream.dart';
 import '../ai_gateway/realtime_channel_unsupported.dart'
     if (dart.library.io) '../ai_gateway/realtime_channel_io.dart';
 import 'inner_ai_chat.dart';
@@ -303,8 +300,7 @@ class LlmConnectorHttpClient {
         throw const LlmConnectorHttpException();
       }
       final prompt = conolPrompt(body);
-      final effort = body['reasoning_effort'];
-      final messages = const {'chatplayground', 'adapta-web', 'venice-web', 'kimi-web', 'uc'}.contains(saved.connectorType) ? [
+      final messages = const {'chatplayground', 'adapta-web', 'venice-web', 'uc'}.contains(saved.connectorType) ? [
         for (final m in body['messages'] as List)
           <String,String>{'role': m['role'] as String, 'content': m['content'] as String},
       ] : null;
@@ -323,89 +319,6 @@ class LlmConnectorHttpClient {
         final secret = await accountService.readWebsiteSession(await checkedSession());
         await checkedSession();
         return secret;
-      }
-      if (saved.connectorType == 'deepseek-web') {
-        Stream<List<int>> completion() async* {
-          if (token.isCancelled) throw const LlmConnectorRequestCancelled();
-          final secret = await credential();
-          await onRequestSent?.call();
-          await checkedSession();
-          for (var attempt = 0; attempt < 2; attempt++) {
-            var exchanged = false;
-            var started = false;
-            if (attempt > 0 && await credential() != secret) throw const LlmConnectorHttpException();
-            final client = _dio.clone(options: BaseOptions(
-              connectTimeout: const Duration(seconds: 10),
-              headers: {'Authorization': 'Bearer $secret'},
-            ));
-            try {
-              final current = await client.get<Object?>(
-                'https://chat.deepseek.com/api/v0/users/current',
-                options: Options(followRedirects: false, receiveTimeout: const Duration(seconds: 15)),
-                cancelToken: token,
-              );
-              final profile = current.data;
-              if (profile is Map && profile['code'] == 40003) {
-                throw const LlmConnectorAuthenticationRequired();
-              }
-              if (current.statusCode != 200 || profile is! Map ||
-                  (profile['code'] != null && profile['code'] != 0)) {
-                throw const LlmConnectorHttpException();
-              }
-              final data = profile['data'];
-              if (data is Map && data['biz_code'] != null && data['biz_code'] != 0) {
-                throw const LlmConnectorHttpException();
-              }
-              final info = data is Map ? data['biz_data'] : profile['biz_data'];
-              final access = info is Map ? info['token'] : null;
-              if (access is! String || !RegExp(r'^[!-~]+$').hasMatch(access)) {
-                throw const LlmConnectorHttpException();
-              }
-              if (await credential() != secret) throw const LlmConnectorHttpException();
-              if (token.isCancelled) throw const LlmConnectorRequestCancelled();
-              client.options.headers['Authorization'] = 'Bearer $access';
-              exchanged = true;
-              await for (final bytes in DeepSeekChatRequest.granted(
-                authorizedClient: client,
-                model: modelId,
-                eligibleModes: const {'standard': DeepSeekChatMode.standard, 'expert': DeepSeekChatMode.expert},
-                body: body,
-                cancelToken: token,
-              )) {
-                started = true;
-                yield bytes;
-              }
-              return;
-            } on LlmConnectorAuthenticationRequired {
-              if (exchanged) {
-                if (!started && attempt == 0) continue;
-                throw const LlmConnectorHttpException();
-              }
-              accountService.noteRejectedWebsiteSession(saved);
-              rethrow;
-            } on DioException catch (error) {
-              if (token.isCancelled) throw const LlmConnectorRequestCancelled();
-              if (error.response?.statusCode == 401 || error.response?.statusCode == 403) {
-                final denial = error.response?.data;
-                final rejected = error.response?.statusCode == 401 ||
-                    (denial is Map && denial['code'] == 40003);
-                if (exchanged) {
-                  if (!started && attempt == 0 && rejected) continue;
-                  throw const LlmConnectorHttpException();
-                }
-                // Generic 403 can reflect a site restriction.
-                if (!rejected) {
-                  throw const LlmConnectorHttpException();
-                }
-                accountService.noteRejectedWebsiteSession(saved);
-                throw const LlmConnectorAuthenticationRequired();
-              }
-              if (error.response?.statusCode == 429) throw DeepSeekRateLimited();
-              throw const LlmConnectorHttpException();
-            }
-          }
-        }
-        return LlmConnectorResponse(statusCode: 200, body: completion(), observation: LlmConnectorObservation());
       }
       Stream<AIStreamEvent> events() async* {
         if (token.isCancelled) throw const LlmConnectorRequestCancelled();
@@ -430,32 +343,6 @@ class LlmConnectorHttpClient {
               rethrow;
             }
             yield AIStreamEvent(text);
-            return;
-          }
-          if (saved.connectorType == 'kimi-web') {
-            await checkedSession();
-            try {
-              await for (final event in KimiWebChat.send(
-                authorizedClient: _dio,
-                session: session,
-                body: {
-                  'model': modelId,
-                  'messages': messages,
-                  if (effort != null) 'reasoning_effort': effort,
-                },
-                cancelToken: token,
-              )) {
-                yield event;
-              }
-            } on KimiUnauthenticated {
-              throw const LlmConnectorAuthenticationRequired();
-            } on DioException catch (error) {
-              if (token.isCancelled) throw const LlmConnectorRequestCancelled();
-              if (error.response?.statusCode == 401) {
-                throw const LlmConnectorAuthenticationRequired();
-              }
-              rethrow;
-            }
             return;
           }
           if (saved.connectorType == 'venice-web') {

@@ -130,8 +130,6 @@ Set<String> llmRoutedChatSupportedConnectorTypes(String endpointType) =>
     'adapta-web',
     'venice-web',
     'promptql',
-    'kimi-web',
-    'deepseek-web',
     'm365-graph',
     'uc',
           'cloudflare-ai',

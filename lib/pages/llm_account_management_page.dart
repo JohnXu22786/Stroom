@@ -25,7 +25,6 @@ import '../services/llm_connector_service.dart';
 import '../services/t3_web_chat.dart' show hasT3SessionCookie;
 import '../services/conol_chat.dart';
 import '../services/huggingchat_client.dart';
-import '../services/kimi_web_chat.dart';
 import '../services/yuanbao_chat.dart';
 import '../services/notrack_chat.dart';
 import '../services/arena_web.dart';
@@ -384,8 +383,6 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
             'gemini': 'Gemini',
             'google-ultra': 'Google AI Ultra',
             'antigravity-personal': 'Antigravity',
-            'deepseek': 'DeepSeek',
-            'moonshot': 'Kimi',
           }.entries)
             if (_canAuthorizePersonal(gateway, entry.key)) entry.key: entry.value,
         },
@@ -3867,9 +3864,7 @@ Uri? _websiteLogin(String connector, String auth, Object? base) {
   if (kIsWeb) return null;
   final address = switch (auth) {
     'session_token' => const {
-      'deepseek-web': 'https://chat.deepseek.com',
       'copilot-m365-web': 'https://m365.cloud.microsoft/chat',
-      'kimi-web': 'https://www.kimi.ai',
       'copilot-web': 'https://copilot.microsoft.com',
       'venice-web': 'https://venice.ai',
       'uc': 'https://uncensored.com',
@@ -7132,7 +7127,6 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     final cookie = _authType == 'cookie';
     final websiteLogin = _websiteLoginUri;
     final modelMenu = switch (_connectorType) {
-      'kimi-web' => ('kimi', kimiWebModelIds),
       'uc' => ('uc', ucModelSuggestions),
       _ when cookie && _endpoint.text.trim() == zenMuxStudioBase => ('studio', studioModelSuggestions),
       'venice-web' => ('venice', veniceModelSuggestions),
@@ -8169,8 +8163,6 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                     ),
                   ),
                   Text(websiteLogin.host),
-                  if (_connectorType == 'kimi-web')
-                    const Text('access_token / {"refresh_token":"…"}'),
                 if (_connectorType == 'twinmind' &&
                     const String.fromEnvironment('STROOM_TWINMIND_FIREBASE_PROJECT').isNotEmpty &&
                     const String.fromEnvironment('STROOM_TWINMIND_FIREBASE_API_KEY').isNotEmpty) ...[
@@ -8390,9 +8382,9 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                     ),
                   ),
                 ),
-              if (!_details && (const {'uc', 'venice-web', 'kimi-web'}.contains(_connectorType) || cookie && const {claudeWebBase, arenaBase, zenMuxStudioBase, yuanbaoBase, vercelBase, t3Base}.contains(_endpoint.text.trim())))
+              if (!_details && (const {'uc', 'venice-web'}.contains(_connectorType) || cookie && const {claudeWebBase, arenaBase, zenMuxStudioBase, yuanbaoBase, vercelBase, t3Base}.contains(_endpoint.text.trim())))
                 TextField(
-                  key: ValueKey(_endpoint.text.trim() == claudeWebBase ? 'llm_claude_web_models' : _endpoint.text.trim() == arenaBase ? 'llm_arena_models' : _connectorType == 'kimi-web' ? 'llm_kimi_web_models' : _connectorType == 'venice-web' ? 'llm_venice_models' : _connectorType == 'uc' ? 'llm_uc_models' : _endpoint.text.trim() == vercelBase ? 'llm_v0_models' : _endpoint.text.trim() == t3Base ? 'llm_t3_models' : _endpoint.text.trim() == yuanbaoBase ? 'llm_yuanbao_models' : 'llm_zenmux_models'),
+                  key: ValueKey(_endpoint.text.trim() == claudeWebBase ? 'llm_claude_web_models' : _endpoint.text.trim() == arenaBase ? 'llm_arena_models' : _connectorType == 'venice-web' ? 'llm_venice_models' : _connectorType == 'uc' ? 'llm_uc_models' : _endpoint.text.trim() == vercelBase ? 'llm_v0_models' : _endpoint.text.trim() == t3Base ? 'llm_t3_models' : _endpoint.text.trim() == yuanbaoBase ? 'llm_yuanbao_models' : 'llm_zenmux_models'),
                   controller: _models,
                   maxLines: 3,
                   minLines: 1,
@@ -8429,7 +8421,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                             },
                           )
                         : null,
-                    hintText: const {'uc', 'venice-web', 'kimi-web'}.contains(_connectorType) || const {vercelBase,t3Base}.contains(_endpoint.text.trim()) ? null : _endpoint.text.trim() == yuanbaoBase ? 'hunyuan\ndeepseek-r1' : 'deepseek/deepseek-chat',
+                    hintText: const {'uc', 'venice-web'}.contains(_connectorType) || const {vercelBase,t3Base}.contains(_endpoint.text.trim()) ? null : _endpoint.text.trim() == yuanbaoBase ? 'hunyuan\ndeepseek-r1' : 'deepseek/deepseek-chat',
                   ),
                 ),
               if (!_details) options,
@@ -9326,7 +9318,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     final subscription = subscriptionGateways.contains(_providerPresetId);
     if (!subscription) {
       final newWebsite = widget.account == null &&
-          (const {'uc', 'venice-web', 'kimi-web'}.contains(_connectorType) ||
+          (const {'uc', 'venice-web'}.contains(_connectorType) ||
               (_authType == 'cookie' &&
                   const {zenMuxStudioBase, yuanbaoBase, vercelBase, t3Base}
                       .contains(_endpoint.text.trim())));
@@ -9338,20 +9330,12 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         modelLines.add(parts);
       }
     }
-    if ((const {'uc', 'venice-web', 'kimi-web'}.contains(_connectorType) || _authType == 'cookie' && const {vercelBase,t3Base}.contains(_endpoint.text.trim())) && modelLines.isEmpty) {
+    if ((const {'uc', 'venice-web'}.contains(_connectorType) || _authType == 'cookie' && const {vercelBase,t3Base}.contains(_endpoint.text.trim())) && modelLines.isEmpty) {
       setState(() => _error = AppLocalizations.of(context)?.llmAccountUiUpstreamModels ?? '上游模型与能力');
       return;
     }
     if (_connectorType == 'copilot-m365-web' && modelLines.isEmpty) {
       modelLines.add(['m365-web-chat']);
-    }
-    if (_connectorType == 'deepseek-web' && modelLines.isEmpty) {
-      modelLines.addAll([['standard'], ['expert']]);
-    }
-    if (_connectorType == 'kimi-web' &&
-        modelLines.any((line) => !kimiWebModelIds.contains(line.first))) {
-      setState(() => _error = 'Kimi Web · k3, k2d6');
-      return;
     }
     if (_authType == 'cookie' && _endpoint.text.trim() == yuanbaoBase &&
         (modelLines.isEmpty || modelLines.any((line) => !supportsYuanbao(line.first)))) {
@@ -9698,7 +9682,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       }.contains(widget.account?.connectorType)) {
         modelConfig.remove('apiProtocolOverride');
       }
-      if (const {'uc', 'venice-web', 'kimi-web', 'deepseek-web', 'copilot-m365-web'}.contains(_connectorType) || _authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, museBase, geminiWebBase, claudeWebBase, arenaBase, notrackBase, blackboxBase, hyperAgentBase, poeWebBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(endpoint)) {
+      if (const {'uc', 'venice-web', 'copilot-m365-web'}.contains(_connectorType) || _authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, museBase, geminiWebBase, claudeWebBase, arenaBase, notrackBase, blackboxBase, hyperAgentBase, poeWebBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(endpoint)) {
         capabilities['chat'] ??= true;
         capabilities['streaming'] ??= true;
       }
@@ -11415,7 +11399,6 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
               (switch (provider.id) {
                 'uc' => ucModelSuggestions.contains(query),
                 'venice-web' => veniceModelSuggestions.contains(query),
-                'kimi-web' => kimiWebModelIds.contains(query),
                 _ => false,
               }) ||
               (unavailableRouteWarningVisible &&

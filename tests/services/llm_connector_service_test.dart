@@ -1292,116 +1292,22 @@ void main() {
     });
   }
 
-  test('DeepSeek maintenance checks wrapped JWT expiry and accepts opaque replacements', () async {
-    final accounts = LlmAccountConnectorService(
-      preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(),
-    );
-    final saved = await accounts.saveAccount(LlmAccount(
-      id: 'web', displayName: 'Web', connectorType: 'deepseek-web',
-      authType: 'session_token', status: LlmAccountStatus.ready,
-      models: [_upstreamModel('standard')],
-    ), secret: jsonEncode({'value': 'mock.eyJleHAiOjF9.signature'}));
-    await accounts.maintainWebsiteSessions(active: () => true);
-    expect((await accounts.getAccount(saved.id))!.status, LlmAccountStatus.needsAttention);
-    final replacement = await accounts.saveAccount(saved, secret: 'opaque-session');
-    await accounts.maintainWebsiteSessions(active: () => true);
-    expect(await accounts.readWebsiteSession(replacement), 'opaque-session');
-    expect((await accounts.getAccount(saved.id))!.status, LlmAccountStatus.ready);
-  });
-
-  for (final (expired, createStatus, completionDenied) in [
-    (false, 200, false), (true, 200, false), (true, 403, false), (true, 200, true),
-  ])
-  test('DeepSeek Web sends the saved session only to chat.deepseek.com expired=$expired create=$createStatus completion=$completionDenied', () async {
-    final dio = Dio();
-    final accounts = LlmAccountConnectorService(preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(), dio: dio);
-    final saved = await accounts.saveAccount(LlmAccount(
-      id: 'web', displayName: 'Web', connectorType: 'deepseek-web', authType: 'session_token', status: LlmAccountStatus.ready,
-      models: [LlmUpstreamModel(id: 'model-standard', upstreamModelId: 'standard',
-        displayName: 'standard', capabilities: const {'chat': true, 'streaming': true})],
-    ), secret: expired ? 'mock' : jsonEncode({'value': 'session-mock', 'extra': 'discard'}));
-    for (final invalid in ['{}', '[1]', '{broken', jsonEncode({'value':null}), jsonEncode({'value':'a b'})]) {
-      await expectLater(() => accounts.saveAccount(saved, secret: invalid),
-          throwsA(isA<LlmAccountConnectorException>()));
-    }
-    final paths = <String>[];
-    dio.interceptors.add(InterceptorsWrapper(onRequest: (request, handler) {
-      paths.add(request.uri.path);
-      expect(request.uri.origin, 'https://chat.deepseek.com');
-      if (request.uri.path == '/api/v0/users/current') {
-        expect(request.followRedirects, isFalse);
-        expect(request.headers['Authorization'], expired ? 'Bearer replacement' : 'Bearer session-mock');
-        handler.resolve(Response(requestOptions: request, statusCode: 200, data: {
-          'code': 0, 'data': {'biz_code': 0, 'biz_data': {'token': 'turn-${paths.length}'}}
-        }));
-        return;
-      }
-      final exchangedAt = paths.lastIndexOf('/api/v0/users/current') + 1;
-      expect(request.headers['Authorization'], 'Bearer turn-$exchangedAt');
-      if (completionDenied && paths.length == 3) {
-        handler.resolve(Response<ResponseBody>(requestOptions: request, statusCode: 403,
-          headers: Headers.fromMap({'content-type': ['application/json; charset=utf-8']}),
-          data: ResponseBody.fromString(jsonEncode({'code': 40003}), 403)));
-        return;
-      }
-      if (expired && !completionDenied && paths.length == 2) {
-        handler.resolve(Response(requestOptions: request, statusCode: createStatus, data: {'code':40003}));
-        return;
-      }
-      handler.resolve(Response(requestOptions: request, statusCode: 200,
-        headers: Headers.fromMap({'content-type': ['text/event-stream']}),
-        data: request.uri.path.endsWith('/completion') ? ResponseBody.fromString('data: {"p":"response/fragments","v":{"type":"ANSWER","content":"reply"}}\n\ndata: {"p":"response/status","v":"FINISHED"}\n\n', 200, headers: const {'content-type': ['text/event-stream']}) :
-            {'biz_data': {'chat_session': {'id': 'owned'}}}));
-    }));
-    final client = LlmConnectorHttpClient(accountService: accounts, dio: dio);
-    final group = LlmModelGroup(id: 'custom', displayName: 'Custom', members: [
-      LlmModelGroupMember(accountId: saved.id, localModelId: saved.models.single.id, upstreamModelId: 'standard'),
-    ]);
-    await accounts.saveModelGroup(group);
-    final runtime = LlmChatRoutingRuntime(accountService: accounts, connectorClient: client,
-      routingService: LlmRoutingService(accountService: accounts,
-        stateStore: LlmRoutingStateStore(preferences: accounts.preferences), concurrency: LlmConcurrencyReservations()));
-    final route = LlmRoutedChatProvider(runtime: Future.value(runtime), groupId: group.id,
-      localModelId: saved.models.single.id, endpointType: 'openai.chat_completions');
-    final rejection = InterceptorsWrapper(onRequest: (request, handler) {
-      expect(request.uri.path, '/api/v0/users/current');
-      handler.reject(DioException.badResponse(
-        statusCode: 403, requestOptions: request,
-        response: Response(requestOptions: request, statusCode: 403,
-          data: expired ? {'code': 40003} : 'Access denied'),
-      ));
+  for (final site in ['deepseek-web', 'kimi-web']) {
+    test('$site cannot be registered or imported', () async {
+      expect(LlmConnectorRegistry.find(site), isNull);
+      expect(LlmConnectorRegistry.isTextOnlyWebsiteSession(site), isFalse);
+      final service = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(),
+      );
+      await expectLater(service.saveAccount(LlmAccount(
+        id: 'retired', displayName: 'Web', connectorType: site,
+        authType: 'session_token', status: LlmAccountStatus.ready,
+        models: [_upstreamModel(site == 'kimi-web' ? 'k3' : 'standard')],
+      ), secret: 'mock'), throwsA(isA<LlmAccountConnectorException>()));
     });
-    dio.interceptors.insert(0, rejection);
-    final denied = await client.request(account: saved, modelId: 'standard', stream: true,
-      body: const {'model':'standard', 'messages':[{'role':'user','content':'hello'}]});
-    await expectLater((denied.body as Stream).drain<void>(),
-      throwsA(expired ? isA<LlmConnectorAuthenticationRequired>() : isA<LlmConnectorHttpException>()));
-    expect((await accounts.getAccount(saved.id))!.status,
-        expired ? LlmAccountStatus.needsAttention : LlmAccountStatus.ready);
-    dio.interceptors.remove(rejection);
-    if (expired) await accounts.saveAccount(saved, secret: 'replacement');
-    final events = route.chatStream(const [{'role':'user','content':'hello'}]);
-    expect(await events.map((event) => event.text).join(), 'reply');
-    final turn = ['/api/v0/users/current','/api/v0/chat_session/create','/api/v0/chat/completion','/api/v0/chat_session/delete'];
-    final first = [if (expired) ...turn.take(completionDenied ? 4 : 2), ...turn];
-    expect(paths, first);
-    final config = buildLlmModelGroupProviderConfigs(accounts: [saved], groups: [group]).single;
-    final entries = ProviderEntriesState(entries: [
-      ProviderEntry(id: 'custom', type: 'llm', name: 'Custom', configs: [config]),
-    ]);
-    final adapter = ChatAdapter(routingRuntime: Future.value(runtime))..configure(entries);
-    addTearDown(adapter.dispose);
-    expect(adapter.availableModels(entries), hasLength(1));
-    final service = adapter.getOrCreateService('deepseek-task', entriesState: entries,
-        modelReference: {'configId': config.id, 'modelId': config.models.single.id});
-    // ignore: invalid_use_of_visible_for_testing_member
-    final task = service!.provider!.chatStream(const [{'role':'user','content':'hello'}]);
-    expect(await task.map((event) => event.text).join(), 'reply');
-    expect(paths, [...first, ...turn]);
-    expect(dio.options.headers['Authorization'], isNull);
-  });
+  }
 
-  for (final site in ['copilot-m365-web', 'promptql', 'syntx', 'twinmind', 'copilot-web', 'chatplayground', 'adapta-web', 'uc','venice-web','kimi-web']) {
+  for (final site in ['copilot-m365-web', 'promptql', 'syntx', 'twinmind', 'copilot-web', 'chatplayground', 'adapta-web', 'uc','venice-web']) {
     final m365 = site == 'copilot-m365-web';
     const m365Token = 'mock.eyJvaWQiOiIxMTExMTExMS0yMjIyLTQzMzMtODQ0NC01NTU1NTU1NTU1NTUiLCJ0aWQiOiIxMTExMTExMS0yMjIyLTQzMzMtODQ0NC01NTU1NTU1NTU1NTUiLCJhdWQiOiJodHRwczovL3N1YnN0cmF0ZS5vZmZpY2UuY29tIiwiZXhwIjo0MTAyNDQ0ODAwLCJzY3AiOiJNMzY1Q2hhdC5SZWFkIHN5ZG5leS5yZWFkd3JpdGUifQ.mock';
     final pq = site == 'promptql';

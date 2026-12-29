@@ -46,7 +46,6 @@ class _Storage implements LlmAccountPreferences, LlmCredentialStore {
 void main() {
   for (final site in [
     'promptql',
-    'kimi-web',
     'venice-web',
     'uc',
     'adapta-web',
@@ -60,7 +59,7 @@ void main() {
       );
     });
   }
-  test('Kimi session storage follows platform policy', () async {
+  test('Kimi website sessions stay disabled on every platform', () async {
     final store = _Storage();
     final service = LlmAccountConnectorService(
       preferences: store,
@@ -84,7 +83,7 @@ void main() {
       utf8.encode(jsonEncode(['local', 'https://www.kimi.ai'])),
     );
     final prefix = 'stroom.llm.kimi-web.$binding.';
-    if (kIsWeb) {
+    {
       final restored = LlmAccount.fromMap({
         ...account.toMap(),
         'credentialRef': '${prefix}mock',
@@ -102,10 +101,6 @@ void main() {
       expect(store.reads, 0);
       expect(store.secrets, isEmpty);
       expect(store.prefs, isEmpty);
-    } else {
-      final saved = await service.saveAccount(account, secret: 'mock');
-      expect(saved.credentialRef, startsWith(prefix));
-      expect(await service.readWebsiteSession(saved), 'mock');
     }
   });
 }
