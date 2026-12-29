@@ -32,16 +32,11 @@ void main() {
         throwsA(isA<WebsiteReauthorization>()));
     await expectLater(renewKimiWeb(client('a', status: 429), previous), throwsFormatException);
   });
-  test('legacy scope excludes official APIs, M365 and retained web services', () {
-    for (final id in ['uc', 'venice-web', 'adapta-web', 'copilot-web', 'syntx', 'promptql', 'chatplayground']) {
-      expect(legacyWebsite(id, 'session_token', null), isTrue);
+  test('manual website imports exclude API and delegated accounts', () {
+    expect(manualWebsiteImports, hasLength(13));
+    expect(manualWebsiteImports, containsAll(['copilot-web', 'uc', 'notion-web', 'inner-ai']));
+    for (final id in ['copilot-m365-web', 'github', 'openai-compatibility', 'v0-web']) {
+      expect(manualWebsiteImports, isNot(contains(id)));
     }
-    for (final host in ['app.notion.com', 'gateway.meta.ai', 'platformapi.innerai.com',
-      'huggingface.co', 'hyperagent.com', 't3.chat']) {
-      expect(legacyWebsite('custom-openai-endpoint', 'cookie', 'https://$host/api'), isTrue);
-      expect(legacyWebsite('custom-openai-endpoint', 'api_key', 'https://$host/api'), isFalse);
-    }
-    expect(legacyWebsite('copilot-m365-web', 'session_token', null), isFalse);
-    expect(legacyWebsite('custom-openai-endpoint', 'cookie', 'https://v0.dev/api'), isFalse);
   });
 }

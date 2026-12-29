@@ -6820,14 +6820,28 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 : () => setState(() => _step = _AccountStep.configure),
             onChanged: (value) {
               FocusScope.of(context).unfocus();
-              if (value == 'conol-web|cookie') {
+              if (const {'conol-web|cookie', 'huggingchat|cookie', 'inner-ai|cookie'}.contains(value)) {
+                final inner = value == 'inner-ai|cookie';
+                final hugging = value == 'huggingchat|cookie';
                 _handleConnectorSelection('custom-openai-endpoint|cookie');
                 setState(() {
                   _credential.clear();
                   _models.clear();
-                  _endpoint.text = conolBase;
+                  _endpoint.text = inner ? innerAiBase : hugging ? huggingChatBase : conolBase;
                   _apiProtocol = 'openai.chat_completions';
-                  _suggestName('Conol');
+                  _suggestName(inner ? 'Inner.ai' : hugging ? 'HuggingChat' : 'Conol');
+                  _step = _AccountStep.configure;
+                });
+                return;
+              }
+              if (value == 'notion-web|cookie') {
+                _handleConnectorSelection('custom-openai-endpoint|cookie');
+                setState(() {
+                  _credential.clear();
+                  _models.clear();
+                  _endpoint.text = notionBase;
+                  _apiProtocol = 'openai.chat_completions';
+                  _suggestName('Notion AI');
                   _step = _AccountStep.configure;
                 });
                 return;
@@ -6856,17 +6870,31 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 });
                 return;
               }
-              if (value == 'gemini-web|cookie' || value == 'lmarena|cookie' || value == 'claude-web|cookie') {
+              if (value == 'hyperagent|cookie') {
+                _handleConnectorSelection('custom-openai-endpoint|cookie');
+                setState(() {
+                  _credential.clear();
+                  _models.text = 'sonnet-latest\nopus-latest\nfable-latest';
+                  _endpoint.text = hyperAgentBase;
+                  _apiProtocol = 'openai.chat_completions';
+                  _suggestName('HyperAgent');
+                  _step = _AccountStep.configure;
+                });
+                return;
+              }
+              if (value == 'muse-spark-web|cookie' || value == 'gemini-web|cookie' || value == 'lmarena|cookie' || value == 'claude-web|cookie') {
                 final claude = value == 'claude-web|cookie';
                 _handleConnectorSelection('custom-openai-endpoint|cookie');
                 setState(() {
                   _credential.clear();
                   _models.clear();
                   final gemini = value == 'gemini-web|cookie';
+                  final muse = value == 'muse-spark-web|cookie';
+                  if (muse) _models.text = museModel;
                   if (gemini) _models.text = geminiWebModel;
-                  _endpoint.text = gemini ? geminiWebBase : claude ? claudeWebBase : arenaBase;
+                  _endpoint.text = muse ? museBase : gemini ? geminiWebBase : claude ? claudeWebBase : arenaBase;
                   _apiProtocol = 'openai.chat_completions';
-                  _suggestName(gemini ? 'Gemini Web' : claude ? 'Claude Web' : 'Arena');
+                  _suggestName(muse ? 'Meta AI Web' : gemini ? 'Gemini Web' : claude ? 'Claude Web' : 'Arena');
                   _step = _AccountStep.configure;
                 });
                 return;
@@ -6895,17 +6923,18 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 });
                 return;
               }
-              if (value == 'v0-web|cookie' || value == 'perplexity-web|cookie' || value == 'yuanbao-web|cookie' || value == 'notrack-web|cookie') {
+              if (value == 'v0-web|cookie' || value == 'perplexity-web|cookie' || value == 't3-web|cookie' || value == 'yuanbao-web|cookie' || value == 'notrack-web|cookie') {
                 final perplexity = value == 'perplexity-web|cookie';
                 final v0 = value == 'v0-web|cookie';
+                final t3 = value == 't3-web|cookie';
                   final notrack = value == 'notrack-web|cookie';
                 _handleConnectorSelection('custom-openai-endpoint|cookie');
                 setState(() {
                   _credential.clear();
-                  _models.text = perplexity ? perplexityModels.keys.join('\n') : v0 ? '' : notrack ? notrackModel : 'hunyuan';
-                  _endpoint.text = perplexity ? perplexityBase : v0 ? vercelBase : notrack ? notrackBase : yuanbaoBase;
+                  _models.text = perplexity ? perplexityModels.keys.join('\n') : v0 || t3 ? '' : notrack ? notrackModel : 'hunyuan';
+                  _endpoint.text = perplexity ? perplexityBase : v0 ? vercelBase : t3 ? t3Base : notrack ? notrackBase : yuanbaoBase;
                   _apiProtocol = 'openai.chat_completions';
-                  _suggestName(perplexity ? 'Perplexity' : v0 ? 'v0' : notrack ? 'Notrack' : 'Yuanbao');
+                  _suggestName(perplexity ? 'Perplexity' : v0 ? 'v0' : t3 ? 'T3' : notrack ? 'Notrack' : 'Yuanbao');
                   _step = _AccountStep.configure;
                 });
                 return;
@@ -8119,6 +8148,8 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                     Text(l10n?.llmWebsiteManualReturn ?? '登录后请返回此处，手动填写凭据并保存。'),
                   const SizedBox(height: 8),
                 ],
+                if (cookie && _endpoint.text.trim() == t3Base)
+                  const Text('Cookie · convex-session-id=…'),
                 if (cookie && _endpoint.text.trim() == museBase)
                   const Text('ecto_1_sess=…; Authorization=…'),
                 if (cookie && _endpoint.text.trim() == geminiWebBase) ...[
@@ -10055,6 +10086,9 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     if (_authType == 'cookie' &&
         (secret.isNotEmpty || !widget.hasCredential || credentialIdentityChanged) &&
         (!LlmConnectorRegistry.acceptsCookieValue(secret) ||
+            (_endpoint.text.trim() == t3Base &&
+                !secret.split(';').any((part) =>
+                    RegExp(r'^convex-session-id=\S+$').hasMatch(part.trim()))) ||
             (_endpoint.text.trim() == innerAiBase && innerAiToken(secret) == null) ||
             (_endpoint.text.trim() == zenMuxStudioBase &&
                 !secret.split(';').any((s) => s.trim().startsWith('ctoken='))))) {
@@ -11283,7 +11317,6 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
           (_featuredBrand(preset.id)?.toLowerCase().contains(query) ?? false);
     }).toList();
     final matches = widget.providers.where((provider) {
-      if (legacyWebsiteConnectors.contains(provider.id)) return false;
       // New Graph accounts need the dedicated delegated sign-in above configuration.
       if (provider.id == 'm365-graph' && !widget.allowUnavailableAuth) {
         return false;
@@ -11339,11 +11372,15 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
                       .contains(query)));
     }).toList();
     final groups = <String, List<({String name, String id, Widget row})>>{};
+    const manual = 'manual-website-import';
+    final manualLabel = '$importLabel · Cookie / Token';
     const more = 'more-providers';
     final moreLabel = MaterialLocalizations.of(context).moreButtonTooltip;
     const custom = 'openai-compatibility';
     void add(String name, String id, Widget row) {
-      final vendor = id == custom ? '' : _featuredBrand(id) ?? more;
+      final vendor = manualWebsiteImports.contains(id)
+          ? manual
+          : id == custom ? '' : _featuredBrand(id) ?? more;
       (groups[vendor] ??= []).add((name: name, id: id, row: row));
     }
 
@@ -11369,6 +11406,24 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
       return false;
     }
     final select = widget.onChanged;
+    if (matchesCookie('inner-ai', 'inner.ai innerai inner-ai cookie')) {
+      add('Inner.ai', 'inner-ai', ListTile(
+        key: const ValueKey('llm_innerai_cookie'),
+        leading: const Icon(Icons.cookie_outlined, size: 30),
+        title: const ConstrainedText('Inner.ai', maxLines: 1),
+        subtitle: Text('$importLabel · Cookie · token=… · platformapi.innerai.com · chatapi.innerai.com'),
+        onTap: () => select('inner-ai|cookie'),
+      ));
+    }
+    if (matchesCookie('notion-web', 'notion ai notion-web cookie')) {
+      add('Notion AI', 'notion-web', ListTile(
+        key: const ValueKey('llm_notion_cookie'),
+        leading: const Icon(Icons.cookie_outlined, size: 30),
+        title: const ConstrainedText('Notion AI', maxLines: 1),
+        subtitle: Text('$importLabel · Cookie'),
+        onTap: () => select('notion-web|cookie'),
+      ));
+    }
     if (matchesCookie('dola-web', 'dola dola-web cookie', dolaModels)) {
       add('Dola', 'dola-web', ListTile(
         key: const ValueKey('llm_dola_cookie'),
@@ -11387,6 +11442,15 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         onTap: () => select('v0-web|cookie'),
       ));
     }
+    if (matchesCookie('t3-web', 't3 t3-web cookie', t3ModelSuggestions)) {
+      add('T3', 't3-web', ListTile(
+        key: const ValueKey('llm_t3_cookie'),
+        leading: const Icon(Icons.cookie_outlined, size: 30),
+        title: const ConstrainedText('T3', maxLines: 1),
+        subtitle: Text('$importLabel · Cookie · t3.chat'),
+        onTap: () => select('t3-web|cookie'),
+      ));
+    }
     if (matchesCookie('grok-web', 'grok grok-web cookie', grokModes)) {
       add('Grok', 'grok-web', ListTile(
         key: const ValueKey('llm_grok_cookie'),
@@ -11403,6 +11467,24 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         title: const ConstrainedText('Perplexity', maxLines: 1),
         subtitle: Text('$importLabel · Cookie · ${l10n?.assistantWebSearch ?? '联网搜索'} · Auto / Sonar'),
         onTap: () => select('perplexity-web|cookie'),
+      ));
+    }
+    if (matchesCookie('hyperagent', 'hyperagent cookie', const ['sonnet-latest','opus-latest','fable-latest'])) {
+      add('HyperAgent', 'hyperagent', ListTile(
+        key: const ValueKey('llm_hyperagent_cookie'),
+        leading: const Icon(Icons.cookie_outlined, size: 30),
+        title: const ConstrainedText('HyperAgent', maxLines: 1),
+        subtitle: Text('$importLabel · Cookie · Sonnet / Opus / Fable'),
+        onTap: () => select('hyperagent|cookie'),
+      ));
+    }
+    if (matchesCookie('muse-spark-web', 'meta ai web muse-spark-web gateway.meta.ai cookie', const [])) {
+      add('Meta AI Web', 'muse-spark-web', ListTile(
+        key: const ValueKey('llm_muse_web_cookie'),
+        leading: const Icon(Icons.cookie_outlined, size: 30),
+        title: const ConstrainedText('Meta AI Web', maxLines: 1),
+        subtitle: Text('$importLabel · Cookie + Authorization · gateway.meta.ai'),
+        onTap: () => select('muse-spark-web|cookie'),
       ));
     }
     if (matchesCookie('gemini-web', 'gemini web gemini-web gemini.google.com cookie', const [])) {
@@ -11466,6 +11548,15 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         title: const ConstrainedText('Yuanbao', maxLines: 1),
         subtitle: Text('$importLabel · Cookie'),
         onTap: () => select('yuanbao-web|cookie'),
+      ));
+    }
+    if (matchesCookie('huggingchat', 'huggingchat hugging face cookie')) {
+      add('HuggingChat', 'huggingchat', ListTile(
+        key: const ValueKey('llm_huggingchat_cookie'),
+        leading: const Icon(Icons.cookie_outlined, size: 30),
+        title: const ConstrainedText('HuggingChat', maxLines: 1),
+        subtitle: Text('$importLabel · Cookie'),
+        onTap: () => select('huggingchat|cookie'),
       ));
     }
     if (matchesCookie('conol-web', 'conol conol-web cookie')) {
@@ -11622,8 +11713,9 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
       });
       rows.addAll(options.map((item) => item.row));
     } else {
-      final brands = groups.keys.where((name) => name != more).toList()
+      final brands = groups.keys.where((name) => name != more && name != manual).toList()
         ..sort(_comparePickerText);
+      if (groups.containsKey(manual)) brands.add(manual);
       if (groups.containsKey(more)) brands.add(more);
       for (final vendor in brands) {
         final items = groups[vendor]!;
@@ -11633,15 +11725,19 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         }
         rows.add(
           ListTile(
-            key: vendor == more
+            key: vendor == manual
+                ? const ValueKey('llm_manual_website_import')
+                : vendor == more
                 ? const ValueKey('llm_connector_more')
                 : ValueKey(
                     'llm_connector_company_${_connectorGroupKey(vendor)}',
                   ),
-            leading: vendor == more
+            leading: vendor == manual
+                ? const Icon(Icons.file_download_outlined)
+                : vendor == more
                 ? const Icon(Icons.more_horiz)
                 : _ConnectorBrandIcon(providerId: items.first.id, size: 30),
-            title: ConstrainedText(vendor == more ? moreLabel : vendor, maxLines: 1),
+            title: ConstrainedText(vendor == manual ? manualLabel : vendor == more ? moreLabel : vendor, maxLines: 1),
             trailing: const Icon(Icons.chevron_right),
             onTap: () {
               FocusScope.of(context).unfocus();
@@ -11675,7 +11771,9 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
                   ),
                 Expanded(
                   child: ConstrainedText(
-                    _selectedVendor == more
+                    _selectedVendor == manual
+                        ? manualLabel
+                        : _selectedVendor == more
                         ? moreLabel
                         : _selectedVendor ??
                         l10n?.providerSetupChooseProvider ??

@@ -2677,12 +2677,6 @@ class _LlmGatewayAccountManagement implements AiGatewayAccountManagement {
     final existing = (await _accounts.listAccounts())
         .where((item) => item.id == account.id)
         .firstOrNull;
-    if (legacyWebsite(account.connectorType, account.authType, account.endpointConfig['baseUrl']) &&
-        (existing == null || existing.connectorType != account.connectorType ||
-         existing.authType != account.authType ||
-         existing.endpointConfig['baseUrl'] != account.endpointConfig['baseUrl'])) {
-      throw const AiGatewayOAuthException();
-    }
     if (LlmConnectorRegistry.canonicalId(account.connectorType) == 'claude' &&
         account.authType == 'setup_token' &&
         (existing?.authType != 'setup_token' ||
