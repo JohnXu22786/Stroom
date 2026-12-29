@@ -84,6 +84,7 @@ Set<String> llmRoutedChatSupportedConnectorTypes(String endpointType) =>
           'kimi-coding',
         },
       'google.gemini.generate_content' => const {
+          'antigravity-personal',
           'gemini',
           'aistudio',
           'vertex',

@@ -1,11 +1,26 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:uuid/uuid.dart' show Uuid;
 
 import '../models/llm_account.dart';
 import 'llm_connector_service.dart';
 import 'personal_oauth_exchange.dart';
 import 'personal_sse.dart';
+
+class PersonalAntigravity extends PersonalCodeAssist {
+  PersonalAntigravity(String id, Dio http, String secret)
+      : super(id, http, desktopClientSecret: secret, personalTierIds: const {}, fallbackProject: '');
+
+  @override
+  String get provider => 'antigravity-personal';
+  @override
+  Uri get authorizationEndpoint => Uri.https('accounts.google.com', '/o/oauth2/v2/auth');
+  @override
+  String get scope => 'openid https://www.googleapis.com/auth/cloud-platform '
+      'https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile '
+      'https://www.googleapis.com/auth/cclog https://www.googleapis.com/auth/experimentsandconfigs';
+}
 
 class PersonalCodeAssist extends PersonalOAuthExchange
     implements PersonalProjectGrant {
@@ -44,6 +59,12 @@ class PersonalCodeAssist extends PersonalOAuthExchange
   @override
   String get provider => 'gemini';
   static const _host = 'cloudcode-pa.googleapis.com';
+  bool get _antigravity => provider == 'antigravity-personal';
+
+  Map<String, String> _headers(String token) => {
+    'Authorization': 'Bearer $token',
+    if (_antigravity) 'User-Agent': kLlmAntigravityRequestUserAgent,
+  };
 
   Future<({PersonalAccess access, String project, String token})> _load(
     String credential,
@@ -60,7 +81,7 @@ class PersonalCodeAssist extends PersonalOAuthExchange
       throw const LlmAccountConnectorException();
     }
     final options = Options(
-      headers: {'Authorization': 'Bearer $token'},
+      headers: _headers(token),
       followRedirects: false,
     );
     final identity = await inspectResponse(http.getUri<Map>(
@@ -85,6 +106,39 @@ class PersonalCodeAssist extends PersonalOAuthExchange
       return res.data!;
     }
 
+    if (_antigravity) {
+      final profile = await post('loadCodeAssist', {
+        'metadata': {'ideType': 'ANTIGRAVITY'},
+      });
+      final assigned = profile['cloudaicompanionProject'];
+      final project = assigned is Map ? assigned['id'] : assigned;
+      if (project is! String || project.trim().isEmpty) {
+        throw const PersonalProjectRequired();
+      }
+      final result = await post('fetchAvailableModels', {'project': project});
+      final models = result['models'];
+      final deprecated = result['deprecatedModelIds'];
+      if (models is! Map) throw const LlmAccountConnectorException();
+      final access = PersonalAccess(
+        subject: subject,
+        personalInference: true,
+        expiresAt: expires,
+        models: [
+          for (final id in models.keys.whereType<String>())
+            if (models[id] is Map &&
+                !(deprecated is Map && deprecated.containsKey(id)) &&
+                RegExp(r'^[a-zA-Z0-9._-]+$').hasMatch(id) &&
+                !RegExp(r'(^|-)(image|embedding|tts|native-audio|live|video)(-|$)',
+                    caseSensitive: false).hasMatch(id))
+              LlmUpstreamModel(
+                id: id, upstreamModelId: id, displayName: id,
+                capabilities: const {'chat': true, 'streaming': true},
+              ),
+        ],
+      );
+      access.validate();
+      return (access: access, project: project, token: token);
+    }
     final fallback = grant['fallback_project'] ?? fallbackProject;
     final requested = fallback is String && _validProject.hasMatch(fallback)
         ? fallback
@@ -183,9 +237,14 @@ class PersonalCodeAssist extends PersonalOAuthExchange
       endpoint: Uri.https(_host, '/v1internal:streamGenerateContent', {
         'alt': 'sse',
       }),
-      openClient: () => openTurn({'Authorization': 'Bearer ${session.token}'}),
+      openClient: () => openTurn(_headers(session.token)),
       body: {
         'project': session.project,
+        if (_antigravity) ...{
+          'requestType': 'agent',
+          'userAgent': 'antigravity',
+          'requestId': 'agent-${const Uuid().v4()}',
+        },
         'model': model,
         'request': {...body}..remove('model'),
       },

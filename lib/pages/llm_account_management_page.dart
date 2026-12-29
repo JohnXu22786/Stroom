@@ -382,6 +382,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
             'claude': 'Claude',
             'gemini': 'Gemini',
             'google-ultra': 'Google AI Ultra',
+            'antigravity-personal': 'Antigravity',
             'deepseek': 'DeepSeek',
             'moonshot': 'Kimi',
           }.entries)

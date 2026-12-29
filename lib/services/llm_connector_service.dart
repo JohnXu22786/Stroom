@@ -1065,6 +1065,15 @@ abstract final class LlmConnectorRegistry {
       'cf' => 'cloudflare-ai',
       final value => value,
     };
+    if (normalized == 'antigravity-personal') {
+      return const LlmConnectorDefinition(
+        id: 'antigravity-personal',
+        displayName: 'Antigravity',
+        protocol: LlmNativeProtocol.geminiGenerateContent,
+        authTypes: {'personal'},
+        canRefreshCredentials: true,
+      );
+    }
     if (normalized == 'google-ultra') {
       return const LlmConnectorDefinition(
         id: 'google-ultra',
@@ -1123,7 +1132,7 @@ abstract final class LlmConnectorRegistry {
         'qwenwork' || 'qwenwork-enterprise' || 'inf-code' || 'freebuff' || 'mistral-vibe' || 'megabrain' ||
         'kilocode' => 'openai',
         'minimax-code' || 'minimax-code-cn' || 'claude' => 'anthropic',
-        'gemini' => 'google.gemini.generate_content',
+        'gemini' || 'antigravity-personal' => 'google.gemini.generate_content',
         'aistudio' => 'google.gemini.generate_content',
         'gemini-interactions' => 'google.gemini.interactions',
         'vertex' => 'google.gemini.generate_content',
@@ -1385,7 +1394,7 @@ class LlmConnectorObservation {
 }
 
 const _personalPrefix = 'stroom.llm.personal.';
-const _personalProviders = {'claude', 'gemini', 'google-ultra', 'deepseek', 'moonshot'};
+const _personalProviders = {'claude', 'gemini', 'google-ultra', 'antigravity-personal', 'deepseek', 'moonshot'};
 
 /// Implementations must check the provider's personal inference entitlement
 /// and submit only against that same quota. No production grant is assumed.
