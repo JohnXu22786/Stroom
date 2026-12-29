@@ -36,7 +36,9 @@ class _NotificationSettingsPageState
   bool _isCheckingPermission = true;
   PermissionStatus _permissionStatus = PermissionStatus.denied;
   bool _notificationsEnabled = false;
+  bool _inAppNotificationsEnabled = false;
   int _notificationSettingRevision = 0;
+  int _inAppRevision = 0;
 
   @override
   void initState() {
@@ -103,8 +105,13 @@ class _NotificationSettingsPageState
 
   Future<void> _loadSettings() async {
     final revision = _notificationSettingRevision;
+    final appRevision = _inAppRevision;
     await _checkPermission();
     final enabled = await NotificationService().isEnabled;
+    final inAppEnabled = await NotificationService().isInAppEnabled;
+    if (mounted && appRevision == _inAppRevision) {
+      setState(() => _inAppNotificationsEnabled = inAppEnabled);
+    }
     if (mounted && revision == _notificationSettingRevision) {
       setState(() {
         _notificationsEnabled = enabled;
@@ -257,8 +264,9 @@ class _NotificationSettingsPageState
 
   String get _permissionGuide {
     if (kIsWeb) return _strings.notificationSettingsWebGuide;
-    if (_isCheckingPermission)
+    if (_isCheckingPermission) {
       return _strings.notificationSettingsCheckingPermission;
+    }
     switch (_permissionStatus) {
       case PermissionStatus.granted:
       case PermissionStatus.limited:
@@ -277,6 +285,34 @@ class _NotificationSettingsPageState
         }
         return _strings.notificationSettingsPermissionBlockedGuide;
     }
+  }
+
+  Widget _buildInAppNotificationToggle(ThemeData theme) {
+    return SwitchListTile.adaptive(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+      secondary: Icon(
+        Icons.notifications_active_outlined,
+        color: _inAppNotificationsEnabled
+            ? theme.colorScheme.primary
+            : theme.colorScheme.onSurfaceVariant,
+      ),
+      title: Text(_strings.notificationSettingsInAppTitle),
+      subtitle: Text(_strings.notificationSettingsInAppDescription),
+      value: _inAppNotificationsEnabled,
+      onChanged: (value) async {
+        final revision = ++_inAppRevision;
+        try {
+          await ref
+              .read(inAppNotificationsEnabledProvider.notifier)
+              .setEnabled(value);
+          if (!mounted || revision != _inAppRevision) return;
+          setState(() => _inAppNotificationsEnabled = value);
+        } catch (_) {
+          if (!mounted || revision != _inAppRevision) return;
+          _showNotificationSaveError();
+        }
+      },
+    );
   }
 
   // ── Build ────────────────────────────────────────────────────────────
@@ -307,6 +343,10 @@ class _NotificationSettingsPageState
           const SizedBox(height: 8),
           _buildPermissionStatusCard(theme),
           const SizedBox(height: 24),
+          _buildSectionHeader(_strings.notificationSettingsInAppSection, theme),
+          const SizedBox(height: 8),
+          _buildInAppNotificationCard(theme),
+          const SizedBox(height: 24),
           _buildSectionHeader(
             _strings.notificationSettingsPlatformGuides,
             theme,
@@ -316,6 +356,30 @@ class _NotificationSettingsPageState
           const SizedBox(height: 12),
           _buildPlatformGuideCard(theme),
           const SizedBox(height: 24),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInAppNotificationCard(ThemeData theme) {
+    return Card(
+      child: Column(
+        children: [
+          _buildInAppNotificationToggle(theme),
+          const Divider(height: 1),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: OutlinedButton.icon(
+                onPressed: () {
+                  ref.read(notificationPreviewProvider.notifier).state = true;
+                },
+                icon: const Icon(Icons.play_circle_outline, size: 18),
+                label: Text(_strings.notificationInboxPreview),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -435,13 +499,13 @@ class _NotificationSettingsPageState
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          _strings.notificationSettingsTaskCompleteTitle,
+                          _strings.systemNotificationsTitle,
                           style: theme.textTheme.bodyMedium?.copyWith(
                             fontWeight: FontWeight.w500,
                           ),
                         ),
                         Text(
-                          _strings.notificationSettingsTaskCompleteDescription,
+                          _strings.systemNotificationsDescription,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
@@ -450,6 +514,7 @@ class _NotificationSettingsPageState
                     ),
                   ),
                   Switch(
+                    key: const ValueKey('system-notification-toggle'),
                     value: _notificationsEnabled && _canToggle,
                     activeThumbColor: Colors.blue,
                     onChanged: _canToggle

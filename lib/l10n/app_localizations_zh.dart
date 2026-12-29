@@ -12073,6 +12073,43 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mermaidWorkspaceReadmodel => '读取模型';
+
+  @override
+  String get systemNotificationsTitle => '系统通知';
+
+  @override
+  String get systemNotificationsDescription =>
+      'Stroom 在后台运行或应用内通知关闭时，通过系统发送提醒。';
+
+  @override
+  String get notificationInboxHeading => '未读通知';
+
+  @override
+  String get notificationInboxRead => '已读';
+
+  @override
+  String get notificationInboxReadAll => '全部已读';
+
+  @override
+  String get notificationInboxOpenTask => '打开任务';
+
+  @override
+  String get notificationInboxOpenResult => '打开结果';
+
+  @override
+  String get notificationInboxPreview => '预览通知流程';
+
+  @override
+  String get notificationInboxNewItems => '有新通知';
+
+  @override
+  String get notificationSettingsInAppSection => '应用内通知';
+
+  @override
+  String get notificationSettingsInAppTitle => '在 Stroom 中显示任务更新';
+
+  @override
+  String get notificationSettingsInAppDescription => '在应用内以灵动岛、悬浮球和未读列表显示任务更新。';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -24143,4 +24180,41 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get mermaidWorkspaceReadmodel => '读取模型';
+
+  @override
+  String get systemNotificationsTitle => '系统通知';
+
+  @override
+  String get systemNotificationsDescription =>
+      'Stroom 在后台运行或应用内通知关闭时，通过系统发送提醒。';
+
+  @override
+  String get notificationInboxHeading => '未读通知';
+
+  @override
+  String get notificationInboxRead => '已读';
+
+  @override
+  String get notificationInboxReadAll => '全部已读';
+
+  @override
+  String get notificationInboxOpenTask => '打开任务';
+
+  @override
+  String get notificationInboxOpenResult => '打开结果';
+
+  @override
+  String get notificationInboxPreview => '预览通知流程';
+
+  @override
+  String get notificationInboxNewItems => '有新通知';
+
+  @override
+  String get notificationSettingsInAppSection => '应用内通知';
+
+  @override
+  String get notificationSettingsInAppTitle => '在 Stroom 中显示任务更新';
+
+  @override
+  String get notificationSettingsInAppDescription => '在应用内以灵动岛、悬浮球和未读列表显示任务更新。';
 }

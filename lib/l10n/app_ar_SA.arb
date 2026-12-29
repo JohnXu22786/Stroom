@@ -7395,5 +7395,17 @@
   "mermaidWorkspaceBar": "عمود",
   "mermaidWorkspaceCommand": "أمر",
   "mermaidWorkspaceProcessor": "معالج",
-  "mermaidWorkspaceReadmodel": "نموذج القراءة"
+  "mermaidWorkspaceReadmodel": "نموذج القراءة",
+  "systemNotificationsTitle": "إشعارات النظام",
+  "systemNotificationsDescription": "استخدم إشعارات النظام عندما يكون Stroom في الخلفية أو عند إيقاف الإشعارات داخل التطبيق.",
+  "notificationInboxHeading": "إشعارات غير مقروءة",
+  "notificationInboxRead": "تمت القراءة",
+  "notificationInboxReadAll": "تحديد الكل كمقروء",
+  "notificationInboxOpenTask": "فتح المهمة",
+  "notificationInboxOpenResult": "فتح النتيجة",
+  "notificationInboxPreview": "معاينة الإشعار",
+  "notificationInboxNewItems": "إشعارات جديدة",
+  "notificationSettingsInAppSection": "إشعارات داخل التطبيق",
+  "notificationSettingsInAppTitle": "عرض تحديثات المهام في Stroom",
+  "notificationSettingsInAppDescription": "عرض تحديثات المهام داخل التطبيق كجزيرة وفقاعة عائمة وقائمة غير مقروءة."
 }

@@ -5920,6 +5920,12 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
     AppLocalizations? localizations,
   }) {
     BackgroundTask? updatedTask;
+    final wasAlreadyTerminal = state.any(
+      (task) =>
+          task.id == taskId &&
+          task.status == status &&
+          (status == TaskStatus.completed || status == TaskStatus.failed),
+    );
     final errorLocalizations = localizations ?? this.localizations;
     state = state.map((t) {
       if (t.id != taskId) return t;
@@ -5969,6 +5975,7 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
 
     // Send notification when task completes or fails
     if ((status == TaskStatus.completed || status == TaskStatus.failed) &&
+        !wasAlreadyTerminal &&
         updatedTask != null &&
         !_taskNotificationSuppressionGenerationCounts.containsKey(
           BackgroundTask._generationTokenFor(updatedTask!),
@@ -5994,6 +6001,9 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
         typeLabel: task.type.localizedLabel(localizations),
         success: status == TaskStatus.completed,
         error: error,
+        occurredAt: task.completedAt,
+        eventId:
+            '${task.id}:${status.name}:${task.completedAt?.microsecondsSinceEpoch ?? DateTime.now().microsecondsSinceEpoch}',
       );
       // Handle async errors silently
       unawaited(future.catchError((_) {}));

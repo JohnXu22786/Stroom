@@ -12718,6 +12718,44 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mermaidWorkspaceReadmodel => 'Readmodel';
+
+  @override
+  String get systemNotificationsTitle => 'System notifications';
+
+  @override
+  String get systemNotificationsDescription =>
+      'Use system alerts when Stroom is in the background or in-app notifications are off.';
+
+  @override
+  String get notificationInboxHeading => 'Unread notifications';
+
+  @override
+  String get notificationInboxRead => 'Read';
+
+  @override
+  String get notificationInboxReadAll => 'Mark all read';
+
+  @override
+  String get notificationInboxOpenTask => 'Open task';
+
+  @override
+  String get notificationInboxOpenResult => 'Open result';
+
+  @override
+  String get notificationInboxPreview => 'Preview flow';
+
+  @override
+  String get notificationInboxNewItems => 'New notifications';
+
+  @override
+  String get notificationSettingsInAppSection => 'In-app notifications';
+
+  @override
+  String get notificationSettingsInAppTitle => 'Show task updates in Stroom';
+
+  @override
+  String get notificationSettingsInAppDescription =>
+      'Keep task updates in the app as an island, floating ball, and unread list.';
 }
 
 /// The translations for English, as used in the United States (`en_US`).
@@ -25433,4 +25471,42 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get mermaidWorkspaceReadmodel => 'Readmodel';
+
+  @override
+  String get systemNotificationsTitle => 'System notifications';
+
+  @override
+  String get systemNotificationsDescription =>
+      'Use system alerts when Stroom is in the background or in-app notifications are off.';
+
+  @override
+  String get notificationInboxHeading => 'Unread notifications';
+
+  @override
+  String get notificationInboxRead => 'Read';
+
+  @override
+  String get notificationInboxReadAll => 'Mark all read';
+
+  @override
+  String get notificationInboxOpenTask => 'Open task';
+
+  @override
+  String get notificationInboxOpenResult => 'Open result';
+
+  @override
+  String get notificationInboxPreview => 'Preview flow';
+
+  @override
+  String get notificationInboxNewItems => 'New notifications';
+
+  @override
+  String get notificationSettingsInAppSection => 'In-app notifications';
+
+  @override
+  String get notificationSettingsInAppTitle => 'Show task updates in Stroom';
+
+  @override
+  String get notificationSettingsInAppDescription =>
+      'Keep task updates in the app as an island, floating ball, and unread list.';
 }

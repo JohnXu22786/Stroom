@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -37,6 +38,36 @@ class _DelayedRejectNotificationWriteStore
     return super.setValue(valueType, key, value);
   }
 }
+
+class _DelayedInboxWriteStore extends InMemorySharedPreferencesStore {
+  _DelayedInboxWriteStore.withData(Map<String, Object> data)
+      : super.withData(data);
+
+  final firstWriteStarted = Completer<void>();
+  final releaseFirstWrite = Completer<void>();
+  bool blockNextWrite = false;
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    if (key == 'flutter.in_app_notification_events_v1' && blockNextWrite) {
+      blockNextWrite = false;
+      firstWriteStarted.complete();
+      await releaseFirstWrite.future;
+    }
+    return super.setValue(valueType, key, value);
+  }
+}
+
+NotificationPayload _notification(String eventId, String taskId) =>
+    NotificationPayload(
+      eventId: eventId,
+      taskId: taskId,
+      type: NotificationType.taskCompleted,
+      title: 'Task $taskId completed',
+      typeLabel: 'OCR',
+      createdAt: DateTime.utc(2026, 2, 1),
+      error: 'private path /Users/example/result.txt',
+    );
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -82,37 +113,163 @@ void main() {
   );
 
   test(
-      'a failed pending write stays hidden from reads and later successful saves',
-      () async {
-    SharedPreferences.setMockInitialValues({'notifications_enabled': false});
-    final store = _DelayedRejectNotificationWriteStore.withData({
-      'flutter.notifications_enabled': false,
+    'a failed pending write stays hidden from reads and later successful saves',
+    () async {
+      SharedPreferences.setMockInitialValues({'notifications_enabled': false});
+      final store = _DelayedRejectNotificationWriteStore.withData({
+        'flutter.notifications_enabled': false,
+      });
+      SharedPreferencesStorePlatform.instance = store;
+
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      await container.read(notificationSettingsProvider.notifier).load();
+
+      final failedSave = container
+          .read(notificationSettingsProvider.notifier)
+          .setEnabled(false);
+      await store.firstWriteStarted.future;
+      var readCompleted = false;
+      final readWhileSaving = NotificationService().isEnabled.then((value) {
+        readCompleted = true;
+        return value;
+      });
+      final successfulSave = container
+          .read(notificationSettingsProvider.notifier)
+          .setEnabled(true);
+      await Future<void>.delayed(Duration.zero);
+      expect(readCompleted, isFalse);
+      store.rejectFirstWrite.complete();
+
+      await expectLater(failedSave, throwsA(isA<StateError>()));
+      expect(await readWhileSaving, isFalse);
+      await successfulSave;
+
+      expect(container.read(notificationSettingsProvider), isTrue);
+      expect(await NotificationService().isEnabled, isTrue);
+    },
+  );
+
+  test(
+    'legacy notification preference migrates to independent channels',
+    () async {
+      SharedPreferences.setMockInitialValues({'notifications_enabled': true});
+
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      await container.read(notificationSettingsProvider.notifier).load();
+      await container.read(inAppNotificationsEnabledProvider.notifier).load();
+
+      expect(container.read(notificationSettingsProvider), isTrue);
+      expect(container.read(inAppNotificationsEnabledProvider), isTrue);
+      expect(await NotificationService().isInAppEnabled, isTrue);
+      expect(await NotificationService().isEnabled, isTrue);
+
+      await container
+          .read(inAppNotificationsEnabledProvider.notifier)
+          .setEnabled(false);
+      expect(await NotificationService().isInAppEnabled, isFalse);
+      expect(await NotificationService().isEnabled, isTrue);
+    },
+  );
+
+  test(
+    'notification inbox persists stable events and removes duplicates',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final inbox = container.read(notificationInboxProvider.notifier);
+
+      await inbox.add(_notification('task-a:completed:100', 'task-a'));
+      await inbox.add(_notification('task-a:completed:100', 'task-a'));
+
+      expect(container.read(notificationInboxProvider), hasLength(1));
+      final prefs = await SharedPreferences.getInstance();
+      final encoded = prefs.getString('in_app_notification_events_v1')!;
+      expect(encoded, contains('task-a:completed:100'));
+      expect(encoded, isNot(contains('/Users/example')));
+    },
+  );
+
+  test('queued arrival after mark-all-read remains unread', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = _DelayedInboxWriteStore.withData({});
+    SharedPreferencesStorePlatform.instance = store;
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final inbox = container.read(notificationInboxProvider.notifier);
+
+    await inbox.add(_notification('task-a:completed:100', 'task-a'));
+    store.blockNextWrite = true;
+    final markAll = inbox.markAllRead();
+    await store.firstWriteStarted.future;
+    final arrival = inbox.add(_notification('task-b:failed:200', 'task-b'));
+    store.releaseFirstWrite.complete();
+
+    await markAll;
+    await arrival;
+    expect(
+      container.read(notificationInboxProvider).map((item) => item.eventId),
+      ['task-b:failed:200'],
+    );
+  });
+
+  test('arrival during inbox pruning survives load persistence', () async {
+    final kept = _notification('kept:completed:100', 'kept');
+    final removed = _notification('removed:completed:200', 'removed');
+    final initialJson = jsonEncode([kept.toJson(), removed.toJson()]);
+    SharedPreferences.setMockInitialValues({
+      'in_app_notification_events_v1': initialJson,
     });
+    final store = _DelayedInboxWriteStore.withData({
+      'flutter.in_app_notification_events_v1': initialJson,
+    });
+    store.blockNextWrite = true;
     SharedPreferencesStorePlatform.instance = store;
 
     final container = ProviderContainer();
     addTearDown(container.dispose);
-    await container.read(notificationSettingsProvider.notifier).load();
+    final inbox = container.read(notificationInboxProvider.notifier);
 
-    final failedSave =
-        container.read(notificationSettingsProvider.notifier).setEnabled(false);
+    final loading = inbox.load(validTaskIds: {'kept'});
     await store.firstWriteStarted.future;
-    var readCompleted = false;
-    final readWhileSaving = NotificationService().isEnabled.then((value) {
-      readCompleted = true;
-      return value;
-    });
-    final successfulSave =
-        container.read(notificationSettingsProvider.notifier).setEnabled(true);
+    final arrival = inbox.add(_notification('new:failed:300', 'new'));
     await Future<void>.delayed(Duration.zero);
-    expect(readCompleted, isFalse);
-    store.rejectFirstWrite.complete();
+    store.releaseFirstWrite.complete();
 
-    await expectLater(failedSave, throwsA(isA<StateError>()));
-    expect(await readWhileSaving, isFalse);
-    await successfulSave;
+    await loading;
+    await arrival;
 
-    expect(container.read(notificationSettingsProvider), isTrue);
-    expect(await NotificationService().isEnabled, isTrue);
+    final persisted = jsonDecode(
+      (await store.getAll())['flutter.in_app_notification_events_v1']!
+          as String,
+    ) as List;
+    expect(persisted.whereType<Map>().map((row) => row['eventId']), [
+      'new:failed:300',
+      'kept:completed:100',
+    ]);
+  });
+
+  test('read and deleted tasks are removed from the persisted inbox', () async {
+    SharedPreferences.setMockInitialValues({});
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final inbox = container.read(notificationInboxProvider.notifier);
+    await inbox.add(_notification('task-a:completed:100', 'task-a'));
+    await inbox.add(_notification('task-b:failed:200', 'task-b'));
+
+    await inbox.markRead('task-a:completed:100');
+    await inbox.retainTaskIds({'task-b'});
+
+    expect(
+      container.read(notificationInboxProvider).map((item) => item.taskId),
+      ['task-b'],
+    );
+    final prefs = await SharedPreferences.getInstance();
+    expect(
+      prefs.getString('in_app_notification_events_v1'),
+      isNot(contains('task-a:completed:100')),
+    );
   });
 }

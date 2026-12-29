@@ -12392,6 +12392,44 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get mermaidWorkspaceReadmodel => '읽기 모델';
+
+  @override
+  String get systemNotificationsTitle => '시스템 알림';
+
+  @override
+  String get systemNotificationsDescription =>
+      'Stroom이 백그라운드에 있거나 앱 내 알림이 꺼져 있을 때 시스템 알림을 사용합니다.';
+
+  @override
+  String get notificationInboxHeading => '읽지 않은 알림';
+
+  @override
+  String get notificationInboxRead => '읽음';
+
+  @override
+  String get notificationInboxReadAll => '모두 읽음으로 표시';
+
+  @override
+  String get notificationInboxOpenTask => '작업 열기';
+
+  @override
+  String get notificationInboxOpenResult => '결과 열기';
+
+  @override
+  String get notificationInboxPreview => '알림 미리 보기';
+
+  @override
+  String get notificationInboxNewItems => '새 알림';
+
+  @override
+  String get notificationSettingsInAppSection => '앱 내 알림';
+
+  @override
+  String get notificationSettingsInAppTitle => 'Stroom에서 작업 업데이트 표시';
+
+  @override
+  String get notificationSettingsInAppDescription =>
+      '작업 업데이트를 앱 내 알림 섬, 플로팅 볼, 읽지 않은 목록으로 표시합니다.';
 }
 
 /// The translations for Korean, as used in Republic of Korea (`ko_KR`).
@@ -24781,4 +24819,42 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get mermaidWorkspaceReadmodel => '읽기 모델';
+
+  @override
+  String get systemNotificationsTitle => '시스템 알림';
+
+  @override
+  String get systemNotificationsDescription =>
+      'Stroom이 백그라운드에 있거나 앱 내 알림이 꺼져 있을 때 시스템 알림을 사용합니다.';
+
+  @override
+  String get notificationInboxHeading => '읽지 않은 알림';
+
+  @override
+  String get notificationInboxRead => '읽음';
+
+  @override
+  String get notificationInboxReadAll => '모두 읽음으로 표시';
+
+  @override
+  String get notificationInboxOpenTask => '작업 열기';
+
+  @override
+  String get notificationInboxOpenResult => '결과 열기';
+
+  @override
+  String get notificationInboxPreview => '알림 미리 보기';
+
+  @override
+  String get notificationInboxNewItems => '새 알림';
+
+  @override
+  String get notificationSettingsInAppSection => '앱 내 알림';
+
+  @override
+  String get notificationSettingsInAppTitle => 'Stroom에서 작업 업데이트 표시';
+
+  @override
+  String get notificationSettingsInAppDescription =>
+      '작업 업데이트를 앱 내 알림 섬, 플로팅 볼, 읽지 않은 목록으로 표시합니다.';
 }

@@ -21113,6 +21113,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Readmodel'**
   String get mermaidWorkspaceReadmodel;
+
+  /// No description provided for @systemNotificationsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'System notifications'**
+  String get systemNotificationsTitle;
+
+  /// No description provided for @systemNotificationsDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Use system alerts when Stroom is in the background or in-app notifications are off.'**
+  String get systemNotificationsDescription;
+
+  /// No description provided for @notificationInboxHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Unread notifications'**
+  String get notificationInboxHeading;
+
+  /// No description provided for @notificationInboxRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get notificationInboxRead;
+
+  /// No description provided for @notificationInboxReadAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark all read'**
+  String get notificationInboxReadAll;
+
+  /// No description provided for @notificationInboxOpenTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Open task'**
+  String get notificationInboxOpenTask;
+
+  /// No description provided for @notificationInboxOpenResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Open result'**
+  String get notificationInboxOpenResult;
+
+  /// No description provided for @notificationInboxPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview flow'**
+  String get notificationInboxPreview;
+
+  /// No description provided for @notificationInboxNewItems.
+  ///
+  /// In en, this message translates to:
+  /// **'New notifications'**
+  String get notificationInboxNewItems;
+
+  /// No description provided for @notificationSettingsInAppSection.
+  ///
+  /// In en, this message translates to:
+  /// **'In-app notifications'**
+  String get notificationSettingsInAppSection;
+
+  /// No description provided for @notificationSettingsInAppTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show task updates in Stroom'**
+  String get notificationSettingsInAppTitle;
+
+  /// No description provided for @notificationSettingsInAppDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep task updates in the app as an island, floating ball, and unread list.'**
+  String get notificationSettingsInAppDescription;
 }
 
 class _AppLocalizationsDelegate

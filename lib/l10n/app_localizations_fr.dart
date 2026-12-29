@@ -12949,6 +12949,46 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get mermaidWorkspaceReadmodel => 'Modèle de lecture';
+
+  @override
+  String get systemNotificationsTitle => 'Notifications système';
+
+  @override
+  String get systemNotificationsDescription =>
+      'Utiliser les notifications système lorsque Stroom est en arrière-plan ou que les notifications dans l’application sont désactivées.';
+
+  @override
+  String get notificationInboxHeading => 'Notifications non lues';
+
+  @override
+  String get notificationInboxRead => 'Lu';
+
+  @override
+  String get notificationInboxReadAll => 'Tout marquer comme lu';
+
+  @override
+  String get notificationInboxOpenTask => 'Ouvrir la tâche';
+
+  @override
+  String get notificationInboxOpenResult => 'Ouvrir le résultat';
+
+  @override
+  String get notificationInboxPreview => 'Aperçu du parcours';
+
+  @override
+  String get notificationInboxNewItems => 'Nouvelles notifications';
+
+  @override
+  String get notificationSettingsInAppSection =>
+      'Notifications dans l’application';
+
+  @override
+  String get notificationSettingsInAppTitle =>
+      'Afficher les mises à jour dans Stroom';
+
+  @override
+  String get notificationSettingsInAppDescription =>
+      'Afficher les mises à jour dans l’application sous forme d’îlot, de bulle et de liste non lue.';
 }
 
 /// The translations for French, as used in France (`fr_FR`).
@@ -25895,4 +25935,44 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
 
   @override
   String get mermaidWorkspaceReadmodel => 'Modèle de lecture';
+
+  @override
+  String get systemNotificationsTitle => 'Notifications système';
+
+  @override
+  String get systemNotificationsDescription =>
+      'Utiliser les notifications système lorsque Stroom est en arrière-plan ou que les notifications dans l’application sont désactivées.';
+
+  @override
+  String get notificationInboxHeading => 'Notifications non lues';
+
+  @override
+  String get notificationInboxRead => 'Lu';
+
+  @override
+  String get notificationInboxReadAll => 'Tout marquer comme lu';
+
+  @override
+  String get notificationInboxOpenTask => 'Ouvrir la tâche';
+
+  @override
+  String get notificationInboxOpenResult => 'Ouvrir le résultat';
+
+  @override
+  String get notificationInboxPreview => 'Aperçu du parcours';
+
+  @override
+  String get notificationInboxNewItems => 'Nouvelles notifications';
+
+  @override
+  String get notificationSettingsInAppSection =>
+      'Notifications dans l’application';
+
+  @override
+  String get notificationSettingsInAppTitle =>
+      'Afficher les mises à jour dans Stroom';
+
+  @override
+  String get notificationSettingsInAppDescription =>
+      'Afficher les mises à jour dans l’application sous forme d’îlot, de bulle et de liste non lue.';
 }

@@ -16,6 +16,7 @@ import 'pages/assistant_selection_page.dart' show rootRouteObserver;
 import 'pages/chat_page.dart';
 import 'pages/files_page.dart';
 import 'pages/settings_page.dart';
+import 'pages/unified_task_list_page.dart';
 import 'providers/theme_provider.dart';
 import 'providers/locale_provider.dart';
 import 'providers/update_provider.dart';
@@ -32,6 +33,8 @@ import 'widgets/update_dialog.dart';
 import 'widgets/quit_confirmation_dialog.dart';
 import 'widgets/tap_outside_unfocus.dart';
 import 'widgets/stroom_menu_style.dart';
+import 'widgets/notification_flow_overlay.dart';
+import 'pages/video_gallery_shared.dart' show galleryFullscreen;
 
 import 'widgets/constrained_text.dart';
 
@@ -119,12 +122,47 @@ class _ApplicationState extends ConsumerState<Application>
       });
     }
 
-    // Set up in-app notification handler
-    NotificationService().onInAppNotification = (payload) {
-      if (mounted) {
-        ref.read(inAppNotificationProvider.notifier).state = payload;
-      }
+    final notifications = NotificationService();
+    notifications.onNotificationEvent = (payload, announce) {
+      if (!mounted) return;
+      unawaited(
+        ref.read(notificationInboxProvider.notifier).add(payload).then((_) {
+          if (announce && mounted) {
+            final provider = notificationAnnouncementProvider.notifier;
+            ref.read(provider).state++;
+          }
+        }).catchError((error) {
+          debugPrint(
+            '[Application] Could not save in-app notification: $error',
+          );
+        }),
+      );
     };
+    notifications.onNotificationTap = _openSystemNotification;
+  }
+
+  void _openSystemNotification(NotificationTapTarget target) {
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final navigator = _navigatorKey.currentState;
+      if (navigator == null) return;
+      try {
+        unawaited(navigator.push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => UnifiedTaskListPage(initialTaskId: target.taskId),
+          ),
+        ));
+        if (target.eventId != null) {
+          await ref
+              .read(notificationInboxProvider.notifier)
+              .markRead(target.eventId!);
+        }
+      } catch (error) {
+        debugPrint('[Application] Could not open notification: $error');
+      }
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   /// 「关闭即退出」模式下，确认对话框打开期间的重复关闭事件保护。
@@ -169,6 +207,9 @@ class _ApplicationState extends ConsumerState<Application>
 
   @override
   void dispose() {
+    NotificationService()
+      ..onNotificationEvent = null
+      ..onNotificationTap = null;
     _macOSMenuService?.dispose();
     WidgetsBinding.instance.removeObserver(this);
     startupReadyNotifier.removeListener(_onStartupReady);
@@ -409,6 +450,21 @@ class _ApplicationState extends ConsumerState<Application>
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(backgroundTasksProvider, (previous, tasks) {
+      if (ref.read(notificationInboxProvider).isEmpty) return;
+      if (previous != null &&
+          previous.length == tasks.length &&
+          previous.indexed.every((pair) => pair.$2.id == tasks[pair.$1].id))
+        return;
+      unawaited(
+        ref
+            .read(notificationInboxProvider.notifier)
+            .retainTaskIds(tasks.map((task) => task.id).toSet())
+            .catchError((Object error) {
+          debugPrint('[Application] Notification cleanup failed: $error');
+        }),
+      );
+    });
     final themeMode = ref.watch(themeProvider);
     final locale = ref.watch(localeProvider);
     NotificationService().updateLocaleOverride(locale);
@@ -540,117 +596,82 @@ class _ApplicationState extends ConsumerState<Application>
 
         return Directionality(
           textDirection: textDirectionForLocale(locale),
-          child: Stack(
-            children: [
-              MaterialApp(
-                title: 'Stroom',
-                navigatorKey: _navigatorKey,
-                navigatorObservers: [rootRouteObserver],
-                theme: ThemeData(
-                  useMaterial3: true,
-                  colorScheme: colorScheme,
-                  appBarTheme: const AppBarTheme(
-                    surfaceTintColor: Colors.transparent,
-                  ),
-                  cardTheme: const CardThemeData(elevation: 0),
-                  popupMenuTheme: StroomMenuStyle.popupMenu(colorScheme),
-                  dropdownMenuTheme: DropdownMenuThemeData(
-                    menuStyle: StroomMenuStyle.dropdownMenu(colorScheme),
-                  ),
-                  pageTransitionsTheme: PageTransitionsTheme(
-                    builders: {
-                      TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-                      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-                    },
-                  ),
-                ),
-                darkTheme: ThemeData(
-                  useMaterial3: true,
-                  colorScheme: darkColorScheme,
-                  appBarTheme: const AppBarTheme(
-                    surfaceTintColor: Colors.transparent,
-                  ),
-                  cardTheme: const CardThemeData(elevation: 0),
-                  popupMenuTheme: StroomMenuStyle.popupMenu(darkColorScheme),
-                  dropdownMenuTheme: DropdownMenuThemeData(
-                    menuStyle: StroomMenuStyle.dropdownMenu(darkColorScheme),
-                  ),
-                  pageTransitionsTheme: PageTransitionsTheme(
-                    builders: {
-                      TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-                      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-                    },
-                  ),
-                ),
-                themeMode: themeMode,
-                localizationsDelegates: Application.localizationsDelegates,
-                supportedLocales: supportedAppLocales,
-                locale: locale,
-                localeResolutionCallback: (deviceLocale, _) =>
-                    resolveSystemLocale(deviceLocale ?? const Locale('en')),
-                home: const HomePage(),
-                routes: {
-                  '/home': (context) => const HomePage(),
-                  '/chat': (context) => const ChatPage(),
-                  '/files': (context) => const FilesPage(),
-                  '/settings': (context) => const SettingsPage(),
-                },
-                debugShowCheckedModeBanner: false,
-                // Make tapping outside a focused text field blur it on
-                // EVERY platform and pointer kind. Flutter's default only
-                // unfocuses on desktop (and mouse/stylus events on mobile);
-                // a mobile touch outside a focused field leaves the cursor
-                // and soft keyboard stuck there — the "can't leave this
-                // input" bug. (Fields with their own onTapOutside keep
-                // their custom behavior.)
-                builder: (context, child) =>
-                    TapOutsideUnfocus(child: child ?? const SizedBox.shrink()),
+          child: MaterialApp(
+            title: 'Stroom',
+            navigatorKey: _navigatorKey,
+            navigatorObservers: [rootRouteObserver],
+            theme: ThemeData(
+              useMaterial3: true,
+              colorScheme: colorScheme,
+              appBarTheme: const AppBarTheme(
+                surfaceTintColor: Colors.transparent,
               ),
-              // In-app notification banner overlay
-              _InAppBannerOverlay(),
-            ],
+              cardTheme: const CardThemeData(elevation: 0),
+              popupMenuTheme: StroomMenuStyle.popupMenu(colorScheme),
+              dropdownMenuTheme: DropdownMenuThemeData(
+                menuStyle: StroomMenuStyle.dropdownMenu(colorScheme),
+              ),
+              pageTransitionsTheme: PageTransitionsTheme(
+                builders: {
+                  TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+                  TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+                },
+              ),
+            ),
+            darkTheme: ThemeData(
+              useMaterial3: true,
+              colorScheme: darkColorScheme,
+              appBarTheme: const AppBarTheme(
+                surfaceTintColor: Colors.transparent,
+              ),
+              cardTheme: const CardThemeData(elevation: 0),
+              popupMenuTheme: StroomMenuStyle.popupMenu(darkColorScheme),
+              dropdownMenuTheme: DropdownMenuThemeData(
+                menuStyle: StroomMenuStyle.dropdownMenu(darkColorScheme),
+              ),
+              pageTransitionsTheme: PageTransitionsTheme(
+                builders: {
+                  TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+                  TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+                },
+              ),
+            ),
+            themeMode: themeMode,
+            localizationsDelegates: Application.localizationsDelegates,
+            supportedLocales: supportedAppLocales,
+            locale: locale,
+            localeResolutionCallback: (deviceLocale, _) =>
+                resolveSystemLocale(deviceLocale ?? const Locale('en')),
+            home: const HomePage(),
+            routes: {
+              '/home': (context) => const HomePage(),
+              '/chat': (context) => const ChatPage(),
+              '/files': (context) => const FilesPage(),
+              '/settings': (context) => const SettingsPage(),
+            },
+            debugShowCheckedModeBanner: false,
+            // Make tapping outside a focused text field blur it on
+            // EVERY platform and pointer kind. Flutter's default only
+            // unfocuses on desktop (and mouse/stylus events on mobile);
+            // a mobile touch outside a focused field leaves the cursor
+            // and soft keyboard stuck there — the "can't leave this
+            // input" bug. (Fields with their own onTapOutside keep
+            // their custom behavior.)
+            builder: (context, child) => Stack(
+              fit: StackFit.expand,
+              children: [
+                TapOutsideUnfocus(child: child ?? const SizedBox.shrink()),
+                ValueListenableBuilder<bool>(
+                  valueListenable: galleryFullscreen,
+                  builder: (_, fullscreen, child) =>
+                      fullscreen ? const SizedBox.shrink() : child!,
+                  child: NotificationFlowOverlay(navigatorKey: _navigatorKey),
+                ),
+              ],
+            ),
           ),
         );
       },
-    );
-  }
-}
-
-// ============================================================================
-// In-App Notification Banner Overlay
-// ============================================================================
-
-/// Overlay widget that displays on top of the MaterialApp when a
-/// notification payload is set. Listens to [inAppNotificationProvider].
-///
-/// The banner floats below the status bar with side margins instead of
-/// covering the whole top edge. Effective brightness is resolved here
-/// (outside MaterialApp, so no Theme ancestor is available) from
-/// [themeProvider] so the frosted-glass colors follow the app's theme.
-class _InAppBannerOverlay extends ConsumerWidget {
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final payload = ref.watch(inAppNotificationProvider);
-    if (payload == null) return const SizedBox.shrink();
-
-    final themeMode = ref.watch(themeProvider);
-    final isDark = themeMode == ThemeMode.dark ||
-        (themeMode == ThemeMode.system &&
-            MediaQuery.platformBrightnessOf(context) == Brightness.dark);
-
-    return Positioned(
-      top: MediaQuery.of(context).padding.top + 12,
-      left: 12,
-      right: 12,
-      child: InAppNotificationBanner(
-        key: ValueKey(payload.taskId),
-        payload: payload,
-        locale: ref.watch(localeProvider),
-        isDark: isDark,
-        onDismiss: () {
-          ref.read(inAppNotificationProvider.notifier).state = null;
-        },
-      ),
     );
   }
 }

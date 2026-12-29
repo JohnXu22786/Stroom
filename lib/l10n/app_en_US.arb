@@ -7395,5 +7395,17 @@
   "mermaidWorkspaceBar": "Bar",
   "mermaidWorkspaceCommand": "Command",
   "mermaidWorkspaceProcessor": "Processor",
-  "mermaidWorkspaceReadmodel": "Readmodel"
+  "mermaidWorkspaceReadmodel": "Readmodel",
+  "systemNotificationsTitle": "System notifications",
+  "systemNotificationsDescription": "Use system alerts when Stroom is in the background or in-app notifications are off.",
+  "notificationInboxHeading": "Unread notifications",
+  "notificationInboxRead": "Read",
+  "notificationInboxReadAll": "Mark all read",
+  "notificationInboxOpenTask": "Open task",
+  "notificationInboxOpenResult": "Open result",
+  "notificationInboxPreview": "Preview flow",
+  "notificationInboxNewItems": "New notifications",
+  "notificationSettingsInAppSection": "In-app notifications",
+  "notificationSettingsInAppTitle": "Show task updates in Stroom",
+  "notificationSettingsInAppDescription": "Keep task updates in the app as an island, floating ball, and unread list."
 }

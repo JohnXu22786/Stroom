@@ -128,6 +128,11 @@ final catcatchStartupProvider = FutureProvider<void>((ref) async {
   ref.read(taskListLastReadProvider.notifier).state = lastRead;
   // 加载通知设置
   await ref.read(notificationSettingsProvider.notifier).load();
+  await ref.read(inAppNotificationsEnabledProvider.notifier).load();
+  await ref.read(notificationInboxProvider.notifier).load(
+        validTaskIds:
+            ref.read(backgroundTasksProvider).map((task) => task.id).toSet(),
+      );
   // 记录冷启动（仅完全退出后重新启动算一次）
   final launchTimestamps = await recordAppLaunch();
   ref.read(appLaunchTimestampsProvider.notifier).state = launchTimestamps;

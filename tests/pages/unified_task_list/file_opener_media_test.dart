@@ -13,17 +13,15 @@ void main() {
   test('handles asynchronous OS opener launch failures', () async {
     var launchAttempted = false;
 
-    await expectLater(
-      openWithOsDefault(
-        '/tmp/unknownfile',
-        launch: (_) async {
-          launchAttempted = true;
-          throw ProcessException('xdg-open', [], 'not found');
-        },
-      ),
-      completes,
+    final opened = await openWithOsDefault(
+      '/tmp/unknownfile',
+      launch: (_) async {
+        launchAttempted = true;
+        throw ProcessException('xdg-open', [], 'not found');
+      },
     );
 
+    expect(opened, isFalse);
     expect(launchAttempted, isTrue);
   });
 

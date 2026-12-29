@@ -1043,10 +1043,11 @@ void main() {
         const taskId = 'ocr-running-removal-write-failure';
         SharedPreferences.setMockInitialValues({
           'notifications_enabled': true,
+          'in_app_notifications_enabled': true,
         });
         final notificationService = NotificationService();
         var staleFailureNotifications = 0;
-        notificationService.onInAppNotification = (payload) {
+        notificationService.onNotificationEvent = (payload, _) {
           if (payload.taskId == taskId &&
               payload.type == NotificationType.taskFailed) {
             staleFailureNotifications++;
@@ -1133,7 +1134,7 @@ void main() {
           expect(staleFailureNotifications, 0);
         } finally {
           BackgroundTaskNotifier.debugBeforeTaskSnapshotWrite = null;
-          notificationService.onInAppNotification = null;
+          notificationService.onNotificationEvent = null;
           SharedPreferences.setMockInitialValues({});
           notifier.dispose();
           await notifier.pendingPersistence;
@@ -1153,10 +1154,11 @@ void main() {
           final taskId = 'ocr-removal-stale-failure-${locale.languageCode}';
           SharedPreferences.setMockInitialValues({
             'notifications_enabled': true,
+            'in_app_notifications_enabled': true,
           });
           final notificationService = NotificationService();
           var staleFailureNotifications = 0;
-          notificationService.onInAppNotification = (payload) {
+          notificationService.onNotificationEvent = (payload, _) {
             if (payload.taskId == taskId &&
                 payload.type == NotificationType.taskFailed) {
               staleFailureNotifications++;
@@ -1231,7 +1233,7 @@ void main() {
             expect(staleFailureNotifications, 0);
           } finally {
             BackgroundTaskNotifier.debugBeforeTaskSnapshotWrite = null;
-            notificationService.onInAppNotification = null;
+            notificationService.onNotificationEvent = null;
             SharedPreferences.setMockInitialValues({});
             notifier.dispose();
             await notifier.pendingPersistence;
@@ -19538,14 +19540,17 @@ void main() {
       const apiKey = 'test-notification-ocr-secret-827';
       const ocrTaskId = 'ocr-failure-notification-sanitization';
       const asrTaskId = 'asr-failure-notification-error-preservation';
-      SharedPreferences.setMockInitialValues({'notifications_enabled': true});
+      SharedPreferences.setMockInitialValues({
+        'notifications_enabled': true,
+        'in_app_notifications_enabled': true
+      });
       final notificationService = NotificationService();
       final ocrNotification = Completer<NotificationPayload>();
       final asrNotifications = [
         Completer<NotificationPayload>(),
         Completer<NotificationPayload>(),
       ];
-      notificationService.onInAppNotification = (payload) {
+      notificationService.onNotificationEvent = (payload, _) {
         if (payload.type != NotificationType.taskFailed) return;
         if (payload.taskId == ocrTaskId && !ocrNotification.isCompleted) {
           ocrNotification.complete(payload);
@@ -19597,12 +19602,27 @@ void main() {
 
         notifier.failTask(asrTaskId);
         await notifier.pendingPersistence;
-        final repeatedAsrPayload = await asrNotifications.last.future;
-
         expect(notifier.taskById(asrTaskId)!.error, asrError);
-        expect(repeatedAsrPayload.error, isNull);
+        expect(
+          asrNotifications.last.isCompleted,
+          isFalse,
+          reason: 're-reporting the same terminal attempt is deduplicated',
+        );
+
+        notifier.removeTask(asrTaskId);
+        notifier.addTask(
+          type: BackgroundTaskType.asr,
+          title: 'ASR notification error preservation retry',
+          startImmediately: true,
+          taskId: asrTaskId,
+        );
+        notifier.failTask(asrTaskId, error: asrError);
+        await notifier.pendingPersistence;
+        final retryPayload = await asrNotifications.last.future;
+
+        expect(retryPayload.eventId, isNot(asrPayload.eventId));
       } finally {
-        notificationService.onInAppNotification = null;
+        notificationService.onNotificationEvent = null;
         SharedPreferences.setMockInitialValues({});
         notifier.dispose();
         await notifier.pendingPersistence;
@@ -19615,10 +19635,11 @@ void main() {
         const taskId = 'running-ocr-batch-removal-no-notification';
         SharedPreferences.setMockInitialValues({
           'notifications_enabled': true,
+          'in_app_notifications_enabled': true,
         });
         final notificationService = NotificationService();
         var failureNotifications = 0;
-        notificationService.onInAppNotification = (payload) {
+        notificationService.onNotificationEvent = (payload, _) {
           if (payload.taskId == taskId &&
               payload.type == NotificationType.taskFailed) {
             failureNotifications++;
@@ -19663,7 +19684,7 @@ void main() {
           if (!resumeWrite.isCompleted) resumeWrite.complete();
           BackgroundTaskNotifier.debugBeforeTaskSnapshotWrite = null;
           if (removal != null) await removal;
-          notificationService.onInAppNotification = null;
+          notificationService.onNotificationEvent = null;
           SharedPreferences.setMockInitialValues({});
           notifier.dispose();
           await notifier.pendingPersistence;
@@ -19677,10 +19698,11 @@ void main() {
         const taskId = 'overlapping-running-ocr-batch-removal';
         SharedPreferences.setMockInitialValues({
           'notifications_enabled': true,
+          'in_app_notifications_enabled': true,
         });
         final notificationService = NotificationService();
         var failureNotifications = 0;
-        notificationService.onInAppNotification = (payload) {
+        notificationService.onNotificationEvent = (payload, _) {
           if (payload.taskId == taskId &&
               payload.type == NotificationType.taskFailed) {
             failureNotifications++;
@@ -19727,7 +19749,7 @@ void main() {
           BackgroundTaskNotifier.debugBeforeTaskSnapshotWrite = null;
           if (firstRemoval != null) await firstRemoval;
           if (secondRemoval != null) await secondRemoval;
-          notificationService.onInAppNotification = null;
+          notificationService.onNotificationEvent = null;
           SharedPreferences.setMockInitialValues({});
           notifier.dispose();
           await notifier.pendingPersistence;

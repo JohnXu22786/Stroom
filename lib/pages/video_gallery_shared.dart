@@ -11,6 +11,9 @@ import 'package:chewie/chewie.dart';
 
 import 'video_gallery_web_source.dart';
 
+/// Read by the app shell so task updates do not cover fullscreen playback.
+final galleryFullscreen = ValueNotifier<bool>(false);
+
 /// Full-screen video player page using Chewie + video_player (backed by fvp).
 class VideoPlayerPage extends StatefulWidget {
   final String filePath;
@@ -81,6 +84,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
         ),
       );
 
+      _chewieController!.addListener(_syncFullscreen);
       if (mounted) {
         setState(() => _initialized = true);
       }
@@ -98,8 +102,17 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     }
   }
 
+  void _syncFullscreen() {
+    galleryFullscreen.value = _chewieController?.isFullScreen ?? false;
+  }
+
   @override
   void dispose() {
+    _chewieController?.removeListener(_syncFullscreen);
+    if (_chewieController?.isFullScreen == true) {
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => galleryFullscreen.value = false);
+    }
     _chewieController?.dispose();
     _videoPlayerController?.dispose();
     revokeVideoGalleryWebSource(_webVideoSource);

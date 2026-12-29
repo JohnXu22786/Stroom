@@ -12917,6 +12917,46 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get mermaidWorkspaceReadmodel => 'Modelo de lectura';
+
+  @override
+  String get systemNotificationsTitle => 'Notificaciones del sistema';
+
+  @override
+  String get systemNotificationsDescription =>
+      'Usar las notificaciones del sistema cuando Stroom esté en segundo plano o las notificaciones de la aplicación estén desactivadas.';
+
+  @override
+  String get notificationInboxHeading => 'Notificaciones sin leer';
+
+  @override
+  String get notificationInboxRead => 'Leído';
+
+  @override
+  String get notificationInboxReadAll => 'Marcar todo como leído';
+
+  @override
+  String get notificationInboxOpenTask => 'Abrir tarea';
+
+  @override
+  String get notificationInboxOpenResult => 'Abrir resultado';
+
+  @override
+  String get notificationInboxPreview => 'Vista previa';
+
+  @override
+  String get notificationInboxNewItems => 'Nuevas notificaciones';
+
+  @override
+  String get notificationSettingsInAppSection =>
+      'Notificaciones en la aplicación';
+
+  @override
+  String get notificationSettingsInAppTitle =>
+      'Mostrar actualizaciones en Stroom';
+
+  @override
+  String get notificationSettingsInAppDescription =>
+      'Mostrar actualizaciones dentro de la aplicación como isla, burbuja y lista sin leer.';
 }
 
 /// The translations for Spanish Castilian, as used in Spain (`es_ES`).
@@ -25833,4 +25873,44 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
 
   @override
   String get mermaidWorkspaceReadmodel => 'Modelo de lectura';
+
+  @override
+  String get systemNotificationsTitle => 'Notificaciones del sistema';
+
+  @override
+  String get systemNotificationsDescription =>
+      'Usar las notificaciones del sistema cuando Stroom esté en segundo plano o las notificaciones de la aplicación estén desactivadas.';
+
+  @override
+  String get notificationInboxHeading => 'Notificaciones sin leer';
+
+  @override
+  String get notificationInboxRead => 'Leído';
+
+  @override
+  String get notificationInboxReadAll => 'Marcar todo como leído';
+
+  @override
+  String get notificationInboxOpenTask => 'Abrir tarea';
+
+  @override
+  String get notificationInboxOpenResult => 'Abrir resultado';
+
+  @override
+  String get notificationInboxPreview => 'Vista previa';
+
+  @override
+  String get notificationInboxNewItems => 'Nuevas notificaciones';
+
+  @override
+  String get notificationSettingsInAppSection =>
+      'Notificaciones en la aplicación';
+
+  @override
+  String get notificationSettingsInAppTitle =>
+      'Mostrar actualizaciones en Stroom';
+
+  @override
+  String get notificationSettingsInAppDescription =>
+      'Mostrar actualizaciones dentro de la aplicación como isla, burbuja y lista sin leer.';
 }

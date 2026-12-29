@@ -12827,6 +12827,44 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get mermaidWorkspaceReadmodel => 'نموذج القراءة';
+
+  @override
+  String get systemNotificationsTitle => 'إشعارات النظام';
+
+  @override
+  String get systemNotificationsDescription =>
+      'استخدم إشعارات النظام عندما يكون Stroom في الخلفية أو عند إيقاف الإشعارات داخل التطبيق.';
+
+  @override
+  String get notificationInboxHeading => 'إشعارات غير مقروءة';
+
+  @override
+  String get notificationInboxRead => 'تمت القراءة';
+
+  @override
+  String get notificationInboxReadAll => 'تحديد الكل كمقروء';
+
+  @override
+  String get notificationInboxOpenTask => 'فتح المهمة';
+
+  @override
+  String get notificationInboxOpenResult => 'فتح النتيجة';
+
+  @override
+  String get notificationInboxPreview => 'معاينة الإشعار';
+
+  @override
+  String get notificationInboxNewItems => 'إشعارات جديدة';
+
+  @override
+  String get notificationSettingsInAppSection => 'إشعارات داخل التطبيق';
+
+  @override
+  String get notificationSettingsInAppTitle => 'عرض تحديثات المهام في Stroom';
+
+  @override
+  String get notificationSettingsInAppDescription =>
+      'عرض تحديثات المهام داخل التطبيق كجزيرة وفقاعة عائمة وقائمة غير مقروءة.';
 }
 
 /// The translations for Arabic, as used in Saudi Arabia (`ar_SA`).
@@ -25651,4 +25689,42 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get mermaidWorkspaceReadmodel => 'نموذج القراءة';
+
+  @override
+  String get systemNotificationsTitle => 'إشعارات النظام';
+
+  @override
+  String get systemNotificationsDescription =>
+      'استخدم إشعارات النظام عندما يكون Stroom في الخلفية أو عند إيقاف الإشعارات داخل التطبيق.';
+
+  @override
+  String get notificationInboxHeading => 'إشعارات غير مقروءة';
+
+  @override
+  String get notificationInboxRead => 'تمت القراءة';
+
+  @override
+  String get notificationInboxReadAll => 'تحديد الكل كمقروء';
+
+  @override
+  String get notificationInboxOpenTask => 'فتح المهمة';
+
+  @override
+  String get notificationInboxOpenResult => 'فتح النتيجة';
+
+  @override
+  String get notificationInboxPreview => 'معاينة الإشعار';
+
+  @override
+  String get notificationInboxNewItems => 'إشعارات جديدة';
+
+  @override
+  String get notificationSettingsInAppSection => 'إشعارات داخل التطبيق';
+
+  @override
+  String get notificationSettingsInAppTitle => 'عرض تحديثات المهام في Stroom';
+
+  @override
+  String get notificationSettingsInAppDescription =>
+      'عرض تحديثات المهام داخل التطبيق كجزيرة وفقاعة عائمة وقائمة غير مقروءة.';
 }

@@ -7395,5 +7395,17 @@
   "mermaidWorkspaceBar": "棒",
   "mermaidWorkspaceCommand": "コマンド",
   "mermaidWorkspaceProcessor": "プロセッサ",
-  "mermaidWorkspaceReadmodel": "読み取りモデル"
+  "mermaidWorkspaceReadmodel": "読み取りモデル",
+  "systemNotificationsTitle": "システム通知",
+  "systemNotificationsDescription": "Stroom がバックグラウンドにあるとき、またはアプリ内通知がオフのときにシステム通知を使用します。",
+  "notificationInboxHeading": "未読の通知",
+  "notificationInboxRead": "既読にする",
+  "notificationInboxReadAll": "すべて既読にする",
+  "notificationInboxOpenTask": "タスクを開く",
+  "notificationInboxOpenResult": "結果を開く",
+  "notificationInboxPreview": "通知をプレビュー",
+  "notificationInboxNewItems": "新しい通知",
+  "notificationSettingsInAppSection": "アプリ内通知",
+  "notificationSettingsInAppTitle": "Stroom 内でタスクの更新を表示",
+  "notificationSettingsInAppDescription": "タスクの更新をアプリ内の島、フローティングボール、未読リストに表示します。"
 }

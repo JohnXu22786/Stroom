@@ -7395,5 +7395,17 @@
   "mermaidWorkspaceBar": "Barra",
   "mermaidWorkspaceCommand": "Comando",
   "mermaidWorkspaceProcessor": "Processador",
-  "mermaidWorkspaceReadmodel": "Modelo de leitura"
+  "mermaidWorkspaceReadmodel": "Modelo de leitura",
+  "systemNotificationsTitle": "Notificações do sistema",
+  "systemNotificationsDescription": "Usar notificações do sistema quando o Stroom estiver em segundo plano ou as notificações no aplicativo estiverem desativadas.",
+  "notificationInboxHeading": "Notificações não lidas",
+  "notificationInboxRead": "Lida",
+  "notificationInboxReadAll": "Marcar tudo como lido",
+  "notificationInboxOpenTask": "Abrir tarefa",
+  "notificationInboxOpenResult": "Abrir resultado",
+  "notificationInboxPreview": "Prévia do fluxo",
+  "notificationInboxNewItems": "Novas notificações",
+  "notificationSettingsInAppSection": "Notificações no aplicativo",
+  "notificationSettingsInAppTitle": "Mostrar atualizações no Stroom",
+  "notificationSettingsInAppDescription": "Mostrar atualizações no app como ilha, bola flutuante e lista não lida."
 }
