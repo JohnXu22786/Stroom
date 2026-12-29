@@ -834,6 +834,53 @@ void main() {
     expect(find.text('Delete'), findsNothing);
   });
 
+  for (final offset in [0.0, 16.0]) {
+    testWidgets('compact assistant editor saves at center + $offset', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(shell(locale: const Locale('zh')));
+      await tester.pumpAndSettle();
+      final scope = ProviderScope.containerOf(
+        tester.element(find.byType(ChatPage)),
+      );
+      await tester.tap(find.byIcon(Icons.menu));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(CupertinoIcons.sidebar_left).first);
+      await tester.pumpAndSettle();
+      final row = find.ancestor(
+        of: find.text('Writing'),
+        matching: find.byType(ListTile),
+      );
+      await tester.tap(
+        find.descendant(of: row, matching: find.byIcon(Icons.more_vert)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('编辑').last);
+      await tester.pumpAndSettle();
+
+      final name = find.byWidgetPredicate(
+        (w) => w is TextField && w.controller?.text == 'Writing',
+      );
+      await tester.enterText(name, 'Edited writing');
+      await tester.pumpAndSettle();
+      final saveRect = tester.getRect(find.text('保存').last);
+      await tester.tapAt(saveRect.center + Offset(offset, 0));
+      await tester.pumpAndSettle();
+
+      expect(scope.read(assistantProvider).last.name, 'Edited writing');
+      expect(find.byKey(const ValueKey('chat-sidebar-scrim')), findsOneWidget);
+      expect(scope.read(activeConversationIdProvider), 'current');
+      await tester.tap(find.byKey(const ValueKey('chat-sidebar-scrim')));
+      await tester.pumpAndSettle();
+      expect(find.text('Old notes'), findsOneWidget);
+      expect(find.byType(Drawer), findsOneWidget);
+    });
+  }
+
   testWidgets(
     'topics keep their scroll position after visiting assistant names',
     (tester) async {

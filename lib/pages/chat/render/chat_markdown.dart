@@ -14,6 +14,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:stroom/widgets/intelligent_ui/intelligent_ui_block.dart';
 import 'intelligent_ui_scope.dart';
 import 'intelligent_ui_fences.dart';
+import 'chat_markdown_table.dart';
 import 'markdown_math.dart';
 import 'live_markdown_preview.dart';
 import 'math_syntax.dart';
@@ -74,6 +75,16 @@ class ChatMarkdown extends StatefulWidget {
   static final _themes = Expando<GptMarkdownThemeData>('chatMarkdown');
   static GptMarkdownThemeData _themeFor(ThemeData theme) =>
       _themes[theme] ??= _buildTheme(theme);
+  static TableStyle _tableStyleFor(ColorScheme colors) => TableStyle(
+        borderColor: colors.outlineVariant.withValues(alpha: .55),
+        borderWidth: 1,
+        borderRadius: const Radius.circular(12),
+        headerBackground: colors.surfaceContainerHigh,
+        cellPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        columnWidth: const MinColumnWidth(
+            IntrinsicColumnWidth(), FixedColumnWidth(260)),
+        overflow: TableOverflow.scroll,
+      );
   static GptMarkdownThemeData _buildTheme(ThemeData theme) {
     final colors = theme.colorScheme;
     TextStyle heading(double size, {double height = 1.45}) => TextStyle(
@@ -121,16 +132,7 @@ class ChatMarkdown extends StatefulWidget {
             decoration: TextDecoration.underline,
             decorationThickness: .6),
         hr: HrStyle(thickness: .5, color: colors.outlineVariant),
-        table: TableStyle(
-          borderColor: colors.outlineVariant.withValues(alpha: .55),
-          borderWidth: 1,
-          borderRadius: const Radius.circular(12),
-          headerBackground: colors.surfaceContainerHigh,
-          cellPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          columnWidth: const MinColumnWidth(
-              IntrinsicColumnWidth(), FixedColumnWidth(260)),
-          overflow: TableOverflow.scroll,
-        ),
+        table: _tableStyleFor(colors),
       ),
     );
   }
@@ -239,7 +241,9 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
   }
 
   Widget _body(BuildContext context, String text,
-      {int start = 0, ValueChanged<int>? onMatchEnd}) {
+      {int start = 0,
+      ValueChanged<int>? onMatchEnd,
+      bool clipTable = false}) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final style = widget.secondary
@@ -324,6 +328,7 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
             return marked(payload.substring(1), style, active);
           }));
     }
+    final tableSource = clipTable ? _singleTable(prepared, directives) : null;
     // The engine's image builder omits alt text. Read it from the same
     // source intervals used by selection, only when an image is built.
     late final labels = SourceProjection(text).imageLabels;
@@ -433,10 +438,25 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
         radioOptionBuilder: (_, checked, label, _) =>
             _option(checked, label, radio: true),
         codeBuilder: _code,
+        tableBuilder: tableSource == null
+            ? null
+            : (context, rows, _, config) => ChatMarkdownTable(
+                rows: rows,
+                source: tableSource,
+                config: config,
+                style: ChatMarkdown._tableStyleFor(theme.colorScheme)),
         inlineLatexBuilder: MarkdownMath.inline,
         blockLatexBuilder: MarkdownMath.block,
       ),
     );
+  }
+
+  MdTable? _singleTable(String source, List<InlineDirective> directives) {
+    final masked = directives.isEmpty
+        ? source
+        : maskInlineDirectives(source, directives);
+    final tables = Plusparse.parse(masked).children.whereType<MdTable>().toList();
+    return tables.length == 1 ? tables.single : null;
   }
 
   // The package's default controls expect a material_ui Material ancestor.
@@ -533,7 +553,8 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          _body(context, prefix + raw, start: start, onMatchEnd: onMatchEnd),
+          _body(context, prefix + raw,
+              start: start, onMatchEnd: onMatchEnd, clipTable: true),
           Wrap(children: [
             IconButton(
                 tooltip: l.chatCopy,
@@ -545,7 +566,7 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
                     context,
                     (context) => MediaQuery.withClampedTextScaling(
                         minScaleFactor: 1.25,
-                        child: _body(context, prefix + raw)),
+                        child: _body(context, prefix + raw, clipTable: true)),
                     source: raw),
                 icon: const Icon(Icons.fullscreen, size: 20)),
           ]),

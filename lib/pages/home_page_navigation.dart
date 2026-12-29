@@ -1,6 +1,6 @@
 part of 'home_page.dart';
 
-/// Both navigation layouts use the same Phosphor assets and selection state.
+/// Both navigation layouts share the same destination icon state.
 class _HomeDestinationIcon extends StatelessWidget {
   const _HomeDestinationIcon({required this.page, required this.selected});
 
@@ -12,8 +12,9 @@ class _HomeDestinationIcon extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     const duration = Duration(milliseconds: 200);
+    final iconFamily = page == AppPage.home ? 'mingcute' : 'phosphor';
     final icon = SvgPicture.asset(
-      'assets/icons/phosphor/${page.name}_${selected ? 'fill' : 'regular'}.svg',
+      'assets/icons/$iconFamily/${page.name}_${selected ? 'fill' : 'regular'}.svg',
       key: ValueKey(selected),
       width: 24,
       height: 24,
@@ -39,7 +40,7 @@ class _HomeDestinationIcon extends StatelessWidget {
   }
 }
 
-/// Icon-only bottom navigation using the Phosphor regular and fill designs.
+/// Icon-only bottom navigation with regular and filled destination designs.
 class _HomeBottomNavigationBar extends StatelessWidget {
   const _HomeBottomNavigationBar({
     required this.selectedIndex,
