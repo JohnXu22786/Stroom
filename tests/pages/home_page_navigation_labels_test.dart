@@ -31,7 +31,7 @@ void main() {
   }
 
   Future<void> pumpNavigation(WidgetTester tester, Size size,
-      {bool reduced = false}) async {
+      {bool reduced = false, double? bottomInset, double? textScale}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -42,7 +42,15 @@ void main() {
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(disableAnimations: reduced),
+          data: MediaQuery.of(context).copyWith(
+            disableAnimations: reduced,
+            textScaler: textScale == null
+                ? null
+                : TextScaler.linear(textScale),
+            padding: bottomInset == null
+                ? null
+                : EdgeInsets.only(bottom: bottomInset),
+          ),
           child: child!),
       home: const HomePage(),
     )));
@@ -102,6 +110,46 @@ void main() {
             of: icon('settings_fill'), matching: find.byType(AnimatedContainer))
         .first;
     expect(tester.widget<AnimatedContainer>(pill).duration, Duration.zero);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('bottom navigation uses compact full-width targets and open ink',
+      (tester) async {
+    await pumpNavigation(tester, const Size(390, 844), bottomInset: 24);
+
+    final navigation = find.byKey(const ValueKey('home-bottom-navigation'));
+    final row = find.descendant(of: navigation, matching: find.byType(Row));
+    expect(tester.getSize(row).height, 56);
+    final navigationMaterial = find
+        .ancestor(of: navigation, matching: find.byType(Material))
+        .first;
+    expect(tester.getSize(navigationMaterial).height, 80);
+
+    final destinations = find.descendant(
+      of: row,
+      matching: find.byType(InkResponse),
+    );
+    expect(destinations, findsNWidgets(4));
+    for (final destination in destinations.evaluate()) {
+      final ink = destination.widget as InkResponse;
+      expect(
+          tester.getSize(find.byWidget(ink)).height, greaterThanOrEqualTo(48));
+      expect(ink.containedInkWell, isFalse);
+      expect(ink.highlightShape, BoxShape.circle);
+      expect(ink.onTap, isNotNull);
+    }
+
+    await pumpNavigation(tester, const Size(320, 640),
+        reduced: true, textScale: 2);
+    final scaledNavigation =
+        find.byKey(const ValueKey('home-bottom-navigation'));
+    final scaledRow =
+        find.descendant(of: scaledNavigation, matching: find.byType(Row));
+    expect(tester.getSize(scaledRow).height, 56);
+    expect(
+      find.descendant(of: scaledRow, matching: find.byType(InkResponse)),
+      findsNWidgets(4),
+    );
     expect(tester.takeException(), isNull);
   });
 
