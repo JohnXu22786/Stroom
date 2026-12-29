@@ -363,6 +363,7 @@ FUNCTIONAL_TO_CI_GROUP: dict[str, str] = {
 BROWSER_ONLY_TESTS: dict[str, str] = {
     "task_flow/task_flow_scheduler_web_test.dart": "tasks-workflow",
     "services/sse_client_web_connect_test.dart": "chat-ai-core",
+    "web/unified_file_exchange_web_test.dart": "component-integrations",
     "services/userscript_http_web_test.dart": "component-integrations",
     "services/assistant_catalog_transport_web_test.dart": "component-integrations",
     "utils/tts_storage_service_test.dart": "application-shared",

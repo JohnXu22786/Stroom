@@ -431,6 +431,11 @@ jobs:
         run: flutter test --reporter expanded --platform chrome test/services/sse_client_web_connect_test.dart
         env:
           CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
+      - name: Run unified web file drop and import regressions in Chrome
+        if: matrix.suite == 'component-integrations'
+        run: flutter test --reporter expanded --platform chrome test/web/unified_file_exchange_web_test.dart
+        env:
+          CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
       - name: Run TaskFlow scheduler defaults in Chrome
         if: matrix.suite == 'chat-taskflow-core'
         run: flutter test --reporter expanded --platform chrome test/task_flow/task_flow_scheduler_web_test.dart

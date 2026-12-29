@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
 
 import 'package:desktop_drop/desktop_drop_web.dart';
@@ -14,6 +15,10 @@ import 'package:stroom/utils/directory_store.dart';
 import 'package:stroom/utils/web_file_store.dart';
 import 'package:stroom/widgets/unified_file_exchange.dart';
 import 'package:stroom/widgets/disable_desktop_drop_web_handlers_web.dart';
+import 'package:stroom/widgets/unified_file_drop_target_web.dart'
+    show
+        collectUnifiedWebDropRootsForTesting,
+        deliverUnifiedWebDropRootsForTesting;
 
 class _MemoryDropStore extends DirectoryStore {
   _MemoryDropStore() : super.web('files');
@@ -34,6 +39,70 @@ class _MemoryDropStore extends DirectoryStore {
 
   @override
   Future<Uint8List> read(String path, {int? maxBytes}) async => files[path]!;
+}
+
+web.FileSystemFileEntry _browserFileEntry(String name, int payload) {
+  final entry = web.document.createElement('div');
+  final file = web.File(
+    <JSAny>[
+      Uint8List.fromList([payload, 255]).toJS,
+    ].toJS,
+    name,
+  );
+  final jsEntry = entry as JSObject;
+  jsEntry['isDirectory'] = false.toJS;
+  jsEntry['isFile'] = true.toJS;
+  jsEntry['name'] = name.toJS;
+  jsEntry['fullPath'] = '/$name'.toJS;
+  jsEntry['filesystem'] = web.document.createElement('div');
+  jsEntry['file'] = ((JSFunction success, [JSFunction? error]) {
+    success.callAsFunction(entry, file);
+  }).toJS;
+  return entry as web.FileSystemFileEntry;
+}
+
+web.FileSystemDirectoryEntry _browserDirectoryEntry(
+  String name,
+  List<List<web.FileSystemEntry>> batches, {
+  void Function(int)? onRead,
+}) {
+  final directory = web.document.createElement('div');
+  final filesystem = web.document.createElement('div');
+  final reader = web.document.createElement('div');
+  var batchIndex = 0;
+  final jsDirectory = directory as JSObject;
+  jsDirectory['isDirectory'] = true.toJS;
+  jsDirectory['isFile'] = false.toJS;
+  jsDirectory['name'] = name.toJS;
+  jsDirectory['fullPath'] = '/$name'.toJS;
+  jsDirectory['filesystem'] = filesystem;
+  jsDirectory['createReader'] = (() => reader).toJS;
+  (reader
+      as JSObject)['readEntries'] = ((JSFunction success, [JSFunction? error]) {
+    final entries = batchIndex < batches.length
+        ? batches[batchIndex++]
+        : <web.FileSystemEntry>[];
+    onRead?.call(entries.length);
+    success.callAsFunction(reader, entries.toJS);
+  }).toJS;
+  return directory as web.FileSystemDirectoryEntry;
+}
+
+web.FileSystemDirectoryEntry _browserDirectoryEntryWithReadError() {
+  final directory = web.document.createElement('div');
+  final reader = web.document.createElement('div');
+  final jsDirectory = directory as JSObject;
+  jsDirectory['isDirectory'] = true.toJS;
+  jsDirectory['isFile'] = false.toJS;
+  jsDirectory['name'] = 'broken'.toJS;
+  jsDirectory['fullPath'] = '/broken'.toJS;
+  jsDirectory['filesystem'] = web.document.createElement('div');
+  jsDirectory['createReader'] = (() => reader).toJS;
+  (reader
+      as JSObject)['readEntries'] = ((JSFunction success, [JSFunction? error]) {
+    error?.callAsFunction(reader, web.DOMException('reader failed'));
+  }).toJS;
+  return directory as web.FileSystemDirectoryEntry;
 }
 
 void main() {
@@ -305,4 +374,199 @@ void main() {
       expect(await store.list('empty'), isEmpty);
     },
   );
+
+  test(
+    'browser directory root collection imports one reader in 100+100+5 batches',
+    () async {
+      if (!kIsWeb) return;
+      const databaseName = 'stroom_directory_drop_batches';
+      await idbFactoryBrowser.deleteDatabase(databaseName);
+      WebFileStore.enableTestMode();
+      DirectoryMode.enabled = true;
+      DirectoryMode.unified = true;
+      final store = DirectoryStore.web('files', databaseName: databaseName);
+      DirectoryMode.open = (_) => store;
+      addTearDown(() async {
+        DirectoryMode.enabled = false;
+        DirectoryMode.unified = false;
+        DirectoryMode.open = null;
+        WebFileStore.disableTestMode();
+        await idbFactoryBrowser.deleteDatabase(databaseName);
+      });
+
+      // One production reader returns 100 + 100 + 5 entries, then the empty
+      // terminator required by Chromium's directory reader API.
+      final files = <String, Uint8List>{};
+      final children = <web.FileSystemEntry>[];
+      for (var index = 0; index < 205; index++) {
+        final name = 'file-$index.bin';
+        files['root/all-files/$name'] = Uint8List.fromList([index, 255]);
+        children.add(_browserFileEntry(name, index));
+      }
+      final fileBatches = <List<web.FileSystemEntry>>[
+        children.sublist(0, 100),
+        children.sublist(100, 200),
+        children.sublist(200),
+      ];
+      final nestedChild = _browserDirectoryEntry('child', const []);
+      final nested = _browserDirectoryEntry('nested', [
+        [nestedChild],
+      ]);
+      final allFilesBatchSizes = <int>[];
+      final root = _browserDirectoryEntry('root', [
+        [
+          _browserDirectoryEntry(
+            'all-files',
+            fileBatches,
+            onRead: allFilesBatchSizes.add,
+          ),
+          _browserDirectoryEntry('empty', const []),
+          nested,
+        ],
+      ]);
+      final collected = await collectUnifiedWebDropRootsForTesting([
+        root,
+      ], uniqueRootName: UnifiedFileDropTarget.uniqueDropRootName);
+      final result = await UnifiedFileExchange.importEntries(
+        destinationFolder: '',
+        entries: collected.entries,
+      );
+
+      expect(result.succeeded, isTrue, reason: result.failures.toString());
+      expect(collected.failures, isEmpty);
+      expect(result.importedFiles, 205);
+      expect(allFilesBatchSizes, [100, 100, 5, 0]);
+      expect(result.importedFolders, 5);
+      expect(await store.list('root/empty'), isEmpty);
+      expect(await store.list('root/nested/child'), isEmpty);
+      for (final path in files.keys) {
+        expect(await store.read(path), files[path], reason: path);
+      }
+    },
+  );
+
+  test('browser import reports bad paths and lazy source failures', () async {
+    if (!kIsWeb) return;
+    const databaseName = 'stroom_directory_drop_failures';
+    await idbFactoryBrowser.deleteDatabase(databaseName);
+    WebFileStore.enableTestMode();
+    DirectoryMode.enabled = true;
+    DirectoryMode.unified = true;
+    final store = DirectoryStore.web('files', databaseName: databaseName);
+    DirectoryMode.open = (_) => store;
+    addTearDown(() async {
+      DirectoryMode.enabled = false;
+      DirectoryMode.unified = false;
+      DirectoryMode.open = null;
+      WebFileStore.disableTestMode();
+      await idbFactoryBrowser.deleteDatabase(databaseName);
+    });
+
+    final result = await UnifiedFileExchange.importEntries(
+      destinationFolder: '',
+      entries: [
+        UnifiedImportEntry.file('../escape.bin', Uint8List.fromList([99])),
+        UnifiedImportEntry.fileFromSource('nested/broken.bin', () async {
+          throw StateError('source disappeared');
+        }),
+        UnifiedImportEntry.file(
+          'nested/good.bin',
+          Uint8List.fromList([7, 8, 9]),
+        ),
+      ],
+    );
+
+    expect(result.succeeded, isFalse);
+    expect(result.importedFiles, 1);
+    expect(result.failures, hasLength(2));
+    expect(await store.read('nested/good.bin'), [7, 8, 9]);
+    expect(await store.scanFiles(), isNot(contains('escape.bin')));
+    final directoryResult = await collectUnifiedWebDropRootsForTesting([
+      _browserDirectoryEntryWithReadError(),
+    ], uniqueRootName: UnifiedFileDropTarget.uniqueDropRootName);
+    expect(directoryResult.entries, hasLength(1));
+    expect(directoryResult.failures, ['broken: Bad state: reader failed']);
+  });
+
+  test('browser import cancellation keeps only completed entries', () async {
+    if (!kIsWeb) return;
+    const databaseName = 'stroom_directory_drop_cancel';
+    await idbFactoryBrowser.deleteDatabase(databaseName);
+    WebFileStore.enableTestMode();
+    DirectoryMode.enabled = true;
+    DirectoryMode.unified = true;
+    final store = DirectoryStore.web('files', databaseName: databaseName);
+    DirectoryMode.open = (_) => store;
+    addTearDown(() async {
+      DirectoryMode.enabled = false;
+      DirectoryMode.unified = false;
+      DirectoryMode.open = null;
+      WebFileStore.disableTestMode();
+      await idbFactoryBrowser.deleteDatabase(databaseName);
+    });
+
+    var active = true;
+    final result = await UnifiedFileExchange.importEntries(
+      destinationFolder: '',
+      entries: [
+        UnifiedImportEntry.fileFromSource('first.bin', () async {
+          active = false;
+          return Uint8List.fromList([1]);
+        }),
+        UnifiedImportEntry.file('second.bin', Uint8List.fromList([2])),
+      ],
+      shouldContinue: () => active,
+    );
+
+    expect(result.cancelled, isTrue);
+    expect(result.importedFiles, 0);
+    expect(await store.scanFiles(), isEmpty);
+
+    List<web.FileSystemEntry> directoryRoots() {
+      final files = <web.FileSystemEntry>[
+        for (var index = 0; index < 205; index++)
+          _browserFileEntry('file-$index.bin', index),
+      ];
+      return [
+        _browserDirectoryEntry('cancel-root', [
+          [
+            _browserDirectoryEntry('all-files', [
+              files.sublist(0, 100),
+              files.sublist(100, 200),
+              files.sublist(200),
+            ]),
+          ],
+        ]),
+      ];
+    }
+
+    var collectionChecks = 0;
+    bool stopCollection() => ++collectionChecks < 12;
+    final partial = await collectUnifiedWebDropRootsForTesting(
+      directoryRoots(),
+      uniqueRootName: UnifiedFileDropTarget.uniqueDropRootName,
+      shouldContinue: stopCollection,
+    );
+    final partialFileCount = partial.entries
+        .where((entry) => !entry.isFolder)
+        .length;
+    expect(partialFileCount, greaterThan(0));
+    expect(partialFileCount, lessThan(205));
+
+    var callbackInvoked = false;
+    var deliveryChecks = 0;
+    bool deactivateDuringCollection() => ++deliveryChecks < 12;
+    await deliverUnifiedWebDropRootsForTesting(
+      directoryRoots(),
+      uniqueRootName: UnifiedFileDropTarget.uniqueDropRootName,
+      shouldContinue: deactivateDuringCollection,
+      onDropWithCancellation: (_, _, _) async {
+        callbackInvoked = true;
+      },
+    );
+
+    expect(callbackInvoked, isFalse);
+    expect(deliveryChecks, greaterThanOrEqualTo(12));
+    expect(await store.scanFiles(), isEmpty);
+  });
 }
