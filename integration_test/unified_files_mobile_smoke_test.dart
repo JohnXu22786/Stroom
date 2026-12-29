@@ -1,11 +1,14 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:stroom/application.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:stroom/l10n/app_localizations.dart';
+import 'package:stroom/pages/home_page.dart';
 import 'package:stroom/providers/theme_provider.dart';
 import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/services/manifest_database.dart';
@@ -18,6 +21,7 @@ void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   late Directory sandbox;
   late Directory filesRoot;
+  late PathProviderPlatform originalPathProvider;
 
   setUp(() async {
     binding.platformDispatcher.localeTestValue = const Locale('zh', 'CN');
@@ -25,6 +29,8 @@ void main() {
     ManifestDatabase.enableTestMode();
 
     sandbox = await Directory.systemTemp.createTemp('stroom-mobile-files-');
+    originalPathProvider = PathProviderPlatform.instance;
+    PathProviderPlatform.instance = _SandboxPathProvider(sandbox.path);
     filesRoot = Directory('${sandbox.path}/files');
     await filesRoot.create(recursive: true);
     await Directory('${filesRoot.path}/source/nested').create(recursive: true);
@@ -46,6 +52,7 @@ void main() {
     DirectoryMode.enabled = false;
     DirectoryMode.unified = false;
     DirectoryMode.open = null;
+    PathProviderPlatform.instance = originalPathProvider;
     binding.platformDispatcher.clearLocaleTestValue();
     if (await sandbox.exists()) await sandbox.delete(recursive: true);
   });
@@ -63,7 +70,12 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [themeProvider.overrideWith((ref) => ThemeNotifier())],
-        child: const Application(),
+        child: MaterialApp(
+          locale: const Locale('zh', 'CN'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const HomePage(),
+        ),
       ),
     );
     Future<void> waitFor(Finder expected, String label) async {
@@ -105,9 +117,61 @@ void main() {
       fail('Timed out waiting for $label');
     }
 
+    Future<void> waitForDialogCount(int count, String label) async {
+      for (var attempt = 0; attempt < 100; attempt++) {
+        await tester.pump(const Duration(milliseconds: 50));
+        if (find.byType(Dialog).evaluate().length == count) return;
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+      }
+      final dialogTexts = tester
+          .widgetList<Text>(
+            find.descendant(
+              of: find.byType(Dialog),
+              matching: find.byType(Text),
+            ),
+          )
+          .map((text) => text.data)
+          .whereType<String>()
+          .toList();
+      fail(
+        'Timed out waiting for $label; '
+        'dialog count=${find.byType(Dialog).evaluate().length}; '
+        'dialog text=$dialogTexts',
+      );
+    }
+
+    Future<void> waitForEnabledCreateButton(String name) async {
+      final button = find.widgetWithText(FilledButton, '创建').last;
+      for (var attempt = 0; attempt < 100; attempt++) {
+        await tester.pump(const Duration(milliseconds: 50));
+        if (button.evaluate().isNotEmpty &&
+            tester.widget<FilledButton>(button).onPressed != null) {
+          return;
+        }
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+      }
+      final field = tester.widget<TextField>(find.byType(TextField).last);
+      fail(
+        'Timed out waiting for the enabled $name folder button; '
+        'field=${field.controller?.text}',
+      );
+    }
+
     await tester.pumpAndSettle();
 
-    final filesTab = find.widgetWithText(InkWell, '文件');
+    Finder tab(String label) => find.byWidgetPredicate(
+      (widget) =>
+          widget is Semantics &&
+          widget.properties.role == SemanticsRole.tab &&
+          widget.properties.label == label,
+      description: 'home navigation tab "$label"',
+    );
+
+    final filesTab = tab('文件');
     expect(filesTab, findsOneWidget);
     await tester.tap(filesTab);
     await waitFor(find.text('source'), 'the source folder');
@@ -122,14 +186,14 @@ void main() {
     final nameField = find.byType(TextField).last;
     await tester.enterText(nameField, 'created-in-app');
     await tester.tap(find.text('创建').last);
-    await waitFor(find.text('created-in-app'), 'the new root folder');
+    await tester.pumpAndSettle();
     expect(
       await Directory('${filesRoot.path}/created-in-app').exists(),
       isTrue,
     );
-    expect(find.text('created-in-app'), findsOneWidget);
     await tester.tap(find.text('根目录').first);
     await waitFor(find.text('source'), 'the Files root');
+    expect(find.text('created-in-app'), findsOneWidget);
 
     // Navigate into a nested source folder and verify cancellation leaves
     // the ordinary source file untouched.
@@ -140,13 +204,11 @@ void main() {
     );
     await waitFor(find.text('copy.txt'), 'the source files');
     await tester.longPress(find.text('copy.txt'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('复制').last);
+    await waitFor(find.text('复制'), 'the copy context-menu action');
+    await tester.tap(find.text('复制').last);
     await waitFor(find.byType(Dialog), 'the copy destination panel');
     expect(find.byType(Dialog), findsOneWidget);
     await tester.tap(find.text('取消').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('取消').last);
     await tester.pumpAndSettle();
     expect(
       await File('${filesRoot.path}/source/nested/copy.txt').readAsString(),
@@ -158,8 +220,6 @@ void main() {
     );
 
     // Copy into a nested directory created from the actual destination panel.
-    await tester.longPress(find.text('copy.txt'));
-    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('复制').last);
     await waitFor(find.byType(Dialog), 'the copy destination panel');
     await tester.tap(
@@ -188,9 +248,20 @@ void main() {
       'the destination folder listing',
     );
     await tester.tap(find.byIcon(Icons.create_new_folder_outlined));
-    await tester.pumpAndSettle();
+    await waitForDialogCount(2, 'the new copy-folder dialog');
     await tester.enterText(find.byType(TextField).last, 'copy-target');
-    await tester.tap(find.text('创建').last);
+    await tester.pumpAndSettle();
+    await waitForEnabledCreateButton('copy-target');
+    await tester.tap(
+      find.descendant(
+        of: find.byType(Dialog).last,
+        matching: find.widgetWithText(FilledButton, '创建'),
+      ),
+    );
+    await waitForDialogCount(
+      1,
+      'the copy destination panel after folder creation',
+    );
     await waitFor(
       find.descendant(
         of: find.byType(Dialog),
@@ -202,7 +273,12 @@ void main() {
       find.widgetWithText(OutlinedButton, '创建文件夹'),
       'the new copy destination listing',
     );
-    await tester.tap(find.text('复制').last);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.widgetWithText(FilledButton, '复制'),
+      ),
+    );
     await waitForFile(
       '${filesRoot.path}/destination/copy-target/copy.txt',
       true,
@@ -222,12 +298,10 @@ void main() {
 
     // Cancel a move once and confirm it does not remove the source.
     await tester.longPress(find.text('move.txt'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('移动').last);
+    await waitFor(find.text('移动'), 'the move context-menu action');
+    await tester.tap(find.text('移动').last);
     await waitFor(find.byType(Dialog), 'the move destination panel');
     await tester.tap(find.text('取消').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('取消').last);
     await tester.pumpAndSettle();
     expect(
       await File('${filesRoot.path}/source/nested/move.txt').readAsString(),
@@ -236,8 +310,6 @@ void main() {
 
     // Move into a separate new nested destination and verify the source path
     // disappears only after confirmation.
-    await tester.longPress(find.text('move.txt'));
-    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('移动').last);
     await waitFor(find.byType(Dialog), 'the move destination panel');
     await tester.tap(
@@ -266,9 +338,20 @@ void main() {
       'the destination folder listing',
     );
     await tester.tap(find.byIcon(Icons.create_new_folder_outlined));
-    await tester.pumpAndSettle();
+    await waitForDialogCount(2, 'the new move-folder dialog');
     await tester.enterText(find.byType(TextField).last, 'move-target');
-    await tester.tap(find.text('创建').last);
+    await tester.pumpAndSettle();
+    await waitForEnabledCreateButton('move-target');
+    await tester.tap(
+      find.descendant(
+        of: find.byType(Dialog).last,
+        matching: find.widgetWithText(FilledButton, '创建'),
+      ),
+    );
+    await waitForDialogCount(
+      1,
+      'the move destination panel after folder creation',
+    );
     await waitFor(
       find.descendant(
         of: find.byType(Dialog),
@@ -280,7 +363,12 @@ void main() {
       find.widgetWithText(OutlinedButton, '创建文件夹'),
       'the new move destination listing',
     );
-    await tester.tap(find.text('移动').last);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.widgetWithText(FilledButton, '移动'),
+      ),
+    );
     await waitForFile(
       '${filesRoot.path}/destination/move-target/move.txt',
       true,
@@ -299,9 +387,14 @@ void main() {
 
     // Rename and Undo are both exercised against the real on-disk file.
     await waitFor(find.text('rename.txt'), 'the rename fixture');
-    await tester.longPress(find.text('rename.txt'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('重命名').last);
+    final renameRow = find
+        .ancestor(of: find.text('rename.txt'), matching: find.byType(ListTile))
+        .first;
+    await tester.tap(
+      find.descendant(of: renameRow, matching: find.byIcon(Icons.more_vert)),
+    );
+    await waitFor(find.text('重命名'), 'the rename context-menu action');
+    await tester.tap(find.text('重命名').last);
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'renamed.txt');
     await tester.tap(find.text('重命名').last);
@@ -315,6 +408,7 @@ void main() {
       false,
       'the previous name to disappear',
     );
+    await waitFor(find.byIcon(Icons.undo), 'the rename undo control');
     await tester.tap(find.byIcon(Icons.undo));
     await waitForFile(
       '${filesRoot.path}/source/nested/rename.txt',
@@ -353,11 +447,20 @@ void main() {
     await tester.pumpAndSettle();
 
     // Re-entering the tab must still show the current ordinary directory.
-    await tester.tap(find.widgetWithText(InkWell, '主页'));
+    await tester.tap(tab('主页'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(InkWell, '文件'));
+    await tester.tap(tab('文件'));
     await tester.pumpAndSettle();
     expect(find.text('background-added.txt'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+}
+
+class _SandboxPathProvider extends PathProviderPlatform {
+  _SandboxPathProvider(this.documentsPath);
+
+  final String documentsPath;
+
+  @override
+  Future<String?> getApplicationDocumentsPath() async => documentsPath;
 }
