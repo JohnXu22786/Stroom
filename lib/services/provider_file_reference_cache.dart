@@ -54,6 +54,9 @@ class ProviderFileReferenceCache {
     required CancelToken? cancelToken,
   }) async {
     if (!supportsEndpoint(endpoint, protocol)) return const {};
+    final now = _now();
+    _references
+        .removeWhere((_, reference) => !now.isBefore(reference.expiresAt));
     final refs = PreparedFileReferences();
     var currentIndex = -1;
     for (var i = history.length - 1; i >= 0; i--) {
@@ -151,6 +154,9 @@ class ProviderFileReferenceCache {
             cancelToken: cancelToken,
           );
           if (id == null || id.isEmpty) continue;
+          final uploadedContentHash = await _hashFile(path, cancelToken);
+          if (cancelToken?.isCancelled == true) return refs;
+          if (uploadedContentHash != contentHash) continue;
 
           refs[attachment.id] = id;
           _references[key] = (
