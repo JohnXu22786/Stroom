@@ -2817,6 +2817,35 @@ void main() {
   });
 
   _registerZedHostedHttpRetryTest();
+  test('Kiro imported social refresh keeps its own endpoint and profile', () async {
+    final requests = <RequestOptions>[];
+    const arn = 'arn:aws:codewhisperer:eu-central-1:123456789012:profile/social';
+    final dio = Dio()
+      ..httpClientAdapter = _FunctionalAdapter((options) async {
+        requests.add(options);
+        return ResponseBody.fromString(
+          jsonEncode({'accessToken': 'new', 'profileArn': arn}),
+          200,
+          headers: const {'content-type': ['application/json']},
+        );
+      });
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(), dio: dio,
+    );
+    final account = await service.saveAccount(
+      _account('social', 'amazon-q', authType: 'oauth'),
+      secret: jsonEncode({'authMethod': 'imported', 'refresh_token': 'social-token'}),
+    );
+    expect(await service.refreshCredential(account), isTrue);
+    expect(requests.single.uri.toString(), 'https://prod.us-east-1.auth.desktop.kiro.dev/refreshToken');
+    expect(requests.single.followRedirects, isFalse);
+    expect(requests.single.data, {'refreshToken': 'social-token'});
+    final stored = jsonDecode((await service.readCredential(account.id))!);
+    expect(stored['profileArn'], arn);
+    expect(stored['refresh_token'], 'social-token');
+    expect(stored['access_token'], 'new');
+  });
+
   test(
     'Amazon Q refresh registers a regional client for token-only imports',
     () async {

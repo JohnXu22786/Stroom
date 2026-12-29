@@ -3753,22 +3753,23 @@ class LlmAccountConnectorService {
       if (rawSecret == null || rawSecret.isEmpty) {
         throw const LlmAccountConnectorException();
       }
-      final credential = _decodeCredentialBundle(rawSecret);
+      var credential = _decodeCredentialBundle(rawSecret);
       var token = _firstString(credential, const [
         'access_token',
         'accessToken',
       ]);
       if (token == null && await refreshCredential(account)) {
         final refreshed = await readCredential(account.id);
-        token = _firstString(_decodeCredentialBundle(refreshed ?? ''), const [
+        credential = _decodeCredentialBundle(refreshed ?? '');
+        token = _firstString(credential, const [
           'access_token',
           'accessToken',
         ]);
       }
       if (token == null) throw const LlmAccountConnectorException();
-      final region = _amazonQRegion(account, credential);
+
       Future<Response<Object?>> fetchModels() => _dio.getUri<Object?>(
-        AmazonQConnector.modelsUri(region, profileArn: credential['profileArn'] as String?),
+        AmazonQConnector.modelsUri(_amazonQRegion(account, credential), profileArn: credential['profileArn'] as String?),
         options: Options(
           headers: {'Authorization': 'Bearer $token'},
           followRedirects: false,
@@ -3779,7 +3780,8 @@ class LlmAccountConnectorService {
       if (response.statusCode == 401 && await refreshCredential(account)) {
         final refreshed = await readCredential(account.id);
         if (refreshed == null) throw const LlmAccountConnectorException();
-        token = _firstString(_decodeCredentialBundle(refreshed), const [
+        credential = _decodeCredentialBundle(refreshed);
+        token = _firstString(credential, const [
           'access_token',
           'accessToken',
         ]);
@@ -5170,6 +5172,30 @@ class LlmAccountConnectorService {
     CancelToken? cancelToken,
   ) async {
     try {
+      if (bundle['authMethod'] == 'imported') {
+        final response = await _dio.postUri<Object?>(
+          Uri.https('prod.us-east-1.auth.desktop.kiro.dev', '/refreshToken'),
+          data: {'refreshToken': refreshToken},
+          options: Options(followRedirects: false, contentType: Headers.jsonContentType),
+          cancelToken: cancelToken,
+        );
+        final tokens = _asJsonMap(response.data);
+        final access = _firstString(tokens, const ['accessToken']);
+        if (response.statusCode != 200 || access == null) {
+          throw const LlmAccountConnectorException();
+        }
+        final arn = tokens?['profileArn'] ?? bundle['profileArn'];
+        AmazonQConnector.profileRegion(arn);
+        final updated = Map<String, dynamic>.from(bundle)
+          ..remove('accessToken')
+          ..remove('refreshToken')
+          ..['access_token'] = access
+          ..['refresh_token'] = _firstString(tokens, const ['refreshToken']) ?? refreshToken
+          ..['expires_at'] = _durationExpiry(tokens?['expiresIn'] ?? 3600);
+        if (arn != null) updated['profileArn'] = arn;
+        await saveAccount(account, secret: jsonEncode(updated));
+        return true;
+      }
       final region = AmazonQConnector.oidcRegion(
         bundle['oidcRegion'] ??
             bundle['oidc_region'] ??
