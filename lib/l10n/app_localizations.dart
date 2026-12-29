@@ -21263,6 +21263,288 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Readmodel'**
   String get mermaidWorkspaceReadmodel;
+
+  /// No description provided for @chatSkills.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills'**
+  String get chatSkills;
+
+  /// No description provided for @chatSkillsClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear selected skills'**
+  String get chatSkillsClear;
+
+  /// No description provided for @skillPickerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose skills'**
+  String get skillPickerTitle;
+
+  /// No description provided for @skillPickerSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search skills'**
+  String get skillPickerSearch;
+
+  /// No description provided for @skillPickerSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String skillPickerSelected(int count);
+
+  /// No description provided for @skillPickerNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New skill'**
+  String get skillPickerNew;
+
+  /// No description provided for @skillPickerManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage skills'**
+  String get skillPickerManage;
+
+  /// No description provided for @skillPickerEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No skills yet. Create one to get started.'**
+  String get skillPickerEmpty;
+
+  /// No description provided for @skillPickerNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching skills.'**
+  String get skillPickerNoMatches;
+
+  /// No description provided for @skillNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get skillNameLabel;
+
+  /// No description provided for @skillDescriptionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Description (optional)'**
+  String get skillDescriptionLabel;
+
+  /// No description provided for @skillInstructionsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Instructions'**
+  String get skillInstructionsLabel;
+
+  /// No description provided for @skillCreateAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get skillCreateAction;
+
+  /// No description provided for @skillPickerOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill options'**
+  String get skillPickerOptions;
+
+  /// No description provided for @skillPickerCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get skillPickerCancel;
+
+  /// No description provided for @skillPickerDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get skillPickerDone;
+
+  /// No description provided for @skillEditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit skill'**
+  String get skillEditTitle;
+
+  /// No description provided for @skillSaveAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Save changes'**
+  String get skillSaveAction;
+
+  /// No description provided for @skillRevision.
+  ///
+  /// In en, this message translates to:
+  /// **'Revision {revision}'**
+  String skillRevision(int revision);
+
+  /// No description provided for @skillDuplicateAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate'**
+  String get skillDuplicateAction;
+
+  /// No description provided for @skillPickerMissingHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'This skill is unavailable in the local library.'**
+  String get skillPickerMissingHelp;
+
+  /// No description provided for @skillUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Unavailable skill: {id}'**
+  String skillUnavailable(String id);
+
+  /// No description provided for @skillImportAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Import skill'**
+  String get skillImportAction;
+
+  /// No description provided for @skillImportPreviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Review skill import'**
+  String get skillImportPreviewTitle;
+
+  /// No description provided for @skillImportConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'A skill named \"{name}\" already exists.'**
+  String skillImportConflict(String name);
+
+  /// No description provided for @skillImportCopyAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Import as a copy'**
+  String get skillImportCopyAction;
+
+  /// No description provided for @skillImportReplaceAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace existing skill'**
+  String get skillImportReplaceAction;
+
+  /// No description provided for @skillExportAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Export SKILL.md'**
+  String get skillExportAction;
+
+  /// No description provided for @skillDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete skill'**
+  String get skillDeleteTitle;
+
+  /// No description provided for @skillDeleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete \"{name}\"?'**
+  String skillDeleteConfirm(String name);
+
+  /// No description provided for @skillDeleteReferenced.
+  ///
+  /// In en, this message translates to:
+  /// **'\"{name}\" is used by these assistants:'**
+  String skillDeleteReferenced(String name);
+
+  /// No description provided for @skillDeleteUnlinkNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleting leaves an unavailable skill reference in each listed assistant.'**
+  String get skillDeleteUnlinkNotice;
+
+  /// No description provided for @skillDeleteAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get skillDeleteAction;
+
+  /// No description provided for @skillBackupSafetyNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'A backup is saved before this change.'**
+  String get skillBackupSafetyNotice;
+
+  /// No description provided for @skillRestoreTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore skill library'**
+  String get skillRestoreTitle;
+
+  /// No description provided for @skillRestoreConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm restore'**
+  String get skillRestoreConfirmTitle;
+
+  /// No description provided for @skillRestoreConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace the current library with {count} skills from this backup?'**
+  String skillRestoreConfirm(int count);
+
+  /// No description provided for @skillNoBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'No skill library backups are available.'**
+  String get skillNoBackup;
+
+  /// No description provided for @skillBackupEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup {index}'**
+  String skillBackupEntry(int index);
+
+  /// No description provided for @skillOperationFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill operation failed'**
+  String get skillOperationFailed;
+
+  /// No description provided for @assistantSkillsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills'**
+  String get assistantSkillsTitle;
+
+  /// No description provided for @assistantCapabilitiesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Capabilities'**
+  String get assistantCapabilitiesTitle;
+
+  /// No description provided for @assistantSelectedSkillCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String assistantSelectedSkillCount(String count);
+
+  /// No description provided for @chatSkillsUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected skills are no longer available to this assistant.'**
+  String get chatSkillsUnavailable;
+
+  /// No description provided for @chatSkillsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the selected skills. Your draft is still here.'**
+  String get chatSkillsFailed;
+
+  /// No description provided for @chatSkillsTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected skills exceed the request size limit.'**
+  String get chatSkillsTooLong;
+
+  /// No description provided for @chatSkillsSizeEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'~{count} characters'**
+  String chatSkillsSizeEstimate(int count);
 }
 
 class _AppLocalizationsDelegate

@@ -106,10 +106,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.more_vert).first);
     await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(320, 640);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Parameter'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Parameter'));
-    await tester.pumpAndSettle();
-    tester.view.physicalSize = const Size(320, 640);
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text(name));
     await tester.tap(find.text(name));

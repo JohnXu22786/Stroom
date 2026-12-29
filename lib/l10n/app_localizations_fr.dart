@@ -13064,6 +13064,174 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get mermaidWorkspaceReadmodel => 'Modèle de lecture';
+
+  @override
+  String get chatSkills => 'Compétences';
+
+  @override
+  String get chatSkillsClear => 'Effacer les compétences sélectionnées';
+
+  @override
+  String get skillPickerTitle => 'Choisir des compétences';
+
+  @override
+  String get skillPickerSearch => 'Rechercher des compétences';
+
+  @override
+  String skillPickerSelected(int count) {
+    return '$count sélectionnée(s)';
+  }
+
+  @override
+  String get skillPickerNew => 'Nouvelle compétence';
+
+  @override
+  String get skillPickerManage => 'Gérer les compétences';
+
+  @override
+  String get skillPickerEmpty =>
+      'Aucune compétence. Créez-en une pour commencer.';
+
+  @override
+  String get skillPickerNoMatches => 'Aucune compétence correspondante.';
+
+  @override
+  String get skillNameLabel => 'Nom';
+
+  @override
+  String get skillDescriptionLabel => 'Description (facultative)';
+
+  @override
+  String get skillInstructionsLabel => 'Instructions';
+
+  @override
+  String get skillCreateAction => 'Créer';
+
+  @override
+  String get skillPickerOptions => 'Options des compétences';
+
+  @override
+  String get skillPickerCancel => 'Annuler';
+
+  @override
+  String get skillPickerDone => 'Terminé';
+
+  @override
+  String get skillEditTitle => 'Modifier la compétence';
+
+  @override
+  String get skillSaveAction => 'Enregistrer les modifications';
+
+  @override
+  String skillRevision(int revision) {
+    return 'Révision $revision';
+  }
+
+  @override
+  String get skillDuplicateAction => 'Dupliquer';
+
+  @override
+  String get skillPickerMissingHelp =>
+      'Cette compétence est indisponible dans la bibliothèque locale.';
+
+  @override
+  String skillUnavailable(String id) {
+    return 'Compétence indisponible : $id';
+  }
+
+  @override
+  String get skillImportAction => 'Importer une compétence';
+
+  @override
+  String get skillImportPreviewTitle => 'Vérifier l’importation';
+
+  @override
+  String skillImportConflict(String name) {
+    return 'Une compétence nommée « $name » existe déjà.';
+  }
+
+  @override
+  String get skillImportCopyAction => 'Importer une copie';
+
+  @override
+  String get skillImportReplaceAction => 'Remplacer la compétence existante';
+
+  @override
+  String get skillExportAction => 'Exporter SKILL.md';
+
+  @override
+  String get skillDeleteTitle => 'Supprimer la compétence';
+
+  @override
+  String skillDeleteConfirm(String name) {
+    return 'Supprimer « $name » ?';
+  }
+
+  @override
+  String skillDeleteReferenced(String name) {
+    return '« $name » est utilisée par ces assistants :';
+  }
+
+  @override
+  String get skillDeleteUnlinkNotice =>
+      'La suppression laissera une référence indisponible dans chaque assistant indiqué.';
+
+  @override
+  String get skillDeleteAction => 'Supprimer';
+
+  @override
+  String get skillBackupSafetyNotice =>
+      'Une sauvegarde est enregistrée avant cette modification.';
+
+  @override
+  String get skillRestoreTitle => 'Restaurer la bibliothèque';
+
+  @override
+  String get skillRestoreConfirmTitle => 'Confirmer la restauration';
+
+  @override
+  String skillRestoreConfirm(int count) {
+    return 'Remplacer la bibliothèque actuelle par les $count compétences de cette sauvegarde ?';
+  }
+
+  @override
+  String get skillNoBackup => 'Aucune sauvegarde disponible.';
+
+  @override
+  String skillBackupEntry(int index) {
+    return 'Sauvegarde $index';
+  }
+
+  @override
+  String get skillOperationFailed => 'Échec de l’opération';
+
+  @override
+  String get assistantSkillsTitle => 'Compétences';
+
+  @override
+  String get assistantCapabilitiesTitle => 'Capacités';
+
+  @override
+  String assistantSelectedSkillCount(String count) {
+    return '$count sélectionnées';
+  }
+
+  @override
+  String get chatSkillsUnavailable =>
+      'Les compétences sélectionnées ne sont plus disponibles pour cet assistant.';
+
+  @override
+  String get chatSkillsFailed =>
+      'Impossible de charger les compétences sélectionnées. Votre brouillon est conservé.';
+
+  @override
+  String get chatSkillsTooLong =>
+      'Les compétences sélectionnées dépassent la taille maximale de la requête.';
+
+  @override
+  String chatSkillsSizeEstimate(int count) {
+    return '~$count caractères';
+  }
 }
 
 /// The translations for French, as used in France (`fr_FR`).
@@ -26125,4 +26293,172 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
 
   @override
   String get mermaidWorkspaceReadmodel => 'Modèle de lecture';
+
+  @override
+  String get chatSkills => 'Compétences';
+
+  @override
+  String get chatSkillsClear => 'Effacer les compétences sélectionnées';
+
+  @override
+  String get skillPickerTitle => 'Choisir des compétences';
+
+  @override
+  String get skillPickerSearch => 'Rechercher des compétences';
+
+  @override
+  String skillPickerSelected(int count) {
+    return '$count sélectionnée(s)';
+  }
+
+  @override
+  String get skillPickerNew => 'Nouvelle compétence';
+
+  @override
+  String get skillPickerManage => 'Gérer les compétences';
+
+  @override
+  String get skillPickerEmpty =>
+      'Aucune compétence. Créez-en une pour commencer.';
+
+  @override
+  String get skillPickerNoMatches => 'Aucune compétence correspondante.';
+
+  @override
+  String get skillNameLabel => 'Nom';
+
+  @override
+  String get skillDescriptionLabel => 'Description (facultative)';
+
+  @override
+  String get skillInstructionsLabel => 'Instructions';
+
+  @override
+  String get skillCreateAction => 'Créer';
+
+  @override
+  String get skillPickerOptions => 'Options des compétences';
+
+  @override
+  String get skillPickerCancel => 'Annuler';
+
+  @override
+  String get skillPickerDone => 'Terminé';
+
+  @override
+  String get skillEditTitle => 'Modifier la compétence';
+
+  @override
+  String get skillSaveAction => 'Enregistrer les modifications';
+
+  @override
+  String skillRevision(int revision) {
+    return 'Révision $revision';
+  }
+
+  @override
+  String get skillDuplicateAction => 'Dupliquer';
+
+  @override
+  String get skillPickerMissingHelp =>
+      'Cette compétence est indisponible dans la bibliothèque locale.';
+
+  @override
+  String skillUnavailable(String id) {
+    return 'Compétence indisponible : $id';
+  }
+
+  @override
+  String get skillImportAction => 'Importer une compétence';
+
+  @override
+  String get skillImportPreviewTitle => 'Vérifier l’importation';
+
+  @override
+  String skillImportConflict(String name) {
+    return 'Une compétence nommée « $name » existe déjà.';
+  }
+
+  @override
+  String get skillImportCopyAction => 'Importer une copie';
+
+  @override
+  String get skillImportReplaceAction => 'Remplacer la compétence existante';
+
+  @override
+  String get skillExportAction => 'Exporter SKILL.md';
+
+  @override
+  String get skillDeleteTitle => 'Supprimer la compétence';
+
+  @override
+  String skillDeleteConfirm(String name) {
+    return 'Supprimer « $name » ?';
+  }
+
+  @override
+  String skillDeleteReferenced(String name) {
+    return '« $name » est utilisée par ces assistants :';
+  }
+
+  @override
+  String get skillDeleteUnlinkNotice =>
+      'La suppression laissera une référence indisponible dans chaque assistant indiqué.';
+
+  @override
+  String get skillDeleteAction => 'Supprimer';
+
+  @override
+  String get skillBackupSafetyNotice =>
+      'Une sauvegarde est enregistrée avant cette modification.';
+
+  @override
+  String get skillRestoreTitle => 'Restaurer la bibliothèque';
+
+  @override
+  String get skillRestoreConfirmTitle => 'Confirmer la restauration';
+
+  @override
+  String skillRestoreConfirm(int count) {
+    return 'Remplacer la bibliothèque actuelle par les $count compétences de cette sauvegarde ?';
+  }
+
+  @override
+  String get skillNoBackup => 'Aucune sauvegarde disponible.';
+
+  @override
+  String skillBackupEntry(int index) {
+    return 'Sauvegarde $index';
+  }
+
+  @override
+  String get skillOperationFailed => 'Échec de l’opération';
+
+  @override
+  String get assistantSkillsTitle => 'Compétences';
+
+  @override
+  String get assistantCapabilitiesTitle => 'Capacités';
+
+  @override
+  String assistantSelectedSkillCount(String count) {
+    return '$count sélectionnées';
+  }
+
+  @override
+  String get chatSkillsUnavailable =>
+      'Les compétences sélectionnées ne sont plus disponibles pour cet assistant.';
+
+  @override
+  String get chatSkillsFailed =>
+      'Impossible de charger les compétences sélectionnées. Votre brouillon est conservé.';
+
+  @override
+  String get chatSkillsTooLong =>
+      'Les compétences sélectionnées dépassent la taille maximale de la requête.';
+
+  @override
+  String chatSkillsSizeEstimate(int count) {
+    return '~$count caractères';
+  }
 }

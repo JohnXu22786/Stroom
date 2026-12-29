@@ -16,6 +16,21 @@ extension _ChatServiceToolsExt on ChatService {
     final routeSeparator = l10n.localeName.startsWith('en') ? ', ' : '、';
     final isDisabled = ChatService._disabledToolNames.contains(name);
 
+    if (name == kLoadSkillToolName) {
+      if (isDisabled || !_loadSkillToolEnabled) {
+        return l10n.toolResultToolDisabled(name);
+      }
+      final id = args['id'];
+      if (id is! String) return 'A valid skill ID is required.';
+      final result = await _skillRequestBudget?.load(id) ??
+          'Skill loading is unavailable for this request.';
+      final loadedContent = _skillRequestBudget?.contentFor(id);
+      if (loadedContent != null) {
+        _skillContentsForRedaction.add(loadedContent);
+      }
+      return result;
+    }
+
     // First check locally registered tools
     // A disabled provider may have a placeholder name that matches an active
     // MCP server's real tool. Let enabled MCP routes resolve before reporting

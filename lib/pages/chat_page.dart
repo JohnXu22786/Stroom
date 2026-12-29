@@ -48,6 +48,8 @@ import '../models/tool_call.dart' show ToolCallData, ToolCallStatus;
 import '../models/assistant.dart' show Assistant;
 import '../services/app_log_service.dart';
 import '../services/chat_adapter.dart';
+import '../services/skill_tool_service.dart';
+import '../services/skill_library.dart';
 import '../providers/conversation_provider.dart';
 import '../providers/chat_stream_provider.dart';
 import '../providers/chat_manager_provider.dart';

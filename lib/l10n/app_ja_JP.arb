@@ -7417,5 +7417,122 @@
   "mermaidWorkspaceBar": "棒",
   "mermaidWorkspaceCommand": "コマンド",
   "mermaidWorkspaceProcessor": "プロセッサ",
-  "mermaidWorkspaceReadmodel": "読み取りモデル"
+  "mermaidWorkspaceReadmodel": "読み取りモデル",
+  "chatSkills": "スキル",
+  "chatSkillsClear": "選択したスキルをクリア",
+  "skillPickerTitle": "スキルを選択",
+  "skillPickerSearch": "スキルを検索",
+  "skillPickerSelected": "{count} 件選択中",
+  "skillPickerNew": "新しいスキル",
+  "skillPickerManage": "スキルを管理",
+  "skillPickerEmpty": "スキルはまだありません。作成して始めましょう。",
+  "skillPickerNoMatches": "一致するスキルはありません。",
+  "skillNameLabel": "名前",
+  "skillDescriptionLabel": "説明（任意）",
+  "skillInstructionsLabel": "指示",
+  "skillCreateAction": "作成",
+  "skillPickerOptions": "スキルのオプション",
+  "skillPickerCancel": "キャンセル",
+  "skillPickerDone": "完了",
+  "@skillPickerSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skillEditTitle": "スキルを編集",
+  "skillSaveAction": "変更を保存",
+  "skillRevision": "リビジョン {revision}",
+  "skillDuplicateAction": "複製",
+  "@skillRevision": {
+    "placeholders": {
+      "revision": {
+        "type": "int"
+      }
+    }
+  },
+  "skillPickerMissingHelp": "このスキルはローカルライブラリで利用できません。",
+  "skillUnavailable": "利用できないスキル: {id}",
+  "skillImportAction": "スキルをインポート",
+  "skillImportPreviewTitle": "インポート内容を確認",
+  "skillImportConflict": "「{name}」というスキルはすでにあります。",
+  "skillImportCopyAction": "コピーとしてインポート",
+  "skillImportReplaceAction": "既存のスキルを置換",
+  "skillExportAction": "SKILL.md をエクスポート",
+  "skillDeleteTitle": "スキルを削除",
+  "skillDeleteConfirm": "「{name}」を削除しますか？",
+  "skillDeleteReferenced": "「{name}」は次のアシスタントで使用されています:",
+  "skillDeleteUnlinkNotice": "削除すると、一覧の各アシスタントに利用できないスキル参照が残ります。",
+  "skillDeleteAction": "削除",
+  "skillBackupSafetyNotice": "変更前にバックアップを保存します。",
+  "skillRestoreTitle": "スキルライブラリを復元",
+  "skillRestoreConfirmTitle": "復元を確認",
+  "skillRestoreConfirm": "このバックアップの {count} 件で現在のライブラリを置換しますか？",
+  "skillNoBackup": "スキルライブラリのバックアップはありません。",
+  "skillBackupEntry": "バックアップ {index}",
+  "skillOperationFailed": "スキル操作に失敗しました",
+  "@skillUnavailable": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillImportConflict": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillDeleteConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillDeleteReferenced": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillRestoreConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@skillBackupEntry": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "assistantSkillsTitle": "スキル",
+  "assistantCapabilitiesTitle": "機能",
+  "assistantSelectedSkillCount": "{count} 件を選択",
+  "@assistantSelectedSkillCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "chatSkillsUnavailable": "選択したスキルはこのアシスタントでは利用できません。",
+  "chatSkillsFailed": "選択したスキルを読み込めません。入力内容は保持されています。",
+  "chatSkillsTooLong": "選択したスキルがリクエストのサイズ上限を超えています。",
+  "chatSkillsSizeEstimate": "約 {count} 文字",
+  "@chatSkillsSizeEstimate": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

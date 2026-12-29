@@ -240,6 +240,56 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                         _showCustomParamsPanel(back: () => _openAddMenu())),
                     badgeCount: customParamsBadgeCountOrNull),
                 const SizedBox(height: 8),
+                Row(children: [
+                  Expanded(
+                    child: _SettingsChip(
+                      icon: Icons.auto_awesome_outlined,
+                      label: l.chatSkills,
+                      color: _selectedSkillIds.isEmpty ? cs.outline : cs.primary,
+                      badgeCount: _selectedSkillIds.isEmpty ? null : _selectedSkillIds.length,
+                      status: _selectedSkillIds.isEmpty
+                          ? null
+                          : l.chatSkillsSizeEstimate(_selectedSkillSizeEstimate),
+                      enabled: widget.skillIds.isNotEmpty,
+                      onTap: () => open(() async {
+                        final selected = await SkillPicker.show(
+                          context,
+                          _selectedSkillIds,
+                          allowedIds: widget.skillIds.toSet(),
+                        );
+                        if (selected != null) {
+                          final selectedIds =
+                              selected.where(widget.skillIds.contains).toList();
+                          try {
+                            final skills = await SkillLibrary.instance.list();
+                            if (!mounted) return;
+                            final estimate = skills
+                                .where((skill) => selectedIds.contains(skill.id))
+                                .fold<int>(0, (size, skill) => size + skill.body.length);
+                            _setSelectedSkillIds(
+                              selectedIds,
+                              sizeEstimate: estimate,
+                            );
+                          } catch (_) {
+                            if (mounted) {
+                              _setSelectedSkillIds(selectedIds);
+                            }
+                          }
+                        }
+                      }),
+                    ),
+                  ),
+                  if (_selectedSkillIds.isNotEmpty)
+                    IconButton(
+                      tooltip: l.chatSkillsClear,
+                      onPressed: () {
+                        _dismissOwnedPanels();
+                        _clearSelectedSkillIds();
+                      },
+                      icon: const Icon(Icons.close),
+                    ),
+                ]),
+                const SizedBox(height: 8),
                 _SettingsChip(
                     icon: Icons.build_outlined,
                     label: l.chatTools,
@@ -520,6 +570,7 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     return TextField(
       controller: _textController,
       focusNode: _focusNode,
+      readOnly: _sendingSkillMessage,
       // Part of the chat-composer tap region group: taps on the
       // message list (grouped via [TextFieldTapRegion] on the page)
       // are treated as inside the input, so they do not blur the

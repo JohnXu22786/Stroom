@@ -7401,5 +7401,122 @@
   "mermaidWorkspaceBar": "柱状",
   "mermaidWorkspaceCommand": "命令",
   "mermaidWorkspaceProcessor": "处理器",
-  "mermaidWorkspaceReadmodel": "读取模型"
+  "mermaidWorkspaceReadmodel": "读取模型",
+  "chatSkills": "技能",
+  "chatSkillsClear": "清除已选技能",
+  "skillPickerTitle": "选择技能",
+  "skillPickerSearch": "搜索技能",
+  "skillPickerSelected": "已选 {count} 项",
+  "skillPickerNew": "新建技能",
+  "skillPickerManage": "管理技能",
+  "skillPickerEmpty": "还没有技能。创建一个开始使用。",
+  "skillPickerNoMatches": "没有匹配的技能。",
+  "skillNameLabel": "名称",
+  "skillDescriptionLabel": "描述（可选）",
+  "skillInstructionsLabel": "指令",
+  "skillCreateAction": "创建",
+  "skillPickerOptions": "技能选项",
+  "skillPickerCancel": "取消",
+  "skillPickerDone": "完成",
+  "@skillPickerSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skillEditTitle": "编辑技能",
+  "skillSaveAction": "保存更改",
+  "skillRevision": "修订版 {revision}",
+  "skillDuplicateAction": "复制",
+  "@skillRevision": {
+    "placeholders": {
+      "revision": {
+        "type": "int"
+      }
+    }
+  },
+  "skillPickerMissingHelp": "此技能不在本地库中。",
+  "skillUnavailable": "不可用的技能：{id}",
+  "skillImportAction": "导入技能",
+  "skillImportPreviewTitle": "检查技能导入",
+  "skillImportConflict": "已存在名为“{name}”的技能。",
+  "skillImportCopyAction": "另存为副本",
+  "skillImportReplaceAction": "替换现有技能",
+  "skillExportAction": "导出 SKILL.md",
+  "skillDeleteTitle": "删除技能",
+  "skillDeleteConfirm": "删除“{name}”？",
+  "skillDeleteReferenced": "“{name}”正被以下助手使用：",
+  "skillDeleteUnlinkNotice": "删除后，所列助手中会保留不可用的技能引用。",
+  "skillDeleteAction": "删除",
+  "skillBackupSafetyNotice": "更改前会保存备份。",
+  "skillRestoreTitle": "恢复技能库",
+  "skillRestoreConfirmTitle": "确认恢复",
+  "skillRestoreConfirm": "用此备份中的 {count} 个技能替换当前库？",
+  "skillNoBackup": "没有可用的技能库备份。",
+  "skillBackupEntry": "备份 {index}",
+  "skillOperationFailed": "技能操作失败",
+  "@skillUnavailable": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillImportConflict": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillDeleteConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillDeleteReferenced": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillRestoreConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@skillBackupEntry": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "assistantSkillsTitle": "技能",
+  "assistantCapabilitiesTitle": "能力",
+  "assistantSelectedSkillCount": "已选 {count} 项",
+  "@assistantSelectedSkillCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "chatSkillsUnavailable": "所选技能已无法用于此助手。",
+  "chatSkillsFailed": "无法读取所选技能，草稿已保留。",
+  "chatSkillsTooLong": "所选技能内容超出请求大小限制。",
+  "chatSkillsSizeEstimate": "约 {count} 个字符",
+  "@chatSkillsSizeEstimate": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

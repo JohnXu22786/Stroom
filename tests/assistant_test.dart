@@ -26,6 +26,16 @@ class _FailingAssistantCorruptBackupStore
   }
 }
 
+class _FailingAssistantWriteStore extends InMemorySharedPreferencesStore {
+  _FailingAssistantWriteStore(Map<String, Object> data) : super.withData(data);
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) {
+    if (key == 'flutter.assistants') return Future<bool>.value(false);
+    return super.setValue(valueType, key, value);
+  }
+}
+
 void main() {
   group('AssistantModel', () {
     test('official catalog identity survives persistence', () {
@@ -423,6 +433,62 @@ void main() {
   });
 
   group('AssistantProvider', () {
+    test('saving an editor draft rejects a stale assistant revision', () async {
+      SharedPreferences.setMockInitialValues({});
+      final notifier = AssistantsNotifier();
+      final created = notifier.createAssistant(
+        name: 'Original',
+        prompt: 'Original prompt',
+      );
+      final current = created.copyWith(
+        name: 'Changed elsewhere',
+        updatedAt: DateTime.utc(2025),
+      );
+      notifier.state = [current];
+
+      final saved = await notifier.saveAssistantDraft(
+        current.copyWith(name: 'Stale editor'),
+        expectedUpdatedAt: created.updatedAt,
+      );
+
+      expect(saved, isFalse);
+      expect(notifier.state.single.name, 'Changed elsewhere');
+    });
+
+    test('failed editor writes restore the previous assistant', () async {
+      SharedPreferences.setMockInitialValues({});
+      final original = Assistant(
+        id: 'editor-write-failure',
+        name: 'Original',
+        prompt: 'Saved prompt',
+      );
+      final store = _FailingAssistantWriteStore({
+        'flutter.assistants': jsonEncode([original.toMap()]),
+      });
+      final previousStore = SharedPreferencesStorePlatform.instance;
+      SharedPreferencesStorePlatform.instance = store;
+      try {
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+        final notifier = container.read(assistantProvider.notifier);
+        await notifier.ready;
+        final current = notifier.state.single;
+        final saved = await notifier.saveAssistantDraft(
+          current.copyWith(
+            name: 'Unsaved name',
+            updatedAt: DateTime.utc(2025),
+          ),
+          expectedUpdatedAt: current.updatedAt,
+          expectedAssistant: current,
+        );
+
+        expect(saved, isFalse);
+        expect(notifier.state.single.name, 'Original');
+      } finally {
+        SharedPreferencesStorePlatform.instance = previousStore;
+      }
+    });
+
     test(
       'cannot delete official assistants but can delete custom assistants',
       () async {

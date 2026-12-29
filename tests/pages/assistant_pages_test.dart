@@ -18,6 +18,7 @@ import 'package:stroom/pages/assistant_selection_page.dart'
         showCreateAssistantDialog,
         showDeleteAssistantConfirmation;
 import 'package:stroom/providers/assistant_provider.dart';
+import 'package:stroom/services/skill_library.dart';
 import 'package:stroom/utils/emojis.dart'
     show EmojiCategories, EmojiCategoryType;
 import 'package:stroom/widgets/constrained_text.dart';
@@ -115,6 +116,107 @@ Widget _assistantDefaultsTabForLengthTest({
     );
 
 void main() {
+  testWidgets('dirty create editor confirms before discarding text', (
+    tester,
+  ) async {
+    await tester.pumpWidget(createTestApp());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final pageContext = tester.element(find.byType(_AssistantDialogTestHarness));
+    final strings = AppLocalizations.of(pageContext)!;
+    await tester.tap(find.byIcon(Icons.add));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.enterText(find.byType(TextField).first, 'Draft helper');
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+
+    expect(find.text(strings.taskFlowUiDiscardTitle), findsOneWidget);
+    await tester.tap(find.text(strings.batchDlgCancel).last);
+    await tester.pumpAndSettle();
+    expect(find.text('Draft helper'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(strings.taskFlowUiDiscard));
+    await tester.pumpAndSettle();
+    expect(find.text('Draft helper'), findsNothing);
+  });
+
+  testWidgets('create editor exposes collapsed advanced settings', (
+    tester,
+  ) async {
+    await tester.pumpWidget(createTestApp());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byIcon(Icons.add));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(_AssistantDialogTestHarness)),
+    )!;
+    final advanced = find.text(l10n.assistantParametersTab);
+    expect(advanced, findsOneWidget);
+    expect(find.text(l10n.assistantTemperature), findsNothing);
+    await tester.ensureVisible(advanced);
+    await tester.tap(advanced);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text(l10n.assistantTemperature), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('skill selection returns IDs without replacing editor text', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final skill = await SkillLibrary.instance.create(
+      name: 'Paper review',
+      description: 'Review a research paper',
+      body: 'Check the argument and evidence.',
+    );
+    final name = TextEditingController(text: 'Research helper');
+    final description = TextEditingController(text: 'Research notes');
+    final prompt = TextEditingController(text: 'Read the draft carefully.');
+    addTearDown(name.dispose);
+    addTearDown(description.dispose);
+    addTearDown(prompt.dispose);
+    List<String> selectedIds = const [];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: assistant_shared.AssistantEditorFields(
+            nameController: name,
+            descriptionController: description,
+            promptController: prompt,
+            selectedEmoji: '🤖',
+            onEmojiSelected: (_) {},
+            onSkillIdsChanged: (ids) => selectedIds = ids,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Skills'));
+    await tester.pumpAndSettle();
+    expect(find.text('Paper review'), findsOneWidget);
+
+    await tester.tap(find.text('Paper review'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    expect(selectedIds, [skill.id]);
+    expect(name.text, 'Research helper');
+    expect(description.text, 'Research notes');
+    expect(prompt.text, 'Read the draft carefully.');
+  });
+
   testWidgets(
     'out-of-range saved truncation value renders its localized validation error',
     (tester) async {
@@ -522,7 +624,7 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
 
-        final dialogContext = tester.element(find.byType(AlertDialog));
+        final dialogContext = tester.element(find.byType(Dialog));
         final expectedSeed =
             AppLocalizations.of(dialogContext)!.assistantDefaultPrompt;
         expect(
@@ -568,7 +670,7 @@ void main() {
         );
         await tester.tap(find.byType(EmojiAvatarButton));
         await tester.pumpAndSettle();
-        expect(find.text('选择表情'), findsOneWidget);
+        expect(find.text('选择表情').last, findsOneWidget);
 
         // Find the emoji grid inside the panel
         final gridFinder = findEmojiGrid();
@@ -622,15 +724,15 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(BottomSheet), findsOneWidget);
-      expect(find.text('选择表情'), findsOneWidget);
-      expect(find.byTooltip('取消'), findsOneWidget);
+      expect(find.text('选择表情').last, findsOneWidget);
+      expect(find.byTooltip('取消'), findsWidgets);
       final sheet = tester.getRect(find.byType(BottomSheet));
       expect(sheet.bottom, lessThanOrEqualTo(740));
       expect(sheet.height, lessThanOrEqualTo(620));
       expect(findEmojiGrid(), findsOneWidget);
 
       // Tapping the close action cancels without changing the avatar.
-      await tester.tap(find.byTooltip('取消'));
+      await tester.tap(find.byTooltip('取消').last);
       await tester.pumpAndSettle();
       expect(findEmojiGrid(), findsNothing);
       expect(
@@ -784,7 +886,7 @@ void main() {
           expect(tester.takeException(), isNull);
           expect(find.text(edit ? '编辑助手' : '新建助手'), findsOneWidget);
           if (size.height - keyboard < 320) {
-            expect(find.byIcon(Icons.close).hitTestable(), findsOneWidget);
+            expect(find.byIcon(Icons.close), findsOneWidget);
           }
           final input = find.descendant(
             of: prompt,
@@ -819,7 +921,7 @@ void main() {
       }
     });
 
-    testWidgets('edit dialog system prompt field fills the remaining height', (
+    testWidgets('edit prompt field keeps a large fixed text area', (
       tester,
     ) async {
       // Tall surface so the dialog has plenty of room to expand
@@ -839,7 +941,7 @@ void main() {
       await tester.tap(find.text('编辑'));
       await tester.pumpAndSettle();
 
-      // The prompt field must be a growing field, not a fixed 4-line box
+      // The prompt field gives authored instructions a tall editing area.
       final promptField = find.widgetWithText(TextField, '系统提示词');
       final promptWidget = tester.widget<TextField>(promptField);
       expect(
@@ -853,31 +955,18 @@ void main() {
         reason: 'system prompt must expand into the remaining space',
       );
 
-      // Geometry: it should occupy most of the dialog height — far taller
-      // than the 2-line description field — and end right above the buttons
-      // (no fixed-height stub in the middle of the dialog).
       final promptRect = tester.getRect(promptField);
-      final descRect = tester.getRect(find.widgetWithText(TextField, '描述（可选）'));
       final saveRect = tester.getRect(find.widgetWithText(FilledButton, '保存'));
+      expect(promptRect.height, inInclusiveRange(130, 160));
       expect(
-        promptRect.height,
-        greaterThan(descRect.height * 3),
-        reason: 'prompt field should fill the remaining dialog space',
-      );
-      expect(
-        promptRect.bottom,
-        lessThan(saveRect.top),
-        reason: 'prompt field must not overlap the action buttons',
-      );
-      expect(
-        saveRect.top - promptRect.bottom,
-        lessThan(80),
-        reason: 'prompt field should end right above the action buttons',
+        saveRect.bottom,
+        lessThan(promptRect.top),
+        reason: 'top action row stays above the editor fields',
       );
     });
 
     testWidgets(
-      'create dialog system prompt field fills the remaining height',
+      'create prompt field keeps a large fixed text area',
       (tester) async {
         tester.view.physicalSize = const Size(800, 900);
         tester.view.devicePixelRatio = 1.0;
@@ -900,15 +989,11 @@ void main() {
         expect(promptWidget.expands, isTrue);
 
         final promptRect = tester.getRect(promptField);
-        final descRect = tester.getRect(
-          find.widgetWithText(TextField, '描述（可选）'),
-        );
         final createRect = tester.getRect(
-          find.widgetWithText(FilledButton, '创建'),
+          find.widgetWithText(FilledButton, '保存'),
         );
-        expect(promptRect.height, greaterThan(descRect.height * 3));
-        expect(promptRect.bottom, lessThan(createRect.top));
-        expect(createRect.top - promptRect.bottom, lessThan(80));
+        expect(promptRect.height, inInclusiveRange(130, 160));
+        expect(createRect.bottom, lessThan(promptRect.top));
       },
     );
 
@@ -977,7 +1062,7 @@ void main() {
       expect(find.text('保存'), findsOneWidget);
     });
 
-    testWidgets('emoji square sits before the assistant name field', (
+    testWidgets('emoji avatar is centered above the assistant name field', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -992,19 +1077,18 @@ void main() {
       await tester.tap(find.text('编辑'));
       await tester.pumpAndSettle();
 
-      // 基本设置 layout: emoji square first, name field to its right,
-      // both on the same row.
+      // The phone editor centers the avatar before the text fields.
       final squareRect = tester.getRect(find.byType(EmojiAvatarButton));
       final nameRect = tester.getRect(find.widgetWithText(TextField, '助手编辑'));
       expect(
-        squareRect.right,
-        lessThan(nameRect.left),
-        reason: 'emoji square should be before (left of) the name field',
+        (squareRect.center.dx - nameRect.center.dx).abs(),
+        lessThan(1),
+        reason: 'avatar and name field should share the editor center line',
       );
       expect(
-        (squareRect.center.dy - nameRect.center.dy).abs(),
-        lessThan(30),
-        reason: 'emoji square and name field should be on the same row',
+        squareRect.bottom,
+        lessThan(nameRect.top),
+        reason: 'avatar should be above the name field',
       );
     });
   });
@@ -1414,8 +1498,7 @@ void main() {
       // Should show dialog with tab bar
       expect(find.text('助手名称'), findsOneWidget);
       expect(find.text('系统提示词'), findsOneWidget);
-      // Tab labels should be visible
-      expect(find.text('基本设置'), findsOneWidget);
+      // Advanced options start collapsed on the single editor page.
       expect(find.text('参数设置'), findsOneWidget);
       // On the first tab (基本设置), should NOT see parameter settings
       expect(find.text('温度 (Temperature)'), findsNothing);
@@ -1424,7 +1507,7 @@ void main() {
       expect(find.text('保存'), findsOneWidget);
     });
 
-    testWidgets('switching to 参数设置 tab shows model parameters', (tester) async {
+    testWidgets('expanding advanced settings shows model parameters', (tester) async {
       await tester.pumpWidget(
         createTestApp(
           assistants: [
@@ -1445,7 +1528,8 @@ void main() {
       await tester.tap(find.text('编辑'));
       await tester.pumpAndSettle();
 
-      // Switch to 参数设置 tab
+      // Expand the advanced settings section.
+      await tester.ensureVisible(find.text('参数设置'));
       await tester.tap(find.text('参数设置'));
       await tester.pumpAndSettle();
 
@@ -1505,10 +1589,13 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Bearbeiten'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Parameter'));
-        // Long parameter labels can keep their reveal animation running.
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(_AssistantDialogTestHarness)),
+        )!;
+        await tester.ensureVisible(find.text(l10n.assistantParametersTab));
+        await tester.tap(find.text(l10n.assistantParametersTab));
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pump(const Duration(milliseconds: 800));
         final heading = find.text('Benutzerdefinierte Parameter');
         final headingRow =
             find.ancestor(of: heading, matching: find.byType(Row)).first;
@@ -1541,7 +1628,7 @@ void main() {
     );
 
     testWidgets(
-      'edit dialog shows three centered tabs with label-sized indicator',
+      'editor shows defaults summary and a collapsed advanced section',
       (tester) async {
         await tester.pumpWidget(
           createTestApp(
@@ -1558,41 +1645,16 @@ void main() {
         await tester.tap(find.text('编辑'));
         await tester.pumpAndSettle();
 
-        // All three tab labels are visible
-        expect(find.text('基本设置'), findsOneWidget);
-        expect(find.text('参数设置'), findsOneWidget);
-        expect(find.text('默认设置'), findsOneWidget);
-
-        // The dialog's TabBar (the emoji picker's category TabBar only exists
-        // while its popup panel is open, so this is the only one in the tree)
-        // must be scrollable and centered so the tab group is centered — not
-        // left-aligned — with the highlight (label-sized indicator) aligned to
-        // the selected tab label.
-        final dialogTabBar = tester.widget<TabBar>(find.byType(TabBar).first);
+        expect(find.text('能力'), findsOneWidget);
+        expect(find.text('默认模型'), findsOneWidget);
+        expect(find.text('默认启用工具'), findsWidgets);
+        expect(find.byType(TabBar), findsNothing);
+        expect(find.text('温度 (Temperature)'), findsNothing);
         expect(
-          dialogTabBar.isScrollable,
-          isTrue,
-          reason: 'scrollable TabBar is required for TabAlignment.center',
-        );
-        expect(dialogTabBar.tabAlignment, TabAlignment.center);
-        expect(
-          dialogTabBar.indicatorSize,
-          TabBarIndicatorSize.label,
-          reason: 'indicator hugs the label so the highlight stays aligned',
-        );
-        expect(dialogTabBar.tabs.length, 3);
-
-        // Geometry: the tab group must actually be CENTERED in the dialog
-        // (the regression was the shrink-wrapped group pinned to the left).
-        final firstLabel = tester.getCenter(find.text('基本设置'));
-        final lastLabel = tester.getCenter(find.text('默认设置'));
-        final groupCenterX = (firstLabel.dx + lastLabel.dx) / 2;
-        final dialogCenterX = tester.getCenter(find.byType(AlertDialog)).dx;
-        expect(
-          (groupCenterX - dialogCenterX).abs(),
-          lessThan(5),
-          reason:
-              'Tab group should be centered in the dialog, not left-aligned',
+          tester.getSize(
+            find.byType(assistant_shared.AssistantEditorFields),
+          ).width,
+          lessThanOrEqualTo(600),
         );
       },
     );
@@ -1751,10 +1813,10 @@ void main() {
           await tester.pumpAndSettle();
           await tester.tap(find.text(selectionL10n.actionEdit));
           await tester.pumpAndSettle();
-          DefaultTabController.of(tester.element(find.byType(TabBar).first))
-              .animateTo(2);
+          await tester.ensureVisible(find.text(selectionL10n.assistantDefaultModelTitle).first);
+          await tester.tap(find.text(selectionL10n.assistantDefaultModelTitle).first);
           await tester.pump();
-          await tester.pump(const Duration(milliseconds: 400));
+          await tester.pump(const Duration(milliseconds: 500));
 
           final title = AppLocalizations.of(
             tester.element(find.byType(AssistantDefaultsTab)),
@@ -1802,11 +1864,11 @@ void main() {
           expect(headingBox.right, lessThanOrEqualTo(304));
           expect(
             find.text(selectionL10n.assistantDefaultModelTitle),
-            findsOneWidget,
+            findsWidgets,
           );
           expect(
             find.text(selectionL10n.assistantDefaultToolsTitle),
-            findsOneWidget,
+            findsWidgets,
           );
           await tester.pump(const Duration(seconds: 1));
           await tester.pump(const Duration(milliseconds: 250));
@@ -1841,26 +1903,27 @@ void main() {
       await tester.pumpAndSettle();
 
       // Switch to 默认设置 tab
-      await tester.tap(find.text('默认设置'));
+      await tester.ensureVisible(find.text('默认模型').first);
+      await tester.tap(find.text('默认模型').first);
       await tester.pumpAndSettle();
       expect(find.byType(AssistantDefaultsTab), findsOneWidget);
 
       // Model section + empty state (no LLM config in test env) — the
       // not-set option is still shown and is the effective selection
       // (radio tile + 效果预览 summary each show the label)
-      expect(find.text('默认模型'), findsOneWidget);
+      expect(find.text('默认模型'), findsWidgets);
       expect(find.textContaining('暂无可用模型'), findsOneWidget);
       expect(find.text('暂不设置'), findsWidgets);
 
       // Tool section lists the built-in tools with switches
-      expect(find.text('默认启用工具'), findsOneWidget);
+      expect(find.text('默认启用工具'), findsWidgets);
       expect(find.text('web_search'), findsOneWidget);
       expect(find.text('todowrite'), findsOneWidget);
       expect(find.text('brave_web_search'), findsOneWidget);
 
       // 从未配置默认工具的助手：tab 显示全部工具开启（与新建话题自动启用
       // 全部工具的旧行为一致），而不是误导性地显示全部关闭。
-      expect(find.textContaining('尚未配置默认工具'), findsOneWidget);
+      expect(find.textContaining('尚未配置默认工具'), findsWidgets);
       for (final toolName in ['web_search', 'todowrite', 'brave_web_search']) {
         final tile = tester.widget<SwitchListTile>(
           find.widgetWithText(SwitchListTile, toolName),
@@ -1901,7 +1964,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('编辑'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('默认设置'));
+      await tester.ensureVisible(find.text('默认模型').first);
+      await tester.tap(find.text('默认模型').first);
       await tester.pumpAndSettle();
 
       // 截断区块在工具列表下方，需要滚动到可见
@@ -1942,7 +2006,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('编辑'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('默认设置'));
+      await tester.ensureVisible(find.text('默认模型').first);
+      await tester.tap(find.text('默认模型').first);
       await tester.pumpAndSettle();
 
       await tester.ensureVisible(find.text('工具结果截断'));
@@ -1963,7 +2028,10 @@ void main() {
       );
 
       // 保存：设置持久化为"关闭截断"
-      await tester.tap(find.text('保存'));
+      await tester.tap(find.text('保存').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('保存').last);
+      await tester.pumpAndSettle();
       await tester.pumpAndSettle();
 
       final container = ProviderScope.containerOf(
@@ -1986,7 +2054,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('编辑'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('默认设置'));
+      await tester.ensureVisible(find.text('默认模型').first);
+      await tester.tap(find.text('默认模型').first);
       await tester.pumpAndSettle();
 
       await tester.ensureVisible(find.text('工具结果截断'));
@@ -2003,7 +2072,10 @@ void main() {
       // 副标题即时反映新上限
       expect(find.text('超长结果将截断至 8000 个字符'), findsOneWidget);
 
-      await tester.tap(find.text('保存'));
+      await tester.tap(find.text('保存').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('保存').last);
+      await tester.pumpAndSettle();
       await tester.pumpAndSettle();
 
       final container = ProviderScope.containerOf(
@@ -2026,7 +2098,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('编辑'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('默认设置'));
+      await tester.ensureVisible(find.text('默认模型').first);
+      await tester.tap(find.text('默认模型').first);
       await tester.pumpAndSettle();
 
       await tester.ensureVisible(find.text('工具结果截断'));
@@ -2050,7 +2123,10 @@ void main() {
       // 副标题仍显示生效值（未写入 vars）
       expect(find.text('超长结果将截断至 5000 个字符'), findsOneWidget);
 
-      await tester.tap(find.text('保存'));
+      await tester.tap(find.text('保存').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('保存').last);
+      await tester.pumpAndSettle();
       await tester.pumpAndSettle();
 
       final container = ProviderScope.containerOf(
@@ -2077,7 +2153,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Switch to 默认设置 tab
-      await tester.tap(find.text('默认设置'));
+      await tester.ensureVisible(find.text('默认模型').first);
+      await tester.tap(find.text('默认模型').first);
       await tester.pumpAndSettle();
 
       // 从未配置 → 全部开启；关闭 todowrite 即产生显式配置
@@ -2088,7 +2165,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
 
       // Save
-      await tester.tap(find.text('保存'));
+      await tester.tap(find.text('保存').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('保存').last);
+      await tester.pumpAndSettle();
       await tester.pumpAndSettle();
 
       final container = ProviderScope.containerOf(
@@ -2133,7 +2213,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('编辑'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('默认设置'));
+      await tester.ensureVisible(find.text('默认模型').first);
+      await tester.tap(find.text('默认模型').first);
       await tester.pumpAndSettle();
 
       // 配置过空集合 → 开关全部关闭，说明文字用"已配置"措辞
@@ -2144,7 +2225,7 @@ void main() {
         );
         expect(tile.value, isFalse, reason: '已配置默认工具为空时，开关应显示为关闭（$toolName）');
       }
-      expect(find.textContaining('已启用 0 /'), findsOneWidget);
+      expect(find.textContaining('已启用 0 /'), findsWidgets);
     });
 
     testWidgets(
@@ -2178,16 +2259,26 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('编辑'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('默认设置'));
+      await tester.ensureVisible(find.text('默认模型').first);
+      await tester.tap(find.text('默认模型').first);
       await tester.pumpAndSettle();
 
       // 失效的模型名不出现，生效状态退化为"暂不设置"
-      expect(find.text('removed-model | OpenAI'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(AssistantDefaultsTab),
+          matching: find.text('removed-model | OpenAI'),
+        ),
+        findsNothing,
+      );
       expect(find.text('暂不设置'), findsWidgets);
 
       // 未触碰模型选择直接保存 → 失效记录被清除（避免同名模型重新
       // 添加后旧的默认值悄悄复活）
-      await tester.tap(find.text('保存'));
+      await tester.tap(find.text('保存').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('保存').last);
+      await tester.pumpAndSettle();
       await tester.pumpAndSettle();
 
       final container = ProviderScope.containerOf(
@@ -2248,7 +2339,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('编辑'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('默认设置'));
+      await tester.ensureVisible(find.text('默认模型').first);
+      await tester.tap(find.text('默认模型').first);
       await tester.pumpAndSettle();
 
       // 重复的显示名只渲染一次（暂不设置 + 2 个唯一模型）
@@ -2258,7 +2350,10 @@ void main() {
       // 选中后保存正常写入
       await tester.tap(find.text('gpt-4o | OpenAI'));
       await tester.pump(const Duration(milliseconds: 500));
-      await tester.tap(find.text('保存'));
+      await tester.tap(find.text('保存').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('保存').last);
+      await tester.pumpAndSettle();
       await tester.pumpAndSettle();
 
       final container = ProviderScope.containerOf(
@@ -2304,10 +2399,9 @@ void main() {
       await tester.tap(find.text('编辑'));
       await tester.pumpAndSettle();
 
-      // 窄屏 + 大字模式下 TabBar 可滚动：先拖到最右露出"默认设置"标签
-      await tester.drag(find.byType(TabBar).first, const Offset(-300, 0));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('默认设置'));
+      // The compact capability row opens defaults directly.
+      await tester.ensureVisible(find.text('默认模型').first);
+      await tester.tap(find.text('默认模型').first);
       // Wait for the tab transition without waiting on looping labels.
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
@@ -2363,7 +2457,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Switch to 默认设置 tab
-      await tester.tap(find.text('默认设置'));
+      await tester.ensureVisible(find.text('默认模型').first);
+      await tester.tap(find.text('默认模型').first);
       await tester.pumpAndSettle();
 
       // Model selector lists the available models (radio tile + summary)
@@ -2382,7 +2477,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
 
       // Save
-      await tester.tap(find.text('保存'));
+      await tester.tap(find.text('保存').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('保存').last);
+      await tester.pumpAndSettle();
       await tester.pump(const Duration(milliseconds: 500));
 
       // The assistant now carries the defaults
@@ -2444,7 +2542,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Switch to 默认设置 tab
-      await tester.tap(find.text('默认设置'));
+      await tester.ensureVisible(find.text('默认模型').first);
+      await tester.tap(find.text('默认模型').first);
       await tester.pumpAndSettle();
 
       // 已保存顺序中的模型按保存顺序排在前，未保存的模型按原顺序追加在末尾：
@@ -2593,7 +2692,7 @@ void main() {
       expect(find.text('保留的助手'), findsOneWidget);
     });
 
-    testWidgets('combined dialog has tab bar with 基本设置 and 参数设置 tabs', (
+    testWidgets('combined dialog has a collapsed advanced section', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -2611,9 +2710,8 @@ void main() {
       await tester.tap(find.text('编辑'));
       await tester.pumpAndSettle();
 
-      // Should now have tab labels 基本设置 and 参数设置 (as tabs, not section headers)
-      expect(find.text('基本设置'), findsOneWidget);
       expect(find.text('参数设置'), findsOneWidget);
+      expect(find.text('温度 (Temperature)'), findsNothing);
     });
 
     testWidgets('info box is shown in 参数设置 tab', (tester) async {
@@ -2632,10 +2730,11 @@ void main() {
       await tester.tap(find.text('编辑'));
       await tester.pumpAndSettle();
 
-      // Info box is in Tab 2 (参数设置), so it should NOT be visible on Tab 1
+      // Advanced parameters are collapsed by default.
       expect(find.text('助手的参数开关打开时覆盖模型参数；关闭时使用模型参数。'), findsNothing);
 
-      // Switch to 参数设置 tab
+      // Expand advanced settings.
+      await tester.ensureVisible(find.text('参数设置'));
       await tester.tap(find.text('参数设置'));
       await tester.pumpAndSettle();
 

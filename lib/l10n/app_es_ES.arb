@@ -7417,5 +7417,122 @@
   "mermaidWorkspaceBar": "Barra",
   "mermaidWorkspaceCommand": "Comando",
   "mermaidWorkspaceProcessor": "Procesador",
-  "mermaidWorkspaceReadmodel": "Modelo de lectura"
+  "mermaidWorkspaceReadmodel": "Modelo de lectura",
+  "chatSkills": "Habilidades",
+  "chatSkillsClear": "Borrar habilidades seleccionadas",
+  "skillPickerTitle": "Elegir habilidades",
+  "skillPickerSearch": "Buscar habilidades",
+  "skillPickerSelected": "{count} seleccionadas",
+  "skillPickerNew": "Nueva habilidad",
+  "skillPickerManage": "Administrar habilidades",
+  "skillPickerEmpty": "Aún no hay habilidades. Crea una para empezar.",
+  "skillPickerNoMatches": "No hay habilidades coincidentes.",
+  "skillNameLabel": "Nombre",
+  "skillDescriptionLabel": "Descripción (opcional)",
+  "skillInstructionsLabel": "Instrucciones",
+  "skillCreateAction": "Crear",
+  "skillPickerOptions": "Opciones de habilidades",
+  "skillPickerCancel": "Cancelar",
+  "skillPickerDone": "Listo",
+  "@skillPickerSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skillEditTitle": "Editar habilidad",
+  "skillSaveAction": "Guardar cambios",
+  "skillRevision": "Revisión {revision}",
+  "skillDuplicateAction": "Duplicar",
+  "@skillRevision": {
+    "placeholders": {
+      "revision": {
+        "type": "int"
+      }
+    }
+  },
+  "skillPickerMissingHelp": "Esta habilidad no está disponible en la biblioteca local.",
+  "skillUnavailable": "Habilidad no disponible: {id}",
+  "skillImportAction": "Importar habilidad",
+  "skillImportPreviewTitle": "Revisar importación",
+  "skillImportConflict": "Ya existe una habilidad llamada «{name}».",
+  "skillImportCopyAction": "Importar como copia",
+  "skillImportReplaceAction": "Reemplazar habilidad existente",
+  "skillExportAction": "Exportar SKILL.md",
+  "skillDeleteTitle": "Eliminar habilidad",
+  "skillDeleteConfirm": "¿Eliminar «{name}»?",
+  "skillDeleteReferenced": "«{name}» la usan estos asistentes:",
+  "skillDeleteUnlinkNotice": "Al eliminarla quedará una referencia no disponible en cada asistente indicado.",
+  "skillDeleteAction": "Eliminar",
+  "skillBackupSafetyNotice": "Se guarda una copia de seguridad antes de este cambio.",
+  "skillRestoreTitle": "Restaurar biblioteca de habilidades",
+  "skillRestoreConfirmTitle": "Confirmar restauración",
+  "skillRestoreConfirm": "¿Reemplazar la biblioteca actual con {count} habilidades de esta copia?",
+  "skillNoBackup": "No hay copias de seguridad disponibles.",
+  "skillBackupEntry": "Copia {index}",
+  "skillOperationFailed": "Error en la operación de habilidad",
+  "@skillUnavailable": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillImportConflict": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillDeleteConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillDeleteReferenced": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillRestoreConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@skillBackupEntry": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "assistantSkillsTitle": "Habilidades",
+  "assistantCapabilitiesTitle": "Capacidades",
+  "assistantSelectedSkillCount": "{count} seleccionadas",
+  "@assistantSelectedSkillCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "chatSkillsUnavailable": "Las habilidades seleccionadas ya no están disponibles para este asistente.",
+  "chatSkillsFailed": "No se pudieron cargar las habilidades seleccionadas. Se conserva el borrador.",
+  "chatSkillsTooLong": "Las habilidades seleccionadas superan el límite de tamaño de la solicitud.",
+  "chatSkillsSizeEstimate": "~{count} caracteres",
+  "@chatSkillsSizeEstimate": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

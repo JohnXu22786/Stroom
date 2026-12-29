@@ -12490,6 +12490,167 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get mermaidWorkspaceReadmodel => '読み取りモデル';
+
+  @override
+  String get chatSkills => 'スキル';
+
+  @override
+  String get chatSkillsClear => '選択したスキルをクリア';
+
+  @override
+  String get skillPickerTitle => 'スキルを選択';
+
+  @override
+  String get skillPickerSearch => 'スキルを検索';
+
+  @override
+  String skillPickerSelected(int count) {
+    return '$count 件選択中';
+  }
+
+  @override
+  String get skillPickerNew => '新しいスキル';
+
+  @override
+  String get skillPickerManage => 'スキルを管理';
+
+  @override
+  String get skillPickerEmpty => 'スキルはまだありません。作成して始めましょう。';
+
+  @override
+  String get skillPickerNoMatches => '一致するスキルはありません。';
+
+  @override
+  String get skillNameLabel => '名前';
+
+  @override
+  String get skillDescriptionLabel => '説明（任意）';
+
+  @override
+  String get skillInstructionsLabel => '指示';
+
+  @override
+  String get skillCreateAction => '作成';
+
+  @override
+  String get skillPickerOptions => 'スキルのオプション';
+
+  @override
+  String get skillPickerCancel => 'キャンセル';
+
+  @override
+  String get skillPickerDone => '完了';
+
+  @override
+  String get skillEditTitle => 'スキルを編集';
+
+  @override
+  String get skillSaveAction => '変更を保存';
+
+  @override
+  String skillRevision(int revision) {
+    return 'リビジョン $revision';
+  }
+
+  @override
+  String get skillDuplicateAction => '複製';
+
+  @override
+  String get skillPickerMissingHelp => 'このスキルはローカルライブラリで利用できません。';
+
+  @override
+  String skillUnavailable(String id) {
+    return '利用できないスキル: $id';
+  }
+
+  @override
+  String get skillImportAction => 'スキルをインポート';
+
+  @override
+  String get skillImportPreviewTitle => 'インポート内容を確認';
+
+  @override
+  String skillImportConflict(String name) {
+    return '「$name」というスキルはすでにあります。';
+  }
+
+  @override
+  String get skillImportCopyAction => 'コピーとしてインポート';
+
+  @override
+  String get skillImportReplaceAction => '既存のスキルを置換';
+
+  @override
+  String get skillExportAction => 'SKILL.md をエクスポート';
+
+  @override
+  String get skillDeleteTitle => 'スキルを削除';
+
+  @override
+  String skillDeleteConfirm(String name) {
+    return '「$name」を削除しますか？';
+  }
+
+  @override
+  String skillDeleteReferenced(String name) {
+    return '「$name」は次のアシスタントで使用されています:';
+  }
+
+  @override
+  String get skillDeleteUnlinkNotice => '削除すると、一覧の各アシスタントに利用できないスキル参照が残ります。';
+
+  @override
+  String get skillDeleteAction => '削除';
+
+  @override
+  String get skillBackupSafetyNotice => '変更前にバックアップを保存します。';
+
+  @override
+  String get skillRestoreTitle => 'スキルライブラリを復元';
+
+  @override
+  String get skillRestoreConfirmTitle => '復元を確認';
+
+  @override
+  String skillRestoreConfirm(int count) {
+    return 'このバックアップの $count 件で現在のライブラリを置換しますか？';
+  }
+
+  @override
+  String get skillNoBackup => 'スキルライブラリのバックアップはありません。';
+
+  @override
+  String skillBackupEntry(int index) {
+    return 'バックアップ $index';
+  }
+
+  @override
+  String get skillOperationFailed => 'スキル操作に失敗しました';
+
+  @override
+  String get assistantSkillsTitle => 'スキル';
+
+  @override
+  String get assistantCapabilitiesTitle => '機能';
+
+  @override
+  String assistantSelectedSkillCount(String count) {
+    return '$count 件を選択';
+  }
+
+  @override
+  String get chatSkillsUnavailable => '選択したスキルはこのアシスタントでは利用できません。';
+
+  @override
+  String get chatSkillsFailed => '選択したスキルを読み込めません。入力内容は保持されています。';
+
+  @override
+  String get chatSkillsTooLong => '選択したスキルがリクエストのサイズ上限を超えています。';
+
+  @override
+  String chatSkillsSizeEstimate(int count) {
+    return '約 $count 文字';
+  }
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -24977,4 +25138,165 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get mermaidWorkspaceReadmodel => '読み取りモデル';
+
+  @override
+  String get chatSkills => 'スキル';
+
+  @override
+  String get chatSkillsClear => '選択したスキルをクリア';
+
+  @override
+  String get skillPickerTitle => 'スキルを選択';
+
+  @override
+  String get skillPickerSearch => 'スキルを検索';
+
+  @override
+  String skillPickerSelected(int count) {
+    return '$count 件選択中';
+  }
+
+  @override
+  String get skillPickerNew => '新しいスキル';
+
+  @override
+  String get skillPickerManage => 'スキルを管理';
+
+  @override
+  String get skillPickerEmpty => 'スキルはまだありません。作成して始めましょう。';
+
+  @override
+  String get skillPickerNoMatches => '一致するスキルはありません。';
+
+  @override
+  String get skillNameLabel => '名前';
+
+  @override
+  String get skillDescriptionLabel => '説明（任意）';
+
+  @override
+  String get skillInstructionsLabel => '指示';
+
+  @override
+  String get skillCreateAction => '作成';
+
+  @override
+  String get skillPickerOptions => 'スキルのオプション';
+
+  @override
+  String get skillPickerCancel => 'キャンセル';
+
+  @override
+  String get skillPickerDone => '完了';
+
+  @override
+  String get skillEditTitle => 'スキルを編集';
+
+  @override
+  String get skillSaveAction => '変更を保存';
+
+  @override
+  String skillRevision(int revision) {
+    return 'リビジョン $revision';
+  }
+
+  @override
+  String get skillDuplicateAction => '複製';
+
+  @override
+  String get skillPickerMissingHelp => 'このスキルはローカルライブラリで利用できません。';
+
+  @override
+  String skillUnavailable(String id) {
+    return '利用できないスキル: $id';
+  }
+
+  @override
+  String get skillImportAction => 'スキルをインポート';
+
+  @override
+  String get skillImportPreviewTitle => 'インポート内容を確認';
+
+  @override
+  String skillImportConflict(String name) {
+    return '「$name」というスキルはすでにあります。';
+  }
+
+  @override
+  String get skillImportCopyAction => 'コピーとしてインポート';
+
+  @override
+  String get skillImportReplaceAction => '既存のスキルを置換';
+
+  @override
+  String get skillExportAction => 'SKILL.md をエクスポート';
+
+  @override
+  String get skillDeleteTitle => 'スキルを削除';
+
+  @override
+  String skillDeleteConfirm(String name) {
+    return '「$name」を削除しますか？';
+  }
+
+  @override
+  String skillDeleteReferenced(String name) {
+    return '「$name」は次のアシスタントで使用されています:';
+  }
+
+  @override
+  String get skillDeleteUnlinkNotice => '削除すると、一覧の各アシスタントに利用できないスキル参照が残ります。';
+
+  @override
+  String get skillDeleteAction => '削除';
+
+  @override
+  String get skillBackupSafetyNotice => '変更前にバックアップを保存します。';
+
+  @override
+  String get skillRestoreTitle => 'スキルライブラリを復元';
+
+  @override
+  String get skillRestoreConfirmTitle => '復元を確認';
+
+  @override
+  String skillRestoreConfirm(int count) {
+    return 'このバックアップの $count 件で現在のライブラリを置換しますか？';
+  }
+
+  @override
+  String get skillNoBackup => 'スキルライブラリのバックアップはありません。';
+
+  @override
+  String skillBackupEntry(int index) {
+    return 'バックアップ $index';
+  }
+
+  @override
+  String get skillOperationFailed => 'スキル操作に失敗しました';
+
+  @override
+  String get assistantSkillsTitle => 'スキル';
+
+  @override
+  String get assistantCapabilitiesTitle => '機能';
+
+  @override
+  String assistantSelectedSkillCount(String count) {
+    return '$count 件を選択';
+  }
+
+  @override
+  String get chatSkillsUnavailable => '選択したスキルはこのアシスタントでは利用できません。';
+
+  @override
+  String get chatSkillsFailed => '選択したスキルを読み込めません。入力内容は保持されています。';
+
+  @override
+  String get chatSkillsTooLong => '選択したスキルがリクエストのサイズ上限を超えています。';
+
+  @override
+  String chatSkillsSizeEstimate(int count) {
+    return '約 $count 文字';
+  }
 }

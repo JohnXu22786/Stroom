@@ -15,6 +15,7 @@ import '../providers/provider_config.dart';
 import '../utils/provider_models.dart' show resolveProviderModel;
 import 'chat_protocol.dart';
 import 'chat_service.dart';
+import 'skill_tool_service.dart';
 import 'http_tool_service.dart';
 import 'mcp_client.dart';
 import 'todo_tool_service.dart';
@@ -904,6 +905,8 @@ class ChatAdapter {
     Map<String, String> reasoningParamValues = const {},
     Map<String, String>? customParamValues,
     List<ToolDefinition> tools = const [],
+    List<String> manualSkillIds = const [],
+    String skillPrompt = '',
     String convId = '',
     Assistant? assistant,
     ProviderEntriesState? entriesState,
@@ -922,6 +925,13 @@ class ChatAdapter {
         appLocalizationsForLocale(_localeOverride?.call()).chatMissingProvider,
       );
     }
+    svc.setSkillAccess(
+      allowedIds: assistant?.skillIds ?? const [],
+      manualIds: manualSkillIds,
+      loadToolEnabled: tools.any((tool) => tool.name == kLoadSkillToolName),
+      initialChars: skillPrompt.length +
+          (tools.where((tool) => tool.name == kLoadSkillToolName).firstOrNull?.description.length ?? 0),
+    );
     return svc.sendStreamWithTools(
       text,
       history: history,
@@ -931,6 +941,8 @@ class ChatAdapter {
       reasoningParamValues: reasoningParamValues,
       customParamValues: customParamValues,
       tools: tools,
+      manualSkillIds: manualSkillIds,
+      skillPrompt: skillPrompt,
       onToolCallIntent: onToolCallIntent,
       onTextDelta: onTextDelta,
       onRequestBody: onRequestBody,

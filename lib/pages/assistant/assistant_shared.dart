@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 
+import 'skill_picker.dart';
 import '../../utils/emojis.dart';
 import '../../widgets/constrained_text.dart';
 
@@ -163,6 +164,14 @@ class AssistantEditorFields extends StatelessWidget {
   final bool autofocusName;
   final String? nameHint;
   final String? descriptionHint;
+  final String? nameError;
+  final ValueChanged<String>? onNameChanged;
+  final List<String> skillIds;
+  final ValueChanged<List<String>>? onSkillIdsChanged;
+  final String? defaultModelSummary;
+  final String? toolsSummary;
+  final VoidCallback? onDefaultsTap;
+  final Widget? advancedContent;
 
   const AssistantEditorFields({
     super.key,
@@ -174,9 +183,17 @@ class AssistantEditorFields extends StatelessWidget {
     this.autofocusName = false,
     this.nameHint,
     this.descriptionHint,
+    this.nameError,
+    this.onNameChanged,
+    this.skillIds = const [],
+    this.onSkillIdsChanged,
+    this.defaultModelSummary,
+    this.toolsSummary,
+    this.onDefaultsTap,
+    this.advancedContent,
   });
 
-  Widget _promptField(AppLocalizations strings) => TextField(
+  Widget _promptField(BuildContext context, AppLocalizations strings) => TextField(
         controller: promptController,
         decoration: InputDecoration(
           label: ConstrainedText(
@@ -184,7 +201,20 @@ class AssistantEditorFields extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-          border: OutlineInputBorder(),
+          filled: true,
+          fillColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide.none,
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide.none,
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(color: Theme.of(context).colorScheme.primary),
+          ),
           alignLabelWithHint: true,
         ),
         maxLines: null,
@@ -196,30 +226,36 @@ class AssistantEditorFields extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fields = <Widget>[
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+      Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           EmojiAvatarButton(
             selectedEmoji: selectedEmoji,
             onEmojiSelected: onEmojiSelected,
+            size: 64,
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: _AssistantEditorHintField(
-              controller: nameController,
-              hint: nameHint,
-              autofocus: autofocusName,
-              decoration: InputDecoration(
-                label: ConstrainedText(
-                  AppLocalizations.of(context)!.assistantNameLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                border: const OutlineInputBorder(),
-              ),
-            ),
+          const SizedBox(height: 8),
+          Text(
+            AppLocalizations.of(context)!.assistantChooseEmoji,
+            style: TextStyle(color: Theme.of(context).colorScheme.primary),
           ),
         ],
+      ),
+      const SizedBox(height: 16),
+      _AssistantEditorHintField(
+        controller: nameController,
+        hint: nameHint,
+        autofocus: autofocusName,
+        decoration: InputDecoration(
+          label: ConstrainedText(
+            AppLocalizations.of(context)!.assistantNameLabel,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          border: const OutlineInputBorder(),
+          errorText: nameError,
+        ),
+        onChanged: onNameChanged,
       ),
       const SizedBox(height: 12),
       _AssistantEditorHintField(
@@ -258,23 +294,102 @@ class AssistantEditorFields extends StatelessWidget {
         const padding = EdgeInsets.only(top: 12, bottom: 16);
         return SingleChildScrollView(
           padding: padding,
-          child: ConstrainedBox(
-            constraints:
-                BoxConstraints(minHeight: bounds.deflate(padding).maxHeight),
-            child: IntrinsicHeight(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
                   ...fields,
-                  Expanded(
-                    child: SizedBox(
-                      height: 180,
-                      child: _promptField(AppLocalizations.of(context)!),
+                  SizedBox(
+                    height: 142,
+                    child: _promptField(
+                      context,
+                      AppLocalizations.of(context)!,
                     ),
                   ),
-                ],
-              ),
-            ),
+                  if (onSkillIdsChanged != null ||
+                      (defaultModelSummary != null && toolsSummary != null)) ...[
+                    const SizedBox(height: 8),
+                    ListTile(
+                      contentPadding: const EdgeInsets.only(left: 8, right: 4),
+                      title: Text(
+                        AppLocalizations.of(context)!.assistantCapabilitiesTitle,
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                      ),
+                      trailing: const Icon(Icons.tune),
+                    ),
+                    Card(
+                      margin: EdgeInsets.zero,
+                      color: Theme.of(context).colorScheme.surfaceContainerLow,
+                      child: Column(
+                        children: [
+                          if (onSkillIdsChanged != null)
+                            ListTile(
+                              minTileHeight: 54,
+                              title: Text(AppLocalizations.of(context)!
+                                  .assistantSkillsTitle),
+                              subtitle: Text(
+                                skillIds.isEmpty
+                                    ? AppLocalizations.of(context)!
+                                        .assistantNoDefault
+                                    : AppLocalizations.of(context)!
+                                        .assistantSelectedSkillCount(
+                                        '${skillIds.length}',
+                                      ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: () async {
+                                final selected = await SkillPicker.show(
+                                  context,
+                                  skillIds,
+                                );
+                                if (selected != null) {
+                                  onSkillIdsChanged!(selected);
+                                }
+                              },
+                            ),
+                          if (defaultModelSummary != null &&
+                              toolsSummary != null) ...[
+                            ListTile(
+                              minTileHeight: 54,
+                              title: Text(AppLocalizations.of(context)!
+                                  .assistantDefaultModelTitle),
+                              subtitle: Text(
+                                defaultModelSummary!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: onDefaultsTap,
+                            ),
+                            ListTile(
+                              minTileHeight: 54,
+                              title: Text(AppLocalizations.of(context)!
+                                  .assistantDefaultToolsTitle),
+                              subtitle: Text(
+                                toolsSummary!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: onDefaultsTap,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                  if (advancedContent != null)
+                    ExpansionTile(
+                      tilePadding: const EdgeInsets.symmetric(horizontal: 8),
+                      title: Text(
+                        AppLocalizations.of(context)!.assistantParametersTab,
+                      ),
+                      children: [advancedContent!],
+                    ),
+            ],
           ),
         );
       },
@@ -288,6 +403,7 @@ class _AssistantEditorHintField extends StatefulWidget {
   final InputDecoration decoration;
   final int? maxLines;
   final bool autofocus;
+  final ValueChanged<String>? onChanged;
 
   const _AssistantEditorHintField({
     required this.controller,
@@ -295,6 +411,7 @@ class _AssistantEditorHintField extends StatefulWidget {
     required this.decoration,
     this.maxLines,
     this.autofocus = false,
+    this.onChanged,
   });
 
   @override
@@ -318,8 +435,26 @@ class _AssistantEditorHintFieldState extends State<_AssistantEditorHintField> {
       hint: hint,
       child: TextField(
         controller: widget.controller,
+        onChanged: widget.onChanged,
         statesController: _hintStates,
         decoration: widget.decoration.copyWith(
+          filled: true,
+          fillColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide.none,
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide.none,
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(
+              color: Theme.of(context).colorScheme.primary,
+              width: 1,
+            ),
+          ),
           hint: hint == null
               ? null
               : ExcludeSemantics(

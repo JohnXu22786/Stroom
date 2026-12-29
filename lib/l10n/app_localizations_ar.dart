@@ -12918,6 +12918,172 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get mermaidWorkspaceReadmodel => 'نموذج القراءة';
+
+  @override
+  String get chatSkills => 'المهارات';
+
+  @override
+  String get chatSkillsClear => 'مسح المهارات المحددة';
+
+  @override
+  String get skillPickerTitle => 'اختر المهارات';
+
+  @override
+  String get skillPickerSearch => 'البحث عن المهارات';
+
+  @override
+  String skillPickerSelected(int count) {
+    return 'تم اختيار $count';
+  }
+
+  @override
+  String get skillPickerNew => 'مهارة جديدة';
+
+  @override
+  String get skillPickerManage => 'إدارة المهارات';
+
+  @override
+  String get skillPickerEmpty => 'لا توجد مهارات بعد. أنشئ مهارة للبدء.';
+
+  @override
+  String get skillPickerNoMatches => 'لا توجد مهارات مطابقة.';
+
+  @override
+  String get skillNameLabel => 'الاسم';
+
+  @override
+  String get skillDescriptionLabel => 'الوصف (اختياري)';
+
+  @override
+  String get skillInstructionsLabel => 'التعليمات';
+
+  @override
+  String get skillCreateAction => 'إنشاء';
+
+  @override
+  String get skillPickerOptions => 'خيارات المهارات';
+
+  @override
+  String get skillPickerCancel => 'إلغاء';
+
+  @override
+  String get skillPickerDone => 'تم';
+
+  @override
+  String get skillEditTitle => 'تعديل المهارة';
+
+  @override
+  String get skillSaveAction => 'حفظ التغييرات';
+
+  @override
+  String skillRevision(int revision) {
+    return 'المراجعة $revision';
+  }
+
+  @override
+  String get skillDuplicateAction => 'نسخ';
+
+  @override
+  String get skillPickerMissingHelp =>
+      'هذه المهارة غير متاحة في المكتبة المحلية.';
+
+  @override
+  String skillUnavailable(String id) {
+    return 'مهارة غير متاحة: $id';
+  }
+
+  @override
+  String get skillImportAction => 'استيراد مهارة';
+
+  @override
+  String get skillImportPreviewTitle => 'مراجعة استيراد المهارة';
+
+  @override
+  String skillImportConflict(String name) {
+    return 'توجد مهارة باسم \"$name\" بالفعل.';
+  }
+
+  @override
+  String get skillImportCopyAction => 'استيراد كنسخة';
+
+  @override
+  String get skillImportReplaceAction => 'استبدال المهارة الحالية';
+
+  @override
+  String get skillExportAction => 'تصدير SKILL.md';
+
+  @override
+  String get skillDeleteTitle => 'حذف المهارة';
+
+  @override
+  String skillDeleteConfirm(String name) {
+    return 'هل تريد حذف \"$name\"؟';
+  }
+
+  @override
+  String skillDeleteReferenced(String name) {
+    return 'تُستخدم \"$name\" بواسطة المساعدين التاليين:';
+  }
+
+  @override
+  String get skillDeleteUnlinkNotice =>
+      'سيؤدي الحذف إلى ترك مرجع مهارة غير متاح في كل مساعد مذكور.';
+
+  @override
+  String get skillDeleteAction => 'حذف';
+
+  @override
+  String get skillBackupSafetyNotice => 'يُحفظ نسخ احتياطي قبل هذا التغيير.';
+
+  @override
+  String get skillRestoreTitle => 'استعادة مكتبة المهارات';
+
+  @override
+  String get skillRestoreConfirmTitle => 'تأكيد الاستعادة';
+
+  @override
+  String skillRestoreConfirm(int count) {
+    return 'استبدال المكتبة الحالية بـ $count مهارات من هذه النسخة الاحتياطية؟';
+  }
+
+  @override
+  String get skillNoBackup => 'لا توجد نسخ احتياطية لمكتبة المهارات.';
+
+  @override
+  String skillBackupEntry(int index) {
+    return 'نسخة احتياطية $index';
+  }
+
+  @override
+  String get skillOperationFailed => 'فشلت عملية المهارة';
+
+  @override
+  String get assistantSkillsTitle => 'المهارات';
+
+  @override
+  String get assistantCapabilitiesTitle => 'القدرات';
+
+  @override
+  String assistantSelectedSkillCount(String count) {
+    return 'تم تحديد $count';
+  }
+
+  @override
+  String get chatSkillsUnavailable =>
+      'المهارات المحددة غير متاحة لهذا المساعد الآن.';
+
+  @override
+  String get chatSkillsFailed =>
+      'تعذر تحميل المهارات المحددة. تم الاحتفاظ بمسودتك.';
+
+  @override
+  String get chatSkillsTooLong =>
+      'تتجاوز المهارات المحددة الحد الأقصى لحجم الطلب.';
+
+  @override
+  String chatSkillsSizeEstimate(int count) {
+    return 'حوالي $count حرفًا';
+  }
 }
 
 /// The translations for Arabic, as used in Saudi Arabia (`ar_SA`).
@@ -25833,4 +25999,170 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get mermaidWorkspaceReadmodel => 'نموذج القراءة';
+
+  @override
+  String get chatSkills => 'المهارات';
+
+  @override
+  String get chatSkillsClear => 'مسح المهارات المحددة';
+
+  @override
+  String get skillPickerTitle => 'اختر المهارات';
+
+  @override
+  String get skillPickerSearch => 'البحث عن المهارات';
+
+  @override
+  String skillPickerSelected(int count) {
+    return 'تم اختيار $count';
+  }
+
+  @override
+  String get skillPickerNew => 'مهارة جديدة';
+
+  @override
+  String get skillPickerManage => 'إدارة المهارات';
+
+  @override
+  String get skillPickerEmpty => 'لا توجد مهارات بعد. أنشئ مهارة للبدء.';
+
+  @override
+  String get skillPickerNoMatches => 'لا توجد مهارات مطابقة.';
+
+  @override
+  String get skillNameLabel => 'الاسم';
+
+  @override
+  String get skillDescriptionLabel => 'الوصف (اختياري)';
+
+  @override
+  String get skillInstructionsLabel => 'التعليمات';
+
+  @override
+  String get skillCreateAction => 'إنشاء';
+
+  @override
+  String get skillPickerOptions => 'خيارات المهارات';
+
+  @override
+  String get skillPickerCancel => 'إلغاء';
+
+  @override
+  String get skillPickerDone => 'تم';
+
+  @override
+  String get skillEditTitle => 'تعديل المهارة';
+
+  @override
+  String get skillSaveAction => 'حفظ التغييرات';
+
+  @override
+  String skillRevision(int revision) {
+    return 'المراجعة $revision';
+  }
+
+  @override
+  String get skillDuplicateAction => 'نسخ';
+
+  @override
+  String get skillPickerMissingHelp =>
+      'هذه المهارة غير متاحة في المكتبة المحلية.';
+
+  @override
+  String skillUnavailable(String id) {
+    return 'مهارة غير متاحة: $id';
+  }
+
+  @override
+  String get skillImportAction => 'استيراد مهارة';
+
+  @override
+  String get skillImportPreviewTitle => 'مراجعة استيراد المهارة';
+
+  @override
+  String skillImportConflict(String name) {
+    return 'توجد مهارة باسم \"$name\" بالفعل.';
+  }
+
+  @override
+  String get skillImportCopyAction => 'استيراد كنسخة';
+
+  @override
+  String get skillImportReplaceAction => 'استبدال المهارة الحالية';
+
+  @override
+  String get skillExportAction => 'تصدير SKILL.md';
+
+  @override
+  String get skillDeleteTitle => 'حذف المهارة';
+
+  @override
+  String skillDeleteConfirm(String name) {
+    return 'هل تريد حذف \"$name\"؟';
+  }
+
+  @override
+  String skillDeleteReferenced(String name) {
+    return 'تُستخدم \"$name\" بواسطة المساعدين التاليين:';
+  }
+
+  @override
+  String get skillDeleteUnlinkNotice =>
+      'سيؤدي الحذف إلى ترك مرجع مهارة غير متاح في كل مساعد مذكور.';
+
+  @override
+  String get skillDeleteAction => 'حذف';
+
+  @override
+  String get skillBackupSafetyNotice => 'يُحفظ نسخ احتياطي قبل هذا التغيير.';
+
+  @override
+  String get skillRestoreTitle => 'استعادة مكتبة المهارات';
+
+  @override
+  String get skillRestoreConfirmTitle => 'تأكيد الاستعادة';
+
+  @override
+  String skillRestoreConfirm(int count) {
+    return 'استبدال المكتبة الحالية بـ $count مهارات من هذه النسخة الاحتياطية؟';
+  }
+
+  @override
+  String get skillNoBackup => 'لا توجد نسخ احتياطية لمكتبة المهارات.';
+
+  @override
+  String skillBackupEntry(int index) {
+    return 'نسخة احتياطية $index';
+  }
+
+  @override
+  String get skillOperationFailed => 'فشلت عملية المهارة';
+
+  @override
+  String get assistantSkillsTitle => 'المهارات';
+
+  @override
+  String get assistantCapabilitiesTitle => 'القدرات';
+
+  @override
+  String assistantSelectedSkillCount(String count) {
+    return 'تم تحديد $count';
+  }
+
+  @override
+  String get chatSkillsUnavailable =>
+      'المهارات المحددة غير متاحة لهذا المساعد الآن.';
+
+  @override
+  String get chatSkillsFailed =>
+      'تعذر تحميل المهارات المحددة. تم الاحتفاظ بمسودتك.';
+
+  @override
+  String get chatSkillsTooLong =>
+      'تتجاوز المهارات المحددة الحد الأقصى لحجم الطلب.';
+
+  @override
+  String chatSkillsSizeEstimate(int count) {
+    return 'حوالي $count حرفًا';
+  }
 }

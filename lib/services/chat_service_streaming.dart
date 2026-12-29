@@ -27,6 +27,7 @@ extension ChatServiceStreamingExt on ChatService {
     );
     cancel();
     _isCancelledByUser = false;
+    _loadedSkillIds.clear();
     _reasoningBuffer.clear();
 
     final cancelToken = CancelToken();
@@ -202,6 +203,16 @@ extension ChatServiceStreamingExt on ChatService {
   ///
   /// [reasoningParamValues] is a map of paramName -> selectedOptionValue
   /// used when [reasoning] is true. If a param has no selection, it is skipped.
+  String? _assistantPromptForRequest(String skillPrompt) {
+    final skills = skillPrompt.trim();
+    if (skills.isEmpty) return _assistantPrompt;
+    const heading = 'Skills selected for this message:';
+    final section = '$heading\n\n$skills';
+    return _assistantPrompt == null || _assistantPrompt!.trim().isEmpty
+        ? section
+        : '$_assistantPrompt\n\n$section';
+  }
+
   Stream<ChatEvent> sendStreamWithTools(
     String userMessage, {
     required List<ChatMessage> history,
@@ -211,6 +222,8 @@ extension ChatServiceStreamingExt on ChatService {
     Map<String, String> reasoningParamValues = const {},
     Map<String, String>? customParamValues,
     List<ToolDefinition> tools = const [],
+    List<String> manualSkillIds = const [],
+    String skillPrompt = '',
     void Function()? onToolCallIntent,
     void Function(String text)? onTextDelta,
     void Function(Map<String, dynamic> body)? onRequestBody,
@@ -222,6 +235,11 @@ extension ChatServiceStreamingExt on ChatService {
       'sendStreamWithTools 开始: ${userMessage.length} 字符',
     );
     _isCancelledByUser = false;
+    _loadedSkillIds.clear();
+    _manualSkillIds = Set<String>.unmodifiable(manualSkillIds);
+    _skillContentsForRedaction
+      ..clear()
+      ..addAll(skillPrompt.trim().isEmpty ? const [] : [skillPrompt.trim()]);
     _reasoningBuffer.clear();
     _contentBuffer.clear();
     _lastReasoningLength = 0;
@@ -281,7 +299,7 @@ extension ChatServiceStreamingExt on ChatService {
         try {
           req = await _protocol.buildRequest(
             history: history,
-            assistantPrompt: _assistantPrompt,
+            assistantPrompt: _assistantPromptForRequest(skillPrompt),
             contextSummary: _contextSummary,
             toolOutputMaxChars: toolOutputMaxChars,
             reservedAdditionalBodyBytes: utf8
@@ -349,7 +367,12 @@ extension ChatServiceStreamingExt on ChatService {
           requestLimit,
           _protocol.name == 'anthropic' ? 'Anthropic' : 'OpenAI',
         );
-        onRequestBody?.call(_lastRequestBody!);
+        onRequestBody?.call(
+          SkillToolService.redactRequestBody(
+            _lastRequestBody!,
+            _skillContentsForRedaction,
+          ),
+        );
         int loopProtection = 0;
         // ── 工具循环上限 ──
         // maxToolCalls = 单条用户消息内模型 API 请求（步骤）的最大次数。
@@ -599,8 +622,11 @@ extension ChatServiceStreamingExt on ChatService {
             final executed = await Future.wait(pendingResults);
             for (var i = 0; i < neutralCalls.length; i++) {
               if (_isCancelledByUser || controller.isClosed) break;
+              final storedResult = neutralCalls[i].name == kLoadSkillToolName
+                  ? SkillToolService.historySafeResult(executed[i])
+                  : executed[i];
               controller.add(
-                ToolCallCompleteEvent(neutralCalls[i].id, executed[i]),
+                ToolCallCompleteEvent(neutralCalls[i].id, storedResult),
               );
               results.add(
                 ToolCallResult(

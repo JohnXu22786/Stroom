@@ -54,6 +54,23 @@ Be helpful.
       }
     });
 
+    test('remote definitions cannot assign local skill IDs', () {
+      expect(
+        () => RemoteAssistantDefinition.parse(
+          _assistantJson(extra: '"skillIds": ["private-local-skill"]'),
+        ),
+        throwsA(isA<FormatException>()),
+      );
+      final assistant = RemoteAssistantDefinition.parse(_assistantJson())
+          .toAssistant(
+            defaultModelName: null,
+            defaultModelId: null,
+            defaultProviderName: null,
+            defaultToolNames: null,
+          );
+      expect(assistant.skillIds, isEmpty);
+    });
+
     test('rejects unknown aliases and out-of-range settings', () {
       expect(
         () => RemoteAssistantDefinition.parse(
@@ -95,8 +112,7 @@ prompt: Be helpful.
     test('rejects non-finite custom numbers decoded from JSON', () {
       final finiteDefinition = RemoteAssistantDefinition.parse(
         _assistantJson(
-          settings:
-              '"customParameters": [{"name":"vendor.limit","type":"number","value":1.25}]',
+          settings: '"customParameters": [{"name":"vendor.limit","type":"number","value":1.25}]',
         ),
         format: 'stroom-json-v1',
       );
@@ -105,8 +121,7 @@ prompt: Be helpful.
       expect(
         () => RemoteAssistantDefinition.parse(
           _assistantJson(
-            settings:
-                '"customParameters": [{"name":"vendor.limit","type":"number","value":1e999}]',
+            settings: '"customParameters": [{"name":"vendor.limit","type":"number","value":1e999}]',
           ),
           format: 'stroom-json-v1',
         ),
@@ -117,8 +132,7 @@ prompt: Be helpful.
     test('validates custom parameter names and types', () {
       final definition = RemoteAssistantDefinition.parse(
         _assistantJson(
-          settings:
-              '"customParameters": [{"name":"vendor.option","type":"json","value":{"enabled":true}}]',
+          settings: '"customParameters": [{"name":"vendor.option","type":"json","value":{"enabled":true}}]',
         ),
       );
       expect(definition.settings.customParameters.single.name, 'vendor.option');
@@ -126,8 +140,7 @@ prompt: Be helpful.
       expect(
         () => RemoteAssistantDefinition.parse(
           _assistantJson(
-            settings:
-                '"customParameters": [{"name":"vendor..option","type":"string","value":"x"}]',
+            settings: '"customParameters": [{"name":"vendor..option","type":"string","value":"x"}]',
           ),
         ),
         throwsA(isA<FormatException>()),
@@ -148,7 +161,7 @@ assistants:
     version: 1.0.0
     file: test.json
     format: stroom-json-v1
-    sha256: ${_testHash}
+    sha256: $_testHash
     requiresCapabilities: [stroom.assistant.v1, stroom.settings.v1]
 ''');
 
@@ -183,7 +196,8 @@ assistants:
   });
 }
 
-String _assistantJson({String settings = '', String extra = ''}) => '''
+String _assistantJson({String settings = '', String extra = ''}) =>
+    '''
 {
   "schemaVersion": 1,
   "id": "stroom.test",

@@ -12481,6 +12481,168 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get mermaidWorkspaceReadmodel => '읽기 모델';
+
+  @override
+  String get chatSkills => '스킬';
+
+  @override
+  String get chatSkillsClear => '선택한 스킬 지우기';
+
+  @override
+  String get skillPickerTitle => '스킬 선택';
+
+  @override
+  String get skillPickerSearch => '스킬 검색';
+
+  @override
+  String skillPickerSelected(int count) {
+    return '$count개 선택됨';
+  }
+
+  @override
+  String get skillPickerNew => '새 스킬';
+
+  @override
+  String get skillPickerManage => '스킬 관리';
+
+  @override
+  String get skillPickerEmpty => '아직 스킬이 없습니다. 새 스킬을 만들어 시작하세요.';
+
+  @override
+  String get skillPickerNoMatches => '일치하는 스킬이 없습니다.';
+
+  @override
+  String get skillNameLabel => '이름';
+
+  @override
+  String get skillDescriptionLabel => '설명(선택)';
+
+  @override
+  String get skillInstructionsLabel => '지침';
+
+  @override
+  String get skillCreateAction => '만들기';
+
+  @override
+  String get skillPickerOptions => '스킬 옵션';
+
+  @override
+  String get skillPickerCancel => '취소';
+
+  @override
+  String get skillPickerDone => '완료';
+
+  @override
+  String get skillEditTitle => '스킬 편집';
+
+  @override
+  String get skillSaveAction => '변경 사항 저장';
+
+  @override
+  String skillRevision(int revision) {
+    return '개정 $revision';
+  }
+
+  @override
+  String get skillDuplicateAction => '복제';
+
+  @override
+  String get skillPickerMissingHelp => '이 스킬은 로컬 라이브러리에서 사용할 수 없습니다.';
+
+  @override
+  String skillUnavailable(String id) {
+    return '사용할 수 없는 스킬: $id';
+  }
+
+  @override
+  String get skillImportAction => '스킬 가져오기';
+
+  @override
+  String get skillImportPreviewTitle => '가져오기 미리보기';
+
+  @override
+  String skillImportConflict(String name) {
+    return '\"$name\" 이름의 스킬이 이미 있습니다.';
+  }
+
+  @override
+  String get skillImportCopyAction => '복사본으로 가져오기';
+
+  @override
+  String get skillImportReplaceAction => '기존 스킬 바꾸기';
+
+  @override
+  String get skillExportAction => 'SKILL.md 내보내기';
+
+  @override
+  String get skillDeleteTitle => '스킬 삭제';
+
+  @override
+  String skillDeleteConfirm(String name) {
+    return '\"$name\"을(를) 삭제할까요?';
+  }
+
+  @override
+  String skillDeleteReferenced(String name) {
+    return '\"$name\" 스킬을 사용하는 어시스턴트:';
+  }
+
+  @override
+  String get skillDeleteUnlinkNotice =>
+      '삭제하면 나열된 각 어시스턴트에 사용할 수 없는 스킬 참조가 남습니다.';
+
+  @override
+  String get skillDeleteAction => '삭제';
+
+  @override
+  String get skillBackupSafetyNotice => '변경 전에 백업을 저장합니다.';
+
+  @override
+  String get skillRestoreTitle => '스킬 라이브러리 복원';
+
+  @override
+  String get skillRestoreConfirmTitle => '복원 확인';
+
+  @override
+  String skillRestoreConfirm(int count) {
+    return '이 백업의 스킬 $count개로 현재 라이브러리를 바꿀까요?';
+  }
+
+  @override
+  String get skillNoBackup => '사용 가능한 스킬 백업이 없습니다.';
+
+  @override
+  String skillBackupEntry(int index) {
+    return '백업 $index';
+  }
+
+  @override
+  String get skillOperationFailed => '스킬 작업 실패';
+
+  @override
+  String get assistantSkillsTitle => '기술';
+
+  @override
+  String get assistantCapabilitiesTitle => '기능';
+
+  @override
+  String assistantSelectedSkillCount(String count) {
+    return '$count개 선택됨';
+  }
+
+  @override
+  String get chatSkillsUnavailable => '선택한 스킬을 이 어시스턴트에서 사용할 수 없습니다.';
+
+  @override
+  String get chatSkillsFailed => '선택한 스킬을 불러오지 못했습니다. 입력 내용은 유지됩니다.';
+
+  @override
+  String get chatSkillsTooLong => '선택한 스킬이 요청 크기 제한을 초과합니다.';
+
+  @override
+  String chatSkillsSizeEstimate(int count) {
+    return '약 $count자';
+  }
 }
 
 /// The translations for Korean, as used in Republic of Korea (`ko_KR`).
@@ -24959,4 +25121,166 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get mermaidWorkspaceReadmodel => '읽기 모델';
+
+  @override
+  String get chatSkills => '스킬';
+
+  @override
+  String get chatSkillsClear => '선택한 스킬 지우기';
+
+  @override
+  String get skillPickerTitle => '스킬 선택';
+
+  @override
+  String get skillPickerSearch => '스킬 검색';
+
+  @override
+  String skillPickerSelected(int count) {
+    return '$count개 선택됨';
+  }
+
+  @override
+  String get skillPickerNew => '새 스킬';
+
+  @override
+  String get skillPickerManage => '스킬 관리';
+
+  @override
+  String get skillPickerEmpty => '아직 스킬이 없습니다. 새 스킬을 만들어 시작하세요.';
+
+  @override
+  String get skillPickerNoMatches => '일치하는 스킬이 없습니다.';
+
+  @override
+  String get skillNameLabel => '이름';
+
+  @override
+  String get skillDescriptionLabel => '설명(선택)';
+
+  @override
+  String get skillInstructionsLabel => '지침';
+
+  @override
+  String get skillCreateAction => '만들기';
+
+  @override
+  String get skillPickerOptions => '스킬 옵션';
+
+  @override
+  String get skillPickerCancel => '취소';
+
+  @override
+  String get skillPickerDone => '완료';
+
+  @override
+  String get skillEditTitle => '스킬 편집';
+
+  @override
+  String get skillSaveAction => '변경 사항 저장';
+
+  @override
+  String skillRevision(int revision) {
+    return '개정 $revision';
+  }
+
+  @override
+  String get skillDuplicateAction => '복제';
+
+  @override
+  String get skillPickerMissingHelp => '이 스킬은 로컬 라이브러리에서 사용할 수 없습니다.';
+
+  @override
+  String skillUnavailable(String id) {
+    return '사용할 수 없는 스킬: $id';
+  }
+
+  @override
+  String get skillImportAction => '스킬 가져오기';
+
+  @override
+  String get skillImportPreviewTitle => '가져오기 미리보기';
+
+  @override
+  String skillImportConflict(String name) {
+    return '\"$name\" 이름의 스킬이 이미 있습니다.';
+  }
+
+  @override
+  String get skillImportCopyAction => '복사본으로 가져오기';
+
+  @override
+  String get skillImportReplaceAction => '기존 스킬 바꾸기';
+
+  @override
+  String get skillExportAction => 'SKILL.md 내보내기';
+
+  @override
+  String get skillDeleteTitle => '스킬 삭제';
+
+  @override
+  String skillDeleteConfirm(String name) {
+    return '\"$name\"을(를) 삭제할까요?';
+  }
+
+  @override
+  String skillDeleteReferenced(String name) {
+    return '\"$name\" 스킬을 사용하는 어시스턴트:';
+  }
+
+  @override
+  String get skillDeleteUnlinkNotice =>
+      '삭제하면 나열된 각 어시스턴트에 사용할 수 없는 스킬 참조가 남습니다.';
+
+  @override
+  String get skillDeleteAction => '삭제';
+
+  @override
+  String get skillBackupSafetyNotice => '변경 전에 백업을 저장합니다.';
+
+  @override
+  String get skillRestoreTitle => '스킬 라이브러리 복원';
+
+  @override
+  String get skillRestoreConfirmTitle => '복원 확인';
+
+  @override
+  String skillRestoreConfirm(int count) {
+    return '이 백업의 스킬 $count개로 현재 라이브러리를 바꿀까요?';
+  }
+
+  @override
+  String get skillNoBackup => '사용 가능한 스킬 백업이 없습니다.';
+
+  @override
+  String skillBackupEntry(int index) {
+    return '백업 $index';
+  }
+
+  @override
+  String get skillOperationFailed => '스킬 작업 실패';
+
+  @override
+  String get assistantSkillsTitle => '기술';
+
+  @override
+  String get assistantCapabilitiesTitle => '기능';
+
+  @override
+  String assistantSelectedSkillCount(String count) {
+    return '$count개 선택됨';
+  }
+
+  @override
+  String get chatSkillsUnavailable => '선택한 스킬을 이 어시스턴트에서 사용할 수 없습니다.';
+
+  @override
+  String get chatSkillsFailed => '선택한 스킬을 불러오지 못했습니다. 입력 내용은 유지됩니다.';
+
+  @override
+  String get chatSkillsTooLong => '선택한 스킬이 요청 크기 제한을 초과합니다.';
+
+  @override
+  String chatSkillsSizeEstimate(int count) {
+    return '약 $count자';
+  }
 }

@@ -334,7 +334,8 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
     _scheduleDraftSave();
   }
 
-  void _handleSubmitted(String text) {
+  void _handleSubmitted(String text) async {
+    if (_sendingSkillMessage) return;
     if (widget.canSubmit?.call() == false) return;
     if (_savingImages.isNotEmpty || _pendingAttachmentImports.isNotEmpty) return;
     if (text.trim().isEmpty && _pendingAttachments.isEmpty) return;
@@ -388,7 +389,40 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
       return;
     }
 
-    widget.onSend(text.trim(), [..._pendingAttachments]);
+    if (_selectedSkillIds.isNotEmpty && widget.onSendWithSkillIds != null) {
+      final sendConversationId = widget.conversationId;
+      final sendAssistantId = widget.assistantId;
+      setState(() => _sendingSkillMessage = true);
+      bool accepted = false;
+      try {
+        accepted = await widget.onSendWithSkillIds!(
+          text.trim(),
+          [..._pendingAttachments],
+          List.unmodifiable(_selectedSkillIds),
+        );
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(AppLocalizations.of(context)!.chatSkillsFailed),
+            ),
+          );
+        }
+        return;
+      } finally {
+        if (mounted) setState(() => _sendingSkillMessage = false);
+      }
+      if (!mounted ||
+          widget.conversationId != sendConversationId ||
+          widget.assistantId != sendAssistantId) {
+        return;
+      }
+      if (!accepted) return;
+    } else {
+      widget.onSend(text.trim(), [..._pendingAttachments]);
+    }
+    _selectedSkillIds = const [];
+    _selectedSkillSizeEstimate = 0;
     _clearPendingAttachments();
     _textController.clear();
 

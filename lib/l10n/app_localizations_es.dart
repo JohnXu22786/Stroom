@@ -13032,6 +13032,174 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get mermaidWorkspaceReadmodel => 'Modelo de lectura';
+
+  @override
+  String get chatSkills => 'Habilidades';
+
+  @override
+  String get chatSkillsClear => 'Borrar habilidades seleccionadas';
+
+  @override
+  String get skillPickerTitle => 'Elegir habilidades';
+
+  @override
+  String get skillPickerSearch => 'Buscar habilidades';
+
+  @override
+  String skillPickerSelected(int count) {
+    return '$count seleccionadas';
+  }
+
+  @override
+  String get skillPickerNew => 'Nueva habilidad';
+
+  @override
+  String get skillPickerManage => 'Administrar habilidades';
+
+  @override
+  String get skillPickerEmpty =>
+      'Aún no hay habilidades. Crea una para empezar.';
+
+  @override
+  String get skillPickerNoMatches => 'No hay habilidades coincidentes.';
+
+  @override
+  String get skillNameLabel => 'Nombre';
+
+  @override
+  String get skillDescriptionLabel => 'Descripción (opcional)';
+
+  @override
+  String get skillInstructionsLabel => 'Instrucciones';
+
+  @override
+  String get skillCreateAction => 'Crear';
+
+  @override
+  String get skillPickerOptions => 'Opciones de habilidades';
+
+  @override
+  String get skillPickerCancel => 'Cancelar';
+
+  @override
+  String get skillPickerDone => 'Listo';
+
+  @override
+  String get skillEditTitle => 'Editar habilidad';
+
+  @override
+  String get skillSaveAction => 'Guardar cambios';
+
+  @override
+  String skillRevision(int revision) {
+    return 'Revisión $revision';
+  }
+
+  @override
+  String get skillDuplicateAction => 'Duplicar';
+
+  @override
+  String get skillPickerMissingHelp =>
+      'Esta habilidad no está disponible en la biblioteca local.';
+
+  @override
+  String skillUnavailable(String id) {
+    return 'Habilidad no disponible: $id';
+  }
+
+  @override
+  String get skillImportAction => 'Importar habilidad';
+
+  @override
+  String get skillImportPreviewTitle => 'Revisar importación';
+
+  @override
+  String skillImportConflict(String name) {
+    return 'Ya existe una habilidad llamada «$name».';
+  }
+
+  @override
+  String get skillImportCopyAction => 'Importar como copia';
+
+  @override
+  String get skillImportReplaceAction => 'Reemplazar habilidad existente';
+
+  @override
+  String get skillExportAction => 'Exportar SKILL.md';
+
+  @override
+  String get skillDeleteTitle => 'Eliminar habilidad';
+
+  @override
+  String skillDeleteConfirm(String name) {
+    return '¿Eliminar «$name»?';
+  }
+
+  @override
+  String skillDeleteReferenced(String name) {
+    return '«$name» la usan estos asistentes:';
+  }
+
+  @override
+  String get skillDeleteUnlinkNotice =>
+      'Al eliminarla quedará una referencia no disponible en cada asistente indicado.';
+
+  @override
+  String get skillDeleteAction => 'Eliminar';
+
+  @override
+  String get skillBackupSafetyNotice =>
+      'Se guarda una copia de seguridad antes de este cambio.';
+
+  @override
+  String get skillRestoreTitle => 'Restaurar biblioteca de habilidades';
+
+  @override
+  String get skillRestoreConfirmTitle => 'Confirmar restauración';
+
+  @override
+  String skillRestoreConfirm(int count) {
+    return '¿Reemplazar la biblioteca actual con $count habilidades de esta copia?';
+  }
+
+  @override
+  String get skillNoBackup => 'No hay copias de seguridad disponibles.';
+
+  @override
+  String skillBackupEntry(int index) {
+    return 'Copia $index';
+  }
+
+  @override
+  String get skillOperationFailed => 'Error en la operación de habilidad';
+
+  @override
+  String get assistantSkillsTitle => 'Habilidades';
+
+  @override
+  String get assistantCapabilitiesTitle => 'Capacidades';
+
+  @override
+  String assistantSelectedSkillCount(String count) {
+    return '$count seleccionadas';
+  }
+
+  @override
+  String get chatSkillsUnavailable =>
+      'Las habilidades seleccionadas ya no están disponibles para este asistente.';
+
+  @override
+  String get chatSkillsFailed =>
+      'No se pudieron cargar las habilidades seleccionadas. Se conserva el borrador.';
+
+  @override
+  String get chatSkillsTooLong =>
+      'Las habilidades seleccionadas superan el límite de tamaño de la solicitud.';
+
+  @override
+  String chatSkillsSizeEstimate(int count) {
+    return '~$count caracteres';
+  }
 }
 
 /// The translations for Spanish Castilian, as used in Spain (`es_ES`).
@@ -26063,4 +26231,172 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
 
   @override
   String get mermaidWorkspaceReadmodel => 'Modelo de lectura';
+
+  @override
+  String get chatSkills => 'Habilidades';
+
+  @override
+  String get chatSkillsClear => 'Borrar habilidades seleccionadas';
+
+  @override
+  String get skillPickerTitle => 'Elegir habilidades';
+
+  @override
+  String get skillPickerSearch => 'Buscar habilidades';
+
+  @override
+  String skillPickerSelected(int count) {
+    return '$count seleccionadas';
+  }
+
+  @override
+  String get skillPickerNew => 'Nueva habilidad';
+
+  @override
+  String get skillPickerManage => 'Administrar habilidades';
+
+  @override
+  String get skillPickerEmpty =>
+      'Aún no hay habilidades. Crea una para empezar.';
+
+  @override
+  String get skillPickerNoMatches => 'No hay habilidades coincidentes.';
+
+  @override
+  String get skillNameLabel => 'Nombre';
+
+  @override
+  String get skillDescriptionLabel => 'Descripción (opcional)';
+
+  @override
+  String get skillInstructionsLabel => 'Instrucciones';
+
+  @override
+  String get skillCreateAction => 'Crear';
+
+  @override
+  String get skillPickerOptions => 'Opciones de habilidades';
+
+  @override
+  String get skillPickerCancel => 'Cancelar';
+
+  @override
+  String get skillPickerDone => 'Listo';
+
+  @override
+  String get skillEditTitle => 'Editar habilidad';
+
+  @override
+  String get skillSaveAction => 'Guardar cambios';
+
+  @override
+  String skillRevision(int revision) {
+    return 'Revisión $revision';
+  }
+
+  @override
+  String get skillDuplicateAction => 'Duplicar';
+
+  @override
+  String get skillPickerMissingHelp =>
+      'Esta habilidad no está disponible en la biblioteca local.';
+
+  @override
+  String skillUnavailable(String id) {
+    return 'Habilidad no disponible: $id';
+  }
+
+  @override
+  String get skillImportAction => 'Importar habilidad';
+
+  @override
+  String get skillImportPreviewTitle => 'Revisar importación';
+
+  @override
+  String skillImportConflict(String name) {
+    return 'Ya existe una habilidad llamada «$name».';
+  }
+
+  @override
+  String get skillImportCopyAction => 'Importar como copia';
+
+  @override
+  String get skillImportReplaceAction => 'Reemplazar habilidad existente';
+
+  @override
+  String get skillExportAction => 'Exportar SKILL.md';
+
+  @override
+  String get skillDeleteTitle => 'Eliminar habilidad';
+
+  @override
+  String skillDeleteConfirm(String name) {
+    return '¿Eliminar «$name»?';
+  }
+
+  @override
+  String skillDeleteReferenced(String name) {
+    return '«$name» la usan estos asistentes:';
+  }
+
+  @override
+  String get skillDeleteUnlinkNotice =>
+      'Al eliminarla quedará una referencia no disponible en cada asistente indicado.';
+
+  @override
+  String get skillDeleteAction => 'Eliminar';
+
+  @override
+  String get skillBackupSafetyNotice =>
+      'Se guarda una copia de seguridad antes de este cambio.';
+
+  @override
+  String get skillRestoreTitle => 'Restaurar biblioteca de habilidades';
+
+  @override
+  String get skillRestoreConfirmTitle => 'Confirmar restauración';
+
+  @override
+  String skillRestoreConfirm(int count) {
+    return '¿Reemplazar la biblioteca actual con $count habilidades de esta copia?';
+  }
+
+  @override
+  String get skillNoBackup => 'No hay copias de seguridad disponibles.';
+
+  @override
+  String skillBackupEntry(int index) {
+    return 'Copia $index';
+  }
+
+  @override
+  String get skillOperationFailed => 'Error en la operación de habilidad';
+
+  @override
+  String get assistantSkillsTitle => 'Habilidades';
+
+  @override
+  String get assistantCapabilitiesTitle => 'Capacidades';
+
+  @override
+  String assistantSelectedSkillCount(String count) {
+    return '$count seleccionadas';
+  }
+
+  @override
+  String get chatSkillsUnavailable =>
+      'Las habilidades seleccionadas ya no están disponibles para este asistente.';
+
+  @override
+  String get chatSkillsFailed =>
+      'No se pudieron cargar las habilidades seleccionadas. Se conserva el borrador.';
+
+  @override
+  String get chatSkillsTooLong =>
+      'Las habilidades seleccionadas superan el límite de tamaño de la solicitud.';
+
+  @override
+  String chatSkillsSizeEstimate(int count) {
+    return '~$count caracteres';
+  }
 }

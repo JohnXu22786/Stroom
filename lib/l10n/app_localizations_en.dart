@@ -12833,6 +12833,172 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mermaidWorkspaceReadmodel => 'Readmodel';
+
+  @override
+  String get chatSkills => 'Skills';
+
+  @override
+  String get chatSkillsClear => 'Clear selected skills';
+
+  @override
+  String get skillPickerTitle => 'Choose skills';
+
+  @override
+  String get skillPickerSearch => 'Search skills';
+
+  @override
+  String skillPickerSelected(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get skillPickerNew => 'New skill';
+
+  @override
+  String get skillPickerManage => 'Manage skills';
+
+  @override
+  String get skillPickerEmpty => 'No skills yet. Create one to get started.';
+
+  @override
+  String get skillPickerNoMatches => 'No matching skills.';
+
+  @override
+  String get skillNameLabel => 'Name';
+
+  @override
+  String get skillDescriptionLabel => 'Description (optional)';
+
+  @override
+  String get skillInstructionsLabel => 'Instructions';
+
+  @override
+  String get skillCreateAction => 'Create';
+
+  @override
+  String get skillPickerOptions => 'Skill options';
+
+  @override
+  String get skillPickerCancel => 'Cancel';
+
+  @override
+  String get skillPickerDone => 'Done';
+
+  @override
+  String get skillEditTitle => 'Edit skill';
+
+  @override
+  String get skillSaveAction => 'Save changes';
+
+  @override
+  String skillRevision(int revision) {
+    return 'Revision $revision';
+  }
+
+  @override
+  String get skillDuplicateAction => 'Duplicate';
+
+  @override
+  String get skillPickerMissingHelp =>
+      'This skill is unavailable in the local library.';
+
+  @override
+  String skillUnavailable(String id) {
+    return 'Unavailable skill: $id';
+  }
+
+  @override
+  String get skillImportAction => 'Import skill';
+
+  @override
+  String get skillImportPreviewTitle => 'Review skill import';
+
+  @override
+  String skillImportConflict(String name) {
+    return 'A skill named \"$name\" already exists.';
+  }
+
+  @override
+  String get skillImportCopyAction => 'Import as a copy';
+
+  @override
+  String get skillImportReplaceAction => 'Replace existing skill';
+
+  @override
+  String get skillExportAction => 'Export SKILL.md';
+
+  @override
+  String get skillDeleteTitle => 'Delete skill';
+
+  @override
+  String skillDeleteConfirm(String name) {
+    return 'Delete \"$name\"?';
+  }
+
+  @override
+  String skillDeleteReferenced(String name) {
+    return '\"$name\" is used by these assistants:';
+  }
+
+  @override
+  String get skillDeleteUnlinkNotice =>
+      'Deleting leaves an unavailable skill reference in each listed assistant.';
+
+  @override
+  String get skillDeleteAction => 'Delete';
+
+  @override
+  String get skillBackupSafetyNotice => 'A backup is saved before this change.';
+
+  @override
+  String get skillRestoreTitle => 'Restore skill library';
+
+  @override
+  String get skillRestoreConfirmTitle => 'Confirm restore';
+
+  @override
+  String skillRestoreConfirm(int count) {
+    return 'Replace the current library with $count skills from this backup?';
+  }
+
+  @override
+  String get skillNoBackup => 'No skill library backups are available.';
+
+  @override
+  String skillBackupEntry(int index) {
+    return 'Backup $index';
+  }
+
+  @override
+  String get skillOperationFailed => 'Skill operation failed';
+
+  @override
+  String get assistantSkillsTitle => 'Skills';
+
+  @override
+  String get assistantCapabilitiesTitle => 'Capabilities';
+
+  @override
+  String assistantSelectedSkillCount(String count) {
+    return '$count selected';
+  }
+
+  @override
+  String get chatSkillsUnavailable =>
+      'Selected skills are no longer available to this assistant.';
+
+  @override
+  String get chatSkillsFailed =>
+      'Could not load the selected skills. Your draft is still here.';
+
+  @override
+  String get chatSkillsTooLong =>
+      'Selected skills exceed the request size limit.';
+
+  @override
+  String chatSkillsSizeEstimate(int count) {
+    return '~$count characters';
+  }
 }
 
 /// The translations for English, as used in the United States (`en_US`).
@@ -25663,4 +25829,126 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get mermaidWorkspaceReadmodel => 'Readmodel';
+
+  @override
+  String get chatSkills => 'Skills';
+
+  @override
+  String get chatSkillsClear => 'Clear selected skills';
+
+  @override
+  String get skillEditTitle => 'Edit skill';
+
+  @override
+  String get skillSaveAction => 'Save changes';
+
+  @override
+  String skillRevision(int revision) {
+    return 'Revision $revision';
+  }
+
+  @override
+  String get skillDuplicateAction => 'Duplicate';
+
+  @override
+  String get skillPickerMissingHelp =>
+      'This skill is unavailable in the local library.';
+
+  @override
+  String skillUnavailable(String id) {
+    return 'Unavailable skill: $id';
+  }
+
+  @override
+  String get skillImportAction => 'Import skill';
+
+  @override
+  String get skillImportPreviewTitle => 'Review skill import';
+
+  @override
+  String skillImportConflict(String name) {
+    return 'A skill named \"$name\" already exists.';
+  }
+
+  @override
+  String get skillImportCopyAction => 'Import as a copy';
+
+  @override
+  String get skillImportReplaceAction => 'Replace existing skill';
+
+  @override
+  String get skillExportAction => 'Export SKILL.md';
+
+  @override
+  String get skillDeleteTitle => 'Delete skill';
+
+  @override
+  String skillDeleteConfirm(String name) {
+    return 'Delete \"$name\"?';
+  }
+
+  @override
+  String skillDeleteReferenced(String name) {
+    return '\"$name\" is used by these assistants:';
+  }
+
+  @override
+  String get skillDeleteUnlinkNotice =>
+      'Deleting leaves an unavailable skill reference in each listed assistant.';
+
+  @override
+  String get skillDeleteAction => 'Delete';
+
+  @override
+  String get skillBackupSafetyNotice => 'A backup is saved before this change.';
+
+  @override
+  String get skillRestoreTitle => 'Restore skill library';
+
+  @override
+  String get skillRestoreConfirmTitle => 'Confirm restore';
+
+  @override
+  String skillRestoreConfirm(int count) {
+    return 'Replace the current library with $count skills from this backup?';
+  }
+
+  @override
+  String get skillNoBackup => 'No skill library backups are available.';
+
+  @override
+  String skillBackupEntry(int index) {
+    return 'Backup $index';
+  }
+
+  @override
+  String get skillOperationFailed => 'Skill operation failed';
+
+  @override
+  String get assistantSkillsTitle => 'Skills';
+
+  @override
+  String get assistantCapabilitiesTitle => 'Capabilities';
+
+  @override
+  String assistantSelectedSkillCount(String count) {
+    return '$count selected';
+  }
+
+  @override
+  String get chatSkillsUnavailable =>
+      'Selected skills are no longer available to this assistant.';
+
+  @override
+  String get chatSkillsFailed =>
+      'Could not load the selected skills. Your draft is still here.';
+
+  @override
+  String get chatSkillsTooLong =>
+      'Selected skills exceed the request size limit.';
+
+  @override
+  String chatSkillsSizeEstimate(int count) {
+    return '~$count characters';
+  }
 }

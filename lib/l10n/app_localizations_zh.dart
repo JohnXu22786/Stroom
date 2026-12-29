@@ -12162,6 +12162,167 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mermaidWorkspaceReadmodel => '读取模型';
+
+  @override
+  String get chatSkills => '技能';
+
+  @override
+  String get chatSkillsClear => '清除已选技能';
+
+  @override
+  String get skillPickerTitle => '选择技能';
+
+  @override
+  String get skillPickerSearch => '搜索技能';
+
+  @override
+  String skillPickerSelected(int count) {
+    return '已选 $count 项';
+  }
+
+  @override
+  String get skillPickerNew => '新建技能';
+
+  @override
+  String get skillPickerManage => '管理技能';
+
+  @override
+  String get skillPickerEmpty => '还没有技能。创建一个开始使用。';
+
+  @override
+  String get skillPickerNoMatches => '没有匹配的技能。';
+
+  @override
+  String get skillNameLabel => '名称';
+
+  @override
+  String get skillDescriptionLabel => '描述（可选）';
+
+  @override
+  String get skillInstructionsLabel => '指令';
+
+  @override
+  String get skillCreateAction => '创建';
+
+  @override
+  String get skillPickerOptions => '技能选项';
+
+  @override
+  String get skillPickerCancel => '取消';
+
+  @override
+  String get skillPickerDone => '完成';
+
+  @override
+  String get skillEditTitle => '编辑技能';
+
+  @override
+  String get skillSaveAction => '保存更改';
+
+  @override
+  String skillRevision(int revision) {
+    return '修订版 $revision';
+  }
+
+  @override
+  String get skillDuplicateAction => '复制';
+
+  @override
+  String get skillPickerMissingHelp => '此技能不在本地库中。';
+
+  @override
+  String skillUnavailable(String id) {
+    return '不可用的技能：$id';
+  }
+
+  @override
+  String get skillImportAction => '导入技能';
+
+  @override
+  String get skillImportPreviewTitle => '检查技能导入';
+
+  @override
+  String skillImportConflict(String name) {
+    return '已存在名为“$name”的技能。';
+  }
+
+  @override
+  String get skillImportCopyAction => '另存为副本';
+
+  @override
+  String get skillImportReplaceAction => '替换现有技能';
+
+  @override
+  String get skillExportAction => '导出 SKILL.md';
+
+  @override
+  String get skillDeleteTitle => '删除技能';
+
+  @override
+  String skillDeleteConfirm(String name) {
+    return '删除“$name”？';
+  }
+
+  @override
+  String skillDeleteReferenced(String name) {
+    return '“$name”正被以下助手使用：';
+  }
+
+  @override
+  String get skillDeleteUnlinkNotice => '删除后，所列助手中会保留不可用的技能引用。';
+
+  @override
+  String get skillDeleteAction => '删除';
+
+  @override
+  String get skillBackupSafetyNotice => '更改前会保存备份。';
+
+  @override
+  String get skillRestoreTitle => '恢复技能库';
+
+  @override
+  String get skillRestoreConfirmTitle => '确认恢复';
+
+  @override
+  String skillRestoreConfirm(int count) {
+    return '用此备份中的 $count 个技能替换当前库？';
+  }
+
+  @override
+  String get skillNoBackup => '没有可用的技能库备份。';
+
+  @override
+  String skillBackupEntry(int index) {
+    return '备份 $index';
+  }
+
+  @override
+  String get skillOperationFailed => '技能操作失败';
+
+  @override
+  String get assistantSkillsTitle => '技能';
+
+  @override
+  String get assistantCapabilitiesTitle => '能力';
+
+  @override
+  String assistantSelectedSkillCount(String count) {
+    return '已选 $count 项';
+  }
+
+  @override
+  String get chatSkillsUnavailable => '所选技能已无法用于此助手。';
+
+  @override
+  String get chatSkillsFailed => '无法读取所选技能，草稿已保留。';
+
+  @override
+  String get chatSkillsTooLong => '所选技能内容超出请求大小限制。';
+
+  @override
+  String chatSkillsSizeEstimate(int count) {
+    return '约 $count 个字符';
+  }
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -24321,4 +24482,165 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get mermaidWorkspaceReadmodel => '读取模型';
+
+  @override
+  String get chatSkills => '技能';
+
+  @override
+  String get chatSkillsClear => '清除已选技能';
+
+  @override
+  String get skillPickerTitle => '选择技能';
+
+  @override
+  String get skillPickerSearch => '搜索技能';
+
+  @override
+  String skillPickerSelected(int count) {
+    return '已选 $count 项';
+  }
+
+  @override
+  String get skillPickerNew => '新建技能';
+
+  @override
+  String get skillPickerManage => '管理技能';
+
+  @override
+  String get skillPickerEmpty => '还没有技能。创建一个开始使用。';
+
+  @override
+  String get skillPickerNoMatches => '没有匹配的技能。';
+
+  @override
+  String get skillNameLabel => '名称';
+
+  @override
+  String get skillDescriptionLabel => '描述（可选）';
+
+  @override
+  String get skillInstructionsLabel => '指令';
+
+  @override
+  String get skillCreateAction => '创建';
+
+  @override
+  String get skillPickerOptions => '技能选项';
+
+  @override
+  String get skillPickerCancel => '取消';
+
+  @override
+  String get skillPickerDone => '完成';
+
+  @override
+  String get skillEditTitle => '编辑技能';
+
+  @override
+  String get skillSaveAction => '保存更改';
+
+  @override
+  String skillRevision(int revision) {
+    return '修订版 $revision';
+  }
+
+  @override
+  String get skillDuplicateAction => '复制';
+
+  @override
+  String get skillPickerMissingHelp => '此技能不在本地库中。';
+
+  @override
+  String skillUnavailable(String id) {
+    return '不可用的技能：$id';
+  }
+
+  @override
+  String get skillImportAction => '导入技能';
+
+  @override
+  String get skillImportPreviewTitle => '检查技能导入';
+
+  @override
+  String skillImportConflict(String name) {
+    return '已存在名为“$name”的技能。';
+  }
+
+  @override
+  String get skillImportCopyAction => '另存为副本';
+
+  @override
+  String get skillImportReplaceAction => '替换现有技能';
+
+  @override
+  String get skillExportAction => '导出 SKILL.md';
+
+  @override
+  String get skillDeleteTitle => '删除技能';
+
+  @override
+  String skillDeleteConfirm(String name) {
+    return '删除“$name”？';
+  }
+
+  @override
+  String skillDeleteReferenced(String name) {
+    return '“$name”正被以下助手使用：';
+  }
+
+  @override
+  String get skillDeleteUnlinkNotice => '删除后，所列助手中会保留不可用的技能引用。';
+
+  @override
+  String get skillDeleteAction => '删除';
+
+  @override
+  String get skillBackupSafetyNotice => '更改前会保存备份。';
+
+  @override
+  String get skillRestoreTitle => '恢复技能库';
+
+  @override
+  String get skillRestoreConfirmTitle => '确认恢复';
+
+  @override
+  String skillRestoreConfirm(int count) {
+    return '用此备份中的 $count 个技能替换当前库？';
+  }
+
+  @override
+  String get skillNoBackup => '没有可用的技能库备份。';
+
+  @override
+  String skillBackupEntry(int index) {
+    return '备份 $index';
+  }
+
+  @override
+  String get skillOperationFailed => '技能操作失败';
+
+  @override
+  String get assistantSkillsTitle => '技能';
+
+  @override
+  String get assistantCapabilitiesTitle => '能力';
+
+  @override
+  String assistantSelectedSkillCount(String count) {
+    return '已选 $count 项';
+  }
+
+  @override
+  String get chatSkillsUnavailable => '所选技能已无法用于此助手。';
+
+  @override
+  String get chatSkillsFailed => '无法读取所选技能，草稿已保留。';
+
+  @override
+  String get chatSkillsTooLong => '所选技能内容超出请求大小限制。';
+
+  @override
+  String chatSkillsSizeEstimate(int count) {
+    return '约 $count 个字符';
+  }
 }

@@ -60,7 +60,7 @@ class _HomeBottomNavigationBar extends StatelessWidget {
       surfaceTintColor: Colors.transparent,
       child: SafeArea(
         child: SizedBox(
-          height: 88,
+          height: 56,
           child: Semantics(
             key: const ValueKey('home-bottom-navigation'),
             role: SemanticsRole.tabBar,
@@ -78,7 +78,8 @@ class _HomeBottomNavigationBar extends StatelessWidget {
                       onTap: () => onDestinationSelected(index),
                       excludeSemantics: true,
                       child: InkResponse(
-                        containedInkWell: true,
+                        containedInkWell: false,
+                        highlightShape: BoxShape.circle,
                         radius: 36,
                         onTap: () => onDestinationSelected(index),
                         child: Center(

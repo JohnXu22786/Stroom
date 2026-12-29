@@ -7417,5 +7417,122 @@
   "mermaidWorkspaceBar": "عمود",
   "mermaidWorkspaceCommand": "أمر",
   "mermaidWorkspaceProcessor": "معالج",
-  "mermaidWorkspaceReadmodel": "نموذج القراءة"
+  "mermaidWorkspaceReadmodel": "نموذج القراءة",
+  "chatSkills": "المهارات",
+  "chatSkillsClear": "مسح المهارات المحددة",
+  "skillPickerTitle": "اختر المهارات",
+  "skillPickerSearch": "البحث عن المهارات",
+  "skillPickerSelected": "تم اختيار {count}",
+  "skillPickerNew": "مهارة جديدة",
+  "skillPickerManage": "إدارة المهارات",
+  "skillPickerEmpty": "لا توجد مهارات بعد. أنشئ مهارة للبدء.",
+  "skillPickerNoMatches": "لا توجد مهارات مطابقة.",
+  "skillNameLabel": "الاسم",
+  "skillDescriptionLabel": "الوصف (اختياري)",
+  "skillInstructionsLabel": "التعليمات",
+  "skillCreateAction": "إنشاء",
+  "skillPickerOptions": "خيارات المهارات",
+  "skillPickerCancel": "إلغاء",
+  "skillPickerDone": "تم",
+  "@skillPickerSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skillEditTitle": "تعديل المهارة",
+  "skillSaveAction": "حفظ التغييرات",
+  "skillRevision": "المراجعة {revision}",
+  "skillDuplicateAction": "نسخ",
+  "@skillRevision": {
+    "placeholders": {
+      "revision": {
+        "type": "int"
+      }
+    }
+  },
+  "skillPickerMissingHelp": "هذه المهارة غير متاحة في المكتبة المحلية.",
+  "skillUnavailable": "مهارة غير متاحة: {id}",
+  "skillImportAction": "استيراد مهارة",
+  "skillImportPreviewTitle": "مراجعة استيراد المهارة",
+  "skillImportConflict": "توجد مهارة باسم \"{name}\" بالفعل.",
+  "skillImportCopyAction": "استيراد كنسخة",
+  "skillImportReplaceAction": "استبدال المهارة الحالية",
+  "skillExportAction": "تصدير SKILL.md",
+  "skillDeleteTitle": "حذف المهارة",
+  "skillDeleteConfirm": "هل تريد حذف \"{name}\"؟",
+  "skillDeleteReferenced": "تُستخدم \"{name}\" بواسطة المساعدين التاليين:",
+  "skillDeleteUnlinkNotice": "سيؤدي الحذف إلى ترك مرجع مهارة غير متاح في كل مساعد مذكور.",
+  "skillDeleteAction": "حذف",
+  "skillBackupSafetyNotice": "يُحفظ نسخ احتياطي قبل هذا التغيير.",
+  "skillRestoreTitle": "استعادة مكتبة المهارات",
+  "skillRestoreConfirmTitle": "تأكيد الاستعادة",
+  "skillRestoreConfirm": "استبدال المكتبة الحالية بـ {count} مهارات من هذه النسخة الاحتياطية؟",
+  "skillNoBackup": "لا توجد نسخ احتياطية لمكتبة المهارات.",
+  "skillBackupEntry": "نسخة احتياطية {index}",
+  "skillOperationFailed": "فشلت عملية المهارة",
+  "@skillUnavailable": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillImportConflict": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillDeleteConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillDeleteReferenced": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillRestoreConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@skillBackupEntry": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "assistantSkillsTitle": "المهارات",
+  "assistantCapabilitiesTitle": "القدرات",
+  "assistantSelectedSkillCount": "تم تحديد {count}",
+  "@assistantSelectedSkillCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "chatSkillsUnavailable": "المهارات المحددة غير متاحة لهذا المساعد الآن.",
+  "chatSkillsFailed": "تعذر تحميل المهارات المحددة. تم الاحتفاظ بمسودتك.",
+  "chatSkillsTooLong": "تتجاوز المهارات المحددة الحد الأقصى لحجم الطلب.",
+  "chatSkillsSizeEstimate": "حوالي {count} حرفًا",
+  "@chatSkillsSizeEstimate": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

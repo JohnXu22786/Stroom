@@ -1592,7 +1592,8 @@ void main() {
                 of: find.byType(Dialog), matching: find.byType(TextField))
             .first,
         'New helper');
-    await tester.tap(find.text('Create'));
+    final strings = AppLocalizations.of(tester.element(find.byType(Dialog)))!;
+    await tester.tap(find.text(strings.mermaidSaveButton));
     await tester.pumpAndSettle();
     expect(scope.read(assistantProvider).any((a) => a.name == 'New helper'),
         isTrue);

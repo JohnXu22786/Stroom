@@ -135,7 +135,10 @@ extension _ChatNavigation on _ChatPageState {
             });
           },
           onCreate: () => showCreateAssistantDialog(
-              this.context, ref),
+            this.context,
+            ref,
+            onCreated: (created) => _switchAssistant(created),
+          ),
           onMarket: () => showBuiltInPromptSelector(this.context, ref),
           onEdit: (a) => showAssistantFullEditDialog(this.context, ref, a),
           onDeleteAssistant: (a) =>

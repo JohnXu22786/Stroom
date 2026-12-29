@@ -679,9 +679,24 @@ extension _ChatPageModelsExt on _ChatPageState {
     required String currentDraftText,
     required List<Attachment> currentDraftAttachments,
   }) {
+    final assistants = ref.watch(assistantProvider);
+    final conversationAssistantId = activeId == null
+        ? null
+        : ref
+            .watch(conversationsProvider)
+            .where((conversation) => conversation.id == activeId)
+            .firstOrNull
+            ?.assistantId;
+    final composerAssistant = resolveAssistantForSend(
+      conversationAssistantId: conversationAssistantId,
+      sessionAssistant: ref.watch(selectedAssistantProvider),
+      assistants: assistants,
+    );
     return ChatComposerWidget(
       key: _composerStateKey,
       conversationId: activeId,
+      assistantId: composerAssistant?.id,
+      skillIds: composerAssistant?.skillIds ?? const [],
       initialDraftText: currentDraftText,
       initialDraftAttachments: currentDraftAttachments,
       onSend: _onMessageSend,
@@ -691,8 +706,25 @@ extension _ChatPageModelsExt on _ChatPageState {
           activeId == ref.read(activeConversationIdProvider) &&
           (activeId == null || !_pendingSendConvIds.contains(activeId)),
       onStop: _stopStreaming,
-      onPreviewAttachment: _showAttachmentPreview,
-      mcpTools: _adapter.getAllToolDefinitions(),
+      onSendWithSkillIds: (text, attachments, skillIds) async {
+        final result = await _onMessageSend(
+          text,
+          attachments,
+          manualSkillIds: skillIds,
+        );
+        return result != null &&
+            !result.cancelled &&
+            !result.failed &&
+            result.assistantMessage?.isError != true;
+      },
+      mcpTools: [
+        ..._adapter.getAllToolDefinitions(),
+        if ((composerAssistant?.skillIds.isNotEmpty ?? false) &&
+            _adapter.getAllToolDefinitions().every(
+              (tool) => tool.name != kLoadSkillToolName,
+            ))
+          SkillToolService.definition,
+      ],
       enabledTools: ref.watch(enabledToolNamesProvider),
       onEnabledToolsChanged: (tools) {
         ref.read(enabledToolNamesProvider.notifier).state = tools;

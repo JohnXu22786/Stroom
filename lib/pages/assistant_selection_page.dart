@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show listEquals, setEquals;
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/widgets/stroom_menu_style.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -127,18 +129,81 @@ class ChatTabVisibility extends InheritedWidget {
 }
 
 /// Opens the localized create-assistant form.
-void showCreateAssistantDialog(BuildContext context, WidgetRef ref) {
+void showCreateAssistantDialog(
+  BuildContext context,
+  WidgetRef ref, {
+  ValueChanged<Assistant>? onCreated,
+}) {
   final nameController = TextEditingController();
-  final promptController = TextEditingController(
-    text: AppLocalizations.of(context)!.assistantDefaultPrompt,
-  );
+  final initialPrompt = AppLocalizations.of(context)!.assistantDefaultPrompt;
+  final promptController = TextEditingController(text: initialPrompt);
   String selectedEmoji = '🤖';
+  List<String> selectedSkillIds = const [];
   final descriptionController = TextEditingController();
+  bool isSaving = false;
+  bool allowPop = false;
+  String? nameError;
+  String? defaultModelName;
+  String? defaultModelId;
+  String? defaultProviderName;
+  Set<String>? defaultToolNames;
+  bool defaultsModelEngaged = false;
+  bool defaultsToolsEngaged = false;
+  final initialSettings = AssistantSettings.defaults();
+  final params = _EditDialogVars(
+    temperature: initialSettings.temperature,
+    enableTemperature: initialSettings.enableTemperature,
+    topP: initialSettings.topP,
+    enableTopP: initialSettings.enableTopP,
+    maxTokens: initialSettings.maxTokens,
+    enableMaxTokens: initialSettings.enableMaxTokens,
+    maxToolCalls: initialSettings.maxToolCalls,
+    enableMaxToolCalls: initialSettings.enableMaxToolCalls,
+    maxToolOutputChars: initialSettings.maxToolOutputChars,
+    enableMaxToolOutputChars: initialSettings.enableMaxToolOutputChars,
+    streamOutput: initialSettings.streamOutput,
+    enableWebSearch: initialSettings.enableWebSearch,
+    frequencyPenalty: initialSettings.frequencyPenalty,
+    enableFrequencyPenalty: initialSettings.enableFrequencyPenalty,
+    presencePenalty: initialSettings.presencePenalty,
+    enablePresencePenalty: initialSettings.enablePresencePenalty,
+    seed: initialSettings.seed,
+    enableSeed: initialSettings.enableSeed,
+    customParameters: List.from(initialSettings.customParameters),
+  );
+  final seedController = TextEditingController(
+    text: params.seed?.toString() ?? '',
+  );
+
+  AssistantSettings makeSettings() => initialSettings.copyWith(
+        temperature: params.temperature,
+        enableTemperature: params.enableTemperature,
+        topP: params.topP,
+        enableTopP: params.enableTopP,
+        maxTokens: params.maxTokens,
+        enableMaxTokens: params.enableMaxTokens,
+        maxToolCalls: params.maxToolCalls,
+        enableMaxToolCalls: params.enableMaxToolCalls,
+        maxToolOutputChars: params.maxToolOutputChars,
+        enableMaxToolOutputChars: params.enableMaxToolOutputChars,
+        streamOutput: params.streamOutput,
+        enableWebSearch: params.enableWebSearch,
+        frequencyPenalty: params.frequencyPenalty,
+        enableFrequencyPenalty: params.enableFrequencyPenalty,
+        presencePenalty: params.presencePenalty,
+        enablePresencePenalty: params.enablePresencePenalty,
+        seed: int.tryParse(seedController.text.trim()),
+        clearSeed: seedController.text.trim().isEmpty,
+        enableSeed: params.enableSeed,
+        customParameters: params.customParameters,
+      );
 
   void disposeControllers() {
     nameController.dispose();
     promptController.dispose();
     descriptionController.dispose();
+    seedController.dispose();
+    params.seedHintStates.dispose();
   }
 
   final navigator = Navigator.of(context, rootNavigator: true);
@@ -146,9 +211,97 @@ void showCreateAssistantDialog(BuildContext context, WidgetRef ref) {
     themes: InheritedTheme.capture(from: context, to: navigator.context),
     context: context,
     builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setDlgState) => _assistantFormDialog(
+      builder: (ctx, setDlgState) {
+        Future<void> openDefaults() {
+          var draftModelName = defaultModelName;
+          var draftModelId = defaultModelId;
+          var draftProviderName = defaultProviderName;
+          var draftToolNames = defaultToolNames == null
+              ? null
+              : Set<String>.from(defaultToolNames!);
+          var draftModelEngaged = defaultsModelEngaged;
+          var draftToolsEngaged = defaultsToolsEngaged;
+          var draftMaxToolOutputChars = params.maxToolOutputChars;
+          var draftEnableMaxToolOutputChars = params.enableMaxToolOutputChars;
+          return showDialog<void>(
+            context: ctx,
+            builder: (dialogContext) => StatefulBuilder(
+              builder: (dialogContext, setDefaultsState) => AlertDialog(
+                constraints: const BoxConstraints(
+                  maxWidth: 600,
+                  maxHeight: 680,
+                ),
+                title: Text(AppLocalizations.of(dialogContext)!
+                    .assistantDefaultsTab),
+                content: SizedBox(
+                  width: 560,
+                  height: math.min(
+                    520,
+                    MediaQuery.sizeOf(dialogContext).height * 0.65,
+                  ),
+                  child: AssistantDefaultsTab(
+                    defaultModelName: draftModelName,
+                    defaultModelId: draftModelId,
+                    defaultProviderName: draftProviderName,
+                    defaultToolNames: draftToolNames,
+                    maxToolOutputChars: draftMaxToolOutputChars,
+                    enableMaxToolOutputChars: draftEnableMaxToolOutputChars,
+                    onDefaultModelChanged: (model) => setDefaultsState(() {
+                      draftModelName = model?.displayName;
+                      draftModelId = model?.modelId;
+                      draftProviderName = model?.providerName;
+                      draftModelEngaged = true;
+                    }),
+                    onDefaultToolsChanged: (next) => setDefaultsState(() {
+                      draftToolNames =
+                          next == null ? null : Set<String>.from(next);
+                      draftToolsEngaged = true;
+                    }),
+                    onEnableMaxToolOutputCharsChanged: (value) =>
+                        setDefaultsState(
+                      () => draftEnableMaxToolOutputChars = value,
+                    ),
+                    onMaxToolOutputCharsChanged: (value) =>
+                        setDefaultsState(
+                      () => draftMaxToolOutputChars = value,
+                    ),
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: Text(
+                      AppLocalizations.of(dialogContext)!.batchDlgCancel,
+                    ),
+                  ),
+                  FilledButton(
+                    onPressed: () {
+                      setDlgState(() {
+                        defaultModelName = draftModelName;
+                        defaultModelId = draftModelId;
+                        defaultProviderName = draftProviderName;
+                        defaultToolNames = draftToolNames;
+                        defaultsModelEngaged = draftModelEngaged;
+                        defaultsToolsEngaged = draftToolsEngaged;
+                        params.maxToolOutputChars = draftMaxToolOutputChars;
+                        params.enableMaxToolOutputChars =
+                            draftEnableMaxToolOutputChars;
+                      });
+                      Navigator.pop(dialogContext);
+                    },
+                    child: Text(
+                      AppLocalizations.of(dialogContext)!.batchDlgSave,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+        return _assistantFormDialog(
         context: ctx,
         title: AppLocalizations.of(ctx)!.assistantCreateNew,
+        allowPop: allowPop,
         content: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: AssistantEditorFields(
@@ -157,34 +310,111 @@ void showCreateAssistantDialog(BuildContext context, WidgetRef ref) {
             promptController: promptController,
             selectedEmoji: selectedEmoji,
             onEmojiSelected: (e) => setDlgState(() => selectedEmoji = e),
+            skillIds: selectedSkillIds,
+            onSkillIdsChanged: (ids) =>
+                setDlgState(() => selectedSkillIds = ids),
+            nameError: nameError,
+            onNameChanged: (_) {
+              if (nameError != null) setDlgState(() => nameError = null);
+            },
             autofocusName: true,
             nameHint: AppLocalizations.of(ctx)!.assistantNewNameHint,
             descriptionHint:
                 AppLocalizations.of(ctx)!.assistantNewDescriptionHint,
+            defaultModelSummary: defaultModelName ??
+                AppLocalizations.of(ctx)!.assistantNoDefault,
+            toolsSummary:
+                defaultsToolsEngaged && defaultToolNames != null
+                    ? AppLocalizations.of(ctx)!.assistantEnabledToolCount(
+                        '${defaultToolNames!.length}',
+                        '${defaultToolNames!.length}',
+                      )
+                    : AppLocalizations.of(ctx)!
+                        .assistantUnconfiguredToolsHelp,
+            onDefaultsTap: openDefaults,
+            advancedContent: _buildEditParamsTab(
+              context: ctx,
+              setDlgState: setDlgState,
+              vars: params,
+              seedController: seedController,
+            ),
           ),
         ),
-        onCancel: () {
-          Navigator.pop(ctx);
+        onCancel: () async {
+          final confirmed = await _confirmAssistantEditorExit(
+            ctx,
+            dirty: nameController.text.trim().isNotEmpty ||
+                promptController.text != initialPrompt ||
+                descriptionController.text.trim().isNotEmpty ||
+                selectedEmoji != '🤖' ||
+                selectedSkillIds.isNotEmpty ||
+                defaultsModelEngaged ||
+                defaultsToolsEngaged ||
+                jsonEncode(makeSettings().toMap()) !=
+                    jsonEncode(initialSettings.toMap()),
+          );
+          if (!confirmed || !ctx.mounted) return;
+          setDlgState(() => allowPop = true);
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (ctx.mounted) Navigator.pop(ctx);
+          });
         },
         submit: FilledButton(
-          onPressed: () {
+          onPressed: isSaving ? null : () async {
             final name = nameController.text.trim();
-            if (name.isEmpty) return;
-            ref.read(assistantProvider.notifier).createAssistant(
-                  name: name,
-                  prompt: promptController.text.trim(),
-                  emoji: selectedEmoji,
-                  description: descriptionController.text.trim(),
-                );
-            Navigator.pop(ctx);
+            if (name.isEmpty) {
+              setDlgState(() => nameError =
+                  AppLocalizations.of(ctx)!.chatFilenameRequired);
+              return;
+            }
+            setDlgState(() => isSaving = true);
+            final created = Assistant(
+              name: name,
+              prompt: promptController.text.trim(),
+              emoji: selectedEmoji,
+              description: descriptionController.text.trim(),
+              skillIds: selectedSkillIds,
+              defaultModelName:
+                  defaultsModelEngaged ? defaultModelName : null,
+              defaultModelId:
+                  defaultsModelEngaged ? defaultModelId : null,
+              defaultProviderName:
+                  defaultsModelEngaged ? defaultProviderName : null,
+              defaultToolNames:
+                  defaultsToolsEngaged ? defaultToolNames : null,
+              settings: makeSettings(),
+            );
+            final saved = await ref.read(assistantProvider.notifier)
+                .saveAssistantDraft(created);
+            if (!ctx.mounted) return;
+            if (!saved) {
+              setDlgState(() => isSaving = false);
+              ScaffoldMessenger.of(ctx).showSnackBar(
+                SnackBar(content: Text(
+                  AppLocalizations.of(ctx)!.batchDlgSaveFailed(''),
+                )),
+              );
+              return;
+            }
+            onCreated?.call(created);
+            setDlgState(() => allowPop = true);
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (ctx.mounted) Navigator.pop(ctx);
+            });
           },
-          child: ConstrainedText(
-            AppLocalizations.of(ctx)!.fileManagerCreate,
+          child: isSaving
+              ? const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : ConstrainedText(
+            AppLocalizations.of(ctx)!.mermaidSaveButton,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
         ),
-      ),
+        );
+      },
     ),
   );
   navigator.push(route);
