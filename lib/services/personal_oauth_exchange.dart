@@ -118,7 +118,7 @@ abstract class PersonalOAuthExchange
           ? Uri.https('platform.claude.com', '/v1/oauth/token')
           : Uri.https('oauth2.googleapis.com', '/token'),
       data: {
-        if ((provider == 'gemini' || provider == 'google-ultra') && desktopClientSecret.isNotEmpty)
+        if (const {'gemini', 'google-ultra', 'antigravity-personal'}.contains(provider) && desktopClientSecret.isNotEmpty)
           'client_secret': desktopClientSecret,
         ...fields,
       },

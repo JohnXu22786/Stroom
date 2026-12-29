@@ -125,7 +125,7 @@ String builtinDefaultApiProtocolForConnector(String? connectorType) =>
         'openai.responses',
       'minimax-code' || 'minimax-code-cn' || 'claude' => 'anthropic.messages',
       'clova-studio' => 'clova.studio.chat',
-      'gemini' || 'aistudio' || 'vertex' => 'google.gemini.generate_content',
+      'gemini' || 'aistudio' || 'vertex' || 'antigravity-personal' => 'google.gemini.generate_content',
       'antigravity' => kAntigravityProtocolId,
       'vertex-partner' || 'google-ultra' => 'openai.chat_completions',
       'gemini-interactions' => 'google.gemini.interactions',
@@ -281,6 +281,7 @@ Set<String> supportedApiProtocolsForSupplier(
     'clova-studio' => 'clova.studio.chat',
     'oneminai' => 'oneminai.chat',
     'gemini-interactions' => 'google.gemini.interactions',
+    'antigravity-personal' => 'google.gemini.generate_content',
     'vertex-partner' || 'google-ultra' => 'openai.chat_completions',
     'grok-cli' ||
     'xai-oauth' ||

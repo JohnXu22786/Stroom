@@ -215,6 +215,8 @@ class LlmChatRoutingRuntime implements AiGatewayFacade {
         defaultValue: LlmOAuthAuthorizationAttempt.claudeCodeClientId);
     final personalPlans = const String.fromEnvironment('STROOM_CLAUDE_PERSONAL_PLANS')
         .split(',').map((id) => id.trim()).where((id) => id.isNotEmpty).toSet();
+    const agClient = String.fromEnvironment('STROOM_ANTIGRAVITY_CLIENT_ID');
+    const agSecret = String.fromEnvironment('STROOM_ANTIGRAVITY_CLIENT_SECRET');
     const ultraClient = String.fromEnvironment('STROOM_GOOGLE_ULTRA_CLIENT_ID');
     const ultraSecret = String.fromEnvironment('STROOM_GOOGLE_ULTRA_CLIENT_SECRET');
     const ultraVersion = String.fromEnvironment('STROOM_GOOGLE_ULTRA_CLIENT_VERSION');
@@ -233,6 +235,8 @@ class LlmChatRoutingRuntime implements AiGatewayFacade {
         if (!kIsWeb) 'gemini': geminiAdapter,
       },
       personalAdapters: [
+        if (!kIsWeb && agClient.trim().isNotEmpty && agSecret.trim().isNotEmpty)
+          PersonalAntigravity(agClient.trim(), Dio(), agSecret.trim()),
         if (!kIsWeb && claudeClient.trim().isNotEmpty)
           PersonalClaude(claudeClient.trim(), Dio(), personalPlans: personalPlans),
         if (!kIsWeb && geminiClient.trim().isNotEmpty)
