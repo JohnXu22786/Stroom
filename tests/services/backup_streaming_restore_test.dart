@@ -2127,6 +2127,9 @@ void main() {
         ),
         'unified_cross_library_collision.zip',
       );
+      final previousCaseInsensitiveOverride =
+          BackupService.restorePathsCaseInsensitiveForTesting;
+      BackupService.restorePathsCaseInsensitiveForTesting = null;
       try {
         await expectLater(
           BackupService.restoreBackup(
@@ -2137,6 +2140,8 @@ void main() {
         );
         expect(await unifiedFiles.read('existing.bin'), [90]);
       } finally {
+        BackupService.restorePathsCaseInsensitiveForTesting =
+            previousCaseInsensitiveOverride;
         DirectoryMode.enabled = false;
         DirectoryMode.unified = false;
         DirectoryMode.open = null;

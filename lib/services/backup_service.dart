@@ -5473,19 +5473,24 @@ class BackupService {
       final bool caseInsensitive;
       final bool normalizationInsensitive;
       final override = restorePathsCaseInsensitiveForTesting;
+      final directoryStoreTarget = const {
+            'pictures',
+            'videos',
+            'texts',
+            'tts_audio',
+            'attachments'
+          }.contains(directory) ||
+          (directory == 'files' && DirectoryMode.unified);
       if (override != null) {
         // DirectoryStore enforces case-folded path identity on every host.
         // Test overrides can model platform lookup rules, but cannot make a
         // DirectoryStore publish accept paths its own index treats as equal.
-        caseInsensitive = override ||
-            (directory == 'files' ||
-                directory == 'pictures' ||
-                directory == 'videos' ||
-                directory == 'texts' ||
-                directory == 'tts_audio' ||
-                directory == 'attachments');
+        caseInsensitive = override || directoryStoreTarget;
         normalizationInsensitive =
             restorePathsNormalizationInsensitiveForTesting ?? false;
+      } else if (directoryStoreTarget) {
+        caseInsensitive = true;
+        normalizationInsensitive = false;
       } else if (kIsWeb || WebFileStore.isTestMode) {
         caseInsensitive = false;
         normalizationInsensitive = false;
