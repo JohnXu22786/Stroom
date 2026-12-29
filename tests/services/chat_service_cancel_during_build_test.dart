@@ -14,6 +14,10 @@ import 'package:stroom/providers/chat_api_shared.dart';
 import 'package:stroom/services/chat_protocol.dart';
 import 'package:stroom/services/chat_service.dart';
 import 'package:stroom/services/provider_file_reference_cache.dart';
+import 'package:stroom/services/storage_service.dart';
+
+Uint8List _pdfFixture(int size) =>
+    Uint8List(size)..setRange(0, 5, '%PDF-'.codeUnits);
 
 void main() {
   group('ChatService cancellation during protocol construction', () {
@@ -53,11 +57,12 @@ void main() {
         );
         final previousPathProvider = PathProviderPlatform.instance;
         PathProviderPlatform.instance = _TestPathProvider(temporary.path);
+        AppStorage.resetCache();
         final attachmentDirectory = Directory('${temporary.path}/attachments')
           ..createSync(recursive: true);
         const size = 8 * 1024 * 1024 + 1;
         await File('${attachmentDirectory.path}/large.pdf')
-            .writeAsBytes(Uint8List(size));
+            .writeAsBytes(_pdfFixture(size));
         final protocol = _DelayedFirstBuildProtocol();
         final provider = _UploadBlockedProvider();
         final service = ChatService(
@@ -94,6 +99,7 @@ void main() {
         } finally {
           ProviderFileReferenceCache.clearForTesting();
           PathProviderPlatform.instance = previousPathProvider;
+          AppStorage.resetCache();
           await temporary.delete(recursive: true);
         }
       },

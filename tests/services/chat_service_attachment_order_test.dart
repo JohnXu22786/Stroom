@@ -6,14 +6,18 @@
 // verifies that order is preserved at every intermediate step.
 
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:stroom/models/ai_stream_event.dart';
 import 'package:stroom/models/chat_message.dart';
 import 'package:stroom/providers/chat_api_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/services/chat_service.dart';
+import 'package:stroom/services/attachment_storage.dart';
+import 'attachment_storage_test_support.dart';
 
 /// Mock provider that captures the API messages for inspection.
 class _MessageCaptureProvider extends BaseChatProvider {
@@ -79,14 +83,68 @@ Attachment _createTestAttachment({
   int contentSalt = 0,
 }) {
   // Pre-compute a deterministic base64 string (small valid data).
-  final data = utf8.encode('file-content-$fileName-salt-$contentSalt');
+  final data = switch (fileType) {
+    'image' => Uint8List.fromList(
+        img.encodeJpg(
+          img.Image(width: 1, height: 1)
+            ..setPixelRgb(0, 0, contentSalt * 40, 80, 120),
+        ),
+      ),
+    'audio' => Uint8List.fromList([
+        ...utf8.encode('RIFF'),
+        36,
+        0,
+        0,
+        0,
+        ...utf8.encode('WAVEfmt '),
+        16,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        0,
+        0x80,
+        0x3e,
+        0,
+        0,
+        0,
+        0x7d,
+        0,
+        0,
+        2,
+        0,
+        16,
+        0,
+        ...utf8.encode('data'),
+        0,
+        0,
+        0,
+        0,
+      ]),
+    'video' => Uint8List.fromList([
+        0,
+        0,
+        0,
+        24,
+        ...utf8.encode('ftypisom'),
+        0,
+        0,
+        2,
+        0,
+        ...utf8.encode('isomiso2'),
+      ]),
+    _ => Uint8List.fromList(
+        utf8.encode('file-content-$fileName-salt-$contentSalt')),
+  };
   final b64 = base64Encode(data);
 
   return Attachment(
     fileName: fileName,
     mimeType: mimeType,
     fileType: fileType,
-    hash: 'hash-$fileName',
+    hash: AttachmentStorage.computeHash(data),
     storagePath: 'test/$fileName',
     fileSize: data.length,
     base64Data: b64,
@@ -94,6 +152,8 @@ Attachment _createTestAttachment({
 }
 
 void main() {
+  setUpAll(useInlineAttachmentBytesForTests);
+  tearDownAll(resetInlineAttachmentBytesForTests);
   group('ChatMessage serialization preserves attachment order', () {
     test('toMap and fromMap round-trip maintains order', () {
       final attachments = [
@@ -227,14 +287,9 @@ void main() {
       final url2 = content[2]['image_url']['url'] as String;
       final url3 = content[3]['image_url']['url'] as String;
 
-      // Decode base64 data and verify the text content contains the fileName
-      // The data was created as 'file-content-$fileName-salt-$contentSalt'
-      final decoded1 = utf8.decode(base64Decode(url1.split(',')[1]));
-      final decoded2 = utf8.decode(base64Decode(url2.split(',')[1]));
-      final decoded3 = utf8.decode(base64Decode(url3.split(',')[1]));
-      expect(decoded1, contains('sunset.png'));
-      expect(decoded2, contains('beach.jpg'));
-      expect(decoded3, contains('mountain.jpg'));
+      expect(url1.split(',').last, attachments[0].base64Data);
+      expect(url2.split(',').last, attachments[1].base64Data);
+      expect(url3.split(',').last, attachments[2].base64Data);
     });
 
     test('mixed file types keep original order in API content parts', () async {
@@ -282,19 +337,15 @@ void main() {
       expect(content[2]['type'], 'input_audio'); // audio
       expect(content[3]['type'], 'video_url'); // video
 
-      // Verify the data URIs contain the file names in correct order
-      // Decode base64 data from each URI and verify the text content
+      // Verify each payload matches the attachment at the same index.
       final imgUrl = content[1]['image_url']['url'] as String;
-      final decodedImg = utf8.decode(base64Decode(imgUrl.split(',')[1]));
-      expect(decodedImg, contains('chart.png'));
+      expect(imgUrl.split(',').last, attachments[0].base64Data);
 
       final audioData = content[2]['input_audio']['data'] as String;
-      final decodedAudio = utf8.decode(base64Decode(audioData));
-      expect(decodedAudio, contains('audio.mp3'));
+      expect(audioData, attachments[1].base64Data);
 
       final videoUrl = content[3]['video_url']['url'] as String;
-      final decodedVideo = utf8.decode(base64Decode(videoUrl.split(',')[1]));
-      expect(decodedVideo, contains('video.mp4'));
+      expect(videoUrl.split(',').last, attachments[2].base64Data);
     });
 
     test('sendStreamWithTools preserves attachment order', () async {
@@ -343,16 +394,12 @@ void main() {
       expect(content[2]['type'], 'image_url');
       expect(content[3]['type'], 'image_url');
 
-      // Verify the file names via the data URIs (decoding base64)
       final url1 = content[1]['image_url']['url'] as String;
       final url2 = content[2]['image_url']['url'] as String;
       final url3 = content[3]['image_url']['url'] as String;
-      final decoded1 = utf8.decode(base64Decode(url1.split(',')[1]));
-      final decoded2 = utf8.decode(base64Decode(url2.split(',')[1]));
-      final decoded3 = utf8.decode(base64Decode(url3.split(',')[1]));
-      expect(decoded1, contains('first.jpg'));
-      expect(decoded2, contains('second.jpg'));
-      expect(decoded3, contains('third.jpg'));
+      expect(url1.split(',').last, attachments[0].base64Data);
+      expect(url2.split(',').last, attachments[1].base64Data);
+      expect(url3.split(',').last, attachments[2].base64Data);
     });
 
     test(
@@ -422,14 +469,14 @@ void main() {
       expect(content0[0]['text'], 'First message');
       expect(content0[1]['type'], 'image_url');
       expect(content0[2]['type'], 'image_url');
-      var decoded0_1 = utf8.decode(
-        base64Decode((content0[1]['image_url']['url'] as String).split(',')[1]),
+      expect(
+        (content0[1]['image_url']['url'] as String).split(',').last,
+        firstAttachments[0].base64Data,
       );
-      var decoded0_2 = utf8.decode(
-        base64Decode((content0[2]['image_url']['url'] as String).split(',')[1]),
+      expect(
+        (content0[2]['image_url']['url'] as String).split(',').last,
+        firstAttachments[1].base64Data,
       );
-      expect(decoded0_1, contains('alpha.png'));
-      expect(decoded0_2, contains('beta.png'));
 
       // Assistant message (plain text, no attachments)
       expect(messages[1]['role'], 'assistant');
@@ -442,18 +489,18 @@ void main() {
       expect(content2[1]['type'], 'image_url');
       expect(content2[2]['type'], 'image_url');
       expect(content2[3]['type'], 'image_url');
-      var decoded2_1 = utf8.decode(
-        base64Decode((content2[1]['image_url']['url'] as String).split(',')[1]),
+      expect(
+        (content2[1]['image_url']['url'] as String).split(',').last,
+        secondAttachments[0].base64Data,
       );
-      var decoded2_2 = utf8.decode(
-        base64Decode((content2[2]['image_url']['url'] as String).split(',')[1]),
+      expect(
+        (content2[2]['image_url']['url'] as String).split(',').last,
+        secondAttachments[1].base64Data,
       );
-      var decoded2_3 = utf8.decode(
-        base64Decode((content2[3]['image_url']['url'] as String).split(',')[1]),
+      expect(
+        (content2[3]['image_url']['url'] as String).split(',').last,
+        secondAttachments[2].base64Data,
       );
-      expect(decoded2_1, contains('gamma.jpg'));
-      expect(decoded2_2, contains('delta.jpg'));
-      expect(decoded2_3, contains('epsilon.jpg'));
     });
 
     test('empty text with attachments preserves order', () async {
@@ -493,14 +540,14 @@ void main() {
       expect(content[0]['type'], 'image_url');
       expect(content[1]['type'], 'image_url');
 
-      final decoded0 = utf8.decode(
-        base64Decode((content[0]['image_url']['url'] as String).split(',')[1]),
+      expect(
+        (content[0]['image_url']['url'] as String).split(',').last,
+        attachments[0].base64Data,
       );
-      final decoded1 = utf8.decode(
-        base64Decode((content[1]['image_url']['url'] as String).split(',')[1]),
+      expect(
+        (content[1]['image_url']['url'] as String).split(',').last,
+        attachments[1].base64Data,
       );
-      expect(decoded0, contains('first.png'));
-      expect(decoded1, contains('second.jpg'));
     });
   });
 }

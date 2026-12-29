@@ -1,5 +1,6 @@
 import 'dart:collection';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
@@ -100,6 +101,25 @@ class ProviderFileReferenceCache {
           continue;
         }
 
+        final fileBytes = await File(path).readAsBytes();
+        if (cancelToken?.isCancelled == true) return refs;
+        if (fileBytes.length != fileSize || !hasPdfHeader(fileBytes)) continue;
+        final key = '${protocol}\n${endpoint}\n${attachment.storagePath}\n'
+            '${fileSize}\n${AttachmentStorage.computeHash(
+          Uint8List.fromList(fileBytes),
+        )}';
+        final cached = attachment.missingOriginal ? null : _references[key];
+        if (cached != null && _now().isBefore(cached.expiresAt)) {
+          refs[attachment.id] = cached.id;
+          refs.uploads[(attachment.id, attachment.storagePath)] = (
+            id: cached.id,
+            size: fileSize,
+          );
+          if (protocol != 'anthropic') {
+            openAiRequestFileBytes += fileSize;
+          }
+          continue;
+        }
         if (fileSize <= _largePdfThreshold) {
           if (protocol != 'anthropic' &&
               openAiRequestFileBytes + fileSize <= openAiRequestFileLimit) {
@@ -126,6 +146,10 @@ class ProviderFileReferenceCache {
           if (id == null || id.isEmpty) continue;
 
           refs[attachment.id] = id;
+          _references[key] = (
+            id: id,
+            expiresAt: _now().add(_cacheLifetime),
+          );
 
           refs.uploads[(attachment.id, attachment.storagePath)] = (
             id: id,

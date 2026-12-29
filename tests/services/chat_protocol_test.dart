@@ -15,6 +15,8 @@ import 'package:stroom/services/context_manager.dart'
         kCompactedToolResultPlaceholder,
         kInterruptedToolResultPlaceholder,
         kToolOutputTruncatedSuffix;
+import 'package:stroom/services/storage_service.dart';
+import 'attachment_storage_test_support.dart';
 
 /// 测试用 PathProvider：把"应用文档目录"指向临时目录，让
 /// AttachmentStorage 的磁盘读写（含压缩缓存）落到真实临时文件上。
@@ -30,6 +32,58 @@ class _FakePathProviderPlatform extends PathProviderPlatform {
   Future<String> getTemporaryPath() async => root;
 }
 
+Uint8List _imageFixtureBytes(String mimeType) => switch (mimeType) {
+      'image/jpeg' => Uint8List.fromList(
+          img.encodeJpg(img.Image(width: 1, height: 1)),
+        ),
+      'image/gif' => Uint8List.fromList([
+          ...ascii.encode('GIF89a'),
+          1,
+          0,
+          1,
+          0,
+          0x80,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0xff,
+          0xff,
+          0xff,
+          0x2c,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          1,
+          0,
+          0,
+          2,
+          2,
+          0x44,
+          1,
+          0x3b,
+        ]),
+      'image/webp' => Uint8List.fromList([
+          ...ascii.encode('RIFF'),
+          12,
+          0,
+          0,
+          0,
+          ...ascii.encode('WEBPVP8 '),
+          4,
+          0,
+          0,
+          0,
+        ]),
+      _ => Uint8List.fromList(
+          img.encodePng(img.Image(width: 1, height: 1)),
+        ),
+    };
+
 // ============================================================================
 // ChatProtocol 协议层测试
 // ============================================================================
@@ -43,6 +97,8 @@ class _FakePathProviderPlatform extends PathProviderPlatform {
 // 4. normalizeToolCall / effectiveEndpointType
 
 void main() {
+  setUpAll(useInlineAttachmentBytesForTests);
+  tearDownAll(resetInlineAttachmentBytesForTests);
   test('missing originals never send stale bytes or cached payloads', () async {
     final file = Attachment(
         fileName: 'private.txt',
@@ -99,7 +155,8 @@ void main() {
           () => AttachmentStorage.readFileBoundedOverrideForTesting = null,
         );
         const fileBytes = 5 * 1024 * 1024;
-        final payload = Uint8List(fileBytes);
+        final payload = Uint8List(fileBytes)
+          ..setRange(0, 5, ascii.encode('%PDF-'));
         var reads = 0;
         final requestedLimits = <int?>[];
         AttachmentStorage.readFileBoundedOverrideForTesting = (
@@ -273,7 +330,7 @@ void main() {
       }
     });
 
-    test('bounds historical image source reads to remaining inline budget',
+    test('bounds historical image source reads with compression headroom',
         () async {
       addTearDown(
         () => AttachmentStorage.readFileBoundedOverrideForTesting = null,
@@ -312,7 +369,10 @@ void main() {
         maxImageInputBytes: 500 * 1000 * 1000,
       );
 
-      expect(requestedMaxBytes, lessThan(imageBytes));
+      expect(
+        requestedMaxBytes,
+        lessThanOrEqualTo(4 * 1024 * 1024 + imageBytes),
+      );
       expect(jsonEncode(request.messages),
           contains(unavailableAttachmentPlaceholder('old.jpg')));
     });
@@ -613,7 +673,12 @@ void main() {
             ),
             throwsFormatException,
           );
-          expect(reads, 0);
+          expect(
+            reads,
+            1,
+            reason:
+                'actual attachment bytes are inspected to determine support',
+          );
         } finally {
           AttachmentStorage.readFileBoundedOverrideForTesting = null;
         }
@@ -646,7 +711,12 @@ void main() {
             ),
             throwsFormatException,
           );
-          expect(reads, 0);
+          expect(
+            reads,
+            1,
+            reason:
+                'actual attachment bytes are inspected to determine support',
+          );
         } finally {
           AttachmentStorage.readFileBoundedOverrideForTesting = null;
         }
@@ -1190,6 +1260,7 @@ void main() {
     });
 
     test('preserves interleaved text and attachment order', () async {
+      final imageBytes = _imageFixtureBytes('image/png');
       final image = Attachment(
         id: 'ordered-image',
         fileName: 'image.png',
@@ -1197,8 +1268,8 @@ void main() {
         fileType: 'image',
         hash: 'ordered-image',
         storagePath: '/unused',
-        fileSize: 3,
-        base64Data: base64Encode([1, 2, 3]),
+        fileSize: imageBytes.length,
+        base64Data: base64Encode(imageBytes),
       );
       final request = await OpenAIProtocol().buildRequest(
         history: [
@@ -1280,15 +1351,20 @@ void main() {
       };
       final attachmentsFor = (Iterable<String> mimeTypes) => [
             for (final mimeType in mimeTypes)
-              Attachment(
-                fileName: '$mimeType.bin',
-                mimeType: mimeType,
-                fileType: 'image',
-                hash: mimeType,
-                storagePath: '/unused',
-                fileSize: 1,
-                base64Data: base64Encode([0x01]),
-              ),
+              () {
+                final payload = isSupportedImageAttachmentMimeType(mimeType)
+                    ? _imageFixtureBytes(mimeType)
+                    : Uint8List.fromList([0x01]);
+                return Attachment(
+                  fileName: '$mimeType.bin',
+                  mimeType: mimeType,
+                  fileType: 'image',
+                  hash: mimeType,
+                  storagePath: '/unused',
+                  fileSize: payload.length,
+                  base64Data: base64Encode(payload),
+                );
+              }(),
           ];
 
       final req = await OpenAIProtocol().buildRequest(
@@ -1371,6 +1447,7 @@ void main() {
       );
       final previousPathProvider = PathProviderPlatform.instance;
       PathProviderPlatform.instance = _FakePathProviderPlatform(tmpRoot.path);
+      AppStorage.resetCache();
       final oversizedBytes = Uint8List(maxAttachmentBytes + 1);
       try {
         final storagePath = await AttachmentStorage.saveFile(
@@ -1394,6 +1471,7 @@ void main() {
         expect(parts.cast<Map>().single['type'], 'file');
       } finally {
         PathProviderPlatform.instance = previousPathProvider;
+        AppStorage.resetCache();
         tmpRoot.deleteSync(recursive: true);
       }
     });
@@ -1423,6 +1501,7 @@ void main() {
       );
       final previousPathProvider = PathProviderPlatform.instance;
       PathProviderPlatform.instance = _FakePathProviderPlatform(tmpRoot.path);
+      AppStorage.resetCache();
       try {
         final storagePath = await AttachmentStorage.saveFile(
           'cached.pdf',
@@ -1452,6 +1531,7 @@ void main() {
         );
       } finally {
         PathProviderPlatform.instance = previousPathProvider;
+        AppStorage.resetCache();
         tmpRoot.deleteSync(recursive: true);
       }
     });
@@ -1714,15 +1794,16 @@ void main() {
     });
 
     test('图片附件转换为官方 image base64 块', () async {
-      // 使用有缓存 base64 的附件（不落盘）
+      final imageBytes = _imageFixtureBytes('image/png');
       final att = Attachment(
         fileName: 'photo.png',
         mimeType: 'image/png',
         fileType: 'image',
         hash: 'h',
         storagePath: '/nonexistent',
-        fileSize: 100,
-      )..base64Data = 'cGhvdG8=';
+        fileSize: imageBytes.length,
+        base64Data: base64Encode(imageBytes),
+      );
       final req = await AnthropicProtocol().buildRequest(
         history: [
           ChatMessage(role: 'user', content: '看图', attachments: [att]),
@@ -1736,7 +1817,7 @@ void main() {
         'source': {
           'type': 'base64',
           'media_type': 'image/png',
-          'data': 'cGhvdG8=',
+          'data': base64Encode(imageBytes),
         },
       });
     });
@@ -2351,7 +2432,7 @@ void main() {
         AttachmentStorage.readFileBoundedOverrideForTesting =
             (storagePath, {required maxBytes}) async {
           requestedMaxBytes = maxBytes;
-          return Uint8List.fromList([1, 2, 3]);
+          return Uint8List.fromList([0xff, 0xfb, 0x90, 0x64]);
         };
         final audio = Attachment(
           fileName: 'long-audio.wav',
@@ -2378,6 +2459,7 @@ void main() {
         );
         final previousPathProvider = PathProviderPlatform.instance;
         PathProviderPlatform.instance = _FakePathProviderPlatform(tmpRoot.path);
+        AppStorage.resetCache();
         try {
           final bytes = Uint8List.fromList([1, 2, 3]);
           final storagePath = await AttachmentStorage.saveFile(
@@ -2402,6 +2484,7 @@ void main() {
           expect(base64Decode(outcome.base64!), bytes);
         } finally {
           PathProviderPlatform.instance = previousPathProvider;
+          AppStorage.resetCache();
           tmpRoot.deleteSync(recursive: true);
         }
       },
@@ -2536,7 +2619,8 @@ void main() {
         );
         expect(
           currentImage.base64Data!.length,
-          lessThan(base64Encode(bigPng).length),
+          base64Encode(bigPng).length,
+          reason: 'directory-backed attachment bytes stay out of draft state',
         );
       },
     );
@@ -2562,7 +2646,8 @@ void main() {
       expect(outcome.mimeType, 'image/png', reason: '载荷格式按魔数检测（与声明一致时结果相同）');
     });
     test('actual oversized cached non-image bytes return tooLarge', () async {
-      final fakeAudio = Uint8List.fromList(List.filled(11 * 1024 * 1024, 0x55));
+      final fakeAudio = Uint8List(11 * 1024 * 1024)
+        ..setRange(0, 4, [0xff, 0xfb, 0x90, 0x64]);
       final att = Attachment(
         fileName: 'big.wav',
         mimeType: 'audio/wav',
@@ -2581,7 +2666,7 @@ void main() {
       expect(outcome.base64, isNull);
     });
 
-    test('超限但无法解码的图片返回 tooLarge（发送必然失败，不发垃圾载荷）', () async {
+    test('超限但无法解码的图片返回 unreadable，不发送垃圾载荷', () async {
       // 可解码但压缩无收益的图片才"必须发送"；无法解码（如 HEIC/损坏
       // 文件）的图片即使发送 API 也无法读取 → 保持跳过占位。
       final garbage = Uint8List.fromList(List.filled(11 * 1024 * 1024, 0xAB));
@@ -2599,7 +2684,7 @@ void main() {
         maxAllowedBytes: maxAttachmentBytes,
       );
 
-      expect(outcome.status, AttachmentReadStatus.tooLarge);
+      expect(outcome.status, AttachmentReadStatus.unreadable);
       expect(outcome.base64, isNull);
     });
 
@@ -2862,11 +2947,13 @@ void main() {
     setUp(() {
       tmpRoot = Directory.systemTemp.createTempSync('stroom_chat_proto_test_');
       PathProviderPlatform.instance = _FakePathProviderPlatform(tmpRoot.path);
+      AppStorage.resetCache();
     });
 
     tearDown(() {
       try {
         tmpRoot.deleteSync(recursive: true);
+        AppStorage.resetCache();
       } catch (_) {
         // 非关键清理
       }
@@ -2878,7 +2965,9 @@ void main() {
       return AttachmentStorage.saveFile(fileName, bytes);
     }
 
-    test('preCompressImageForPendingAttachment：大图压缩并写入内存+磁盘缓存', () async {
+    test(
+        'preCompressImageForPendingAttachment leaves directory files unchanged',
+        () async {
       const maxBytes = 500 * 1024;
       final att = Attachment(
         fileName: 'photo.png',
@@ -2896,20 +2985,15 @@ void main() {
         conversationId: 'conv-1',
       );
 
-      expect(done, isTrue);
-      // 内存缓存：base64Data 变为压缩产物（≤ 阈值）
-      final inMemory = base64Decode(att.base64Data!);
-      expect(inMemory.length, lessThanOrEqualTo(maxBytes));
-      expect(inMemory.length, lessThan(bigPng.length));
-      expect(img.decodeImage(inMemory), isNotNull);
-      // 磁盘缓存：按 (convId, hash) 可读回同一份字节
-      final cached = await AttachmentStorage.readCompressedImage(
-        conversationId: 'conv-1',
-        hash: 'pre-hash',
+      expect(done, isFalse);
+      expect(att.base64Data, isNull);
+      expect(
+        await AttachmentStorage.readCompressedImage(
+          conversationId: 'conv-1',
+          hash: 'pre-hash',
+        ),
+        isNull,
       );
-      expect(cached, isNotNull);
-      expect(cached!.bytes, inMemory);
-      expect(att.compressedCachePersisted, isTrue);
     });
 
     test('preCompressImageForPendingAttachment：阈值内/无法解码为 no-op', () async {
@@ -2996,10 +3080,7 @@ void main() {
       );
     });
 
-    test('readAttachmentBase64：重启后（无 base64Data）命中磁盘缓存，零等待复用', () async {
-      // 种子缓存故意用 q30（与压缩器 q90 输出不同）：若命中缓存则
-      // 逐字节复用，若代码回退到重新压缩则会产出 q90 字节 → 断言失败，
-      // 由此证明磁盘缓存路径没有重新压缩。
+    test('readAttachmentBase64 ignores stale compressed disk cache', () async {
       final decoded = img.decodeImage(bigPng)!;
       final seeded = img.encodeJpg(
         decoded,
@@ -3029,41 +3110,36 @@ void main() {
       final outcome = await readAttachmentBase64(att, maxBytes: 500 * 1024);
 
       expect(outcome.status, AttachmentReadStatus.ok);
-      expect(
-        base64Decode(outcome.base64!),
-        seeded,
-        reason: '必须逐字节复用磁盘缓存，而不是重新压缩',
-      );
+      expect(base64Decode(outcome.base64!), isNot(seeded));
       expect(outcome.mimeType, 'image/jpeg');
     });
 
-    test('readAttachmentBase64：发送时压缩会写入磁盘缓存，重启后直接复用', () async {
+    test('readAttachmentBase64 does not persist a compressed file cache',
+        () async {
       const maxBytes = 500 * 1024;
+      final storagePath = await saveOriginalFile('photo.png', bigPng);
       final att = Attachment(
         fileName: 'photo.png',
         mimeType: 'image/png',
         fileType: 'image',
         hash: 'send-hash',
-        storagePath: '/nonexistent',
+        storagePath: storagePath,
         fileSize: bigPng.length,
         conversationId: 'conv-1',
-      )..base64Data = base64Encode(bigPng);
+      );
 
       final first = await readAttachmentBase64(att, maxBytes: maxBytes);
       expect(first.status, AttachmentReadStatus.ok);
       final firstPayload = base64Decode(first.base64!);
       expect(firstPayload.length, lessThanOrEqualTo(maxBytes));
 
-      // 压缩产物已落盘
       final cached = await AttachmentStorage.readCompressedImage(
         conversationId: 'conv-1',
         hash: 'send-hash',
       );
-      expect(cached, isNotNull);
-      expect(cached!.bytes, firstPayload);
+      expect(cached, isNull);
 
       // 模拟重启：同一附件的新实例（无 base64Data），原始文件在盘上
-      final storagePath = await saveOriginalFile('photo.png', bigPng);
       final fresh = Attachment(
         fileName: 'photo.png',
         mimeType: 'image/png',
@@ -3076,7 +3152,7 @@ void main() {
 
       final second = await readAttachmentBase64(fresh, maxBytes: maxBytes);
       expect(second.status, AttachmentReadStatus.ok);
-      expect(second.base64, first.base64, reason: '重启后应直接复用磁盘缓存，产出与首次发送相同的载荷');
+      expect(second.base64, first.base64);
     });
 
     test('缓存按对话隔离：convA 的缓存不泄露给 convB', () async {
@@ -3095,15 +3171,16 @@ void main() {
       );
 
       // 同一 hash 在 convB：磁盘未命中 → 回退到发送时压缩（q90 输出）
+      final storagePath = await saveOriginalFile('conv-b-photo.png', bigPng);
       final att = Attachment(
         fileName: 'photo.png',
         mimeType: 'image/png',
         fileType: 'image',
         hash: 'shared-hash',
-        storagePath: '/nonexistent',
+        storagePath: storagePath,
         fileSize: bigPng.length,
         conversationId: 'conv-b',
-      )..base64Data = base64Encode(bigPng);
+      );
 
       final outcome = await readAttachmentBase64(att, maxBytes: 500 * 1024);
 
@@ -3111,16 +3188,15 @@ void main() {
       final payload = base64Decode(outcome.base64!);
       expect(payload, isNot(equals(seeded)), reason: '对话 B 不得复用对话 A 的缓存，应重新压缩');
       expect(payload.length, lessThanOrEqualTo(500 * 1024));
-      // 对话 B 现在有自己的缓存（互不干扰）
       final cacheB = await AttachmentStorage.readCompressedImage(
         conversationId: 'conv-b',
         hash: 'shared-hash',
       );
-      expect(cacheB, isNotNull);
-      expect(cacheB!.bytes, payload);
+      expect(cacheB, isNull);
     });
 
-    test('readAttachmentBase64：内存缓存命中（选中时已预压缩）补齐磁盘缓存', () async {
+    test('readAttachmentBase64 ignores a stale in-memory compressed payload',
+        () async {
       // 场景：选中时对话尚未创建（conversationId=null），预压缩只写了
       // 内存缓存；发送时对话已解析，首次经过发送路径应把压缩产物落盘。
       const maxBytes = 500 * 1024;
@@ -3137,18 +3213,21 @@ void main() {
         mimeType: 'image/png',
         fileType: 'image',
         hash: 'mem-hash',
-        storagePath: '/nonexistent',
+        storagePath: await saveOriginalFile('mem-cache.png', bigPng),
         fileSize: bigPng.length, // 原始文件仍超阈值 → 内存字节必为压缩产物
         conversationId: 'conv-1',
       )..base64Data = base64Encode(preCompressed);
+
+      AttachmentStorage.readAttachmentBytesOverrideForTesting = null;
+      addTearDown(useInlineAttachmentBytesForTests);
 
       final outcome = await readAttachmentBase64(att, maxBytes: maxBytes);
 
       expect(outcome.status, AttachmentReadStatus.ok);
       expect(
         outcome.base64,
-        base64Encode(preCompressed),
-        reason: '内存缓存直接复用，不做无谓重压缩',
+        isNot(base64Encode(preCompressed)),
+        reason: 'directory-backed sends must use the current file bytes',
       );
       // 分支 2 自身不设置 mimeTypeOverride，格式覆盖来自共享的魔数
       // 检测兜底：JPEG 载荷必须声明 image/jpeg（否则 Anthropic 400）
@@ -3157,13 +3236,13 @@ void main() {
         conversationId: 'conv-1',
         hash: 'mem-hash',
       );
-      expect(cached, isNotNull, reason: '首次发送路径应补齐磁盘缓存（重启后不再等待）');
-      expect(cached!.bytes, preCompressed);
+      expect(cached, isNull,
+          reason: 'directory-backed sends do not cache stale bytes');
     });
   });
 
   // ═════════════════════════════════════════════════════════════════════
-  // attachmentHasReadyPayload —— 草稿快照的 base64 携带判定
+  // Directory-backed drafts never trust cached attachment bytes.
   // ═════════════════════════════════════════════════════════════════════
   group('attachmentHasReadyPayload', () {
     const maxBytes = 1024;
@@ -3180,10 +3259,10 @@ void main() {
           base64Data: b64,
         );
 
-    test('图片 + 压缩产物（≤ 阈值）→ true（可随草稿持久化）', () {
+    test('图片压缩缓存仍需读取当前文件', () {
       expect(
         attachmentHasReadyPayload(att(b64: smallPayload), maxBytes: maxBytes),
-        isTrue,
+        isFalse,
       );
     });
 
@@ -3201,13 +3280,13 @@ void main() {
       expect(attachmentHasReadyPayload(att(), maxBytes: maxBytes), isFalse);
     });
 
-    test('非图片 + base64Data → true（文件原始编码直接可用）', () {
+    test('non-image cached bytes do not replace the current file', () {
       expect(
         attachmentHasReadyPayload(
           att(b64: smallPayload, fileType: 'document'),
           maxBytes: maxBytes,
         ),
-        isTrue,
+        isFalse,
       );
     });
 
@@ -3231,12 +3310,14 @@ void main() {
     setUp(() {
       tmpRoot = Directory.systemTemp.createTempSync('stroom_txt_att_test_');
       PathProviderPlatform.instance = _FakePathProviderPlatform(tmpRoot.path);
+      AppStorage.resetCache();
     });
 
     tearDown(() {
       AttachmentStorage.readFileBoundedOverrideForTesting = null;
       try {
         tmpRoot.deleteSync(recursive: true);
+        AppStorage.resetCache();
       } catch (_) {
         // 非关键清理
       }
