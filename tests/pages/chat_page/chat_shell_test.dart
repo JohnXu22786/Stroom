@@ -37,6 +37,7 @@ Widget shell(
         bool ensureTopic = false,
         bool duplicateModel = false,
         bool customGroups = false,
+        List<Assistant>? assistants,
         List<ChatMessage> initialMessages = const [],
         Future<void>? replay,
         Locale locale = const Locale('en')}) =>
@@ -62,7 +63,7 @@ Widget shell(
         activeConversationIdProvider
             .overrideWith((ref) => fresh ? null : 'current'),
         assistantProvider.overrideWith((ref) => AssistantsNotifier()
-          ..state = [
+          ..state = assistants ?? [
             Assistant(
                 id: 'a', name: 'Research', prompt: 'Research', emoji: '📚'),
             Assistant(id: 'b', name: 'Writing', prompt: 'Write', emoji: '✍️'),
@@ -427,6 +428,171 @@ void main() {
     final send = find.byIcon(Icons.arrow_upward_rounded);
     expect(Directionality.of(tester.element(send)), TextDirection.rtl);
     expect(tester.widget<Icon>(send).icon!.matchTextDirection, isFalse);
+  });
+
+  testWidgets('compact assistant names back returns to topics before drawer closes',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(shell());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Assistant names').first);
+    await tester.pumpAndSettle();
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(Drawer), findsOneWidget);
+    expect(find.text('Old notes'), findsOneWidget);
+  });
+
+  testWidgets('compact assistant names outside tap returns to topics first',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(shell());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Assistant names').first);
+    await tester.pumpAndSettle();
+    final scrim = find.byKey(const ValueKey('chat-sidebar-scrim'));
+    expect(scrim, findsOneWidget);
+
+    await tester.tapAt(tester.getCenter(scrim));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('chat-sidebar-scrim')), findsNothing);
+    expect(find.text('Old notes'), findsOneWidget);
+    expect(find.byType(Drawer), findsOneWidget);
+  });
+
+  testWidgets('drawer swipe still closes while the names scrim is active',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(shell());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Assistant names').first);
+    await tester.pumpAndSettle();
+
+    await tester.dragFrom(const Offset(360, 300), const Offset(-300, 0));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(Drawer), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('assistant row actions do not select and canceled delete is safe',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(shell());
+    await tester.pumpAndSettle();
+    final scope =
+        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.tune), findsNothing);
+    await tester.tap(find.byTooltip('Assistant names').first);
+    await tester.pumpAndSettle();
+    final row = find.ancestor(
+        of: find.text('Writing'), matching: find.byType(ListTile));
+    await tester.tap(find.descendant(
+        of: row, matching: find.byIcon(Icons.more_vert)));
+    await tester.pumpAndSettle();
+    expect(scope.read(activeConversationIdProvider), 'current');
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(scope.read(assistantProvider), hasLength(2));
+    expect(scope.read(activeConversationIdProvider), 'current');
+  });
+
+  testWidgets('official assistant row actions do not offer delete',
+      (tester) async {
+    await tester.pumpWidget(shell(assistants: [
+      Assistant(
+          id: 'a',
+          name: 'Official Research',
+          prompt: 'Research',
+          official: true),
+    ]));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(CupertinoIcons.sidebar_left).first);
+    await tester.pumpAndSettle();
+    final row = find.ancestor(
+        of: find.text('Official Research'), matching: find.byType(ListTile));
+    await tester.tap(find.descendant(
+        of: row, matching: find.byIcon(Icons.more_vert)));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit'), findsOneWidget);
+    expect(find.text('Delete'), findsNothing);
+  });
+
+  testWidgets('topics keep their scroll position after visiting assistant names',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(shell());
+    await tester.pumpAndSettle();
+    final scope =
+        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+    scope.read(conversationsProvider.notifier).state = [
+      ...scope.read(conversationsProvider),
+      for (var i = 0; i < 80; i++)
+        Conversation(
+            id: 'sidebar-topic-$i',
+            assistantId: 'a',
+            title: 'Sidebar topic $i',
+            messages: []),
+    ];
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    final topicList = find.byType(ListView).last;
+    final list = tester.state<ScrollableState>(find.descendant(
+        of: topicList, matching: find.byType(Scrollable)).first);
+    list.position.jumpTo(800);
+    await tester.pumpAndSettle();
+    final topicOffset = list.position.pixels;
+    await tester.tap(find.byTooltip('Assistant names').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.expand_less));
+    await tester.pumpAndSettle();
+
+    final restoredTopicList = find.byType(ListView).last;
+    final restoredList = tester.state<ScrollableState>(find.descendant(
+        of: restoredTopicList, matching: find.byType(Scrollable)).first);
+    expect(restoredList.position.pixels, topicOffset);
+  });
+
+  testWidgets('assistant names row actions fit a narrow dark large-text drawer',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 720));
+    addTearDown(() {
+      tester.binding.setSurfaceSize(null);
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
+    });
+    await tester.pumpWidget(shell(brightness: Brightness.dark));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byTooltip('Assistant names').first);
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Writing'), findsOneWidget);
+    expect(find.byIcon(Icons.more_vert), findsNWidgets(2));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets(

@@ -7,7 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/models/assistant.dart';
 import 'package:stroom/models/tts_models.dart';
-import 'package:stroom/pages/assistant_selection_page.dart';
+import 'package:stroom/pages/assistant_selection_page.dart' show showAssistantFullEditDialog;
 import 'package:stroom/pages/voice_editor_shared.dart';
 import 'package:stroom/providers/assistant_provider.dart';
 
@@ -99,14 +99,13 @@ void main() {
         ],
         child: _localizedApp(
           locale: const Locale('de'),
-          home: const AssistantSelectionPage(),
+          home: const _CompactEditorHarness(),
         ),
       ),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.more_vert).first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Bearbeiten'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Parameter'));
     await tester.pumpAndSettle();
@@ -234,4 +233,22 @@ void main() {
     }
     expect(tester.takeException(), isNull);
   });
+}
+
+class _CompactEditorHarness extends ConsumerWidget {
+  const _CompactEditorHarness();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
+        body: Center(
+          child: IconButton(
+            icon: const Icon(Icons.more_vert),
+            onPressed: () => showAssistantFullEditDialog(
+              context,
+              ref,
+              ref.read(assistantProvider).first,
+            ),
+          ),
+        ),
+      );
 }

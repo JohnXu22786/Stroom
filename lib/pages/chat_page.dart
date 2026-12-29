@@ -73,10 +73,11 @@ import 'chat/dialogs/message_save_destination_dialog.dart'
 import 'message_search_page.dart';
 import 'assistant_selection_page.dart'
     show
-        AssistantSelectionPage,
         ChatTabVisibility,
         RootRouteVisibilityScope,
-        showAssistantFullEditDialog;
+        showAssistantFullEditDialog,
+        showCreateAssistantDialog,
+        showDeleteAssistantConfirmation;
 import 'topic_selection_page.dart';
 import 'assistant/built_in_prompt_selector.dart';
 import 'provider_config_page.dart';
@@ -486,6 +487,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
 
   final _shellKey = GlobalKey<ScaffoldState>();
   bool _assistantPreviewVisible = false;
+  bool _compactSidebarShowsNames = false;
   bool _railVisible = true;
   bool _topicsVisible = true;
   int _switchRequest = 0;

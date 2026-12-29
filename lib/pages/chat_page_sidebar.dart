@@ -103,6 +103,10 @@ extension _ChatNavigation on _ChatPageState {
           topics: compact || _topicsVisible,
           compact: compact,
           topicWidth: (constraints.maxWidth * .28).clamp(220.0, 280.0),
+          compactShowNames: _compactSidebarShowsNames,
+          compactDrawerWidth: panelWidth,
+          onNamesChanged: (visible) =>
+              setState(() => _compactSidebarShowsNames = visible),
           assistant: assistant,
           onAssistant: _switchAssistant,
           onPreview: (visible) {
@@ -118,10 +122,13 @@ extension _ChatNavigation on _ChatPageState {
               }
             });
           },
-          onCreate: () => AssistantSelectionPage.showCreateAssistantDialog(
+          onCreate: () => showCreateAssistantDialog(
               this.context, ref),
           onMarket: () => showBuiltInPromptSelector(this.context, ref),
           onEdit: (a) => showAssistantFullEditDialog(this.context, ref, a),
+          onDeleteAssistant: (a) =>
+              showDeleteAssistantConfirmation(
+                  this.context, ref, a),
           onTopic: (topic) async {
             final request = ++_switchRequest;
             final admission = _savingUserMessage;
@@ -142,16 +149,6 @@ extension _ChatNavigation on _ChatPageState {
               ? _closeDrawer
               : () => setState(() => _topicsVisible = false),
           onRail: () => setState(() => _railVisible = !_railVisible),
-          manageAssistants: () {
-            _closeDrawer();
-            Navigator.push(
-                context,
-                MaterialPageRoute<void>(
-                    builder: (ctx) => AssistantSelectionPage(onSelect: (a) {
-                          Navigator.pop(ctx);
-                          _switchAssistant(a);
-                        })));
-          },
           manageTopics: () async {
             final admission = _savingUserMessage;
             if (admission != null) await admission.future;
@@ -180,7 +177,11 @@ extension _ChatNavigation on _ChatPageState {
         // A drawer covers the reply without changing the current route.
         // Retry the visibility probe once it closes on the same topic.
         onDrawerChanged: (open) {
-          if (!open && mounted && _pendingReplyRead != null) setState(() {});
+          if (!mounted) return;
+          setState(() {
+            if (!open) _compactSidebarShowsNames = false;
+          });
+          if (!open && _pendingReplyRead != null) setState(() {});
         },
         resizeToAvoidBottomInset: false,
         backgroundColor: cs.surfaceContainerLow,
@@ -217,9 +218,13 @@ class _ChatSidebar extends ConsumerStatefulWidget {
       required this.assistant,
       required this.onAssistant,
       required this.onPreview,
+      required this.onNamesChanged,
+      required this.compactShowNames,
+      required this.compactDrawerWidth,
       required this.onCreate,
       required this.onMarket,
       required this.onEdit,
+      required this.onDeleteAssistant,
       required this.onTopic,
       required this.onSearchTopic,
       required this.onRenameTopic,
@@ -227,18 +232,21 @@ class _ChatSidebar extends ConsumerStatefulWidget {
       required this.onNew,
       required this.onClose,
       required this.onRail,
-      required this.manageAssistants,
       required this.manageTopics});
   final bool rail, topics, compact;
   final double topicWidth;
   final Assistant? assistant;
   final ValueChanged<Assistant> onAssistant, onEdit;
   final ValueChanged<bool> onPreview;
+  final ValueChanged<bool> onNamesChanged;
+  final bool compactShowNames;
+  final double compactDrawerWidth;
   final VoidCallback onCreate, onMarket;
+  final ValueChanged<Assistant> onDeleteAssistant;
   final ValueChanged<Conversation> onTopic;
   final ValueChanged<Conversation> onSearchTopic;
   final ValueChanged<Conversation> onRenameTopic, onDeleteTopic;
-  final VoidCallback onNew, onClose, onRail, manageAssistants, manageTopics;
+  final VoidCallback onNew, onClose, onRail, manageTopics;
   @override
   ConsumerState<_ChatSidebar> createState() => _ChatSidebarState();
 }
@@ -267,6 +275,25 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
     );
   }
 
+  void _openAssistantActions(Assistant assistant, AppLocalizations l) {
+    showContextualActionMenu(
+      context: context,
+      title: assistant.name,
+      actions: [
+        ContextualAction(
+            icon: Icons.edit_outlined,
+            label: l.imagePreviewEdit,
+            onPressed: () => widget.onEdit(assistant)),
+        if (!assistant.official)
+          ContextualAction(
+              icon: Icons.delete_outline,
+              label: l.fileManagerDelete,
+              destructive: true,
+              onPressed: () => widget.onDeleteAssistant(assistant)),
+      ],
+    );
+  }
+
   SharedPreferences? _preferences;
 
   @override
@@ -278,23 +305,125 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
   }
 
   bool names = false;
-  // The list recycles its search field when scrolling through long results.
-  // Keep the visible text and the active filter in the same controller.
-  final _search = TextEditingController();
-  final _hintStates = WidgetStatesController();
-  bool searching = false;
+  LocalHistoryEntry? _namesHistoryEntry;
+  OverlayEntry? _namesDismissLayer;
+  bool _disposing = false;
+  double _namesScrimDragDistance = 0;
+  bool _namesScrimSwipeHandled = false;
+  // The names panel and topic list retain independent filters.
+  final _topicSearch = TextEditingController();
+  final _assistantSearch = TextEditingController();
+  final _topicHintStates = WidgetStatesController();
+  final _assistantHintStates = WidgetStatesController();
+  bool _topicSearching = false;
+  bool _assistantSearching = false;
   OverlayEntry? preview;
   Timer? hover;
   @override
   void didUpdateWidget(_ChatSidebar oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.compact && !widget.compact) {
+      // The native drawer is removed when the layout becomes wide. Remove its
+      // temporary back/scrim layer after this frame without calling setState
+      // on the parent during disposal.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _disposing = true;
+        _removeNamesHistory();
+        _disposing = false;
+        if (widget.compactShowNames) widget.onNamesChanged(false);
+      });
+    }
+    if (oldWidget.compactShowNames != widget.compactShowNames) {
+      final visible = widget.compactShowNames;
+      names = visible;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || widget.compactShowNames != visible) return;
+        if (visible) {
+          _installNamesHistory();
+        } else {
+          _removeNamesHistory();
+        }
+      });
+    }
     if (oldWidget.assistant?.id != widget.assistant?.id ||
         oldWidget.topics != widget.topics) {
-      _search.clear();
-      searching = false;
+      _topicSearch.clear();
+      _topicSearching = false;
       names = false;
+      if (widget.compact && widget.compactShowNames) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) widget.onNamesChanged(false);
+        });
+      }
     }
     if (!widget.rail) _hidePreview();
+  }
+
+  void _installNamesHistory() {
+    if (_namesHistoryEntry != null) return;
+    _namesHistoryEntry = LocalHistoryEntry(onRemove: () {
+      _namesHistoryEntry = null;
+      _removeNamesDismissLayer();
+      if (mounted && !_disposing && widget.compactShowNames) {
+        widget.onNamesChanged(false);
+      }
+    });
+    ModalRoute.of(context)?.addLocalHistoryEntry(_namesHistoryEntry!);
+    _namesDismissLayer = OverlayEntry(
+        builder: (context) => PositionedDirectional(
+              start: widget.compactDrawerWidth,
+              top: 0,
+              bottom: 0,
+              end: 0,
+              child: GestureDetector(
+                key: const ValueKey('chat-sidebar-scrim'),
+                behavior: HitTestBehavior.translucent,
+                onTap: _dismissNames,
+                onHorizontalDragStart: (_) {
+                  _namesScrimDragDistance = 0;
+                  _namesScrimSwipeHandled = false;
+                },
+                onHorizontalDragUpdate: (details) {
+                  _namesScrimDragDistance += details.primaryDelta ?? 0;
+                  final closesDrawer = Directionality.of(context) ==
+                          TextDirection.ltr
+                      ? _namesScrimDragDistance < -72
+                      : _namesScrimDragDistance > 72;
+                  if (closesDrawer && !_namesScrimSwipeHandled) {
+                    _namesScrimSwipeHandled = true;
+                    widget.onClose();
+                  }
+                },
+                child: ColoredBox(
+                    color: Colors.transparent),
+              ),
+            ));
+    Overlay.of(context).insert(_namesDismissLayer!);
+  }
+
+  void _removeNamesDismissLayer() {
+    _namesDismissLayer?.remove();
+    _namesDismissLayer?.dispose();
+    _namesDismissLayer = null;
+  }
+
+  void _removeNamesHistory() {
+    final entry = _namesHistoryEntry;
+    _namesHistoryEntry = null;
+    entry?.remove();
+    _removeNamesDismissLayer();
+  }
+
+  void _dismissNames() {
+    final entry = _namesHistoryEntry;
+    if (entry == null) {
+      widget.onClose();
+      return;
+    }
+    _namesHistoryEntry = null;
+    entry.remove();
+    _removeNamesDismissLayer();
   }
 
   void _hidePreview() {
@@ -307,9 +436,13 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
 
   @override
   void dispose() {
+    _disposing = true;
+    _removeNamesHistory();
     _hidePreview();
-    _search.dispose();
-    _hintStates.dispose();
+    _topicSearch.dispose();
+    _assistantSearch.dispose();
+    _topicHintStates.dispose();
+    _assistantHintStates.dispose();
     super.dispose();
   }
 
@@ -410,7 +543,11 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
         for (final topic in all) topic.assistantId
     };
     final showNames = names;
-    final query = _search.text.trim().toLowerCase();
+    final activeSearch = showNames ? _assistantSearch : _topicSearch;
+    final activeHintStates =
+        showNames ? _assistantHintStates : _topicHintStates;
+    final searching = showNames ? _assistantSearching : _topicSearching;
+    final query = activeSearch.text.trim().toLowerCase();
     final matches =
         assistants.where((a) => a.name.toLowerCase().contains(query)).toList();
     final filtered = topics
@@ -420,9 +557,13 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
       _hidePreview();
       setState(() {
         names = !showNames;
-        _search.clear();
-        searching = false;
+        if (showNames) {
+          _assistantSearching = false;
+        } else {
+          _topicSearching = false;
+        }
       });
+      if (widget.compact) widget.onNamesChanged(!showNames);
     }
 
     Widget railItem(Assistant a) => Builder(builder: (ctx) {
@@ -500,10 +641,6 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                       icon: const Icon(Icons.add),
                       tooltip: l.assistantCreateNew,
                       onPressed: widget.onCreate),
-                  IconButton(
-                      icon: const Icon(CupertinoIcons.gear_alt),
-                      tooltip: l.assistantSelectionTitle,
-                      onPressed: widget.manageAssistants),
                 ])),
           if (widget.topics || showNames)
             Expanded(
@@ -550,7 +687,45 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                             icon: const Icon(Icons.close_rounded, size: 18))
                       ]),
                       Expanded(
-                          child: ListView(primary: false, children: [
+                          child: AnimatedSwitcher(
+                              duration: MediaQuery.disableAnimationsOf(context)
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 200),
+                              reverseDuration:
+                                  MediaQuery.disableAnimationsOf(context)
+                                      ? Duration.zero
+                                      : const Duration(milliseconds: 180),
+                              switchInCurve: Curves.easeOutCubic,
+                              switchOutCurve: Curves.easeInCubic,
+                              transitionBuilder: (child, animation) {
+                                final activeKey = PageStorageKey<String>(
+                                    showNames
+                                        ? 'chat-sidebar-assistant-names'
+                                        : 'chat-sidebar-topics');
+                                final activeChild = child.key == activeKey;
+                                return IgnorePointer(
+                                  ignoring: !activeChild,
+                                  child: ExcludeSemantics(
+                                    excluding: !activeChild,
+                                    child: FadeTransition(
+                                      opacity: animation,
+                                      child: SlideTransition(
+                                          position: Tween<Offset>(
+                                            begin: Offset(
+                                                showNames ? .06 : -.06, 0),
+                                            end: Offset.zero,
+                                          ).animate(animation),
+                                          child: child),
+                                    ),
+                                  ),
+                                );
+                              },
+                              child: ListView(
+                                  key: PageStorageKey<String>(showNames
+                                      ? 'chat-sidebar-assistant-names'
+                                      : 'chat-sidebar-topics'),
+                                  primary: false,
+                                  children: [
                         if (!showNames)
                           ListTile(
                               shape: RoundedRectangleBorder(
@@ -572,14 +747,19 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                                       size: 18),
                                   title: ConstrainedText(l.conversationSearch,
                                       maxLines: 1),
-                                  onTap: () =>
-                                      setState(() => searching = true)))
+                                  onTap: () => setState(() {
+                                        if (showNames) {
+                                          _assistantSearching = true;
+                                        } else {
+                                          _topicSearching = true;
+                                        }
+                                      })))
                         else
                           TextField(
                               autofocus: true,
                               key: ValueKey(showNames),
-                              controller: _search,
-                              statesController: _hintStates,
+                              controller: activeSearch,
+                              statesController: activeHintStates,
                               onChanged: (_) => setState(() {}),
                               decoration: InputDecoration(
                                   isDense: true,
@@ -587,12 +767,16 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                                       icon: const Icon(Icons.close_rounded),
                                       tooltip: l.searchClose,
                                       onPressed: () => setState(() {
-                                            _search.clear();
-                                            searching = false;
+                                            activeSearch.clear();
+                                            if (showNames) {
+                                              _assistantSearching = false;
+                                            } else {
+                                              _topicSearching = false;
+                                            }
                                           })),
                                   hint: ConstrainedInputHint(
                                       l.conversationSearch,
-                                      statesController: _hintStates),
+                                      statesController: activeHintStates),
                                   filled: true,
                                   fillColor: cs.surface,
                                   border: OutlineInputBorder(
@@ -619,9 +803,19 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                                         : topicName(recent[a.id]!),
                                     maxLines: 1),
                                 selected: assistant?.id == a.id,
-                                trailing: assistant?.id == a.id
-                                    ? const Icon(Icons.check)
-                                    : null,
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (assistant?.id == a.id)
+                                      const Icon(Icons.check),
+                                    IconButton(
+                                      tooltip: l.assistantMoreActions,
+                                      icon: const Icon(Icons.more_vert),
+                                      onPressed: () =>
+                                          _openAssistantActions(a, l),
+                                    ),
+                                  ],
+                                ),
                                 onTap: () {
                                   toggleNames();
                                   widget.onAssistant(a);
@@ -692,33 +886,25 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                             ),
                           ]
                         ]
-                      ])),
+                      ]))),
                       Row(children: [
                         if (showNames)
                           IconButton(
                               icon: const Icon(Icons.add),
                               tooltip: l.assistantCreateNew,
                               onPressed: widget.onCreate),
-                        Expanded(
+                        if (!showNames)
+                          Expanded(
                             child: TextButton(
-                                onPressed: showNames
-                                    ? widget.manageAssistants
-                                    : widget.manageTopics,
+                                onPressed: widget.manageTopics,
                                 child: ConstrainedText(
-                                    showNames
-                                        ? l.assistantSelectionTitle
-                                        : l.conversationsTitle,
+                                    l.conversationsTitle,
                                     maxLines: 1))),
                         if (showNames)
                           IconButton(
                               onPressed: widget.onMarket,
                               tooltip: l.assistantMarketTooltip,
                               icon: const Icon(Icons.storefront_outlined)),
-                        if (!showNames && assistant != null)
-                          IconButton(
-                              onPressed: () => widget.onEdit(assistant),
-                              tooltip: l.topicSelectionEditAssistant,
-                              icon: const Icon(Icons.tune))
                       ])
                     ])))
         ]));

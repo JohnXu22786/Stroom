@@ -1,3 +1,5 @@
+// ignore_for_file: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -11,13 +13,19 @@ import 'package:stroom/models/built_in_prompts.dart';
 import 'package:stroom/pages/assistant/assistant_defaults_tab.dart';
 import 'package:stroom/pages/assistant/assistant_shared.dart'
     as assistant_shared;
-import 'package:stroom/pages/assistant_selection_page.dart';
+import 'package:stroom/pages/assistant/assistant_shared.dart' show EmojiAvatarButton;
+import 'package:stroom/pages/assistant_selection_page.dart'
+    show
+        showAssistantFullEditDialog,
+        showCreateAssistantDialog,
+        showDeleteAssistantConfirmation;
 import 'package:stroom/providers/assistant_provider.dart';
 import 'package:stroom/utils/emojis.dart'
     show EmojiCategories, EmojiCategoryType;
 import 'package:stroom/widgets/constrained_text.dart';
 import '../qa/round11_hint_measurement.dart';
-import 'package:stroom/widgets/llm/assistant_avatar.dart';
+import 'package:stroom/widgets/contextual_action_menu.dart';
+import 'package:stroom/pages/assistant/built_in_prompt_selector.dart';
 
 /// Creates a test app wrapped in ProviderScope with optional overrides.
 Widget createTestApp({
@@ -63,20 +71,20 @@ Widget createTestApp({
         ),
         child: child!,
       ),
-      home: AssistantSelectionPage(),
+      home: const _AssistantDialogTestHarness(),
     ),
   );
 }
 
-Widget _localizedAssistantSelectionApp() => MaterialApp(
+Widget _localizedAssistantDialogApp() => MaterialApp(
       locale: const Locale('zh', 'CN'),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: const AssistantSelectionPage(),
+      home: const _AssistantDialogTestHarness(),
     );
 
 BuiltInPrompt _firstLocalizedPrompt(WidgetTester tester) {
-  final context = tester.element(find.byType(AssistantSelectionPage));
+  final context = tester.element(find.byType(_AssistantDialogTestHarness));
   return localizedBuiltInPrompts(AppLocalizations.of(context)!).first;
 }
 
@@ -505,7 +513,7 @@ void main() {
         await tester.pump(const Duration(seconds: 1));
 
         final selectionContext = tester.element(
-          find.byType(AssistantSelectionPage),
+          find.byType(_AssistantDialogTestHarness),
         );
         await tester.tap(
           find.byTooltip(
@@ -1001,281 +1009,19 @@ void main() {
     });
   });
 
-  group('AssistantSelectionPage', () {
-    testWidgets('assistant card does NOT display prompt text', (tester) async {
-      // Given an assistant with a non-empty prompt
-      const promptText = '这是一个测试提示词';
-      await tester.pumpWidget(
-        createTestApp(
-          assistants: [
-            Assistant(
-              name: '提示测试',
-              prompt: promptText,
-              emoji: '🤖',
-              description: '带提示词的助手',
-            ),
-          ],
-        ),
-      );
+  group('assistant sidebar actions and dialogs', () {
+    testWidgets('assistant dialog fixture exposes selection and localized row actions',
+        (tester) async {
+      await tester.pumpWidget(createTestApp(assistants: [
+        Assistant(name: 'Research', prompt: 'P1', emoji: '📚'),
+        Assistant(name: 'Writing', prompt: 'P2', emoji: '✍️'),
+      ]));
       await tester.pumpAndSettle();
-
-      // Then the name and description should still be visible
-      expect(find.text('提示测试'), findsOneWidget);
-      expect(find.text('带提示词的助手'), findsOneWidget);
-
-      // But the prompt text should NOT be visible on the card
-      expect(find.text(promptText), findsNothing);
-    });
-
-    testWidgets('assistant avatar stays centered after adding card menu', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        createTestApp(
-          assistants: [
-            Assistant(
-              name: '居中助手',
-              prompt: 'P1',
-              emoji: '🤖',
-              description: '用于验证卡片内容布局',
-            ),
-          ],
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      final cardRect = tester.getRect(
-        find.byType(assistant_shared.AssistantCard),
-      );
-      final avatarRect = tester.getRect(find.byType(AssistantAvatar));
-      expect(
-        (avatarRect.center.dx - cardRect.center.dx).abs(),
-        lessThan(1),
-        reason: 'assistant avatar should remain horizontally centered in card',
-      );
-    });
-
-    testWidgets('assistant card grows for 2x French text on a narrow screen', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(320, 640);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
-      const description =
-          'Un assistant qui aide à organiser les idées, comparer les options '
-          'et préparer des réponses claires pour chaque situation.';
-      await tester.pumpWidget(
-        createTestApp(
-          locale: const Locale('fr'),
-          textScaleFactor: 2,
-          assistants: [
-            Assistant(
-              name: 'Assistant de démonstration',
-              prompt: 'P1',
-              emoji: '🤖',
-              description: description,
-            ),
-          ],
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 100));
-
-      expect(tester.takeException(), isNull);
-      expect(find.byType(assistant_shared.AssistantCard), findsOneWidget);
-      expect(find.byTooltip('Plus d’actions'), findsOneWidget);
-      final card = tester.getRect(find.byType(assistant_shared.AssistantCard));
-      expect(card.height, greaterThan(190));
-    });
-
-    testWidgets('assistant card keeps its standard-scale grid geometry', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(320, 640);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
-      await tester.pumpWidget(
-        createTestApp(
-          textScaleFactor: 1,
-          assistants: [
-            Assistant(
-              name: 'Assistant',
-              prompt: 'P1',
-              emoji: '🤖',
-              description: 'Helper.',
-            ),
-          ],
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 100));
-
-      final card = tester.getRect(find.byType(assistant_shared.AssistantCard));
-      expect(card.height, closeTo(card.width / 0.85, 1));
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets(
-        'scaled assistant description stays readable in dark reduced motion', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(320, 640);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
-      const description =
-          'Un assistant qui aide à organiser les idées, comparer les options '
-          'et préparer des réponses claires pour chaque situation.';
-      await tester.pumpWidget(
-        createTestApp(
-          locale: const Locale('fr'),
-          textScaleFactor: 2,
-          darkMode: true,
-          disableAnimations: true,
-          assistants: [
-            Assistant(
-              name: 'Assistant de démonstration',
-              prompt: 'P1',
-              emoji: '🤖',
-              description: description,
-            ),
-          ],
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 100));
-      await tester.pumpAndSettle();
-
-      expect(tester.takeException(), isNull);
-      expect(find.byType(assistant_shared.AssistantCard), findsOneWidget);
-      expect(find.byTooltip('Plus d’actions'), findsOneWidget);
-    });
-
-    testWidgets('wide screen shows more columns than narrow screen', (
-      tester,
-    ) async {
-      Set<double> columnPositions() {
-        final cards = find.byType(assistant_shared.AssistantCard);
-        return {
-          for (var i = 0; i < cards.evaluate().length; i++)
-            tester.getTopLeft(cards.at(i)).dx,
-        };
-      }
-
-      // First, test on a narrow screen
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      tester.view.physicalSize = const Size(375, 800);
-      tester.view.devicePixelRatio = 1.0;
-
-      await tester.pumpWidget(
-        createTestApp(
-          assistants: [
-            Assistant(name: '助手1', prompt: 'P1', emoji: '🤖'),
-            Assistant(name: '助手2', prompt: 'P2', emoji: '😊'),
-            Assistant(name: '助手3', prompt: 'P3', emoji: '🎉'),
-            Assistant(name: '助手4', prompt: 'P4', emoji: '🔥'),
-          ],
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // On a narrow screen, the grid should auto-calculate columns
-      // (MaxCrossAxisExtent handles this automatically)
-      expect(tester.takeException(), isNull);
-      final narrowColumnPositions = columnPositions();
-
-      // Now test on a wide screen
-      tester.view.physicalSize = const Size(1200, 800);
-
-      // Rebuild with wide screen
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      final wideColumnPositions = columnPositions();
-
-      expect(
-        wideColumnPositions.length,
-        greaterThan(narrowColumnPositions.length),
-      );
-    });
-
-    testWidgets(
-      'long-press dragging a card reorders the assistants and persists',
-      (tester) async {
-        await tester.pumpWidget(
-          createTestApp(
-            assistants: [
-              Assistant(name: '助手甲', prompt: 'P1', emoji: '🤖'),
-              Assistant(name: '助手乙', prompt: 'P2', emoji: '😊'),
-              Assistant(name: '助手丙', prompt: 'P3', emoji: '🎉'),
-              Assistant(name: '助手丁', prompt: 'P4', emoji: '🔥'),
-            ],
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        // 长按第一张卡片（助手甲，第 1 列），向右拖进第 2 列 → 与助手乙换位
-        final gesture = await tester.startGesture(
-          tester.getCenter(find.text('助手甲')),
-        );
-        await tester.pump(const Duration(milliseconds: 850));
-        await gesture.moveBy(const Offset(195, 0));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 250));
-        await gesture.up();
-        await tester.pumpAndSettle();
-
-        final container = ProviderScope.containerOf(
-          tester.element(find.byType(AssistantSelectionPage)),
-        );
-        final order =
-            container.read(assistantProvider).map((a) => a.name).toList();
-        expect(order, ['助手乙', '助手甲', '助手丙', '助手丁'], reason: '长按拖动应重排助手列表');
-
-        // 顺序持久化：prefs 里保存的是重排后的顺序
-        final prefs = await SharedPreferences.getInstance();
-        final json = prefs.getString('assistants');
-        expect(json, isNotNull);
-        final decoded =
-            (jsonDecode(json!) as List).cast<Map<String, dynamic>>();
-        expect((decoded.first['name'] as String), '助手乙');
-      },
-    );
-
-    testWidgets('long-press starts drag: no menu popup and no navigation', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        createTestApp(
-          assistants: [
-            Assistant(name: '拖拽卡', prompt: 'P1', emoji: '🤖'),
-            Assistant(name: '另一卡', prompt: 'P2', emoji: '😊'),
-          ],
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // 长按卡片（此前是弹菜单）——现在应只启动拖拽，松手不弹菜单也不跳转
-      final gesture = await tester.startGesture(
-        tester.getCenter(find.text('拖拽卡')),
-      );
-      await tester.pump(const Duration(milliseconds: 850));
-      await gesture.up();
-      await tester.pumpAndSettle();
-
-      expect(find.text('编辑'), findsNothing);
-      expect(find.text('删除'), findsNothing);
-      expect(find.text('选择助手'), findsOneWidget, reason: '长按不应触发跳转，仍停留在选择助手页');
-      // 未发生排序（松手原位）：顺序保持不变
-      final container = ProviderScope.containerOf(
-        tester.element(find.byType(AssistantSelectionPage)),
-      );
-      expect(container.read(assistantProvider).map((a) => a.name).toList(), [
-        '拖拽卡',
-        '另一卡',
-      ]);
+      expect(find.text('Research'), findsOneWidget);
+      expect(find.text('Writing'), findsOneWidget);
+      final l = AppLocalizations.of(tester.element(find.byType(_AssistantDialogTestHarness)))!;
+      expect(find.byTooltip(l.assistantMoreActions), findsNWidgets(2));
+      expect(find.byIcon(Icons.check), findsOneWidget);
     });
 
     testWidgets('menu button opens the edit/delete sheet', (tester) async {
@@ -1294,7 +1040,7 @@ void main() {
 
       expect(find.text('编辑'), findsOneWidget);
       expect(find.text('删除'), findsOneWidget);
-      expect(find.text('选择助手'), findsOneWidget, reason: '打开菜单不应触发跳转');
+      expect(find.text('助手列表'), findsOneWidget, reason: '打开菜单不应触发跳转');
     });
   });
 
@@ -1387,7 +1133,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final hint = AppLocalizations.of(
-        tester.element(find.byType(AssistantSelectionPage)),
+        tester.element(find.byType(_AssistantDialogTestHarness)),
       )!
           .assistantImportHint;
       final hintText = tester.widget<Text>(
@@ -1582,15 +1328,15 @@ void main() {
 
       // Exactly one assistant was created and both dialogs closed once
       final container = ProviderScope.containerOf(
-        tester.element(find.byType(AssistantSelectionPage)),
+        tester.element(find.byType(_AssistantDialogTestHarness)),
       );
       final imported = container
           .read(assistantProvider)
           .where((a) => a.name == firstPrompt.name);
       expect(imported.length, 1);
       expect(find.text('添加助手'), findsNothing);
-      // The selection page is still on screen
-      expect(find.text('选择助手'), findsOneWidget);
+      // The assistant dialog host remains on screen
+      expect(find.text('助手列表'), findsOneWidget);
     });
 
     testWidgets('closing dialog via X button does not create any assistant', (
@@ -1619,7 +1365,7 @@ void main() {
     });
   });
 
-  group('AssistantAvatar in pages', () {
+  group('AssistantAvatar in assistant dialogs', () {
     testWidgets('create dialog has emoji picker and no image toggle', (
       tester,
     ) async {
@@ -1987,13 +1733,13 @@ void main() {
                   ),
                   child: child!,
                 ),
-                home: const AssistantSelectionPage(),
+                home: const _AssistantDialogTestHarness(),
               ),
             ),
           );
           await tester.pumpAndSettle();
           final selectionL10n = AppLocalizations.of(
-            tester.element(find.byType(AssistantSelectionPage)),
+            tester.element(find.byType(_AssistantDialogTestHarness)),
           )!;
           await tester.tap(find.byIcon(Icons.more_vert).first);
           await tester.pumpAndSettle();
@@ -2215,7 +1961,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final container = ProviderScope.containerOf(
-        tester.element(find.byType(AssistantSelectionPage)),
+        tester.element(find.byType(_AssistantDialogTestHarness)),
       );
       final settings = container.read(assistantProvider).single.settings;
       expect(settings.enableMaxToolOutputChars, isFalse);
@@ -2255,7 +2001,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final container = ProviderScope.containerOf(
-        tester.element(find.byType(AssistantSelectionPage)),
+        tester.element(find.byType(_AssistantDialogTestHarness)),
       );
       final settings = container.read(assistantProvider).single.settings;
       expect(settings.maxToolOutputChars, 8000);
@@ -2302,7 +2048,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final container = ProviderScope.containerOf(
-        tester.element(find.byType(AssistantSelectionPage)),
+        tester.element(find.byType(_AssistantDialogTestHarness)),
       );
       final settings = container.read(assistantProvider).single.settings;
       expect(settings.maxToolOutputChars, 5000, reason: '非法输入不落库：保存的必是生效值');
@@ -2340,7 +2086,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final container = ProviderScope.containerOf(
-        tester.element(find.byType(AssistantSelectionPage)),
+        tester.element(find.byType(_AssistantDialogTestHarness)),
       );
       final assistant = container.read(assistantProvider).single;
       expect(
@@ -2371,7 +2117,7 @@ void main() {
               return notifier;
             }),
           ],
-          child: _localizedAssistantSelectionApp(),
+          child: _localizedAssistantDialogApp(),
         ),
       );
       await tester.pumpAndSettle();
@@ -2415,7 +2161,7 @@ void main() {
               return notifier;
             }),
           ],
-          child: _localizedAssistantSelectionApp(),
+          child: _localizedAssistantDialogApp(),
         ),
       );
       await tester.pumpAndSettle();
@@ -2437,7 +2183,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final container = ProviderScope.containerOf(
-        tester.element(find.byType(AssistantSelectionPage)),
+        tester.element(find.byType(_AssistantDialogTestHarness)),
       );
       final assistant = container.read(assistantProvider).single;
       expect(assistant.defaultModelName, isNull);
@@ -2484,7 +2230,7 @@ void main() {
               return notifier;
             }),
           ],
-          child: _localizedAssistantSelectionApp(),
+          child: _localizedAssistantDialogApp(),
         ),
       );
       await tester.pumpAndSettle();
@@ -2507,7 +2253,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final container = ProviderScope.containerOf(
-        tester.element(find.byType(AssistantSelectionPage)),
+        tester.element(find.byType(_AssistantDialogTestHarness)),
       );
       final assistant = container.read(assistantProvider).single;
       expect(assistant.defaultModelName, 'gpt-4o | OpenAI');
@@ -2538,7 +2284,7 @@ void main() {
               return notifier;
             }),
           ],
-          child: _localizedAssistantSelectionApp(),
+          child: _localizedAssistantDialogApp(),
         ),
       );
       await tester.pumpAndSettle();
@@ -2594,7 +2340,7 @@ void main() {
               return notifier;
             }),
           ],
-          child: _localizedAssistantSelectionApp(),
+          child: _localizedAssistantDialogApp(),
         ),
       );
       await tester.pumpAndSettle();
@@ -2630,7 +2376,7 @@ void main() {
 
       // The assistant now carries the defaults
       final container = ProviderScope.containerOf(
-        tester.element(find.byType(AssistantSelectionPage)),
+        tester.element(find.byType(_AssistantDialogTestHarness)),
       );
       final assistant = container.read(assistantProvider).single;
       expect(assistant.defaultModelName, 'gpt-4o | OpenAI');
@@ -2674,7 +2420,7 @@ void main() {
               return notifier;
             }),
           ],
-          child: _localizedAssistantSelectionApp(),
+          child: _localizedAssistantDialogApp(),
         ),
       );
       await tester.pumpAndSettle();
@@ -2717,7 +2463,7 @@ void main() {
               return notifier;
             }),
           ],
-          child: _localizedAssistantSelectionApp(),
+          child: _localizedAssistantDialogApp(),
         ),
       );
       await tester.pumpAndSettle();
@@ -2734,7 +2480,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final container = ProviderScope.containerOf(
-        tester.element(find.byType(AssistantSelectionPage)),
+        tester.element(find.byType(_AssistantDialogTestHarness)),
       );
       final assistant = container.read(assistantProvider).single;
       expect(assistant.name, '新名称');
@@ -2774,7 +2520,7 @@ void main() {
       expect(find.text('删除'), findsOneWidget);
     });
 
-    testWidgets('confirming delete removes assistant from grid', (
+    testWidgets('confirming delete removes assistant from the list', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -2802,7 +2548,9 @@ void main() {
       // Assistant should be removed
       expect(find.text('要删除的助手'), findsNothing);
       // Should show empty state
-      expect(find.text('暂无助手，请先创建。'), findsOneWidget);
+      expect(find.text(AppLocalizations.of(
+        tester.element(find.byType(_AssistantDialogTestHarness)),
+      )!.assistantEmptyState), findsOneWidget);
     });
 
     testWidgets('cancelling delete keeps assistant in grid', (tester) async {
@@ -2920,9 +2668,79 @@ void main() {
       await tester.tap(find.text('保存'));
       await tester.pumpAndSettle();
 
-      // The assistant card should show the new name
+      // The assistant list should show the new name
       expect(find.text('新名'), findsOneWidget);
       expect(find.text('原名'), findsNothing);
     });
   });
+}
+
+class _AssistantDialogTestHarness extends ConsumerWidget {
+  const _AssistantDialogTestHarness();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final assistants = ref.watch(assistantProvider);
+    final l = AppLocalizations.of(context)!;
+    final selectedId = ref.read(selectedAssistantIdProvider) ??
+        (assistants.isEmpty ? null : assistants.first.id);
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('助手列表'),
+        actions: [
+          IconButton(
+            tooltip: l.assistantMarketTooltip,
+            icon: const Icon(Icons.storefront),
+            onPressed: () => showBuiltInPromptSelector(context, ref),
+          ),
+          IconButton(
+            tooltip: l.assistantCreateNew,
+            icon: const Icon(Icons.add),
+            onPressed: () => showCreateAssistantDialog(context, ref),
+          ),
+        ],
+      ),
+      body: assistants.isEmpty
+          ? Center(child: Text(l.assistantEmptyState))
+          : ListView(children: [
+        for (final assistant in assistants)
+          ListTile(
+            title: Text(assistant.name),
+            selected: assistant.id == selectedId,
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (assistant.id == selectedId) const Icon(Icons.check),
+                IconButton(
+              tooltip: l.assistantMoreActions,
+              icon: const Icon(Icons.more_vert),
+              onPressed: () => showContextualActionMenu(
+                context: context,
+                title: assistant.name,
+                actions: [
+                  ContextualAction(
+                    icon: Icons.edit_outlined,
+                    label: l.imagePreviewEdit,
+                    onPressed: () =>
+                        showAssistantFullEditDialog(context, ref, assistant),
+                  ),
+                  if (!assistant.official)
+                    ContextualAction(
+                      icon: Icons.delete_outline,
+                      label: l.fileManagerDelete,
+                      destructive: true,
+                      onPressed: () => showDeleteAssistantConfirmation(
+                          context, ref, assistant),
+                    ),
+                ],
+              ),
+            ),
+              ],
+            ),
+            onTap: () => ref.read(selectedAssistantIdProvider.notifier).state =
+                assistant.id,
+          ),
+      ]),
+    );
+  }
 }
