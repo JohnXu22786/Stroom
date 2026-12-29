@@ -34,7 +34,8 @@ class _ThemeDisplaySettingsPageState
     final selectedLocale = ref.watch(localeProvider);
     final strings = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final languageSearchHintStyle = (theme.useMaterial3
+    final languageSearchHintStyle =
+        (theme.useMaterial3
             ? theme.textTheme.bodyLarge
             : theme.textTheme.titleMedium) ??
         theme.textTheme.bodyMedium ??
@@ -47,18 +48,19 @@ class _ThemeDisplaySettingsPageState
         )
         .merge(theme.inputDecorationTheme.hintStyle);
     final normalizedQuery = _languageQuery.trim().toLowerCase();
-    final matchingLanguages = supportedAppLocales
-        .map(
-          (locale) => _LanguageOption(
-            locale: locale,
-            displayName: localeDisplayName(strings, locale),
-            nativeName: localeNativeName(locale),
-            id: localeIdTag(locale),
-          ),
-        )
-        .where((language) => language.searchText.contains(normalizedQuery))
-        .toList()
-      ..sort((left, right) => left.id.compareTo(right.id));
+    final matchingLanguages =
+        supportedAppLocales
+            .map(
+              (locale) => _LanguageOption(
+                locale: locale,
+                displayName: localeDisplayName(strings, locale),
+                nativeName: localeNativeName(locale),
+                id: localeIdTag(locale),
+              ),
+            )
+            .where((language) => language.searchText.contains(normalizedQuery))
+            .toList()
+          ..sort((left, right) => left.id.compareTo(right.id));
 
     return Scaffold(
       appBar: AppBar(
@@ -81,35 +83,51 @@ class _ThemeDisplaySettingsPageState
           Card(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Column(
-                children: [
-                  _buildThemeModeTile(
-                    icon: Icons.light_mode,
-                    iconColor: Colors.amber,
-                    title: strings.themeModeLight,
-                    value: ThemeMode.light,
-                    groupValue: themeMode,
-                    onSelected: themeNotifier.setLight,
-                  ),
-                  const Divider(height: 1),
-                  _buildThemeModeTile(
-                    icon: Icons.dark_mode,
-                    iconColor: Colors.indigo,
-                    title: strings.themeModeDark,
-                    value: ThemeMode.dark,
-                    groupValue: themeMode,
-                    onSelected: themeNotifier.setDark,
-                  ),
-                  const Divider(height: 1),
-                  _buildThemeModeTile(
-                    icon: Icons.settings_suggest,
-                    iconColor: Colors.grey,
-                    title: strings.themeModeSystem,
-                    value: ThemeMode.system,
-                    groupValue: themeMode,
-                    onSelected: themeNotifier.setSystem,
-                  ),
-                ],
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final options = [
+                    _buildThemeModeTile(
+                      icon: Icons.light_mode,
+                      iconColor: Colors.amber,
+                      title: strings.themeModeLight,
+                      value: ThemeMode.light,
+                      groupValue: themeMode,
+                      onSelected: themeNotifier.setLight,
+                    ),
+                    _buildThemeModeTile(
+                      icon: Icons.dark_mode,
+                      iconColor: Colors.indigo,
+                      title: strings.themeModeDark,
+                      value: ThemeMode.dark,
+                      groupValue: themeMode,
+                      onSelected: themeNotifier.setDark,
+                    ),
+                    _buildThemeModeTile(
+                      icon: Icons.settings_suggest,
+                      iconColor: Colors.grey,
+                      title: strings.themeModeSystem,
+                      value: ThemeMode.system,
+                      groupValue: themeMode,
+                      onSelected: themeNotifier.setSystem,
+                    ),
+                  ];
+                  if (constraints.maxWidth >= 600) {
+                    return Row(
+                      children: options
+                          .map((option) => Expanded(child: option))
+                          .toList(),
+                    );
+                  }
+                  return Column(
+                    children: [
+                      options[0],
+                      const Divider(height: 1),
+                      options[1],
+                      const Divider(height: 1),
+                      options[2],
+                    ],
+                  );
+                },
               ),
             ),
           ),
@@ -249,6 +267,122 @@ class _ThemeDisplaySettingsPageState
     required ThemeMode groupValue,
     required VoidCallback onSelected,
   }) {
+    if (MediaQuery.sizeOf(context).width >= 600) {
+      final selected = value == groupValue;
+      final isDark =
+          value == ThemeMode.dark ||
+          (value == ThemeMode.system &&
+              Theme.of(context).brightness == Brightness.dark);
+      final preview = isDark
+          ? const ColorScheme.dark(
+              primary: Color(0xff9ccaff),
+              surface: Color(0xff191c20),
+              onSurface: Color(0xffe2e2e9),
+            )
+          : const ColorScheme.light(
+              primary: Color(0xff35628d),
+              surface: Colors.white,
+              onSurface: Color(0xff202124),
+            );
+      return Semantics(
+        button: true,
+        selected: selected,
+        label: title,
+        child: InkWell(
+          onTap: onSelected,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Column(
+              children: [
+                Container(
+                  height: 152,
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: preview.surface,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: selected
+                          ? Theme.of(context).colorScheme.primary
+                          : Theme.of(context).colorScheme.outlineVariant,
+                      width: selected ? 2 : 1,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(icon, size: 22, color: iconColor),
+                      const SizedBox(height: 6),
+                      Container(
+                        width: 58,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          color: preview.primary,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      Container(
+                        height: 30,
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        decoration: BoxDecoration(
+                          color: preview.primary.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Container(
+                            width: 50,
+                            height: 7,
+                            decoration: BoxDecoration(
+                              color: preview.primary,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        width: 100,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: preview.onSurface.withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      const Spacer(),
+                      if (selected)
+                        Align(
+                          alignment: Alignment.bottomRight,
+                          child: Icon(
+                            Icons.check_circle,
+                            color: Theme.of(context).colorScheme.primary,
+                            size: 22,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                Radio<ThemeMode>(
+                  value: value,
+                  // ignore: deprecated_member_use
+                  groupValue: groupValue,
+                  // ignore: deprecated_member_use
+                  onChanged: (_) => onSelected(),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     return ListTile(
       leading: Icon(icon, color: iconColor),
       title: Text(title),

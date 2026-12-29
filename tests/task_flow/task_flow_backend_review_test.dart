@@ -292,6 +292,7 @@ class _Manager extends ChatStreamManager {
       bool replaceHistoryOnError = false,
       List<ToolDefinition> tools = const [],
       List<String> manualSkillIds = const [],
+      Set<String>? authorizedSkillIds,
       String skillPrompt = '',
       bool reasoning = false,
       String reasoningEffort = 'medium',

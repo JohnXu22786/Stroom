@@ -15,6 +15,23 @@ extension _ChatServiceToolsExt on ChatService {
     final l10n = appLocalizationsForLocale(locale);
     final routeSeparator = l10n.localeName.startsWith('en') ? ', ' : '、';
     final isDisabled = ChatService._disabledToolNames.contains(name);
+    final assistantId = _activeAssistantId;
+    final mcpConfigId =
+        ChatService._mcpClientManager?.getConfigIdForToolName(name);
+    final permissions = CapabilityPermissionStore.instance;
+    final globallyAllowed = assistantId == null
+        ? await permissions.isToolGloballyEnabled(
+            name,
+            mcpConfigId: mcpConfigId,
+          )
+        : await permissions.allowsToolForAssistantId(
+            assistantId,
+            name,
+            mcpConfigId: mcpConfigId,
+          );
+    if (!globallyAllowed) {
+      return l10n.toolResultToolDisabled(name);
+    }
 
     if (name == kLoadSkillToolName) {
       if (isDisabled || !_loadSkillToolEnabled) {

@@ -40,7 +40,18 @@ ToolDefinition? _httpToolDefinition(String providerName) {
 
 class ProviderConfigPage extends ConsumerStatefulWidget {
   final String entryId;
-  const ProviderConfigPage({super.key, required this.entryId});
+  final bool showAppBar;
+  final String? groupId;
+  final bool showTodoOnly;
+  final bool showTypeBadges;
+  const ProviderConfigPage({
+    super.key,
+    required this.entryId,
+    this.showAppBar = true,
+    this.groupId,
+    this.showTodoOnly = false,
+    this.showTypeBadges = true,
+  });
 
   @override
   ConsumerState<ProviderConfigPage> createState() => _ProviderConfigPageState();
@@ -98,8 +109,9 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
 
     if (entry.type == 'mcp') {
       final config = entry.configs[configIndex];
-      final typeConfig =
-          config.models.isNotEmpty ? config.models[0].typeConfig : null;
+      final typeConfig = config.models.isNotEmpty
+          ? config.models[0].typeConfig
+          : null;
       if (typeConfig?['isHttpTool'] == true) {
         await _editHttpToolConfig(configIndex);
         return;
@@ -221,7 +233,9 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
       config.typeConfig = Map<String, dynamic>.from(config.typeConfig)
         ..['connectivityTest'] = content;
     }
-    await ref.read(providerEntriesProvider.notifier).update(
+    await ref
+        .read(providerEntriesProvider.notifier)
+        .update(
           entry.id,
           ProviderEntry(
             id: entry.id,
@@ -407,7 +421,9 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
     final index = configs.indexWhere((item) => item.id == config.id);
     if (index < 0) return;
     configs[index].enabled = value;
-    await ref.read(providerEntriesProvider.notifier).update(
+    await ref
+        .read(providerEntriesProvider.notifier)
+        .update(
           entry.id,
           ProviderEntry(
             id: entry.id,
@@ -560,8 +576,7 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
 
   Future<void> _moveMcpConfig(ProviderConfigItem config) async {
     final groups = ref.read(providerEntriesProvider).mcpGroups;
-    final currentGroupId =
-        config.groupId ?? defaultMcpGroupIdForProvider(config.providerName);
+    final currentGroupId = config.groupId ?? defaultMcpGroupIdForConfig(config);
     final targetGroupId = await showDialog<String>(
       context: context,
       builder: (ctx) => SimpleDialog(
@@ -610,7 +625,9 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
     for (var i = 0; i < groupIndices.length; i++) {
       configs[groupIndices[i]] = groupConfigs[i];
     }
-    await ref.read(providerEntriesProvider.notifier).update(
+    await ref
+        .read(providerEntriesProvider.notifier)
+        .update(
           entry.id,
           ProviderEntry(
             id: entry.id,
@@ -632,8 +649,9 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
     final providerName = config.providerName.isNotEmpty
         ? config.providerName
         : AppLocalizations.of(context)!.providerUnnamed;
-    final typeConfig =
-        config.models.isNotEmpty ? config.models[0].typeConfig : null;
+    final typeConfig = config.models.isNotEmpty
+        ? config.models[0].typeConfig
+        : null;
     final isVendor = typeConfig?['isVendor'] as bool? ?? false;
     final isHttpTool = typeConfig?['isHttpTool'] as bool? ?? false;
     final transport = typeConfig?['transport'] as String? ?? 'sse';
@@ -672,8 +690,8 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
       // stable key used by existing card finders.
       key: ValueKey('config_${widget.entryId}_$fullIndex'),
       isMcp: true,
-      isVendor: isVendor,
-      integrationType: integrationType,
+      isVendor: widget.showTypeBadges && isVendor,
+      integrationType: widget.showTypeBadges ? integrationType : '',
       providerName: providerName,
       leadIcon: leadIcon,
       iconColor: iconColor,
@@ -699,6 +717,7 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
       onTest: () => _testProviderConnectivity(fullIndex),
       onMove: isVendor ? null : () => _moveMcpConfig(config),
       enabled: config.enabled,
+      showTypeBadges: widget.showTypeBadges,
       onEnabledChanged: (value) => _setMcpConfigEnabled(entry, config, value),
       onTap: () => _editConfig(fullIndex),
     );
@@ -708,66 +727,96 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
     ProviderEntry entry,
     List<McpProviderGroup> groups,
   ) {
+    if (widget.groupId != null) {
+      groups = groups.where((group) => group.id == widget.groupId).toList();
+    } else if (widget.showTodoOnly) {
+      groups = const [];
+    }
     final webSearchDefinition = _builtinToolDefinitions.firstWhere(
       (definition) => definition.name == 'web_search',
     );
+    final builtinDetailTools = _builtinToolDefinitions.where((definition) {
+      if (widget.showTodoOnly) return definition.name == 'todowrite';
+      if (widget.groupId != null) return false;
+      return definition.name != 'web_search';
+    });
     final configsByGroup = <String, List<ProviderConfigItem>>{
       for (final group in groups)
         group.id: entry.configs.where((config) {
-          final groupId = config.groupId ??
-              defaultMcpGroupIdForProvider(config.providerName);
+          final groupId = config.groupId ?? defaultMcpGroupIdForConfig(config);
           return groupId == group.id;
         }).toList(),
     };
     return Scaffold(
-      appBar: AppBar(
-        title: ConstrainedText(
-          providerEntryDisplayName(entry, AppLocalizations.of(context)!),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        centerTitle: true,
-      ),
+      appBar: widget.showAppBar
+          ? AppBar(
+              title: ConstrainedText(
+                widget.showTodoOnly
+                    ? AppLocalizations.of(context)!.providerTodoToolTitle
+                    : widget.groupId != null && groups.isNotEmpty
+                    ? mcpGroupDisplayName(
+                        groups.first,
+                        AppLocalizations.of(context)!,
+                      )
+                    : providerEntryDisplayName(
+                        entry,
+                        AppLocalizations.of(context)!,
+                      ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              centerTitle: true,
+            )
+          : null,
       body: CustomScrollView(
         slivers: [
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-            sliver: SliverToBoxAdapter(
-              child: _McpPageIntro(colorScheme: Theme.of(context).colorScheme),
-            ),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-            sliver: SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _McpMasterSwitchCard(
-                    enabled: entry.enabled,
-                    onChanged: _toggleMcpEnabled,
-                  ),
-                  const SizedBox(height: 24),
-                  _McpSectionHeader(
-                    title: AppLocalizations.of(context)!.providerServices,
-                    description: AppLocalizations.of(context)!
-                        .providerServicesDescription,
-                    count: entry.configs.length,
-                    action: FilledButton.tonalIcon(
-                      onPressed: _createMcpGroup,
-                      icon: const Icon(
-                        Icons.create_new_folder_outlined,
-                        size: 18,
-                      ),
-                      label: Text(
-                        AppLocalizations.of(context)!.providerCreateGroupAction,
-                      ),
-                    ),
-                  ),
-                ],
+          if (widget.groupId == null && !widget.showTodoOnly)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+              sliver: SliverToBoxAdapter(
+                child: _McpPageIntro(
+                  colorScheme: Theme.of(context).colorScheme,
+                ),
               ),
             ),
-          ),
-          if (entry.configs.isEmpty)
+          if (widget.groupId == null && !widget.showTodoOnly)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (!widget.showTodoOnly)
+                      _McpMasterSwitchCard(
+                        enabled: entry.enabled,
+                        onChanged: _toggleMcpEnabled,
+                      ),
+                    if (!widget.showTodoOnly) const SizedBox(height: 24),
+                    if (!widget.showTodoOnly)
+                      _McpSectionHeader(
+                        title: AppLocalizations.of(context)!.providerServices,
+                        description: AppLocalizations.of(context)!
+                            .providerServicesDescription,
+                        count: entry.configs.length,
+                        action: FilledButton.tonalIcon(
+                          onPressed: _createMcpGroup,
+                          icon: const Icon(
+                            Icons.create_new_folder_outlined,
+                            size: 18,
+                          ),
+                          label: Text(
+                            AppLocalizations.of(context)!
+                                .providerCreateGroupAction,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          if (!widget.showTodoOnly &&
+              widget.groupId == null &&
+              entry.configs.isEmpty)
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
               sliver: SliverToBoxAdapter(
@@ -776,110 +825,116 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
                 ),
               ),
             ),
-          for (final group in groups) ...[
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-                child: _McpGroupHeaderCard(
-                  group: group,
-                  itemCount: (configsByGroup[group.id]?.length ?? 0) +
-                      (group.id == builtinSearchMcpGroupId ? 1 : 0),
-                  onEnabledChanged: (value) =>
-                      _setMcpGroupEnabled(group, value),
-                  onAdd: () => _addConfig(groupId: group.id),
-                  onEdit: group.isBuiltin ? null : () => _editMcpGroup(group),
-                  onDelete:
-                      group.isBuiltin ? null : () => _deleteMcpGroup(group),
-                  isExpanded: _expandedMcpGroups[group.id] ?? true,
-                  onExpandedChanged: (expanded) => setState(
-                    () => _expandedMcpGroups[group.id] = expanded,
+          if (!widget.showTodoOnly)
+            for (final group in groups) ...[
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+                  child: _McpGroupHeaderCard(
+                    group: group,
+                    itemCount:
+                        (configsByGroup[group.id]?.length ?? 0) +
+                        (group.id == builtinSearchMcpGroupId ? 1 : 0),
+                    onEnabledChanged: (value) =>
+                        _setMcpGroupEnabled(group, value),
+                    onAdd: () => _addConfig(groupId: group.id),
+                    onEdit: group.isBuiltin ? null : () => _editMcpGroup(group),
+                    onDelete: group.isBuiltin
+                        ? null
+                        : () => _deleteMcpGroup(group),
+                    isExpanded: _expandedMcpGroups[group.id] ?? true,
+                    showBuiltinBadge: widget.showTypeBadges,
+                    onExpandedChanged: (expanded) =>
+                        setState(() => _expandedMcpGroups[group.id] = expanded),
                   ),
                 ),
               ),
-            ),
-            if ((_expandedMcpGroups[group.id] ?? true) &&
-                group.id == builtinSearchMcpGroupId)
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                sliver: SliverToBoxAdapter(
-                  child: _buildBuiltinToolCard(webSearchDefinition),
+              if ((_expandedMcpGroups[group.id] ?? true) &&
+                  group.id == builtinSearchMcpGroupId)
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  sliver: SliverToBoxAdapter(
+                    child: _buildBuiltinToolCard(webSearchDefinition),
+                  ),
                 ),
-              ),
-            if ((_expandedMcpGroups[group.id] ?? true) &&
-                (configsByGroup[group.id]?.isEmpty ?? true))
-              if (group.id != builtinSearchMcpGroupId)
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                    child: Text(
-                      AppLocalizations.of(context)!.providerGroupEmpty,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        fontSize: 12,
+              if ((_expandedMcpGroups[group.id] ?? true) &&
+                  (configsByGroup[group.id]?.isEmpty ?? true))
+                if (group.id != builtinSearchMcpGroupId)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                      child: Text(
+                        AppLocalizations.of(context)!.providerGroupEmpty,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          fontSize: 12,
+                        ),
                       ),
                     ),
                   ),
-                ),
-            if ((_expandedMcpGroups[group.id] ?? true) &&
-                (configsByGroup[group.id]?.isNotEmpty ?? false))
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                sliver: SliverReorderableList(
-                  itemCount: configsByGroup[group.id]!.length,
-                  onReorderItem: (oldIndex, newIndex) =>
-                      _reorderMcpGroupConfigs(
-                    entry,
-                    group.id,
-                    oldIndex,
-                    newIndex,
-                  ),
-                  proxyDecorator: (child, index, animation) => Material(
-                    elevation: 2,
-                    borderRadius: BorderRadius.circular(16),
-                    child: child,
-                  ),
-                  itemBuilder: (context, index) => _buildMcpConfigCard(
-                    entry,
-                    configsByGroup[group.id]![index],
-                    index,
-                  ),
-                ),
-              ),
-          ],
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
-            sliver: SliverToBoxAdapter(
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _McpSectionHeader(
-                      title: AppLocalizations.of(context)!.providerBuiltinTools,
-                      description: AppLocalizations.of(context)!
-                          .providerBuiltinToolsDescription,
-                      count: _builtinToolDefinitions.length - 1,
+              if ((_expandedMcpGroups[group.id] ?? true) &&
+                  (configsByGroup[group.id]?.isNotEmpty ?? false))
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  sliver: SliverReorderableList(
+                    itemCount: configsByGroup[group.id]!.length,
+                    onReorderItem: (oldIndex, newIndex) =>
+                        _reorderMcpGroupConfigs(
+                          entry,
+                          group.id,
+                          oldIndex,
+                          newIndex,
+                        ),
+                    proxyDecorator: (child, index, animation) => Material(
+                      elevation: 2,
+                      borderRadius: BorderRadius.circular(16),
+                      child: child,
+                    ),
+                    itemBuilder: (context, index) => _buildMcpConfigCard(
+                      entry,
+                      configsByGroup[group.id]![index],
+                      index,
                     ),
                   ),
-                  IconButton(
-                    onPressed: () => setState(
-                        () => _builtinToolsExpanded = !_builtinToolsExpanded),
-                    icon: Icon(_builtinToolsExpanded
-                        ? Icons.expand_less
-                        : Icons.expand_more),
-                  ),
-                ],
+                ),
+            ],
+          if (widget.showTodoOnly || widget.groupId == null)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+              sliver: SliverToBoxAdapter(
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _McpSectionHeader(
+                        title: AppLocalizations.of(context)!
+                            .providerBuiltinTools,
+                        description: AppLocalizations.of(context)!
+                            .providerBuiltinToolsDescription,
+                        count: builtinDetailTools.length,
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => setState(
+                        () => _builtinToolsExpanded = !_builtinToolsExpanded,
+                      ),
+                      icon: Icon(
+                        _builtinToolsExpanded
+                            ? Icons.expand_less
+                            : Icons.expand_more,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
           if (_builtinToolsExpanded)
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
               sliver: SliverList(
                 delegate: SliverChildBuilderDelegate((context, index) {
-                  final definition = _builtinToolDefinitions
-                      .where((definition) => definition.name != 'web_search')
-                      .elementAt(index);
+                  final definition = builtinDetailTools.elementAt(index);
                   return _buildBuiltinToolCard(definition);
-                }, childCount: _builtinToolDefinitions.length - 1),
+                }, childCount: builtinDetailTools.length),
               ),
             ),
           const SliverPadding(padding: EdgeInsets.all(20)),
@@ -889,6 +944,8 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
   }
 
   Widget _buildBuiltinToolCard(ToolDefinition definition) {
+    final state = ref.watch(providerEntriesProvider);
+    final enabled = !state.disabledBuiltinToolNames.contains(definition.name);
     return _McpConfigCard(
       key: ValueKey('builtin_tool_${definition.name}'),
       isMcp: true,
@@ -906,7 +963,11 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
       onSettings: () => _showBuiltinToolDetails(definition),
       onDelete: null,
       onTest: () => _testBuiltinTool(definition),
-      enabled: true,
+      enabled: enabled,
+      showTypeBadges: widget.showTypeBadges,
+      onEnabledChanged: (value) => ref
+          .read(providerEntriesProvider.notifier)
+          .setBuiltinToolEnabled(definition.name, value),
       onTap: () => _showBuiltinToolDetails(definition),
     );
   }
@@ -919,13 +980,15 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
         : entriesState.entries.where((e) => e.id == widget.entryId).firstOrNull;
     if (entry == null) {
       return Scaffold(
-        appBar: AppBar(
-          title: ConstrainedText(
-            AppLocalizations.of(context)!.providerConfigTitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
+        appBar: widget.showAppBar
+            ? AppBar(
+                title: ConstrainedText(
+                  AppLocalizations.of(context)!.providerConfigTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              )
+            : null,
         body: Center(
           child: Text(AppLocalizations.of(context)!.providerNotFound),
         ),
@@ -938,14 +1001,16 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
     final cs = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(
-        title: ConstrainedText(
-          providerEntryDisplayName(entry, AppLocalizations.of(context)!),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        centerTitle: true,
-      ),
+      appBar: widget.showAppBar
+          ? AppBar(
+              title: ConstrainedText(
+                providerEntryDisplayName(entry, AppLocalizations.of(context)!),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              centerTitle: true,
+            )
+          : null,
       body: CustomScrollView(
         slivers: [
           SliverPadding(
@@ -959,7 +1024,7 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
                         isBuiltinWebSearch
                             ? AppLocalizations.of(context)!.providerBuiltinTools
                             : AppLocalizations.of(context)!
-                                .providerConfigurationHeading,
+                                  .providerConfigurationHeading,
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w600,
@@ -991,7 +1056,7 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
                   child: Text(
                     isBuiltinWebSearch
                         ? AppLocalizations.of(context)!
-                            .providerBuiltinWebSearchEmpty
+                              .providerBuiltinWebSearchEmpty
                         : AppLocalizations.of(context)!.providerNoConfigsAdd,
                     style: const TextStyle(color: Colors.grey),
                     textAlign: TextAlign.center,
@@ -1058,17 +1123,13 @@ class _McpPageIntro extends StatelessWidget {
       children: [
         Text(
           AppLocalizations.of(context)!.providerServicesAndTools,
-          style: Theme.of(context)
-              .textTheme
-              .titleLarge
+          style: Theme.of(context).textTheme.titleLarge
               ?.copyWith(color: colorScheme.onSurface),
         ),
         const SizedBox(height: 4),
         Text(
           AppLocalizations.of(context)!.providerManageServicesDescription,
-          style: Theme.of(context)
-              .textTheme
-              .bodySmall
+          style: Theme.of(context).textTheme.bodySmall
               ?.copyWith(color: colorScheme.onSurfaceVariant),
         ),
       ],
@@ -1105,9 +1166,9 @@ class _McpSectionHeader extends StatelessWidget {
                     child: Text(
                       title,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: cs.onSurface,
-                          ),
+                        fontWeight: FontWeight.w700,
+                        color: cs.onSurface,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -1123,9 +1184,9 @@ class _McpSectionHeader extends StatelessWidget {
                     child: Text(
                       '$count',
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: cs.onSurfaceVariant,
-                            fontWeight: FontWeight.w600,
-                          ),
+                        color: cs.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
@@ -1133,9 +1194,7 @@ class _McpSectionHeader extends StatelessWidget {
               const SizedBox(height: 3),
               Text(
                 description,
-                style: Theme.of(context)
-                    .textTheme
-                    .bodySmall
+                style: Theme.of(context).textTheme.bodySmall
                     ?.copyWith(color: cs.onSurfaceVariant),
               ),
             ],
@@ -1169,18 +1228,14 @@ class _McpEmptyState extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             AppLocalizations.of(context)!.providerNoServices,
-            style: Theme.of(context)
-                .textTheme
-                .titleSmall
+            style: Theme.of(context).textTheme.titleSmall
                 ?.copyWith(color: cs.onSurface, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 4),
           Text(
             AppLocalizations.of(context)!.providerAddServiceDescription,
             textAlign: TextAlign.center,
-            style: Theme.of(context)
-                .textTheme
-                .bodySmall
+            style: Theme.of(context).textTheme.bodySmall
                 ?.copyWith(color: cs.onSurfaceVariant),
           ),
           const SizedBox(height: 14),
@@ -1224,6 +1279,7 @@ class _McpConfigCard extends StatelessWidget {
   final VoidCallback? onMove;
   final bool? enabled;
   final ValueChanged<bool>? onEnabledChanged;
+  final bool showTypeBadges;
   final VoidCallback onTap;
 
   const _McpConfigCard({
@@ -1246,6 +1302,7 @@ class _McpConfigCard extends StatelessWidget {
     this.onMove,
     this.enabled,
     this.onEnabledChanged,
+    this.showTypeBadges = true,
     required this.onTap,
   });
 
@@ -1254,8 +1311,9 @@ class _McpConfigCard extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     // Keep provider rows neutral and consistent with the rest of settings.
-    final Color backgroundColor =
-        isDark ? cs.surfaceContainerHigh : cs.surfaceContainerLow;
+    final Color backgroundColor = isDark
+        ? cs.surfaceContainerHigh
+        : cs.surfaceContainerLow;
     final l10n = AppLocalizations.of(context)!;
     final inheritedTextStyle = DefaultTextStyle.of(context).style;
     double measureLabel(String value, TextStyle style) {
@@ -1268,29 +1326,31 @@ class _McpConfigCard extends StatelessWidget {
       return painter.width;
     }
 
-    final titleGroupWidth = measureLabel(
+    final titleGroupWidth =
+        measureLabel(
           providerName,
           inheritedTextStyle.copyWith(
             fontWeight: FontWeight.w600,
             fontSize: 14,
           ),
         ) +
-        (isVendor
+        (showTypeBadges && isVendor
             ? 6 +
-                measureLabel(
-                  l10n.providerBuiltinBadge,
-                  inheritedTextStyle.copyWith(fontSize: 11),
-                )
+                  measureLabel(
+                    l10n.providerBuiltinBadge,
+                    inheritedTextStyle.copyWith(fontSize: 11),
+                  )
             : 0) +
-        (integrationType.isNotEmpty
+        (showTypeBadges && integrationType.isNotEmpty
             ? 6 +
-                measureLabel(
-                  integrationType,
-                  inheritedTextStyle.copyWith(fontSize: 11),
-                )
+                  measureLabel(
+                    integrationType,
+                    inheritedTextStyle.copyWith(fontSize: 11),
+                  )
             : 0);
     final iconButtonExtent = kMinInteractiveDimension;
-    final inlineActionsWidth = (onSettings == null ? 0 : iconButtonExtent) +
+    final inlineActionsWidth =
+        (onSettings == null ? 0 : iconButtonExtent) +
         (enabled == null || onEnabledChanged == null ? 0 : 60) +
         (onTest == null ? 0 : iconButtonExtent) +
         (onMove == null ? 0 : 8 + iconButtonExtent) +
@@ -1302,21 +1362,14 @@ class _McpConfigCard extends StatelessWidget {
     final trailingActions = <Widget>[
       if (onSettings != null)
         IconButton(
-          icon: Icon(
-            settingsIcon,
-            size: 20,
-            color: cs.onSurfaceVariant,
-          ),
+          icon: Icon(settingsIcon, size: 20, color: cs.onSurfaceVariant),
           onPressed: onSettings,
           tooltip: settingsTooltip ?? AppLocalizations.of(context)!.appSettings,
           padding: EdgeInsets.zero,
           constraints: const BoxConstraints(),
         ),
       if (enabled != null && onEnabledChanged != null)
-        Switch.adaptive(
-          value: enabled!,
-          onChanged: onEnabledChanged,
-        ),
+        Switch.adaptive(value: enabled!, onChanged: onEnabledChanged),
       if (onTest != null)
         IconButton(
           icon: const Icon(Icons.network_check, size: 20),
@@ -1342,11 +1395,7 @@ class _McpConfigCard extends StatelessWidget {
       if (onDelete != null) ...[
         const SizedBox(width: 4),
         IconButton(
-          icon: Icon(
-            Icons.delete_outline,
-            size: 20,
-            color: cs.error,
-          ),
+          icon: Icon(Icons.delete_outline, size: 20, color: cs.error),
           onPressed: onDelete,
           tooltip: AppLocalizations.of(context)!.providerDeleteTooltip,
           padding: EdgeInsets.zero,
@@ -1380,7 +1429,8 @@ class _McpConfigCard extends StatelessWidget {
                       constraints.maxWidth - leadingWidth - inlineActionsWidth;
                   // Only move controls after the measured label group is
                   // constrained and the remaining title slot is unreadable.
-                  final compact = titleGroupWidth > availableInlineTextWidth &&
+                  final compact =
+                      titleGroupWidth > availableInlineTextWidth &&
                       availableInlineTextWidth < minimumReadableTitleWidth;
                   final contentRow = Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
@@ -1410,7 +1460,7 @@ class _McpConfigCard extends StatelessWidget {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
-                                if (isVendor) ...[
+                                if (showTypeBadges && isVendor) ...[
                                   ConstrainedText(
                                     AppLocalizations.of(context)!
                                         .providerBuiltinBadge,
@@ -1422,7 +1472,8 @@ class _McpConfigCard extends StatelessWidget {
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ],
-                                if (integrationType.isNotEmpty) ...[
+                                if (showTypeBadges &&
+                                    integrationType.isNotEmpty) ...[
                                   ConstrainedText(
                                     integrationType,
                                     style: TextStyle(
@@ -1435,40 +1486,43 @@ class _McpConfigCard extends StatelessWidget {
                                 ],
                               ],
                             ),
-                            const SizedBox(height: 4),
-                            ConstrainedText(
-                              subtitle,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: cs.onSurfaceVariant,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            if (apiKeyHint != null &&
-                                apiKeyHint!.isNotEmpty) ...[
-                              const SizedBox(height: 2),
-                              Text(
-                                AppLocalizations.of(context)!
-                                    .providerApiKeyHint(apiKeyHint!),
+                            if (showTypeBadges) ...[
+                              const SizedBox(height: 4),
+                              ConstrainedText(
+                                subtitle,
                                 style: TextStyle(
-                                  fontSize: 11,
-                                  color: cs.onSurfaceVariant
-                                      .withValues(alpha: 0.7),
-                                  fontStyle: FontStyle.italic,
+                                  fontSize: 12,
+                                  color: cs.onSurfaceVariant,
                                 ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
+                              if (apiKeyHint != null &&
+                                  apiKeyHint!.isNotEmpty) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  AppLocalizations.of(context)!
+                                      .providerApiKeyHint(apiKeyHint!),
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: cs.onSurfaceVariant.withValues(
+                                      alpha: 0.7,
+                                    ),
+                                    fontStyle: FontStyle.italic,
+                                  ),
+                                ),
+                              ],
                             ],
                             if (mcpDescription != null &&
                                 mcpDescription!.isNotEmpty) ...[
                               const SizedBox(height: 4),
-                              ConstrainedText(
+                              Text(
                                 mcpDescription!,
                                 style: TextStyle(
                                   fontSize: 11,
                                   color: cs.onSurfaceVariant,
                                 ),
-                                maxLines: 2,
+                                maxLines: showTypeBadges ? 2 : 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ],
@@ -1511,6 +1565,7 @@ class _McpGroupHeaderCard extends StatelessWidget {
   final VoidCallback? onDelete;
   final bool isExpanded;
   final ValueChanged<bool> onExpandedChanged;
+  final bool showBuiltinBadge;
 
   const _McpGroupHeaderCard({
     required this.group,
@@ -1521,6 +1576,7 @@ class _McpGroupHeaderCard extends StatelessWidget {
     required this.onDelete,
     required this.isExpanded,
     required this.onExpandedChanged,
+    this.showBuiltinBadge = true,
   });
 
   @override
@@ -1561,7 +1617,7 @@ class _McpGroupHeaderCard extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      if (group.isBuiltin) ...[
+                      if (showBuiltinBadge && group.isBuiltin) ...[
                         ConstrainedText(
                           AppLocalizations.of(context)!.providerBuiltinBadge,
                           style: TextStyle(
@@ -1651,8 +1707,9 @@ class _McpMasterSwitchCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final Color backgroundColor =
-        isDark ? cs.surfaceContainerHigh : cs.surfaceContainerLow;
+    final Color backgroundColor = isDark
+        ? cs.surfaceContainerHigh
+        : cs.surfaceContainerLow;
 
     return Container(
       decoration: BoxDecoration(
@@ -1690,9 +1747,7 @@ class _McpMasterSwitchCard extends StatelessWidget {
                               child: Text(
                                 AppLocalizations.of(context)!
                                     .providerMcpMasterLabel,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .titleSmall
+                                style: Theme.of(context).textTheme.titleSmall
                                     ?.copyWith(
                                       color: cs.onSurface,
                                       fontWeight: FontWeight.w700,
@@ -1707,9 +1762,7 @@ class _McpMasterSwitchCard extends StatelessWidget {
                         Text(
                           AppLocalizations.of(context)!
                               .providerMcpMasterDescription,
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
+                          style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(color: cs.onSurfaceVariant),
                         ),
                       ],
@@ -1739,9 +1792,7 @@ class _McpStatusLabel extends StatelessWidget {
       enabled
           ? AppLocalizations.of(context)!.providerEnabled
           : AppLocalizations.of(context)!.providerDisabled,
-      style: Theme.of(context)
-          .textTheme
-          .labelSmall
+      style: Theme.of(context).textTheme.labelSmall
           ?.copyWith(color: cs.onSurfaceVariant),
     );
   }

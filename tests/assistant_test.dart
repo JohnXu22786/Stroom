@@ -51,6 +51,21 @@ void main() {
       expect(restored.officialCatalogId, 'stroom.official');
       expect(restored.remoteVersion, '2.0.0');
     });
+    test('assistant capability exceptions survive save and reload', () {
+      final original = Assistant(
+        name: 'Capability test',
+        prompt: 'Prompt',
+        skillIds: const ['legacy-skill'],
+        deniedSkillIds: const {'skill-a'},
+        deniedToolNames: const {'write_file'},
+        deniedMcpServiceIds: const {'service-a'},
+      );
+      final restored = Assistant.fromMap(original.toMap());
+      expect(restored.skillIds, ['legacy-skill']);
+      expect(restored.deniedSkillIds, {'skill-a'});
+      expect(restored.deniedToolNames, {'write_file'});
+      expect(restored.deniedMcpServiceIds, {'service-a'});
+    });
     test('settings serialization round-trip', () {
       final original = AssistantSettings(
         temperature: 0.7,
@@ -484,6 +499,63 @@ void main() {
 
         expect(saved, isFalse);
         expect(notifier.state.single.name, 'Original');
+      } finally {
+        SharedPreferencesStorePlatform.instance = previousStore;
+      }
+    });
+
+    test('capability updates persist skill bindings and roll back on failure', () async {
+      SharedPreferences.setMockInitialValues({});
+      final original = Assistant(
+        id: 'capability-update',
+        name: 'Capabilities',
+        prompt: '',
+        skillIds: const ['legacy-skill'],
+        deniedToolNames: const {'write_file'},
+      );
+      final notifier = AssistantsNotifier()..state = [original];
+
+      final saved = await notifier.updateAssistantCapabilities(
+        id: original.id,
+        skillIds: const ['legacy-skill', 'another-legacy-skill'],
+        deniedSkillIds: const {'private-skill'},
+        deniedToolNames: const {'write_file', 'delete_file'},
+        deniedMcpServiceIds: const {'mcp-config-id'},
+      );
+
+      expect(saved, isTrue);
+      expect(notifier.state.single.skillIds, [
+        'legacy-skill',
+        'another-legacy-skill',
+      ]);
+      expect(notifier.state.single.deniedSkillIds, {'private-skill'});
+      expect(notifier.state.single.deniedToolNames, {'write_file', 'delete_file'});
+      expect(notifier.state.single.deniedMcpServiceIds, {'mcp-config-id'});
+      final persisted = jsonDecode(
+        (await SharedPreferences.getInstance()).getString('assistants')!,
+      ) as List;
+      expect(
+        Assistant.fromMap(Map<String, dynamic>.from(persisted.single)).skillIds,
+        ['legacy-skill', 'another-legacy-skill'],
+      );
+
+      final failedStore = _FailingAssistantWriteStore({
+        'flutter.assistants': jsonEncode([original.toMap()]),
+      });
+      final previousStore = SharedPreferencesStorePlatform.instance;
+      SharedPreferencesStorePlatform.instance = failedStore;
+      try {
+        final failingNotifier = AssistantsNotifier()..state = [original];
+        final failed = await failingNotifier.updateAssistantCapabilities(
+          id: original.id,
+          skillIds: const ['lost-update'],
+          deniedSkillIds: const {'new-deny'},
+          deniedToolNames: const {},
+          deniedMcpServiceIds: const {},
+        );
+
+        expect(failed, isFalse);
+        expect(identical(failingNotifier.state.single, original), isTrue);
       } finally {
         SharedPreferencesStorePlatform.instance = previousStore;
       }

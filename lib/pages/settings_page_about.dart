@@ -18,36 +18,49 @@ extension _SettingsPageAboutExt on _SettingsPageState {
   }
 
   Widget _buildAboutHeader(ThemeData theme) {
-    return Card(
-      // 整个卡片可点击，点击弹出版本信息面板（卡片保持紧凑尺寸，不带提示行）
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: _showVersionInfoDialog,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
-          child: Column(
-            children: [
-              Icon(
-                Icons.auto_awesome,
-                size: 56,
-                semanticLabel: AppLocalizations.of(context)!.aboutVersionInfo,
-                color: theme.colorScheme.primary,
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    final desiredDimension = 174 * scale;
+    final availableDimension = MediaQuery.sizeOf(context).width - 32;
+    final dimension = desiredDimension < availableDimension
+        ? desiredDimension
+        : availableDimension;
+    return Center(
+      child: SizedBox.square(
+        dimension: dimension,
+        child: Card(
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: const Key('settings-about-version-card'),
+            onTap: _showVersionInfoDialog,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.auto_awesome,
+                    size: 42,
+                    semanticLabel: AppLocalizations.of(context)!
+                        .aboutVersionInfo,
+                    color: theme.colorScheme.primary,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Stroom',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    appVersion,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
-              Text(
-                'Stroom',
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                appVersion,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -70,13 +83,14 @@ extension _SettingsPageAboutExt on _SettingsPageState {
               title: AppLocalizations.of(context)!.aboutCheckUpdates,
               subtitle: updateState.updateAvailable
                   ? updateState.isDownloading
-                      ? _downloadProgressLabel(updateState)
-                      : updateState.downloadComplete
-                          ? AppLocalizations.of(context)!.updateDownloadComplete
-                          : updateState.downloadError ??
+                        ? _downloadProgressLabel(updateState)
+                        : updateState.downloadComplete
+                        ? AppLocalizations.of(context)!.updateDownloadComplete
+                        : updateState.downloadError ??
                               AppLocalizations.of(context)!
                                   .aboutNewVersionFound(
-                                      updateState.latestVersion!)
+                                    updateState.latestVersion!,
+                                  )
                   : null,
               trailing: updateState.updateAvailable
                   ? Container(
@@ -97,20 +111,21 @@ extension _SettingsPageAboutExt on _SettingsPageState {
               onTap: updateState.isChecking
                   ? () {}
                   : updateState.isDownloading ||
-                          updateState.downloadComplete ||
-                          updateState.downloadError != null
-                      ? _showUpdateDialog
-                      : () => _checkForUpdate(),
+                        updateState.downloadComplete ||
+                        updateState.downloadError != null
+                  ? _showUpdateDialog
+                  : () => _checkForUpdate(),
             ),
             _buildListTile(
               leading: Icon(
                 Icons.science,
-                color:
-                    updateState.acceptPreRelease ? Colors.orange : Colors.grey,
+                color: updateState.acceptPreRelease
+                    ? Colors.orange
+                    : Colors.grey,
               ),
               title: AppLocalizations.of(context)!.aboutPreviewUpdates,
-              subtitle:
-                  AppLocalizations.of(context)!.aboutPreviewUpdatesDescription,
+              subtitle: AppLocalizations.of(context)!
+                  .aboutPreviewUpdatesDescription,
               trailing: Switch(
                 value: updateState.acceptPreRelease,
                 onChanged: (value) {

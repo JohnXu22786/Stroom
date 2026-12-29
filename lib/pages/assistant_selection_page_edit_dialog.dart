@@ -129,15 +129,32 @@ Widget _assistantFormDialog({
 /// Shows a combined dialog to edit both basic info and model settings
 /// of an assistant. Used from both [chat sidebar assistant list] and
 /// [TopicSelectionPage].
-void showAssistantFullEditDialog(
+Future<void> showAssistantFullEditDialog(
   BuildContext context,
   WidgetRef ref,
   Assistant assistant,
-) {
+) async {
+  final permissions = await CapabilityPermissionStore.instance.read();
+  final skills = await SkillLibrary.instance.list();
+  final effectiveSkillIds = await CapabilityPermissionStore.instance
+      .allowedSkillIdsFor(assistant);
+  if (!context.mounted) return;
+  final lockedSkillIds = permissions.skillsEnabled
+      ? Set<String>.from(permissions.disabledSkillIds)
+      : skills.map((skill) => skill.id).toSet();
+  final skillIdsById = {for (final skill in skills) skill.id: skill};
+  final preservedMissingIds = assistant.skillIds.where(
+    (id) => !skillIdsById.containsKey(id),
+  );
+  final initialSkillIds = <String>{
+    ...effectiveSkillIds,
+    ...assistant.skillIds.where(lockedSkillIds.contains),
+    ...preservedMissingIds,
+  }.toList();
   final nameController = TextEditingController(text: assistant.name);
   final promptController = TextEditingController(text: assistant.prompt);
   String selectedEmoji = assistant.emoji;
-  List<String> selectedSkillIds = List<String>.from(assistant.skillIds);
+  List<String> selectedSkillIds = List<String>.from(initialSkillIds);
   final descriptionController = TextEditingController(
     text: assistant.description,
   );
@@ -206,7 +223,7 @@ void showAssistantFullEditDialog(
         promptController.text.trim() != assistant.prompt ||
         descriptionController.text.trim() != assistant.description ||
         selectedEmoji != assistant.emoji ||
-        !listEquals(selectedSkillIds, assistant.skillIds) ||
+        !listEquals(selectedSkillIds, initialSkillIds) ||
         jsonEncode(settings.toMap()) != jsonEncode(assistant.settings.toMap()) ||
         vars.defaultModelName != assistant.defaultModelName ||
         vars.defaultModelId != assistant.defaultModelId ||
@@ -318,6 +335,7 @@ void showAssistantFullEditDialog(
                 selectedEmoji: selectedEmoji,
                 onEmojiSelected: (e) => setDlgState(() => selectedEmoji = e),
                 skillIds: selectedSkillIds,
+                lockedSkillIds: lockedSkillIds,
                 onSkillIdsChanged: (ids) =>
                     setDlgState(() => selectedSkillIds = ids),
                 nameError: nameError,
@@ -397,12 +415,19 @@ void showAssistantFullEditDialog(
             final modelStale = (assistant.defaultModelName != null ||
                     assistant.defaultModelId != null) &&
                 defaultRef == null;
+            final skillSelection = reconcileAssistantSkillSelection(
+              assistant: assistant,
+              skills: skills,
+              selectedSkillIds: selectedSkillIds,
+              lockedSkillIds: lockedSkillIds,
+            );
             final draft = assistant.copyWith(
               name: name,
               prompt: promptController.text.trim(),
               emoji: selectedEmoji,
               description: descriptionController.text.trim(),
-              skillIds: List<String>.from(selectedSkillIds),
+              skillIds: skillSelection.skillIds,
+              deniedSkillIds: skillSelection.deniedSkillIds,
               settings: assistant.settings.copyWith(
                   temperature: vars.temperature,
                   enableTemperature: vars.enableTemperature,

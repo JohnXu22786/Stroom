@@ -12680,6 +12680,121 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get temporaryConversationDuration24Hours => '24 時間';
+
+  @override
+  String get settingsSearchHint => '設定を検索';
+
+  @override
+  String get capabilitiesSettingsTitle => '機能管理';
+
+  @override
+  String get settingsGroupGeneral => '一般';
+
+  @override
+  String get settingsGroupModelConversation => 'モデルと会話';
+
+  @override
+  String get settingsGroupDataApp => 'データとアプリ';
+
+  @override
+  String get settingsDestinationNotificationsBackground => '通知とバックグラウンド';
+
+  @override
+  String get settingsDestinationProviderSettings => 'プロバイダー設定';
+
+  @override
+  String get settingsDestinationSystemAssistantContext => 'システムアシスタントとコンテキスト';
+
+  @override
+  String get settingsDestinationDataPrivacy => 'データとプライバシー';
+
+  @override
+  String get settingsDestinationAbout => 'Stroom について';
+
+  @override
+  String get providerSearchServicesAndTools => 'サービスとツールを検索';
+
+  @override
+  String get providerClearSearch => '検索をクリア';
+
+  @override
+  String get providerManageGroups => 'グループを管理';
+
+  @override
+  String providerSearchGroupSummary(int count) {
+    return 'ツール $count 件 · ウェブ検索と検索サービス';
+  }
+
+  @override
+  String providerMcpGroupSummary(int count) {
+    return 'サービス $count 件';
+  }
+
+  @override
+  String get providerTodoToolTitle => 'タスク';
+
+  @override
+  String get capabilitiesPageTitle => '機能管理';
+
+  @override
+  String get capabilitiesSkillsTab => 'スキル';
+
+  @override
+  String get capabilitiesToolsTab => 'ツール';
+
+  @override
+  String get capabilitiesBuiltInSection => '組み込みスキル';
+
+  @override
+  String get capabilitiesMySkillsSection => 'マイスキル';
+
+  @override
+  String get capabilitiesGlobalSkills => 'スキルを全体で有効にする';
+
+  @override
+  String get capabilitiesNewSkillsDefaultAll => '新しいスキルは既定ですべてのアシスタントに有効です。';
+
+  @override
+  String get capabilitiesIntelligentUiDescription =>
+      '設定のみを保存します。指示の追加や画面の描画は行いません。';
+
+  @override
+  String get capabilitiesAllAssistants => 'すべてのアシスタントで利用可能';
+
+  @override
+  String get capabilitiesManageAssistants => 'アシスタントの権限を管理';
+
+  @override
+  String get capabilitiesAssistantAccessSubtitle => 'ここで無効にしない限り、全体の権限に従います。';
+
+  @override
+  String get capabilitiesMcpServices => 'サービス';
+
+  @override
+  String get capabilitiesRestoreGlobal => '全体設定に戻す';
+
+  @override
+  String get capabilitiesResetAssistant => 'アシスタントの権限を初期化';
+
+  @override
+  String capabilitiesAssistantUsage(int count) {
+    return 'アシスタント $count 件';
+  }
+
+  @override
+  String get capabilitiesAssistantScope => '対象のアシスタント';
+
+  @override
+  String get capabilitiesAssistantFollowGlobal => '全体設定に従う';
+
+  @override
+  String get capabilitiesAssistantEnabled => 'このアシスタントで有効';
+
+  @override
+  String get capabilitiesAssistantDisabled => 'このアシスタントで無効';
+
+  @override
+  String get capabilitiesDisabledGlobally => '全体で無効';
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -25357,4 +25472,119 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get temporaryConversationDuration24Hours => '24 時間';
+
+  @override
+  String get settingsSearchHint => '設定を検索';
+
+  @override
+  String get capabilitiesSettingsTitle => '機能管理';
+
+  @override
+  String get settingsGroupGeneral => '一般';
+
+  @override
+  String get settingsGroupModelConversation => 'モデルと会話';
+
+  @override
+  String get settingsGroupDataApp => 'データとアプリ';
+
+  @override
+  String get settingsDestinationNotificationsBackground => '通知とバックグラウンド';
+
+  @override
+  String get settingsDestinationProviderSettings => 'プロバイダー設定';
+
+  @override
+  String get settingsDestinationSystemAssistantContext => 'システムアシスタントとコンテキスト';
+
+  @override
+  String get settingsDestinationDataPrivacy => 'データとプライバシー';
+
+  @override
+  String get settingsDestinationAbout => 'Stroom について';
+
+  @override
+  String get providerSearchServicesAndTools => 'サービスとツールを検索';
+
+  @override
+  String get providerClearSearch => '検索をクリア';
+
+  @override
+  String get providerManageGroups => 'グループを管理';
+
+  @override
+  String providerSearchGroupSummary(int count) {
+    return 'ツール $count 件 · ウェブ検索と検索サービス';
+  }
+
+  @override
+  String providerMcpGroupSummary(int count) {
+    return 'サービス $count 件';
+  }
+
+  @override
+  String get providerTodoToolTitle => 'タスク';
+
+  @override
+  String get capabilitiesPageTitle => '機能管理';
+
+  @override
+  String get capabilitiesSkillsTab => 'スキル';
+
+  @override
+  String get capabilitiesToolsTab => 'ツール';
+
+  @override
+  String get capabilitiesBuiltInSection => '組み込みスキル';
+
+  @override
+  String get capabilitiesMySkillsSection => 'マイスキル';
+
+  @override
+  String get capabilitiesGlobalSkills => 'スキルを全体で有効にする';
+
+  @override
+  String get capabilitiesNewSkillsDefaultAll => '新しいスキルは既定ですべてのアシスタントに有効です。';
+
+  @override
+  String get capabilitiesIntelligentUiDescription =>
+      '設定のみを保存します。指示の追加や画面の描画は行いません。';
+
+  @override
+  String get capabilitiesAllAssistants => 'すべてのアシスタントで利用可能';
+
+  @override
+  String get capabilitiesManageAssistants => 'アシスタントの権限を管理';
+
+  @override
+  String get capabilitiesAssistantAccessSubtitle => 'ここで無効にしない限り、全体の権限に従います。';
+
+  @override
+  String get capabilitiesMcpServices => 'サービス';
+
+  @override
+  String get capabilitiesRestoreGlobal => '全体設定に戻す';
+
+  @override
+  String get capabilitiesResetAssistant => 'アシスタントの権限を初期化';
+
+  @override
+  String capabilitiesAssistantUsage(int count) {
+    return 'アシスタント $count 件';
+  }
+
+  @override
+  String get capabilitiesAssistantScope => '対象のアシスタント';
+
+  @override
+  String get capabilitiesAssistantFollowGlobal => '全体設定に従う';
+
+  @override
+  String get capabilitiesAssistantEnabled => 'このアシスタントで有効';
+
+  @override
+  String get capabilitiesAssistantDisabled => 'このアシスタントで無効';
+
+  @override
+  String get capabilitiesDisabledGlobally => '全体で無効';
 }

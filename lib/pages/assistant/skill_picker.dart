@@ -17,17 +17,50 @@ class SkillPicker {
     BuildContext context,
     List<String> ids, {
     Set<String>? allowedIds,
+    Set<String>? lockedIds,
   }) => showDialog<List<String>>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => _SkillPickerDialog(initialIds: ids, allowedIds: allowedIds),
+    builder: (_) => _SkillPickerDialog(
+      initialIds: ids,
+      allowedIds: allowedIds,
+      lockedIds: lockedIds,
+    ),
   );
+
+  static Future<LocalSkill?> create(BuildContext context) =>
+      showDialog<LocalSkill>(
+        context: context,
+        builder: (_) => const _CreateSkillDialog(defaultAllAssistants: true),
+      );
+
+  static Future<void> manage(
+    BuildContext context, {
+    String? initialAction,
+    String? skillId,
+  }) async {
+    final skills = await SkillLibrary.instance.list();
+    if (!context.mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => _ManageSkillsDialog(
+        skills: skills,
+        initialAction: initialAction,
+        skillId: skillId,
+      ),
+    );
+  }
 }
 
 class _SkillPickerDialog extends StatefulWidget {
   final List<String> initialIds;
   final Set<String>? allowedIds;
-  const _SkillPickerDialog({required this.initialIds, this.allowedIds});
+  final Set<String>? lockedIds;
+  const _SkillPickerDialog({
+    required this.initialIds,
+    this.allowedIds,
+    this.lockedIds,
+  });
 
   @override
   State<_SkillPickerDialog> createState() => _SkillPickerDialogState();
@@ -78,7 +111,7 @@ class _SkillPickerDialogState extends State<_SkillPickerDialog> {
     if (widget.allowedIds != null) return;
     final skill = await showDialog<LocalSkill>(
       context: context,
-      builder: (_) => const _CreateSkillDialog(),
+      builder: (_) => const _CreateSkillDialog(defaultAllAssistants: false),
     );
     if (skill != null && mounted) {
       setState(() {
@@ -252,8 +285,12 @@ class _SkillPickerDialogState extends State<_SkillPickerDialog> {
                                     value: true,
                                     title: Text(l10n.skillUnavailable(id)),
                                     subtitle: Text(l10n.skillPickerMissingHelp),
-                                    onChanged: (_) =>
-                                        setState(() => _selected.remove(id)),
+                                    onChanged:
+                                        widget.lockedIds?.contains(id) == true
+                                        ? null
+                                        : (_) => setState(
+                                            () => _selected.remove(id),
+                                          ),
                                     controlAffinity:
                                         ListTileControlAffinity.trailing,
                                   );
@@ -269,13 +306,17 @@ class _SkillPickerDialogState extends State<_SkillPickerDialog> {
                                   clipBehavior: Clip.antiAlias,
                                   child: CheckboxListTile(
                                     value: selected,
-                                    onChanged: (value) => setState(() {
-                                      if (value ?? false) {
-                                        _selected.add(skill.id);
-                                      } else {
-                                        _selected.remove(skill.id);
-                                      }
-                                    }),
+                                    onChanged:
+                                        widget.lockedIds?.contains(skill.id) ==
+                                            true
+                                        ? null
+                                        : (value) => setState(() {
+                                            if (value ?? false) {
+                                              _selected.add(skill.id);
+                                            } else {
+                                              _selected.remove(skill.id);
+                                            }
+                                          }),
                                     title: Text(skill.name),
                                     subtitle: skill.description.isEmpty
                                         ? null
@@ -300,7 +341,8 @@ class _SkillPickerDialogState extends State<_SkillPickerDialog> {
 
 class _CreateSkillDialog extends StatefulWidget {
   final LocalSkill? skill;
-  const _CreateSkillDialog({this.skill});
+  final bool defaultAllAssistants;
+  const _CreateSkillDialog({this.skill, this.defaultAllAssistants = true});
   @override
   State<_CreateSkillDialog> createState() => _CreateSkillDialogState();
 }
@@ -329,6 +371,7 @@ class _CreateSkillDialogState extends State<_CreateSkillDialog> {
               name: _name.text,
               description: _description.text,
               body: _body.text,
+              defaultAllAssistants: widget.defaultAllAssistants,
             )
           : await SkillLibrary.instance.update(
               existing.id,
@@ -407,7 +450,13 @@ class _CreateSkillDialogState extends State<_CreateSkillDialog> {
 
 class _ManageSkillsDialog extends ConsumerStatefulWidget {
   final List<LocalSkill> skills;
-  const _ManageSkillsDialog({required this.skills});
+  final String? initialAction;
+  final String? skillId;
+  const _ManageSkillsDialog({
+    required this.skills,
+    this.initialAction,
+    this.skillId,
+  });
 
   @override
   ConsumerState<_ManageSkillsDialog> createState() =>
@@ -417,6 +466,35 @@ class _ManageSkillsDialog extends ConsumerStatefulWidget {
 class _ManageSkillsDialogState extends ConsumerState<_ManageSkillsDialog> {
   late List<LocalSkill> _skills = widget.skills;
   bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialAction == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final skill = _skills
+          .where((item) => item.id == widget.skillId)
+          .firstOrNull;
+      switch (widget.initialAction) {
+        case 'edit':
+          if (skill != null) _edit(skill);
+          break;
+        case 'export':
+          if (skill != null) _export(skill);
+          break;
+        case 'delete':
+          if (skill != null) _delete(skill);
+          break;
+        case 'import':
+          _import();
+          break;
+        case 'restore':
+          _restoreBackup();
+          break;
+      }
+    });
+  }
 
   Future<void> _edit(LocalSkill skill) async {
     final updated = await showDialog<LocalSkill>(
@@ -444,7 +522,12 @@ class _ManageSkillsDialogState extends ConsumerState<_ManageSkillsDialog> {
   Future<void> _delete(LocalSkill skill) async {
     final references = ref
         .read(assistantProvider)
-        .where((assistant) => assistant.skillIds.contains(skill.id))
+        .where(
+          (assistant) =>
+              !assistant.deniedSkillIds.contains(skill.id) &&
+              (skill.defaultAllAssistants ||
+                  assistant.skillIds.contains(skill.id)),
+        )
         .toList();
     final l10n = AppLocalizations.of(context)!;
     if (!mounted) return;

@@ -6,13 +6,17 @@ extension _SettingsPageSystemAssistantExt on _SettingsPageState {
     final entries = entriesState.entries
         .where((entry) => entry.id != kBuiltinWebSearchEntryId)
         .toList();
+    final llmEntries = entries.where((entry) => entry.type == 'llm');
+    final otherEntries = entries.where((entry) => entry.type != 'llm');
 
     return Card(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [...entries.map((entry) => _buildProviderEntryTile(entry))],
+          children: [
+            ...[...llmEntries, ...otherEntries].map(_buildProviderEntryTile),
+          ],
         ),
       ),
     );
@@ -31,7 +35,14 @@ extension _SettingsPageSystemAssistantExt on _SettingsPageState {
       ),
       trailing: const Icon(Icons.chevron_right),
       contentPadding: EdgeInsets.zero,
-      onTap: () => _openProviderConfig(entry.id),
+      onTap: () => entry.type == 'mcp'
+          ? Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => const CapabilitiesPage(initialTools: true),
+              ),
+            )
+          : _openProviderConfig(entry.id),
     );
   }
 
@@ -260,7 +271,8 @@ class _SystemAssistantConfigPanelState
     super.didChangeDependencies();
     final wasShowingDefault =
         !_isCustomPrompt && _promptController.text == _defaultPrompt;
-    _defaultPrompt = localizedBuiltInSystemAssistantById(
+    _defaultPrompt =
+        localizedBuiltInSystemAssistantById(
           widget.defaultAssistantId,
           AppLocalizations.of(context)!,
         )?.prompt ??
@@ -290,8 +302,10 @@ class _SystemAssistantConfigPanelState
         if (exactMatch != null) return exactMatch;
       }
 
-      final idMatches =
-          _models.where((model) => model.modelId == modelId).take(2).toList();
+      final idMatches = _models
+          .where((model) => model.modelId == modelId)
+          .take(2)
+          .toList();
       if (idMatches.length == 1) return idMatches.single;
     }
 
@@ -332,66 +346,68 @@ class _SystemAssistantConfigPanelState
   }
 
   Future<void> _pickModel() async {
-    final selected = await showModalBottomSheet<
-        ({bool followCurrentModel, AvailableModel? model})>(
-      context: context,
-      constraints: modalBottomSheetWidthConstraints(context),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (ctx) {
-        final cs = Theme.of(ctx).colorScheme;
-        final strings = AppLocalizations.of(ctx)!;
-        return SafeArea(
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                child: Text(
-                  strings.systemAssistantChooseModel,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: cs.onSurface,
-                  ),
-                ),
-              ),
-              // 回退到"跟随对话页当前模型"的选项：即使没有可用模型
-              // 也始终提供（可清除已保存的失效引用）。
-              ListTile(
-                dense: true,
-                title: Text(strings.systemAssistantFollowCurrentModel),
-                trailing: !_draft.hasModel
-                    ? Icon(Icons.check, size: 18, color: cs.primary)
-                    : null,
-                onTap: () => Navigator.pop(ctx, (
-                  followCurrentModel: true,
-                  model: null,
-                )),
-              ),
-              for (final model in _models)
-                ListTile(
-                  dense: true,
-                  title: ConstrainedText(
-                    model.displayName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  trailing: _isSelectedModel(model)
-                      ? Icon(Icons.check, size: 18, color: cs.primary)
-                      : null,
-                  onTap: () => Navigator.pop(ctx, (
-                    followCurrentModel: false,
-                    model: model,
-                  )),
-                ),
-            ],
+    final selected =
+        await showModalBottomSheet<
+          ({bool followCurrentModel, AvailableModel? model})
+        >(
+          context: context,
+          constraints: modalBottomSheetWidthConstraints(context),
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
           ),
+          builder: (ctx) {
+            final cs = Theme.of(ctx).colorScheme;
+            final strings = AppLocalizations.of(ctx)!;
+            return SafeArea(
+              child: ListView(
+                shrinkWrap: true,
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                    child: Text(
+                      strings.systemAssistantChooseModel,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: cs.onSurface,
+                      ),
+                    ),
+                  ),
+                  // 回退到"跟随对话页当前模型"的选项：即使没有可用模型
+                  // 也始终提供（可清除已保存的失效引用）。
+                  ListTile(
+                    dense: true,
+                    title: Text(strings.systemAssistantFollowCurrentModel),
+                    trailing: !_draft.hasModel
+                        ? Icon(Icons.check, size: 18, color: cs.primary)
+                        : null,
+                    onTap: () => Navigator.pop(ctx, (
+                      followCurrentModel: true,
+                      model: null,
+                    )),
+                  ),
+                  for (final model in _models)
+                    ListTile(
+                      dense: true,
+                      title: ConstrainedText(
+                        model.displayName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: _isSelectedModel(model)
+                          ? Icon(Icons.check, size: 18, color: cs.primary)
+                          : null,
+                      onTap: () => Navigator.pop(ctx, (
+                        followCurrentModel: false,
+                        model: model,
+                      )),
+                    ),
+                ],
+              ),
+            );
+          },
         );
-      },
-    );
     if (selected == null) return;
     setState(() {
       if (selected.followCurrentModel) {

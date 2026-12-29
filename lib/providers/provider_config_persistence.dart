@@ -653,8 +653,18 @@ extension _ProviderEntriesNotifierPersistenceExt on ProviderEntriesNotifier {
           final idx = mcpEntry.configs.indexOf(existing);
           if (idx >= 0) {
             // Preserve user's API key if they had one
-            final updatedConfig = builtinConfig.copy();
-            updatedConfig.groupId = existing.groupId ?? updatedConfig.groupId;
+            // A protocol upgrade must not invalidate assistant exclusions
+            // or reactivate a service the user explicitly disabled.
+            final updatedConfig = ProviderConfigItem.fromMap({
+              ...builtinConfig.toMap(),
+              'id': existing.id,
+              'enabled': existing.enabled,
+            });
+            updatedConfig.groupId = existing.groupId == builtinMcpServicesGroupId &&
+                    oldTypeConfig['isVendor'] == true &&
+                    builtinConfig.groupId == builtinSearchMcpGroupId
+                ? builtinSearchMcpGroupId
+                : existing.groupId ?? updatedConfig.groupId;
             final oldApiKey = _extractApiKeyFromConfig(existing);
             if (oldApiKey.isNotEmpty) {
               updatedConfig.models[0].typeConfig['apiKey'] = oldApiKey;
@@ -671,6 +681,13 @@ extension _ProviderEntriesNotifierPersistenceExt on ProviderEntriesNotifier {
             changed = true;
           }
         } else {
+          // Keep the same row for the description backfill below.
+          if (existing.groupId == builtinMcpServicesGroupId &&
+              oldTypeConfig['isVendor'] == true &&
+              builtinConfig.groupId == builtinSearchMcpGroupId) {
+            existing.groupId = builtinSearchMcpGroupId;
+            changed = true;
+          }
           // 补充缺失的描述信息（新添加字段）
           final oldDesc = oldTypeConfig['description'] as String?;
           final newDesc = newTypeConfig['description'] as String?;
@@ -781,8 +798,10 @@ extension _ProviderEntriesNotifierPersistenceExt on ProviderEntriesNotifier {
     SharedPreferences? prefs;
     String? previousEntries;
     String? previousGroups;
+    List<String>? previousDisabledBuiltinTools;
     var attemptedEntriesWrite = false;
     var attemptedGroupsWrite = false;
+    var attemptedDisabledBuiltinToolsWrite = false;
     try {
       prefs = await SharedPreferences.getInstance();
       final pendingCorruptEntries = _corruptProviderEntriesAwaitingBackup;
@@ -803,6 +822,8 @@ extension _ProviderEntriesNotifierPersistenceExt on ProviderEntriesNotifier {
         if (persistMcpGroups) {
           previousGroups = prefs.getString('mcp_provider_groups');
         }
+        previousDisabledBuiltinTools =
+            prefs.getStringList('disabled_builtin_tool_names');
       }
       final persistedState = stateToPersist ?? state;
       final json =
@@ -823,6 +844,14 @@ extension _ProviderEntriesNotifierPersistenceExt on ProviderEntriesNotifier {
         if (rethrowOnFailure && !groupsSaved) {
           throw StateError('Failed to persist provider configuration.');
         }
+      }
+      attemptedDisabledBuiltinToolsWrite = true;
+      final builtinToolsSaved = await prefs.setStringList(
+        'disabled_builtin_tool_names',
+        persistedState.disabledBuiltinToolNames.toList()..sort(),
+      );
+      if (rethrowOnFailure && !builtinToolsSaved) {
+        throw StateError('Failed to persist provider configuration.');
       }
     } catch (e) {
       debugPrint('Failed to persist provider entries: $e');
@@ -857,6 +886,24 @@ extension _ProviderEntriesNotifierPersistenceExt on ProviderEntriesNotifier {
             } catch (rollbackError) {
               rollbackFailed = true;
               debugPrint('Failed to roll back MCP groups: $rollbackError');
+            }
+          }
+          if (attemptedDisabledBuiltinToolsWrite) {
+            try {
+              final restored = previousDisabledBuiltinTools == null
+                  ? await prefs.remove('disabled_builtin_tool_names')
+                  : await prefs.setStringList(
+                      'disabled_builtin_tool_names',
+                      previousDisabledBuiltinTools,
+                    );
+              if (!restored) {
+                rollbackFailed = true;
+                debugPrint('Failed to roll back built-in tool settings.');
+              }
+            } catch (rollbackError) {
+              rollbackFailed = true;
+              debugPrint(
+                  'Failed to roll back built-in tool settings: $rollbackError');
             }
           }
         }

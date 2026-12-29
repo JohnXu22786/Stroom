@@ -7522,5 +7522,15 @@
   "temporaryConversationDuration15Minutes": "15 minutes",
   "temporaryConversationDuration30Minutes": "30 minutes",
   "temporaryConversationDuration1Hour": "1 hour",
-  "temporaryConversationDuration24Hours": "24 hours"
+  "temporaryConversationDuration24Hours": "24 hours",
+  "settingsSearchHint": "Search settings",
+  "capabilitiesSettingsTitle": "Capabilities",
+  "settingsGroupGeneral": "General",
+  "settingsGroupModelConversation": "Models & Conversation",
+  "settingsGroupDataApp": "Data & App",
+  "settingsDestinationNotificationsBackground": "Notifications & Background",
+  "settingsDestinationProviderSettings": "Provider Settings",
+  "settingsDestinationSystemAssistantContext": "System Assistant & Context",
+  "settingsDestinationDataPrivacy": "Data & Privacy",
+  "settingsDestinationAbout": "About Stroom"
 }

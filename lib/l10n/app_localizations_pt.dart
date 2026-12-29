@@ -13198,6 +13198,129 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get temporaryConversationDuration24Hours => '24 horas';
+
+  @override
+  String get settingsSearchHint => 'Pesquisar configurações';
+
+  @override
+  String get capabilitiesSettingsTitle => 'Recursos';
+
+  @override
+  String get settingsGroupGeneral => 'Geral';
+
+  @override
+  String get settingsGroupModelConversation => 'Modelos e conversa';
+
+  @override
+  String get settingsGroupDataApp => 'Dados e aplicativo';
+
+  @override
+  String get settingsDestinationNotificationsBackground =>
+      'Notificações e segundo plano';
+
+  @override
+  String get settingsDestinationProviderSettings =>
+      'Configurações de provedores';
+
+  @override
+  String get settingsDestinationSystemAssistantContext =>
+      'Assistente do sistema e contexto';
+
+  @override
+  String get settingsDestinationDataPrivacy => 'Dados e privacidade';
+
+  @override
+  String get settingsDestinationAbout => 'Sobre o Stroom';
+
+  @override
+  String get providerSearchServicesAndTools => 'Buscar serviços e ferramentas';
+
+  @override
+  String get providerClearSearch => 'Limpar busca';
+
+  @override
+  String get providerManageGroups => 'Gerenciar grupos';
+
+  @override
+  String providerSearchGroupSummary(int count) {
+    return '$count ferramentas · Busca na web e serviços de busca';
+  }
+
+  @override
+  String providerMcpGroupSummary(int count) {
+    return 'Serviços: $count';
+  }
+
+  @override
+  String get providerTodoToolTitle => 'Tarefas';
+
+  @override
+  String get capabilitiesPageTitle => 'Recursos';
+
+  @override
+  String get capabilitiesSkillsTab => 'Habilidades';
+
+  @override
+  String get capabilitiesToolsTab => 'Ferramentas';
+
+  @override
+  String get capabilitiesBuiltInSection => 'Habilidades integradas';
+
+  @override
+  String get capabilitiesMySkillsSection => 'Minhas habilidades';
+
+  @override
+  String get capabilitiesGlobalSkills => 'Ativar habilidades globalmente';
+
+  @override
+  String get capabilitiesNewSkillsDefaultAll =>
+      'Novas habilidades são ativadas por padrão para todos os assistentes.';
+
+  @override
+  String get capabilitiesIntelligentUiDescription =>
+      'Apenas uma preferência. Não adiciona instruções nem gera interfaces.';
+
+  @override
+  String get capabilitiesAllAssistants =>
+      'Disponível para todos os assistentes';
+
+  @override
+  String get capabilitiesManageAssistants =>
+      'Gerenciar permissões dos assistentes';
+
+  @override
+  String get capabilitiesAssistantAccessSubtitle =>
+      'As permissões globais se aplicam salvo se desativadas aqui.';
+
+  @override
+  String get capabilitiesMcpServices => 'Serviços';
+
+  @override
+  String get capabilitiesRestoreGlobal => 'Restaurar configurações globais';
+
+  @override
+  String get capabilitiesResetAssistant => 'Restaurar permissões padrão';
+
+  @override
+  String capabilitiesAssistantUsage(int count) {
+    return 'Assistentes: $count';
+  }
+
+  @override
+  String get capabilitiesAssistantScope => 'Assistentes';
+
+  @override
+  String get capabilitiesAssistantFollowGlobal =>
+      'Segue as configurações globais';
+
+  @override
+  String get capabilitiesAssistantEnabled => 'Ativado para este assistente';
+
+  @override
+  String get capabilitiesAssistantDisabled => 'Desativado para este assistente';
+
+  @override
+  String get capabilitiesDisabledGlobally => 'Desativado globalmente';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -26394,4 +26517,127 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get temporaryConversationDuration24Hours => '24 horas';
+
+  @override
+  String get settingsSearchHint => 'Pesquisar configurações';
+
+  @override
+  String get capabilitiesSettingsTitle => 'Recursos';
+
+  @override
+  String get settingsGroupGeneral => 'Geral';
+
+  @override
+  String get settingsGroupModelConversation => 'Modelos e conversa';
+
+  @override
+  String get settingsGroupDataApp => 'Dados e aplicativo';
+
+  @override
+  String get settingsDestinationNotificationsBackground =>
+      'Notificações e segundo plano';
+
+  @override
+  String get settingsDestinationProviderSettings =>
+      'Configurações de provedores';
+
+  @override
+  String get settingsDestinationSystemAssistantContext =>
+      'Assistente do sistema e contexto';
+
+  @override
+  String get settingsDestinationDataPrivacy => 'Dados e privacidade';
+
+  @override
+  String get settingsDestinationAbout => 'Sobre o Stroom';
+
+  @override
+  String get providerSearchServicesAndTools => 'Buscar serviços e ferramentas';
+
+  @override
+  String get providerClearSearch => 'Limpar busca';
+
+  @override
+  String get providerManageGroups => 'Gerenciar grupos';
+
+  @override
+  String providerSearchGroupSummary(int count) {
+    return '$count ferramentas · Busca na web e serviços de busca';
+  }
+
+  @override
+  String providerMcpGroupSummary(int count) {
+    return 'Serviços: $count';
+  }
+
+  @override
+  String get providerTodoToolTitle => 'Tarefas';
+
+  @override
+  String get capabilitiesPageTitle => 'Recursos';
+
+  @override
+  String get capabilitiesSkillsTab => 'Habilidades';
+
+  @override
+  String get capabilitiesToolsTab => 'Ferramentas';
+
+  @override
+  String get capabilitiesBuiltInSection => 'Habilidades integradas';
+
+  @override
+  String get capabilitiesMySkillsSection => 'Minhas habilidades';
+
+  @override
+  String get capabilitiesGlobalSkills => 'Ativar habilidades globalmente';
+
+  @override
+  String get capabilitiesNewSkillsDefaultAll =>
+      'Novas habilidades são ativadas por padrão para todos os assistentes.';
+
+  @override
+  String get capabilitiesIntelligentUiDescription =>
+      'Apenas uma preferência. Não adiciona instruções nem gera interfaces.';
+
+  @override
+  String get capabilitiesAllAssistants =>
+      'Disponível para todos os assistentes';
+
+  @override
+  String get capabilitiesManageAssistants =>
+      'Gerenciar permissões dos assistentes';
+
+  @override
+  String get capabilitiesAssistantAccessSubtitle =>
+      'As permissões globais se aplicam salvo se desativadas aqui.';
+
+  @override
+  String get capabilitiesMcpServices => 'Serviços';
+
+  @override
+  String get capabilitiesRestoreGlobal => 'Restaurar configurações globais';
+
+  @override
+  String get capabilitiesResetAssistant => 'Restaurar permissões padrão';
+
+  @override
+  String capabilitiesAssistantUsage(int count) {
+    return 'Assistentes: $count';
+  }
+
+  @override
+  String get capabilitiesAssistantScope => 'Assistentes';
+
+  @override
+  String get capabilitiesAssistantFollowGlobal =>
+      'Segue as configurações globais';
+
+  @override
+  String get capabilitiesAssistantEnabled => 'Ativado para este assistente';
+
+  @override
+  String get capabilitiesAssistantDisabled => 'Desativado para este assistente';
+
+  @override
+  String get capabilitiesDisabledGlobally => 'Desativado globalmente';
 }

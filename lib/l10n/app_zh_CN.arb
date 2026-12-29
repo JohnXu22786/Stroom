@@ -7543,5 +7543,37 @@
   "temporaryConversationDuration15Minutes": "15 分钟",
   "temporaryConversationDuration30Minutes": "30 分钟",
   "temporaryConversationDuration1Hour": "1 小时",
-  "temporaryConversationDuration24Hours": "24 小时"
+  "temporaryConversationDuration24Hours": "24 小时",
+  "settingsSearchHint": "搜索设置",
+  "capabilitiesSettingsTitle": "能力管理",
+  "settingsGroupGeneral": "通用",
+  "settingsGroupModelConversation": "模型与对话",
+  "settingsGroupDataApp": "数据与应用",
+  "settingsDestinationNotificationsBackground": "通知与后台",
+  "settingsDestinationProviderSettings": "供应商设置",
+  "settingsDestinationSystemAssistantContext": "系统助手与上下文",
+  "settingsDestinationDataPrivacy": "数据与隐私",
+  "settingsDestinationAbout": "关于 Stroom",
+  "capabilitiesPageTitle": "能力管理",
+  "capabilitiesSkillsTab": "技能",
+  "capabilitiesToolsTab": "工具",
+  "capabilitiesBuiltInSection": "内置技能",
+  "capabilitiesMySkillsSection": "我的技能",
+  "capabilitiesGlobalSkills": "全局启用技能",
+  "capabilitiesNewSkillsDefaultAll": "新技能默认对所有助手启用。",
+  "capabilitiesIntelligentUiDescription": "仅保存偏好设置；此项不会自行添加指令或渲染界面。",
+  "capabilitiesAllAssistants": "对所有助手可用",
+  "capabilitiesManageAssistants": "管理助手权限",
+  "capabilitiesAssistantAccessSubtitle": "默认遵循全局权限，可在此单独关闭。",
+  "capabilitiesMcpServices": "服务",
+  "capabilitiesRestoreGlobal": "恢复全局设置",
+  "capabilitiesAssistantUsage": "{count} 个助手",
+  "@capabilitiesAssistantUsage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "capabilitiesResetAssistant": "恢复助手默认权限"
 }

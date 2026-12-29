@@ -34,6 +34,7 @@ ProviderEntry createBuiltinWebSearchEntry() => ProviderEntry(
 class ProviderEntriesState {
   final List<ProviderEntry> entries;
   final List<McpProviderGroup> mcpGroups;
+  final Set<String> disabledBuiltinToolNames;
 
   /// False only while the notifier is reading and migrating persisted entries.
   final bool isLoaded;
@@ -41,6 +42,7 @@ class ProviderEntriesState {
   const ProviderEntriesState({
     this.entries = const [],
     this.mcpGroups = builtinMcpProviderGroups,
+    this.disabledBuiltinToolNames = const {},
     this.isLoaded = true,
   });
 }
@@ -209,6 +211,72 @@ String? mcpProviderConfigToolName(
   return stableNames[config.id];
 }
 
+/// Resolves a configured service's stable identity from its published tool
+/// name. MCP placeholders and built-in HTTP tools use the configuration row
+/// that owns their settings, not the enclosing provider entry.
+String? mcpConfigIdForToolName(String toolName, ProviderEntriesState state) {
+  final entry = state.entries
+      .where((candidate) => candidate.type == 'mcp')
+      .firstOrNull;
+  if (entry == null) return null;
+  final placeholders = mcpPlaceholderToolNamesByConfigId(entry.configs);
+  final matching = entry.configs
+      .where(
+        (config) =>
+            mcpProviderConfigToolName(
+              config,
+              placeholderNamesByConfigId: placeholders,
+            ) ==
+            toolName,
+      )
+      .toList(growable: false);
+  if (matching.isEmpty) return null;
+  return matching
+          .where(
+            (config) =>
+                entry.enabled &&
+                isMcpProviderConfigEnabled(config, state.mcpGroups),
+          )
+          .firstOrNull
+          ?.id ??
+      matching.first.id;
+}
+
+/// Checks both the MCP master switch and the service's own group/config
+/// switches for the current provider state.
+bool isMcpConfigEnabledById(ProviderEntriesState state, String configId) {
+  final entry = state.entries
+      .where((candidate) => candidate.type == 'mcp')
+      .firstOrNull;
+  if (entry == null || !entry.enabled) return false;
+  final config = entry.configs
+      .where((candidate) => candidate.id == configId)
+      .firstOrNull;
+  return config != null && isMcpProviderConfigEnabled(config, state.mcpGroups);
+}
+
+/// Returns stable placeholder/HTTP tool names for assistant service gates.
+Set<String> mcpToolNamesForConfigIds(
+  ProviderEntriesState state,
+  Set<String> configIds,
+) {
+  final entry = state.entries
+      .where((candidate) => candidate.type == 'mcp')
+      .firstOrNull;
+  if (entry == null || configIds.isEmpty) return const {};
+  final placeholders = mcpPlaceholderToolNamesByConfigId(entry.configs);
+  return entry.configs
+      .where((config) => configIds.contains(config.id))
+      .map(
+        (config) => mcpProviderConfigToolName(
+          config,
+          placeholderNamesByConfigId: placeholders,
+        ),
+      )
+      .whereType<String>()
+      .toSet();
+}
+
 Set<String> disabledMcpToolNames(ProviderEntriesState state) {
   final mcpEntry =
       state.entries.where((entry) => entry.type == 'mcp').firstOrNull;
@@ -223,17 +291,22 @@ Set<String> disabledMcpToolNames(ProviderEntriesState state) {
       placeholderNamesByConfigId: placeholderNamesByConfigId,
     );
     if (name == null) continue;
-    (isMcpProviderConfigEnabled(config, state.mcpGroups) ? active : disabled)
+    (mcpEntry?.enabled == true &&
+            isMcpProviderConfigEnabled(config, state.mcpGroups)
+        ? active
+        : disabled)
         .add(name);
   }
   disabled.removeAll(active);
-  if (state.mcpGroups
+  if (mcpEntry?.enabled != true || state.mcpGroups
           .where((group) => group.id == builtinSearchMcpGroupId)
           .firstOrNull
           ?.enabled ==
       false) {
     disabled.add('web_search');
   }
+  if (mcpEntry?.enabled != true) disabled.add('todowrite');
+  disabled.addAll(state.disabledBuiltinToolNames);
   return disabled;
 }
 
@@ -263,9 +336,12 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
 
   Future<void> load() async {
     var mcpGroups = builtinMcpProviderGroups;
+    var disabledBuiltinToolNames = <String>{};
     try {
       final prefs = await SharedPreferences.getInstance();
       mcpGroups = _readMcpGroups(prefs.getString('mcp_provider_groups'));
+      disabledBuiltinToolNames =
+          prefs.getStringList('disabled_builtin_tool_names')?.toSet() ?? {};
 
       // Establish a recoverable copy before any migration can rewrite this
       // key. Keep the raw value pending if the backup store is unavailable.
@@ -299,7 +375,10 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
           // 否则后续任意 CRUD 的 _persist 会用默认值覆盖写坏，
           // 含 API key 的原始配置不可恢复地丢失。
           debugPrint('Failed to decode provider_entries: $e');
-          state = _defaultEntries(mcpGroups: mcpGroups);
+          state = _defaultEntries(
+            mcpGroups: mcpGroups,
+            disabledBuiltinToolNames: disabledBuiltinToolNames,
+          );
           return;
         }
 
@@ -325,7 +404,11 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
         if (_corruptProviderEntriesAwaitingBackup != null) {
           // Keep readable entries available, but defer migrations and CRUD
           // writes until the original configuration has been backed up.
-          state = ProviderEntriesState(entries: entries, mcpGroups: mcpGroups);
+          state = ProviderEntriesState(
+            entries: entries,
+            mcpGroups: mcpGroups,
+            disabledBuiltinToolNames: disabledBuiltinToolNames,
+          );
           return;
         }
 
@@ -411,7 +494,11 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
           }
         }
 
-        state = ProviderEntriesState(entries: entries, mcpGroups: mcpGroups);
+        state = ProviderEntriesState(
+          entries: entries,
+          mcpGroups: mcpGroups,
+          disabledBuiltinToolNames: disabledBuiltinToolNames,
+        );
         if (groupAssignmentsChanged ||
             prefs.getString('mcp_provider_groups') !=
                 jsonEncode(mcpGroups.map((group) => group.toMap()).toList())) {
@@ -424,7 +511,10 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
     }
 
     // 默认预置
-    state = _defaultEntries(mcpGroups: mcpGroups);
+    state = _defaultEntries(
+      mcpGroups: mcpGroups,
+      disabledBuiltinToolNames: disabledBuiltinToolNames,
+    );
   }
 
   List<McpProviderGroup> _readMcpGroups(String? json) {
@@ -472,9 +562,11 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
   /// 默认预置条目（全新安装 / 全部损坏回退）。
   ProviderEntriesState _defaultEntries({
     List<McpProviderGroup> mcpGroups = builtinMcpProviderGroups,
+    Set<String> disabledBuiltinToolNames = const {},
   }) {
     return ProviderEntriesState(
       mcpGroups: mcpGroups,
+      disabledBuiltinToolNames: disabledBuiltinToolNames,
       entries: [
         ProviderEntry(id: 'builtin_tts', type: 'tts', name: 'TTS供应商'),
         ProviderEntry(id: 'builtin_llm', type: 'llm', name: 'LLM供应商'),
@@ -495,6 +587,7 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
         final updatedState = ProviderEntriesState(
           entries: [entry, ...state.entries],
           mcpGroups: state.mcpGroups,
+          disabledBuiltinToolNames: state.disabledBuiltinToolNames,
         );
         await _persist(rethrowOnFailure: true, stateToPersist: updatedState);
         state = updatedState;
@@ -510,6 +603,7 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
         final updatedState = ProviderEntriesState(
           entries: state.entries.map((e) => e.id == id ? updated : e).toList(),
           mcpGroups: state.mcpGroups,
+          disabledBuiltinToolNames: state.disabledBuiltinToolNames,
         );
         await _persist(
           rethrowOnFailure: true,
@@ -524,6 +618,7 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
         final updatedState = ProviderEntriesState(
           entries: state.entries.where((e) => e.id != id).toList(),
           mcpGroups: state.mcpGroups,
+          disabledBuiltinToolNames: state.disabledBuiltinToolNames,
         );
         await _persist(rethrowOnFailure: true, stateToPersist: updatedState);
         state = updatedState;
@@ -534,6 +629,7 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
         final updatedState = ProviderEntriesState(
           entries: state.entries,
           mcpGroups: [...state.mcpGroups, group],
+          disabledBuiltinToolNames: state.disabledBuiltinToolNames,
         );
         await _persist(rethrowOnFailure: true, stateToPersist: updatedState);
         state = updatedState;
@@ -550,6 +646,7 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
           mcpGroups: state.mcpGroups
               .map((group) => group.id == updated.id ? updated : group)
               .toList(),
+          disabledBuiltinToolNames: state.disabledBuiltinToolNames,
         );
         await _persist(rethrowOnFailure: true, stateToPersist: updatedState);
         state = updatedState;
@@ -563,6 +660,7 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
               .map((group) =>
                   group.id == id ? group.copyWith(enabled: enabled) : group)
               .toList(),
+          disabledBuiltinToolNames: state.disabledBuiltinToolNames,
         );
         await _persist(rethrowOnFailure: true, stateToPersist: updatedState);
         state = updatedState;
@@ -595,6 +693,7 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
         final updatedState = ProviderEntriesState(
           entries: entries,
           mcpGroups: state.mcpGroups.where((item) => item.id != id).toList(),
+          disabledBuiltinToolNames: state.disabledBuiltinToolNames,
         );
         await _persist(
           rethrowOnFailure: true,
@@ -622,8 +721,28 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
             }).toList(),
           );
         }).toList();
-        final updatedState =
-            ProviderEntriesState(entries: entries, mcpGroups: state.mcpGroups);
+        final updatedState = ProviderEntriesState(
+          entries: entries,
+          mcpGroups: state.mcpGroups,
+          disabledBuiltinToolNames: state.disabledBuiltinToolNames,
+        );
+        await _persist(rethrowOnFailure: true, stateToPersist: updatedState);
+        state = updatedState;
+      });
+
+  Future<void> setBuiltinToolEnabled(String name, bool enabled) =>
+      _enqueueStateMutation(() async {
+        final disabled = Set<String>.of(state.disabledBuiltinToolNames);
+        if (enabled) {
+          disabled.remove(name);
+        } else {
+          disabled.add(name);
+        }
+        final updatedState = ProviderEntriesState(
+          entries: state.entries,
+          mcpGroups: state.mcpGroups,
+          disabledBuiltinToolNames: disabled,
+        );
         await _persist(rethrowOnFailure: true, stateToPersist: updatedState);
         state = updatedState;
       });

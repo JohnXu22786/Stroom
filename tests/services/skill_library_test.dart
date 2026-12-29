@@ -44,6 +44,7 @@ void main() {
       body: 'Verify each claim.',
     );
     expect(updated.revision, 2);
+    expect(updated.defaultAllAssistants, isTrue);
     final copy = await library.duplicate(updated.id);
     expect(copy.id, isNot(updated.id));
     expect(copy.body, updated.body);
@@ -60,6 +61,19 @@ void main() {
     );
     await library.delete(updated.id);
     expect((await library.list()).single.id, copy.id);
+  });
+
+  test('legacy skill records keep their explicit assistant bindings', () {
+    final restored = LocalSkill.fromMap({
+      'id': 'legacy-skill',
+      'name': 'Legacy',
+      'description': '',
+      'body': 'Existing instructions',
+      'revision': 1,
+    });
+
+    expect(restored.defaultAllAssistants, isFalse);
+    expect(restored.toMap().containsKey('defaultAllAssistants'), isFalse);
   });
 
   test(

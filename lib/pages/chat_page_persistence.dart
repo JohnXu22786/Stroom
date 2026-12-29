@@ -386,7 +386,9 @@ extension _ChatPagePersistenceExt on _ChatPageState {
         sessionAssistant: ref.read(selectedAssistantProvider),
         assistants: assistants,
       );
-      final allowedIds = assistant?.skillIds.toSet() ?? const <String>{};
+      final allowedIds = assistant == null
+          ? const <String>{}
+          : await CapabilityPermissionStore.instance.allowedSkillIdsFor(assistant);
       if (!manualSkillIds.every(allowedIds.contains)) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(

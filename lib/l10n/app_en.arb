@@ -7527,5 +7527,74 @@
   "temporaryConversationDuration15Minutes": "15 minutes",
   "temporaryConversationDuration30Minutes": "30 minutes",
   "temporaryConversationDuration1Hour": "1 hour",
-  "temporaryConversationDuration24Hours": "24 hours"
+  "temporaryConversationDuration24Hours": "24 hours",
+  "settingsSearchHint": "Search settings",
+  "capabilitiesSettingsTitle": "Capabilities",
+  "settingsGroupGeneral": "General",
+  "settingsGroupModelConversation": "Models & Conversation",
+  "settingsGroupDataApp": "Data & App",
+  "settingsDestinationNotificationsBackground": "Notifications & Background",
+  "settingsDestinationProviderSettings": "Provider Settings",
+  "settingsDestinationSystemAssistantContext": "System Assistant & Context",
+  "settingsDestinationDataPrivacy": "Data & Privacy",
+  "settingsDestinationAbout": "About Stroom",
+  "providerSearchServicesAndTools": "Search services and tools",
+  "@providerSearchServicesAndTools": {
+    "placeholders": {}
+  },
+  "providerClearSearch": "Clear search",
+  "@providerClearSearch": {
+    "placeholders": {}
+  },
+  "providerManageGroups": "Manage groups",
+  "@providerManageGroups": {
+    "placeholders": {}
+  },
+  "providerSearchGroupSummary": "{count} tools · web search and search services",
+  "@providerSearchGroupSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "providerMcpGroupSummary": "{count} services",
+  "@providerMcpGroupSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "providerTodoToolTitle": "To-do",
+  "@providerTodoToolTitle": {
+    "placeholders": {}
+  },
+  "capabilitiesPageTitle": "Capabilities",
+  "capabilitiesSkillsTab": "Skills",
+  "capabilitiesToolsTab": "Tools",
+  "capabilitiesBuiltInSection": "Built-in skills",
+  "capabilitiesMySkillsSection": "My skills",
+  "capabilitiesGlobalSkills": "Skills enabled globally",
+  "capabilitiesNewSkillsDefaultAll": "New skills are enabled for all assistants by default.",
+  "capabilitiesIntelligentUiDescription": "Preference only. This does not add instructions or render UI by itself.",
+  "capabilitiesAllAssistants": "Available to all assistants",
+  "capabilitiesManageAssistants": "Manage assistant permissions",
+  "capabilitiesAssistantAccessSubtitle": "Follow global permissions unless disabled here.",
+  "capabilitiesMcpServices": "Services",
+  "capabilitiesRestoreGlobal": "Restore global settings",
+  "capabilitiesResetAssistant": "Restore assistant defaults",
+  "capabilitiesAssistantUsage": "{count, plural, =0{no assistants} one{1 assistant} other{{count} assistants}}",
+  "@capabilitiesAssistantUsage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "capabilitiesAssistantScope": "Assistant scope",
+  "capabilitiesAssistantFollowGlobal": "Follows global settings",
+  "capabilitiesAssistantEnabled": "Enabled for this assistant",
+  "capabilitiesAssistantDisabled": "Disabled for this assistant",
+  "capabilitiesDisabledGlobally": "Disabled globally"
 }

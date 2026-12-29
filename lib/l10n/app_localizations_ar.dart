@@ -13115,6 +13115,124 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get temporaryConversationDuration24Hours => '٢٤ ساعة';
+
+  @override
+  String get settingsSearchHint => 'بحث الإعدادات';
+
+  @override
+  String get capabilitiesSettingsTitle => 'إدارة الإمكانات';
+
+  @override
+  String get settingsGroupGeneral => 'عام';
+
+  @override
+  String get settingsGroupModelConversation => 'النماذج والمحادثة';
+
+  @override
+  String get settingsGroupDataApp => 'البيانات والتطبيق';
+
+  @override
+  String get settingsDestinationNotificationsBackground => 'الإشعارات والخلفية';
+
+  @override
+  String get settingsDestinationProviderSettings => 'إعدادات الموفّرين';
+
+  @override
+  String get settingsDestinationSystemAssistantContext =>
+      'مساعد النظام والسياق';
+
+  @override
+  String get settingsDestinationDataPrivacy => 'البيانات والخصوصية';
+
+  @override
+  String get settingsDestinationAbout => 'حول Stroom';
+
+  @override
+  String get providerSearchServicesAndTools => 'البحث في الخدمات والأدوات';
+
+  @override
+  String get providerClearSearch => 'مسح البحث';
+
+  @override
+  String get providerManageGroups => 'إدارة المجموعات';
+
+  @override
+  String providerSearchGroupSummary(int count) {
+    return 'عدد الأدوات $count · البحث على الويب وخدمات البحث';
+  }
+
+  @override
+  String providerMcpGroupSummary(int count) {
+    return 'عدد الخدمات $count';
+  }
+
+  @override
+  String get providerTodoToolTitle => 'المهام';
+
+  @override
+  String get capabilitiesPageTitle => 'الإمكانات';
+
+  @override
+  String get capabilitiesSkillsTab => 'المهارات';
+
+  @override
+  String get capabilitiesToolsTab => 'الأدوات';
+
+  @override
+  String get capabilitiesBuiltInSection => 'المهارات المدمجة';
+
+  @override
+  String get capabilitiesMySkillsSection => 'مهاراتي';
+
+  @override
+  String get capabilitiesGlobalSkills => 'تفعيل المهارات للجميع';
+
+  @override
+  String get capabilitiesNewSkillsDefaultAll =>
+      'تُفعّل المهارات الجديدة لجميع المساعدين تلقائيًا.';
+
+  @override
+  String get capabilitiesIntelligentUiDescription =>
+      'يحفظ التفضيل فقط دون إضافة تعليمات أو عرض واجهة.';
+
+  @override
+  String get capabilitiesAllAssistants => 'متاح لجميع المساعدين';
+
+  @override
+  String get capabilitiesManageAssistants => 'إدارة أذونات المساعدين';
+
+  @override
+  String get capabilitiesAssistantAccessSubtitle =>
+      'تسري الأذونات العامة ما لم تُعطّل هنا.';
+
+  @override
+  String get capabilitiesMcpServices => 'الخدمات';
+
+  @override
+  String get capabilitiesRestoreGlobal => 'استعادة الإعدادات العامة';
+
+  @override
+  String get capabilitiesResetAssistant => 'استعادة أذونات المساعد الافتراضية';
+
+  @override
+  String capabilitiesAssistantUsage(int count) {
+    return 'عدد المساعدين $count';
+  }
+
+  @override
+  String get capabilitiesAssistantScope => 'المساعدون';
+
+  @override
+  String get capabilitiesAssistantFollowGlobal => 'يتبع الإعدادات العامة';
+
+  @override
+  String get capabilitiesAssistantEnabled => 'مفعّل لهذا المساعد';
+
+  @override
+  String get capabilitiesAssistantDisabled => 'معطّل لهذا المساعد';
+
+  @override
+  String get capabilitiesDisabledGlobally => 'معطّل للجميع';
 }
 
 /// The translations for Arabic, as used in Saudi Arabia (`ar_SA`).
@@ -26227,4 +26345,122 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get temporaryConversationDuration24Hours => '٢٤ ساعة';
+
+  @override
+  String get settingsSearchHint => 'بحث الإعدادات';
+
+  @override
+  String get capabilitiesSettingsTitle => 'إدارة الإمكانات';
+
+  @override
+  String get settingsGroupGeneral => 'عام';
+
+  @override
+  String get settingsGroupModelConversation => 'النماذج والمحادثة';
+
+  @override
+  String get settingsGroupDataApp => 'البيانات والتطبيق';
+
+  @override
+  String get settingsDestinationNotificationsBackground => 'الإشعارات والخلفية';
+
+  @override
+  String get settingsDestinationProviderSettings => 'إعدادات الموفّرين';
+
+  @override
+  String get settingsDestinationSystemAssistantContext =>
+      'مساعد النظام والسياق';
+
+  @override
+  String get settingsDestinationDataPrivacy => 'البيانات والخصوصية';
+
+  @override
+  String get settingsDestinationAbout => 'حول Stroom';
+
+  @override
+  String get providerSearchServicesAndTools => 'البحث في الخدمات والأدوات';
+
+  @override
+  String get providerClearSearch => 'مسح البحث';
+
+  @override
+  String get providerManageGroups => 'إدارة المجموعات';
+
+  @override
+  String providerSearchGroupSummary(int count) {
+    return 'عدد الأدوات $count · البحث على الويب وخدمات البحث';
+  }
+
+  @override
+  String providerMcpGroupSummary(int count) {
+    return 'عدد الخدمات $count';
+  }
+
+  @override
+  String get providerTodoToolTitle => 'المهام';
+
+  @override
+  String get capabilitiesPageTitle => 'الإمكانات';
+
+  @override
+  String get capabilitiesSkillsTab => 'المهارات';
+
+  @override
+  String get capabilitiesToolsTab => 'الأدوات';
+
+  @override
+  String get capabilitiesBuiltInSection => 'المهارات المدمجة';
+
+  @override
+  String get capabilitiesMySkillsSection => 'مهاراتي';
+
+  @override
+  String get capabilitiesGlobalSkills => 'تفعيل المهارات للجميع';
+
+  @override
+  String get capabilitiesNewSkillsDefaultAll =>
+      'تُفعّل المهارات الجديدة لجميع المساعدين تلقائيًا.';
+
+  @override
+  String get capabilitiesIntelligentUiDescription =>
+      'يحفظ التفضيل فقط دون إضافة تعليمات أو عرض واجهة.';
+
+  @override
+  String get capabilitiesAllAssistants => 'متاح لجميع المساعدين';
+
+  @override
+  String get capabilitiesManageAssistants => 'إدارة أذونات المساعدين';
+
+  @override
+  String get capabilitiesAssistantAccessSubtitle =>
+      'تسري الأذونات العامة ما لم تُعطّل هنا.';
+
+  @override
+  String get capabilitiesMcpServices => 'الخدمات';
+
+  @override
+  String get capabilitiesRestoreGlobal => 'استعادة الإعدادات العامة';
+
+  @override
+  String get capabilitiesResetAssistant => 'استعادة أذونات المساعد الافتراضية';
+
+  @override
+  String capabilitiesAssistantUsage(int count) {
+    return 'عدد المساعدين $count';
+  }
+
+  @override
+  String get capabilitiesAssistantScope => 'المساعدون';
+
+  @override
+  String get capabilitiesAssistantFollowGlobal => 'يتبع الإعدادات العامة';
+
+  @override
+  String get capabilitiesAssistantEnabled => 'مفعّل لهذا المساعد';
+
+  @override
+  String get capabilitiesAssistantDisabled => 'معطّل لهذا المساعد';
+
+  @override
+  String get capabilitiesDisabledGlobally => 'معطّل للجميع';
 }

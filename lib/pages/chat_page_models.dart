@@ -692,11 +692,34 @@ extension _ChatPageModelsExt on _ChatPageState {
       sessionAssistant: ref.watch(selectedAssistantProvider),
       assistants: assistants,
     );
+    final entriesState = ref.watch(providerEntriesProvider);
+    final composerSkillIds = composerAssistant == null
+        ? const <String>[]
+        : ref
+                  .watch(effectiveAssistantSkillIdsProvider(composerAssistant.id))
+                  .asData
+                  ?.value
+                  .toList() ??
+              const <String>[];
+    final composerTools = _adapter.getAllToolDefinitions().where((tool) {
+      final configId = _adapter.mcpConfigIdForToolName(tool.name) ??
+          mcpConfigIdForToolName(tool.name, entriesState);
+      return assistantAllowsTool(
+            composerAssistant,
+            tool.name,
+            mcpConfigId: configId,
+          ) &&
+          toolIsGloballyAvailable(
+            tool.name,
+            entriesState,
+            mcpConfigId: configId,
+          );
+    }).toList(growable: false);
     return ChatComposerWidget(
       key: _composerStateKey,
       conversationId: activeId,
       assistantId: composerAssistant?.id,
-      skillIds: composerAssistant?.skillIds ?? const [],
+      skillIds: composerSkillIds,
       initialDraftText: currentDraftText,
       initialDraftAttachments: currentDraftAttachments,
       onSend: _onMessageSend,
@@ -718,9 +741,11 @@ extension _ChatPageModelsExt on _ChatPageState {
             result.assistantMessage?.isError != true;
       },
       mcpTools: [
-        ..._adapter.getAllToolDefinitions(),
-        if ((composerAssistant?.skillIds.isNotEmpty ?? false) &&
-            _adapter.getAllToolDefinitions().every(
+        ...composerTools,
+        if (composerSkillIds.isNotEmpty &&
+            assistantAllowsTool(composerAssistant, kLoadSkillToolName) &&
+            toolIsGloballyAvailable(kLoadSkillToolName, entriesState) &&
+            composerTools.every(
               (tool) => tool.name != kLoadSkillToolName,
             ))
           SkillToolService.definition,

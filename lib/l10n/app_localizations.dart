@@ -21599,6 +21599,222 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'24 hours'**
   String get temporaryConversationDuration24Hours;
+
+  /// No description provided for @settingsSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search settings'**
+  String get settingsSearchHint;
+
+  /// No description provided for @capabilitiesSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Capabilities'**
+  String get capabilitiesSettingsTitle;
+
+  /// No description provided for @settingsGroupGeneral.
+  ///
+  /// In en, this message translates to:
+  /// **'General'**
+  String get settingsGroupGeneral;
+
+  /// No description provided for @settingsGroupModelConversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Models & Conversation'**
+  String get settingsGroupModelConversation;
+
+  /// No description provided for @settingsGroupDataApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Data & App'**
+  String get settingsGroupDataApp;
+
+  /// No description provided for @settingsDestinationNotificationsBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications & Background'**
+  String get settingsDestinationNotificationsBackground;
+
+  /// No description provided for @settingsDestinationProviderSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider Settings'**
+  String get settingsDestinationProviderSettings;
+
+  /// No description provided for @settingsDestinationSystemAssistantContext.
+  ///
+  /// In en, this message translates to:
+  /// **'System Assistant & Context'**
+  String get settingsDestinationSystemAssistantContext;
+
+  /// No description provided for @settingsDestinationDataPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Data & Privacy'**
+  String get settingsDestinationDataPrivacy;
+
+  /// No description provided for @settingsDestinationAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'About Stroom'**
+  String get settingsDestinationAbout;
+
+  /// No description provided for @providerSearchServicesAndTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Search services and tools'**
+  String get providerSearchServicesAndTools;
+
+  /// No description provided for @providerClearSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get providerClearSearch;
+
+  /// No description provided for @providerManageGroups.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage groups'**
+  String get providerManageGroups;
+
+  /// No description provided for @providerSearchGroupSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} tools · web search and search services'**
+  String providerSearchGroupSummary(int count);
+
+  /// No description provided for @providerMcpGroupSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} services'**
+  String providerMcpGroupSummary(int count);
+
+  /// No description provided for @providerTodoToolTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'To-do'**
+  String get providerTodoToolTitle;
+
+  /// No description provided for @capabilitiesPageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Capabilities'**
+  String get capabilitiesPageTitle;
+
+  /// No description provided for @capabilitiesSkillsTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills'**
+  String get capabilitiesSkillsTab;
+
+  /// No description provided for @capabilitiesToolsTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools'**
+  String get capabilitiesToolsTab;
+
+  /// No description provided for @capabilitiesBuiltInSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in skills'**
+  String get capabilitiesBuiltInSection;
+
+  /// No description provided for @capabilitiesMySkillsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'My skills'**
+  String get capabilitiesMySkillsSection;
+
+  /// No description provided for @capabilitiesGlobalSkills.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills enabled globally'**
+  String get capabilitiesGlobalSkills;
+
+  /// No description provided for @capabilitiesNewSkillsDefaultAll.
+  ///
+  /// In en, this message translates to:
+  /// **'New skills are enabled for all assistants by default.'**
+  String get capabilitiesNewSkillsDefaultAll;
+
+  /// No description provided for @capabilitiesIntelligentUiDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Preference only. This does not add instructions or render UI by itself.'**
+  String get capabilitiesIntelligentUiDescription;
+
+  /// No description provided for @capabilitiesAllAssistants.
+  ///
+  /// In en, this message translates to:
+  /// **'Available to all assistants'**
+  String get capabilitiesAllAssistants;
+
+  /// No description provided for @capabilitiesManageAssistants.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage assistant permissions'**
+  String get capabilitiesManageAssistants;
+
+  /// No description provided for @capabilitiesAssistantAccessSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow global permissions unless disabled here.'**
+  String get capabilitiesAssistantAccessSubtitle;
+
+  /// No description provided for @capabilitiesMcpServices.
+  ///
+  /// In en, this message translates to:
+  /// **'Services'**
+  String get capabilitiesMcpServices;
+
+  /// No description provided for @capabilitiesRestoreGlobal.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore global settings'**
+  String get capabilitiesRestoreGlobal;
+
+  /// No description provided for @capabilitiesResetAssistant.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore assistant defaults'**
+  String get capabilitiesResetAssistant;
+
+  /// No description provided for @capabilitiesAssistantUsage.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{no assistants} one{1 assistant} other{{count} assistants}}'**
+  String capabilitiesAssistantUsage(int count);
+
+  /// No description provided for @capabilitiesAssistantScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistant scope'**
+  String get capabilitiesAssistantScope;
+
+  /// No description provided for @capabilitiesAssistantFollowGlobal.
+  ///
+  /// In en, this message translates to:
+  /// **'Follows global settings'**
+  String get capabilitiesAssistantFollowGlobal;
+
+  /// No description provided for @capabilitiesAssistantEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enabled for this assistant'**
+  String get capabilitiesAssistantEnabled;
+
+  /// No description provided for @capabilitiesAssistantDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled for this assistant'**
+  String get capabilitiesAssistantDisabled;
+
+  /// No description provided for @capabilitiesDisabledGlobally.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled globally'**
+  String get capabilitiesDisabledGlobally;
 }
 
 class _AppLocalizationsDelegate

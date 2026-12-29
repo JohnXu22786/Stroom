@@ -13029,6 +13029,132 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get temporaryConversationDuration24Hours => '24 hours';
+
+  @override
+  String get settingsSearchHint => 'Search settings';
+
+  @override
+  String get capabilitiesSettingsTitle => 'Capabilities';
+
+  @override
+  String get settingsGroupGeneral => 'General';
+
+  @override
+  String get settingsGroupModelConversation => 'Models & Conversation';
+
+  @override
+  String get settingsGroupDataApp => 'Data & App';
+
+  @override
+  String get settingsDestinationNotificationsBackground =>
+      'Notifications & Background';
+
+  @override
+  String get settingsDestinationProviderSettings => 'Provider Settings';
+
+  @override
+  String get settingsDestinationSystemAssistantContext =>
+      'System Assistant & Context';
+
+  @override
+  String get settingsDestinationDataPrivacy => 'Data & Privacy';
+
+  @override
+  String get settingsDestinationAbout => 'About Stroom';
+
+  @override
+  String get providerSearchServicesAndTools => 'Search services and tools';
+
+  @override
+  String get providerClearSearch => 'Clear search';
+
+  @override
+  String get providerManageGroups => 'Manage groups';
+
+  @override
+  String providerSearchGroupSummary(int count) {
+    return '$count tools · web search and search services';
+  }
+
+  @override
+  String providerMcpGroupSummary(int count) {
+    return '$count services';
+  }
+
+  @override
+  String get providerTodoToolTitle => 'To-do';
+
+  @override
+  String get capabilitiesPageTitle => 'Capabilities';
+
+  @override
+  String get capabilitiesSkillsTab => 'Skills';
+
+  @override
+  String get capabilitiesToolsTab => 'Tools';
+
+  @override
+  String get capabilitiesBuiltInSection => 'Built-in skills';
+
+  @override
+  String get capabilitiesMySkillsSection => 'My skills';
+
+  @override
+  String get capabilitiesGlobalSkills => 'Skills enabled globally';
+
+  @override
+  String get capabilitiesNewSkillsDefaultAll =>
+      'New skills are enabled for all assistants by default.';
+
+  @override
+  String get capabilitiesIntelligentUiDescription =>
+      'Preference only. This does not add instructions or render UI by itself.';
+
+  @override
+  String get capabilitiesAllAssistants => 'Available to all assistants';
+
+  @override
+  String get capabilitiesManageAssistants => 'Manage assistant permissions';
+
+  @override
+  String get capabilitiesAssistantAccessSubtitle =>
+      'Follow global permissions unless disabled here.';
+
+  @override
+  String get capabilitiesMcpServices => 'Services';
+
+  @override
+  String get capabilitiesRestoreGlobal => 'Restore global settings';
+
+  @override
+  String get capabilitiesResetAssistant => 'Restore assistant defaults';
+
+  @override
+  String capabilitiesAssistantUsage(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count assistants',
+      one: '1 assistant',
+      zero: 'no assistants',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get capabilitiesAssistantScope => 'Assistant scope';
+
+  @override
+  String get capabilitiesAssistantFollowGlobal => 'Follows global settings';
+
+  @override
+  String get capabilitiesAssistantEnabled => 'Enabled for this assistant';
+
+  @override
+  String get capabilitiesAssistantDisabled => 'Disabled for this assistant';
+
+  @override
+  String get capabilitiesDisabledGlobally => 'Disabled globally';
 }
 
 /// The translations for English, as used in the United States (`en_US`).
@@ -26011,4 +26137,36 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get temporaryConversationDuration24Hours => '24 hours';
+
+  @override
+  String get settingsSearchHint => 'Search settings';
+
+  @override
+  String get capabilitiesSettingsTitle => 'Capabilities';
+
+  @override
+  String get settingsGroupGeneral => 'General';
+
+  @override
+  String get settingsGroupModelConversation => 'Models & Conversation';
+
+  @override
+  String get settingsGroupDataApp => 'Data & App';
+
+  @override
+  String get settingsDestinationNotificationsBackground =>
+      'Notifications & Background';
+
+  @override
+  String get settingsDestinationProviderSettings => 'Provider Settings';
+
+  @override
+  String get settingsDestinationSystemAssistantContext =>
+      'System Assistant & Context';
+
+  @override
+  String get settingsDestinationDataPrivacy => 'Data & Privacy';
+
+  @override
+  String get settingsDestinationAbout => 'About Stroom';
 }

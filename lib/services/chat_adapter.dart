@@ -906,6 +906,7 @@ class ChatAdapter {
     Map<String, String>? customParamValues,
     List<ToolDefinition> tools = const [],
     List<String> manualSkillIds = const [],
+    Set<String>? authorizedSkillIds,
     String skillPrompt = '',
     String convId = '',
     Assistant? assistant,
@@ -926,7 +927,8 @@ class ChatAdapter {
       );
     }
     svc.setSkillAccess(
-      allowedIds: assistant?.skillIds ?? const [],
+      allowedIds: authorizedSkillIds ?? assistant?.skillIds ?? const [],
+      assistantId: assistant?.id,
       manualIds: manualSkillIds,
       loadToolEnabled: tools.any((tool) => tool.name == kLoadSkillToolName),
       initialChars: skillPrompt.length +
@@ -950,6 +952,10 @@ class ChatAdapter {
       takeCompletedToolCallReasoning: takeCompletedToolCallReasoning,
     );
   }
+
+  /// Returns the config identity for a current or recently published MCP tool.
+  String? mcpConfigIdForToolName(String toolName) =>
+      _mcpClientManager.getConfigIdForToolName(toolName);
 
   String get reasoningContent => currentChatService?.reasoningContent ?? '';
 

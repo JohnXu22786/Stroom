@@ -167,6 +167,7 @@ class AssistantEditorFields extends StatelessWidget {
   final String? nameError;
   final ValueChanged<String>? onNameChanged;
   final List<String> skillIds;
+  final Set<String> lockedSkillIds;
   final ValueChanged<List<String>>? onSkillIdsChanged;
   final String? defaultModelSummary;
   final String? toolsSummary;
@@ -186,6 +187,7 @@ class AssistantEditorFields extends StatelessWidget {
     this.nameError,
     this.onNameChanged,
     this.skillIds = const [],
+    this.lockedSkillIds = const {},
     this.onSkillIdsChanged,
     this.defaultModelSummary,
     this.toolsSummary,
@@ -344,6 +346,7 @@ class AssistantEditorFields extends StatelessWidget {
                                 final selected = await SkillPicker.show(
                                   context,
                                   skillIds,
+                                  lockedIds: lockedSkillIds,
                                 );
                                 if (selected != null) {
                                   onSkillIdsChanged!(selected);

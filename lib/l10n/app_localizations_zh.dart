@@ -12352,6 +12352,120 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get temporaryConversationDuration24Hours => '24 小时';
+
+  @override
+  String get settingsSearchHint => '搜索设置';
+
+  @override
+  String get capabilitiesSettingsTitle => '能力管理';
+
+  @override
+  String get settingsGroupGeneral => '通用';
+
+  @override
+  String get settingsGroupModelConversation => '模型与对话';
+
+  @override
+  String get settingsGroupDataApp => '数据与应用';
+
+  @override
+  String get settingsDestinationNotificationsBackground => '通知与后台';
+
+  @override
+  String get settingsDestinationProviderSettings => '供应商设置';
+
+  @override
+  String get settingsDestinationSystemAssistantContext => '系统助手与上下文';
+
+  @override
+  String get settingsDestinationDataPrivacy => '数据与隐私';
+
+  @override
+  String get settingsDestinationAbout => '关于 Stroom';
+
+  @override
+  String get providerSearchServicesAndTools => '搜索服务或工具';
+
+  @override
+  String get providerClearSearch => '清除搜索';
+
+  @override
+  String get providerManageGroups => '管理分组';
+
+  @override
+  String providerSearchGroupSummary(int count) {
+    return '$count 个工具 · 网页搜索及搜索服务';
+  }
+
+  @override
+  String providerMcpGroupSummary(int count) {
+    return '$count 个服务';
+  }
+
+  @override
+  String get providerTodoToolTitle => '待办事项';
+
+  @override
+  String get capabilitiesPageTitle => '能力管理';
+
+  @override
+  String get capabilitiesSkillsTab => '技能';
+
+  @override
+  String get capabilitiesToolsTab => '工具';
+
+  @override
+  String get capabilitiesBuiltInSection => '内置技能';
+
+  @override
+  String get capabilitiesMySkillsSection => '我的技能';
+
+  @override
+  String get capabilitiesGlobalSkills => '全局启用技能';
+
+  @override
+  String get capabilitiesNewSkillsDefaultAll => '新技能默认对所有助手启用。';
+
+  @override
+  String get capabilitiesIntelligentUiDescription => '仅保存偏好设置；此项不会自行添加指令或渲染界面。';
+
+  @override
+  String get capabilitiesAllAssistants => '对所有助手可用';
+
+  @override
+  String get capabilitiesManageAssistants => '管理助手权限';
+
+  @override
+  String get capabilitiesAssistantAccessSubtitle => '默认遵循全局权限，可在此单独关闭。';
+
+  @override
+  String get capabilitiesMcpServices => '服务';
+
+  @override
+  String get capabilitiesRestoreGlobal => '恢复全局设置';
+
+  @override
+  String get capabilitiesResetAssistant => '恢复助手默认权限';
+
+  @override
+  String capabilitiesAssistantUsage(int count) {
+    return '$count 个助手';
+  }
+
+  @override
+  String get capabilitiesAssistantScope => '助手使用范围';
+
+  @override
+  String get capabilitiesAssistantFollowGlobal => '跟随全局设置';
+
+  @override
+  String get capabilitiesAssistantEnabled => '仅此助手启用';
+
+  @override
+  String get capabilitiesAssistantDisabled => '仅此助手关闭';
+
+  @override
+  String get capabilitiesDisabledGlobally => '已全局关闭';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -24701,4 +24815,81 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get temporaryConversationDuration24Hours => '24 小时';
+
+  @override
+  String get settingsSearchHint => '搜索设置';
+
+  @override
+  String get capabilitiesSettingsTitle => '能力管理';
+
+  @override
+  String get settingsGroupGeneral => '通用';
+
+  @override
+  String get settingsGroupModelConversation => '模型与对话';
+
+  @override
+  String get settingsGroupDataApp => '数据与应用';
+
+  @override
+  String get settingsDestinationNotificationsBackground => '通知与后台';
+
+  @override
+  String get settingsDestinationProviderSettings => '供应商设置';
+
+  @override
+  String get settingsDestinationSystemAssistantContext => '系统助手与上下文';
+
+  @override
+  String get settingsDestinationDataPrivacy => '数据与隐私';
+
+  @override
+  String get settingsDestinationAbout => '关于 Stroom';
+
+  @override
+  String get capabilitiesPageTitle => '能力管理';
+
+  @override
+  String get capabilitiesSkillsTab => '技能';
+
+  @override
+  String get capabilitiesToolsTab => '工具';
+
+  @override
+  String get capabilitiesBuiltInSection => '内置技能';
+
+  @override
+  String get capabilitiesMySkillsSection => '我的技能';
+
+  @override
+  String get capabilitiesGlobalSkills => '全局启用技能';
+
+  @override
+  String get capabilitiesNewSkillsDefaultAll => '新技能默认对所有助手启用。';
+
+  @override
+  String get capabilitiesIntelligentUiDescription => '仅保存偏好设置；此项不会自行添加指令或渲染界面。';
+
+  @override
+  String get capabilitiesAllAssistants => '对所有助手可用';
+
+  @override
+  String get capabilitiesManageAssistants => '管理助手权限';
+
+  @override
+  String get capabilitiesAssistantAccessSubtitle => '默认遵循全局权限，可在此单独关闭。';
+
+  @override
+  String get capabilitiesMcpServices => '服务';
+
+  @override
+  String get capabilitiesRestoreGlobal => '恢复全局设置';
+
+  @override
+  String get capabilitiesResetAssistant => '恢复助手默认权限';
+
+  @override
+  String capabilitiesAssistantUsage(int count) {
+    return '$count 个助手';
+  }
 }

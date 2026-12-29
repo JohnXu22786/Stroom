@@ -17,7 +17,13 @@ import '../widgets/constrained_text.dart';
 /// notifications. The switch is only enabled when the system permission is
 /// granted or provisionally granted.
 class NotificationSettingsPage extends ConsumerStatefulWidget {
-  const NotificationSettingsPage({super.key});
+  const NotificationSettingsPage({
+    super.key,
+    this.footer,
+    this.embedded = false,
+  });
+  final Widget? footer;
+  final bool embedded;
 
   @override
   ConsumerState<NotificationSettingsPage> createState() =>
@@ -284,6 +290,33 @@ class _NotificationSettingsPageState
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final list = ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        _buildSectionHeader(_strings.notificationSettingsEnvironment, theme),
+        const SizedBox(height: 8),
+        _buildPlatformDetectionCard(theme),
+        const SizedBox(height: 24),
+        _buildSectionHeader(
+          _strings.notificationSettingsPermissionSection,
+          theme,
+        ),
+        const SizedBox(height: 8),
+        _buildPermissionStatusCard(theme),
+        if (widget.footer != null) ...[
+          const SizedBox(height: 24),
+          widget.footer!,
+        ],
+        const SizedBox(height: 24),
+        _buildSectionHeader(_strings.notificationSettingsPlatformGuides, theme),
+        const SizedBox(height: 8),
+        _buildDescription(_strings.notificationSettingsGuideIntro, theme),
+        const SizedBox(height: 12),
+        _buildPlatformGuideCard(theme),
+        const SizedBox(height: 24),
+      ],
+    );
+    if (widget.embedded) return list;
     return Scaffold(
       appBar: AppBar(
         title: ConstrainedText(
@@ -293,31 +326,7 @@ class _NotificationSettingsPageState
         ),
         centerTitle: true,
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          _buildSectionHeader(_strings.notificationSettingsEnvironment, theme),
-          const SizedBox(height: 8),
-          _buildPlatformDetectionCard(theme),
-          const SizedBox(height: 24),
-          _buildSectionHeader(
-            _strings.notificationSettingsPermissionSection,
-            theme,
-          ),
-          const SizedBox(height: 8),
-          _buildPermissionStatusCard(theme),
-          const SizedBox(height: 24),
-          _buildSectionHeader(
-            _strings.notificationSettingsPlatformGuides,
-            theme,
-          ),
-          const SizedBox(height: 8),
-          _buildDescription(_strings.notificationSettingsGuideIntro, theme),
-          const SizedBox(height: 12),
-          _buildPlatformGuideCard(theme),
-          const SizedBox(height: 24),
-        ],
-      ),
+      body: list,
     );
   }
 
@@ -513,8 +522,9 @@ class _NotificationSettingsPageState
                   const SizedBox(width: 12),
                   Expanded(
                     child: FilledButton.tonalIcon(
-                      onPressed:
-                          _isCheckingPermission ? null : _requestPermission,
+                      onPressed: _isCheckingPermission
+                          ? null
+                          : _requestPermission,
                       icon: const Icon(Icons.notifications, size: 18),
                       label: ConstrainedText(
                         _strings.notificationSettingsRequestPermission,

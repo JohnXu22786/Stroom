@@ -16,10 +16,12 @@ Future<bool?> showMcpServerConfigDialog({
 }) {
   return showDialog<bool>(
     context: context,
-    builder: (_) => _McpServerConfigDialog(
-      entryId: entryId,
-      configIndex: configIndex,
-      groupId: groupId,
+    builder: (_) => ScaffoldMessenger(
+      child: _McpServerConfigDialog(
+        entryId: entryId,
+        configIndex: configIndex,
+        groupId: groupId,
+      ),
     ),
   );
 }

@@ -147,11 +147,13 @@ class SkillToolRequestBudget {
     required this.manualIds,
     required int initialChars,
     required this.maxChars,
+    this.isSkillAllowed,
   }) : _charsUsed = initialChars;
 
   final Set<String> allowedIds;
   final Set<String> manualIds;
   final int maxChars;
+  final Future<bool> Function(String id)? isSkillAllowed;
   final Set<String> _loadedIds = {};
   final Map<String, String> _loadedContents = {};
   int _charsUsed;
@@ -168,9 +170,16 @@ class SkillToolRequestBudget {
             );
             return;
           }
+          final allowedNow = isSkillAllowed == null
+              ? allowedIds.contains(id)
+              : await isSkillAllowed!(id);
+          if (!allowedNow) {
+            result.complete('Skill is not available to this assistant.');
+            return;
+          }
           final loadResult = await SkillToolService.loadSkillResult(
             id,
-            allowedIds: allowedIds,
+            allowedIds: {...allowedIds, id},
             manualIds: manualIds,
             loadedIds: _loadedIds,
           );

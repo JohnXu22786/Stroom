@@ -58,6 +58,7 @@ class SkillLibrary {
     required String name,
     String description = '',
     required String body,
+    bool defaultAllAssistants = true,
   }) async {
     _validate(name, description, body);
     late LocalSkill created;
@@ -68,6 +69,7 @@ class SkillLibrary {
         name: name.trim(),
         description: description.trim(),
         body: _normalizeLines(body),
+        defaultAllAssistants: defaultAllAssistants,
       );
       skills.add(created);
     });
@@ -92,6 +94,7 @@ class SkillLibrary {
         description: description.trim(),
         body: _normalizeLines(body),
         revision: skills[index].revision + 1,
+        defaultAllAssistants: skills[index].defaultAllAssistants,
       );
       skills[index] = updated;
     });

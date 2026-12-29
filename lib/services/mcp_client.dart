@@ -1033,6 +1033,7 @@ class McpClientManager {
   final Map<String, String> _toolActualNamesByPublishedName = {};
   final Map<String, Set<String>> _toolClientNamesByTool = {};
   final Map<String, Set<String>> _knownToolConfigIdsByName = {};
+  final Map<String, Set<String>> _publishedToolConfigIdsByName = {};
   final Map<String, Map<String, String>> _publishedToolNamesByClient = {};
   final Set<String> _aliasedToolNames = {};
 
@@ -1060,6 +1061,11 @@ class McpClientManager {
       ..addAll(reservedPlaceholderClientNames)
       ..addAll(clientNames);
     final currentConfigIds = validConfigIds.toSet();
+    for (final toolName in _publishedToolConfigIdsByName.keys.toList()) {
+      final configIds = _publishedToolConfigIdsByName[toolName]!
+        ..removeWhere((configId) => !currentConfigIds.contains(configId));
+      if (configIds.isEmpty) _publishedToolConfigIdsByName.remove(toolName);
+    }
     for (final toolName in _knownToolConfigIdsByName.keys.toList()) {
       final configIds = _knownToolConfigIdsByName[toolName]!
         ..removeWhere((configId) => !currentConfigIds.contains(configId));
@@ -1075,6 +1081,28 @@ class McpClientManager {
   /// Returns the configured server name for a placeholder tool, if any.
   String? getPlaceholderClientName(String toolName) =>
       _placeholderClientNames[toolName];
+
+  /// Published aliases only. Reading settings must never connect a client.
+  Map<String, String> get discoveredToolConfigIds => {
+    for (final route in _toolClientNames.entries)
+      if (_clientConfigIdsByName[route.value] case final String id)
+        route.key: id,
+  };
+
+  /// Returns the stable provider config identity for an MCP placeholder or a
+  /// discovered tool, retaining published aliases while that config remains
+  /// present so stale tool calls can still be permission checked.
+  String? getConfigIdForToolName(String toolName) {
+    final clientName =
+        getToolClientName(toolName) ?? getPlaceholderClientName(toolName);
+    final routedConfigId =
+        clientName == null ? null : _clientConfigIdsByName[clientName];
+    if (routedConfigId != null) return routedConfigId;
+    final publishedIds = _publishedToolConfigIdsByName[toolName];
+    if (publishedIds?.length == 1) return publishedIds!.single;
+    final knownIds = _knownToolConfigIdsByName[toolName];
+    return knownIds?.length == 1 ? knownIds!.single : null;
+  }
 
   /// Keeps dispatch order aligned with the active provider config order while
   /// preserving explicit routes for tools discovered on retained clients.
@@ -1179,6 +1207,12 @@ class McpClientManager {
         final publishedToolName = _aliasedToolNames.contains(actualToolName)
             ? _stableToolAlias(clientName, actualToolName, reservedNames)
             : actualToolName;
+        final configId = _clientConfigIdsByName[clientName];
+        if (configId != null) {
+          _publishedToolConfigIdsByName
+              .putIfAbsent(publishedToolName, () => <String>{})
+              .add(configId);
+        }
         _toolClientNames[publishedToolName] = clientName;
         _toolActualNamesByPublishedName[publishedToolName] = actualToolName;
         _publishedToolNamesByClient.putIfAbsent(

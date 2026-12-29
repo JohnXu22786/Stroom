@@ -110,6 +110,16 @@ Finder _readOnlyDescriptionValueFinder(String value) => find.descendant(
       matching: find.text(value),
     );
 
+Future<void> _openToolGroup(WidgetTester tester, String group) async {
+  for (final title in ['能力管理', '工具', group]) {
+    final item = find.text(title).first;
+    await tester.ensureVisible(item);
+    await tester.pumpAndSettle();
+    await tester.tap(item);
+    await tester.pumpAndSettle();
+  }
+}
+
 Future<void> _openCustomMcpConfig(
   WidgetTester tester, {
   Future<void>? updateGate,
@@ -162,7 +172,7 @@ Future<void> _openCustomMcpConfig(
     _buildTestApp(updateGate: updateGate, failUpdate: failUpdate),
   );
   await tester.pumpAndSettle();
-  await tester.tap(find.text('MCP（模型上下文协议）'));
+  await _openToolGroup(tester, '其他 MCP 服务');
   await tester.pumpAndSettle();
   await tester.tap(find.text('Custom MCP'));
   await tester.pumpAndSettle();
@@ -956,7 +966,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Navigate to the built-in Jina AI MCP server details page.
-      await tester.tap(find.text('MCP（模型上下文协议）'));
+      await _openToolGroup(tester, '搜索');
       await tester.pumpAndSettle();
       await tester.tap(find.text('Jina AI'));
       await tester.pumpAndSettle();
@@ -1063,7 +1073,7 @@ void main() {
         await tester.pumpWidget(_buildTestApp());
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('MCP（模型上下文协议）'));
+        await _openToolGroup(tester, '搜索');
         await tester.pumpAndSettle();
         await tester.tap(find.text('Jina AI'));
         await tester.pumpAndSettle();

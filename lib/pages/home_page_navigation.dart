@@ -286,7 +286,13 @@ extension _HomePageNavigationExt on _HomePageState {
       case AppPage.files:
         return const FilesPage();
       case AppPage.settings:
-        return const SettingsPage();
+        // The portrait shell extends behind its floating navigation bar.
+        return const SafeArea(
+          top: false,
+          left: false,
+          right: false,
+          child: SettingsPage(),
+        );
     }
   }
 }

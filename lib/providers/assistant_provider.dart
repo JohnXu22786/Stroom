@@ -729,6 +729,10 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
             : defaultToolNames != null
                 ? Set<String>.from(defaultToolNames)
                 : a.defaultToolNames,
+        skillIds: a.skillIds,
+        deniedSkillIds: a.deniedSkillIds,
+        deniedToolNames: a.deniedToolNames,
+        deniedMcpServiceIds: a.deniedMcpServiceIds,
         official: a.official,
         officialCatalogId: a.officialCatalogId,
         remoteCatalogUrl: a.remoteCatalogUrl,
@@ -763,6 +767,34 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
       );
     }).toList();
     _persist();
+  }
+
+  Future<bool> updateAssistantCapabilities({
+    required String id,
+    List<String>? skillIds,
+    Set<String>? deniedSkillIds,
+    Set<String>? deniedToolNames,
+    Set<String>? deniedMcpServiceIds,
+  }) async {
+    final assistant = state.where((item) => item.id == id).firstOrNull;
+    if (assistant == null) return false;
+    return saveAssistantDraft(
+      assistant.copyWith(
+        skillIds: skillIds == null ? null : List<String>.from(skillIds),
+        deniedSkillIds: deniedSkillIds == null
+            ? null
+            : Set<String>.unmodifiable(deniedSkillIds),
+        deniedToolNames: deniedToolNames == null
+            ? null
+            : Set<String>.unmodifiable(deniedToolNames),
+        deniedMcpServiceIds: deniedMcpServiceIds == null
+            ? null
+            : Set<String>.unmodifiable(deniedMcpServiceIds),
+        updatedAt: DateTime.now(),
+      ),
+      expectedUpdatedAt: assistant.updatedAt,
+      expectedAssistant: assistant,
+    );
   }
 
   /// Deletes an assistant by [id].

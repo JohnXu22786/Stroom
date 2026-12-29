@@ -60,4 +60,49 @@ void main() {
 
     expect(result, [allowed.id]);
   });
+
+  testWidgets('locked IDs stay visible and cannot be changed', (tester) async {
+    // ignore: invalid_use_of_visible_for_testing_member
+    SharedPreferences.setMockInitialValues({});
+    final skill = await SkillLibrary.instance.create(
+      name: 'Locked skill',
+      body: 'Global permissions are currently off.',
+    );
+    List<String>? result;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => Center(
+              child: FilledButton(
+                onPressed: () async {
+                  result = await SkillPicker.show(
+                    context,
+                    [skill.id],
+                    lockedIds: {skill.id},
+                  );
+                },
+                child: const Text('Open picker'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open picker'));
+    await tester.pumpAndSettle();
+    final lockedTile = tester.widget<CheckboxListTile>(
+      find.widgetWithText(CheckboxListTile, 'Locked skill'),
+    );
+    expect(lockedTile.value, isTrue);
+    expect(lockedTile.onChanged, isNull);
+
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(result, [skill.id]);
+  });
 }

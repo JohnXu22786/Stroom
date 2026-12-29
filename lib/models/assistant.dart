@@ -222,6 +222,11 @@ class Assistant {
   /// Ordered local skill IDs granted to this assistant.
   final List<String> skillIds;
 
+  /// Assistant-specific exceptions persist when global permissions change.
+  final Set<String> deniedSkillIds;
+  final Set<String> deniedToolNames;
+  final Set<String> deniedMcpServiceIds;
+
   /// Remote catalog identity and update settings. These are local marketplace
   /// metadata and are deliberately not part of the assistant prompt schema.
   final String? remoteCatalogUrl;
@@ -278,6 +283,9 @@ class Assistant {
     this.defaultProviderName,
     this.defaultToolNames,
     this.skillIds = const [],
+    this.deniedSkillIds = const {},
+    this.deniedToolNames = const {},
+    this.deniedMcpServiceIds = const {},
     this.remoteCatalogUrl,
     this.remoteFileUrl,
     this.remoteAssistantId,
@@ -332,6 +340,9 @@ class Assistant {
         if (defaultToolNames != null)
           'defaultToolNames': defaultToolNames!.toList(),
         if (skillIds.isNotEmpty) 'skillIds': skillIds,
+        if (deniedSkillIds.isNotEmpty) 'deniedSkillIds': deniedSkillIds.toList()..sort(),
+        if (deniedToolNames.isNotEmpty) 'deniedToolNames': deniedToolNames.toList()..sort(),
+        if (deniedMcpServiceIds.isNotEmpty) 'deniedMcpServiceIds': deniedMcpServiceIds.toList()..sort(),
         if (remoteCatalogUrl != null) 'remoteCatalogUrl': remoteCatalogUrl,
         if (remoteFileUrl != null) 'remoteFileUrl': remoteFileUrl,
         if (remoteAssistantId != null) 'remoteAssistantId': remoteAssistantId,
@@ -422,6 +433,9 @@ class Assistant {
       defaultProviderName: map['defaultProviderName'] as String?,
       defaultToolNames: defaultToolNames,
       skillIds: (map['skillIds'] as List?)?.whereType<String>().toList() ?? const [],
+      deniedSkillIds: (map['deniedSkillIds'] as List?)?.whereType<String>().toSet() ?? const {},
+      deniedToolNames: (map['deniedToolNames'] as List?)?.whereType<String>().toSet() ?? const {},
+      deniedMcpServiceIds: (map['deniedMcpServiceIds'] as List?)?.whereType<String>().toSet() ?? const {},
       remoteCatalogUrl: map['remoteCatalogUrl'] as String?,
       remoteFileUrl: map['remoteFileUrl'] as String?,
       remoteAssistantId: map['remoteAssistantId'] as String?,
@@ -482,6 +496,9 @@ class Assistant {
     Set<String>? defaultToolNames,
     bool clearDefaultToolNames = false,
     List<String>? skillIds,
+    Set<String>? deniedSkillIds,
+    Set<String>? deniedToolNames,
+    Set<String>? deniedMcpServiceIds,
     String? remoteCatalogUrl,
     String? remoteFileUrl,
     String? remoteAssistantId,
@@ -543,6 +560,9 @@ class Assistant {
             ? null
             : defaultToolNames ?? this.defaultToolNames,
         skillIds: skillIds ?? this.skillIds,
+        deniedSkillIds: deniedSkillIds ?? this.deniedSkillIds,
+        deniedToolNames: deniedToolNames ?? this.deniedToolNames,
+        deniedMcpServiceIds: deniedMcpServiceIds ?? this.deniedMcpServiceIds,
         remoteCatalogUrl: remoteCatalogUrl ?? this.remoteCatalogUrl,
         remoteFileUrl:
             clearRemoteFileUrl ? null : remoteFileUrl ?? this.remoteFileUrl,

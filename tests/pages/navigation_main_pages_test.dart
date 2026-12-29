@@ -698,12 +698,12 @@ void main() {
       await _pumpPageAnimations(tester);
       expect(find.byKey(const Key('files_page')), findsOneWidget);
 
-      // Tap "设置" in the rail to go to the Settings page. Its "常规设置" section
+      // Tap "设置" in the rail to go to the Settings page. Its "通用" section
       // header proves the Settings page actually opened (the "设置" label
       // itself would match the rail even if navigation never happened).
       await tester.tap(_mainNavDestination('设置'));
       await _pumpPageAnimations(tester);
-      expect(find.text('常规设置'), findsOneWidget);
+      expect(find.text('通用'), findsOneWidget);
     });
 
     testWidgets(
@@ -767,7 +767,7 @@ void main() {
 
       final lastSettingsOption = find.text(
         AppLocalizations.of(tester.element(find.byType(HomePage)))!
-            .aboutOpenSourceLicenses,
+            .settingsDestinationAbout,
       );
       await tester.ensureVisible(lastSettingsOption);
       await tester.pump();

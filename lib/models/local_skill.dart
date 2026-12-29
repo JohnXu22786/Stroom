@@ -6,12 +6,17 @@ class LocalSkill {
   final String body;
   final int revision;
 
+  /// New local skills default to every assistant. Older records keep their
+  /// explicit assistant bindings during migration.
+  final bool defaultAllAssistants;
+
   const LocalSkill({
     required this.id,
     required this.name,
     required this.description,
     required this.body,
     this.revision = 1,
+    this.defaultAllAssistants = false,
   });
 
   Map<String, Object?> toMap() => {
@@ -20,6 +25,7 @@ class LocalSkill {
     'description': description,
     'body': body,
     'revision': revision,
+    if (defaultAllAssistants) 'defaultAllAssistants': true,
   };
 
   factory LocalSkill.fromMap(Map<String, Object?> map) {
@@ -50,6 +56,7 @@ class LocalSkill {
       description: description.trim(),
       body: body.replaceAll('\r\n', '\n').replaceAll('\r', '\n'),
       revision: revision,
+      defaultAllAssistants: map['defaultAllAssistants'] == true,
     );
   }
 }

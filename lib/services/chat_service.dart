@@ -26,6 +26,7 @@ import 'chat_retry_policy.dart' show retryRateLimitedStream;
 import 'mcp_client.dart';
 import 'app_log_service.dart';
 import 'skill_tool_service.dart';
+import 'capability_permissions.dart';
 
 part 'chat_service_tools.dart';
 part 'chat_service_streaming.dart';
@@ -478,14 +479,17 @@ class ChatService {
   final Set<String> _loadedSkillIds = {};
   final Set<String> _skillContentsForRedaction = {};
   SkillToolRequestBudget? _skillRequestBudget;
+  String? _activeAssistantId;
 
   void setSkillAccess({
     required Iterable<String> allowedIds,
+    String? assistantId,
     Iterable<String> manualIds = const [],
     bool loadToolEnabled = false,
     int initialChars = 0,
   }) {
     _authorizedSkillIds = Set<String>.unmodifiable(allowedIds);
+    _activeAssistantId = assistantId;
     _manualSkillIds = Set<String>.unmodifiable(manualIds);
     _loadSkillToolEnabled = loadToolEnabled;
     _skillRequestBudget = SkillToolRequestBudget(
@@ -493,6 +497,10 @@ class ChatService {
       manualIds: _manualSkillIds,
       initialChars: initialChars,
       maxChars: SkillToolService.maxManualPromptChars,
+      isSkillAllowed: assistantId == null
+          ? null
+          : (id) => CapabilityPermissionStore.instance
+              .allowsSkillForAssistantId(assistantId, id),
     );
   }
 

@@ -366,16 +366,35 @@ extension _ChatPageStreamingExt on _ChatPageState {
       _adapter.setAssistantSettings(null, convId: effectiveConvId);
       _adapter.setAssistantCustomParams(null, convId: effectiveConvId);
     }
+    final entriesState = ref.read(providerEntriesProvider);
     final allTools = _adapter.getAllToolDefinitions();
     final enabledTools = ref.read(enabledToolNamesProvider);
-    var availableTools = allTools;
+    var availableTools = allTools.where((tool) {
+      final configId = _adapter.mcpConfigIdForToolName(tool.name) ??
+          mcpConfigIdForToolName(tool.name, entriesState);
+      return assistantAllowsTool(
+            selectedAssistant,
+            tool.name,
+            mcpConfigId: configId,
+          ) &&
+          toolIsGloballyAvailable(
+            tool.name,
+            entriesState,
+            mcpConfigId: configId,
+          );
+    }).toList(growable: false);
+    final authorizedSkillIds = selectedAssistant == null
+        ? const <String>{}
+        : await CapabilityPermissionStore.instance.allowedSkillIdsFor(selectedAssistant);
     final canOfferSkillTool = selectedAssistant != null &&
-        selectedAssistant.skillIds.isNotEmpty &&
+        authorizedSkillIds.isNotEmpty &&
+        assistantAllowsTool(selectedAssistant, kLoadSkillToolName) &&
+        toolIsGloballyAvailable(kLoadSkillToolName, entriesState) &&
         enabledTools.contains(kLoadSkillToolName) &&
-        allTools.every((tool) => tool.name != kLoadSkillToolName);
+        availableTools.every((tool) => tool.name != kLoadSkillToolName);
     if (canOfferSkillTool) {
       try {
-        final allowedIds = selectedAssistant.skillIds.toSet();
+        final allowedIds = authorizedSkillIds;
         final skills = (await SkillLibrary.instance.list())
             .where((skill) => allowedIds.contains(skill.id))
             .toList(growable: false);
@@ -383,7 +402,7 @@ extension _ChatPageStreamingExt on _ChatPageState {
           final skillTool = SkillToolService.definitionForSkills(skills);
           if (manualSkillPrompt.length + skillTool.description.length <=
               SkillToolService.maxManualPromptChars) {
-            availableTools = [...allTools, skillTool];
+            availableTools = [...availableTools, skillTool];
           }
         }
       } catch (_) {
@@ -392,9 +411,21 @@ extension _ChatPageStreamingExt on _ChatPageState {
     }
     final filteredTools = availableTools
         .where((tool) => enabledTools.contains(tool.name))
+        .where((tool) {
+          final configId = _adapter.mcpConfigIdForToolName(tool.name) ??
+              mcpConfigIdForToolName(tool.name, entriesState);
+          return assistantAllowsTool(
+                selectedAssistant,
+                tool.name,
+                mcpConfigId: configId,
+              ) &&
+              toolIsGloballyAvailable(
+                tool.name,
+                entriesState,
+                mcpConfigId: configId,
+              );
+        })
         .toList();
-    final authorizedSkillIds =
-        selectedAssistant?.skillIds.toSet() ?? const <String>{};
     final manualSkillIdsAllowed =
         manualSkillIds.where(authorizedSkillIds.contains).toSet();
     final scopedManualSkillPrompt =
@@ -490,6 +521,7 @@ extension _ChatPageStreamingExt on _ChatPageState {
         replaceHistoryOnError: replaceHistoryOnError,
         tools: filteredTools,
         manualSkillIds: manualSkillIdsAllowed.toList(),
+        authorizedSkillIds: authorizedSkillIds,
         skillPrompt: scopedManualSkillPrompt,
         assistant: selectedAssistant,
         reasoning: reasoning,

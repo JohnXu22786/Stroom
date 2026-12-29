@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/settings_page.dart';
+import 'package:stroom/pages/notification_settings_page.dart';
 import 'package:stroom/providers/temporary_conversation_settings_provider.dart';
 
 void main() {
@@ -14,7 +15,7 @@ void main() {
   testWidgets('retention setting and picker remain usable on a narrow screen', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(320, 720);
+    tester.view.physicalSize = const Size(320, 2000);
     tester.view.devicePixelRatio = 1;
     addTearDown(() {
       tester.view.resetPhysicalSize();
@@ -41,8 +42,53 @@ void main() {
     final strings = AppLocalizations.of(
       tester.element(find.byType(SettingsPage)),
     )!;
+    final notificationDestination = find.text(
+      strings.settingsDestinationNotificationsBackground,
+    );
+    expect(find.byType(ListTile), findsNWidgets(7));
+    expect(find.text(strings.temporaryConversationRetention), findsNothing);
+    expect(find.text(strings.settingsBackgroundOptimization), findsNothing);
+    await tester.scrollUntilVisible(
+      notificationDestination,
+      160,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(notificationDestination);
+    await tester.pump();
+    await tester.tap(
+      find
+          .ancestor(
+            of: notificationDestination,
+            matching: find.byType(ListTile),
+          )
+          .first,
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    tester.view.physicalSize = const Size(320, 720);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(NotificationSettingsPage), findsOneWidget);
+    expect(
+      tester
+          .widget<NotificationSettingsPage>(
+            find.byType(NotificationSettingsPage),
+          )
+          .footer,
+      isNotNull,
+    );
     final setting = find.text(strings.temporaryConversationRetention);
+    await tester.scrollUntilVisible(
+      setting,
+      220,
+      scrollable: find
+          .descendant(
+            of: find.byType(NotificationSettingsPage),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pump();
     expect(setting, findsOneWidget);
+    expect(find.text(strings.settingsBackgroundOptimization), findsOneWidget);
     final description = find.text(
       strings.temporaryConversationRetentionDescription,
     );
@@ -54,13 +100,8 @@ void main() {
     final retentionRow = find
         .ancestor(of: setting, matching: find.byType(InkWell))
         .first;
-    final settingsList = find.byType(ListView);
-    for (var i = 0; i < 30 && tester.getCenter(retentionRow).dy > 360; i++) {
-      await tester.drag(settingsList, const Offset(0, -100));
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    expect(tester.getCenter(retentionRow).dy, lessThan(720));
-    expect(tester.getRect(retentionRow).bottom, greaterThan(0));
+    await tester.ensureVisible(retentionRow);
+    await tester.pump();
     await tester.tap(retentionRow);
     await tester.pump(const Duration(milliseconds: 300));
     expect(
@@ -85,6 +126,8 @@ void main() {
       100,
       scrollable: pickerScrollable,
     );
+    await tester.ensureVisible(durationOption);
+    await tester.pump();
     await tester.tap(durationOption);
     await tester.pump(const Duration(milliseconds: 100));
     expect(

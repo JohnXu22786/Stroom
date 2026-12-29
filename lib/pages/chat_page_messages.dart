@@ -736,7 +736,7 @@ extension _ChatPageMessagesExt on _ChatPageState {
   /// completes in [_initialize], so that MCP tools discovered asynchronously
   /// are immediately visible and enabled (badge/list show the full count)
   /// instead of staying OFF until the next conversation switch.
-  void _resolveEnabledToolsForActiveConversation() {
+  Future<void> _resolveEnabledToolsForActiveConversation() async {
     final activeId = ref.read(activeConversationIdProvider);
     if (activeId == null) return;
     final convs = ref.read(conversationsProvider);
@@ -750,11 +750,21 @@ extension _ChatPageMessagesExt on _ChatPageState {
       sessionAssistant: ref.read(selectedAssistantProvider),
       assistants: ref.read(assistantProvider),
     );
+    var selectedSkillIds = const <String>{};
+    if (selectedAssistant != null) {
+      try {
+        selectedSkillIds = await ref.read(
+          effectiveAssistantSkillIdsProvider(selectedAssistant.id).future,
+        );
+      } catch (_) {
+        selectedSkillIds = const {};
+      }
+    }
     final allTools = _adapter.getAllToolDefinitions();
     final selectableTools = [
       ...allTools,
       if (selectedAssistant != null &&
-          selectedAssistant.skillIds.isNotEmpty &&
+          selectedSkillIds.isNotEmpty &&
           allTools.every((tool) => tool.name != kLoadSkillToolName))
         SkillToolService.definition,
     ];

@@ -12672,6 +12672,121 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get temporaryConversationDuration24Hours => '24시간';
+
+  @override
+  String get settingsSearchHint => '설정 검색';
+
+  @override
+  String get capabilitiesSettingsTitle => '기능 관리';
+
+  @override
+  String get settingsGroupGeneral => '일반';
+
+  @override
+  String get settingsGroupModelConversation => '모델 및 대화';
+
+  @override
+  String get settingsGroupDataApp => '데이터 및 앱';
+
+  @override
+  String get settingsDestinationNotificationsBackground => '알림 및 백그라운드';
+
+  @override
+  String get settingsDestinationProviderSettings => '공급자 설정';
+
+  @override
+  String get settingsDestinationSystemAssistantContext => '시스템 도우미 및 컨텍스트';
+
+  @override
+  String get settingsDestinationDataPrivacy => '데이터 및 개인정보';
+
+  @override
+  String get settingsDestinationAbout => 'Stroom 정보';
+
+  @override
+  String get providerSearchServicesAndTools => '서비스 및 도구 검색';
+
+  @override
+  String get providerClearSearch => '검색 지우기';
+
+  @override
+  String get providerManageGroups => '그룹 관리';
+
+  @override
+  String providerSearchGroupSummary(int count) {
+    return '도구 $count개 · 웹 검색 및 검색 서비스';
+  }
+
+  @override
+  String providerMcpGroupSummary(int count) {
+    return '서비스 $count개';
+  }
+
+  @override
+  String get providerTodoToolTitle => '할 일';
+
+  @override
+  String get capabilitiesPageTitle => '기능 관리';
+
+  @override
+  String get capabilitiesSkillsTab => '스킬';
+
+  @override
+  String get capabilitiesToolsTab => '도구';
+
+  @override
+  String get capabilitiesBuiltInSection => '기본 제공 스킬';
+
+  @override
+  String get capabilitiesMySkillsSection => '내 스킬';
+
+  @override
+  String get capabilitiesGlobalSkills => '모든 스킬 활성화';
+
+  @override
+  String get capabilitiesNewSkillsDefaultAll => '새 스킬은 기본적으로 모든 어시스턴트에 활성화됩니다.';
+
+  @override
+  String get capabilitiesIntelligentUiDescription =>
+      '설정만 저장합니다. 지침을 추가하거나 화면을 그리지 않습니다.';
+
+  @override
+  String get capabilitiesAllAssistants => '모든 어시스턴트에서 사용 가능';
+
+  @override
+  String get capabilitiesManageAssistants => '어시스턴트 권한 관리';
+
+  @override
+  String get capabilitiesAssistantAccessSubtitle => '여기에서 끄지 않으면 전역 권한을 따릅니다.';
+
+  @override
+  String get capabilitiesMcpServices => '서비스';
+
+  @override
+  String get capabilitiesRestoreGlobal => '전역 설정 복원';
+
+  @override
+  String get capabilitiesResetAssistant => '어시스턴트 기본 권한 복원';
+
+  @override
+  String capabilitiesAssistantUsage(int count) {
+    return '어시스턴트 $count개';
+  }
+
+  @override
+  String get capabilitiesAssistantScope => '적용 대상';
+
+  @override
+  String get capabilitiesAssistantFollowGlobal => '전역 설정 따름';
+
+  @override
+  String get capabilitiesAssistantEnabled => '이 어시스턴트에서 켬';
+
+  @override
+  String get capabilitiesAssistantDisabled => '이 어시스턴트에서 끔';
+
+  @override
+  String get capabilitiesDisabledGlobally => '전체 사용 중지';
 }
 
 /// The translations for Korean, as used in Republic of Korea (`ko_KR`).
@@ -25341,4 +25456,119 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get temporaryConversationDuration24Hours => '24시간';
+
+  @override
+  String get settingsSearchHint => '설정 검색';
+
+  @override
+  String get capabilitiesSettingsTitle => '기능 관리';
+
+  @override
+  String get settingsGroupGeneral => '일반';
+
+  @override
+  String get settingsGroupModelConversation => '모델 및 대화';
+
+  @override
+  String get settingsGroupDataApp => '데이터 및 앱';
+
+  @override
+  String get settingsDestinationNotificationsBackground => '알림 및 백그라운드';
+
+  @override
+  String get settingsDestinationProviderSettings => '공급자 설정';
+
+  @override
+  String get settingsDestinationSystemAssistantContext => '시스템 도우미 및 컨텍스트';
+
+  @override
+  String get settingsDestinationDataPrivacy => '데이터 및 개인정보';
+
+  @override
+  String get settingsDestinationAbout => 'Stroom 정보';
+
+  @override
+  String get providerSearchServicesAndTools => '서비스 및 도구 검색';
+
+  @override
+  String get providerClearSearch => '검색 지우기';
+
+  @override
+  String get providerManageGroups => '그룹 관리';
+
+  @override
+  String providerSearchGroupSummary(int count) {
+    return '도구 $count개 · 웹 검색 및 검색 서비스';
+  }
+
+  @override
+  String providerMcpGroupSummary(int count) {
+    return '서비스 $count개';
+  }
+
+  @override
+  String get providerTodoToolTitle => '할 일';
+
+  @override
+  String get capabilitiesPageTitle => '기능 관리';
+
+  @override
+  String get capabilitiesSkillsTab => '스킬';
+
+  @override
+  String get capabilitiesToolsTab => '도구';
+
+  @override
+  String get capabilitiesBuiltInSection => '기본 제공 스킬';
+
+  @override
+  String get capabilitiesMySkillsSection => '내 스킬';
+
+  @override
+  String get capabilitiesGlobalSkills => '모든 스킬 활성화';
+
+  @override
+  String get capabilitiesNewSkillsDefaultAll => '새 스킬은 기본적으로 모든 어시스턴트에 활성화됩니다.';
+
+  @override
+  String get capabilitiesIntelligentUiDescription =>
+      '설정만 저장합니다. 지침을 추가하거나 화면을 그리지 않습니다.';
+
+  @override
+  String get capabilitiesAllAssistants => '모든 어시스턴트에서 사용 가능';
+
+  @override
+  String get capabilitiesManageAssistants => '어시스턴트 권한 관리';
+
+  @override
+  String get capabilitiesAssistantAccessSubtitle => '여기에서 끄지 않으면 전역 권한을 따릅니다.';
+
+  @override
+  String get capabilitiesMcpServices => '서비스';
+
+  @override
+  String get capabilitiesRestoreGlobal => '전역 설정 복원';
+
+  @override
+  String get capabilitiesResetAssistant => '어시스턴트 기본 권한 복원';
+
+  @override
+  String capabilitiesAssistantUsage(int count) {
+    return '어시스턴트 $count개';
+  }
+
+  @override
+  String get capabilitiesAssistantScope => '적용 대상';
+
+  @override
+  String get capabilitiesAssistantFollowGlobal => '전역 설정 따름';
+
+  @override
+  String get capabilitiesAssistantEnabled => '이 어시스턴트에서 켬';
+
+  @override
+  String get capabilitiesAssistantDisabled => '이 어시스턴트에서 끔';
+
+  @override
+  String get capabilitiesDisabledGlobally => '전체 사용 중지';
 }

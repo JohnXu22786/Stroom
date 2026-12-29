@@ -1,3 +1,4 @@
+import '../services/assistant_tool_policy.dart' show reconcileAssistantSkillSelection;
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -8,10 +9,13 @@ import 'package:stroom/widgets/stroom_menu_style.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/assistant.dart';
+import '../models/local_skill.dart';
 import '../providers/assistant_provider.dart';
 import '../providers/chat_manager_provider.dart';
 import '../providers/provider_config.dart';
 import '../services/chat_adapter.dart' show resolveModelRef;
+import '../services/capability_permissions.dart';
+import '../services/skill_library.dart';
 import '../widgets/code_editor_field.dart';
 import 'assistant/assistant_defaults_tab.dart';
 import 'assistant/assistant_shared.dart';
@@ -165,11 +169,19 @@ class ChatTabVisibility extends InheritedWidget {
 }
 
 /// Opens the localized create-assistant form.
-void showCreateAssistantDialog(
+Future<void> showCreateAssistantDialog(
   BuildContext context,
   WidgetRef ref, {
   ValueChanged<Assistant>? onCreated,
-}) {
+}) async {
+  final permissions = await CapabilityPermissionStore.instance.read();
+  final skills = permissions.skillsEnabled
+      ? const <LocalSkill>[]
+      : await SkillLibrary.instance.list();
+  if (!context.mounted) return;
+  final lockedSkillIds = permissions.skillsEnabled
+      ? Set<String>.from(permissions.disabledSkillIds)
+      : skills.map((skill) => skill.id).toSet();
   final nameController = TextEditingController();
   final initialPrompt = AppLocalizations.of(context)!.assistantDefaultPrompt;
   final promptController = TextEditingController(text: initialPrompt);
@@ -347,6 +359,7 @@ void showCreateAssistantDialog(
             selectedEmoji: selectedEmoji,
             onEmojiSelected: (e) => setDlgState(() => selectedEmoji = e),
             skillIds: selectedSkillIds,
+            lockedSkillIds: lockedSkillIds,
             onSkillIdsChanged: (ids) =>
                 setDlgState(() => selectedSkillIds = ids),
             nameError: nameError,

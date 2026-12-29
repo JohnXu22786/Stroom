@@ -178,6 +178,23 @@ void main() {
   });
 
   group('McpClientManager', () {
+    test('permission view reads routed aliases without connecting', () {
+      final manager = McpClientManager();
+      final client = McpClient(config: McpServerConfig.sse(
+        name: 'Test', url: 'http://localhost:3001/sse',
+      ));
+      manager.addClient('server', client);
+      manager.setPlaceholderClientNames(
+        {'search': 'server'},
+        configIdsByClientName: {'server': 'stable-id'},
+        validConfigIds: ['stable-id'],
+      );
+      manager.routeToolsToClient('server', ['lookup']);
+      expect(manager.discoveredToolConfigIds, {'lookup': 'stable-id'});
+      manager.removeClient('server');
+      expect(manager.discoveredToolConfigIds, isEmpty);
+    });
+
     test('adds and removes clients', () {
       final manager = McpClientManager();
       final config = McpServerConfig.sse(
