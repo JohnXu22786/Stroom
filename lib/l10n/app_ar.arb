@@ -1022,50 +1022,17 @@
   "taskFlowCardRetryAsNew": "إعادة المحاولة كتنفيذ جديد",
   "taskFlowCheckpointTitle": "نقاط الحفظ",
   "taskFlowCheckpointLastSuccess": "آخر خطوة ناجحة: {step}",
-  "@taskFlowCheckpointLastSuccess": {
-    "placeholders": {
-      "step": {
-        "type": "String"
-      }
-    }
-  },
+  "@taskFlowCheckpointLastSuccess": {"placeholders": {"step": {"type": "String"}}},
   "taskFlowCheckpointInitialInput": "الإدخال الأولي",
   "taskFlowCheckpointOutput": "مخرج محفوظ",
   "taskFlowCheckpointMappedStep": "نتائج العناصر في {step}",
-  "@taskFlowCheckpointMappedStep": {
-    "placeholders": {
-      "step": {
-        "type": "String"
-      }
-    }
-  },
+  "@taskFlowCheckpointMappedStep": {"placeholders": {"step": {"type": "String"}}},
   "taskFlowCheckpointItem": "العنصر {index} · {source}",
-  "@taskFlowCheckpointItem": {
-    "placeholders": {
-      "index": {
-        "type": "int"
-      },
-      "source": {
-        "type": "String"
-      }
-    }
-  },
+  "@taskFlowCheckpointItem": {"placeholders": {"index": {"type": "int"}, "source": {"type": "String"}}},
   "taskFlowCheckpointUnavailable": "{type} · غير متاح",
-  "@taskFlowCheckpointUnavailable": {
-    "placeholders": {
-      "type": {
-        "type": "String"
-      }
-    }
-  },
+  "@taskFlowCheckpointUnavailable": {"placeholders": {"type": {"type": "String"}}},
   "taskFlowCheckpointMissingFile": "نقطة الحفظ «{name}» غير متاحة. يمكنك إعادة المحاولة كتنفيذ جديد.",
-  "@taskFlowCheckpointMissingFile": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
+  "@taskFlowCheckpointMissingFile": {"placeholders": {"name": {"type": "String"}}},
   "taskFlowCheckpointUnknownFile": "ملف",
   "taskFlowCardDeleteRecord": "حذف سجل مسار المهام",
   "taskFlowCardDeleteBatchConfirm": "سيؤدي حذف هذا التشغيل إلى إلغاء المهام غير المكتملة في الدفعة ومسح سجلات المهام الفرعية. هل تريد الحذف؟",
@@ -5455,12 +5422,8 @@
   "bgTaskOcrRequestSizeExceeded": "حجم JSON لطلب OCR هو {encodedBytes} بايت، ويتجاوز الحد المُعدّ البالغ {budgetBytes} بايت.",
   "@bgTaskOcrRequestSizeExceeded": {
     "placeholders": {
-      "encodedBytes": {
-        "type": "int"
-      },
-      "budgetBytes": {
-        "type": "int"
-      }
+      "encodedBytes": {"type": "int"},
+      "budgetBytes": {"type": "int"}
     }
   },
   "bgTaskOcrError": "فشل OCR: {details}",
@@ -7219,17 +7182,11 @@
     }
   },
   "ocrSamplingTemperatureOutOfRange": "قيمة درجة الحرارة المحفوظة خارج النطاق 0–2. حرّك شريط التمرير أو عطّل الخيار قبل الحفظ.",
-  "@ocrSamplingTemperatureOutOfRange": {
-    "description": "Explains how to repair an invalid stored OCR temperature."
-  },
+  "@ocrSamplingTemperatureOutOfRange": {"description": "Explains how to repair an invalid stored OCR temperature."},
   "ocrSamplingTopPOutOfRange": "قيمة top-P المحفوظة خارج النطاق 0–1. حرّك شريط التمرير أو عطّل الخيار قبل الحفظ.",
-  "@ocrSamplingTopPOutOfRange": {
-    "description": "Explains how to repair an invalid stored OCR top-P value."
-  },
+  "@ocrSamplingTopPOutOfRange": {"description": "Explains how to repair an invalid stored OCR top-P value."},
   "ocrSamplingSliderRepairRequired": "اضبط كل شريط تمرير لقيمة أخذ عينات خارج النطاق أو عطّل الخيار قبل الحفظ.",
-  "@ocrSamplingSliderRepairRequired": {
-    "description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."
-  },
+  "@ocrSamplingSliderRepairRequired": {"description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."},
   "endpointResponsesApi": "OpenAI Responses API",
   "providerResponsesEndpointHelp": "استخدم عنوان Responses المُعدّ لهذا المزوّد، مثل /v1/responses. يرسل Stroom العنوان كما هو.",
   "assistantSchemaNonEmptyString": "Non-empty string",

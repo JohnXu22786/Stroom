@@ -10,7 +10,7 @@ import 'package:stroom/services/notification_service.dart';
 
 class _RejectNotificationWriteStore extends InMemorySharedPreferencesStore {
   _RejectNotificationWriteStore.withData(Map<String, Object> data)
-    : super.withData(data);
+      : super.withData(data);
 
   @override
   Future<bool> setValue(String valueType, String key, Object value) async {
@@ -22,7 +22,7 @@ class _RejectNotificationWriteStore extends InMemorySharedPreferencesStore {
 class _DelayedRejectNotificationWriteStore
     extends InMemorySharedPreferencesStore {
   _DelayedRejectNotificationWriteStore.withData(Map<String, Object> data)
-    : super.withData(data);
+      : super.withData(data);
 
   final firstWriteStarted = Completer<void>();
   final rejectFirstWrite = Completer<void>();
@@ -41,7 +41,7 @@ class _DelayedRejectNotificationWriteStore
 
 class _DelayedInboxWriteStore extends InMemorySharedPreferencesStore {
   _DelayedInboxWriteStore.withData(Map<String, Object> data)
-    : super.withData(data);
+      : super.withData(data);
 
   final firstWriteStarted = Completer<void>();
   final releaseFirstWrite = Completer<void>();
@@ -78,8 +78,8 @@ void main() {
       SharedPreferences.setMockInitialValues({'notifications_enabled': true});
       SharedPreferencesStorePlatform.instance =
           _RejectNotificationWriteStore.withData({
-            'flutter.notifications_enabled': true,
-          });
+        'flutter.notifications_enabled': true,
+      });
 
       final container = ProviderContainer();
       addTearDown(container.dispose);
@@ -242,7 +242,8 @@ void main() {
     await arrival;
 
     final persisted = jsonDecode(
-      (await store.getAll())['flutter.in_app_notification_events_v1']! as String,
+      (await store.getAll())['flutter.in_app_notification_events_v1']!
+          as String,
     ) as List;
     expect(persisted.whereType<Map>().map((row) => row['eventId']), [
       'new:failed:300',

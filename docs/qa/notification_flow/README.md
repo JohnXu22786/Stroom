@@ -1,10 +1,10 @@
 # In-app notification flow QA
 
 The screenshots in this folder render the production overlay with two sample
-task results in light and dark Material 3 themes. The fixtures stay in the
+task results, including a retry and an open-result action, in light and dark Material 3 themes. The fixtures stay in the
 widget test and never enter the persisted inbox.
 
-Regenerate the six screenshots with:
+Regenerate the eight screenshots with:
 
 ```sh
 flutter test --no-pub tests/widgets/notification_flow_capture_test.dart

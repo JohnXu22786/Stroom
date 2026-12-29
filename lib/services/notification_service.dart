@@ -95,27 +95,24 @@ class NotificationService {
   }
 
   Future<void> setInAppEnabled(bool value) {
-    final completer = Completer<void>();
-    _inAppNotificationSettingQueue = _inAppNotificationSettingQueue.then((
-      _,
-    ) async {
+    final write = _inAppNotificationSettingQueue.then((_) async {
       final prefs = await SharedPreferences.getInstance();
       final previousValue = prefs.getBool(_inAppNotificationsEnabledKey);
       try {
         if (!await prefs.setBool(_inAppNotificationsEnabledKey, value)) {
           throw StateError('Failed to save in-app notification setting.');
         }
-        completer.complete();
-      } catch (error, stackTrace) {
+      } catch (_) {
         if (previousValue == null) {
           await prefs.remove(_inAppNotificationsEnabledKey);
         } else {
           await prefs.setBool(_inAppNotificationsEnabledKey, previousValue);
         }
-        completer.completeError(error, stackTrace);
+        rethrow;
       }
     });
-    return completer.future;
+    _inAppNotificationSettingQueue = write.catchError((Object _) {});
+    return write;
   }
 
   /// Callback for in-app notification display.
@@ -125,7 +122,7 @@ class NotificationService {
   /// Receives every in-app-enabled event for persistence. [announce] is true
   /// only when the app was visible at completion time.
   void Function(NotificationPayload payload, bool announce)?
-  onNotificationEvent;
+      onNotificationEvent;
 
   set onNotificationTap(void Function(NotificationTapTarget target)? handler) {
     _notificationTapHandler = handler;
@@ -335,8 +332,7 @@ class NotificationService {
 
     final eventTime = occurredAt ?? DateTime.now();
     final payload = NotificationPayload(
-      eventId:
-          eventId ??
+      eventId: eventId ??
           '$taskId:${success ? "completed" : "failed"}:${eventTime.microsecondsSinceEpoch}',
       taskId: taskId,
       type: success
@@ -394,10 +390,14 @@ class NotificationService {
       final title = payload.success
           ? strings.notificationTaskCompletedTitle(payload.typeLabel)
           : strings.notificationTaskFailedTitle(payload.typeLabel);
+      // Keep local paths and URLs out of notification centre and lock screens.
+      final displayTitle = payload.title.contains(RegExp(r'[/\\]'))
+          ? payload.typeLabel
+          : payload.title;
       final body = payload.success
-          ? strings.notificationTaskCompletedBody(payload.title)
+          ? strings.notificationTaskCompletedBody(displayTitle)
           : strings.notificationTaskFailedBody(
-              payload.title,
+              displayTitle,
               strings.notificationUnknownError,
             );
 
@@ -441,8 +441,7 @@ class NotificationService {
       try {
         final prefs = await SharedPreferences.getInstance();
         final currentSecond = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-        final firstId =
-            _notificationIdNamespaceStart >
+        final firstId = _notificationIdNamespaceStart >
                 currentSecond + _legacyNotificationIdSafetyMargin
             ? _notificationIdNamespaceStart
             : currentSecond + _legacyNotificationIdSafetyMargin;
@@ -594,13 +593,13 @@ class NotificationPayload {
   DateTime get timestamp => createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
 
   Map<String, Object?> toJson() => {
-    'eventId': eventId,
-    'taskId': taskId,
-    'type': type.name,
-    'title': title,
-    'typeLabel': typeLabel,
-    'createdAt': timestamp.millisecondsSinceEpoch,
-  };
+        'eventId': eventId,
+        'taskId': taskId,
+        'type': type.name,
+        'title': title,
+        'typeLabel': typeLabel,
+        'createdAt': timestamp.millisecondsSinceEpoch,
+      };
 
   factory NotificationPayload.fromJson(Map<String, dynamic> json) {
     final typeName = json['type'];
@@ -855,8 +854,7 @@ class _InAppNotificationBannerState extends State<InAppNotificationBanner>
                             );
                             final direction = Directionality.of(context);
                             final textScaler = MediaQuery.textScalerOf(context);
-                            final locale =
-                                widget.locale ??
+                            final locale = widget.locale ??
                                 Localizations.maybeLocaleOf(context);
                             final painter = TextPainter(
                               text: TextSpan(
@@ -881,16 +879,15 @@ class _InAppNotificationBannerState extends State<InAppNotificationBanner>
                             )..layout();
                             final overflow = painter.didExceedMaxLines
                                 ? (measured.width - constraints.maxWidth)
-                                      .clamp(0.0, double.infinity)
-                                      .toDouble()
+                                    .clamp(0.0, double.infinity)
+                                    .toDouble()
                                 : 0.0;
                             final reducedMotion =
                                 MediaQuery.disableAnimationsOf(context);
-                            _tickerEnabled = TickerMode.valuesOf(context)
-                                .enabled;
-                            final timingOverflow = reducedMotion
-                                ? 0.0
-                                : overflow;
+                            _tickerEnabled =
+                                TickerMode.valuesOf(context).enabled;
+                            final timingOverflow =
+                                reducedMotion ? 0.0 : overflow;
                             _measuredOverflow = timingOverflow;
                             WidgetsBinding.instance.addPostFrameCallback((_) {
                               if (mounted) {
@@ -904,9 +901,8 @@ class _InAppNotificationBannerState extends State<InAppNotificationBanner>
                               widget.payload.title,
                               style: titleStyle,
                               locale: locale,
-                              maxLines: reducedMotion && overflow > 0
-                                  ? null
-                                  : 1,
+                              maxLines:
+                                  reducedMotion && overflow > 0 ? null : 1,
                               overflow: TextOverflow.ellipsis,
                               semanticsLabel: widget.payload.title,
                             );

@@ -33,25 +33,25 @@ void main() {
     // （插件在测试环境中没有原生端，通道调用永远不会完成，必须 mock。）
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-          const MethodChannel('dexterous.com/flutter/local_notifications'),
-          (MethodCall call) async {
-            if (call.method == 'initialize') {
-              initializationSettings = call.arguments as Map;
-              return true;
-            }
-            if (call.method == 'show') {
-              final args = call.arguments as Map;
-              shownIds.add(args['id'] as int);
-              shownNotifications.add(args);
-              return null;
-            }
-            if (call.method == 'cancel') {
-              cancelledIds.add((call.arguments as Map)['id'] as int);
-              return null;
-            }
-            return null;
-          },
-        );
+      const MethodChannel('dexterous.com/flutter/local_notifications'),
+      (MethodCall call) async {
+        if (call.method == 'initialize') {
+          initializationSettings = call.arguments as Map;
+          return true;
+        }
+        if (call.method == 'show') {
+          final args = call.arguments as Map;
+          shownIds.add(args['id'] as int);
+          shownNotifications.add(args);
+          return null;
+        }
+        if (call.method == 'cancel') {
+          cancelledIds.add((call.arguments as Map)['id'] as int);
+          return null;
+        }
+        return null;
+      },
+    );
 
     // 让插件平台分发（resolvePlatformSpecificImplementation）能拿到
     // Android 实现（默认实例在测试环境中未注册，访问会抛错）。
@@ -78,12 +78,12 @@ void main() {
     var requestResult = 0;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
-          if (call.method == 'checkPermissionStatus') return 0;
-          if (call.method == 'requestPermissions') {
-            return <int, int>{17: requestResult};
-          }
-          return true;
-        });
+      if (call.method == 'checkPermissionStatus') return 0;
+      if (call.method == 'requestPermissions') {
+        return <int, int>{17: requestResult};
+      }
+      return true;
+    });
     addTearDown(() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, null);
@@ -104,7 +104,8 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
-  test('task completion notifications use strictly increasing positive IDs '
+  test(
+      'task completion notifications use strictly increasing positive IDs '
       '(no hashCode collisions, no negative IDs)', () async {
     final service = NotificationService();
     await service.initialize();
@@ -467,8 +468,7 @@ void main() {
       );
       expect(dismissed, isFalse);
 
-      final timeUntilFinalPauseEnds =
-          revealCycle -
+      final timeUntilFinalPauseEnds = revealCycle -
           oldSinglePassTimeout -
           const Duration(milliseconds: 500);
       await tester.pump(
@@ -629,19 +629,19 @@ void main() {
   ) async {
     var dismissals = 0;
     Widget banner(String title) => Directionality(
-      textDirection: TextDirection.ltr,
-      child: InAppNotificationBanner(
-        key: const ValueKey('updated-banner'),
-        payload: NotificationPayload(
-          taskId: 'same-task',
-          type: NotificationType.taskCompleted,
-          title: title,
-          typeLabel: 'Task',
-        ),
-        isDark: false,
-        onDismiss: () => dismissals++,
-      ),
-    );
+          textDirection: TextDirection.ltr,
+          child: InAppNotificationBanner(
+            key: const ValueKey('updated-banner'),
+            payload: NotificationPayload(
+              taskId: 'same-task',
+              type: NotificationType.taskCompleted,
+              title: title,
+              typeLabel: 'Task',
+            ),
+            isDark: false,
+            onDismiss: () => dismissals++,
+          ),
+        );
 
     await tester.pumpWidget(banner('Original title'));
     await tester.pump(const Duration(milliseconds: 400));
@@ -659,19 +659,19 @@ void main() {
   ) async {
     var dismissals = 0;
     Widget banner(NotificationType type) => Directionality(
-      textDirection: TextDirection.ltr,
-      child: InAppNotificationBanner(
-        key: const ValueKey('updated-status-banner'),
-        payload: NotificationPayload(
-          taskId: 'same-task',
-          type: type,
-          title: 'Same title',
-          typeLabel: 'Task',
-        ),
-        isDark: false,
-        onDismiss: () => dismissals++,
-      ),
-    );
+          textDirection: TextDirection.ltr,
+          child: InAppNotificationBanner(
+            key: const ValueKey('updated-status-banner'),
+            payload: NotificationPayload(
+              taskId: 'same-task',
+              type: type,
+              title: 'Same title',
+              typeLabel: 'Task',
+            ),
+            isDark: false,
+            onDismiss: () => dismissals++,
+          ),
+        );
 
     await tester.pumpWidget(banner(NotificationType.taskFailed));
     await tester.pump(const Duration(milliseconds: 400));

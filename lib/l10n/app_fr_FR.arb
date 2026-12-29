@@ -1022,50 +1022,17 @@
   "taskFlowCardRetryAsNew": "Réessayer comme nouvelle exécution",
   "taskFlowCheckpointTitle": "Points de contrôle enregistrés",
   "taskFlowCheckpointLastSuccess": "Dernière étape réussie : {step}",
-  "@taskFlowCheckpointLastSuccess": {
-    "placeholders": {
-      "step": {
-        "type": "String"
-      }
-    }
-  },
+  "@taskFlowCheckpointLastSuccess": {"placeholders": {"step": {"type": "String"}}},
   "taskFlowCheckpointInitialInput": "Entrée initiale",
   "taskFlowCheckpointOutput": "résultat enregistré",
   "taskFlowCheckpointMappedStep": "Résultats des éléments pour {step}",
-  "@taskFlowCheckpointMappedStep": {
-    "placeholders": {
-      "step": {
-        "type": "String"
-      }
-    }
-  },
+  "@taskFlowCheckpointMappedStep": {"placeholders": {"step": {"type": "String"}}},
   "taskFlowCheckpointItem": "Élément {index} · {source}",
-  "@taskFlowCheckpointItem": {
-    "placeholders": {
-      "index": {
-        "type": "int"
-      },
-      "source": {
-        "type": "String"
-      }
-    }
-  },
+  "@taskFlowCheckpointItem": {"placeholders": {"index": {"type": "int"}, "source": {"type": "String"}}},
   "taskFlowCheckpointUnavailable": "{type} · indisponible",
-  "@taskFlowCheckpointUnavailable": {
-    "placeholders": {
-      "type": {
-        "type": "String"
-      }
-    }
-  },
+  "@taskFlowCheckpointUnavailable": {"placeholders": {"type": {"type": "String"}}},
   "taskFlowCheckpointMissingFile": "Le point de contrôle « {name} » est indisponible. Vous pouvez réessayer dans une nouvelle exécution.",
-  "@taskFlowCheckpointMissingFile": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
+  "@taskFlowCheckpointMissingFile": {"placeholders": {"name": {"type": "String"}}},
   "taskFlowCheckpointUnknownFile": "fichier",
   "taskFlowCardDeleteRecord": "Supprimer l’enregistrement du flux de tâches",
   "taskFlowCardDeleteBatchConfirm": "La suppression de cette exécution annulera les tâches inachevées du lot et effacera leurs enregistrements de sous-tâches. Supprimer ?",
@@ -5455,12 +5422,8 @@
   "bgTaskOcrRequestSizeExceeded": "La taille JSON de la requête OCR est de {encodedBytes} octets, au-dessus de la limite configurée de {budgetBytes} octets.",
   "@bgTaskOcrRequestSizeExceeded": {
     "placeholders": {
-      "encodedBytes": {
-        "type": "int"
-      },
-      "budgetBytes": {
-        "type": "int"
-      }
+      "encodedBytes": {"type": "int"},
+      "budgetBytes": {"type": "int"}
     }
   },
   "bgTaskOcrError": "Échec de l’OCR : {details}",
@@ -7219,17 +7182,11 @@
     }
   },
   "ocrSamplingTemperatureOutOfRange": "La température enregistrée est hors de la plage 0–2. Réglez le curseur ou désactivez l’option avant d’enregistrer.",
-  "@ocrSamplingTemperatureOutOfRange": {
-    "description": "Explains how to repair an invalid stored OCR temperature."
-  },
+  "@ocrSamplingTemperatureOutOfRange": {"description": "Explains how to repair an invalid stored OCR temperature."},
   "ocrSamplingTopPOutOfRange": "La valeur top-P enregistrée est hors de la plage 0–1. Réglez le curseur ou désactivez l’option avant d’enregistrer.",
-  "@ocrSamplingTopPOutOfRange": {
-    "description": "Explains how to repair an invalid stored OCR top-P value."
-  },
+  "@ocrSamplingTopPOutOfRange": {"description": "Explains how to repair an invalid stored OCR top-P value."},
   "ocrSamplingSliderRepairRequired": "Réglez chaque curseur d’échantillonnage hors plage ou désactivez l’option avant d’enregistrer.",
-  "@ocrSamplingSliderRepairRequired": {
-    "description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."
-  },
+  "@ocrSamplingSliderRepairRequired": {"description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."},
   "endpointResponsesApi": "OpenAI Responses API",
   "providerResponsesEndpointHelp": "Utilisez l’URL Responses configurée pour ce fournisseur, par exemple /v1/responses. Stroom l’envoie telle quelle.",
   "assistantSchemaNonEmptyString": "Non-empty string",

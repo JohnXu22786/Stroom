@@ -1022,50 +1022,17 @@
   "taskFlowCardRetryAsNew": "Retry as new execution",
   "taskFlowCheckpointTitle": "Saved checkpoints",
   "taskFlowCheckpointLastSuccess": "Last successful step: {step}",
-  "@taskFlowCheckpointLastSuccess": {
-    "placeholders": {
-      "step": {
-        "type": "String"
-      }
-    }
-  },
+  "@taskFlowCheckpointLastSuccess": {"placeholders": {"step": {"type": "String"}}},
   "taskFlowCheckpointInitialInput": "Starting input",
   "taskFlowCheckpointOutput": "saved output",
   "taskFlowCheckpointMappedStep": "Item outcomes for {step}",
-  "@taskFlowCheckpointMappedStep": {
-    "placeholders": {
-      "step": {
-        "type": "String"
-      }
-    }
-  },
+  "@taskFlowCheckpointMappedStep": {"placeholders": {"step": {"type": "String"}}},
   "taskFlowCheckpointItem": "Item {index} · {source}",
-  "@taskFlowCheckpointItem": {
-    "placeholders": {
-      "index": {
-        "type": "int"
-      },
-      "source": {
-        "type": "String"
-      }
-    }
-  },
+  "@taskFlowCheckpointItem": {"placeholders": {"index": {"type": "int"}, "source": {"type": "String"}}},
   "taskFlowCheckpointUnavailable": "{type} · unavailable",
-  "@taskFlowCheckpointUnavailable": {
-    "placeholders": {
-      "type": {
-        "type": "String"
-      }
-    }
-  },
+  "@taskFlowCheckpointUnavailable": {"placeholders": {"type": {"type": "String"}}},
   "taskFlowCheckpointMissingFile": "Saved checkpoint “{name}” is unavailable. You can retry as a new execution.",
-  "@taskFlowCheckpointMissingFile": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
+  "@taskFlowCheckpointMissingFile": {"placeholders": {"name": {"type": "String"}}},
   "taskFlowCheckpointUnknownFile": "file",
   "taskFlowCardDeleteRecord": "Delete task flow record",
   "taskFlowCardDeleteBatchConfirm": "Deleting this run will cancel unfinished tasks in the batch and clear their subtask records. Delete?",
@@ -5455,12 +5422,8 @@
   "bgTaskOcrRequestSizeExceeded": "OCR request JSON size is {encodedBytes} bytes, exceeding the configured limit of {budgetBytes} bytes.",
   "@bgTaskOcrRequestSizeExceeded": {
     "placeholders": {
-      "encodedBytes": {
-        "type": "int"
-      },
-      "budgetBytes": {
-        "type": "int"
-      }
+      "encodedBytes": {"type": "int"},
+      "budgetBytes": {"type": "int"}
     }
   },
   "bgTaskOcrError": "OCR failed: {details}",
@@ -7219,17 +7182,11 @@
     }
   },
   "ocrSamplingTemperatureOutOfRange": "Stored temperature is outside 0–2. Adjust the slider or turn it off before saving.",
-  "@ocrSamplingTemperatureOutOfRange": {
-    "description": "Explains how to repair an invalid stored OCR temperature."
-  },
+  "@ocrSamplingTemperatureOutOfRange": {"description": "Explains how to repair an invalid stored OCR temperature."},
   "ocrSamplingTopPOutOfRange": "Stored top-P is outside 0–1. Adjust the slider or turn it off before saving.",
-  "@ocrSamplingTopPOutOfRange": {
-    "description": "Explains how to repair an invalid stored OCR top-P value."
-  },
+  "@ocrSamplingTopPOutOfRange": {"description": "Explains how to repair an invalid stored OCR top-P value."},
   "ocrSamplingSliderRepairRequired": "Adjust each out-of-range sampling slider or turn it off before saving.",
-  "@ocrSamplingSliderRepairRequired": {
-    "description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."
-  },
+  "@ocrSamplingSliderRepairRequired": {"description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."},
   "endpointResponsesApi": "OpenAI Responses API",
   "providerResponsesEndpointHelp": "Use the Responses URL configured for this provider, such as /v1/responses. Stroom sends it as configured.",
   "assistantSchemaNonEmptyString": "Non-empty string",

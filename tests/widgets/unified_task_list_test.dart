@@ -13,6 +13,7 @@ import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/catcatch/models/catcatch_task.dart' as catcatch;
 import 'package:stroom/catcatch/models/media_resource.dart';
 import 'package:stroom/catcatch/providers/catcatch_provider.dart';
+import 'package:stroom/pages/unified_task_list/background_task_card.dart';
 import 'package:stroom/pages/unified_task_list/catcatch_task_card.dart';
 import 'package:stroom/pages/unified_task_list/task_flow_card.dart';
 import 'package:stroom/pages/unified_task_list_page.dart';
@@ -204,6 +205,7 @@ Future<void> pumpPageWithBackground(
   WidgetTester tester,
   List<BackgroundTask> backgroundTasks, {
   TaskFlowExecutionNotifier? flowNotifier,
+  String? initialTaskId,
 }) async {
   final bgNotifier = BackgroundTaskNotifier();
   bgNotifier.state = backgroundTasks;
@@ -231,7 +233,7 @@ Future<void> pumpPageWithBackground(
         locale: const Locale('zh', 'CN'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: UnifiedTaskListPage(),
+        home: UnifiedTaskListPage(initialTaskId: initialTaskId),
       ),
     ),
   );
@@ -421,6 +423,42 @@ SynthesisTask _createCompletedSynthTask({
 // Tests
 // =============================================================================
 void main() {
+  testWidgets(
+      'notification reveals the managed child with flow controls locked',
+      (tester) async {
+    final notifier = _InMemoryTaskFlowExecutionNotifier();
+    notifier.state = [
+      _createCompletedFlowExecution(id: 'parent').copyWith(subTasks: [
+        FlowSubTask(
+          blockTypeKey: 'ocr',
+          blockLabel: 'OCR',
+          subTaskId: 'target',
+          subTaskType: 'background',
+          status: TaskStatus.failed,
+        ),
+      ]),
+    ];
+    await pumpPageWithBackground(
+      tester,
+      [
+        BackgroundTask(
+          id: 'target',
+          type: BackgroundTaskType.ocr,
+          status: TaskStatus.failed,
+          title: 'Nested OCR',
+        ),
+      ],
+      flowNotifier: notifier,
+      initialTaskId: 'target',
+    );
+    await tester.pumpAndSettle();
+    final card =
+        tester.widget<BackgroundTaskCard>(find.byKey(const ValueKey('target')));
+    expect(card.isFlowManaged, isTrue);
+    expect(card.viewState!.expanded, isTrue);
+    expect(find.byIcon(Icons.refresh), findsNothing);
+  });
+
   testWidgets('group selection choices wrap by their measured width',
       (tester) async {
     tester.view.devicePixelRatio = 1;

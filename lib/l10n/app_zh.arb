@@ -1022,50 +1022,17 @@
   "taskFlowCardRetryAsNew": "作为新执行重试",
   "taskFlowCheckpointTitle": "已保存的检查点",
   "taskFlowCheckpointLastSuccess": "最近成功步骤：{step}",
-  "@taskFlowCheckpointLastSuccess": {
-    "placeholders": {
-      "step": {
-        "type": "String"
-      }
-    }
-  },
+  "@taskFlowCheckpointLastSuccess": {"placeholders": {"step": {"type": "String"}}},
   "taskFlowCheckpointInitialInput": "起始输入",
   "taskFlowCheckpointOutput": "已保存产物",
   "taskFlowCheckpointMappedStep": "{step} 的项目结果",
-  "@taskFlowCheckpointMappedStep": {
-    "placeholders": {
-      "step": {
-        "type": "String"
-      }
-    }
-  },
+  "@taskFlowCheckpointMappedStep": {"placeholders": {"step": {"type": "String"}}},
   "taskFlowCheckpointItem": "项目 {index} · {source}",
-  "@taskFlowCheckpointItem": {
-    "placeholders": {
-      "index": {
-        "type": "int"
-      },
-      "source": {
-        "type": "String"
-      }
-    }
-  },
+  "@taskFlowCheckpointItem": {"placeholders": {"index": {"type": "int"}, "source": {"type": "String"}}},
   "taskFlowCheckpointUnavailable": "{type} · 不可用",
-  "@taskFlowCheckpointUnavailable": {
-    "placeholders": {
-      "type": {
-        "type": "String"
-      }
-    }
-  },
+  "@taskFlowCheckpointUnavailable": {"placeholders": {"type": {"type": "String"}}},
   "taskFlowCheckpointMissingFile": "已保存的检查点“{name}”不可用。您可以作为新执行重试。",
-  "@taskFlowCheckpointMissingFile": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
+  "@taskFlowCheckpointMissingFile": {"placeholders": {"name": {"type": "String"}}},
   "taskFlowCheckpointUnknownFile": "文件",
   "taskFlowCardDeleteRecord": "删除任务流记录",
   "taskFlowCardDeleteBatchConfirm": "删除此运行记录将取消整个批次尚未完成的任务，并清除其子任务记录。确定删除？",
@@ -5455,12 +5422,8 @@
   "bgTaskOcrRequestSizeExceeded": "OCR 请求 JSON 大小为 {encodedBytes} 字节，超过配置的 {budgetBytes} 字节上限。",
   "@bgTaskOcrRequestSizeExceeded": {
     "placeholders": {
-      "encodedBytes": {
-        "type": "int"
-      },
-      "budgetBytes": {
-        "type": "int"
-      }
+      "encodedBytes": {"type": "int"},
+      "budgetBytes": {"type": "int"}
     }
   },
   "bgTaskOcrError": "OCR识别失败：{details}",
@@ -6296,22 +6259,14 @@
   "appLogStorageUsage": "{count} 个文件 · 已用 {size}",
   "@appLogStorageUsage": {
     "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "size": {
-        "type": "String"
-      }
+      "count": { "type": "int" },
+      "size": { "type": "String" }
     }
   },
   "appLogRetentionDays": "保留期限",
   "appLogDays": "{count} 天",
   "@appLogDays": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
+    "placeholders": { "count": { "type": "int" } }
   },
   "appLogMinimumLevel": "记录详细度",
   "appLogStorageLimit": "日志空间上限",
@@ -6320,11 +6275,7 @@
   "appLogSettingsSaved": "日志设置已保存",
   "appLogSettingsError": "保存日志设置失败：{error}",
   "@appLogSettingsError": {
-    "placeholders": {
-      "error": {
-        "type": "Object"
-      }
-    }
+    "placeholders": { "error": { "type": "Object" } }
   },
   "appLogSave": "保存",
   "appLogLevelDebug": "调试 · 最详细",
@@ -6343,12 +6294,8 @@
   "appLogFilteredLineCount": "显示 {visible} / {total} 行",
   "@appLogFilteredLineCount": {
     "placeholders": {
-      "visible": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
+      "visible": { "type": "int" },
+      "total": { "type": "int" }
     }
   },
   "iosContinuedTaskTitle": "Stroom 后台任务",
@@ -7219,17 +7166,11 @@
   "fileManagerDeleteEmptyFolderWithSubfoldersConfirm": "确定要删除空文件夹 “{name}” 吗？其下的 {count} 个子文件夹也将被删除。",
   "providerMaxUploadSizePositive": "最大上传大小必须是正数。",
   "ocrSamplingTemperatureOutOfRange": "已保存的温度值超出 0–2 范围。请调整滑块，或在保存前关闭此选项。",
-  "@ocrSamplingTemperatureOutOfRange": {
-    "description": "Explains how to repair an invalid stored OCR temperature."
-  },
+  "@ocrSamplingTemperatureOutOfRange": {"description": "Explains how to repair an invalid stored OCR temperature."},
   "ocrSamplingTopPOutOfRange": "已保存的 top-P 值超出 0–1 范围。请调整滑块，或在保存前关闭此选项。",
-  "@ocrSamplingTopPOutOfRange": {
-    "description": "Explains how to repair an invalid stored OCR top-P value."
-  },
+  "@ocrSamplingTopPOutOfRange": {"description": "Explains how to repair an invalid stored OCR top-P value."},
   "ocrSamplingSliderRepairRequired": "保存前请调整所有超出范围的采样参数滑块，或关闭相应选项。",
-  "@ocrSamplingSliderRepairRequired": {
-    "description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."
-  },
+  "@ocrSamplingSliderRepairRequired": {"description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."},
   "endpointResponsesApi": "OpenAI Responses API",
   "providerResponsesEndpointHelp": "请填写此供应商配置的 Responses API 地址，例如 /v1/responses；Stroom 会按原样请求该地址。",
   "assistantSchemaNonEmptyString": "非空字符串",

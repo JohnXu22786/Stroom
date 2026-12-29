@@ -661,7 +661,8 @@ void main() {
     )!;
     expect(find.text(strings.notificationSettingsPageTitle), findsOneWidget);
     expect(find.text(strings.notificationSettingsEnvironment), findsOneWidget);
-    final platformGuides = find.text(strings.notificationSettingsPlatformGuides);
+    final platformGuides =
+        find.text(strings.notificationSettingsPlatformGuides);
     await tester.scrollUntilVisible(
       platformGuides,
       240,

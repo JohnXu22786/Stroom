@@ -38,6 +38,7 @@ class _NotificationSettingsPageState
   bool _notificationsEnabled = false;
   bool _inAppNotificationsEnabled = false;
   int _notificationSettingRevision = 0;
+  int _inAppRevision = 0;
 
   @override
   void initState() {
@@ -104,13 +105,16 @@ class _NotificationSettingsPageState
 
   Future<void> _loadSettings() async {
     final revision = _notificationSettingRevision;
+    final appRevision = _inAppRevision;
     await _checkPermission();
     final enabled = await NotificationService().isEnabled;
     final inAppEnabled = await NotificationService().isInAppEnabled;
+    if (mounted && appRevision == _inAppRevision) {
+      setState(() => _inAppNotificationsEnabled = inAppEnabled);
+    }
     if (mounted && revision == _notificationSettingRevision) {
       setState(() {
         _notificationsEnabled = enabled;
-        _inAppNotificationsEnabled = inAppEnabled;
       });
     }
   }
@@ -292,19 +296,19 @@ class _NotificationSettingsPageState
             ? theme.colorScheme.primary
             : theme.colorScheme.onSurfaceVariant,
       ),
-      title: Text(_strings.inAppNotificationsTitle),
-      subtitle: Text(_strings.inAppNotificationsDescription),
+      title: Text(_strings.notificationSettingsInAppTitle),
+      subtitle: Text(_strings.notificationSettingsInAppDescription),
       value: _inAppNotificationsEnabled,
       onChanged: (value) async {
-        final revision = ++_notificationSettingRevision;
+        final revision = ++_inAppRevision;
         try {
           await ref
               .read(inAppNotificationsEnabledProvider.notifier)
               .setEnabled(value);
-          if (!mounted || revision != _notificationSettingRevision) return;
+          if (!mounted || revision != _inAppRevision) return;
           setState(() => _inAppNotificationsEnabled = value);
         } catch (_) {
-          await _reloadSettingsAfterFailedSave(revision);
+          if (!mounted || revision != _inAppRevision) return;
           _showNotificationSaveError();
         }
       },
@@ -574,9 +578,8 @@ class _NotificationSettingsPageState
                   const SizedBox(width: 12),
                   Expanded(
                     child: FilledButton.tonalIcon(
-                      onPressed: _isCheckingPermission
-                          ? null
-                          : _requestPermission,
+                      onPressed:
+                          _isCheckingPermission ? null : _requestPermission,
                       icon: const Icon(Icons.notifications, size: 18),
                       label: ConstrainedText(
                         _strings.notificationSettingsRequestPermission,

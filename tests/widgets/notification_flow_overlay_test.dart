@@ -116,7 +116,7 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.notifications_active));
     await tester.pumpAndSettle();
-    expect(find.text('Unread notifications  1'), findsOneWidget);
+    expect(find.byIcon(Icons.keyboard_arrow_up), findsOneWidget);
     expect(find.text('OCR ready'), findsOneWidget);
 
     await tester.tap(find.text('Read'));
@@ -203,9 +203,7 @@ void main() {
       textScale: 2,
     );
     for (var index = 0; index < 3; index++) {
-      await container
-          .read(notificationInboxProvider.notifier)
-          .add(
+      await container.read(notificationInboxProvider.notifier).add(
             _payload(
               'task-$index:success:$index',
               'A long localized task name that can wrap on a narrow screen $index',
@@ -235,7 +233,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.byIcon(Icons.notifications_active));
     await tester.pumpAndSettle();
-    expect(find.text('Unread notifications  1'), findsOneWidget);
+    expect(find.byIcon(Icons.keyboard_arrow_up), findsOneWidget);
     expect(container.read(notificationInboxProvider), isEmpty);
 
     await tester.tap(find.text('Read'));
@@ -277,5 +275,49 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(container.read(notificationInboxProvider), contains(payload));
+  });
+  testWidgets(
+      'collapse goes through island and a dragged ball retains its height',
+      (tester) async {
+    final container =
+        await _pumpOverlay(tester, viewport: const Size(376, 700));
+    await _announce(tester, container, _payload('a:1', 'Finished'));
+    await tester.tap(find.text('Finished'));
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(find.text('Read')).dx,
+        greaterThan(tester.getCenter(find.text('Open task')).dx));
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 2900));
+    expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 110));
+    await tester.pumpAndSettle();
+    final bell = find.byIcon(Icons.notifications_active);
+    final before = tester.getCenter(bell);
+    await tester.drag(bell, const Offset(-258, -160));
+    await tester.pumpAndSettle();
+    final after = tester.getCenter(bell);
+    expect(after.dx, closeTo(44, 1));
+    expect(after.dy, closeTo(before.dy - 160, 25));
+    expect(container.read(notificationInboxProvider), hasLength(1));
+  });
+
+  testWidgets('multi read becomes single and collapse preserves the last event',
+      (tester) async {
+    final container = await _pumpOverlay(tester);
+    await _announce(tester, container, _payload('a:1', 'A'));
+    await _announce(tester, container, _payload('b:2', 'B'));
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Read').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Mark all read'), findsNothing);
+    expect(container.read(notificationInboxProvider), hasLength(1));
+    await tester.tapAt(const Offset(2, 2));
+    await tester.pump();
+    expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(find.text('1'), findsOneWidget);
   });
 }

@@ -6,12 +6,32 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stroom/providers/background_task_provider.dart';
+import 'package:stroom/providers/task_provider_shared.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/providers/notification_provider.dart';
 import 'package:stroom/services/notification_service.dart';
 import 'package:stroom/widgets/notification_flow_overlay.dart';
 
 import '../qa/round14_qa_font_loader.dart';
+
+class _ExampleTasks extends BackgroundTaskNotifier {
+  _ExampleTasks(String theme) {
+    state = [
+      BackgroundTask(
+          id: '$theme-task-1',
+          type: BackgroundTaskType.asr,
+          title: 'Subtitle translation finished',
+          status: TaskStatus.completed,
+          downloadedFilePath: 'example.srt'),
+      BackgroundTask(
+          id: '$theme-task-2',
+          type: BackgroundTaskType.audioSeparation,
+          title: 'Audio separation stopped',
+          status: TaskStatus.failed),
+    ];
+  }
+}
 
 const _captureKey = Key('notification-flow-capture');
 
@@ -35,7 +55,9 @@ Future<void> _writeCapture(WidgetTester tester, String name) async {
 Future<void> _captureTheme(WidgetTester tester, Brightness brightness) async {
   SharedPreferences.setMockInitialValues({});
   final themeName = brightness == Brightness.dark ? 'dark' : 'light';
-  final container = ProviderContainer();
+  final container = ProviderContainer(overrides: [
+    backgroundTasksProvider.overrideWith((ref) => _ExampleTasks(themeName))
+  ]);
   final navigatorKey = GlobalKey<NavigatorState>();
   await tester.pumpWidget(
     UncontrolledProviderScope(
@@ -73,9 +95,7 @@ Future<void> _captureTheme(WidgetTester tester, Brightness brightness) async {
     ),
   );
 
-  await container
-      .read(notificationInboxProvider.notifier)
-      .add(
+  await container.read(notificationInboxProvider.notifier).add(
         NotificationPayload(
           eventId: '$themeName-success-1',
           taskId: '$themeName-task-1',
@@ -85,9 +105,7 @@ Future<void> _captureTheme(WidgetTester tester, Brightness brightness) async {
           createdAt: DateTime.utc(2026, 2, 1),
         ),
       );
-  await container
-      .read(notificationInboxProvider.notifier)
-      .add(
+  await container.read(notificationInboxProvider.notifier).add(
         NotificationPayload(
           eventId: '$themeName-failure-2',
           taskId: '$themeName-task-2',
@@ -100,6 +118,7 @@ Future<void> _captureTheme(WidgetTester tester, Brightness brightness) async {
   container.read(notificationAnnouncementProvider.notifier).state++;
   await tester.pump();
   await tester.pumpAndSettle();
+  expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
   await _writeCapture(tester, 'notification-flow-island-$themeName');
 
   await tester.pump(const Duration(seconds: 3));
@@ -110,6 +129,11 @@ Future<void> _captureTheme(WidgetTester tester, Brightness brightness) async {
   await tester.pumpAndSettle();
   await _writeCapture(tester, 'notification-flow-banner-$themeName');
   expect(tester.takeException(), isNull);
+  await tester.tap(find.text('Read').first);
+  await tester.pumpAndSettle();
+  expect(find.text('Open result'), findsOneWidget);
+  await _writeCapture(tester, 'notification-flow-single-$themeName');
+  await tester.pumpWidget(const SizedBox.shrink());
   container.dispose();
 }
 
