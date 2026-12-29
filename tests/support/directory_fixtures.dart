@@ -313,7 +313,14 @@ class _WidgetDirectory extends DirectoryStore {
         final name = p.posix.basename(destination);
         var number = 2;
         do {
-          final candidate = '$name ($number)';
+          final suffix = ' ($number)';
+          final runes = name.runes.toList();
+          while (utf8.encode('${String.fromCharCodes(runes)}$suffix').length >
+                  255 &&
+              runes.length > 1) {
+            runes.removeLast();
+          }
+          final candidate = '${String.fromCharCodes(runes)}$suffix';
           number++;
           targetPath =
               parentPath.isEmpty ? candidate : '$parentPath/$candidate';

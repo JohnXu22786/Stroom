@@ -162,6 +162,14 @@ void main() {
         throwsArgumentError,
       );
       expect(await store.copy('trip', 'trip', folder: true), 'trip (2)');
+      final maxName = 'a' * 255;
+      await store.createFolder(maxName);
+      final numberedMaxName = await store.copy(
+        maxName,
+        maxName,
+        folder: true,
+      );
+      expect(numberedMaxName, '${'a' * 251} (2)');
       await expectLater(
         store.copy('', 'backup', folder: true),
         throwsArgumentError,
