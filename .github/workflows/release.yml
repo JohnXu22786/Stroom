@@ -38,6 +38,7 @@ jobs:
         with:
           tag_name: ${{ github.ref_name }}
           draft: true
+          prerelease: ${{ contains(env.TAG, '-') }}
           generate_release_notes: true
 
   prepare-version:
@@ -162,6 +163,7 @@ jobs:
         with:
           tag_name: ${{ env.TAG }}
           draft: ${{ github.event_name == 'push' }}
+          prerelease: ${{ contains(env.TAG, '-') }}
           files: artifacts/stroom-windows-x64-installer-*.exe
 
 
@@ -236,6 +238,7 @@ jobs:
         with:
           tag_name: ${{ env.TAG }}
           draft: ${{ github.event_name == 'push' }}
+          prerelease: ${{ contains(env.TAG, '-') }}
           files: stroom-macos-arm64-release-*.zip
 
   # x86_64 is cross-compiled on ARM64 via Xcode cross-compilation.
@@ -309,6 +312,7 @@ jobs:
         with:
           tag_name: ${{ env.TAG }}
           draft: ${{ github.event_name == 'push' }}
+          prerelease: ${{ contains(env.TAG, '-') }}
           files: stroom-macos-x64-release-*.zip
 
   linux:
@@ -351,6 +355,7 @@ jobs:
         with:
           tag_name: ${{ env.TAG }}
           draft: ${{ github.event_name == 'push' }}
+          prerelease: ${{ contains(env.TAG, '-') }}
           files: stroom-linux-x64-release-*.zip
 
   web:
@@ -379,6 +384,7 @@ jobs:
         with:
           tag_name: ${{ env.TAG }}
           draft: ${{ github.event_name == 'push' }}
+          prerelease: ${{ contains(env.TAG, '-') }}
           files: stroom-web-release-*.zip
 
   ios:
@@ -421,6 +427,7 @@ jobs:
         with:
           tag_name: ${{ env.TAG }}
           draft: ${{ github.event_name == 'push' }}
+          prerelease: ${{ contains(env.TAG, '-') }}
           files: stroom-ios-unsigned-*.ipa
 
   android:
@@ -466,6 +473,7 @@ jobs:
         with:
           tag_name: ${{ env.TAG }}
           draft: ${{ github.event_name == 'push' }}
+          prerelease: ${{ contains(env.TAG, '-') }}
           files: stroom-android-release-*.apk
 
 
@@ -479,3 +487,4 @@ jobs:
         with:
           tag_name: ${{ env.TAG }}
           draft: false
+          prerelease: ${{ contains(env.TAG, '-') }}
