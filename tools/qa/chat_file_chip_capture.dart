@@ -1,12 +1,16 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/chat/composer/chat_file_picker_dialog.dart';
 import 'package:stroom/pages/chat/composer/file_picker_shared.dart';
-import 'package:stroom/services/manifest_database.dart';
-import 'package:stroom/utils/text_manifest.dart';
+import 'package:stroom/services/directory_mode.dart';
+import 'package:stroom/utils/directory_store.dart';
 
 Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
   final query = Uri.base.queryParameters;
   final scale = double.tryParse(query['scale'] ?? '') ?? 3;
   final dark = query['theme'] == 'dark';
@@ -15,19 +19,19 @@ Future<void> main() async {
     final dot = fileName.lastIndexOf('.');
     final name = dot < 0 ? fileName : fileName.substring(0, dot);
     final format = dot < 0 ? 'txt' : fileName.substring(dot + 1);
-    ManifestDatabase.enableTestMode();
-    // ignore: invalid_use_of_visible_for_testing_member
-    TextManifest.readFileOverrideForTesting =
-        (_) async => Uint8List.fromList([1, 2, 3]);
-    await TextManifest.addRecord(
-      TextRecord(
-        name: name,
-        format: format,
-        hash: 'chat-file-chip-capture',
-        size: 3,
-        createdAt: DateTime.now(),
-      ),
-    );
+    final sandbox =
+        kIsWeb ? null : await Directory.systemTemp.createTemp('qa-chat-chip-');
+    final databaseName =
+        'qa_chat_chip_${DateTime.now().microsecondsSinceEpoch}';
+    DirectoryMode.enabled = true;
+    // Keep the arbitrary extension from the capture query visible in the
+    // legacy text library, which is how this fixture models the picker source.
+    DirectoryMode.unified = false;
+    DirectoryMode.open = (root) => kIsWeb
+        ? DirectoryStore.web(root, databaseName: databaseName)
+        : DirectoryStore.native(root, documentsPath: sandbox!.path);
+    final contents = Uint8List.fromList([1, 2, 3]);
+    await (await DirectoryMode.store('texts')).write('$name.$format', contents);
   }
   runApp(
     MaterialApp(

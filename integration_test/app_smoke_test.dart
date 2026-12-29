@@ -5,9 +5,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/application.dart';
 import 'package:stroom/providers/theme_provider.dart';
-import 'package:stroom/services/manifest_database.dart';
 import 'package:stroom/startup/startup_app.dart';
-import 'package:stroom/utils/text_manifest.dart';
 
 /// End-to-end smoke tests for the Stroom app entry point.
 ///
@@ -34,23 +32,11 @@ void main() {
     binding.platformDispatcher.localeTestValue = const Locale('zh', 'CN');
     addTearDown(binding.platformDispatcher.clearLocaleTestValue);
 
-    // -----------------------------------------------------------------
-    // Mocks required to run the real app shell inside the test sandbox
-    // -----------------------------------------------------------------
-    // 1. SharedPreferences is implemented as a platform channel on
+    // SharedPreferences is implemented as a platform channel on
     //    Android/iOS/desktop. Substitute an in-memory implementation so
     //    the providers (theme, task list, settings, ...) do not throw
     //    `MissingPluginException` during the test.
     SharedPreferences.setMockInitialValues({});
-
-    // 2. ManifestDatabase defaults to sqflite (native). Enable the
-    //    in-memory JSON store so the test does not need the SQLite
-    //    FFI bindings shipped on the runner.
-    ManifestDatabase.enableTestMode();
-
-    // 3. Text manifest caches its loaded text records in a static
-    //    field; invalidate it between tests so each test starts clean.
-    TextManifest.invalidateCache();
   });
 
   /// Wraps [child] in a [ProviderScope] with the same override the
