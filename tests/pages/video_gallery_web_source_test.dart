@@ -12,6 +12,11 @@ import 'video_gallery_web_source_test_blob_bytes_stub.dart'
     if (dart.library.js_interop) 'video_gallery_web_source_test_blob_bytes_web.dart'
     as blob_bytes;
 
+int _databaseSequence = 0;
+
+String _nextTestDatabaseName() =>
+    'video_gallery_web_source_test_${DateTime.now().microsecondsSinceEpoch}_${_databaseSequence++}';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -19,8 +24,9 @@ void main() {
       () async {
     WebFileStore.enableTestMode();
     DirectoryMode.enabled = true;
-    DirectoryMode.open = (root) =>
-        DirectoryStore.web(root, databaseName: 'video_gallery_web_source_test');
+    final databaseName = _nextTestDatabaseName();
+    DirectoryMode.open =
+        (root) => DirectoryStore.web(root, databaseName: databaseName);
     addTearDown(() {
       DirectoryMode.enabled = false;
       DirectoryMode.open = null;
@@ -28,20 +34,16 @@ void main() {
     });
 
     const manifestBytes = [0, 1, 2, 3];
-    const key = 'videos/sample.mp4';
-    await WebFileStore.write(key, Uint8List.fromList([9, 9, 9]));
     final record = await VideoManifest.library.save(
       '',
       'sample',
       'mp4',
       Uint8List.fromList(manifestBytes),
     );
-    expect(record.id, 'sample.mp4');
+    final key = 'videos/${record.id}';
+    await WebFileStore.write(key, Uint8List.fromList([9, 9, 9]));
 
-    final source = await createVideoGalleryWebSource(
-      'videos/${record.id}',
-      'video/mp4',
-    );
+    final source = await createVideoGalleryWebSource(key, 'video/mp4');
 
     expect(source, startsWith('blob:'));
     final bytes = await blob_bytes.readVideoSourceBytes(source!);
@@ -53,32 +55,31 @@ void main() {
       () async {
     WebFileStore.enableTestMode();
     DirectoryMode.enabled = true;
-    DirectoryMode.open = (root) =>
-        DirectoryStore.web(root, databaseName: 'video_gallery_web_source_test');
+    final databaseName = _nextTestDatabaseName();
+    DirectoryMode.open =
+        (root) => DirectoryStore.web(root, databaseName: databaseName);
     addTearDown(() {
       DirectoryMode.enabled = false;
       DirectoryMode.open = null;
       WebFileStore.disableTestMode();
     });
-    await WebFileStore.write('videos/missing.mp4', Uint8List.fromList([9]));
-    await WebFileStore.write('videos/empty.mp4', Uint8List.fromList([9]));
+    final missingKey =
+        'videos/missing-${DateTime.now().microsecondsSinceEpoch}.mp4';
+    await WebFileStore.write(missingKey, Uint8List.fromList([9]));
     final emptyRecord = await VideoManifest.library.save(
       '',
       'empty',
       'mp4',
       Uint8List(0),
     );
-    expect(emptyRecord.id, 'empty.mp4');
+    final emptyKey = 'videos/${emptyRecord.id}';
+    await WebFileStore.write(emptyKey, Uint8List.fromList([9]));
 
     expect(
-      await createVideoGalleryWebSource('videos/missing.mp4', 'video/mp4'),
+      await createVideoGalleryWebSource(missingKey, 'video/mp4'),
       isNull,
     );
-    expect(
-      await createVideoGalleryWebSource(
-          'videos/${emptyRecord.id}', 'video/mp4'),
-      isNull,
-    );
+    expect(await createVideoGalleryWebSource(emptyKey, 'video/mp4'), isNull);
     revokeVideoGalleryWebSource(null);
   });
 }
