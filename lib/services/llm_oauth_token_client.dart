@@ -245,8 +245,8 @@ class LlmOAuthTokenClient {
               ),
             );
 
-  Future<AmazonQDeviceGrant> startAmazonQDevice(Object? region) =>
-      AmazonQDeviceGrant.begin(_dio, region);
+  Future<AmazonQDeviceGrant> startAmazonQDevice(Object? region, {Object? startUrl, Object? oidcRegion}) =>
+      AmazonQDeviceGrant.begin(_dio, region, startUrl: startUrl, oidcRegion: oidcRegion);
 
   LlmCursorOAuthSession startCursorAuthorization() =>
       LlmCursorOAuthSession.create();

@@ -5287,6 +5287,12 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
   String? _error;
   String? _credentialInputError;
   String? _amazonQRegionError;
+  late final _idcStart = TextEditingController(
+    text: widget.account?.endpointConfig['idcStartUrl']?.toString() ?? '',
+  );
+  late final _idcRegion = TextEditingController(
+    text: widget.account?.endpointConfig['idcRegion']?.toString() ?? '',
+  );
   String? _autoImportedProjectId;
   String? _persistedAutoImportedProjectId;
   List<AiGatewayUpstreamModel> _discoveredModels = const [];
@@ -6375,6 +6381,8 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     _endpoint.dispose();
     _azureDeployment.dispose();
     _azureApiVersion.dispose();
+    _idcStart.dispose();
+    _idcRegion.dispose();
     _region.dispose();
     _projectId.dispose();
     _cloudflareAccountId.dispose();
@@ -8031,7 +8039,30 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
               ],
               if (_connectorType == 'amazon-q' && _authType == 'oauth') ...[
                 const SizedBox(height: 8),
-                if (builderLogin)
+                if (!kIsWeb && _details) ...[
+                  TextField(
+                    controller: _idcStart,
+                    keyboardType: TextInputType.url,
+                    autocorrect: false,
+                    decoration: const InputDecoration(
+                      labelText: 'AWS IAM Identity Center · Start URL',
+                      hintText: 'https://example.awsapps.com/start',
+                    ),
+                    onChanged: (_) => setState(() => _draftChanged = true),
+                  ),
+                  if (_idcStart.text.trim().isNotEmpty)
+                    TextField(
+                      controller: _idcRegion,
+                      decoration: const InputDecoration(
+                        labelText: 'AWS IAM Identity Center · Region',
+                        hintText: 'us-east-1',
+                      ),
+                      onChanged: (_) => setState(() => _draftChanged = true),
+                    ),
+                ],
+                if (!kIsWeb && _details && _idcStart.text.trim().isNotEmpty)
+                  Text(l10n?.llmSignInProvider('AWS IAM Identity Center') ?? '登录 AWS IAM Identity Center')
+                else if (builderLogin)
                   Text(l10n?.llmSignInProvider('AWS Builder ID') ?? '登录 AWS Builder ID')
                 else Text(
                   AppLocalizations.of(context)?.llmAmazonQOAuthPrerequisites ?? '导入 AWS Builder ID OAuth 凭据 JSON，必须包含 refresh_token；也可提供 access_token、clientId 和 clientSecret。缺少客户端凭据时，Stroom 会通过 AWS OIDC 注册客户端后刷新令牌。令牌直接写入安全存储；Stroom 不读取浏览器 Cookie。仅支持 us-east-1 与 eu-central-1。',
@@ -9967,7 +9998,16 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     final useBuilderLogin = !kIsWeb && _connectorType == 'amazon-q' &&
         _authType == 'oauth' && (reconnectOAuth ||
           (widget.account == null && (!_details || secret.isEmpty)));
-    if (useBuilderLogin) secret = '';
+    if (useBuilderLogin) {
+      secret = '';
+      if (_details && _idcStart.text.trim().isNotEmpty) {
+        endpointConfig['idcStartUrl'] = _idcStart.text.trim();
+        endpointConfig['idcRegion'] = _idcRegion.text.trim();
+      } else if (_details || widget.account == null) {
+        endpointConfig.remove('idcStartUrl');
+        endpointConfig.remove('idcRegion');
+      }
+    }
     if (_connectorType == 'amazon-q' && _authType == 'oauth') {
       final region = _region.text.trim().toLowerCase();
       final retainingExistingCredential =
@@ -11286,7 +11326,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
 
   static const _searchAliases = <String, String>{
     'codex': 'chatgpt subscription plan gpt sub',
-    'amazon-q': 'aws builder id device code',
+    'amazon-q': 'aws builder id device code kiro iam identity center idc',
     'codex-device': 'chatgpt device code',
     'minimax-code': 'minimax code global international',
     'codex-app-server': 'chatgpt subscription plan local app server',

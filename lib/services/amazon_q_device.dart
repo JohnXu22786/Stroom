@@ -9,6 +9,8 @@ import 'amazon_q_connector.dart';
 final class AmazonQDeviceGrant {
   final Dio _dio;
   final String _region;
+  final String _oidc;
+  final bool _organization;
   final Map<String, String> _client;
   final String _code;
   final int _interval;
@@ -16,7 +18,7 @@ final class AmazonQDeviceGrant {
   final Uri login;
   final DateTime expiresAt;
 
-  AmazonQDeviceGrant._(this._dio, this._region, this._client, this._code,
+  AmazonQDeviceGrant._(this._dio, this._region, this._oidc, this._organization, this._client, this._code,
       this._interval, this.userCode, this.login, this.expiresAt);
 
   static String _required(Map data, String key) {
@@ -27,9 +29,9 @@ final class AmazonQDeviceGrant {
     return value.trim();
   }
 
-  static Future<Map> _request(Dio dio, String path, Object body, [CancelToken? cancel]) async {
+  static Future<Map> _request(Dio dio, String oidc, String path, Object body, [CancelToken? cancel]) async {
     final response = await dio.postUri<Object?>(
-      Uri.https('oidc.us-east-1.amazonaws.com', path),
+      Uri.https('oidc.$oidc.amazonaws.com', path),
       data: body,
       cancelToken: cancel,
       options: Options(
@@ -45,24 +47,30 @@ final class AmazonQDeviceGrant {
     return data;
   }
 
-  static Future<AmazonQDeviceGrant> begin(Dio dio, Object? region) async {
+  static Future<AmazonQDeviceGrant> begin(Dio dio, Object? region, {Object? startUrl, Object? oidcRegion}) async {
     if (region is! String || !AmazonQConnector.supportedProfileRegions.contains(region)) {
       throw const FormatException();
     }
-    final registration = await _request(dio, '/client/register', AmazonQConnector.builderRegistration);
+    final organization = startUrl != null;
+    if (organization && (startUrl is! String ||
+        !RegExp(r'^https://[a-z0-9-]+\.awsapps\.com/start/?$').hasMatch(startUrl))) {
+      throw const FormatException();
+    }
+    final oidc = AmazonQConnector.oidcRegion(organization ? oidcRegion : null);
+    final registration = await _request(dio, oidc, '/client/register', AmazonQConnector.builderRegistration);
     final client = {
       'clientId': _required(registration, 'clientId'),
       'clientSecret': _required(registration, 'clientSecret'),
     };
-    final data = await _request(dio, '/device_authorization', {
-      ...client, 'startUrl': 'https://view.awsapps.com/start',
+    final data = await _request(dio, oidc, '/device_authorization', {
+      ...client, 'startUrl': startUrl ?? 'https://view.awsapps.com/start',
     });
     final uri = Uri.parse(_required(data, 'verificationUri'));
     final seconds = data['expiresIn'];
     final interval = data['interval'] ?? 5;
-    final builder = uri.host == 'view.awsapps.com' &&
+    final builder = uri.host == (organization ? Uri.parse(startUrl as String).host : 'view.awsapps.com') &&
         const {'/start', '/start/'}.contains(uri.path) && uri.fragment == '/device';
-    final sso = uri.host == 'device.sso.us-east-1.amazonaws.com' &&
+    final sso = uri.host == 'device.sso.$oidc.amazonaws.com' &&
         (uri.path.isEmpty || uri.path == '/') && !uri.hasFragment;
     if (uri.scheme != 'https' || uri.port != 443 || uri.userInfo.isNotEmpty ||
         uri.hasQuery || !(builder || sso) ||
@@ -70,7 +78,7 @@ final class AmazonQDeviceGrant {
         interval is! int || interval < 1 || interval > seconds) {
       throw const FormatException();
     }
-    return AmazonQDeviceGrant._(dio, region, client, _required(data, 'deviceCode'),
+    return AmazonQDeviceGrant._(dio, region, oidc, organization, client, _required(data, 'deviceCode'),
         interval, _required(data, 'userCode'), uri,
         DateTime.now().toUtc().add(Duration(seconds: seconds)));
   }
@@ -85,7 +93,7 @@ final class AmazonQDeviceGrant {
         cancel.whenCancel.then<void>((_) {}),
       ]);
       if (cancel.isCancelled || !DateTime.now().isBefore(expiresAt)) break;
-      final data = await _request(_dio, '/token', {
+      final data = await _request(_dio, _oidc, '/token', {
         ..._client,
         'deviceCode': _code,
         'grantType': 'urn:ietf:params:oauth:grant-type:device_code',
@@ -100,8 +108,8 @@ final class AmazonQDeviceGrant {
       final token = _required(data, 'accessToken');
       final bundle = <String, dynamic>{
         ..._client,
-        'oidcRegion': 'us-east-1',
-        'authMethod': 'builder-id',
+        'oidcRegion': _oidc,
+        'authMethod': _organization ? 'idc' : 'builder-id',
         'access_token': token,
         'refresh_token': _required(data, 'refreshToken'),
         'expires_at': DateTime.now().toUtc().add(Duration(seconds: ttl)).toIso8601String(),
