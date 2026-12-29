@@ -22,6 +22,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/app_localizations.dart';
 import '../ai_gateway/ai_gateway.dart';
 import '../services/llm_connector_service.dart';
+import '../services/t3_web_chat.dart' show hasT3SessionCookie;
 import '../services/conol_chat.dart';
 import '../services/huggingchat_client.dart';
 import '../services/kimi_web_chat.dart';
@@ -10096,9 +10097,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     if (_authType == 'cookie' &&
         (secret.isNotEmpty || !widget.hasCredential || credentialIdentityChanged) &&
         (!LlmConnectorRegistry.acceptsCookieValue(secret) ||
-            (_endpoint.text.trim() == t3Base &&
-                !secret.split(';').any((part) =>
-                    RegExp(r'^convex-session-id=\S+$').hasMatch(part.trim()))) ||
+            (_endpoint.text.trim() == t3Base && !hasT3SessionCookie(secret)) ||
             (_endpoint.text.trim() == innerAiBase && innerAiToken(secret) == null) ||
             (_endpoint.text.trim() == zenMuxStudioBase &&
                 !secret.split(';').any((s) => s.trim().startsWith('ctoken='))))) {
