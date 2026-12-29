@@ -277,8 +277,24 @@ class _WidgetDirectory extends DirectoryStore {
     bool exact = false,
   }) async {
     if (folder == true) {
-      final target = Directory(_path(destination));
-      if (target.existsSync()) throw DirectoryConflict(destination);
+      var targetPath = destination;
+      if (FileSystemEntity.typeSync(_path(targetPath), followLinks: false) !=
+          FileSystemEntityType.notFound) {
+        if (exact) throw DirectoryConflict(destination);
+        final parent = p.posix.dirname(destination);
+        final name = p.posix.basename(destination);
+        var number = 2;
+        do {
+          final candidate = '$name ($number)';
+          number++;
+          targetPath = parent == '.' ? candidate : '$parent/$candidate';
+        } while (FileSystemEntity.typeSync(
+              _path(targetPath),
+              followLinks: false,
+            ) !=
+            FileSystemEntityType.notFound);
+      }
+      final target = Directory(_path(targetPath));
       void copyDirectory(Directory from, Directory to) {
         to.createSync(recursive: true);
         for (final entry in from.listSync(followLinks: false)) {
@@ -292,7 +308,7 @@ class _WidgetDirectory extends DirectoryStore {
       }
 
       copyDirectory(Directory(_path(source)), target);
-      return destination;
+      return targetPath;
     }
     return write(destination, await read(source), exact: exact);
   }

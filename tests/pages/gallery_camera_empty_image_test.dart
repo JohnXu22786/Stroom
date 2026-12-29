@@ -156,6 +156,16 @@ void main() {
         (await ImageManifest.readFile(' A/trip/inside.jpg'))?.toList(),
         [7, 8, 9],
       );
+      final store = await ImageManifest.library.store;
+      expect(
+        await store.copy('trip', ' A/trip', folder: true),
+        ' A/trip (2)',
+      );
+      expect(await ImageManifest.getAllFolders(), contains(' A/trip (2)'));
+      expect(
+        (await ImageManifest.readFile(' A/trip (2)/inside.jpg'))?.toList(),
+        [7, 8, 9],
+      );
       await manager.onMoveFolder(' A/trip', 'trip');
       await manager.onMoveFolders(['trip'], ' A');
       expect(await ImageManifest.getAllFolders(), contains(' A/trip/trip'));
