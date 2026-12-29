@@ -144,8 +144,18 @@ void main() {
       for (final path in ['A', ' A', 'A/trip', 'trip']) {
         await ImageManifest.library.createFolder(path);
       }
+      await ImageManifest.library.save(
+        'trip',
+        'inside',
+        'jpg',
+        Uint8List.fromList([7, 8, 9]),
+      );
       await manager.onCopyFolder('trip', ' A');
       expect(await ImageManifest.getAllFolders(), contains(' A/trip'));
+      expect(
+        (await ImageManifest.readFile(' A/trip/inside.jpg'))?.toList(),
+        [7, 8, 9],
+      );
       await manager.onMoveFolder(' A/trip', 'trip');
       await manager.onMoveFolders(['trip'], ' A');
       expect(await ImageManifest.getAllFolders(), contains(' A/trip/trip'));

@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:idb_shim/idb_browser.dart';
+import 'package:path/path.dart' as p;
 import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/services/directory_library.dart';
 import 'package:stroom/utils/directory_store.dart';
@@ -281,7 +282,7 @@ class _WidgetDirectory extends DirectoryStore {
       void copyDirectory(Directory from, Directory to) {
         to.createSync(recursive: true);
         for (final entry in from.listSync(followLinks: false)) {
-          final name = entry.uri.pathSegments.last;
+          final name = p.basename(entry.path);
           if (entry is Directory) {
             copyDirectory(entry, Directory('${to.path}/$name'));
           } else if (entry is File) {
