@@ -32,7 +32,7 @@ import BackgroundTasks
     setupStorageChannel(with: engineBridge.pluginRegistry)
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "SiteLogin") {
       SiteRefresh.register(registrar.messenger())
-      for host in ["claude.ai", "gemini.google.com", "grok.com", "arena.ai", "www.poe.com", "www.perplexity.ai", "zenmux.ai",
+      for host in ["claude.ai", "gemini.google.com", "grok.com", "arena.ai", "www.poe.com", "www.perplexity.ai", "zenmux.ai", "v0.dev",
                  "conol.ai", "yuanbao.tencent.com", "notrack.ai", "app.blackbox.ai"] {
         registrar.register(SiteLoginFactory(registrar.messenger(), host: host), withId: "stroom/site-login/\(host)")
       }
@@ -111,7 +111,7 @@ private final class SiteRefresh: NSObject, WKNavigationDelegate {
         guard call.method == "refresh", let args = call.arguments as? [String: Any],
               let host = args["host"] as? String,
               ["claude.ai", "gemini.google.com", "grok.com", "arena.ai", "www.poe.com",
-               "www.perplexity.ai", "zenmux.ai", "app.blackbox.ai"].contains(host),
+               "www.perplexity.ai", "zenmux.ai", "v0.dev", "app.blackbox.ai"].contains(host),
               let fields = args["fields"] as? [String: String], !fields.isEmpty,
               let url = URL(string: "https://" + host + (host == "gemini.google.com" ? "/app" : "/"))
         else { result(nil); return }
@@ -233,6 +233,7 @@ private final class SiteLoginView: WKWebView, FlutterPlatformView {
       let name = "__Secure-next-auth.session-token"
       return cookie.name == name || cookie.name.hasPrefix(name + ".")
     case "zenmux.ai": return cookie.name == "ctoken"
+    case "v0.dev": return cookie.name == "__vercel_session"
     case "conol.ai": return cookie.name == "__Secure-better-auth.session_token"
     case "yuanbao.tencent.com": return ["hy_user", "hy_token"].contains(cookie.name)
     case "app.blackbox.ai": return ["__Secure-next-auth.session-token", "next-auth.session-token"].contains(cookie.name)

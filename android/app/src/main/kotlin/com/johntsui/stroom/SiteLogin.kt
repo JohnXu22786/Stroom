@@ -29,6 +29,7 @@ private val sites = mapOf(
     "arena.ai" to setOf("arena-auth-prod-v1"),
     "www.perplexity.ai" to setOf("__Secure-next-auth.session-token"),
     "zenmux.ai" to setOf("ctoken"),
+    "v0.dev" to setOf("__vercel_session"),
     "conol.ai" to setOf("__Secure-better-auth.session_token"),
     "yuanbao.tencent.com" to setOf("hy_user", "hy_token"),
     "app.blackbox.ai" to setOf("__Secure-next-auth.session-token", "next-auth.session-token"),

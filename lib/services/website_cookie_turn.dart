@@ -34,6 +34,7 @@ class WebsiteCookieTurn extends Interceptor {
     'www.poe.com': {'p-b'},
     'arena.ai': {'arena-auth-prod-v1'},
     'zenmux.ai': {'ctoken'},
+    'v0.dev': {'__vercel_session'},
     'yuanbao.tencent.com': {'hy_token'},
     'notrack.ai': {'si_ses_id'},
     'app.blackbox.ai': {'__Secure-next-auth.session-token', 'next-auth.session-token'},

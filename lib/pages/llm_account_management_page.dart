@@ -6187,7 +6187,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
           _credential.text.isEmpty && _authType == 'cookie' &&
           const {
             claudeWebBase, grokBase, arenaBase, poeWebBase, perplexityBase, zenMuxStudioBase,
-            conolBase, yuanbaoBase, notrackBase, blackboxBase, geminiWebBase,
+            conolBase, yuanbaoBase, notrackBase, blackboxBase, geminiWebBase, vercelBase,
           }.contains(base);
   }
 
@@ -6825,28 +6825,14 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 : () => setState(() => _step = _AccountStep.configure),
             onChanged: (value) {
               FocusScope.of(context).unfocus();
-              if (const {'conol-web|cookie', 'huggingchat|cookie', 'inner-ai|cookie'}.contains(value)) {
-                final inner = value == 'inner-ai|cookie';
-                final hugging = value == 'huggingchat|cookie';
+              if (value == 'conol-web|cookie') {
                 _handleConnectorSelection('custom-openai-endpoint|cookie');
                 setState(() {
                   _credential.clear();
                   _models.clear();
-                  _endpoint.text = inner ? innerAiBase : hugging ? huggingChatBase : conolBase;
+                  _endpoint.text = conolBase;
                   _apiProtocol = 'openai.chat_completions';
-                  _suggestName(inner ? 'Inner.ai' : hugging ? 'HuggingChat' : 'Conol');
-                  _step = _AccountStep.configure;
-                });
-                return;
-              }
-              if (value == 'notion-web|cookie') {
-                _handleConnectorSelection('custom-openai-endpoint|cookie');
-                setState(() {
-                  _credential.clear();
-                  _models.clear();
-                  _endpoint.text = notionBase;
-                  _apiProtocol = 'openai.chat_completions';
-                  _suggestName('Notion AI');
+                  _suggestName('Conol');
                   _step = _AccountStep.configure;
                 });
                 return;
@@ -6875,31 +6861,17 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 });
                 return;
               }
-              if (value == 'hyperagent|cookie') {
-                _handleConnectorSelection('custom-openai-endpoint|cookie');
-                setState(() {
-                  _credential.clear();
-                  _models.text = 'sonnet-latest\nopus-latest\nfable-latest';
-                  _endpoint.text = hyperAgentBase;
-                  _apiProtocol = 'openai.chat_completions';
-                  _suggestName('HyperAgent');
-                  _step = _AccountStep.configure;
-                });
-                return;
-              }
-              if (value == 'muse-spark-web|cookie' || value == 'gemini-web|cookie' || value == 'lmarena|cookie' || value == 'claude-web|cookie') {
+              if (value == 'gemini-web|cookie' || value == 'lmarena|cookie' || value == 'claude-web|cookie') {
                 final claude = value == 'claude-web|cookie';
                 _handleConnectorSelection('custom-openai-endpoint|cookie');
                 setState(() {
                   _credential.clear();
                   _models.clear();
                   final gemini = value == 'gemini-web|cookie';
-                  final muse = value == 'muse-spark-web|cookie';
-                  if (muse) _models.text = museModel;
                   if (gemini) _models.text = geminiWebModel;
-                  _endpoint.text = muse ? museBase : gemini ? geminiWebBase : claude ? claudeWebBase : arenaBase;
+                  _endpoint.text = gemini ? geminiWebBase : claude ? claudeWebBase : arenaBase;
                   _apiProtocol = 'openai.chat_completions';
-                  _suggestName(muse ? 'Meta AI Web' : gemini ? 'Gemini Web' : claude ? 'Claude Web' : 'Arena');
+                  _suggestName(gemini ? 'Gemini Web' : claude ? 'Claude Web' : 'Arena');
                   _step = _AccountStep.configure;
                 });
                 return;
@@ -6928,18 +6900,17 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 });
                 return;
               }
-              if (value == 'v0-web|cookie' || value == 'perplexity-web|cookie' || value == 't3-web|cookie' || value == 'yuanbao-web|cookie' || value == 'notrack-web|cookie') {
+              if (value == 'v0-web|cookie' || value == 'perplexity-web|cookie' || value == 'yuanbao-web|cookie' || value == 'notrack-web|cookie') {
                 final perplexity = value == 'perplexity-web|cookie';
                 final v0 = value == 'v0-web|cookie';
-                final t3 = value == 't3-web|cookie';
                   final notrack = value == 'notrack-web|cookie';
                 _handleConnectorSelection('custom-openai-endpoint|cookie');
                 setState(() {
                   _credential.clear();
-                  _models.text = perplexity ? perplexityModels.keys.join('\n') : v0 || t3 ? '' : notrack ? notrackModel : 'hunyuan';
-                  _endpoint.text = perplexity ? perplexityBase : v0 ? vercelBase : t3 ? t3Base : notrack ? notrackBase : yuanbaoBase;
+                  _models.text = perplexity ? perplexityModels.keys.join('\n') : v0 ? '' : notrack ? notrackModel : 'hunyuan';
+                  _endpoint.text = perplexity ? perplexityBase : v0 ? vercelBase : notrack ? notrackBase : yuanbaoBase;
                   _apiProtocol = 'openai.chat_completions';
-                  _suggestName(perplexity ? 'Perplexity' : v0 ? 'v0' : t3 ? 'T3' : notrack ? 'Notrack' : 'Yuanbao');
+                  _suggestName(perplexity ? 'Perplexity' : v0 ? 'v0' : notrack ? 'Notrack' : 'Yuanbao');
                   _step = _AccountStep.configure;
                 });
                 return;
@@ -8136,6 +8107,8 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                     ),
                   ),
                   Text(websiteLogin.host),
+                  if (_connectorType == 'kimi-web')
+                    const Text('access_token / {"refresh_token":"…"}'),
                 if (_connectorType == 'twinmind' &&
                     const String.fromEnvironment('STROOM_TWINMIND_FIREBASE_PROJECT').isNotEmpty &&
                     const String.fromEnvironment('STROOM_TWINMIND_FIREBASE_API_KEY').isNotEmpty) ...[
@@ -11315,6 +11288,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
           (_featuredBrand(preset.id)?.toLowerCase().contains(query) ?? false);
     }).toList();
     final matches = widget.providers.where((provider) {
+      if (legacyWebsiteConnectors.contains(provider.id)) return false;
       // New Graph accounts need the dedicated delegated sign-in above configuration.
       if (provider.id == 'm365-graph' && !widget.allowUnavailableAuth) {
         return false;
@@ -11400,24 +11374,6 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
       return false;
     }
     final select = widget.onChanged;
-    if (matchesCookie('inner-ai', 'inner.ai innerai inner-ai cookie')) {
-      add('Inner.ai', 'inner-ai', ListTile(
-        key: const ValueKey('llm_innerai_cookie'),
-        leading: const Icon(Icons.cookie_outlined, size: 30),
-        title: const ConstrainedText('Inner.ai', maxLines: 1),
-        subtitle: Text('$importLabel · Cookie · token=… · platformapi.innerai.com · chatapi.innerai.com'),
-        onTap: () => select('inner-ai|cookie'),
-      ));
-    }
-    if (matchesCookie('notion-web', 'notion ai notion-web cookie')) {
-      add('Notion AI', 'notion-web', ListTile(
-        key: const ValueKey('llm_notion_cookie'),
-        leading: const Icon(Icons.cookie_outlined, size: 30),
-        title: const ConstrainedText('Notion AI', maxLines: 1),
-        subtitle: Text('$importLabel · Cookie'),
-        onTap: () => select('notion-web|cookie'),
-      ));
-    }
     if (matchesCookie('dola-web', 'dola dola-web cookie', dolaModels)) {
       add('Dola', 'dola-web', ListTile(
         key: const ValueKey('llm_dola_cookie'),
@@ -11436,15 +11392,6 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         onTap: () => select('v0-web|cookie'),
       ));
     }
-    if (matchesCookie('t3-web', 't3 t3-web cookie', t3ModelSuggestions)) {
-      add('T3', 't3-web', ListTile(
-        key: const ValueKey('llm_t3_cookie'),
-        leading: const Icon(Icons.cookie_outlined, size: 30),
-        title: const ConstrainedText('T3', maxLines: 1),
-        subtitle: Text('$importLabel · Cookie · t3.chat'),
-        onTap: () => select('t3-web|cookie'),
-      ));
-    }
     if (matchesCookie('grok-web', 'grok grok-web cookie', grokModes)) {
       add('Grok', 'grok-web', ListTile(
         key: const ValueKey('llm_grok_cookie'),
@@ -11461,24 +11408,6 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         title: const ConstrainedText('Perplexity', maxLines: 1),
         subtitle: Text('$importLabel · Cookie · ${l10n?.assistantWebSearch ?? '联网搜索'} · Auto / Sonar'),
         onTap: () => select('perplexity-web|cookie'),
-      ));
-    }
-    if (matchesCookie('hyperagent', 'hyperagent cookie', const ['sonnet-latest','opus-latest','fable-latest'])) {
-      add('HyperAgent', 'hyperagent', ListTile(
-        key: const ValueKey('llm_hyperagent_cookie'),
-        leading: const Icon(Icons.cookie_outlined, size: 30),
-        title: const ConstrainedText('HyperAgent', maxLines: 1),
-        subtitle: Text('$importLabel · Cookie · Sonnet / Opus / Fable'),
-        onTap: () => select('hyperagent|cookie'),
-      ));
-    }
-    if (matchesCookie('muse-spark-web', 'meta ai web muse-spark-web gateway.meta.ai cookie', const [])) {
-      add('Meta AI Web', 'muse-spark-web', ListTile(
-        key: const ValueKey('llm_muse_web_cookie'),
-        leading: const Icon(Icons.cookie_outlined, size: 30),
-        title: const ConstrainedText('Meta AI Web', maxLines: 1),
-        subtitle: Text('$importLabel · Cookie + Authorization · gateway.meta.ai'),
-        onTap: () => select('muse-spark-web|cookie'),
       ));
     }
     if (matchesCookie('gemini-web', 'gemini web gemini-web gemini.google.com cookie', const [])) {
@@ -11542,15 +11471,6 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         title: const ConstrainedText('Yuanbao', maxLines: 1),
         subtitle: Text('$importLabel · Cookie'),
         onTap: () => select('yuanbao-web|cookie'),
-      ));
-    }
-    if (matchesCookie('huggingchat', 'huggingchat hugging face cookie')) {
-      add('HuggingChat', 'huggingchat', ListTile(
-        key: const ValueKey('llm_huggingchat_cookie'),
-        leading: const Icon(Icons.cookie_outlined, size: 30),
-        title: const ConstrainedText('HuggingChat', maxLines: 1),
-        subtitle: Text('$importLabel · Cookie'),
-        onTap: () => select('huggingchat|cookie'),
       ));
     }
     if (matchesCookie('conol-web', 'conol conol-web cookie')) {

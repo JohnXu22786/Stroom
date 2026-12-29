@@ -87,6 +87,7 @@ void main() {
       'conol.ai': '__Secure-better-auth.session_token',
       'grok.com': 'sso', 'arena.ai': 'arena-auth-prod-v1', 'www.poe.com': 'p-b',
       'www.perplexity.ai': '__Secure-next-auth.session-token', 'zenmux.ai': 'ctoken',
+      'v0.dev': '__vercel_session',
     }.entries) {
       final input = {entry.value: 'mock'};
       expect(siteLoginCookie(entry.key, input), '${entry.value}=mock');
