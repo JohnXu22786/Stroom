@@ -848,10 +848,10 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
               child: Container(
                 key: const ValueKey('chat-composer-surface'),
                 margin: EdgeInsets.fromLTRB(
-                  constraints.maxWidth < 600 ? 8 : 12,
+                  constraints.maxWidth < 360 ? 8 : 12,
                   shortHeightViewport ? 4 : 6,
-                  constraints.maxWidth < 600 ? 8 : 12,
-                  MediaQuery.viewInsetsOf(context).bottom > 0 ? 0 : 12,
+                  constraints.maxWidth < 360 ? 8 : 12,
+                  8,
                 ),
                 padding: EdgeInsets.all(shortHeightViewport ? 4 : 6),
                 decoration: BoxDecoration(

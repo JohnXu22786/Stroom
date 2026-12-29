@@ -1002,6 +1002,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
                         child: Stack(
                           children: [
                             _buildChatWidget(
+                              canvas: canvas,
                               isDark: isDark,
                               isStreaming: isStreaming,
                               streamingMsgId: streamingMsgId,

@@ -3,6 +3,7 @@ part of 'chat_page.dart';
 extension _ChatPageBuildersExt on _ChatPageState {
   /// Builds the [Chat] widget with its message builders.
   Widget _buildChatWidget({
+    required Color canvas,
     required bool isDark,
     required bool isStreaming,
     required String? streamingMsgId,
@@ -46,6 +47,7 @@ extension _ChatPageBuildersExt on _ChatPageState {
             return null;
           },
           chatController: controller,
+          backgroundColor: canvas,
           onMessageSend: (text) => _onMessageSend(text, []),
           theme: chatTheme.copyWith(
             colors: chatTheme.colors.copyWith(

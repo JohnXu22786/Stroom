@@ -9,6 +9,7 @@ import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_chat_ui/flutter_chat_ui.dart' show Chat;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/models/assistant.dart';
@@ -119,6 +120,16 @@ Widget shell(
         home: Scaffold(body: ChatPage(ensureTopic: fresh || ensureTopic)),
       ),
     );
+
+Rect _composerSurfaceRect(WidgetTester tester) {
+  final surface = find.byKey(const ValueKey('chat-composer-surface'));
+  final decoration = find.descendant(
+    of: surface,
+    matching: find.byType(DecoratedBox),
+  ).first;
+  return tester.getRect(decoration);
+}
+
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
   testWidgets('composer retains floating clearance in short viewports',
@@ -130,12 +141,77 @@ void main() {
     ]));
     await tester.pumpAndSettle();
 
-    final surface = find.byKey(const ValueKey('chat-composer-surface'));
-    final margin =
-        tester.widget<Container>(surface).margin!.resolve(TextDirection.ltr);
-    expect(margin.left, greaterThanOrEqualTo(8));
-    expect(margin.right, greaterThanOrEqualTo(8));
-    expect(margin.bottom, greaterThanOrEqualTo(8));
+    final surfaceRect = _composerSurfaceRect(tester);
+    final pageRect = tester.getRect(
+      find.byKey(const ValueKey('chat-page-layout')),
+    );
+    final messageRect = tester.getRect(find.text('Last message'));
+    expect(surfaceRect.left - pageRect.left, closeTo(12, 1));
+    expect(pageRect.right - surfaceRect.right, closeTo(12, 1));
+    expect(pageRect.bottom - surfaceRect.bottom, greaterThanOrEqualTo(8));
+    expect(messageRect.bottom, lessThanOrEqualTo(surfaceRect.top));
+    expect(find.text('Last message'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('chat canvas stays continuous behind a populated transcript',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(387, 516));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    for (final brightness in [Brightness.light, Brightness.dark]) {
+      await tester.pumpWidget(shell(
+        brightness: brightness,
+        initialMessages: [
+          ChatMessage(id: 'last', role: 'assistant', content: 'Last message'),
+        ],
+      ));
+      await tester.pumpAndSettle();
+
+      final scheme = Theme.of(tester.element(find.byType(ChatPage))).colorScheme;
+      final expectedCanvas = brightness == Brightness.light
+          ? Color.alphaBlend(
+              scheme.onSurface.withValues(alpha: .025),
+              scheme.surfaceContainerLowest,
+            )
+          : scheme.surface;
+      expect(tester.widget<Chat>(find.byType(Chat)).backgroundColor,
+          expectedCanvas,
+          reason: 'the populated transcript should paint the shared canvas');
+      expect(find.text('Last message'), findsOneWidget);
+    }
+  });
+
+  testWidgets('composer keeps an 8 dp gap above the keyboard and after resize',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 640));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+    addTearDown(() {
+      tester.view.viewInsets = FakeViewPadding.zero;
+      tester.binding.setSurfaceSize(null);
+    });
+    await tester.pumpWidget(shell(initialMessages: [
+      ChatMessage(id: 'last', role: 'assistant', content: 'Last message'),
+    ]));
+    await tester.pumpAndSettle();
+
+    var surfaceRect = _composerSurfaceRect(tester);
+    var pageRect = tester.getRect(
+      find.byKey(const ValueKey('chat-page-layout')),
+    );
+    expect(pageRect.bottom - surfaceRect.bottom, greaterThanOrEqualTo(8));
+    expect(surfaceRect.left - pageRect.left, greaterThanOrEqualTo(8));
+    expect(pageRect.right - surfaceRect.right, greaterThanOrEqualTo(8));
+    expect(tester.takeException(), isNull);
+
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.binding.setSurfaceSize(const Size(387, 516));
+    await tester.pumpAndSettle();
+    surfaceRect = _composerSurfaceRect(tester);
+    pageRect = tester.getRect(find.byKey(const ValueKey('chat-page-layout')));
+    expect(pageRect.bottom - surfaceRect.bottom, greaterThanOrEqualTo(8));
+    expect(surfaceRect.left - pageRect.left, closeTo(12, 1));
+    expect(pageRect.right - surfaceRect.right, closeTo(12, 1));
     expect(find.text('Last message'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
