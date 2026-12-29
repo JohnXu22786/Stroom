@@ -147,16 +147,36 @@ class ProviderFileReferenceCache {
         }
         // Re-read on send: a file may have been replaced in place.
         if (cancelToken?.isCancelled == true) return refs;
+        Directory? uploadDirectory;
         try {
+          uploadDirectory = await Directory.systemTemp.createTemp(
+            'stroom-provider-upload-',
+          );
+          final uploadSnapshot = File(
+            '${uploadDirectory.path}/attachment.pdf',
+          );
+          final copied = await _copyForUpload(
+            File(path),
+            uploadSnapshot,
+            cancelToken,
+          );
+          if (!copied) {
+            if (cancelToken?.isCancelled == true) return refs;
+            continue;
+          }
+          final snapshotHash = await _hashFile(
+            uploadSnapshot.path,
+            cancelToken,
+          );
+          if (cancelToken?.isCancelled == true) return refs;
+          if (snapshotHash != contentHash) continue;
           final id = await provider.uploadPdfFile(
-            path,
+            uploadSnapshot.path,
             attachment.fileName,
             cancelToken: cancelToken,
           );
           if (id == null || id.isEmpty) continue;
-          final uploadedContentHash = await _hashFile(path, cancelToken);
           if (cancelToken?.isCancelled == true) return refs;
-          if (uploadedContentHash != contentHash) continue;
 
           refs[attachment.id] = id;
           _references[key] = (
@@ -175,6 +195,14 @@ class ProviderFileReferenceCache {
         } catch (_) {
           // A failed current attachment is surfaced below by protocol assembly;
           // historical attachments remain placeholders.
+        } finally {
+          if (uploadDirectory != null) {
+            try {
+              await uploadDirectory.delete(recursive: true);
+            } catch (_) {
+              // A temporary upload copy is best-effort cleanup after the request.
+            }
+          }
         }
       }
     }
@@ -202,6 +230,24 @@ class ProviderFileReferenceCache {
     await for (final chunk in file.openRead()) {
       if (cancelToken?.isCancelled == true) return;
       yield chunk;
+    }
+  }
+
+  static Future<bool> _copyForUpload(
+    File source,
+    File destination,
+    CancelToken? cancelToken,
+  ) async {
+    final sink = destination.openWrite();
+    try {
+      await for (final chunk in source.openRead()) {
+        if (cancelToken?.isCancelled == true) return false;
+        sink.add(chunk);
+      }
+      await sink.flush();
+      return cancelToken?.isCancelled != true;
+    } finally {
+      await sink.close();
     }
   }
 }
