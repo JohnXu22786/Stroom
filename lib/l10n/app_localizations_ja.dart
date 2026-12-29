@@ -24033,4 +24033,60 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get attachmentExportContinue => 'バックアップを続行';
+
+  @override
+  String get filesInvalidFolderName => 'パスを含めず、有効なフォルダー名を入力してください。';
+
+  @override
+  String get filesFilterAll => 'すべて';
+
+  @override
+  String get filesNew => '新規';
+
+  @override
+  String get filesNoMatchingItems => '一致する項目はありません';
+
+  @override
+  String get filesLoading => '読み込み中…';
+
+  @override
+  String get filesUnifiedBrowser => '統合ファイルブラウザー';
+
+  @override
+  String get fileManagerSearchTitle => 'ファイルとフォルダーを検索';
+
+  @override
+  String get fileManagerSearchName => '名前';
+
+  @override
+  String get fileManagerSearchAll => 'すべてのファイルを検索';
+
+  @override
+  String get fileManagerSearch => '検索';
+
+  @override
+  String get fileManagerOther => 'その他';
+
+  @override
+  String get fileManagerFolders => 'フォルダー';
+
+  @override
+  String get fileManagerExpand => 'フォルダーを展開';
+
+  @override
+  String get fileManagerCollapse => 'フォルダーを折りたたむ';
+
+  @override
+  String get fileManagerCopyPath => 'パスをコピー';
+
+  @override
+  String get fileManagerLocate => '項目の場所を表示';
+
+  @override
+  String get fileManagerUnsupportedOpen => 'このファイル形式を開けるアプリがありません。';
+
+  @override
+  String fileManagerOpenFailed(Object error) {
+    return 'ファイルを開けませんでした: $error';
+  }
 }

@@ -7252,5 +7252,30 @@
         "type": "int"
       }
     }
+  },
+  "filesInvalidFolderName": "Geben Sie einen gültigen Ordnernamen ohne Pfad ein.",
+  "filesFilterAll": "Alle",
+  "filesNew": "Neu",
+  "filesNoMatchingItems": "Keine passenden Elemente",
+  "filesLoading": "Wird geladen…",
+  "filesUnifiedBrowser": "Einheitlicher Dateibrowser",
+  "fileManagerSearchTitle": "Dateien und Ordner suchen",
+  "fileManagerSearchName": "Name",
+  "fileManagerSearchAll": "Alle Dateien durchsuchen",
+  "fileManagerSearch": "Suchen",
+  "fileManagerOther": "Sonstiges",
+  "fileManagerFolders": "Ordner",
+  "fileManagerExpand": "Ordner erweitern",
+  "fileManagerCollapse": "Ordner einklappen",
+  "fileManagerCopyPath": "Pfad kopieren",
+  "fileManagerLocate": "Element suchen",
+  "fileManagerUnsupportedOpen": "Keine App kann diesen Dateityp öffnen.",
+  "fileManagerOpenFailed": "Datei konnte nicht geöffnet werden: {error}",
+  "@fileManagerOpenFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
   }
 }
