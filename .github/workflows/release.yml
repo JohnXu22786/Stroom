@@ -129,7 +129,7 @@ jobs:
           if-no-files-found: error
 
   windows:
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',windows,') }}
+    if: ${{ always() && needs.prepare-version.result == 'success' && (github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',windows,')) }}
     needs: prepare-version
     runs-on: windows-latest
     steps:
@@ -170,7 +170,7 @@ jobs:
 
   # Builds native arm64 binary on Apple Silicon (ARM64) runner.
   macos-arm64:
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',macos-arm64,') }}
+    if: ${{ always() && needs.prepare-version.result == 'success' && (github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',macos-arm64,')) }}
     needs: prepare-version
     runs-on: macos-15
     steps:
@@ -244,7 +244,7 @@ jobs:
   # x86_64 is cross-compiled on ARM64 via Xcode cross-compilation.
   # GitHub no longer provides Intel macOS runners (macos-13 removed).
   macos-x64:
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',macos-x64,') }}
+    if: ${{ always() && needs.prepare-version.result == 'success' && (github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',macos-x64,')) }}
     needs: prepare-version
     runs-on: macos-15
     steps:
@@ -316,7 +316,7 @@ jobs:
           files: stroom-macos-x64-release-*.zip
 
   linux:
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',linux,') }}
+    if: ${{ always() && needs.prepare-version.result == 'success' && (github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',linux,')) }}
     needs: prepare-version
     runs-on: ubuntu-latest
     steps:
@@ -360,7 +360,7 @@ jobs:
           files: stroom-linux-x64-release-*.zip
 
   web:
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',web,') }}
+    if: ${{ always() && needs.prepare-version.result == 'success' && (github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',web,')) }}
     needs: prepare-version
     runs-on: ubuntu-latest
     steps:
@@ -389,7 +389,7 @@ jobs:
           files: stroom-web-release-*.zip
 
   ios:
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',ios,') }}
+    if: ${{ always() && needs.prepare-version.result == 'success' && (github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',ios,')) }}
     needs: prepare-version
     runs-on: macos-15
     steps:
@@ -432,7 +432,7 @@ jobs:
           files: stroom-ios-unsigned-*.ipa
 
   android:
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',android,') }}
+    if: ${{ always() && needs.prepare-version.result == 'success' && (github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',android,')) }}
     needs: prepare-version
     runs-on: ubuntu-latest
     steps:
