@@ -14,9 +14,11 @@ import 'package:stroom/services/app_log_service.dart';
 import 'package:stroom/services/attachment_recovery.dart';
 import 'package:stroom/services/attachment_storage.dart';
 import 'package:stroom/services/backup_service.dart';
+import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/services/manifest_database.dart';
 import 'package:stroom/services/storage_service.dart';
 import 'package:stroom/startup/startup_sequence_controller.dart';
+import 'package:stroom/utils/directory_store.dart';
 import 'package:stroom/utils/web_file_store.dart';
 
 class _FailingStore extends InMemorySharedPreferencesStore {
@@ -173,6 +175,22 @@ void main() {
         BackupService.buildBackupBytesForTest(
             selection: chatOnly, attachmentCheck: check),
         throwsStateError);
+    final restoreRoot =
+        await Directory.systemTemp.createTemp('attachment_export_restore_');
+    final previousDirectoryOpen = DirectoryMode.open;
+    DirectoryMode.open =
+        (root) => DirectoryStore.native(root, documentsPath: restoreRoot.path);
+    try {
+      await BackupService.restoreFromBytesForTest(zip, selection: chatOnly);
+      final restored = await (await DirectoryMode.store('attachments'))
+          .read(old.split('/').last);
+      expect(restored, bytes,
+          reason:
+              'restore publishes the checked edited bytes at its attachment key');
+    } finally {
+      DirectoryMode.open = previousDirectoryOpen;
+      await restoreRoot.delete(recursive: true);
+    }
   });
   test(
       'incremental startup rechecks changed, lost and recovered files without rehashing stable files',
