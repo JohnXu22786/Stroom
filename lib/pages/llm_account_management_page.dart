@@ -814,7 +814,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
         if (route.isActive) navigator.removeRoute(route);
       }
     }
-    if (const {'kilocode', 'megabrain', 'mistral-vibe', 'qwenwork', 'qwenwork-enterprise', 'codex-device', 'inf-code', 'freebuff', 'minimax-code', 'minimax-code-cn'}.contains(result.account.connectorType)) {
+    if (const {'amazon-q', 'kilocode', 'megabrain', 'mistral-vibe', 'qwenwork', 'qwenwork-enterprise', 'codex-device', 'inf-code', 'freebuff', 'minimax-code', 'minimax-code-cn'}.contains(result.account.connectorType)) {
       return _showDeviceAuthorization(
         result.account,
         () => gateway.oauthAuthorization.beginKiloDeviceAuthorization(
@@ -7143,7 +7143,9 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     final zedUnavailable = _connectorType == 'zed-hosted' && !embeddedAvailable;
     final googleOAuth = _authType == 'oauth' &&
         (_connectorType == 'gemini' || _connectorType == 'aistudio');
-    final signIn = _authType == 'oauth' && !_usesJsonCredential &&
+    final builderLogin = !kIsWeb && _connectorType == 'amazon-q' &&
+        _authType == 'oauth' && !_details && widget.account == null;
+    final signIn = _authType == 'oauth' && (!_usesJsonCredential || builderLogin) &&
         widget.account == null && authLimitation == null;
     final apiKeyLabel = switch (_connectorType) {
       _ when gateway => l10n?.llmGatewayKey ?? '网关密钥',
@@ -8026,7 +8028,9 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
               ],
               if (_connectorType == 'amazon-q' && _authType == 'oauth') ...[
                 const SizedBox(height: 8),
-                Text(
+                if (builderLogin)
+                  Text(l10n?.llmSignInProvider('AWS Builder ID') ?? '登录 AWS Builder ID')
+                else Text(
                   AppLocalizations.of(context)?.llmAmazonQOAuthPrerequisites ?? '导入 AWS Builder ID OAuth 凭据 JSON，必须包含 refresh_token；也可提供 access_token、clientId 和 clientSecret。缺少客户端凭据时，Stroom 会通过 AWS OIDC 注册客户端后刷新令牌。令牌直接写入安全存储；Stroom 不读取浏览器 Cookie。仅支持 us-east-1 与 eu-central-1。',
                 ),
                 TextField(
@@ -9957,6 +9961,10 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
             _authType == 'aws_credential_chain'
         ? ''
         : _credential.text.trim();
+    final useBuilderLogin = !kIsWeb && _connectorType == 'amazon-q' &&
+        _authType == 'oauth' && (reconnectOAuth ||
+          (widget.account == null && (!_details || secret.isEmpty)));
+    if (useBuilderLogin) secret = '';
     if (_connectorType == 'amazon-q' && _authType == 'oauth') {
       final region = _region.text.trim().toLowerCase();
       final retainingExistingCredential =
@@ -9965,7 +9973,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
           !credentialIdentityChanged &&
           widget.account?.connectorType == 'amazon-q' &&
           widget.account?.authType == 'oauth';
-      if (!retainingExistingCredential) {
+      if (!useBuilderLogin && !retainingExistingCredential) {
         try {
           secret = jsonEncode(AmazonQConnector.parseCredentialImport(secret));
         } catch (_) {
@@ -9985,7 +9993,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         return;
       }
       setState(() => _amazonQRegionError = null);
-      if (!retainingExistingCredential && secret.isEmpty) {
+      if (!useBuilderLogin && !retainingExistingCredential && secret.isEmpty) {
         setState(
           () => _credentialInputError =
               AppLocalizations.of(context)
@@ -9996,7 +10004,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       }
       endpointConfig['region'] = region;
     }
-    final requiresOAuthAuthorization =
+    final requiresOAuthAuthorization = useBuilderLogin ||
         _authType == 'oauth' &&
         _connectorType != 'amazon-q' &&
         (widget.account == null || reconnectOAuth || credentialIdentityChanged);
@@ -11227,7 +11235,9 @@ String _pickerAuthLabel(String id, String type, AppLocalizations? l10n) {
   return switch (type) {
     'graph_delegated' => '$signIn · Microsoft 365',
     'oauth' when id == 'gemini' || id == 'aistudio' => '$signIn · API OAuth',
-    'oauth' when id == 'amazon-q' => '$importLabel · OAuth JSON',
+    'oauth' when id == 'amazon-q' => kIsWeb
+        ? '$importLabel · OAuth JSON'
+        : '$signIn · AWS Builder ID · $importLabel JSON',
     'oauth' when id == 'codex' => '$signIn · ${l10n?.llmPersonalSubscription ?? '个人订阅'}',
     'oauth' => '$signIn · OAuth',
     'session_token' when id == 'trae' => '$signIn · $importLabel · $label',
@@ -11275,6 +11285,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
 
   static const _searchAliases = <String, String>{
     'codex': 'chatgpt subscription plan gpt sub',
+    'amazon-q': 'aws builder id device code',
     'codex-device': 'chatgpt device code',
     'minimax-code': 'minimax code global international',
     'codex-app-server': 'chatgpt subscription plan local app server',
@@ -12424,6 +12435,7 @@ String _deviceAuthorizationProviderName(String connectorType) =>
       'qwenwork-enterprise' => 'QwenWork Enterprise',
       'minimax-code' => 'MiniMax Code',
       'minimax-code-cn' => 'MiniMax Code CN',
+      'amazon-q' => 'AWS Builder ID',
       'codex-device' => 'Codex',
       'inf-code' => 'Inf Code',
       'freebuff' => 'Freebuff',

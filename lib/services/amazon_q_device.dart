@@ -1,0 +1,119 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
+
+import '../models/llm_account.dart';
+import 'amazon_q_connector.dart';
+
+/// Builder ID uses a fixed OIDC region. The Q profile region is independent.
+final class AmazonQDeviceGrant {
+  final Dio _dio;
+  final String _region;
+  final Map<String, String> _client;
+  final String _code;
+  final int _interval;
+  final String userCode;
+  final Uri login;
+  final DateTime expiresAt;
+
+  AmazonQDeviceGrant._(this._dio, this._region, this._client, this._code,
+      this._interval, this.userCode, this.login, this.expiresAt);
+
+  static String _required(Map data, String key) {
+    final value = data[key];
+    if (value is! String || value.trim().isEmpty || value.contains(RegExp(r'[\r\n]'))) {
+      throw const FormatException();
+    }
+    return value.trim();
+  }
+
+  static Future<Map> _request(Dio dio, String path, Object body, [CancelToken? cancel]) async {
+    final response = await dio.postUri<Object?>(
+      Uri.https('oidc.us-east-1.amazonaws.com', path),
+      data: body,
+      cancelToken: cancel,
+      options: Options(
+        contentType: Headers.jsonContentType,
+        followRedirects: false,
+        validateStatus: (status) => status == 200 || (path == '/token' && status == 400),
+      ),
+    );
+    final data = response.data;
+    if (data is! Map || (response.statusCode != 200 && data['error'] == null)) {
+      throw const FormatException();
+    }
+    return data;
+  }
+
+  static Future<AmazonQDeviceGrant> begin(Dio dio, Object? region) async {
+    if (region is! String || !AmazonQConnector.supportedProfileRegions.contains(region)) {
+      throw const FormatException();
+    }
+    final registration = await _request(dio, '/client/register', AmazonQConnector.builderRegistration);
+    final client = {
+      'clientId': _required(registration, 'clientId'),
+      'clientSecret': _required(registration, 'clientSecret'),
+    };
+    final data = await _request(dio, '/device_authorization', {
+      ...client, 'startUrl': 'https://view.awsapps.com/start',
+    });
+    final uri = Uri.parse(_required(data, 'verificationUri'));
+    final seconds = data['expiresIn'];
+    final interval = data['interval'] ?? 5;
+    final builder = uri.host == 'view.awsapps.com' &&
+        const {'/start', '/start/'}.contains(uri.path) && uri.fragment == '/device';
+    final sso = uri.host == 'device.sso.us-east-1.amazonaws.com' &&
+        (uri.path.isEmpty || uri.path == '/') && !uri.hasFragment;
+    if (uri.scheme != 'https' || uri.port != 443 || uri.userInfo.isNotEmpty ||
+        uri.hasQuery || !(builder || sso) ||
+        seconds is! int || seconds <= 0 || seconds > 3600 ||
+        interval is! int || interval < 1 || interval > seconds) {
+      throw const FormatException();
+    }
+    return AmazonQDeviceGrant._(dio, region, client, _required(data, 'deviceCode'),
+        interval, _required(data, 'userCode'), uri,
+        DateTime.now().toUtc().add(Duration(seconds: seconds)));
+  }
+
+  Future<({Map<String, dynamic> bundle, List<LlmUpstreamModel> models})> complete(
+    CancelToken cancel,
+  ) async {
+    var interval = _interval;
+    while (!cancel.isCancelled && DateTime.now().isBefore(expiresAt)) {
+      await Future.any<void>([
+        Future<void>.delayed(Duration(seconds: interval)),
+        cancel.whenCancel.then<void>((_) {}),
+      ]);
+      if (cancel.isCancelled || !DateTime.now().isBefore(expiresAt)) break;
+      final data = await _request(_dio, '/token', {
+        ..._client,
+        'deviceCode': _code,
+        'grantType': 'urn:ietf:params:oauth:grant-type:device_code',
+      }, cancel);
+      if (data['error'] == 'authorization_pending') continue;
+      if (data['error'] == 'slow_down') {
+        interval += 5;
+        continue;
+      }
+      final ttl = data['expiresIn'];
+      if (data['error'] != null || ttl is! int || ttl <= 0) break;
+      final token = _required(data, 'accessToken');
+      final bundle = <String, dynamic>{
+        ..._client,
+        'oidcRegion': 'us-east-1',
+        'access_token': token,
+        'refresh_token': _required(data, 'refreshToken'),
+        'expires_at': DateTime.now().toUtc().add(Duration(seconds: ttl)).toIso8601String(),
+      };
+      final response = await _dio.getUri<Object?>(
+        AmazonQConnector.modelsUri(_region),
+        options: Options(headers: {'Authorization': 'Bearer $token'}, followRedirects: false),
+        cancelToken: cancel,
+      );
+      final models = AmazonQConnector.parseModels(response.data);
+      if (models.isEmpty || cancel.isCancelled) break;
+      return (bundle: bundle, models: models);
+    }
+    throw const FormatException();
+  }
+}

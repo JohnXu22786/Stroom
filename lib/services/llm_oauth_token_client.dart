@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:jose/jose.dart';
 import 'package:crypto/crypto.dart';
 
+import 'amazon_q_device.dart';
 import 'llm_oauth_flow.dart';
 import 'qwenwork.dart';
 import 'llm_oauth_loopback.dart';
@@ -243,6 +244,9 @@ class LlmOAuthTokenClient {
                 receiveTimeout: const Duration(seconds: 30),
               ),
             );
+
+  Future<AmazonQDeviceGrant> startAmazonQDevice(Object? region) =>
+      AmazonQDeviceGrant.begin(_dio, region);
 
   LlmCursorOAuthSession startCursorAuthorization() =>
       LlmCursorOAuthSession.create();

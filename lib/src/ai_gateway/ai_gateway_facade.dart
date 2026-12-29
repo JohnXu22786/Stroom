@@ -31,6 +31,7 @@ import '../../services/llm_connector_model_catalog.dart';
 import '../../services/llm_credential_store.dart';
 import '../../services/llm_oauth_flow.dart';
 import '../../services/llm_oauth_loopback.dart';
+import '../../services/amazon_q_device.dart';
 import '../../services/llm_oauth_token_client.dart';
 import '../../services/zed_hosted_connector.dart';
 import '../../services/llm_routing_service.dart';
@@ -1206,12 +1207,21 @@ class _LlmGatewayOAuthAuthorization
   Future<AiGatewayOAuthDeviceAuthorization> beginKiloDeviceAuthorization(
     AiGatewayAccount account,
   ) async {
-    if (!const {'kilocode', 'megabrain', 'mistral-vibe', ...qwenWorkTypes, 'codex-device', 'inf-code', 'freebuff', 'minimax-code', 'minimax-code-cn'}.contains(account.connectorType) ||
+    if (!const {'amazon-q', 'kilocode', 'megabrain', 'mistral-vibe', ...qwenWorkTypes, 'codex-device', 'inf-code', 'freebuff', 'minimax-code', 'minimax-code-cn'}.contains(account.connectorType) ||
         account.authType != 'oauth' ||
         !LlmOAuthProviderPolicy.forProvider(account.connectorType).supported) {
       throw const AiGatewayOAuthException();
     }
     try {
+      if (account.connectorType == 'amazon-q') {
+        if (kIsWeb) throw const AiGatewayOAuthException();
+        return _LlmKiloDeviceAuthorization(
+          account: account,
+          amazon: await _tokenClient.startAmazonQDevice(account.endpointConfig['region']),
+          tokenClient: _tokenClient,
+          accountManagement: _accountManagement,
+        );
+      }
       if (account.connectorType == 'codex-device') {
         return _LlmKiloDeviceAuthorization(
           account: account,
@@ -1844,6 +1854,7 @@ class _LlmKiloDeviceAuthorization implements AiGatewayOAuthDeviceAuthorization, 
   final FreebuffGrant? _freebuff;
   final QwenWorkGrant? _qwen;
   final InfCodeGrant? _infCode;
+  final AmazonQDeviceGrant? _amazon;
   final CodexDeviceGrant? _codex;
   final LlmOAuthTokenClient _tokenClient;
   final _LlmGatewayAccountManagement _accountManagement;
@@ -1860,6 +1871,7 @@ class _LlmKiloDeviceAuthorization implements AiGatewayOAuthDeviceAuthorization, 
     FreebuffGrant? freebuff,
     QwenWorkGrant? qwen,
     InfCodeGrant? infCode,
+    AmazonQDeviceGrant? amazon,
     CodexDeviceGrant? codex,
     required LlmOAuthTokenClient tokenClient,
     required _LlmGatewayAccountManagement accountManagement,
@@ -1870,6 +1882,7 @@ class _LlmKiloDeviceAuthorization implements AiGatewayOAuthDeviceAuthorization, 
         _freebuff = freebuff,
         _qwen = qwen,
         _infCode = infCode,
+        _amazon = amazon,
         _codex = codex,
         _tokenClient = tokenClient,
         _accountManagement = accountManagement {
@@ -1877,20 +1890,20 @@ class _LlmKiloDeviceAuthorization implements AiGatewayOAuthDeviceAuthorization, 
   }
 
   @override
-  Uri get verificationUri => _codex?.login ?? _infCode?.login ?? _qwen?.login ?? _freebuff?.verificationUri ?? _miniMax?.verificationUri ?? _vibe?.verificationUri ?? _deviceCode!.verificationUri;
+  Uri get verificationUri => _amazon?.login ?? _codex?.login ?? _infCode?.login ?? _qwen?.login ?? _freebuff?.verificationUri ?? _miniMax?.verificationUri ?? _vibe?.verificationUri ?? _deviceCode!.verificationUri;
 
   @override
-  Uri get verificationUriComplete => _codex?.login ?? _infCode?.login ?? _qwen?.login ?? _freebuff?.verificationUri ?? _miniMax?.verificationUriComplete ?? _vibe?.verificationUri ?? _deviceCode!.verificationUriComplete;
+  Uri get verificationUriComplete => _amazon?.login ?? _codex?.login ?? _infCode?.login ?? _qwen?.login ?? _freebuff?.verificationUri ?? _miniMax?.verificationUriComplete ?? _vibe?.verificationUri ?? _deviceCode!.verificationUriComplete;
 
   @override
   bool get hasCompleteVerificationUri =>
       _infCode != null || _qwen != null || _freebuff != null || _vibe != null || verificationUriComplete != verificationUri;
 
   @override
-  String get userCode => _codex?.userCode ?? _miniMax?.userCode ?? _deviceCode?.userCode ?? '';
+  String get userCode => _amazon?.userCode ?? _codex?.userCode ?? _miniMax?.userCode ?? _deviceCode?.userCode ?? '';
 
   @override
-  DateTime? get expiresAt => _codex?.expiresAt ?? _infCode?.expiresAt ?? _qwen?.expiresAt ?? _freebuff?.expiresAt ?? _miniMax?.expiresAt ?? _vibe?.expiresAt;
+  DateTime? get expiresAt => _amazon?.expiresAt ?? _codex?.expiresAt ?? _infCode?.expiresAt ?? _qwen?.expiresAt ?? _freebuff?.expiresAt ?? _miniMax?.expiresAt ?? _vibe?.expiresAt;
 
   @override
   bool get approvalReceived => _approvalReceived;
@@ -1913,7 +1926,8 @@ class _LlmKiloDeviceAuthorization implements AiGatewayOAuthDeviceAuthorization, 
 
   Future<AiGatewayAccount> _complete() async {
     try {
-      final tokenBundle = _codex != null
+      final amazon = await _amazon?.complete(_cancelToken);
+      final tokenBundle = amazon != null ? amazon.bundle : _codex != null
           ? await _tokenClient.pollCodexDevice(_codex, _cancelToken)
           : _infCode != null
           ? await _tokenClient.completeInfCode(_infCode, _cancelToken)
@@ -1940,7 +1954,18 @@ class _LlmKiloDeviceAuthorization implements AiGatewayOAuthDeviceAuthorization, 
           : _account.connectorType == 'megabrain'
           ? const ['mb-auto/free']
           : kPinnedKiloCodeModels;
-      final models = _account.models.isNotEmpty && _account.connectorType == 'kilocode'
+      final models = amazon != null
+          ? [
+              for (final model in amazon.models)
+                AiGatewayUpstreamModel(
+                  id: '${_account.id}:amazon-q:${model.upstreamModelId}',
+                  upstreamModelId: model.upstreamModelId,
+                  displayName: model.displayName,
+                  capabilities: model.capabilities,
+                  config: model.config,
+                ),
+            ]
+          : _account.models.isNotEmpty && _account.connectorType == 'kilocode'
           ? _account.models
           : [
               for (var index = 0; index < defaults.length; index++)
