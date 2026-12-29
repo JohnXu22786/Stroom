@@ -756,7 +756,7 @@ void main() {
     ) async {
       const hash = 'malformed_wave_recording';
       final wavBytes = _truncatedWaveBytes();
-      await seedFile(
+      final record = await seedFile(
         FileManifest.library,
         AudioRecord(
           name: '损坏的录音',
@@ -766,7 +766,13 @@ void main() {
           size: wavBytes.length,
         ),
       );
-      await putBytes(FileManifest.library, '$hash.wav', wavBytes);
+      final store = await FileManifest.library.store;
+      await store.write(
+        record.storagePath,
+        wavBytes,
+        replace: true,
+        exact: true,
+      );
 
       await tester.pumpWidget(_buildTestApp());
       await tester.pumpAndSettle();

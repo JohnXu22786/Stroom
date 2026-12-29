@@ -56,7 +56,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  Widget app({TextScaler? textScaler}) => ProviderScope(
+  Widget app({TextScaler? textScaler, Locale? locale}) => ProviderScope(
         overrides: [
           taskListProvider.overrideWith((ref) => tasks = _LifecycleTasks(ref)),
           audioRecordsProvider.overrideWith((ref) => _EmptyAudioRecords()),
@@ -64,6 +64,7 @@ void main() {
         ],
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
+          locale: locale,
           builder: (context, child) => textScaler == null
               ? child!
               : MediaQuery(
@@ -101,7 +102,10 @@ void main() {
     await tester.pumpWidget(
       RepaintBoundary(
         key: _round14TtsCaptureKey,
-        child: app(textScaler: const TextScaler.linear(3)),
+        child: app(
+          locale: const Locale('de', 'DE'),
+          textScaler: const TextScaler.linear(3),
+        ),
       ),
     );
     await tester.pump();

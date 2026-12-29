@@ -273,10 +273,7 @@ class _AppMediaPickerDialogState<T> extends State<_AppMediaPickerDialog<T>> {
       if (readData == null || readData.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!
-                  .taskFlowUiSelectedFilesUnavailable(1),
-            ),
+            content: Text(AppLocalizations.of(context)!.appMediaUnreadable),
           ),
         );
         return;

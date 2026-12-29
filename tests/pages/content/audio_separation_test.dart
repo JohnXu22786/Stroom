@@ -14,6 +14,7 @@ import 'package:stroom/pages/audio_separation_shared.dart';
 import 'package:stroom/providers/background_task_provider.dart';
 import 'package:stroom/providers/task_provider.dart';
 import 'package:stroom/services/manifest_database.dart';
+import 'package:stroom/utils/video_preview.dart';
 import 'package:stroom/utils/video_manifest.dart';
 import 'package:stroom/pages/unified_task_list_page.dart';
 import 'package:stroom/widgets/save_to_folder_selector.dart';
@@ -59,6 +60,8 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
+    VideoPreview.testLoad = (_) async => null;
+    addTearDown(() => VideoPreview.testLoad = null);
   });
 
   group('Audio separation task failure localization', () {
