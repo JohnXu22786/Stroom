@@ -172,10 +172,8 @@ class Conversation {
 
   /// 未发送的附件草稿（按对话隔离，与 [draftText] 一起持久化）。
   ///
-  /// 图片附件带预压缩 base64（[Attachment.base64Data]，序列化时仅
-  /// 携带已压缩完成的载荷，见 _saveDraftImmediately 的快照规则）；
-  /// 文件/未压缩完成的图片只存引用（storagePath），恢复时重新读取。
-  /// 发送成功后清空。
+  /// Directory-backed attachments persist their storage paths only. The
+  /// current file bytes are read when a message is sent. Sending clears them.
   List<Attachment> draftAttachments = [];
 
   /// Per-conversation set of MCP/built-in tool names that the user has enabled.
@@ -364,11 +362,11 @@ class Conversation {
         'sortOrder': sortOrder,
         if (assistantId != null) 'assistantId': assistantId,
         'draftText': draftText,
-        // 草稿附件序列化时携带 base64Data：快照在 composer 侧已过滤
-        // （仅图片的压缩产物），历史消息附件不走此路径不受影响。
+        // Persist only attachment paths. Older records may still contain
+        // base64Data, but new snapshots must not rewrite that payload.
         if (draftAttachments.isNotEmpty)
           'draftAttachments': draftAttachments
-              .map((a) => a.toMap(includeBase64Data: true))
+              .map((a) => a.toMap(includeBase64Data: false))
               .toList(),
         if (contextSummary != null) 'contextSummary': contextSummary,
         if (compactionTailStartId != null)
@@ -458,7 +456,7 @@ class Conversation {
       }
     }
 
-    // Defensive draft attachment parsing（草稿附件，含图片压缩 base64）
+    // Defensive legacy draft parsing: old records may still include base64.
     List<Attachment> draftAttachments = [];
     final draftAttsRaw = map['draftAttachments'];
     if (draftAttsRaw is List) {
@@ -699,6 +697,7 @@ class ConversationsNotifier extends StateNotifier<List<Conversation>> {
   /// Attachment paths to remove after a successful snapshot no longer refers to them.
   /// Edits retain the source until cleanup to protect external replacements.
   final Map<String, Uint8List?> _pendingDraftAttachmentFileDeletes = {};
+  final Map<String, Object> _pendingDraftAttachmentFileDeleteTokens = {};
 
   /// Compressed caches to remove after a successful snapshot no longer refers
   /// to their hashes.

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, setEquals, visibleForTesting;
@@ -27,6 +28,7 @@ import '../widgets/temporary_conversation_dialog.dart';
 import '../widgets/chat_conversation_state.dart';
 import '../widgets/transform_stretch_overscroll.dart';
 import '../services/attachment_storage.dart';
+import '../services/directory_mode.dart';
 import '../utils/attachment_preview_path.dart';
 import '../utils/attachment_preview_lifecycle.dart';
 import '../utils/file_picker_utils.dart';

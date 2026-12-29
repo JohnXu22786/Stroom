@@ -1,9 +1,21 @@
 // ignore_for_file: invalid_use_of_visible_for_testing_member
 
 import 'dart:typed_data';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:stroom/services/attachment_storage.dart';
+import 'package:stroom/services/storage_service.dart';
+
+class _DocumentsPathProvider extends PathProviderPlatform {
+  _DocumentsPathProvider(this.root);
+
+  final String root;
+
+  @override
+  Future<String?> getApplicationDocumentsPath() async => root;
+}
 
 void main() {
   tearDown(AttachmentStorage.resetOverridesForTesting);
@@ -43,6 +55,44 @@ void main() {
       );
       expect(files['attachments/first.png'], [1, 2, 3]);
       expect(files['attachments/second.png'], [4, 5, 6]);
+    },
+  );
+
+  test(
+    'failed deletion restores prior file bytes through directory storage',
+    () async {
+      final previousPathProvider = PathProviderPlatform.instance;
+      final root =
+          await Directory.systemTemp.createTemp('attachment_delete_rollback_');
+      PathProviderPlatform.instance = _DocumentsPathProvider(root.path);
+      AppStorage.resetCache();
+      addTearDown(() async {
+        PathProviderPlatform.instance = previousPathProvider;
+        AppStorage.resetCache();
+        await root.delete(recursive: true);
+      });
+
+      final firstBytes = Uint8List.fromList([1, 2, 3]);
+      final secondBytes = Uint8List.fromList([4, 5, 6]);
+      final firstPath =
+          await AttachmentStorage.saveFile('first.txt', firstBytes);
+      final secondPath =
+          await AttachmentStorage.saveFile('second.txt', secondBytes);
+      AttachmentStorage.deleteFileOverrideForTesting = (path) async {
+        if (path == secondPath) throw StateError('delete failed');
+        final relative = AttachmentStorage.relativePath(path)!;
+        await (await AttachmentStorage.directory)
+            .delete(relative, fileOnly: true);
+        return true;
+      };
+
+      await expectLater(
+        AttachmentStorage.deleteFilesWithRollback([firstPath, secondPath]),
+        throwsA(isA<StateError>()),
+      );
+
+      expect(await AttachmentStorage.readFile(firstPath), firstBytes);
+      expect(await AttachmentStorage.readFile(secondPath), secondBytes);
     },
   );
 
