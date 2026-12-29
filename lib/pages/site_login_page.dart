@@ -11,12 +11,6 @@ import '../services/gemini_web.dart';
 import '../services/grok_web_chat.dart';
 import '../services/perplexity_web_chat.dart';
 
-String? blackboxLoginDraft(String session, String validation) {
-  if (validation.isEmpty || RegExp(r'[^!-~]|;').hasMatch(validation)) return null;
-  final draft = '$session; validated=$validation';
-  return draft.length <= 8192 ? draft : null;
-}
-
 String? siteLoginCookie(String host, Map<Object?, Object?>? fields) {
   if (fields == null || fields.isEmpty) return null;
   final parts = <String>[];
@@ -82,31 +76,9 @@ Future<bool?> confirmGeminiScope(BuildContext context) {
   );
 }
 
-Future<String?> requestBlackboxValidation(BuildContext context) {
-  var input = '';
-  return showDialog<String>(
-    context: context,
-    builder: (dialog) => AlertDialog(
-      scrollable: true,
-      title: const Text('Blackbox'),
-      content: TextField(
-        obscureText: true, enableSuggestions: false, autocorrect: false,
-        decoration: const InputDecoration(labelText: 'validated'),
-        onChanged: (value) => input = value,
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(dialog),
-            child: Text(MaterialLocalizations.of(dialog).cancelButtonLabel)),
-        FilledButton(onPressed: () => Navigator.pop(dialog, input),
-            child: Text(AppLocalizations.of(dialog)?.llmRouteImport ?? 'Import')),
-      ],
-    ),
-  );
-}
-
 typedef SiteDraft = ({String cookie, Map<String, int> deadlines});
 
-SiteDraft? parseSiteDraft(String host, Map<Object?, Object?>? reply, {String? validation}) {
+SiteDraft? parseSiteDraft(String host, Map<Object?, Object?>? reply) {
   String? cookie;
   final deadlines = <String, int>{};
   final fields = reply?['fields'];
@@ -120,11 +92,8 @@ SiteDraft? parseSiteDraft(String host, Map<Object?, Object?>? reply, {String? va
       deadlines[name] = end;
     }
     cookie = siteLoginCookie(host, fields);
-    if (validation != null && cookie != null) {
-      cookie = blackboxLoginDraft(cookie, validation);
-    }
   }
-  if (cookie == null || (host == 'app.blackbox.ai' && validation == null)) return null;
+  if (cookie == null) return null;
   return (cookie: cookie, deadlines: Map<String, int>.unmodifiable(deadlines));
 }
 
@@ -199,19 +168,10 @@ class _SiteLoginPageState extends State<SiteLoginPage> {
         return;
       }
     }
-    String? validation;
-    if (widget.host == 'app.blackbox.ai') {
-      validation = await requestBlackboxValidation(context);
-      if (!mounted) return;
-      if (validation == null || !current()) {
-        setState(() => _busy = false);
-        return;
-      }
-    }
     SiteDraft? draft;
     try {
       final reply = await channel.invokeMapMethod<Object?, Object?>('import');
-      draft = parseSiteDraft(widget.host, reply, validation: validation);
+      draft = parseSiteDraft(widget.host, reply);
     } on Exception {
       // Never show platform errors containing session data.
     }
