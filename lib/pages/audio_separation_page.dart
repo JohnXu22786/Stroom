@@ -96,9 +96,7 @@ Future<({Uint8List audioBytes, String format})> _workerExtract(
   String videoFormat,
 ) {
   if (kIsWeb)
-    return web_audio
-        .extractAudioFromWebBytes(videoBytes, videoFormat)
-        .then(
+    return web_audio.extractAudioFromWebBytes(videoBytes, videoFormat).then(
           (audioBytes) => (
             audioBytes: audioBytes,
             format: normalizeAudioFormat(detectAudioFormat(audioBytes)),
@@ -130,7 +128,7 @@ Future<void> _runAudioSeparation({
   required String errorPrefix,
   Future<void>? transition,
   Future<({Uint8List audioBytes, String format})> Function(SelectedVideo video)?
-  workerExtract,
+      workerExtract,
 }) async {
   final throttler = _BgThrottler(bgNotifier);
   var destination = saveFolder;
@@ -172,9 +170,8 @@ Future<void> _runAudioSeparation({
         });
         if (!(isTaskLive())) continue;
 
-        final result =
-            await (workerExtract?.call(video) ??
-                _workerExtract(video.bytes, video.format));
+        final result = await (workerExtract?.call(video) ??
+            _workerExtract(video.bytes, video.format));
         // Isolate.run cannot be stopped after it starts, so discard a result
         // whose task was removed before it reaches persistence.
         if (!(isTaskLive())) continue;
@@ -230,15 +227,16 @@ Future<void> runAudioSeparationForTesting({
   required String errorPrefix,
   Future<void>? transition,
   Future<({Uint8List audioBytes, String format})> Function(SelectedVideo video)?
-  workerExtract,
-}) => _runAudioSeparation(
-  videos: videos,
-  bgNotifier: bgNotifier,
-  saveFolder: saveFolder,
-  errorPrefix: errorPrefix,
-  transition: transition,
-  workerExtract: workerExtract,
-);
+      workerExtract,
+}) =>
+    _runAudioSeparation(
+      videos: videos,
+      bgNotifier: bgNotifier,
+      saveFolder: saveFolder,
+      errorPrefix: errorPrefix,
+      transition: transition,
+      workerExtract: workerExtract,
+    );
 
 Future<Map<String, dynamic>> _computeAudioSeparationRetryData(
   SelectedVideo video,
@@ -286,23 +284,24 @@ class _BgThrottler {
     bool? running,
     bool? failed,
     bool? skipped,
-  }) => _enqueue(
-    taskId,
-    () => _notifier.updateStep(
-      taskId,
-      index,
-      completed: completed,
-      running: running,
-      failed: failed,
-      skipped: skipped,
-    ),
-  );
+  }) =>
+      _enqueue(
+        taskId,
+        () => _notifier.updateStep(
+          taskId,
+          index,
+          completed: completed,
+          running: running,
+          failed: failed,
+          skipped: skipped,
+        ),
+      );
 
   void completeTask(String taskId, {String? downloadedFilePath}) => _enqueue(
-    taskId,
-    () =>
-        _notifier.completeTask(taskId, downloadedFilePath: downloadedFilePath),
-  );
+        taskId,
+        () => _notifier.completeTask(taskId,
+            downloadedFilePath: downloadedFilePath),
+      );
 
   void failTask(String taskId, {String? error}) =>
       _enqueue(taskId, () => _notifier.failTask(taskId, error: error));
@@ -464,11 +463,9 @@ class _AudioSeparationPageState extends ConsumerState<AudioSeparationPage> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final appBarActionWidth = (MediaQuery.sizeOf(context).width / 3)
-        .clamp(64.0, 120.0)
-        .toDouble();
-    final scrollableEmptyState =
-        _selectedVideos.isEmpty &&
+    final appBarActionWidth =
+        (MediaQuery.sizeOf(context).width / 3).clamp(64.0, 120.0).toDouble();
+    final scrollableEmptyState = _selectedVideos.isEmpty &&
         MediaQuery.textScalerOf(context).scale(1) > 1;
     final bodyChildren = <Widget>[
       _buildVideoSourceBar(cs),
@@ -569,7 +566,9 @@ class _AudioSeparationPageState extends ConsumerState<AudioSeparationPage> {
               const SizedBox(height: 24),
               Text(
                 _l10n.audioSeparationChooseVideoSource,
-                style: Theme.of(context).textTheme.titleLarge
+                style: Theme.of(context)
+                    .textTheme
+                    .titleLarge
                     ?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 24),

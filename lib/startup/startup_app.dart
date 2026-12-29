@@ -360,8 +360,7 @@ class _StartupAppState extends ConsumerState<StartupApp>
                   ? StartupDataSafetyBlockPage(
                       block: _dataSafetyBlocked!,
                       onExit: _exitApp,
-                      onRetry:
-                          _dataSafetyBlocked!.reason ==
+                      onRetry: _dataSafetyBlocked!.reason ==
                               StartupBlockReason.startupCheckFailed
                           ? _retryStartupChecks
                           : null,
@@ -478,7 +477,8 @@ class _StartupErrorBoundaryState extends State<StartupErrorBoundary> {
                   return Scaffold(
                     body: SafeArea(
                       child: LayoutBuilder(
-                        builder: (context, constraints) => SingleChildScrollView(
+                        builder: (context, constraints) =>
+                            SingleChildScrollView(
                           child: ConstrainedBox(
                             constraints: BoxConstraints(
                               minHeight: constraints.maxHeight,

@@ -33,7 +33,7 @@ class ProviderFileReferenceCache {
     return protocol == 'anthropic'
         ? host == 'api.anthropic.com'
         : (protocol == 'openai' || protocol == 'responses') &&
-              host == 'api.openai.com';
+            host == 'api.openai.com';
   }
 
   static bool isPdf(Attachment attachment) =>

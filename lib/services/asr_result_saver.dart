@@ -48,8 +48,8 @@ class AsrResultSaver {
         return path is String
             ? path
             : current.resultFolder.isNotEmpty
-            ? current.resultFolder
-            : folder;
+                ? current.resultFolder
+                : folder;
       }
 
       final output = await TextManifest.library.saveOutput(

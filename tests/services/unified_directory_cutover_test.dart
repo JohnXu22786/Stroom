@@ -51,18 +51,18 @@ void main() {
           .create(recursive: true);
       await File('${documents.path}/.stroom-unified-directory-journal-v2.json')
           .writeAsString(
-            jsonEncode({
-              'recovery': recoveryName,
-              'targets': [
-                {'root': 'pictures', 'from': 'library', 'to': 'library'},
-              ],
-              'owned': <String>[],
-              'intents': <Object>[],
-              'folderIntents': [
-                {'path': 'library', 'token': token},
-              ],
-            }),
-          );
+        jsonEncode({
+          'recovery': recoveryName,
+          'targets': [
+            {'root': 'pictures', 'from': 'library', 'to': 'library'},
+          ],
+          'owned': <String>[],
+          'intents': <Object>[],
+          'folderIntents': [
+            {'path': 'library', 'token': token},
+          ],
+        }),
+      );
 
       await UnifiedDirectoryCutover.recover(documentsPath: documents.path);
 
@@ -99,18 +99,18 @@ void main() {
         .create(recursive: true);
     await File('${documents.path}/.stroom-unified-directory-journal-v2.json')
         .writeAsString(
-          jsonEncode({
-            'recovery': recoveryName,
-            'targets': [
-              {'root': 'pictures', 'from': 'library', 'to': 'library'},
-            ],
-            'owned': <String>[],
-            'intents': <Object>[],
-            'folderIntents': [
-              {'path': 'library', 'token': token},
-            ],
-          }),
-        );
+      jsonEncode({
+        'recovery': recoveryName,
+        'targets': [
+          {'root': 'pictures', 'from': 'library', 'to': 'library'},
+        ],
+        'owned': <String>[],
+        'intents': <Object>[],
+        'folderIntents': [
+          {'path': 'library', 'token': token},
+        ],
+      }),
+    );
 
     await UnifiedDirectoryCutover.recover(documentsPath: documents.path);
 
@@ -137,18 +137,18 @@ void main() {
           .create(recursive: true);
       await File('${documents.path}/.stroom-unified-directory-journal-v2.json')
           .writeAsString(
-            jsonEncode({
-              'recovery': recoveryName,
-              'targets': [
-                {'root': 'pictures', 'from': 'library', 'to': 'library'},
-              ],
-              'owned': <String>[],
-              'intents': <Object>[],
-              'folderIntents': [
-                {'path': 'library', 'token': token},
-              ],
-            }),
-          );
+        jsonEncode({
+          'recovery': recoveryName,
+          'targets': [
+            {'root': 'pictures', 'from': 'library', 'to': 'library'},
+          ],
+          'owned': <String>[],
+          'intents': <Object>[],
+          'folderIntents': [
+            {'path': 'library', 'token': token},
+          ],
+        }),
+      );
 
       await UnifiedDirectoryCutover.recover(documentsPath: documents.path);
 
@@ -172,16 +172,16 @@ void main() {
           .writeAsString(jsonEncode({'version': 2}));
       await File('${documents.path}/.stroom-unified-directory-journal-v2.json')
           .writeAsString(
-            jsonEncode({
-              'recovery': recoveryName,
-              'targets': <Object>[],
-              'owned': ['library'],
-              'intents': <Object>[],
-              'folderIntents': [
-                {'path': 'library', 'token': '123-456'},
-              ],
-            }),
-          );
+        jsonEncode({
+          'recovery': recoveryName,
+          'targets': <Object>[],
+          'owned': ['library'],
+          'intents': <Object>[],
+          'folderIntents': [
+            {'path': 'library', 'token': '123-456'},
+          ],
+        }),
+      );
 
       await UnifiedDirectoryCutover.recover(documentsPath: documents.path);
 
@@ -204,18 +204,18 @@ void main() {
         .create(recursive: true);
     await File('${documents.path}/.stroom-unified-directory-journal-v2.json')
         .writeAsString(
-          jsonEncode({
-            'recovery': recoveryName,
-            'targets': [
-              {'root': 'pictures', 'from': 'library', 'to': 'library'},
-            ],
-            'owned': <String>[],
-            'intents': <Object>[],
-            'folderIntents': [
-              {'path': 'library', 'token': '123-456'},
-            ],
-          }),
-        );
+      jsonEncode({
+        'recovery': recoveryName,
+        'targets': [
+          {'root': 'pictures', 'from': 'library', 'to': 'library'},
+        ],
+        'owned': <String>[],
+        'intents': <Object>[],
+        'folderIntents': [
+          {'path': 'library', 'token': '123-456'},
+        ],
+      }),
+    );
 
     await UnifiedDirectoryCutover.recover(documentsPath: documents.path);
 
@@ -250,17 +250,17 @@ void main() {
           .create(recursive: true);
       await File('${documents.path}/.stroom-unified-directory-journal-v2.json')
           .writeAsString(
-            jsonEncode({
-              'recovery': recoveryName,
-              'targets': [
-                {'root': 'pictures', 'from': 'photo.png', 'to': 'photo.png'},
-              ],
-              'owned': <String>[],
-              'intents': [
-                {'staged': staged.path, 'target': target.path},
-              ],
-            }),
-          );
+        jsonEncode({
+          'recovery': recoveryName,
+          'targets': [
+            {'root': 'pictures', 'from': 'photo.png', 'to': 'photo.png'},
+          ],
+          'owned': <String>[],
+          'intents': [
+            {'staged': staged.path, 'target': target.path},
+          ],
+        }),
+      );
 
       await UnifiedDirectoryCutover.recover(documentsPath: documents.path);
 
@@ -294,21 +294,21 @@ void main() {
           .create(recursive: true);
       await File('${documents.path}/.stroom-unified-directory-journal-v2.json')
           .writeAsString(
-            jsonEncode({
-              'recovery': recoveryName,
-              'targets': [
-                {'root': 'pictures', 'from': 'photo.png', 'to': 'photo.png'},
-              ],
-              'owned': <String>[],
-              'folderIntents': <Object>[],
-              'intents': [
-                {
-                  'staged': payload.path,
-                  'target': '${documents.path}/files/photo.png',
-                },
-              ],
-            }),
-          );
+        jsonEncode({
+          'recovery': recoveryName,
+          'targets': [
+            {'root': 'pictures', 'from': 'photo.png', 'to': 'photo.png'},
+          ],
+          'owned': <String>[],
+          'folderIntents': <Object>[],
+          'intents': [
+            {
+              'staged': payload.path,
+              'target': '${documents.path}/files/photo.png',
+            },
+          ],
+        }),
+      );
 
       await UnifiedDirectoryCutover.recover(documentsPath: documents.path);
 

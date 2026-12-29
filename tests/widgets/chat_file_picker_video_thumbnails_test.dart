@@ -23,7 +23,8 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
-    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     const channel = MethodChannel('video_thumbnail');
     messenger.setMockMethodCallHandler(channel, (_) async => Uint8List(0));
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));

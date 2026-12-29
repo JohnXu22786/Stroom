@@ -25,7 +25,8 @@ final DirectoryNameLock _galleryVisibleNameLocks = DirectoryNameLock();
 Future<T> withGalleryVisibleNameLock<T>(
   String folder,
   Future<T> Function() action,
-) => withGalleryVisibleNameLocks([folder], action);
+) =>
+    withGalleryVisibleNameLocks([folder], action);
 
 Iterable<String> _galleryVisibleNameLockKeys(String folder) sync* {
   final normalized = userVisibleExportPathComparisonKey(folder);
@@ -41,10 +42,11 @@ Iterable<String> _galleryVisibleNameLockKeys(String folder) sync* {
 Future<T> withGalleryVisibleNameLocks<T>(
   Iterable<String> folders,
   Future<T> Function() action,
-) => _galleryVisibleNameLocks.withLocks(
-  folders.expand(_galleryVisibleNameLockKeys),
-  action,
-);
+) =>
+    _galleryVisibleNameLocks.withLocks(
+      folders.expand(_galleryVisibleNameLockKeys),
+      action,
+    );
 
 String galleryRecordVisiblePath(ImageRecord record) => record.folder.isEmpty
     ? record.visibleFileName
@@ -78,8 +80,8 @@ bool galleryVisiblePathHasConflict({
     final folderKey = userVisibleExportPathComparisonKey(folder);
     if (isFolder
         ? folderKey == pathKey ||
-              (!allowExistingFolderDescendants &&
-                  folderKey.startsWith('$pathKey/'))
+            (!allowExistingFolderDescendants &&
+                folderKey.startsWith('$pathKey/'))
         : folderKey == pathKey || folderKey.startsWith('$pathKey/')) {
       return true;
     }
@@ -144,13 +146,14 @@ String uniqueGallerySaveAsName({
   required String sourceName,
   required String format,
   Iterable<String> existingFolders = const [],
-}) => uniqueGalleryVisibleName(
-  records: records,
-  folder: folder,
-  baseName: '${sourceName}_edited',
-  format: format,
-  existingFolders: existingFolders,
-);
+}) =>
+    uniqueGalleryVisibleName(
+      records: records,
+      folder: folder,
+      baseName: '${sourceName}_edited',
+      format: format,
+      existingFolders: existingFolders,
+    );
 
 String _editedGalleryImageFormat(Uint8List bytes, String sourceFormat) {
   if (bytes.length >= 3 &&

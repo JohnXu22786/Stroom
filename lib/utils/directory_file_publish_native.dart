@@ -6,11 +6,10 @@ import 'package:ffi/ffi.dart';
 void publishFileWithoutReplacement(String source, String target) {
   final int result;
   if (Platform.isWindows) {
-    final createHardLink = DynamicLibrary.open('kernel32.dll')
-        .lookupFunction<
-          Int32 Function(Pointer<Utf16>, Pointer<Utf16>, Pointer<Void>),
-          int Function(Pointer<Utf16>, Pointer<Utf16>, Pointer<Void>)
-        >('CreateHardLinkW');
+    final createHardLink = DynamicLibrary.open('kernel32.dll').lookupFunction<
+        Int32 Function(Pointer<Utf16>, Pointer<Utf16>, Pointer<Void>),
+        int Function(
+            Pointer<Utf16>, Pointer<Utf16>, Pointer<Void>)>('CreateHardLinkW');
     final targetPath = target.toNativeUtf16();
     final sourcePath = source.toNativeUtf16();
     try {
@@ -20,11 +19,9 @@ void publishFileWithoutReplacement(String source, String target) {
       calloc.free(sourcePath);
     }
   } else {
-    final link = DynamicLibrary.process()
-        .lookupFunction<
-          Int32 Function(Pointer<Utf8>, Pointer<Utf8>),
-          int Function(Pointer<Utf8>, Pointer<Utf8>)
-        >('link');
+    final link = DynamicLibrary.process().lookupFunction<
+        Int32 Function(Pointer<Utf8>, Pointer<Utf8>),
+        int Function(Pointer<Utf8>, Pointer<Utf8>)>('link');
     final sourcePath = source.toNativeUtf8();
     final targetPath = target.toNativeUtf8();
     try {
@@ -47,11 +44,9 @@ void publishFileWithoutReplacement(String source, String target) {
 void createDirectoryWithoutReplacement(String path) {
   final int result;
   if (Platform.isWindows) {
-    final createDirectory = DynamicLibrary.open('kernel32.dll')
-        .lookupFunction<
-          Int32 Function(Pointer<Utf16>, Pointer<Void>),
-          int Function(Pointer<Utf16>, Pointer<Void>)
-        >('CreateDirectoryW');
+    final createDirectory = DynamicLibrary.open('kernel32.dll').lookupFunction<
+        Int32 Function(Pointer<Utf16>, Pointer<Void>),
+        int Function(Pointer<Utf16>, Pointer<Void>)>('CreateDirectoryW');
     final nativePath = path.toNativeUtf16();
     try {
       result = createDirectory(nativePath, nullptr);
@@ -59,11 +54,9 @@ void createDirectoryWithoutReplacement(String path) {
       calloc.free(nativePath);
     }
   } else {
-    final mkdir = DynamicLibrary.process()
-        .lookupFunction<
-          Int32 Function(Pointer<Utf8>, Uint32),
-          int Function(Pointer<Utf8>, int)
-        >('mkdir');
+    final mkdir = DynamicLibrary.process().lookupFunction<
+        Int32 Function(Pointer<Utf8>, Uint32),
+        int Function(Pointer<Utf8>, int)>('mkdir');
     final nativePath = path.toNativeUtf8();
     try {
       result = mkdir(nativePath, 0x1ff);
@@ -83,11 +76,9 @@ void createDirectoryWithoutReplacement(String path) {
 void moveDirectoryWithoutReplacement(String source, String target) {
   var result = -1;
   if (Platform.isWindows) {
-    final moveFile = DynamicLibrary.open('kernel32.dll')
-        .lookupFunction<
-          Int32 Function(Pointer<Utf16>, Pointer<Utf16>),
-          int Function(Pointer<Utf16>, Pointer<Utf16>)
-        >('MoveFileW');
+    final moveFile = DynamicLibrary.open('kernel32.dll').lookupFunction<
+        Int32 Function(Pointer<Utf16>, Pointer<Utf16>),
+        int Function(Pointer<Utf16>, Pointer<Utf16>)>('MoveFileW');
     final sourcePath = source.toNativeUtf16();
     final targetPath = target.toNativeUtf16();
     try {
@@ -101,11 +92,9 @@ void moveDirectoryWithoutReplacement(String source, String target) {
     final targetPath = target.toNativeUtf8();
     try {
       if (Platform.isMacOS || Platform.isIOS) {
-        final renameExclusive = DynamicLibrary.process()
-            .lookupFunction<
-              Int32 Function(Pointer<Utf8>, Pointer<Utf8>, Uint32),
-              int Function(Pointer<Utf8>, Pointer<Utf8>, int)
-            >('renamex_np');
+        final renameExclusive = DynamicLibrary.process().lookupFunction<
+            Int32 Function(Pointer<Utf8>, Pointer<Utf8>, Uint32),
+            int Function(Pointer<Utf8>, Pointer<Utf8>, int)>('renamex_np');
         result = renameExclusive(sourcePath, targetPath, 0x4);
       } else if (Platform.isAndroid || Platform.isLinux) {
         final syscallNumber = switch (Abi.current()) {
@@ -120,18 +109,17 @@ void moveDirectoryWithoutReplacement(String source, String target) {
           _ => throw UnsupportedError('Unsupported Android ABI'),
         };
         try {
-          final syscall = DynamicLibrary.process()
-              .lookupFunction<
-                IntPtr Function(
-                  IntPtr,
-                  IntPtr,
-                  Pointer<Utf8>,
-                  IntPtr,
-                  Pointer<Utf8>,
-                  IntPtr,
-                ),
-                int Function(int, int, Pointer<Utf8>, int, Pointer<Utf8>, int)
-              >('syscall');
+          final syscall = DynamicLibrary.process().lookupFunction<
+              IntPtr Function(
+                IntPtr,
+                IntPtr,
+                Pointer<Utf8>,
+                IntPtr,
+                Pointer<Utf8>,
+                IntPtr,
+              ),
+              int Function(
+                  int, int, Pointer<Utf8>, int, Pointer<Utf8>, int)>('syscall');
           result = syscall(
             syscallNumber,
             -100,

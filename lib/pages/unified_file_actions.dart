@@ -292,8 +292,8 @@ abstract final class UnifiedFileActions {
           .firstOrNull;
       final sourceText =
           audioRecord == null || !canStoreAudioSource(relativePath)
-          ? ''
-          : await readRegenerationText(audioRecord);
+              ? ''
+              : await readRegenerationText(audioRecord);
       final hasSourceText = sourceText.isNotEmpty;
       if (!context.mounted) return const [];
       return [
@@ -319,7 +319,8 @@ abstract final class UnifiedFileActions {
     String label,
     IconData icon,
     Future<void> Function() invoke,
-  ) => UnifiedFileAction(label: label, icon: icon, invoke: invoke);
+  ) =>
+      UnifiedFileAction(label: label, icon: icon, invoke: invoke);
 
   static Future<String?> _selectedVersion(
     DirectoryStore store,
@@ -336,7 +337,8 @@ abstract final class UnifiedFileActions {
     DirectoryStore store,
     String path,
     String expected,
-  ) async => await _selectedVersion(store, path) == expected;
+  ) async =>
+      await _selectedVersion(store, path) == expected;
 
   static Future<void> _openText(
     BuildContext context,
@@ -558,12 +560,10 @@ abstract final class UnifiedFileActions {
           initialText: sourceText,
           isOverwrite: choice == _RegenerationChoice.overwrite,
           originalTitle: record.name,
-          replaceRecordId: choice == _RegenerationChoice.overwrite
-              ? record.id
-              : null,
-          replaceVersion: choice == _RegenerationChoice.overwrite
-              ? version
-              : null,
+          replaceRecordId:
+              choice == _RegenerationChoice.overwrite ? record.id : null,
+          replaceVersion:
+              choice == _RegenerationChoice.overwrite ? version : null,
           initialFolder: record.folder,
         ),
       ),
@@ -587,8 +587,8 @@ abstract final class UnifiedFileActions {
     final format = ext.isEmpty ? 'jpg' : ext;
     if (!_supportedImageFormats.contains(format)) {
       if (!context.mounted) return;
-      final message = AppLocalizations.of(context)!
-          .galleryUnsupportedImportFormat(format);
+      final message =
+          AppLocalizations.of(context)!.galleryUnsupportedImportFormat(format);
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
       return;

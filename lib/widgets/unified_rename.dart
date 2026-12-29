@@ -103,11 +103,9 @@ abstract final class UnifiedRenameAdapter {
       final baseName = extension.isEmpty
           ? fileName
           : fileName.substring(0, fileName.length - extension.length);
-      final originalFormat = extension.isEmpty
-          ? ''
-          : extension.substring(1).toLowerCase();
-      final showFormat =
-          renameFormatOptions != null &&
+      final originalFormat =
+          extension.isEmpty ? '' : extension.substring(1).toLowerCase();
+      final showFormat = renameFormatOptions != null &&
           renameFormatOptions.contains(originalFormat);
       final result = await _singleFileInput(
         context,
@@ -305,8 +303,8 @@ abstract final class UnifiedRenameAdapter {
 
   static Future<_UnifiedSnapshot> _readSnapshot() =>
       DirectoryMode.read(() async {
-        final snapshot = await (await DirectoryMode.store('files'))
-            .scanSnapshot();
+        final snapshot =
+            await (await DirectoryMode.store('files')).scanSnapshot();
         return _UnifiedSnapshot(snapshot.files, snapshot.folders);
       });
 
@@ -405,8 +403,8 @@ abstract final class UnifiedRenameAdapter {
     final targetName = nextFormat == currentFormat
         ? '$name$extension'
         : nextFormat.isEmpty
-        ? name
-        : '$name.$nextFormat';
+            ? name
+            : '$name.$nextFormat';
     final targetPath = _sibling(sourcePath, targetName);
     return targetPath == sourcePath ? null : targetPath;
   }
@@ -419,8 +417,8 @@ abstract final class UnifiedRenameAdapter {
       name: extension.isEmpty
           ? p.posix.basename(path)
           : p.posix
-                .basename(path)
-                .substring(0, p.posix.basename(path).length - extension.length),
+              .basename(path)
+              .substring(0, p.posix.basename(path).length - extension.length),
       format: extension.isEmpty ? '' : extension.substring(1),
       folder: p.posix.dirname(path) == '.' ? '' : p.posix.dirname(path),
       createdAt: null,
@@ -542,8 +540,8 @@ class UnifiedRenameSession {
       final isFolder = folderChanges != null
           ? folderChanges[index]
           : execution != null
-          ? execution.completed[index].forward.isFolder
-          : before.folders.contains(changes[index].oldPath);
+              ? execution.completed[index].forward.isFolder
+              : before.folders.contains(changes[index].oldPath);
       if (isFolder) folderChangeIndices.add(index);
     }
     var files = Map<String, DirectoryFileStat>.of(before.files);
@@ -866,8 +864,8 @@ class UnifiedRenameSession {
     String move(String path) => isFolder
         ? '$target${path.substring(source.length)}'
         : path == source
-        ? target
-        : '$target.txt';
+            ? target
+            : '$target.txt';
 
     final fileVersions = <String, (int, DateTime)>{};
     for (final entry in _expectedFileVersions.entries) {
@@ -1015,46 +1013,46 @@ class _UnifiedRenameFolderDialogState
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: ConstrainedText(
-      AppLocalizations.of(context)!.fileManagerRenameFolderTitle,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-    ),
-    content: TextField(
-      key: const Key('fm_rename_folder_input'),
-      controller: widget.controller,
-      autofocus: true,
-      enabled: !_validating,
-      decoration: InputDecoration(
-        label: ConstrainedText(
-          AppLocalizations.of(context)!.fileManagerNewNameHint,
+        title: ConstrainedText(
+          AppLocalizations.of(context)!.fileManagerRenameFolderTitle,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        errorText: _error,
-      ),
-    ),
-    actions: [
-      TextButton(
-        key: const Key('fm_rename_cancel_btn'),
-        onPressed: () => Navigator.pop(context),
-        child: ConstrainedText(
-          AppLocalizations.of(context)!.fileManagerCancel,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+        content: TextField(
+          key: const Key('fm_rename_folder_input'),
+          controller: widget.controller,
+          autofocus: true,
+          enabled: !_validating,
+          decoration: InputDecoration(
+            label: ConstrainedText(
+              AppLocalizations.of(context)!.fileManagerNewNameHint,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            errorText: _error,
+          ),
         ),
-      ),
-      FilledButton(
-        key: const Key('fm_rename_confirm_btn'),
-        onPressed: _validating ? null : _submit,
-        child: ConstrainedText(
-          AppLocalizations.of(context)!.fileManagerRename,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
-    ],
-  );
+        actions: [
+          TextButton(
+            key: const Key('fm_rename_cancel_btn'),
+            onPressed: () => Navigator.pop(context),
+            child: ConstrainedText(
+              AppLocalizations.of(context)!.fileManagerCancel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          FilledButton(
+            key: const Key('fm_rename_confirm_btn'),
+            onPressed: _validating ? null : _submit,
+            child: ConstrainedText(
+              AppLocalizations.of(context)!.fileManagerRename,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      );
 }
 
 class UnifiedRenameFileDialog extends StatefulWidget {
@@ -1113,89 +1111,89 @@ class _UnifiedRenameFileDialogState extends State<UnifiedRenameFileDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    key: const Key('fm_rename_file_dialog'),
-    title: ConstrainedText(
-      AppLocalizations.of(context)!.fileManagerRenameFileTitle,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-    ),
-    content: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Semantics(
-            hint: AppLocalizations.of(context)!.fileManagerNewNameHint,
-            child: TextField(
-              key: const Key('fm_rename_file_input'),
-              controller: widget.controller,
-              autofocus: true,
-              enabled: !_validating,
-              decoration: InputDecoration(
-                label: ConstrainedText(
-                  AppLocalizations.of(context)!.fileManagerNewNameHint,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                errorText: _error,
-              ),
-            ),
-          ),
-          if (widget.formatOptions.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              key: const Key('fm_rename_file_format_dropdown'),
-              initialValue: format,
-              isExpanded: true,
-              dropdownColor: StroomMenuStyle.surface(context),
-              borderRadius: StroomMenuStyle.borderRadius,
-              decoration: InputDecoration(
-                label: ConstrainedText(
-                  AppLocalizations.of(context)!.fileManagerFormat,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                border: const OutlineInputBorder(),
-              ),
-              items: [
-                for (final option in widget.formatOptions)
-                  DropdownMenuItem(
-                    value: option,
-                    child: ConstrainedText(
-                      option,
+        key: const Key('fm_rename_file_dialog'),
+        title: ConstrainedText(
+          AppLocalizations.of(context)!.fileManagerRenameFileTitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Semantics(
+                hint: AppLocalizations.of(context)!.fileManagerNewNameHint,
+                child: TextField(
+                  key: const Key('fm_rename_file_input'),
+                  controller: widget.controller,
+                  autofocus: true,
+                  enabled: !_validating,
+                  decoration: InputDecoration(
+                    label: ConstrainedText(
+                      AppLocalizations.of(context)!.fileManagerNewNameHint,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
+                    errorText: _error,
                   ),
+                ),
+              ),
+              if (widget.formatOptions.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  key: const Key('fm_rename_file_format_dropdown'),
+                  initialValue: format,
+                  isExpanded: true,
+                  dropdownColor: StroomMenuStyle.surface(context),
+                  borderRadius: StroomMenuStyle.borderRadius,
+                  decoration: InputDecoration(
+                    label: ConstrainedText(
+                      AppLocalizations.of(context)!.fileManagerFormat,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    border: const OutlineInputBorder(),
+                  ),
+                  items: [
+                    for (final option in widget.formatOptions)
+                      DropdownMenuItem(
+                        value: option,
+                        child: ConstrainedText(
+                          option,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: _validating
+                      ? null
+                      : (value) {
+                          if (value != null) setState(() => format = value);
+                        },
+                ),
               ],
-              onChanged: _validating
-                  ? null
-                  : (value) {
-                      if (value != null) setState(() => format = value);
-                    },
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            key: const Key('fm_rename_cancel_btn'),
+            onPressed: () => Navigator.pop(context),
+            child: ConstrainedText(
+              AppLocalizations.of(context)!.fileManagerCancel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
-          ],
+          ),
+          FilledButton(
+            key: const Key('fm_rename_confirm_btn'),
+            onPressed: _validating ? null : _submit,
+            child: ConstrainedText(
+              AppLocalizations.of(context)!.fileManagerRename,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
         ],
-      ),
-    ),
-    actions: [
-      TextButton(
-        key: const Key('fm_rename_cancel_btn'),
-        onPressed: () => Navigator.pop(context),
-        child: ConstrainedText(
-          AppLocalizations.of(context)!.fileManagerCancel,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
-      FilledButton(
-        key: const Key('fm_rename_confirm_btn'),
-        onPressed: _validating ? null : _submit,
-        child: ConstrainedText(
-          AppLocalizations.of(context)!.fileManagerRename,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
-    ],
-  );
+      );
 }

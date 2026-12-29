@@ -6,21 +6,21 @@ Widget buildUnifiedWebDropTarget({
   required Widget child,
   required Future<void> Function(List<UnifiedImportEntry>) onDrop,
   required Future<void> Function(List<UnifiedImportEntry>) Function()?
-  captureDropHandler,
+      captureDropHandler,
   required Future<void> Function(
     List<UnifiedImportEntry>,
     bool Function(),
     List<String>,
-  )?
-  onDropWithCancellation,
+  )? onDropWithCancellation,
   required Future<void> Function(
     List<UnifiedImportEntry>,
     bool Function(),
     List<String>,
   )
-  Function()?
-  captureDropHandlerWithCancellation,
+          Function()?
+      captureDropHandlerWithCancellation,
   required ValueChanged<Object>? onDropError,
   required bool enabled,
   required String Function(String, Set<String>) uniqueRootName,
-}) => child;
+}) =>
+    child;

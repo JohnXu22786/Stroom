@@ -56,14 +56,15 @@ class _Disk {
   Future<BatchRenameExecution> run(
     BatchRenamePlan plan, {
     bool Function()? cancel,
-  }) => executeBatchRename(
-    plan: plan,
-    bridge: bridge,
-    readSnapshot: read,
-    renameFile: renameFile,
-    renameFolder: renameFolder,
-    shouldCancel: cancel,
-  );
+  }) =>
+      executeBatchRename(
+        plan: plan,
+        bridge: bridge,
+        readSnapshot: read,
+        renameFile: renameFile,
+        renameFolder: renameFolder,
+        shouldCancel: cancel,
+      );
   Future<BatchRenameExecution> undo(BatchRenameExecution run) =>
       undoBatchRename(
         execution: run,

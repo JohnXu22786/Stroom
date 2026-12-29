@@ -34,9 +34,9 @@ class _VideoStore extends Fake implements DirectoryStore {
 
   @override
   Future<DirectorySnapshot> scanSnapshot() async => (
-    files: const <String, DirectoryFileStat>{},
-    folders: const <String>{},
-  );
+        files: const <String, DirectoryFileStat>{},
+        folders: const <String>{},
+      );
 
   @override
   Future<String> write(String path, Uint8List bytes,

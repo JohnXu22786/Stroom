@@ -45,7 +45,8 @@ void main() {
       WidgetTester t,
     ) async {
       // Add a record in a folder
-      await seedFile(VideoManifest.library,
+      await seedFile(
+        VideoManifest.library,
         VideoRecord(
           name: 'test_video',
           hash: 'hash1',
@@ -66,7 +67,8 @@ void main() {
       );
 
       // Delete the record directly from DB (avoiding file I/O in tests)
-      await VideoManifest.deleteRecord((await VideoManifest.loadRecords()).single.id);
+      await VideoManifest.deleteRecord(
+          (await VideoManifest.loadRecords()).single.id);
 
       // Force a reload
       await VideoManifest.loadRecords();
@@ -85,7 +87,8 @@ void main() {
       WidgetTester t,
     ) async {
       // Add a record at root
-      await seedFile(VideoManifest.library,
+      await seedFile(
+        VideoManifest.library,
         VideoRecord(
           name: 'movable_video',
           hash: 'hash_move',
@@ -103,7 +106,8 @@ void main() {
       await VideoManifest.moveRecord(records.first.id, 'moved_folder');
 
       // Delete the record to make the folder empty
-      await VideoManifest.deleteRecord((await VideoManifest.loadRecords()).single.id);
+      await VideoManifest.deleteRecord(
+          (await VideoManifest.loadRecords()).single.id);
 
       // Force a reload
       await VideoManifest.loadRecords();
@@ -123,7 +127,8 @@ void main() {
       WidgetTester t,
     ) async {
       // Add a record in a deeply nested folder
-      await seedFile(VideoManifest.library,
+      await seedFile(
+        VideoManifest.library,
         VideoRecord(
           name: 'nested_video',
           hash: 'hash_nest',
@@ -136,7 +141,8 @@ void main() {
       );
 
       // Delete the record to make the folder empty
-      await VideoManifest.deleteRecord((await VideoManifest.loadRecords()).single.id);
+      await VideoManifest.deleteRecord(
+          (await VideoManifest.loadRecords()).single.id);
 
       // Force a reload
       await VideoManifest.loadRecords();
@@ -167,7 +173,8 @@ void main() {
       WidgetTester t,
     ) async {
       // Add records in multiple folders
-      await seedFile(VideoManifest.library,
+      await seedFile(
+        VideoManifest.library,
         VideoRecord(
           name: 'video_a',
           hash: 'hash_a',
@@ -178,7 +185,8 @@ void main() {
           duration: 5000,
         ),
       );
-      await seedFile(VideoManifest.library,
+      await seedFile(
+        VideoManifest.library,
         VideoRecord(
           name: 'video_b',
           hash: 'hash_b',

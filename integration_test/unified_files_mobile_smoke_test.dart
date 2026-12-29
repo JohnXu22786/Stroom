@@ -44,8 +44,8 @@ void main() {
 
     DirectoryMode.enabled = true;
     DirectoryMode.unified = true;
-    DirectoryMode.open = (root) =>
-        DirectoryStore.native(root, documentsPath: sandbox.path);
+    DirectoryMode.open =
+        (root) => DirectoryStore.native(root, documentsPath: sandbox.path);
   });
 
   tearDown(() async {
@@ -164,12 +164,12 @@ void main() {
     await tester.pumpAndSettle();
 
     Finder tab(String label) => find.byWidgetPredicate(
-      (widget) =>
-          widget is Semantics &&
-          widget.properties.role == SemanticsRole.tab &&
-          widget.properties.label == label,
-      description: 'home navigation tab "$label"',
-    );
+          (widget) =>
+              widget is Semantics &&
+              widget.properties.role == SemanticsRole.tab &&
+              widget.properties.label == label,
+          description: 'home navigation tab "$label"',
+        );
 
     final filesTab = tab('文件');
     expect(filesTab, findsOneWidget);

@@ -72,11 +72,9 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('notes.txt').first);
-    for (
-      var i = 0;
-      i < 100 && find.text('preview follows renamed file').evaluate().isEmpty;
-      i++
-    ) {
+    for (var i = 0;
+        i < 100 && find.text('preview follows renamed file').evaluate().isEmpty;
+        i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 10)),
       );
@@ -85,12 +83,10 @@ void main() {
     expect(find.text('preview follows renamed file'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 100));
     await tester.sendKeyEvent(LogicalKeyboardKey.f2);
-    for (
-      var i = 0;
-      i < 100 &&
-          find.byKey(const Key('fm_rename_file_dialog')).evaluate().isEmpty;
-      i++
-    ) {
+    for (var i = 0;
+        i < 100 &&
+            find.byKey(const Key('fm_rename_file_dialog')).evaluate().isEmpty;
+        i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 10)),
       );
@@ -121,11 +117,9 @@ void main() {
       }
     }
     expect(renamedExists, isTrue);
-    for (
-      var i = 0;
-      i < 100 && find.text('renamed.md').evaluate().isEmpty;
-      i++
-    ) {
+    for (var i = 0;
+        i < 100 && find.text('renamed.md').evaluate().isEmpty;
+        i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 10)),
       );
@@ -143,11 +137,9 @@ void main() {
           .selected,
       isTrue,
     );
-    for (
-      var i = 0;
-      i < 100 && find.text('preview follows renamed file').evaluate().isEmpty;
-      i++
-    ) {
+    for (var i = 0;
+        i < 100 && find.text('preview follows renamed file').evaluate().isEmpty;
+        i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 10)),
       );

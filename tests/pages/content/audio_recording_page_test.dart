@@ -16,33 +16,33 @@ void _setupMocks() {
   // We mock them to return basic defaults so the widget doesn't crash.
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(const MethodChannel('audio_waveforms'), (
-        MethodCall methodCall,
-      ) async {
-        switch (methodCall.method) {
-          case 'hasPermission':
-            return true;
-          case 'checkPermission':
-            return true;
-          case 'startRecording':
-            return true;
-          case 'stopRecording':
-            return 'test_recording_path.m4a';
-          case 'pauseRecording':
-            return true;
-          case 'resumeRecording':
-            return true;
-          case 'getPlatformVersion':
-            return 'android';
-          case 'dispose':
-            return true;
-          case 'getAudioDuration':
-            return 30000; // 30 seconds in ms
-          case 'getDecibel':
-            return -20.0;
-          default:
-            return null;
-        }
-      });
+    MethodCall methodCall,
+  ) async {
+    switch (methodCall.method) {
+      case 'hasPermission':
+        return true;
+      case 'checkPermission':
+        return true;
+      case 'startRecording':
+        return true;
+      case 'stopRecording':
+        return 'test_recording_path.m4a';
+      case 'pauseRecording':
+        return true;
+      case 'resumeRecording':
+        return true;
+      case 'getPlatformVersion':
+        return 'android';
+      case 'dispose':
+        return true;
+      case 'getAudioDuration':
+        return 30000; // 30 seconds in ms
+      case 'getDecibel':
+        return -20.0;
+      default:
+        return null;
+    }
+  });
 }
 
 void main() {

@@ -30,4 +30,6 @@ Future<({Object? value, bool converted})> migrateStoredValueToBlob(
 
 Future<int> videoDurationMillis(Object? value) async => 0;
 
-Future<T?> withFileUrl<T>(Object? value, Future<T?> Function(String) use) async => null;
+Future<T?> withFileUrl<T>(
+        Object? value, Future<T?> Function(String) use) async =>
+    null;

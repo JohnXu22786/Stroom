@@ -56,8 +56,8 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       StartupPreferences.debugUseLegacyPreferencesForTesting = true;
       DirectoryMode.enabled = true;
-      DirectoryMode.open = (root) =>
-          DirectoryStore.web(root, databaseName: databaseName);
+      DirectoryMode.open =
+          (root) => DirectoryStore.web(root, databaseName: databaseName);
       addTearDown(() {
         DirectoryMode.enabled = false;
         DirectoryMode.open = null;
@@ -112,14 +112,12 @@ void main() {
       final directoryMetadata = jsonDecode(
         utf8.decode(
           archive.files
-                  .singleWhere((file) => file.name == 'directory_manifest.json')
-                  .content
-              as List<int>,
+              .singleWhere((file) => file.name == 'directory_manifest.json')
+              .content as List<int>,
         ),
       ) as Map<String, dynamic>;
-      final pictureFolders =
-          (directoryMetadata['folders'] as Map<String, dynamic>)['pictures']
-              as List;
+      final pictureFolders = (directoryMetadata['folders']
+          as Map<String, dynamic>)['pictures'] as List;
       expect(pictureFolders, contains('nested/empty'));
       expect(pictureFolders, isNot(contains('nested')));
 
@@ -289,7 +287,8 @@ void main() {
 
       final run = (jsonDecode(
         (await WebTaskSnapshots.load(executionKey))!,
-      ) as List).single;
+      ) as List)
+          .single;
       expect(await attachments.read('chat/task.bin'), [6, 7]);
       expect(run['inputStoragePath'], 'attachments/chat/task.bin');
       expect(
@@ -301,8 +300,8 @@ void main() {
       await pictures.write('latest.jpg', Uint8List.fromList([9]), exact: true);
       await pictures.createFolder('latest-empty', exact: true);
       BackupService.skipRestoreRollbackForTesting = true;
-      BackupService.beforeRestoreBinaryPublishForTesting = (_) =>
-          throw StateError('interrupted');
+      BackupService.beforeRestoreBinaryPublishForTesting =
+          (_) => throw StateError('interrupted');
       try {
         await expectLater(
           BackupService.restoreFromBytesForTest(

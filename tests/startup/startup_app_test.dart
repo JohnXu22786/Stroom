@@ -47,7 +47,8 @@ class _RollbackUpdateNotifier extends UpdateNotifier {
   @override
   Future<StartupRollbackCandidate?> findStartupRollbackCandidate(
     String sourceVersion,
-  ) async => !hasCandidate
+  ) async =>
+      !hasCandidate
           ? null
           : StartupRollbackCandidate(
               version: sourceVersion,
@@ -211,119 +212,119 @@ void main() {
     });
 
     testWidgets(
-        'offers recorded exact previous version only for readable migration failure',
-        (tester) async {
-      tester.view.physicalSize = const Size(420, 900);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
+      'offers recorded exact previous version only for readable migration failure',
+      (tester) async {
+        tester.view.physicalSize = const Size(420, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
               updateProvider.overrideWith((ref) => _RollbackUpdateNotifier()),
-          ],
-          child: MaterialApp(
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: const StartupDataSafetyBlockPage(
-              block: StartupBlock(
-                reason: StartupBlockReason.migrationFailedRestored,
-                message: 'Migration failed and data was restored.',
-                migrationDescription: 'chat v1→v2',
-                recoverySourceVersion: '0.2.12',
-              ),
-            ),
-          ),
-        ),
-      );
-      final l10n = appLocalizationsForLocale(const Locale('en', 'US'));
-      await _pumpUntilVisible(
-        tester,
-        find.text(l10n.startupSafetyRollbackButton),
-      );
-      expect(find.text(l10n.startupSafetyRollbackButton), findsOneWidget);
-      expect(find.text(l10n.startupSafetyExportButton), findsOneWidget);
-      expect(find.text(l10n.startupSafetyExitButton), findsOneWidget);
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 100)),
-      );
-      await tester.pump();
-      expect(
-          tester
-              .widget<FilledButton>(find.byType(FilledButton).first)
-              .onPressed,
-        isNotNull,
-      );
-
-      await tester.tap(find.text(l10n.startupSafetyRollbackButton));
-      await tester.pumpAndSettle();
-      expect(find.text('0.2.12'), findsOneWidget);
-      expect(find.text('Known stable release notes'), findsOneWidget);
-      await tester.tap(find.text(l10n.startupSafetyRollbackContinue));
-      await tester.pumpAndSettle();
-        expect(
-          find.text(l10n.startupSafetyRollbackConfirmTitle),
-          findsOneWidget,
-        );
-      expect(
-        find.text(l10n.startupSafetyRollbackConfirmMessage('0.2.12')),
-        findsOneWidget,
-      );
-        await tester.tap(
-          find.text(
-            MaterialLocalizations.of(tester.element(find.byType(AlertDialog)))
-                .cancelButtonLabel,
-          ),
-        );
-      await tester.pumpAndSettle();
-      expect(find.text(l10n.startupSafetyExportButton), findsOneWidget);
-      expect(find.text(l10n.startupSafetyExitButton), findsOneWidget);
-      await tester.pumpWidget(const SizedBox.shrink());
-      },
-    );
-
-    testWidgets(
-        'no-candidate copy and recovery actions fit narrow large-text view',
-        (tester) async {
-      tester.view.physicalSize = const Size(320, 600);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      final l10n = appLocalizationsForLocale(const Locale('en', 'US'));
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            updateProvider.overrideWith(
-              (ref) => _RollbackUpdateNotifier(hasCandidate: false),
-            ),
-          ],
-          child: MediaQuery(
-              data: const MediaQueryData(textScaler: TextScaler.linear(1.8)),
+            ],
             child: MaterialApp(
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
               home: const StartupDataSafetyBlockPage(
                 block: StartupBlock(
-                  reason: StartupBlockReason.migrationFailedNoChanges,
-                  message: 'The migration failed without changing data.',
+                  reason: StartupBlockReason.migrationFailedRestored,
+                  message: 'Migration failed and data was restored.',
                   migrationDescription: 'chat v1→v2',
                   recoverySourceVersion: '0.2.12',
                 ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        final l10n = appLocalizationsForLocale(const Locale('en', 'US'));
+        await _pumpUntilVisible(
+          tester,
+          find.text(l10n.startupSafetyRollbackButton),
+        );
+        expect(find.text(l10n.startupSafetyRollbackButton), findsOneWidget);
+        expect(find.text(l10n.startupSafetyExportButton), findsOneWidget);
+        expect(find.text(l10n.startupSafetyExitButton), findsOneWidget);
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await tester.pump();
+        expect(
+          tester
+              .widget<FilledButton>(find.byType(FilledButton).first)
+              .onPressed,
+          isNotNull,
+        );
+
+        await tester.tap(find.text(l10n.startupSafetyRollbackButton));
+        await tester.pumpAndSettle();
+        expect(find.text('0.2.12'), findsOneWidget);
+        expect(find.text('Known stable release notes'), findsOneWidget);
+        await tester.tap(find.text(l10n.startupSafetyRollbackContinue));
+        await tester.pumpAndSettle();
+        expect(
+          find.text(l10n.startupSafetyRollbackConfirmTitle),
+          findsOneWidget,
+        );
+        expect(
+          find.text(l10n.startupSafetyRollbackConfirmMessage('0.2.12')),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.text(
+            MaterialLocalizations.of(tester.element(find.byType(AlertDialog)))
+                .cancelButtonLabel,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.startupSafetyExportButton), findsOneWidget);
+        expect(find.text(l10n.startupSafetyExitButton), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+
+    testWidgets(
+      'no-candidate copy and recovery actions fit narrow large-text view',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 600);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final l10n = appLocalizationsForLocale(const Locale('en', 'US'));
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              updateProvider.overrideWith(
+                (ref) => _RollbackUpdateNotifier(hasCandidate: false),
+              ),
+            ],
+            child: MediaQuery(
+              data: const MediaQueryData(textScaler: TextScaler.linear(1.8)),
+              child: MaterialApp(
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: const StartupDataSafetyBlockPage(
+                  block: StartupBlock(
+                    reason: StartupBlockReason.migrationFailedNoChanges,
+                    message: 'The migration failed without changing data.',
+                    migrationDescription: 'chat v1→v2',
+                    recoverySourceVersion: '0.2.12',
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
         expect(
           find.text(l10n.startupSafetyRollbackNoCandidate),
           findsOneWidget,
         );
-      expect(find.text(l10n.startupSafetyExportButton), findsOneWidget);
-      expect(find.text(l10n.startupSafetyExitButton), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      await tester.pumpWidget(const SizedBox.shrink());
+        expect(find.text(l10n.startupSafetyExportButton), findsOneWidget);
+        expect(find.text(l10n.startupSafetyExitButton), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
       },
     );
 

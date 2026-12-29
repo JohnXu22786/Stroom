@@ -1,4 +1,3 @@
-
 /// 文件记录统一接口
 /// ImageRecord 和 AudioRecord 都实现此接口
 abstract class FileRecord {
@@ -53,6 +52,6 @@ extension VisibleFileName on FileRecord {
   String exportFileName(String outputFormat) => outputFormat == format
       ? visibleFileName
       : outputFormat.isEmpty
-      ? name
-      : '$name.$outputFormat';
+          ? name
+          : '$name.$outputFormat';
 }

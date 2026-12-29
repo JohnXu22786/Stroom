@@ -20,16 +20,15 @@ void useTestDirectories({bool widgets = false}) {
   setUp(() {
     final enabled = DirectoryMode.enabled;
     final previous = DirectoryMode.open;
-    final base = kIsWeb
-        ? null
-        : Directory.systemTemp.createTempSync('library-');
+    final base =
+        kIsWeb ? null : Directory.systemTemp.createTempSync('library-');
     final db = 'stroom_test_${DateTime.now().microsecondsSinceEpoch}';
     DirectoryMode.enabled = true;
     DirectoryMode.open = (root) => kIsWeb
         ? DirectoryStore.web(root, databaseName: db)
         : widgets
-        ? _WidgetDirectory(root, base!.path)
-        : _TestDirectory(root, base!.path);
+            ? _WidgetDirectory(root, base!.path)
+            : _TestDirectory(root, base!.path);
     addTearDown(() async {
       DirectoryMode.open = previous;
       DirectoryMode.enabled = enabled;
@@ -51,7 +50,7 @@ Future<Uint8List?> Function(String)? readTextBytes;
 
 class _TestDirectory extends DirectoryStore {
   _TestDirectory(String root, String base)
-    : super.native(root, documentsPath: base);
+      : super.native(root, documentsPath: base);
   @override
   Future<String> write(
     String path,
@@ -103,7 +102,8 @@ Future<String> putText(
   String path,
   String text, {
   void Function()? beforeCommit,
-}) => putBytes(library, path, utf8.encode(text), beforeCommit: beforeCommit);
+}) =>
+    putBytes(library, path, utf8.encode(text), beforeCommit: beforeCommit);
 
 /// Seed the visible name, moving any bytes staged by an import fixture.
 Future<T> seedFile<T extends FileRecord>(
@@ -141,7 +141,7 @@ Future<T> seedFile<T extends FileRecord>(
 /// use the real asynchronous DirectoryStore instead.
 class _WidgetDirectory extends DirectoryStore {
   _WidgetDirectory(String root, this.base)
-    : super.native(root, documentsPath: base) {
+      : super.native(root, documentsPath: base) {
     Directory(_path('')).createSync(recursive: true);
   }
   final String base;
@@ -183,11 +183,11 @@ class _WidgetDirectory extends DirectoryStore {
 
   @override
   Future<Map<String, DirectoryFileStat>> scanFiles() async => {
-    for (final e in Directory(
-      _path(''),
-    ).listSync(recursive: true, followLinks: false))
-      if (e is File) _key(e): await stat(_key(e)),
-  };
+        for (final e in Directory(
+          _path(''),
+        ).listSync(recursive: true, followLinks: false))
+          if (e is File) _key(e): await stat(_key(e)),
+      };
   @override
   Future<Uint8List> readPrefix(String path, int limit) async {
     final file = _file(path).openSync();

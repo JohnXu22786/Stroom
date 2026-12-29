@@ -120,9 +120,8 @@ Future<String> executeTtsBlock({
         );
       }
       await DirectoryMode.settled;
-      final task = taskListNotifier.state
-          .where((t) => t.id == taskId)
-          .firstOrNull;
+      final task =
+          taskListNotifier.state.where((t) => t.id == taskId).firstOrNull;
 
       if (task == null) {
         execNotifier.updateSubTaskStatus(

@@ -10,8 +10,8 @@ import '../utils/text_manifest.dart';
 
 final textRecordsProvider =
     StateNotifierProvider<TextRecordsNotifier, List<TextRecord>>(
-      (ref) => TextRecordsNotifier(),
-    );
+  (ref) => TextRecordsNotifier(),
+);
 
 // ============================================================================
 // 文件夹列表
@@ -19,8 +19,8 @@ final textRecordsProvider =
 
 final textFolderListProvider =
     StateNotifierProvider<TextFolderListNotifier, Set<String>>(
-      (ref) => TextFolderListNotifier(),
-    );
+  (ref) => TextFolderListNotifier(),
+);
 
 // ============================================================================
 // 视图模式（false = 列表，true = 缩略图/网格）

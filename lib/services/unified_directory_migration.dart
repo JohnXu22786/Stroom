@@ -148,9 +148,8 @@ class UnifiedDirectoryMigrationPlan {
           legacyStoragePath: path,
           loadBytes: () => store.read(path),
           companionLegacyStoragePath: companion,
-          loadCompanionBytes: companion == null
-              ? null
-              : () => store.read(companion),
+          loadCompanionBytes:
+              companion == null ? null : () => store.read(companion),
           companionAvailable: companion != null,
         );
       }
@@ -219,10 +218,8 @@ class UnifiedDirectoryMigrationPlan {
       final mapped = <String, String>{};
       final orderedFolders = sourcePlan.folderTargets.entries.toList()
         ..sort((a, b) {
-          final depth = a.value
-              .split('/')
-              .length
-              .compareTo(b.value.split('/').length);
+          final depth =
+              a.value.split('/').length.compareTo(b.value.split('/').length);
           return depth != 0 ? depth : a.key.compareTo(b.key);
         });
       for (final entry in orderedFolders) {
@@ -316,8 +313,7 @@ Future<UnifiedDirectoryMigrationPlan> _applyRetryTargets(
     )) {
       continue;
     }
-    final sourceCompanion =
-        file.source.source.companionLegacyStoragePath ??
+    final sourceCompanion = file.source.source.companionLegacyStoragePath ??
         file.source.companionPath;
     String? validCompanion;
     if (file.companionPath != null && sourceCompanion != null) {
@@ -379,23 +375,20 @@ Future<UnifiedDirectoryMigrationPlan> _applyRetryTargets(
         .putIfAbsent(_parent(path), () => <String>{})
         .add(directoryPathKey(_name(path)));
   }
-  final folderEntries =
-      plan.targets.entries
-          .where((entry) => !fileKeys.contains(entry.key))
-          .toList()
-        ..sort((a, b) {
-          final depth = a.key.from
-              .split('/')
-              .length
-              .compareTo(b.key.from.split('/').length);
-          return depth != 0 ? depth : a.key.from.compareTo(b.key.from);
-        });
+  final folderEntries = plan.targets.entries
+      .where((entry) => !fileKeys.contains(entry.key))
+      .toList()
+    ..sort((a, b) {
+      final depth =
+          a.key.from.split('/').length.compareTo(b.key.from.split('/').length);
+      return depth != 0 ? depth : a.key.from.compareTo(b.key.from);
+    });
   for (final entry in folderEntries) {
     final parent = _parent(entry.key.from);
     final mappedParent = parent.isEmpty
         ? ''
         : folderTargets[(root: entry.key.root, from: parent)] ??
-              _parent(entry.value);
+            _parent(entry.value);
     final previous = retryTargets[entry.key];
     var target = entry.value;
     if (previous != null &&
@@ -440,17 +433,15 @@ Future<UnifiedDirectoryMigrationPlan> _applyRetryTargets(
     final targetParent = parent.isEmpty
         ? ''
         : folderTargets[(root: file.sourceRoot, from: parent)] ??
-              _parent(file.path);
+            _parent(file.path);
     final previous = validFiles[(root: file.sourceRoot, from: file.sourcePath)];
-    final retryTarget =
-        previous != null &&
+    final retryTarget = previous != null &&
             _parent(previous) == targetParent &&
             usedTargets.add(directoryPathKey(previous))
         ? previous
         : null;
     final parentChanged = targetParent != _parent(file.path);
-    final target =
-        retryTarget ??
+    final target = retryTarget ??
         (parentChanged
             ? _allocate(
                 targetParent,
@@ -462,8 +453,7 @@ Future<UnifiedDirectoryMigrationPlan> _applyRetryTargets(
     occupied
         .putIfAbsent(targetParent, () => <String>{})
         .add(directoryPathKey(_name(target)));
-    final sourceCompanion =
-        file.source.source.companionLegacyStoragePath ??
+    final sourceCompanion = file.source.source.companionLegacyStoragePath ??
         file.source.companionPath;
     final companionPath = file.companionPath == null ? null : '$target.txt';
     targets[(root: file.sourceRoot, from: file.sourcePath)] = target;
@@ -499,18 +489,17 @@ Future<UnifiedDirectoryMigrationPlan> _applyRetryTargets(
 }
 
 Set<UnifiedSourcePath> fileKeysOf(UnifiedDirectoryMigrationPlan plan) => {
-  for (final file in plan.files) ...[
-    (root: file.sourceRoot, from: file.sourcePath),
-    if (file.source.source.companionLegacyStoragePath != null ||
-        file.source.companionPath != null)
-      (
-        root: file.sourceRoot,
-        from:
-            file.source.source.companionLegacyStoragePath ??
-            file.source.companionPath!,
-      ),
-  ],
-};
+      for (final file in plan.files) ...[
+        (root: file.sourceRoot, from: file.sourcePath),
+        if (file.source.source.companionLegacyStoragePath != null ||
+            file.source.companionPath != null)
+          (
+            root: file.sourceRoot,
+            from: file.source.source.companionLegacyStoragePath ??
+                file.source.companionPath!,
+          ),
+      ],
+    };
 
 Future<bool> _retryFolderMatches(
   UnifiedDirectoryMigrationPlan plan,
@@ -694,10 +683,10 @@ abstract final class UnifiedDirectoryMigrationStager {
     if (destination.root != 'files') {
       throw ArgumentError('Unified staging requires the files store');
     }
-    for (final folder
-        in plan.folders.toList()..sort(
-          (a, b) => a.split('/').length.compareTo(b.split('/').length),
-        )) {
+    for (final folder in plan.folders.toList()
+      ..sort(
+        (a, b) => a.split('/').length.compareTo(b.split('/').length),
+      )) {
       final parent = _parent(folder);
       final entries = await destination.list(parent);
       final existsNow = entries.any(

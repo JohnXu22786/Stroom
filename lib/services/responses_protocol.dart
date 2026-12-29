@@ -47,10 +47,9 @@ class ResponsesProtocol implements ChatProtocol {
     final input = <Map<String, dynamic>>[];
     final fileInputLimit = (maxFileInputBytes ?? maxUnconfiguredFileInputBytes)
         .clamp(0, maxUnconfiguredFileInputBytes);
-    final availableFileInputBytes =
-        (fileInputLimit -
-                providerFileReferenceBytes(history, providerFileReferences))
-            .clamp(0, fileInputLimit);
+    final availableFileInputBytes = (fileInputLimit -
+            providerFileReferenceBytes(history, providerFileReferences))
+        .clamp(0, fileInputLimit);
     final inlineAttachmentBodyLimit = inlineAttachmentRequestBodyLimit(
       maxRequestBodyBytes,
     );
@@ -64,7 +63,7 @@ class ResponsesProtocol implements ChatProtocol {
       currentMessageText: currentUserMessageIndex < 0
           ? null
           : contentCache?.contentFor(history[currentUserMessageIndex]) ??
-                history[currentUserMessageIndex].content,
+              history[currentUserMessageIndex].content,
       reservedFixedBodyBytes: fixedRequestTextBodyReserve(
         history,
         currentUserMessageIndex: currentUserMessageIndex,
@@ -138,8 +137,7 @@ class ResponsesProtocol implements ChatProtocol {
             });
             continue;
           }
-          final outcome =
-              currentFileInputs.imageOutcomes[att] ??
+          final outcome = currentFileInputs.imageOutcomes[att] ??
               await readInlineImageAttachmentBase64(
                 att,
                 attachmentBudget,
@@ -340,8 +338,7 @@ class ResponsesProtocol implements ChatProtocol {
           final historyFileBudget = availableFileBytes > currentFileInputReserve
               ? availableFileBytes - currentFileInputReserve
               : 0;
-          final outcome =
-              currentFileInputs.takeRawAttachmentOutcome(att) ??
+          final outcome = currentFileInputs.takeRawAttachmentOutcome(att) ??
               await readRawAttachmentBytesBounded(
                 att,
                 maxBytes: minNonNull(
@@ -405,14 +402,13 @@ class ResponsesProtocol implements ChatProtocol {
 
         for (var round = 0; round < starts.length; round++) {
           final start = starts[round];
-          final end = round + 1 < starts.length
-              ? starts[round + 1]
-              : toolCalls.length;
+          final end =
+              round + 1 < starts.length ? starts[round + 1] : toolCalls.length;
           final reasoning = round < (reasoningSections?.length ?? 0)
               ? reasoningSections![round]
               : round == 0
-              ? msg.reasoningContent
-              : null;
+                  ? msg.reasoningContent
+                  : null;
           if (reasoning != null && reasoning.isNotEmpty) {
             input.add({
               'type': 'reasoning',
@@ -425,8 +421,8 @@ class ResponsesProtocol implements ChatProtocol {
           final text = textSections == null || textSections.isEmpty
               ? (round == 0 ? messageContent : null)
               : round < textSections.length
-              ? textSections[round]
-              : null;
+                  ? textSections[round]
+                  : null;
           final messageParts = <Map<String, dynamic>>[
             if (text != null && text.isNotEmpty)
               {'type': 'input_text', 'text': text},
@@ -464,11 +460,9 @@ class ResponsesProtocol implements ChatProtocol {
           textSections?.length ?? 0,
           reasoningSections?.length ?? 0,
         ].reduce((a, b) => a > b ? a : b);
-        for (
-          var section = starts.length;
-          section < trailingSectionCount;
-          section++
-        ) {
+        for (var section = starts.length;
+            section < trailingSectionCount;
+            section++) {
           final reasoning = section < (reasoningSections?.length ?? 0)
               ? reasoningSections![section]
               : null;
@@ -505,14 +499,14 @@ class ResponsesProtocol implements ChatProtocol {
 
   @override
   List<Map<String, dynamic>> toolDefsToJson(List<ToolDefinition> tools) => [
-    for (final tool in tools)
-      {
-        'type': 'function',
-        'name': tool.name,
-        'description': tool.description.isEmpty ? 'Tool' : tool.description,
-        'parameters': tool.parameters,
-      },
-  ];
+        for (final tool in tools)
+          {
+            'type': 'function',
+            'name': tool.name,
+            'description': tool.description.isEmpty ? 'Tool' : tool.description,
+            'parameters': tool.parameters,
+          },
+      ];
 
   @override
   List<Map<String, dynamic>> buildAssistantChainMessage({
@@ -520,54 +514,55 @@ class ResponsesProtocol implements ChatProtocol {
     required List<NeutralToolCall> toolCalls,
     String? roundReasoning,
     String? thinkingSignature,
-  }) => [
-    if (roundReasoning != null && roundReasoning.isNotEmpty)
-      {
-        'type': 'reasoning',
-        'summary': [
-          {'type': 'summary_text', 'text': roundReasoning},
-        ],
-      },
-    if (content.isNotEmpty)
-      {
-        'type': 'message',
-        'role': 'assistant',
-        'content': [
-          {'type': 'input_text', 'text': content},
-        ],
-      },
-    for (final call in toolCalls)
-      {
-        'type': 'function_call',
-        'call_id': call.id,
-        'name': call.name,
-        'arguments': call.argumentsJson,
-      },
-  ];
+  }) =>
+      [
+        if (roundReasoning != null && roundReasoning.isNotEmpty)
+          {
+            'type': 'reasoning',
+            'summary': [
+              {'type': 'summary_text', 'text': roundReasoning},
+            ],
+          },
+        if (content.isNotEmpty)
+          {
+            'type': 'message',
+            'role': 'assistant',
+            'content': [
+              {'type': 'input_text', 'text': content},
+            ],
+          },
+        for (final call in toolCalls)
+          {
+            'type': 'function_call',
+            'call_id': call.id,
+            'name': call.name,
+            'arguments': call.argumentsJson,
+          },
+      ];
 
   @override
   List<Map<String, dynamic>> buildToolResultMessages(
     List<ToolCallResult> results, {
     int? toolOutputMaxChars,
-  }) => [
-    for (final result in results)
-      {
-        'type': 'function_call_output',
-        'call_id': result.toolCallId,
-        'output': truncateToolOutput(
-          result.result,
-          maxChars: toolOutputMaxChars,
-        ),
-      },
-  ];
+  }) =>
+      [
+        for (final result in results)
+          {
+            'type': 'function_call_output',
+            'call_id': result.toolCallId,
+            'output': truncateToolOutput(
+              result.result,
+              maxChars: toolOutputMaxChars,
+            ),
+          },
+      ];
 
   List<int> _roundStarts(int callCount, List<int>? storedStarts) {
-    final starts =
-        storedStarts
-            ?.where((start) => start >= 0 && start < callCount)
-            .toSet()
-            .toList()
-          ?..sort();
+    final starts = storedStarts
+        ?.where((start) => start >= 0 && start < callCount)
+        .toSet()
+        .toList()
+      ?..sort();
     if (starts == null || starts.isEmpty || starts.first != 0) {
       starts?.insert(0, 0);
     }
@@ -578,10 +573,12 @@ class ResponsesProtocol implements ChatProtocol {
     final normalizedMimeType = mimeType.split(';').first.trim().toLowerCase();
     return switch (normalizedMimeType) {
       'audio/mpeg' ||
-      'audio/mp3' => audioFormatFromMimeType(normalizedMimeType),
+      'audio/mp3' =>
+        audioFormatFromMimeType(normalizedMimeType),
       'audio/wav' ||
       'audio/x-wav' ||
-      'audio/wave' => audioFormatFromMimeType(normalizedMimeType),
+      'audio/wave' =>
+        audioFormatFromMimeType(normalizedMimeType),
       _ => null,
     };
   }

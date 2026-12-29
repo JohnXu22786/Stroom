@@ -74,8 +74,7 @@ abstract final class ImageThumbnailLoader {
           }
           // 最大边缩放到 maxDimension（小图保持原尺寸，不放大）。
           // 两个目标尺寸均按原图宽高比计算：比例一致时引擎不会变形。
-          final scale =
-              maxDimension /
+          final scale = maxDimension /
               (intrinsicWidth > intrinsicHeight
                   ? intrinsicWidth
                   : intrinsicHeight);

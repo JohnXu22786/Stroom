@@ -3,8 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart' show CancelToken;
-import 'package:flutter/foundation.dart'
-    show kIsWeb, visibleForTesting;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:path/path.dart' as p;
 
 import '../../utils/file_record.dart';
@@ -43,9 +42,8 @@ Future<String> executeSave({
       throw StateError('EV1 原始文件无法直接播放，请选择转换为 MP4 后再保存');
     }
     _throwIfCancelled(cancelled);
-    final verified = kIsWeb
-        ? null
-        : await catCatchVerifiedMediaFromPath(sourcePath);
+    final verified =
+        kIsWeb ? null : await catCatchVerifiedMediaFromPath(sourcePath);
     if (!kIsWeb && verified == null) {
       throw const FormatException('无法验证下载文件的音视频类型，请检查媒体文件');
     }
@@ -134,8 +132,7 @@ String _completedFileName(String sourcePath, CatCatchVerifiedMedia? verified) {
   var fileName = p.basename(sourcePath);
   if (verified != null) {
     // Keep the equally valid MPG alias for a verified MPEG container.
-    final extension =
-        p.extension(fileName).toLowerCase() == '.mpg' &&
+    final extension = p.extension(fileName).toLowerCase() == '.mpg' &&
             verified.extension == '.mpeg'
         ? '.mpg'
         : verified.extension;
@@ -151,10 +148,9 @@ String _completedFileName(String sourcePath, CatCatchVerifiedMedia? verified) {
 Future<File> _reserveCompletedFile(String directory, String sourcePath) async {
   final basename = p.basenameWithoutExtension(sourcePath);
   final extension = p.extension(sourcePath);
-  for (var index = 1; ; index++) {
-    final name = index == 1
-        ? '$basename$extension'
-        : '$basename ($index)$extension';
+  for (var index = 1;; index++) {
+    final name =
+        index == 1 ? '$basename$extension' : '$basename ($index)$extension';
     final file = File(p.join(directory, name));
     try {
       return await file.create(exclusive: true);

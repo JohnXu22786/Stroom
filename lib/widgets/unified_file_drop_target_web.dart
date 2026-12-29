@@ -12,15 +12,16 @@ import 'unified_import_entry.dart';
 /// Runs the same root collection path used by browser drops against entries.
 /// Web tests use this to exercise batched readers without an OS drag gesture.
 Future<({List<UnifiedImportEntry> entries, List<String> failures})>
-collectUnifiedWebDropRootsForTesting(
+    collectUnifiedWebDropRootsForTesting(
   List<web.FileSystemEntry> roots, {
   required String Function(String, Set<String>) uniqueRootName,
   bool Function()? shouldContinue,
-}) => _collectWebDropRoots(
-  roots.map(_WebDropRoot.entry).toList(),
-  uniqueRootName: uniqueRootName,
-  shouldContinue: shouldContinue ?? () => true,
-);
+}) =>
+        _collectWebDropRoots(
+          roots.map(_WebDropRoot.entry).toList(),
+          uniqueRootName: uniqueRootName,
+          shouldContinue: shouldContinue ?? () => true,
+        );
 
 /// Verifies the cancellation boundary used before a web drop reaches its
 /// captured callback, without synthesizing an operating system drop gesture.
@@ -32,17 +33,17 @@ Future<void> deliverUnifiedWebDropRootsForTesting(
     List<UnifiedImportEntry>,
     bool Function(),
     List<String>,
-  )
-  onDropWithCancellation,
-}) => _deliverWebDropRoots(
-  roots.map(_WebDropRoot.entry).toList(),
-  uniqueRootName: uniqueRootName,
-  shouldContinue: shouldContinue,
-  onDropWithCancellation: onDropWithCancellation,
-);
+  ) onDropWithCancellation,
+}) =>
+    _deliverWebDropRoots(
+      roots.map(_WebDropRoot.entry).toList(),
+      uniqueRootName: uniqueRootName,
+      shouldContinue: shouldContinue,
+      onDropWithCancellation: onDropWithCancellation,
+    );
 
 Future<({List<UnifiedImportEntry> entries, List<String> failures})>
-_collectWebDropRoots(
+    _collectWebDropRoots(
   List<_WebDropRoot> roots, {
   required String Function(String, Set<String>) uniqueRootName,
   required bool Function() shouldContinue,
@@ -92,8 +93,7 @@ Future<void> _deliverWebDropRoots(
     List<UnifiedImportEntry>,
     bool Function(),
     List<String>,
-  )
-  onDropWithCancellation,
+  ) onDropWithCancellation,
 }) async {
   final collected = await _collectWebDropRoots(
     roots,
@@ -193,33 +193,33 @@ Widget buildUnifiedWebDropTarget({
   required Widget child,
   required Future<void> Function(List<UnifiedImportEntry>) onDrop,
   required Future<void> Function(List<UnifiedImportEntry>) Function()?
-  captureDropHandler,
+      captureDropHandler,
   required Future<void> Function(
     List<UnifiedImportEntry>,
     bool Function(),
     List<String>,
-  )?
-  onDropWithCancellation,
+  )? onDropWithCancellation,
   required Future<void> Function(
     List<UnifiedImportEntry>,
     bool Function(),
     List<String>,
   )
-  Function()?
-  captureDropHandlerWithCancellation,
+          Function()?
+      captureDropHandlerWithCancellation,
   required ValueChanged<Object>? onDropError,
   required bool enabled,
   required String Function(String, Set<String>) uniqueRootName,
-}) => _WebDropTarget(
-  enabled: enabled,
-  onDrop: onDrop,
-  captureDropHandler: captureDropHandler,
-  onDropWithCancellation: onDropWithCancellation,
-  captureDropHandlerWithCancellation: captureDropHandlerWithCancellation,
-  onDropError: onDropError,
-  uniqueRootName: uniqueRootName,
-  child: child,
-);
+}) =>
+    _WebDropTarget(
+      enabled: enabled,
+      onDrop: onDrop,
+      captureDropHandler: captureDropHandler,
+      onDropWithCancellation: onDropWithCancellation,
+      captureDropHandlerWithCancellation: captureDropHandlerWithCancellation,
+      onDropError: onDropError,
+      uniqueRootName: uniqueRootName,
+      child: child,
+    );
 
 class _WebDropTarget extends StatefulWidget {
   const _WebDropTarget({
@@ -236,20 +236,18 @@ class _WebDropTarget extends StatefulWidget {
   final bool enabled;
   final Future<void> Function(List<UnifiedImportEntry>) onDrop;
   final Future<void> Function(List<UnifiedImportEntry>) Function()?
-  captureDropHandler;
+      captureDropHandler;
   final Future<void> Function(
     List<UnifiedImportEntry>,
     bool Function(),
     List<String>,
-  )?
-  onDropWithCancellation;
+  )? onDropWithCancellation;
   final Future<void> Function(
     List<UnifiedImportEntry>,
     bool Function(),
     List<String>,
   )
-  Function()?
-  captureDropHandlerWithCancellation;
+      Function()? captureDropHandlerWithCancellation;
   final ValueChanged<Object>? onDropError;
   final String Function(String, Set<String>) uniqueRootName;
   final Widget child;
@@ -390,7 +388,7 @@ class _WebDropTargetState extends State<_WebDropTarget> {
     try {
       final cancellationHandler =
           widget.captureDropHandlerWithCancellation?.call() ??
-          widget.onDropWithCancellation;
+              widget.onDropWithCancellation;
       final handler = cancellationHandler == null
           ? widget.captureDropHandler?.call() ?? widget.onDrop
           : null;

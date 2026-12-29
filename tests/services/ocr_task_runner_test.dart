@@ -49,22 +49,22 @@ class _ControlledAdapter implements HttpClientAdapter {
   }
 
   void succeed({String finishReason = 'stop'}) => response.complete(
-    ResponseBody.fromString(
-      jsonEncode({
-        'choices': [
-          {
-            'message': {'content': 'owned text'},
-            'finish_reason': finishReason,
+        ResponseBody.fromString(
+          jsonEncode({
+            'choices': [
+              {
+                'message': {'content': 'owned text'},
+                'finish_reason': finishReason,
+              },
+            ],
+          }),
+          200,
+          headers: {
+            Headers.contentTypeHeader: ['application/json'],
+            'x-request-id': ['req-ocr-123'],
           },
-        ],
-      }),
-      200,
-      headers: {
-        Headers.contentTypeHeader: ['application/json'],
-        'x-request-id': ['req-ocr-123'],
-      },
-    ),
-  );
+        ),
+      );
 
   @override
   void close({bool force = false}) => closed = true;
@@ -87,8 +87,8 @@ class _OutOfOrderAdapter implements HttpClientAdapter {
     final body = options.data as Map;
     final content = (body['messages'] as List)[1]['content'] as List;
     final dataUri = content.first['image_url']['url'] as String;
-    final imageId = base64Decode(dataUri.substring(dataUri.indexOf(',') + 1))
-        .first;
+    final imageId =
+        base64Decode(dataUri.substring(dataUri.indexOf(',') + 1)).first;
     requestedImageIds.add(imageId);
     requestOptionsByImageId[imageId] = options;
     if (requestedImageIds.length == 1 && !firstRequest.isCompleted) {
@@ -332,7 +332,8 @@ void main() {
     },
   );
 
-  test('owned runner snapshots input and duplicate run submits only once', () async {
+  test('owned runner snapshots input and duplicate run submits only once',
+      () async {
     input[0] = 99;
     typeConfig['userInstruction'] = 'changed';
     final first = runner.run();
@@ -363,7 +364,9 @@ void main() {
     );
     final persistedTask = (jsonDecode(
       await persistedFile.readAsString(),
-    ) as List).cast<Map<String, dynamic>>().single;
+    ) as List)
+        .cast<Map<String, dynamic>>()
+        .single;
     final persistedDiagnostics = jsonEncode(persistedTask);
     expect(persistedTask['status'], 'completed');
     expect(persistedTask['steps'], isNotEmpty);
@@ -431,7 +434,8 @@ void main() {
     },
   );
 
-  test('per-image outcomes retain page order when requests finish out of order', () async {
+  test('per-image outcomes retain page order when requests finish out of order',
+      () async {
     final outOfOrderAdapter = _OutOfOrderAdapter();
     final pageRunner = OcrTaskRunner(
       taskId: id,
@@ -490,7 +494,9 @@ void main() {
     );
     final persistedTask = (jsonDecode(
       await persistedFile.readAsString(),
-    ) as List).cast<Map<String, dynamic>>().single;
+    ) as List)
+        .cast<Map<String, dynamic>>()
+        .single;
     final restoredTask = BackgroundTask.fromMap(persistedTask);
     expect(restoredTask.ocrPageOutcomes.map((outcome) => outcome.imageIndex), [
       0,
@@ -1171,7 +1177,9 @@ void main() {
     },
   );
 
-  test('a late cancelled runner cannot unregister same-ID replacement cancellation', () async {
+  test(
+      'a late cancelled runner cannot unregister same-ID replacement cancellation',
+      () async {
     final staleRunner = OcrTaskRunner(
       taskId: id,
       notifier: notifier,
@@ -1319,7 +1327,9 @@ void main() {
     );
     final persistedTask = (jsonDecode(
       await persistedFile.readAsString(),
-    ) as List).cast<Map<String, dynamic>>().single;
+    ) as List)
+        .cast<Map<String, dynamic>>()
+        .single;
     final persistedDiagnostics = jsonEncode(persistedTask['rawResponse']);
     expect(persistedDiagnostics, isNot(contains(apiKey)));
   });
@@ -1619,7 +1629,9 @@ void main() {
     }
   });
 
-  test('partial save waits for durable approval and restore retains it after cancellation', () async {
+  test(
+      'partial save waits for durable approval and restore retains it after cancellation',
+      () async {
     notifier.setResult(id, 'owned partial text', isComplete: false);
     notifier.failTask(id, error: 'incomplete OCR result');
     await notifier.pendingPersistence;
@@ -1705,7 +1717,8 @@ void main() {
       );
 
       final firstSave = firstSaver.retryTaskResult(allowPartial: true);
-      final secondSave = expectLater(secondSaver.retryTaskResult(allowPartial: true), throwsStateError);
+      final secondSave = expectLater(
+          secondSaver.retryTaskResult(allowPartial: true), throwsStateError);
       try {
         await writeStarted.future;
       } finally {
@@ -1767,7 +1780,9 @@ void main() {
     },
   );
 
-  test('a cancelled save-only retry cannot unregister same-ID replacement cancellation', () async {
+  test(
+      'a cancelled save-only retry cannot unregister same-ID replacement cancellation',
+      () async {
     notifier.setResult(id, 'owned text');
     notifier.failTask(id, error: 'previous save failed');
 
@@ -1954,7 +1969,8 @@ void main() {
     writeGate!.complete();
     await running;
 
-    final hash = legacyFixtureHash(Uint8List.fromList(utf8.encode('owned text')));
+    final hash =
+        legacyFixtureHash(Uint8List.fromList(utf8.encode('owned text')));
     expect(notifier.state, isEmpty);
     expect(await TextManifest.loadRecords(), isEmpty);
     expect(await TextManifest.readText('$hash.txt'), isNull);
@@ -2023,8 +2039,8 @@ void main() {
         type: BackgroundTaskType.ocr,
         title: 'localized failure',
       );
-      beforeTextWrite = (_, _) async =>
-          throw Exception('preserved storage detail');
+      beforeTextWrite =
+          (_, _) async => throw Exception('preserved storage detail');
       final englishRunner = OcrTaskRunner(
         taskId: englishTaskId,
         notifier: englishNotifier,

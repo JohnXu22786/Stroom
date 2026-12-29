@@ -27,8 +27,7 @@ Uint8List _pendingTemporaryArtifactBackup({
   bool includeTaskListLastRead = false,
 }) {
   const executionId = 'execution';
-  final reference =
-      'stroom-app-data:/task_flow_temporary/'
+  final reference = 'stroom-app-data:/task_flow_temporary/'
       '${sha256.convert(utf8.encode(executionId))}/'
       '${sha256.convert(utf8.encode(artifactBlockId))}/speech.wav';
   final archive = Archive();
@@ -698,7 +697,8 @@ void main() {
       expect(
         restoredContent,
         isNotNull,
-        reason: 'Text file should be readable after restore (bug: texts/ was missing from knownDirs)',
+        reason:
+            'Text file should be readable after restore (bug: texts/ was missing from knownDirs)',
       );
       expect(restoredContent, equals(testContent));
     });
@@ -814,10 +814,8 @@ void main() {
       expect(archive, isNotNull);
 
       // Should contain both archive and directory metadata
-      final fileNames = archive.files
-          .where((f) => f.isFile)
-          .map((f) => f.name)
-          .toSet();
+      final fileNames =
+          archive.files.where((f) => f.isFile).map((f) => f.name).toSet();
       expect(fileNames, contains('manifest.json'));
       expect(fileNames, contains('directory_manifest.json'));
 

@@ -87,8 +87,7 @@ class DirectoryLibrary<T extends FileRecord> {
           for (final file in files.entries)
             if (kind == null
                 ? (!_audio || !file.key.toLowerCase().endsWith('.txt'))
-                :
-                (DirectoryFileKindClassifier.matches(file.key, kind) &&
+                : (DirectoryFileKindClassifier.matches(file.key, kind) &&
                     (kind != DirectoryFileKind.text ||
                         !DirectoryFileKindClassifier.isAudioCompanion(
                             file.key, audioPaths))))
@@ -118,7 +117,8 @@ class DirectoryLibrary<T extends FileRecord> {
 
   // Derive duration from the file, including after an external move. Only
   // probe a bounded header. Unknown codecs and incomplete headers stay unset.
-  static Future<int> _wavSeconds(DirectoryStore store, String path, int size) async {
+  static Future<int> _wavSeconds(
+      DirectoryStore store, String path, int size) async {
     try {
       final header = ByteData.sublistView(await store.readPrefix(path, 4096));
       if (header.lengthInBytes < 44 ||
@@ -130,7 +130,9 @@ class DirectoryLibrary<T extends FileRecord> {
         final length = header.getUint32(offset + 4, Endian.little);
         offset += 8;
         if (offset + length > size) return 0;
-        if (tag == 0x666d7420 && length >= 16 && offset + 16 <= header.lengthInBytes) {
+        if (tag == 0x666d7420 &&
+            length >= 16 &&
+            offset + 16 <= header.lengthInBytes) {
           final encoding = header.getUint16(offset, Endian.little);
           if (encoding != 1 && encoding != 3) return 0;
           rate = header.getUint32(offset + 8, Endian.little);
@@ -440,8 +442,7 @@ class DirectoryLibrary<T extends FileRecord> {
       String? sourceVersion}) async {
     if (DirectoryMode.unified && !folder && _kind != null) {
       if (!DirectoryFileKindClassifier.matches(path, _kind!) ||
-          (_kind == DirectoryFileKind.text &&
-              await _isAudioCompanion(path))) {
+          (_kind == DirectoryFileKind.text && await _isAudioCompanion(path))) {
         throw DirectoryEntryUnavailable(path);
       }
     }
@@ -522,11 +523,10 @@ class DirectoryLibrary<T extends FileRecord> {
     if (kind == DirectoryFileKind.text) {
       audioPaths.addAll(
         files.keys.where(
-          (file) =>
-              DirectoryFileKindClassifier.matches(
-                file,
-                DirectoryFileKind.audio,
-              ),
+          (file) => DirectoryFileKindClassifier.matches(
+            file,
+            DirectoryFileKind.audio,
+          ),
         ),
       );
     }

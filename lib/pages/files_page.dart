@@ -20,8 +20,8 @@ class FilesPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => UnifiedFilesBrowserPage(
-    legacyTabOrder: ref.watch(fileTabOrderProvider),
-    isVisible: isVisible,
-    handleSystemBack: !isEmbeddedInHome,
-  );
+        legacyTabOrder: ref.watch(fileTabOrderProvider),
+        isVisible: isVisible,
+        handleSystemBack: !isEmbeddedInHome,
+      );
 }

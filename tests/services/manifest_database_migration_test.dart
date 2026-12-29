@@ -54,7 +54,9 @@ class _MigrationDatabase extends Fake implements Database {
     int? offset,
   }) async {
     if (ManifestTables.allPerTypeFolderTables.contains(table)) {
-      return [for (final path in perTypeFolders[table] ?? <String>{}) {'path': path}];
+      return [
+        for (final path in perTypeFolders[table] ?? <String>{}) {'path': path}
+      ];
     }
     expect(table, ManifestTables.folders);
     expect(hasLegacyFolders, isTrue);
@@ -81,16 +83,21 @@ class _MigrationDatabase extends Fake implements Database {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('cutover reads shared and typed folders without changing the old database', () async {
+  test(
+      'cutover reads shared and typed folders without changing the old database',
+      () async {
     final db = _MigrationDatabase();
     db.perTypeFolders[ManifestTables.textFolders] = {'notes', 'audio/root'};
     Future<List<String>> read() => ManifestDatabase.readNativeCutoverFolders(
-      db, ManifestTables.textRecords,
-    );
+          db,
+          ManifestTables.textRecords,
+        );
     expect(await read(), unorderedEquals(['notes', ...db.legacyPaths]));
     expect(await read(), unorderedEquals(['notes', ...db.legacyPaths]));
     expect(db.legacyFoldersDropped, isFalse);
-    expect(db.perTypeFolders, {ManifestTables.textFolders: {'notes', 'audio/root'}});
+    expect(db.perTypeFolders, {
+      ManifestTables.textFolders: {'notes', 'audio/root'}
+    });
     db.hasLegacyFolders = false;
     expect(await read(), unorderedEquals(['notes', 'audio/root']));
   });

@@ -1,4 +1,3 @@
-
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -116,7 +115,9 @@ void main() {
     return (saved, task);
   }
 
-  test('directory download returns the named gallery file and keeps an existing copy', () async {
+  test(
+      'directory download returns the named gallery file and keeps an existing copy',
+      () async {
     DirectoryMode.enabled = true;
     addTearDown(() => DirectoryMode.enabled = false);
     final (first, _) = await saveUntypedFixture('video_only.mp4');
@@ -368,8 +369,7 @@ void main() {
     test(
       '$invalid fails before a completed copy or gallery publication',
       () async {
-        final mpeg =
-            invalid == 'video_pes_header' ||
+        final mpeg = invalid == 'video_pes_header' ||
             invalid == 'separate_video_streams';
         final source = File(
           p.join(root.path, 'source', 'invalid.${mpeg ? 'mpg' : 'webm'}'),
@@ -379,15 +379,15 @@ void main() {
         final bytes = switch (invalid) {
           'renumbered_track' => await ebmlRenumberedTrackFixture(),
           'video_pes_header' => await mpegProgramWithPackets([
-            mpegFixturePes(0xe0, [
-              0x0f,
-              ...await mpegElementaryHeaders('slice_header'),
+              mpegFixturePes(0xe0, [
+                0x0f,
+                ...await mpegElementaryHeaders('slice_header'),
+              ]),
             ]),
-          ]),
           'separate_video_streams' => await mpegProgramWithPackets([
-            mpegFixturePes(0xe0, [0x0f, ...sample.sublist(0, 33)]),
-            mpegFixturePes(0xe1, [0x0f, ...sample.sublist(33, 1209)]),
-          ]),
+              mpegFixturePes(0xe0, [0x0f, ...sample.sublist(0, 33)]),
+              mpegFixturePes(0xe1, [0x0f, ...sample.sublist(33, 1209)]),
+            ]),
           _ => await ebmlBlockFixture(invalid),
         };
         await source.writeAsBytes(bytes);
@@ -583,12 +583,14 @@ void main() {
             ? await mpegProgramWithPackets([
                 mpegFixturePes(0xe0, [0x0f]),
               ])
-            : await aviWithMovieChunks('video_only.avi', switch (invalid) {
-                'avi_junk' => riffFixtureChunk('JUNK', [1]),
-                'avi_empty_rec' => riffFixtureChunk('LIST', 'rec '.codeUnits),
-                'avi_empty_sample' => riffFixtureChunk('00dc', []),
-                _ => riffFixtureChunk('99dc', [1]),
-              });
+            : await aviWithMovieChunks(
+                'video_only.avi',
+                switch (invalid) {
+                  'avi_junk' => riffFixtureChunk('JUNK', [1]),
+                  'avi_empty_rec' => riffFixtureChunk('LIST', 'rec '.codeUnits),
+                  'avi_empty_sample' => riffFixtureChunk('00dc', []),
+                  _ => riffFixtureChunk('99dc', [1]),
+                });
         await source.writeAsBytes(bytes);
         await expectLater(
           executeSave(
@@ -811,8 +813,7 @@ void main() {
     expect(records, hasLength(1));
     expect(records.single.format, 'wmv');
     expect(
-      await File(p.join(root.path, 'videos', records.single.id))
-          .exists(),
+      await File(p.join(root.path, 'videos', records.single.id)).exists(),
       isTrue,
     );
   });
@@ -833,8 +834,7 @@ void main() {
     expect(records, hasLength(1));
     expect(records.single.format, 'wma');
     expect(
-      await File(p.join(root.path, 'tts_audio', records.single.id))
-          .exists(),
+      await File(p.join(root.path, 'tts_audio', records.single.id)).exists(),
       isTrue,
     );
   });
@@ -1594,9 +1594,11 @@ void main() {
         expect(updated?.steps[StepType.saving.index].failed, isTrue);
         expect(updated?.error, contains('Invalid storage root'));
         expect(await source.exists(), isTrue);
-        expect(await File(p.join(root.path, storageName)).readAsString(),'blocked');
+        expect(await File(p.join(root.path, storageName)).readAsString(),
+            'blocked');
         final completed = Directory(p.join(root.path, 'catcatch', 'completed'));
-        if (await completed.exists()) expect(await completed.list().toList(),isEmpty);
+        if (await completed.exists())
+          expect(await completed.list().toList(), isEmpty);
       },
     );
   }
@@ -1610,7 +1612,7 @@ void main() {
         mimeType: 'audio/mp4',
       ),
     );
-    expect(saved, endsWith(p.join('tts_audio','capture.m4a')));
+    expect(saved, endsWith(p.join('tts_audio', 'capture.m4a')));
 
     final audioRecords = await FileManifest.loadRecords();
     expect(audioRecords, hasLength(1));
@@ -1622,7 +1624,8 @@ void main() {
       ).exists(),
       isTrue,
     );
-    expect(await Directory(p.join(root.path, 'videos')).list().toList(), isEmpty);
+    expect(
+        await Directory(p.join(root.path, 'videos')).list().toList(), isEmpty);
   });
 
   test('video MP4 still enters only the video gallery', () async {
@@ -1640,11 +1643,11 @@ void main() {
     expect(videoRecords.single.format, 'mp4');
     expect(await FileManifest.loadRecords(), isEmpty);
     expect(
-      await File(p.join(root.path, 'videos', videoRecords.single.id))
-          .exists(),
+      await File(p.join(root.path, 'videos', videoRecords.single.id)).exists(),
       isTrue,
     );
-    expect(await Directory(p.join(root.path, 'tts_audio')).list().toList(), isEmpty);
+    expect(await Directory(p.join(root.path, 'tts_audio')).list().toList(),
+        isEmpty);
   });
 
   test('a resource selected during execution reaches the save step', () async {
@@ -1715,9 +1718,8 @@ void main() {
             isPlaylist: isPlaylist,
           ),
           downloadedFilePath: source.path,
-          metadata: fixture.confirmed
-              ? const {'pendingConfirm': 'done'}
-              : const {},
+          metadata:
+              fixture.confirmed ? const {'pendingConfirm': 'done'} : const {},
           steps: [
             for (final type in StepType.values)
               type == StepType.converting || type == StepType.saving

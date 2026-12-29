@@ -145,9 +145,10 @@ bool shouldAbortFileOpenForMissingFile({
 Future<Uint8List?> readFileBytesForOpen(
   String filePath, {
   required bool isWeb,
-}) => isWeb
-    ? TextManifest.readFile(_textManifestFileName(filePath))
-    : File(filePath).readAsBytes();
+}) =>
+    isWeb
+        ? TextManifest.readFile(_textManifestFileName(filePath))
+        : File(filePath).readAsBytes();
 
 String _textManifestFileName(String filePath) {
   const webTextPrefix = 'texts/';
@@ -210,8 +211,8 @@ Future<void> openFile(
       throw const FileSystemException();
     }
     if (entry != null) {
-      expectedVersion ??= await (await DirectoryMode.store(entry.root))
-          .version(entry.relative);
+      expectedVersion ??=
+          await (await DirectoryMode.store(entry.root)).version(entry.relative);
     }
 
     if (shouldAbortFileOpenForMissingFile(
@@ -283,8 +284,8 @@ Future<void> _openTextFile(
     final bytes = checkpoint != null
         ? await FlowTemporaryArtifactStorage.read(checkpoint)
         : relative == null
-        ? await readFileBytesForOpen(filePath, isWeb: kIsWeb)
-        : await TextManifest.readFile(relative);
+            ? await readFileBytesForOpen(filePath, isWeb: kIsWeb)
+            : await TextManifest.readFile(relative);
     if (bytes == null) throw FileSystemException('File not found', filePath);
     if (!(context.mounted)) return;
     final content = utf8.decode(bytes);
@@ -298,8 +299,7 @@ Future<void> _openTextFile(
       name: name,
       hash: hash,
       format: p.extension(filePath).replaceAll('.', ''),
-      createdAt:
-          stat?.modified ??
+      createdAt: stat?.modified ??
           (kIsWeb ? DateTime.now() : File(filePath).statSync().changed),
       size: bytes.length,
       textLength: content.length,
@@ -342,7 +342,7 @@ Future<void> _openVideoFile(
         isCurrent: expectedVersion == null
             ? null
             : () async =>
-                  await DirectoryMode.version(filePath) == expectedVersion,
+                await DirectoryMode.version(filePath) == expectedVersion,
       ),
     ),
   );
@@ -420,9 +420,12 @@ Future<void> openWithOsDefault(
         );
       }
     } else if (!rethrowOnFailure) {
-      await Process.start('xdg-open', [
-        filePath,
-      ], mode: ProcessStartMode.detached);
+      await Process.start(
+          'xdg-open',
+          [
+            filePath,
+          ],
+          mode: ProcessStartMode.detached);
     } else {
       final result = await Process.run('xdg-open', [filePath]);
       if (result.exitCode != 0) {

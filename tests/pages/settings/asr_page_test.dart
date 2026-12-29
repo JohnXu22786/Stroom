@@ -637,7 +637,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Add a test audio record so the picker shows file items
-      await seedFile(FileManifest.library,
+      await seedFile(
+        FileManifest.library,
         AudioRecord(
           name: '测试录音',
           hash: 'test_hash',
@@ -671,7 +672,8 @@ void main() {
 
       // Add a test audio record and its file so the picker shows file items
       // and selection can succeed (readFile needs the file to exist)
-      await seedFile(FileManifest.library,
+      await seedFile(
+        FileManifest.library,
         AudioRecord(
           name: '测试录音',
           hash: 'test_hash_2',
@@ -680,7 +682,8 @@ void main() {
           size: 1024,
         ),
       );
-      await putBytes(FileManifest.library,
+      await putBytes(
+        FileManifest.library,
         'test_hash_2.wav',
         Uint8List.fromList([1, 2, 3]),
       );
@@ -720,7 +723,8 @@ void main() {
         4, 0, 0, 0,
         0x41, 0x56, 0x49, 0x20, // AVI
       ]);
-      await seedFile(FileManifest.library,
+      await seedFile(
+        FileManifest.library,
         AudioRecord(
           name: '不支持的录音',
           hash: hash,
@@ -752,7 +756,8 @@ void main() {
     ) async {
       const hash = 'malformed_wave_recording';
       final wavBytes = _truncatedWaveBytes();
-      await seedFile(FileManifest.library,
+      await seedFile(
+        FileManifest.library,
         AudioRecord(
           name: '损坏的录音',
           hash: hash,

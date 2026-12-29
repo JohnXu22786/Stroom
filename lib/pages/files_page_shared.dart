@@ -248,7 +248,7 @@ class LibraryRefreshController with WidgetsBindingObserver {
       _metadataSnapshotNativeChangeGeneration = _nativeChangeGeneration;
       final nativeDifferenceWasLoaded =
           _nativeChangeGeneration > previousNativeGeneration &&
-          _loadedNativeChangeGeneration >= _nativeChangeGeneration;
+              _loadedNativeChangeGeneration >= _nativeChangeGeneration;
       if (previous != null &&
           (!mapEquals(previous.files, current.files) ||
               !setEquals(previous.folders, current.folders)) &&
@@ -304,11 +304,8 @@ class LibraryRefreshController with WidgetsBindingObserver {
           if (!handlesLoadErrors) _showRefreshFailure(error);
           break;
         }
-      } while (_refreshAgain &&
-          _active &&
-          _foreground &&
-          _started &&
-          !_disposed);
+      } while (
+          _refreshAgain && _active && _foreground && _started && !_disposed);
     } finally {
       _refreshing = false;
     }
@@ -428,11 +425,12 @@ LibraryRefreshController listenForLibraryRefresh(
   required Set<String> roots,
   required bool isActiveTab,
   bool handlesLoadErrors = false,
-}) => LibraryRefreshController(
-  context,
-  ref,
-  load,
-  roots: roots,
-  active: isActiveTab,
-  handlesLoadErrors: handlesLoadErrors,
-);
+}) =>
+    LibraryRefreshController(
+      context,
+      ref,
+      load,
+      roots: roots,
+      active: isActiveTab,
+      handlesLoadErrors: handlesLoadErrors,
+    );

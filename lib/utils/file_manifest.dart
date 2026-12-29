@@ -28,8 +28,7 @@ String _safeAudioFormat(String format, {required int maxLength}) {
   for (var i = 0; i < codeUnits.length; i++) {
     final codeUnit = codeUnits[i];
     final character = String.fromCharCode(codeUnit);
-    final needsEscape =
-        codeUnit < 0x20 ||
+    final needsEscape = codeUnit < 0x20 ||
         character == '%' ||
         windowsInvalidCharacters.contains(character) ||
         i >= trailingDotOrSpaceStart;
@@ -89,14 +88,15 @@ class AudioRecord
     this.folder = '',
     this.sourceText = '',
     this.duration = 0,
-  }) : modifiedAt = modifiedAt ?? createdAt,
-       id = id ?? 'rec_${const Uuid().v4()}';
+  })  : modifiedAt = modifiedAt ?? createdAt,
+        id = id ?? 'rec_${const Uuid().v4()}';
 
   /// Audio storage filename for a hash and format, safe on Windows.
   static String storageFileNameFor({
     required String hash,
     required String format,
-  }) => '$hash.${_safeAudioFormat(format, maxLength: 254 - hash.length)}';
+  }) =>
+      '$hash.${_safeAudioFormat(format, maxLength: 254 - hash.length)}';
 
   /// 音频文件的存储文件名（目录相对路径）
   String get storageFileName => id;
@@ -112,17 +112,17 @@ class AudioRecord
   String get legacyTextStoragePath => '$hash.txt';
 
   Map<String, dynamic> toMap() => {
-    'id': id,
-    'name': name,
-    'hash': hash,
-    'format': format,
-    'createdAt': createdAt.toIso8601String(),
-    'modifiedAt': modifiedAt.toIso8601String(),
-    'size': size,
-    'folder': folder,
-    'sourceText': sourceText,
-    'duration': duration,
-  };
+        'id': id,
+        'name': name,
+        'hash': hash,
+        'format': format,
+        'createdAt': createdAt.toIso8601String(),
+        'modifiedAt': modifiedAt.toIso8601String(),
+        'size': size,
+        'folder': folder,
+        'sourceText': sourceText,
+        'duration': duration,
+      };
 
   factory AudioRecord.fromMap(Map<String, dynamic> map) {
     final createdAt = map['createdAt'] != null
@@ -147,31 +147,31 @@ class AudioRecord
 
   @override
   AudioRecord copyWithName(String name) => AudioRecord(
-    id: id,
-    name: name,
-    hash: hash,
-    format: format,
-    createdAt: createdAt,
-    modifiedAt: modifiedAt,
-    size: size,
-    folder: folder,
-    sourceText: sourceText,
-    duration: duration,
-  );
+        id: id,
+        name: name,
+        hash: hash,
+        format: format,
+        createdAt: createdAt,
+        modifiedAt: modifiedAt,
+        size: size,
+        folder: folder,
+        sourceText: sourceText,
+        duration: duration,
+      );
 
   @override
   AudioRecord copyWithFolder(String folder) => AudioRecord(
-    id: id,
-    name: name,
-    hash: hash,
-    format: format,
-    createdAt: createdAt,
-    modifiedAt: modifiedAt,
-    size: size,
-    folder: folder,
-    sourceText: sourceText,
-    duration: duration,
-  );
+        id: id,
+        name: name,
+        hash: hash,
+        format: format,
+        createdAt: createdAt,
+        modifiedAt: modifiedAt,
+        size: size,
+        folder: folder,
+        sourceText: sourceText,
+        duration: duration,
+      );
 
   AudioRecord copyWith({
     String? name,
@@ -180,18 +180,19 @@ class AudioRecord
     int? size,
     int? duration,
     DateTime? modifiedAt,
-  }) => AudioRecord(
-    id: id,
-    name: name ?? this.name,
-    hash: hash,
-    format: format,
-    createdAt: createdAt,
-    modifiedAt: modifiedAt ?? this.modifiedAt,
-    size: size ?? this.size,
-    duration: duration ?? this.duration,
-    folder: folder ?? this.folder,
-    sourceText: sourceText ?? this.sourceText,
-  );
+  }) =>
+      AudioRecord(
+        id: id,
+        name: name ?? this.name,
+        hash: hash,
+        format: format,
+        createdAt: createdAt,
+        modifiedAt: modifiedAt ?? this.modifiedAt,
+        size: size ?? this.size,
+        duration: duration ?? this.duration,
+        folder: folder ?? this.folder,
+        sourceText: sourceText ?? this.sourceText,
+      );
 }
 
 /// Transient views of the files in tts_audio. All mutations use DirectoryLibrary.
@@ -223,7 +224,8 @@ abstract final class FileManifest {
   static List<String> getChildFolderPaths(
     String parent, [
     List<String>? paths,
-  ]) => FolderPathUtils.getChildFolderPaths(parent, paths?.toSet() ?? {});
+  ]) =>
+      FolderPathUtils.getChildFolderPaths(parent, paths?.toSet() ?? {});
   static String? validateFolderName(String name) =>
       FolderPathUtils.validateFolderName(name);
   static Future<Uint8List?> _readDirectoryFile(
@@ -239,5 +241,6 @@ abstract final class FileManifest {
   static Future<Uint8List?> readFileCancellable(
     String fileName, {
     CancelToken? cancelToken,
-  }) => _readDirectoryFile(fileName, cancelToken);
+  }) =>
+      _readDirectoryFile(fileName, cancelToken);
 }

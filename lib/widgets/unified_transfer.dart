@@ -31,12 +31,12 @@ Future<UnifiedTransferResult> showUnifiedTransfer(
   final skipped = <String>[];
   String? current;
   UnifiedTransferResult result({bool cancelled = false, Object? error}) => (
-    completed: completed,
-    skipped: skipped,
-    cancelled: cancelled,
-    failedSource: error == null ? null : current,
-    error: error,
-  );
+        completed: completed,
+        skipped: skipped,
+        cancelled: cancelled,
+        failedSource: error == null ? null : current,
+        error: error,
+      );
 
   bool active() =>
       context.mounted && (ModalRoute.of(context)?.isCurrent ?? true);
@@ -56,8 +56,7 @@ Future<UnifiedTransferResult> showUnifiedTransfer(
     }
     current = null;
     if (!active()) return result(cancelled: true);
-    final folder =
-        destinationFolder ??
+    final folder = destinationFolder ??
         await showUnifiedDestinationPanel(
           context,
           initialFolder: initialFolder,
@@ -90,15 +89,13 @@ Future<UnifiedTransferResult> showUnifiedTransfer(
         throw DirectoryEntryUnavailable(source);
       }
 
-      final audio =
-          !plan.isFolder &&
+      final audio = !plan.isFolder &&
           DirectoryFileKindClassifier.matches(name, DirectoryFileKind.audio);
       var policy = UnifiedConflictPolicy.keepBoth;
       if (plan.hasConflict) {
         // The service checks on-disk siblings for replacement eligibility.
         // A planned output may also occupy the audio companion path.
-        final canReplace =
-            plan.canReplace &&
+        final canReplace = plan.canReplace &&
             !(audio &&
                 reserved
                     .map(directoryPathKey)

@@ -21,9 +21,8 @@ import '../utils/audio_utils.dart';
 /// 如需合成，请使用 [TTSStateNotifier.synthesize] 并传入 config。
 final ttsProviderProvider = Provider<tts_provider_base.BaseTTSProvider?>((ref) {
   final entriesState = ref.watch(providerEntriesProvider);
-  final ttsEntry = entriesState.entries
-      .where((e) => e.name == 'TTS供应商')
-      .firstOrNull;
+  final ttsEntry =
+      entriesState.entries.where((e) => e.name == 'TTS供应商').firstOrNull;
   if (ttsEntry == null || ttsEntry.configs.isEmpty) return null;
   final config = ttsEntry.configs.first;
   if (config.host.isEmpty || config.key.isEmpty) return null;
@@ -36,10 +35,10 @@ final ttsProviderProvider = Provider<tts_provider_base.BaseTTSProvider?>((ref) {
 /// 合成配置提供器（支持持久化）
 final synthesisConfigProvider =
     StateNotifierProvider<SynthesisConfigNotifier, SynthesisConfig>((ref) {
-      final notifier = SynthesisConfigNotifier();
-      notifier._loading = notifier.loadConfig();
-      return notifier;
-    });
+  final notifier = SynthesisConfigNotifier();
+  notifier._loading = notifier.loadConfig();
+  return notifier;
+});
 
 class SynthesisConfigNotifier extends StateNotifier<SynthesisConfig> {
   SynthesisConfigNotifier() : super(const SynthesisConfig());
@@ -152,14 +151,14 @@ class SynthesisConfigNotifier extends StateNotifier<SynthesisConfig> {
 /// 音频目录扫描结果
 final audioRecordsProvider =
     StateNotifierProvider<AudioRecordsNotifier, List<AudioRecord>>(
-      (ref) => AudioRecordsNotifier(),
-    );
+  (ref) => AudioRecordsNotifier(),
+);
 
 /// 文件夹列表提供器
 final folderListProvider =
     StateNotifierProvider<FolderListNotifier, Set<String>>(
-      (ref) => FolderListNotifier(),
-    );
+  (ref) => FolderListNotifier(),
+);
 
 /// 文件夹列表状态管理
 class FolderListNotifier extends StateNotifier<Set<String>> {
@@ -377,7 +376,7 @@ class TTSStateNotifier extends StateNotifier<TTSState> {
       final error = e is tts_provider_base.SynthesisException
           ? e.message
           : appLocalizationsForLocale(ref.read(localeProvider))
-                .ttsErrorSynthesisFailed('$e');
+              .ttsErrorSynthesisFailed('$e');
       state = state.copyWith(isSynthesizing: false, error: error);
       return null;
     }
@@ -389,7 +388,7 @@ class TTSStateNotifier extends StateNotifier<TTSState> {
     required ModelConfig modelConfig,
     Map<String, String>? customParams,
     required Future<void> Function(Stream<Uint8List> chunks, String format)
-    playAudioStream,
+        playAudioStream,
   }) async {
     if (state.isStreaming) {
       return;
@@ -447,7 +446,7 @@ class TTSStateNotifier extends StateNotifier<TTSState> {
       final error = e is tts_provider_base.SynthesisException
           ? e.message
           : appLocalizationsForLocale(ref.read(localeProvider))
-                .ttsErrorStreamingSynthesisFailed('$e');
+              .ttsErrorStreamingSynthesisFailed('$e');
       state = state.copyWith(isStreaming: false, error: error);
     }
   }

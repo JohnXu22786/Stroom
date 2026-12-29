@@ -203,7 +203,8 @@ Future<String> executeAsrBlock({
           audioBytes: audioBytes,
           audioFormat: audioFormat,
           cancelToken: cancelToken,
-        )).text;
+        ))
+            .text;
       } finally {
         service.close();
       }

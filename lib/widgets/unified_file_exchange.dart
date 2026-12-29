@@ -134,7 +134,7 @@ abstract final class UnifiedFileExchange {
   /// Selecting a folder includes its empty descendants and companion text files;
   /// selecting an audio file includes its matching sidecar when present.
   static Future<({Map<String, Uint8List> files, Set<String> folders})>
-  collectSelectionForExport({
+      collectSelectionForExport({
     required DirectoryStore store,
     required DirectorySnapshot snapshot,
     required Iterable<String> selectedPaths,
@@ -173,9 +173,8 @@ abstract final class UnifiedFileExchange {
     }).toList();
     final commonSegments = <String>[];
     if (parents.isNotEmpty) {
-      final first = parents.first.isEmpty
-          ? <String>[]
-          : parents.first.split('/');
+      final first =
+          parents.first.isEmpty ? <String>[] : parents.first.split('/');
       for (var index = 0; index < first.length; index++) {
         final segment = first[index];
         if (parents.every((parent) {
@@ -192,8 +191,8 @@ abstract final class UnifiedFileExchange {
     String relativePath(String path) => commonParent.isEmpty
         ? path
         : path.startsWith('$commonParent/')
-        ? path.substring(commonParent.length + 1)
-        : path;
+            ? path.substring(commonParent.length + 1)
+            : path;
 
     final files = <String, Uint8List>{};
     final folders = <String>{};
@@ -263,8 +262,7 @@ abstract final class UnifiedFileExchange {
       if (normalizedFiles.isEmpty && orderedFolderPaths.isEmpty) {
         return const UnifiedExportResult(cancelled: true);
       }
-      final archive =
-          kIsWeb ||
+      final archive = kIsWeb ||
           defaultTargetPlatform == TargetPlatform.android ||
           defaultTargetPlatform == TargetPlatform.iOS;
       if (archive) {
@@ -285,8 +283,7 @@ abstract final class UnifiedFileExchange {
           exportedFolders: uri == null ? 0 : orderedFolderPaths.length,
         );
       }
-      final destination =
-          destinationDirectory ??
+      final destination = destinationDirectory ??
           await FilePicker.pickDirectory(
             dialogTitle: dialogTitle,
             initialDirectory: initialDirectory,
@@ -378,9 +375,10 @@ abstract final class UnifiedFileExchange {
   /// Reads native path metadata without buffering file contents. Import
   /// entries load one file at a time while writing.
   static Future<
-    ({List<UnifiedImportEntry> entries, List<UnifiedImportFailure> failures})
-  >
-  collectNativeDropEntries(
+      ({
+        List<UnifiedImportEntry> entries,
+        List<UnifiedImportFailure> failures
+      })> collectNativeDropEntries(
     Iterable<String> paths, {
     bool Function()? shouldContinue,
   }) async {
@@ -462,9 +460,8 @@ abstract final class UnifiedFileExchange {
               followLinks: false,
             );
             if (shouldContinue != null && !shouldContinue()) break;
-            final relative = p
-                .relative(entity.path, from: rootPath)
-                .replaceAll('\\', '/');
+            final relative =
+                p.relative(entity.path, from: rootPath).replaceAll('\\', '/');
             final logicalPath = p.posix.join(rootName, relative);
             if (childType == FileSystemEntityType.directory) {
               entries.add(UnifiedImportEntry.folder(logicalPath));
@@ -626,9 +623,8 @@ abstract final class UnifiedFileExchange {
     var completed = 0;
     var cancelled = false;
     if (total > 0) {
-      final firstPath = sortedFolders.isNotEmpty
-          ? sortedFolders.first
-          : files.first.path;
+      final firstPath =
+          sortedFolders.isNotEmpty ? sortedFolders.first : files.first.path;
       onProgress?.call(completed, total, firstPath);
     }
 
@@ -638,9 +634,8 @@ abstract final class UnifiedFileExchange {
         break;
       }
       final parent = p.posix.dirname(path);
-      final actualParent = parent == '.'
-          ? normalizedDestination
-          : actualFolders[parent];
+      final actualParent =
+          parent == '.' ? normalizedDestination : actualFolders[parent];
       if (actualParent == null) {
         failures.add(
           UnifiedImportFailure(path, 'Parent folder could not be imported'),
@@ -734,9 +729,8 @@ abstract final class UnifiedFileExchange {
     var suffix = 0;
     while (true) {
       final candidateName = _numberedName(name, suffix++);
-      final candidate = parent.isEmpty
-          ? candidateName
-          : p.posix.join(parent, candidateName);
+      final candidate =
+          parent.isEmpty ? candidateName : p.posix.join(parent, candidateName);
       try {
         return await DirectoryMode.change('files', candidate, candidate, () {
           if (shouldContinue != null && !shouldContinue()) {
@@ -845,8 +839,7 @@ abstract final class UnifiedFileExchange {
       var suffix = 0;
       while (true) {
         final candidateName = _numberedName(requestedName, suffix++);
-        final collidesWithPlannedSibling =
-            candidateName != requestedName &&
+        final collidesWithPlannedSibling = candidateName != requestedName &&
             siblings.any(
               (name) =>
                   userVisibleExportPathComparisonKey(name) ==
@@ -858,7 +851,7 @@ abstract final class UnifiedFileExchange {
         final target = p.joinAll([destination, ...relative.split('/')]);
         final exists =
             await FileSystemEntity.type(target, followLinks: false) !=
-            FileSystemEntityType.notFound;
+                FileSystemEntityType.notFound;
         if (!collidesWithPlannedSibling && !exists) {
           actual[logical] = relative;
           break;
@@ -927,20 +920,18 @@ class UnifiedFileDropTarget extends StatefulWidget {
   final bool enabled;
   final VoidCallback? onUnsupportedPlatform;
   final Future<void> Function(List<UnifiedImportEntry> entries) Function()?
-  captureDropHandler;
+      captureDropHandler;
   final Future<void> Function(
     List<UnifiedImportEntry> entries,
     bool Function() shouldContinue,
     List<String> collectionFailures,
-  )?
-  onDropWithCancellation;
+  )? onDropWithCancellation;
   final Future<void> Function(
     List<UnifiedImportEntry> entries,
     bool Function() shouldContinue,
     List<String> collectionFailures,
   )
-  Function()?
-  captureDropHandlerWithCancellation;
+      Function()? captureDropHandlerWithCancellation;
   final ValueChanged<Object>? onDropError;
 
   @override
@@ -1002,7 +993,7 @@ class _UnifiedFileDropTargetState extends State<UnifiedFileDropTarget> {
     try {
       final cancellationHandler =
           widget.captureDropHandlerWithCancellation?.call() ??
-          widget.onDropWithCancellation;
+              widget.onDropWithCancellation;
       final handler = cancellationHandler == null
           ? widget.captureDropHandler?.call() ?? widget.onDrop
           : null;

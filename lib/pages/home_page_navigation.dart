@@ -18,9 +18,8 @@ class _HomeBottomNavigationBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final duration = reduceMotion
-        ? Duration.zero
-        : const Duration(milliseconds: 200);
+    final duration =
+        reduceMotion ? Duration.zero : const Duration(milliseconds: 200);
 
     return Material(
       color: colors.surface,
@@ -294,8 +293,7 @@ extension _HomePageNavigationExt on _HomePageState {
     switch (page) {
       case AppPage.home:
         return TickerMode(
-          enabled:
-              ref.read(selectedPageProvider) == AppPage.home &&
+          enabled: ref.read(selectedPageProvider) == AppPage.home &&
               TickerMode.valuesOf(context).enabled,
           child: _buildHomeContent(),
         );

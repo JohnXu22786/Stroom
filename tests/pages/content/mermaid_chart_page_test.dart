@@ -178,12 +178,12 @@ class _ChartDirectory extends Fake implements DirectoryStore {
       };
   @override
   Future<DirectorySnapshot> scanSnapshot() async => (
-    files: {
-      for (final path in ['diagram.md', 'diagram.mmd', 'diagram.mmd.MMD'])
-        path: await stat(path),
-    },
-    folders: const <String>{},
-  );
+        files: {
+          for (final path in ['diagram.md', 'diagram.mmd', 'diagram.mmd.MMD'])
+            path: await stat(path),
+        },
+        folders: const <String>{},
+      );
   @override
   Future<String> write(String path, Uint8List bytes,
       {bool replace = false, bool exact = false}) async {
@@ -1042,14 +1042,14 @@ void main() {
         });
 
         beforeTextWrite = (_, _) async {
-              saveReachedPublication.complete();
-              await releaseSave.future;
+          saveReachedPublication.complete();
+          await releaseSave.future;
         };
         await tester.pumpWidget(
           _buildSavedChartNavigationTestApp(
             record: record,
             content: originalContent,
-                      ),
+          ),
         );
         await tester.tap(find.text('Open saved chart'));
         await tester.pumpAndSettle();
@@ -1288,7 +1288,8 @@ void main() {
           beforeTextWrite = null;
         });
         const content = 'graph TD\n  A-->B';
-        final hash = legacyFixtureHash(Uint8List.fromList(utf8.encode(content)));
+        final hash =
+            legacyFixtureHash(Uint8List.fromList(utf8.encode(content)));
         var existingRecord = TextRecord(
           name: 'existing chart',
           hash: hash,
@@ -1297,7 +1298,8 @@ void main() {
           size: utf8.encode(content).length,
           textLength: content.length,
         );
-        await putText(TextManifest.library, existingRecord.storagePath, content);
+        await putText(
+            TextManifest.library, existingRecord.storagePath, content);
         existingRecord = await seedFile(TextManifest.library, existingRecord);
         beforeTextWrite = (_, _) async {
           throw StateError('simulated save failure');
@@ -1358,23 +1360,24 @@ void main() {
         final editedHash = legacyFixtureHash(
           Uint8List.fromList(utf8.encode(editedContent)),
         );
-        await putText(TextManifest.library,
+        await putText(
+          TextManifest.library,
           originalRecord.storagePath,
           originalContent,
         );
         originalRecord = await seedFile(TextManifest.library, originalRecord);
 
         beforeTextWrite = (_, _) async {
-              contentWriteComplete.complete();
-              await releaseUpdate.future;
-              throw StateError('simulated update failure');
+          contentWriteComplete.complete();
+          await releaseUpdate.future;
+          throw StateError('simulated update failure');
         };
         await tester.pumpWidget(
           _buildTestApp(
             initialCode: originalContent,
             existingRecord: originalRecord,
             initialShowPreview: false,
-                      ),
+          ),
         );
         await tester.pump();
         await tester.enterText(find.byType(TextField).first, editedContent);
@@ -1768,7 +1771,8 @@ void main() {
         folder: otherFolder,
         textLength: existingContent.length,
       );
-      await putText(TextManifest.library, existingRecord.storagePath, existingContent);
+      await putText(
+          TextManifest.library, existingRecord.storagePath, existingContent);
       existingRecord = await seedFile(TextManifest.library, existingRecord);
 
       await tester.pumpWidget(_buildTestApp(initialShowPreview: false));
@@ -1980,10 +1984,13 @@ void main() {
         folder: otherFolder,
         textLength: originalContent.length,
       );
-      await putText(TextManifest.library, originalRecord.storagePath, originalContent);
+      await putText(
+          TextManifest.library, originalRecord.storagePath, originalContent);
       originalRecord = await seedFile(TextManifest.library, originalRecord);
-      await putText(TextManifest.library, sameNameInAnotherFolder.id, originalContent);
-      sameNameInAnotherFolder = await seedFile(TextManifest.library, sameNameInAnotherFolder);
+      await putText(
+          TextManifest.library, sameNameInAnotherFolder.id, originalContent);
+      sameNameInAnotherFolder =
+          await seedFile(TextManifest.library, sameNameInAnotherFolder);
 
       await tester.pumpWidget(
         _buildTestApp(
@@ -2055,7 +2062,8 @@ void main() {
           size: originalBytes.length,
           textLength: originalContent.length,
         );
-        await putText(TextManifest.library,
+        await putText(
+          TextManifest.library,
           originalRecord.storagePath,
           originalContent,
         );
@@ -2106,11 +2114,13 @@ void main() {
         const original = 'graph TD\n  A-->B';
         final record = await _addSavedMermaidChart(original);
         await tester.pumpWidget(_buildSavedChartNavigationTestApp(
-          record: record, content: original,
+          record: record,
+          content: original,
         ));
         await tester.tap(find.text('Open saved chart'));
         await tester.pumpAndSettle();
-        await tester.enterText(find.byType(TextField).first, 'graph TD\n  A-->C');
+        await tester.enterText(
+            find.byType(TextField).first, 'graph TD\n  A-->C');
         await putText(TextManifest.library, record.id, 'external edit');
         await tester.tap(find.byIcon(Icons.save));
         await tester.pumpAndSettle();

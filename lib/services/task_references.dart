@@ -42,8 +42,7 @@ class TaskReferences {
     if (value == null) return null;
     TaskReferences? selected;
     for (final mapping in mappings) {
-      final applies =
-          library == mapping.root ||
+      final applies = library == mapping.root ||
           (mapping.root == 'files' && _unifiedLibraries.contains(library));
       if (!applies || !mapping._matches(value)) continue;
       if (selected == null || mapping.from.length > selected.from.length) {
@@ -61,8 +60,7 @@ class TaskReferences {
   ) {
     return DirectoryMode.changes.listen((event) {
       final previous = read();
-      final next =
-          TaskReferences(
+      final next = TaskReferences(
             event.root,
             event.from,
             event.to,
@@ -73,8 +71,7 @@ class TaskReferences {
   }
 
   String? relative(String library, String? value) {
-    final applies =
-        library == root ||
+    final applies = library == root ||
         (root == 'files' && _unifiedLibraries.contains(library));
     if (!applies || value == null || !_matches(value)) return value;
     return to == null ? null : '$to${value.substring(from.length)}';
@@ -98,9 +95,8 @@ class TaskReferences {
     if (documentsPath != null) {
       final prefix = '${p.join(documentsPath!, root)}${p.separator}';
       if (value.startsWith(prefix)) {
-        final oldPath = value
-            .substring(prefix.length)
-            .replaceAll(p.separator, '/');
+        final oldPath =
+            value.substring(prefix.length).replaceAll(p.separator, '/');
         if (!_matches(oldPath)) return value;
         final path = relative(root, oldPath);
         if (path == null) return null;
@@ -137,7 +133,8 @@ class TaskReferences {
     String key,
     String library, {
     bool required = false,
-  }) => _field(map, key, (v) => relative(library, v), required: required);
+  }) =>
+      _field(map, key, (v) => relative(library, v), required: required);
 
   bool synthesis(Map map) {
     var changed = _field(map, 'downloadedFilePath', resolved);
@@ -223,8 +220,7 @@ class TaskReferences {
     if (library != null) {
       final key = top ? 'inputManifestStoragePath' : 'manifestStoragePath';
       final oldPath = map[key];
-      final rootChanged =
-          destinationRoot != null &&
+      final rootChanged = destinationRoot != null &&
           library == root &&
           oldPath is String &&
           _matches(oldPath);
@@ -235,8 +231,8 @@ class TaskReferences {
         map[text] = path.isEmpty
             ? ''
             : documentsPath == null
-            ? '$targetRoot/$path'
-            : p.joinAll([documentsPath!, targetRoot, ...path.split('/')]);
+                ? '$targetRoot/$path'
+                : p.joinAll([documentsPath!, targetRoot, ...path.split('/')]);
         if (path.isNotEmpty)
           map[top ? 'inputFileName' : 'fileName'] = p.posix.basename(path);
       }
@@ -280,8 +276,7 @@ class TaskReferences {
         if (sources == null ||
             index is! int ||
             index < 0 ||
-            index >= sources.length)
-          continue;
+            index >= sources.length) continue;
         final source = sources[index];
         if (source is Map &&
             source['fileReference'] is String &&
@@ -335,11 +330,9 @@ class TaskReferences {
       if (old is Map && next is Map && value is Map) {
         _restore(value, old, next);
       } else if (old is List && next is List && value is List) {
-        for (
-          var i = 0;
-          i < old.length && i < next.length && i < value.length;
-          i++
-        ) {
+        for (var i = 0;
+            i < old.length && i < next.length && i < value.length;
+            i++) {
           if (old[i] is Map &&
               next[i] is Map &&
               value[i] is Map &&

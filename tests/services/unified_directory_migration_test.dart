@@ -281,7 +281,9 @@ void main() {
     expect(await filesStore.read('guard.wav'), [7]);
   });
 
-  test('retry reuses a journaled audio primary when its sidecar was not yet published', () async {
+  test(
+      'retry reuses a journaled audio primary when its sidecar was not yet published',
+      () async {
     final documents = await Directory.systemTemp.createTemp();
     addTearDown(() => documents.delete(recursive: true));
     final audio = DirectoryStore.native(
@@ -346,7 +348,8 @@ void main() {
     },
   );
 
-  test('retry does not reuse an empty folder without its ownership marker', () async {
+  test('retry does not reuse an empty folder without its ownership marker',
+      () async {
     final documents = await Directory.systemTemp.createTemp();
     addTearDown(() => documents.delete(recursive: true));
     final pictures = DirectoryStore.native(
@@ -373,7 +376,9 @@ void main() {
     expect(plan.files.single.path, 'library (2)/new.txt');
   });
 
-  test('stages exact bytes, empty directories, and never overwrites existing files', () async {
+  test(
+      'stages exact bytes, empty directories, and never overwrites existing files',
+      () async {
     final documents = await Directory.systemTemp.createTemp();
     addTearDown(() => documents.delete(recursive: true));
     final store = DirectoryStore.native('files', documentsPath: documents.path);

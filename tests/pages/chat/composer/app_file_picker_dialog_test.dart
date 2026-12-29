@@ -57,9 +57,9 @@ Future<void> _pumpUntil(
 }
 
 Finder _pickerCloseButton() => find.descendant(
-  of: find.byType(AppBar),
-  matching: find.byIcon(Icons.close),
-);
+      of: find.byType(AppBar),
+      matching: find.byIcon(Icons.close),
+    );
 
 Future<void> _waitForCleanup(WidgetTester tester, Completer<void> cleanup) =>
     _pumpUntil(tester, () => cleanup.isCompleted);
@@ -163,7 +163,7 @@ void main() {
     Future<(Uint8List, Directory)> openEditor(
       WidgetTester tester, {
       required Future<void> Function(String path, Uint8List bytes)?
-      tempFileWriter,
+          tempFileWriter,
       VoidCallback? onTempFileCleanupComplete,
     }) async {
       await tester.binding.setSurfaceSize(const Size(1200, 2000));
@@ -228,14 +228,14 @@ void main() {
         tester,
         () => find.byType(PreviewChip).evaluate().isNotEmpty,
       );
-      final originalBytes = tester
-          .widget<PreviewChip>(find.byType(PreviewChip))
-          .bytes;
+      final originalBytes =
+          tester.widget<PreviewChip>(find.byType(PreviewChip)).bytes;
       await editSelectedImage(tester);
       return (originalBytes, tempDir);
     }
 
-    testWidgets('the quick editor processes in place, then the selection holds '
+    testWidgets(
+        'the quick editor processes in place, then the selection holds '
         'the edited bytes', (tester) async {
       // Room for the tab content + preview bar + confirm button.
       await tester.binding.setSurfaceSize(const Size(1200, 2000));
@@ -294,9 +294,8 @@ void main() {
         tester,
         () => find.byType(PreviewChip).evaluate().isNotEmpty,
       );
-      final originalChipBytes = tester
-          .widget<PreviewChip>(find.byType(PreviewChip))
-          .bytes;
+      final originalChipBytes =
+          tester.widget<PreviewChip>(find.byType(PreviewChip)).bytes;
 
       // Preview chip → preview dialog → quick editor.
       await tester.tap(find.byType(PreviewChip));
@@ -392,8 +391,7 @@ void main() {
         expect(
           exists,
           isFalse,
-          reason:
-              'a write finishing after picker cleanup must not orphan its '
+          reason: 'a write finishing after picker cleanup must not orphan its '
               'temp file',
         );
         await tester.runAsync(() => tempDir.delete(recursive: true));
@@ -499,8 +497,7 @@ void main() {
       expect(
         newerEditStillExists,
         isTrue,
-        reason:
-            'the clear cleanup must leave the newer edit file available '
+        reason: 'the clear cleanup must leave the newer edit file available '
             'while the picker remains open',
       );
       await tester.tap(_pickerCloseButton());
@@ -514,8 +511,7 @@ void main() {
       expect(
         remaining,
         everyElement(isFalse),
-        reason:
-            'a clear operation must not untrack a file written by a '
+        reason: 'a clear operation must not untrack a file written by a '
             'newer live edit',
       );
       await tester.runAsync(() => tempDir.delete(recursive: true));
@@ -617,7 +613,8 @@ void main() {
       await _pumpUntil(tester, () => find.text('work').evaluate().isNotEmpty);
     }
 
-    testWidgets('system back inside a subfolder navigates up one level '
+    testWidgets(
+        'system back inside a subfolder navigates up one level '
         'instead of closing the picker', (tester) async {
       await seedTextLibrary(tester);
       await openPicker(tester);
@@ -644,8 +641,7 @@ void main() {
       expect(
         find.text('返回根目录'),
         findsOneWidget,
-        reason:
-            'back from work/inner must land in work, whose parent '
+        reason: 'back from work/inner must land in work, whose parent '
             'is the root',
       );
       expect(
@@ -660,8 +656,7 @@ void main() {
       expect(
         find.text('选择文件'),
         findsOneWidget,
-        reason:
-            'the picker must stay open at the root after the '
+        reason: 'the picker must stay open at the root after the '
             'second back press',
       );
       expect(
@@ -717,7 +712,8 @@ void main() {
       );
     });
 
-    testWidgets('the close (X) button still closes the picker from inside a '
+    testWidgets(
+        'the close (X) button still closes the picker from inside a '
         'subfolder', (tester) async {
       await seedTextLibrary(tester);
       await openPicker(tester);

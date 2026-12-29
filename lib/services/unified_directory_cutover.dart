@@ -46,8 +46,8 @@ abstract final class UnifiedDirectoryCutover {
       if (bytes == null) return;
       if (await completed()) {
         final data = jsonDecode(utf8.decode(bytes)) as Map;
-        final receipt = await DirectoryStore.web('files')
-            .readWebRecoveryKey(_webReceipt);
+        final receipt =
+            await DirectoryStore.web('files').readWebRecoveryKey(_webReceipt);
         if (receipt != null) {
           final published = jsonDecode(utf8.decode(receipt)) as Map;
           data['owned'] = published['owned'];
@@ -62,8 +62,8 @@ abstract final class UnifiedDirectoryCutover {
       final data = Map<String, Object?>.from(
         jsonDecode(utf8.decode(bytes)) as Map,
       );
-      final receipt = await DirectoryStore.web('files')
-          .readWebRecoveryKey(_webReceipt);
+      final receipt =
+          await DirectoryStore.web('files').readWebRecoveryKey(_webReceipt);
       if (receipt != null) {
         final published = jsonDecode(utf8.decode(receipt)) as Map;
         data['owned'] = published['owned'];
@@ -163,8 +163,8 @@ abstract final class UnifiedDirectoryCutover {
       final journal = File(p.join(documentsPath, _journal));
       final folderIntents = <Map<String, String>>[];
       for (final path in plan.ownedTargets.values.toSet().intersection(
-        plan.folders,
-      )) {
+            plan.folders,
+          )) {
         final token = await destination.folderOwnershipToken(path);
         if (token != null) folderIntents.add({'path': path, 'token': token});
       }
@@ -236,8 +236,8 @@ abstract final class UnifiedDirectoryCutover {
       final before = await _backupWebReferences();
       final folderIntents = <Map<String, String>>[];
       for (final path in plan.ownedTargets.values.toSet().intersection(
-        plan.folders,
-      )) {
+            plan.folders,
+          )) {
         final token = await destination.folderOwnershipToken(path);
         if (token != null) folderIntents.add({'path': path, 'token': token});
       }
@@ -296,14 +296,16 @@ abstract final class UnifiedDirectoryCutover {
   static Future<void> _writeNativeJournal(
     File journal,
     Map<String, Object?> data,
-  ) => AtomicFile.writeString(journal, jsonEncode(data));
+  ) =>
+      AtomicFile.writeString(journal, jsonEncode(data));
 
   static List<Map<String, String>> _encodeTargets(
     Map<UnifiedSourcePath, String> targets,
-  ) => [
-    for (final entry in targets.entries)
-      {'root': entry.key.root, 'from': entry.key.from, 'to': entry.value},
-  ];
+  ) =>
+      [
+        for (final entry in targets.entries)
+          {'root': entry.key.root, 'from': entry.key.from, 'to': entry.value},
+      ];
 
   static Map<UnifiedSourcePath, String> _decodeTargets(Object? value) {
     if (value == null) return const {};
@@ -505,9 +507,8 @@ abstract final class UnifiedDirectoryCutover {
     String documentsPath,
     Map data,
   ) async {
-    final owned = (data['owned'] as List? ?? const [])
-        .whereType<String>()
-        .toSet();
+    final owned =
+        (data['owned'] as List? ?? const []).whereType<String>().toSet();
     for (final (stagedPath, targetPath) in _nativeIntents(
       documentsPath,
       data['intents'],

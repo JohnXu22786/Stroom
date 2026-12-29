@@ -237,7 +237,9 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
               const SizedBox(height: 24),
               Text(
                 _l10n.audioPlayerSourceTextSource,
-                style: Theme.of(context).textTheme.titleLarge
+                style: Theme.of(context)
+                    .textTheme
+                    .titleLarge
                     ?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 24),
@@ -291,10 +293,10 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
           displayName: (record) => record.name,
           subtitleBuilder: (record) {
             Widget metadata(int length) => buildAudioTextPickerSubtitle(
-              context,
-              characterCount: _l10n.audioPlayerCharacterCount(length),
-              fileSize: formatFileSize(record.size),
-            );
+                  context,
+                  characterCount: _l10n.audioPlayerCharacterCount(length),
+                  fileSize: formatFileSize(record.size),
+                );
 
             return FutureBuilder<String?>(
               future: TextManifest.readText(record.storagePath),
@@ -478,12 +480,9 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
           debugPrint('AudioPlayerPage 清理失败: $disposeError');
         }
         if (!(mounted)) return;
-        final ext = path
-            .extension(widget.filePath)
-            .replaceAll('.', '')
-            .toLowerCase();
-        final diag =
-            '文件: ${path.basename(widget.filePath)} | '
+        final ext =
+            path.extension(widget.filePath).replaceAll('.', '').toLowerCase();
+        final diag = '文件: ${path.basename(widget.filePath)} | '
             '扩展名: $ext | '
             '源错: $e';
         debugPrint('AudioPlayerPage 错误: $diag');
@@ -499,10 +498,8 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
   }
 
   Future<void> _loadAudio() async {
-    final extension = path
-        .extension(widget.filePath)
-        .replaceAll('.', '')
-        .toLowerCase();
+    final extension =
+        path.extension(widget.filePath).replaceAll('.', '').toLowerCase();
 
     if (!(kIsWeb)) {
       // Native: read into memory, validate/convert format, play from temp
@@ -589,9 +586,8 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
 
     // 获取支持流式输出的模型
     final entriesState = ref.read(providerEntriesProvider);
-    final ttsEntry = entriesState.entries
-        .where((e) => e.name == 'TTS供应商')
-        .firstOrNull;
+    final ttsEntry =
+        entriesState.entries.where((e) => e.name == 'TTS供应商').firstOrNull;
     if (ttsEntry == null) {
       _showSnackBar(_l10n.audioPlayerConfigureTtsProvider);
       return;
@@ -676,40 +672,38 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
   void _startStreamingPlayback(String text, StreamModelOption opt) {
     final notifier = ref.read(ttsStateProvider.notifier);
     unawaited(
-      notifier
-          .startStreaming(
-            text,
-            providerConfig: opt.configItem,
-            modelConfig: opt.model,
-            playAudioStream: (chunks, format) async {
-              final player = _player;
-              if (player == null) {
-                throw StateError('Audio player is not initialized');
-              }
-              final needsUserGesture = await player.playStream(
-                chunks,
-                contentType: getMimeType(format),
-              );
-              if (needsUserGesture && mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      _l10n.audioPlayerStartStreaming(opt.model.name),
-                    ),
-                    action: SnackBarAction(
-                      label: _l10n.ttsPlay,
-                      onPressed: () => unawaited(player.play()),
-                    ),
-                  ),
-                );
-              }
-            },
-          )
-          .then((_) {
-            if (!(mounted)) return;
-            final error = ref.read(ttsStateProvider).error;
-            if (error != null) _showSnackBar(error);
-          }),
+      notifier.startStreaming(
+        text,
+        providerConfig: opt.configItem,
+        modelConfig: opt.model,
+        playAudioStream: (chunks, format) async {
+          final player = _player;
+          if (player == null) {
+            throw StateError('Audio player is not initialized');
+          }
+          final needsUserGesture = await player.playStream(
+            chunks,
+            contentType: getMimeType(format),
+          );
+          if (needsUserGesture && mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  _l10n.audioPlayerStartStreaming(opt.model.name),
+                ),
+                action: SnackBarAction(
+                  label: _l10n.ttsPlay,
+                  onPressed: () => unawaited(player.play()),
+                ),
+              ),
+            );
+          }
+        },
+      ).then((_) {
+        if (!(mounted)) return;
+        final error = ref.read(ttsStateProvider).error;
+        if (error != null) _showSnackBar(error);
+      }),
     );
     _showSnackBar(_l10n.audioPlayerStartStreaming(opt.model.name));
   }

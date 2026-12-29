@@ -116,7 +116,8 @@ void main() {
       );
       try {
         await seedFile(ImageManifest.library, record);
-        await putBytes(ImageManifest.library,
+        await putBytes(
+          ImageManifest.library,
           record.storagePath,
           Uint8List.fromList([1, 2, 3, 4]),
         );
@@ -401,7 +402,8 @@ void main() {
       );
       try {
         await seedFile(ImageManifest.library, record);
-        await putBytes(ImageManifest.library,
+        await putBytes(
+          ImageManifest.library,
           record.storagePath,
           Uint8List.fromList([137, 80, 78, 71, 13, 10, 26, 10]),
         );

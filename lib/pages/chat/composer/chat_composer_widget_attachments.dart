@@ -8,9 +8,9 @@ part of 'chat_composer_widget.dart';
 
 extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
   _PendingAttachmentOrigin _capturePendingAttachmentOrigin() => (
-    conversationId: widget.conversationId,
-    draftGeneration: _pendingAttachmentDraftGeneration,
-  );
+        conversationId: widget.conversationId,
+        draftGeneration: _pendingAttachmentDraftGeneration,
+      );
 
   // ═══════════════════════════════════════════════════════════════
   // Attachment / File pickers
@@ -222,10 +222,10 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     final fileType = mimeType.startsWith('image/')
         ? 'image'
         : mimeType.startsWith('video/')
-        ? 'video'
-        : mimeType.startsWith('audio/')
-        ? 'audio'
-        : 'document';
+            ? 'video'
+            : mimeType.startsWith('audio/')
+                ? 'audio'
+                : 'document';
     final storagePath = await AttachmentStorage.saveFile(fileName, bytes);
     if (!mounted ||
         widget.conversationId != attachmentOrigin.conversationId ||
@@ -376,8 +376,7 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     // - 编辑模式 + 原消息附件：**不立即清理**——用户可能取消编辑，
     //   原消息仍引用该附件；确定重发时（_handleSubmitted 编辑分支）
     //   再统一清理。
-    final isOriginalEditFile =
-        editingMessageId != null &&
+    final isOriginalEditFile = editingMessageId != null &&
         (composerAtStart.editingMessageAttachments?.any(
               (a) => a.storagePath == att.storagePath,
             ) ??
@@ -438,8 +437,7 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     required String? conversationId,
   }) {
     for (final att in _pendingAttachments) {
-      final originalFileStillReferenced =
-          originalAttachments?.any(
+      final originalFileStillReferenced = originalAttachments?.any(
             (original) => original.storagePath == att.storagePath,
           ) ??
           false;
@@ -658,8 +656,7 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
           await _conversationsNotifier.persistSnapshotForAttachmentCleanup();
         }
       } else {
-        final isOriginalEditFile =
-            widget.editingMessageAttachments?.any(
+        final isOriginalEditFile = widget.editingMessageAttachments?.any(
               (a) =>
                   a.id == replacedAtt.id &&
                   a.storagePath == replacedAtt.storagePath,

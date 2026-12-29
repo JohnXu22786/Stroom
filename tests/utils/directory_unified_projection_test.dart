@@ -97,7 +97,8 @@ void main() {
         (await DirectoryLibrary<TextRecord>(
           'files',
           TextRecord.fromMap,
-        ).records()).map((record) => record.id),
+        ).records())
+            .map((record) => record.id),
         containsAll(['unknown.bin', 'voice.wav.txt']),
       );
     },
@@ -139,7 +140,9 @@ void main() {
     },
   );
 
-  test('logical roots share files, attachments stay separate, and raw stores remain available', () async {
+  test(
+      'logical roots share files, attachments stay separate, and raw stores remain available',
+      () async {
     final changes = <DirectoryChange>[];
     final subscription = DirectoryMode.changes.listen(changes.add);
     addTearDown(subscription.cancel);

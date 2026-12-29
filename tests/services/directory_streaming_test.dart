@@ -46,8 +46,8 @@ void main() {
   test(
     'fresh library sees a thousand external files without a database',
     () async {
-      final folder = await Directory('${base.path}/texts/课堂')
-          .create(recursive: true);
+      final folder =
+          await Directory('${base.path}/texts/课堂').create(recursive: true);
       for (var i = 0; i < 1000; i++) {
         File('${folder.path}/$i.md').writeAsStringSync('lesson $i');
       }
@@ -59,7 +59,9 @@ void main() {
       expect(base.listSync().length, 1);
     },
   );
-  test('streaming restore opens the restored task output and leaves unselected files alone', () async {
+  test(
+      'streaming restore opens the restored task output and leaves unselected files alone',
+      () async {
     const selection = BackupSelection(
       chatRecordsAndAttachments: false,
       settings: false,
@@ -152,7 +154,9 @@ void main() {
     expect(await other.read('keep.png'), utf8.encode('keep'));
   });
 
-  test('legacy streaming ZIP remaps both draft and message attachments without clobbering sources', () async {
+  test(
+      'legacy streaming ZIP remaps both draft and message attachments without clobbering sources',
+      () async {
     final archive = Archive();
     void add(String name, List<int> data) =>
         archive.addFile(ArchiveFile(name, data.length, data));
@@ -203,7 +207,8 @@ void main() {
     );
     final restored = (jsonDecode(
       (await StartupPreferences.getString('conversations'))!,
-    ) as List).single;
+    ) as List)
+        .single;
     expect(
       restored['messages'][0]['attachments'][0]['storagePath'],
       'attachments/b (2).txt',

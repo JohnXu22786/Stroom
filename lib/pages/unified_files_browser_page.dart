@@ -50,9 +50,10 @@ class _MouseDraggable extends Draggable<String> {
   @override
   MultiDragGestureRecognizer createRecognizer(
     GestureMultiDragStartCallback onStart,
-  ) => ImmediateMultiDragGestureRecognizer(
-    supportedDevices: const {PointerDeviceKind.mouse},
-  )..onStart = onStart;
+  ) =>
+      ImmediateMultiDragGestureRecognizer(
+        supportedDevices: const {PointerDeviceKind.mouse},
+      )..onStart = onStart;
 }
 
 /// A filesystem-backed, type-filtered browser over the ordinary `files` tree.
@@ -175,8 +176,7 @@ class _UnifiedFilesBrowserPageState
       _containsContextMenuArea,
     );
     final selection = widget.initialSelection;
-    _requestedFolder =
-        widget.initialFolder ??
+    _requestedFolder = widget.initialFolder ??
         (selection == null ? null : p.posix.dirname(selection));
     if (_requestedFolder == '.' || p.posix.isAbsolute(_requestedFolder ?? '')) {
       _requestedFolder = '';
@@ -285,21 +285,20 @@ class _UnifiedFilesBrowserPageState
   Future<void> _load() async {
     final scan = ++_scan;
     try {
-      final snapshot = await (await DirectoryMode.store('files'))
-          .scanSnapshot();
+      final snapshot =
+          await (await DirectoryMode.store('files')).scanSnapshot();
       if (!mounted || scan != _scan) return;
       final miniPath = _miniAudioPath;
       final miniPlayer = _miniAudioPlayer;
       final miniVersion = _miniAudioVersion;
-      var miniAudioChanged =
-          miniPath != null &&
+      var miniAudioChanged = miniPath != null &&
           (snapshot.files[miniPath] == null ||
               snapshot.files[miniPath] != _miniAudioStat);
       if (miniPath != null && !miniAudioChanged) {
         try {
           miniAudioChanged =
               await (await DirectoryMode.store('files')).version(miniPath) !=
-              _miniAudioVersion;
+                  _miniAudioVersion;
         } catch (_) {
           miniAudioChanged = true;
         }
@@ -315,8 +314,8 @@ class _UnifiedFilesBrowserPageState
         unawaited(_disposeMiniAudio());
       }
       bool isPendingRenameTarget(String path) => _pendingRenameTargets.any(
-        (target) => path == target || path.startsWith('$target/'),
-      );
+            (target) => path == target || path.startsWith('$target/'),
+          );
       final firstLoad = !_hasLoadedSnapshot;
       final previousFolder = _folder;
       setState(() {
@@ -435,8 +434,7 @@ class _UnifiedFilesBrowserPageState
           'video_view_mode',
         ];
         if (!_userEditedPreferences.contains('grid')) {
-          _grid =
-              preferences.getBool('unifiedFiles.grid') ??
+          _grid = preferences.getBool('unifiedFiles.grid') ??
               order
                   .map((index) => keys[index])
                   .whereType<String>()
@@ -468,13 +466,12 @@ class _UnifiedFilesBrowserPageState
         }
         final filterWasUntouched = !_userEditedPreferences.contains('filter');
         if (filterWasUntouched) {
-          _filter =
-              _FilesFilter.values[(_readInt(
-                        preferences,
-                        'unifiedFiles.filter',
-                      ) ??
-                      0)
-                  .clamp(0, _FilesFilter.values.length - 1)];
+          _filter = _FilesFilter.values[(_readInt(
+                    preferences,
+                    'unifiedFiles.filter',
+                  ) ??
+                  0)
+              .clamp(0, _FilesFilter.values.length - 1)];
         }
         final selection = _selected;
         if (selection != null &&
@@ -484,9 +481,8 @@ class _UnifiedFilesBrowserPageState
           _filter = _FilesFilter.all;
         }
         if (!_userEditedPreferences.contains('sort')) {
-          _sort =
-              _FilesSort.values[(_readInt(preferences, 'unifiedFiles.sort') ??
-                      0)
+          _sort = _FilesSort.values[
+              (_readInt(preferences, 'unifiedFiles.sort') ?? 0)
                   .clamp(0, _FilesSort.values.length - 1)];
         }
         if (!_userEditedPreferences.contains('descending')) {
@@ -653,16 +649,17 @@ class _UnifiedFilesBrowserPageState
         return false;
       }
       return true;
-    }).toList()..sort((a, b) {
-      final left = _snapshot.files[a]!;
-      final right = _snapshot.files[b]!;
-      final order = switch (_sort) {
-        _FilesSort.name => _compareNames(a, b),
-        _FilesSort.modified => left.modified.compareTo(right.modified),
-        _FilesSort.size => left.size.compareTo(right.size),
-      };
-      return _descending ? -order : order;
-    });
+    }).toList()
+      ..sort((a, b) {
+        final left = _snapshot.files[a]!;
+        final right = _snapshot.files[b]!;
+        final order = switch (_sort) {
+          _FilesSort.name => _compareNames(a, b),
+          _FilesSort.modified => left.modified.compareTo(right.modified),
+          _FilesSort.size => left.size.compareTo(right.size),
+        };
+        return _descending ? -order : order;
+      });
   }
 
   List<String> get _visibleFolders {
@@ -676,9 +673,10 @@ class _UnifiedFilesBrowserPageState
             path.startsWith('$_folder/');
       }
       return p.posix.dirname(path) == (_folder.isEmpty ? '.' : _folder);
-    }).toList()..sort(
-      (a, b) => _descending ? _compareNames(b, a) : _compareNames(a, b),
-    );
+    }).toList()
+      ..sort(
+        (a, b) => _descending ? _compareNames(b, a) : _compareNames(a, b),
+      );
   }
 
   List<String> get _treeFolders {
@@ -905,8 +903,8 @@ class _UnifiedFilesBrowserPageState
       final revision = _navigationRevision;
       final openRequest = _openRequest;
       final requested = destination.isEmpty ? name : '$destination/$name';
-      final path = await (await DirectoryMode.store('files'))
-          .createFolder(requested);
+      final path =
+          await (await DirectoryMode.store('files')).createFolder(requested);
       final generation = _refresh.changeGeneration;
       try {
         await _load();
@@ -960,8 +958,8 @@ class _UnifiedFilesBrowserPageState
         final statusLabel = hasCounts
             ? '${progress.title} · ${progress.completed}/${progress.total}'
             : progress.title == strings.statusInProgress
-            ? progress.title
-            : '${progress.title} · ${strings.statusInProgress}';
+                ? progress.title
+                : '${progress.title} · ${strings.statusInProgress}';
         final scheme = Theme.of(overlayContext).colorScheme;
         return Positioned(
           left: 16,
@@ -1037,14 +1035,15 @@ class _UnifiedFilesBrowserPageState
   List<String> _importFailureDetails(
     UnifiedImportResult result,
     Iterable<String> collectionFailures,
-  ) => [
-    ...result.failures.map(
-      (failure) => failure.path.isEmpty
-          ? failure.message
-          : '${failure.path}: ${failure.message}',
-    ),
-    ...collectionFailures,
-  ];
+  ) =>
+      [
+        ...result.failures.map(
+          (failure) => failure.path.isEmpty
+              ? failure.message
+              : '${failure.path}: ${failure.message}',
+        ),
+        ...collectionFailures,
+      ];
 
   String _importSummary(
     AppLocalizations strings,
@@ -1140,8 +1139,7 @@ class _UnifiedFilesBrowserPageState
         ),
       );
       if (!mounted || !active()) return;
-      final cleanCancel =
-          result.cancelled &&
+      final cleanCancel = result.cancelled &&
           result.importedFiles == 0 &&
           result.importedFolders == 0 &&
           result.failures.isEmpty;
@@ -1213,8 +1211,7 @@ class _UnifiedFilesBrowserPageState
         ),
       );
       if (!mounted || !shouldContinue()) return;
-      final cleanCancel =
-          result.cancelled &&
+      final cleanCancel = result.cancelled &&
           result.importedFiles == 0 &&
           result.importedFolders == 0 &&
           result.failures.isEmpty &&
@@ -1440,9 +1437,8 @@ class _UnifiedFilesBrowserPageState
                   decoration: ShapeDecoration(
                     color: floating ? scheme.primaryContainer : scheme.primary,
                     shape: RoundedRectangleBorder(
-                      borderRadius: floating
-                          ? BorderRadius.circular(28)
-                          : corner,
+                      borderRadius:
+                          floating ? BorderRadius.circular(28) : corner,
                     ),
                     shadows: floating
                         ? [
@@ -1806,57 +1802,58 @@ class _UnifiedFilesBrowserPageState
   }
 
   Widget _dropTarget(String target, Widget child) => DragTarget<String>(
-    onWillAcceptWithDetails: (details) => _canDropOn(details.data, target),
-    onAcceptWithDetails: (details) => _moveDraggedItem(details.data, target),
-    builder: (context, candidates, rejected) => DecoratedBox(
-      decoration: BoxDecoration(
-        color: candidates.isEmpty
-            ? null
-            : Theme.of(context).colorScheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: child,
-    ),
-  );
+        onWillAcceptWithDetails: (details) => _canDropOn(details.data, target),
+        onAcceptWithDetails: (details) =>
+            _moveDraggedItem(details.data, target),
+        builder: (context, candidates, rejected) => DecoratedBox(
+          decoration: BoxDecoration(
+            color: candidates.isEmpty
+                ? null
+                : Theme.of(context).colorScheme.secondaryContainer,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: child,
+        ),
+      );
 
   Widget _mouseDragHandle(String path, Widget child) => _MouseDraggable(
-    data: path,
-    onDragStarted: () {
-      if (!_selection.contains(path)) {
-        setState(() {
-          _selectionMode = true;
-          _selected = path;
-          _selection
-            ..clear()
-            ..add(path);
-        });
-      }
-    },
-    feedback: Material(
-      color: Theme.of(context).colorScheme.surfaceContainerHigh,
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: ConstrainedText(p.posix.basename(path), maxLines: 1),
-      ),
-    ),
-    childWhenDragging: Opacity(opacity: .4, child: child),
-    child: MouseRegion(
-      cursor: SystemMouseCursors.grab,
-      child: Stack(
-        alignment: AlignmentDirectional.bottomEnd,
-        clipBehavior: Clip.none,
-        children: [
-          child,
-          Icon(
-            Icons.drag_indicator,
-            size: 14,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
+        data: path,
+        onDragStarted: () {
+          if (!_selection.contains(path)) {
+            setState(() {
+              _selectionMode = true;
+              _selected = path;
+              _selection
+                ..clear()
+                ..add(path);
+            });
+          }
+        },
+        feedback: Material(
+          color: Theme.of(context).colorScheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: ConstrainedText(p.posix.basename(path), maxLines: 1),
           ),
-        ],
-      ),
-    ),
-  );
+        ),
+        childWhenDragging: Opacity(opacity: .4, child: child),
+        child: MouseRegion(
+          cursor: SystemMouseCursors.grab,
+          child: Stack(
+            alignment: AlignmentDirectional.bottomEnd,
+            clipBehavior: Clip.none,
+            children: [
+              child,
+              Icon(
+                Icons.drag_indicator,
+                size: 14,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ],
+          ),
+        ),
+      );
 
   Future<void> _transferSelection(
     UnifiedDestinationOperation operation, {
@@ -2542,8 +2539,8 @@ class _UnifiedFilesBrowserPageState
     final scope = _searchEverywhere
         ? strings.fileManagerSearchAll
         : strings.folderPickerCurrentFolder;
-    final style = Theme.of(context).textTheme.labelMedium
-        ?.copyWith(height: 1.15);
+    final style =
+        Theme.of(context).textTheme.labelMedium?.copyWith(height: 1.15);
     return Tooltip(
       message: '$scope · $query',
       child: Column(
@@ -2702,11 +2699,11 @@ class _UnifiedFilesBrowserPageState
                         onPressed: index == 0
                             ? null
                             : () => setDialogState(
-                                () => order.insert(
-                                  index - 1,
-                                  order.removeAt(index),
+                                  () => order.insert(
+                                    index - 1,
+                                    order.removeAt(index),
+                                  ),
                                 ),
-                              ),
                         icon: const Icon(Icons.arrow_upward),
                       ),
                       IconButton(
@@ -2714,11 +2711,11 @@ class _UnifiedFilesBrowserPageState
                         onPressed: index == order.length - 1
                             ? null
                             : () => setDialogState(
-                                () => order.insert(
-                                  index + 1,
-                                  order.removeAt(index),
+                                  () => order.insert(
+                                    index + 1,
+                                    order.removeAt(index),
+                                  ),
                                 ),
-                              ),
                         icon: const Icon(Icons.arrow_downward),
                       ),
                     ],
@@ -2767,9 +2764,9 @@ class _UnifiedFilesBrowserPageState
 
   @override
   Widget build(BuildContext context) => SafeArea(
-    top: false, // The app bar handles the status bar.
-    child: _browser(context),
-  );
+        top: false, // The app bar handles the status bar.
+        child: _browser(context),
+      );
 
   Widget _browser(BuildContext context) {
     final strings = AppLocalizations.of(context)!;
@@ -2780,8 +2777,7 @@ class _UnifiedFilesBrowserPageState
         final files = _visibleFiles;
         final folders = _visibleFolders;
         return PopScope(
-          canPop:
-              _folder.isEmpty &&
+          canPop: _folder.isEmpty &&
               (widget.onClose == null || widget.handleSystemBack),
           onPopInvokedWithResult: (didPop, _) {
             if (didPop) return;
@@ -2839,8 +2835,8 @@ class _UnifiedFilesBrowserPageState
               leading: widget.onClose != null
                   ? IconButton(
                       key: const Key('unified-browser-back'),
-                      tooltip: MaterialLocalizations.of(context)
-                          .backButtonTooltip,
+                      tooltip:
+                          MaterialLocalizations.of(context).backButtonTooltip,
                       onPressed: () {
                         if (_folder.isNotEmpty) {
                           _backOneLevel();
@@ -2851,12 +2847,13 @@ class _UnifiedFilesBrowserPageState
                       icon: const Icon(Icons.arrow_back),
                     )
                   : width < 840
-                  ? IconButton(
-                      tooltip: strings.fileManagerFolders,
-                      onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-                      icon: const Icon(Icons.folder_outlined),
-                    )
-                  : null,
+                      ? IconButton(
+                          tooltip: strings.fileManagerFolders,
+                          onPressed: () =>
+                              _scaffoldKey.currentState?.openDrawer(),
+                          icon: const Icon(Icons.folder_outlined),
+                        )
+                      : null,
               titleSpacing: _query == null ? null : 8,
               title: _browserTitle(strings),
               actions: [
@@ -2869,8 +2866,8 @@ class _UnifiedFilesBrowserPageState
                 if (_query != null)
                   IconButton(
                     key: const Key('unified-clear-search'),
-                    tooltip: MaterialLocalizations.of(context)
-                        .closeButtonTooltip,
+                    tooltip:
+                        MaterialLocalizations.of(context).closeButtonTooltip,
                     onPressed: _clearSearch,
                     icon: const Icon(Icons.close),
                   ),
@@ -3023,8 +3020,7 @@ class _UnifiedFilesBrowserPageState
               ],
             ),
             body: UnifiedFileDropTarget(
-              enabled:
-                  widget.isVisible &&
+              enabled: widget.isVisible &&
                   (ModalRoute.of(context)?.isCurrent ?? true),
               onDrop: (entries) async {
                 final destination = _folder;
@@ -3099,8 +3095,8 @@ class _UnifiedFilesBrowserPageState
                                       );
                                       final delta =
                                           direction == TextDirection.rtl
-                                          ? -details.delta.dx
-                                          : details.delta.dx;
+                                              ? -details.delta.dx
+                                              : details.delta.dx;
                                       setState(() {
                                         _treeWidth = (_treeWidth + delta).clamp(
                                           200,
@@ -3314,9 +3310,8 @@ class _UnifiedFilesBrowserPageState
     final span = math.max(availableWidth, reserve + maxDepth * step).toDouble();
     final scheme = Theme.of(context).colorScheme;
     final paths = rows;
-    final levels = rows
-        .map((path) => path.isEmpty ? 0 : path.split('/').length)
-        .toList();
+    final levels =
+        rows.map((path) => path.isEmpty ? 0 : path.split('/').length).toList();
 
     return Material(
       color: scheme.surfaceContainerLow,
@@ -3338,7 +3333,9 @@ class _UnifiedFilesBrowserPageState
                     strings.fileManagerFolders,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelLarge
+                    style: Theme.of(context)
+                        .textTheme
+                        .labelLarge
                         ?.copyWith(color: scheme.onSurfaceVariant),
                   ),
                 ),
@@ -3383,9 +3380,8 @@ class _UnifiedFilesBrowserPageState
                             for (final path in rows)
                               _treeRow(
                                 path,
-                                depth: path.isEmpty
-                                    ? 0
-                                    : path.split('/').length,
+                                depth:
+                                    path.isEmpty ? 0 : path.split('/').length,
                                 rowHeight: rowHeight,
                                 arrowWidth: arrowWidth,
                                 step: step,
@@ -3417,9 +3413,8 @@ class _UnifiedFilesBrowserPageState
     final expanded = _expanded.contains(path);
     final selected = path == _folder;
     final selectedForOperation = _selection.contains(path);
-    final visibleLabel = path.isEmpty
-        ? strings.fileManagerRoot
-        : p.posix.basename(path);
+    final visibleLabel =
+        path.isEmpty ? strings.fileManagerRoot : p.posix.basename(path);
     final semanticLabel = path.isEmpty ? strings.fileManagerRoot : path;
     final scheme = Theme.of(context).colorScheme;
     return MouseRegion(
@@ -3432,8 +3427,8 @@ class _UnifiedFilesBrowserPageState
           color: selected
               ? scheme.primary.withValues(alpha: .105)
               : selectedForOperation
-              ? scheme.secondaryContainer
-              : Colors.transparent,
+                  ? scheme.secondaryContainer
+                  : Colors.transparent,
           child: Semantics(
             button: true,
             selected: selected || selectedForOperation,
@@ -3442,11 +3437,11 @@ class _UnifiedFilesBrowserPageState
               onLongPressStart: path.isEmpty
                   ? null
                   : (details) =>
-                        unawaited(_showItemMenu(path, details.globalPosition)),
+                      unawaited(_showItemMenu(path, details.globalPosition)),
               onSecondaryTapDown: path.isEmpty
                   ? null
                   : (details) =>
-                        unawaited(_showItemMenu(path, details.globalPosition)),
+                      unawaited(_showItemMenu(path, details.globalPosition)),
               child: InkWell(
                 onTap: () {
                   if (path.isNotEmpty &&
@@ -3524,16 +3519,16 @@ class _UnifiedFilesBrowserPageState
                             visibleLabel,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(
-                                  fontSize: 13.5,
-                                  fontWeight: selected
-                                      ? FontWeight.w600
-                                      : FontWeight.w400,
-                                  color: selected
-                                      ? scheme.primary
-                                      : scheme.onSurface,
-                                ),
+                            style:
+                                Theme.of(context).textTheme.bodySmall?.copyWith(
+                                      fontSize: 13.5,
+                                      fontWeight: selected
+                                          ? FontWeight.w600
+                                          : FontWeight.w400,
+                                      color: selected
+                                          ? scheme.primary
+                                          : scheme.onSurface,
+                                    ),
                           ),
                         ),
                       ),
@@ -3590,8 +3585,7 @@ class _UnifiedFilesBrowserPageState
     final entryCount = folders.length + files.length;
     final scale = MediaQuery.textScalerOf(context);
     final folderTextHeight = _query == null ? 24.0 : 48.0;
-    final folderHeight =
-        (_query == null ? 56.0 : 80.0) +
+    final folderHeight = (_query == null ? 56.0 : 80.0) +
         math.max(0, scale.scale(folderTextHeight) - folderTextHeight);
     final fileHeight = 72.0 + math.max(0, scale.scale(44) - 44);
 
@@ -3646,7 +3640,7 @@ class _UnifiedFilesBrowserPageState
           (_query?.trim().isNotEmpty ?? false) || _filter != _FilesFilter.all;
       return Column(
         children: [
-          ?errorBanner,
+          if (errorBanner != null) errorBanner,
           Expanded(
             child: Center(
               child: ConstrainedText(
@@ -3667,22 +3661,24 @@ class _UnifiedFilesBrowserPageState
         strings.fileManagerFolderAndFilesCount(files.length, folders.length),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: Theme.of(context).textTheme.bodySmall
+        style: Theme.of(context)
+            .textTheme
+            .bodySmall
             ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
       ),
     );
     if (_grid) {
       return Column(
         children: [
-          ?errorBanner,
+          if (errorBanner != null) errorBanner,
           count,
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final columns = (constraints.maxWidth / 220).floor().clamp(
-                  1,
-                  5,
-                );
+                      1,
+                      5,
+                    );
                 final extent = math.max(
                   constraints.maxWidth / columns / 1.35,
                   160 + scale.scale(48),
@@ -3718,7 +3714,7 @@ class _UnifiedFilesBrowserPageState
     );
     return Column(
       children: [
-        ?errorBanner,
+        if (errorBanner != null) errorBanner,
         count,
         Expanded(
           child: Scrollbar(
@@ -3727,7 +3723,7 @@ class _UnifiedFilesBrowserPageState
               itemExtentBuilder: _query != null
                   ? null
                   : (index, _) =>
-                        index < folders.length ? folderHeight : fileHeight,
+                      index < folders.length ? folderHeight : fileHeight,
               controller: _contentScroll,
               padding: EdgeInsets.only(top: 8, bottom: compact ? 96 : 16),
               itemCount: entryCount,
@@ -3758,120 +3754,123 @@ class _UnifiedFilesBrowserPageState
   }
 
   Widget _gridFolderCard(String path) => _dropTarget(
-    path,
-    Card(
-      child: GestureDetector(
+        path,
+        Card(
+          child: GestureDetector(
+            onLongPressStart: (details) =>
+                unawaited(_showItemMenu(path, details.globalPosition)),
+            onSecondaryTapDown: (details) =>
+                unawaited(_showItemMenu(path, details.globalPosition)),
+            child: InkWell(
+              key: Key('unified-grid-folder:$path'),
+              onTap: () => _activateEntry(path, () => _navigate(path)),
+              child: Semantics(
+                selected: _selection.contains(path),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          _mouseDragHandle(
+                            path,
+                            const Icon(
+                              Icons.folder_rounded,
+                              size: 48,
+                              color: Colors.amber,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          ConstrainedText(
+                            _query == null ? p.posix.basename(path) : path,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 4),
+                          ConstrainedText(
+                            _folderDetailText(path),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style:
+                                Theme.of(context).textTheme.bodySmall?.copyWith(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant,
+                                    ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (_folderAction(path) case final action?)
+                      PositionedDirectional(top: 0, end: 0, child: action),
+                    PositionedDirectional(
+                      top: 0,
+                      start: 0,
+                      child: _itemMenuButton(path),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+  Widget _folderRow(String path) => GestureDetector(
         onLongPressStart: (details) =>
             unawaited(_showItemMenu(path, details.globalPosition)),
         onSecondaryTapDown: (details) =>
             unawaited(_showItemMenu(path, details.globalPosition)),
-        child: InkWell(
-          key: Key('unified-grid-folder:$path'),
-          onTap: () => _activateEntry(path, () => _navigate(path)),
-          child: Semantics(
+        child: _dropTarget(
+          path,
+          ListTile(
+            key: Key('unified-folder-row:$path'),
+            dense: true,
+            minVerticalPadding: 0,
             selected: _selection.contains(path),
-            child: Stack(
-              fit: StackFit.expand,
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      _mouseDragHandle(
-                        path,
-                        const Icon(
-                          Icons.folder_rounded,
-                          size: 48,
-                          color: Colors.amber,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      ConstrainedText(
-                        _query == null ? p.posix.basename(path) : path,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 4),
-                      ConstrainedText(
-                        _folderDetailText(path),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
+                if (_folderAction(path) != null) _folderAction(path)!,
+                _itemMenuButton(path),
+              ],
+            ),
+            leading: _mouseDragHandle(
+              path,
+              const Icon(Icons.folder, color: Colors.amber),
+            ),
+            title: ConstrainedText(
+              p.posix.basename(path),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (_query != null)
+                  ConstrainedText(
+                    path,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                ),
-                if (_folderAction(path) case final action?)
-                  PositionedDirectional(top: 0, end: 0, child: action),
-                PositionedDirectional(
-                  top: 0,
-                  start: 0,
-                  child: _itemMenuButton(path),
+                ConstrainedText(
+                  _folderDetailText(path),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                 ),
               ],
             ),
+            onTap: () => _activateEntry(path, () => _navigate(path)),
           ),
         ),
-      ),
-    ),
-  );
-
-  Widget _folderRow(String path) => GestureDetector(
-    onLongPressStart: (details) =>
-        unawaited(_showItemMenu(path, details.globalPosition)),
-    onSecondaryTapDown: (details) =>
-        unawaited(_showItemMenu(path, details.globalPosition)),
-    child: _dropTarget(
-      path,
-      ListTile(
-        key: Key('unified-folder-row:$path'),
-        dense: true,
-        minVerticalPadding: 0,
-        selected: _selection.contains(path),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (_folderAction(path) != null) _folderAction(path)!,
-            _itemMenuButton(path),
-          ],
-        ),
-        leading: _mouseDragHandle(
-          path,
-          const Icon(Icons.folder, color: Colors.amber),
-        ),
-        title: ConstrainedText(
-          p.posix.basename(path),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (_query != null)
-              ConstrainedText(
-                path,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ConstrainedText(
-              _folderDetailText(path),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-        onTap: () => _activateEntry(path, () => _navigate(path)),
-      ),
-    ),
-  );
+      );
 
   String _folderDetailText(String path) {
     final strings = AppLocalizations.of(context)!;
@@ -3889,71 +3888,74 @@ class _UnifiedFilesBrowserPageState
     AppLocalizations strings,
     String path,
     bool compact,
-  ) => GestureDetector(
-    onLongPressStart: (details) =>
-        unawaited(_showItemMenu(path, details.globalPosition)),
-    onSecondaryTapDown: (details) =>
-        unawaited(_showItemMenu(path, details.globalPosition)),
-    child: _dropTarget(
-      path,
-      ListTile(
-        selected: _selection.contains(path),
-        leading: _selection.contains(path)
-            ? Badge(
-                backgroundColor: Theme.of(context).colorScheme.surface,
-                label: Icon(
-                  Icons.check_circle,
-                  size: 16,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                child: _mouseDragHandle(path, _thumbnail(path)),
-              )
-            : _mouseDragHandle(path, _thumbnail(path)),
-        title: ConstrainedText(
-          p.posix.basename(path),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        subtitle: ConstrainedText(
-          _query == null
-              ? '${formatFileSize(_snapshot.files[path]!.size)} · ${formatDate(_snapshot.files[path]!.modified.toLocal(), strings)}'
-              : '$path · ${formatFileSize(_snapshot.files[path]!.size)} · ${formatDate(_snapshot.files[path]!.modified.toLocal(), strings)}',
-          maxLines: _query == null ? 1 : 2,
-          overflow: TextOverflow.ellipsis,
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _itemMenuButton(path),
-            IconButton(
-              tooltip: _query == null
-                  ? strings.fileManagerOpen
-                  : strings.fileManagerLocate,
-              onPressed: () {
-                if (_query == null) {
-                  unawaited(_open(path));
-                } else {
-                  final parent = p.posix.dirname(path);
-                  _navigate(parent == '.' ? '' : parent, locate: path);
-                  if (compact) unawaited(_showCompactPreview(path));
-                }
-              },
-              icon: Icon(
-                _query == null ? Icons.open_in_new : Icons.location_searching,
-              ),
+  ) =>
+      GestureDetector(
+        onLongPressStart: (details) =>
+            unawaited(_showItemMenu(path, details.globalPosition)),
+        onSecondaryTapDown: (details) =>
+            unawaited(_showItemMenu(path, details.globalPosition)),
+        child: _dropTarget(
+          path,
+          ListTile(
+            selected: _selection.contains(path),
+            leading: _selection.contains(path)
+                ? Badge(
+                    backgroundColor: Theme.of(context).colorScheme.surface,
+                    label: Icon(
+                      Icons.check_circle,
+                      size: 16,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    child: _mouseDragHandle(path, _thumbnail(path)),
+                  )
+                : _mouseDragHandle(path, _thumbnail(path)),
+            title: ConstrainedText(
+              p.posix.basename(path),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
-          ],
+            subtitle: ConstrainedText(
+              _query == null
+                  ? '${formatFileSize(_snapshot.files[path]!.size)} · ${formatDate(_snapshot.files[path]!.modified.toLocal(), strings)}'
+                  : '$path · ${formatFileSize(_snapshot.files[path]!.size)} · ${formatDate(_snapshot.files[path]!.modified.toLocal(), strings)}',
+              maxLines: _query == null ? 1 : 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _itemMenuButton(path),
+                IconButton(
+                  tooltip: _query == null
+                      ? strings.fileManagerOpen
+                      : strings.fileManagerLocate,
+                  onPressed: () {
+                    if (_query == null) {
+                      unawaited(_open(path));
+                    } else {
+                      final parent = p.posix.dirname(path);
+                      _navigate(parent == '.' ? '' : parent, locate: path);
+                      if (compact) unawaited(_showCompactPreview(path));
+                    }
+                  },
+                  icon: Icon(
+                    _query == null
+                        ? Icons.open_in_new
+                        : Icons.location_searching,
+                  ),
+                ),
+              ],
+            ),
+            onTap: () => _activateEntry(path, () {
+              if (compact) {
+                unawaited(_showCompactPreview(path));
+              } else {
+                _selectPreview(path);
+              }
+            }),
+          ),
         ),
-        onTap: () => _activateEntry(path, () {
-          if (compact) {
-            unawaited(_showCompactPreview(path));
-          } else {
-            _selectPreview(path);
-          }
-        }),
-      ),
-    ),
-  );
+      );
 
   Widget _gridFileCard(AppLocalizations strings, String path, bool compact) {
     final isSelected = _selection.contains(path);
@@ -4075,21 +4077,21 @@ class _UnifiedFilesBrowserPageState
         future: _thumbnailBytes(path),
         builder: (context, snapshot) =>
             snapshot.connectionState != ConnectionState.done ||
-                snapshot.data == null
-            ? Icon(_icon(path), size: 56)
-            : Image(
-                image: ResizeImage(
-                  MemoryImage(snapshot.data!),
-                  width: 256,
-                  height: 192,
-                  policy: ResizeImagePolicy.fit,
-                ),
-                width: 112,
-                height: 84,
-                fit: BoxFit.contain,
-                errorBuilder: (context, error, stackTrace) =>
-                    Icon(_icon(path), size: 56),
-              ),
+                    snapshot.data == null
+                ? Icon(_icon(path), size: 56)
+                : Image(
+                    image: ResizeImage(
+                      MemoryImage(snapshot.data!),
+                      width: 256,
+                      height: 192,
+                      policy: ResizeImagePolicy.fit,
+                    ),
+                    width: 112,
+                    height: 84,
+                    fit: BoxFit.contain,
+                    errorBuilder: (context, error, stackTrace) =>
+                        Icon(_icon(path), size: 56),
+                  ),
       ),
     );
   }
@@ -4124,8 +4126,9 @@ class _UnifiedFilesBrowserPageState
                     borderRadius: BorderRadius.circular(8),
                     child: FutureBuilder<Uint8List?>(
                       future: _thumbnailBytes(path),
-                      builder: (context, snapshot) =>
-                          snapshot.connectionState != ConnectionState.done ||
+                      builder: (context, snapshot) => snapshot
+                                      .connectionState !=
+                                  ConnectionState.done ||
                               snapshot.data == null
                           ? Center(child: Icon(_icon(path), size: 40))
                           : Image(
@@ -4241,9 +4244,9 @@ class _UnifiedFilesBrowserPageState
     if (path == null || player == null) return const SizedBox.shrink();
     final maximum = _miniAudioDuration.inMilliseconds.toDouble();
     final position = _miniAudioPosition.inMilliseconds.toDouble().clamp(
-      0,
-      maximum > 0 ? maximum : 1,
-    );
+          0,
+          maximum > 0 ? maximum : 1,
+        );
     return Material(
       key: const Key('unified-mini-audio-bar'),
       color: Theme.of(context).colorScheme.surfaceContainerHigh,
@@ -4276,8 +4279,8 @@ class _UnifiedFilesBrowserPageState
                     _miniAudioLoading
                         ? Icons.hourglass_top
                         : _miniAudioPlaying
-                        ? Icons.pause
-                        : Icons.play_arrow,
+                            ? Icons.pause
+                            : Icons.play_arrow,
                   ),
                 ),
                 Expanded(
@@ -4354,24 +4357,24 @@ class _UnifiedFilesBrowserPageState
         future: _thumbnailBytes(path),
         builder: (context, snapshot) =>
             snapshot.connectionState != ConnectionState.done ||
-                snapshot.data == null
-            ? Icon(_icon(path))
-            : ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: Image(
-                  image: ResizeImage(
-                    MemoryImage(snapshot.data!),
-                    width: 96,
-                    height: 96,
-                    policy: ResizeImagePolicy.fit,
+                    snapshot.data == null
+                ? Icon(_icon(path))
+                : ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: Image(
+                      image: ResizeImage(
+                        MemoryImage(snapshot.data!),
+                        width: 96,
+                        height: 96,
+                        policy: ResizeImagePolicy.fit,
+                      ),
+                      width: 44,
+                      height: 44,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) =>
+                          Icon(_icon(path)),
+                    ),
                   ),
-                  width: 44,
-                  height: 44,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) =>
-                      Icon(_icon(path)),
-                ),
-              ),
       ),
     );
   }
@@ -4549,8 +4552,8 @@ class _DirectoryGuidePainter extends CustomPainter {
         ..color = isHovered
             ? active.withValues(alpha: .42)
             : isActive
-            ? active.withValues(alpha: .25)
-            : faint
+                ? active.withValues(alpha: .25)
+                : faint
         ..strokeWidth = 1
         ..style = PaintingStyle.stroke;
       final fromLeft = 4 + (depth - 1) * step + 12;

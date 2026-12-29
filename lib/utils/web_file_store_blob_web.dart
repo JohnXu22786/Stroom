@@ -195,7 +195,8 @@ Future<int> videoDurationMillis(Object? value) async {
   }
 }
 
-Future<T?> withFileUrl<T>(Object? value, Future<T?> Function(String) use) async {
+Future<T?> withFileUrl<T>(
+    Object? value, Future<T?> Function(String) use) async {
   final blob = _blobFromStoredValue(value);
   if (blob == null) return null;
   final url = web.URL.createObjectURL(blob);

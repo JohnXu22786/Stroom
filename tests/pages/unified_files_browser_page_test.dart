@@ -89,16 +89,16 @@ class _TestMiniAudioPlayer extends AudioPlayerAdapter {
 
 class _TransferBrowserStore extends DirectoryStore {
   _TransferBrowserStore(String documentsPath)
-    : super.native('files', documentsPath: documentsPath);
+      : super.native('files', documentsPath: documentsPath);
 
   @override
   Future<DirectorySnapshot> scanSnapshot() async => (
-    files: {
-      'copy-me.txt': (size: 12, modified: DateTime(2025)),
-      'move-me.txt': (size: 12, modified: DateTime(2025)),
-    },
-    folders: const <String>{},
-  );
+        files: {
+          'copy-me.txt': (size: 12, modified: DateTime(2025)),
+          'move-me.txt': (size: 12, modified: DateTime(2025)),
+        },
+        folders: const <String>{},
+      );
 }
 
 class _BrowserStore extends Fake implements DirectoryStore {
@@ -252,10 +252,11 @@ class _BrowserStore extends Fake implements DirectoryStore {
   Future<DirectorySnapshotPage> scanSnapshotPage({
     DirectorySnapshotScanCursor? cursor,
     int maxEntries = 256,
-  }) async => DirectorySnapshotPage(
-    snapshot: (files: const {}, folders: const {}),
-    cursor: null,
-  );
+  }) async =>
+      DirectorySnapshotPage(
+        snapshot: (files: const {}, folders: const {}),
+        cursor: null,
+      );
 }
 
 void main() {
@@ -2064,9 +2065,8 @@ void main() {
 
     final card = find.byKey(const Key('unified-grid-file:root.png'));
     final cardSurface = find.ancestor(of: card, matching: find.byType(Card));
-    final stack = find
-        .descendant(of: cardSurface, matching: find.byType(Stack))
-        .first;
+    final stack =
+        find.descendant(of: cardSurface, matching: find.byType(Stack)).first;
     final icon = find.descendant(
       of: cardSurface,
       matching: find.byIcon(Icons.open_in_new),
@@ -2460,8 +2460,8 @@ void main() {
     _BrowserStore.slowPreview = true;
     // ignore: invalid_use_of_visible_for_testing_member
     final changes = tester.container().read(
-      filesRefreshSignalProvider.notifier,
-    );
+          filesRefreshSignalProvider.notifier,
+        );
     changes.state++;
     await tester.pump();
     await tester.pump(const Duration(seconds: 2));

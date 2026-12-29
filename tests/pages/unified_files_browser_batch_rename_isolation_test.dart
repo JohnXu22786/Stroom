@@ -229,11 +229,9 @@ void main() {
       );
       expect(alpha, [1, 2, 3]);
       expect(beta, [4, 5, 6]);
-      for (
-        var i = 0;
-        i < 100 && find.text('alpha.txt').evaluate().isEmpty;
-        i++
-      ) {
+      for (var i = 0;
+          i < 100 && find.text('alpha.txt').evaluate().isEmpty;
+          i++) {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 10)),
         );
@@ -269,9 +267,8 @@ void main() {
         await tester.pump();
       }
       await tester.runAsync(
-        () =>
-            File('${nativeTemp.path}/files/1_alpha.txt')
-                .writeAsBytes([9, 8, 7, 6, 5], flush: true),
+        () => File('${nativeTemp.path}/files/1_alpha.txt')
+            .writeAsBytes([9, 8, 7, 6, 5], flush: true),
       );
       expect(find.byIcon(Icons.undo), findsOneWidget);
       final staleUndoButton = find.ancestor(

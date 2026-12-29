@@ -490,7 +490,8 @@ class ManifestDatabase {
   }) async {
     if (!_useJsonStore) return;
     final targets = ManifestTables.allPerTypeFolderTables
-        .where((table) => onlyFolderTables == null || onlyFolderTables.contains(table))
+        .where((table) =>
+            onlyFolderTables == null || onlyFolderTables.contains(table))
         .toList();
     if (kIsWeb && _webData == null) {
       await _migrateLegacyFoldersWeb(
