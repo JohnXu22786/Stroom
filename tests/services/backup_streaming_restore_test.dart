@@ -15,11 +15,13 @@ import 'package:stroom/services/backup_service.dart';
 import 'package:stroom/services/backup_service_shared.dart';
 import 'package:stroom/services/browser_profile_service.dart';
 import 'package:stroom/services/data_migration_service.dart';
+import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/services/manifest_database.dart';
 import 'package:stroom/services/startup_preferences.dart';
 import 'package:stroom/services/storage_service.dart';
 import 'package:stroom/task_flow/services/flow_temporary_artifact_storage.dart';
 import 'package:stroom/utils/web_file_store.dart';
+import 'package:stroom/utils/directory_store.dart';
 
 class _RestoreTestPathProvider extends PathProviderPlatform {
   _RestoreTestPathProvider(this.root);
@@ -1973,6 +1975,15 @@ void main() {
         await readBackupFile('attachments', 'shared.txt'),
         equals([32, 33]),
       );
+      await BackupService.restoreFromBytesForTest(
+        await File(matchingTaskAttachmentAliasZip).readAsBytes(),
+        selection: attachmentsAndTasksSelection,
+      );
+      expect(
+        await readBackupFile('attachments', 'shared.txt'),
+        equals([32, 33]),
+        reason: 'byte-based import must collapse the same staged alias pair',
+      );
 
       await writeBackupFile('attachments', 'existing.jpg', originalAttachment);
       final mismatchedTaskAttachmentAliasZip = await writeArchive(
@@ -2085,6 +2096,51 @@ void main() {
         ),
         throwsA(isA<DataManagementPreflightException>()),
       );
+
+      const unifiedPicturesAndVideosSelection = BackupSelection(
+        chatRecordsAndAttachments: false,
+        settings: false,
+        pictures: true,
+        audio: false,
+        videos: true,
+        texts: false,
+        tasks: false,
+        ankiData: false,
+        browserCookies: false,
+      );
+      DirectoryMode.enabled = true;
+      DirectoryMode.unified = true;
+      DirectoryMode.open =
+          (root) => DirectoryStore.native(root, documentsPath: workDir);
+      final unifiedFiles = await DirectoryMode.store('files');
+      await unifiedFiles.write(
+        'existing.bin',
+        Uint8List.fromList([90]),
+        exact: true,
+      );
+      final unifiedCollisionZip = await writeArchive(
+        buildV2Archive(
+          files: {
+            'pictures/Foo.jpg': Uint8List.fromList([46]),
+            'videos/foo.jpg': Uint8List.fromList([47]),
+          },
+        ),
+        'unified_cross_library_collision.zip',
+      );
+      try {
+        await expectLater(
+          BackupService.restoreBackup(
+            unifiedCollisionZip,
+            selection: unifiedPicturesAndVideosSelection,
+          ),
+          throwsA(isA<DataManagementPreflightException>()),
+        );
+        expect(await unifiedFiles.read('existing.bin'), [90]);
+      } finally {
+        DirectoryMode.enabled = false;
+        DirectoryMode.unified = false;
+        DirectoryMode.open = null;
+      }
       await writeBackupFile('pictures', 'existing.jpg', original);
       await writeBackupFile('attachments', 'existing.jpg', originalAttachment);
 

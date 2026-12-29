@@ -5478,7 +5478,8 @@ class BackupService {
         // Test overrides can model platform lookup rules, but cannot make a
         // DirectoryStore publish accept paths its own index treats as equal.
         caseInsensitive = override ||
-            (directory == 'pictures' ||
+            (directory == 'files' ||
+                directory == 'pictures' ||
                 directory == 'videos' ||
                 directory == 'texts' ||
                 directory == 'tts_audio' ||
@@ -6544,10 +6545,14 @@ class BackupService {
         entries.where((entry) => entry.subDir == 'attachments').toList();
     if (attachmentEntries.isNotEmpty) {
       final preferredNames = _legacyAttachmentNames(metadata);
+      final seenStagedPaths = <String>{};
+      final uniqueAttachmentEntries = attachmentEntries
+          .where((entry) => seenStagedPaths.add(entry.fileName))
+          .toList();
       final attachmentPlan = DirectoryMigrationPlan.build(
         root: 'attachments',
         files: [
-          for (final entry in attachmentEntries)
+          for (final entry in uniqueAttachmentEntries)
             LegacyDirectoryFile(
               id: entry.fileName,
               folder: p.posix.dirname(entry.fileName) == '.'
@@ -6569,7 +6574,7 @@ class BackupService {
         for (final file in attachmentPlan.files)
           file.source.legacyStoragePath.substring('attachments/'.length): file,
       };
-      for (final entry in attachmentEntries) {
+      for (final entry in uniqueAttachmentEntries) {
         final file = targets[entry.fileName]!;
         converted.add((
           subDir: 'attachments',
