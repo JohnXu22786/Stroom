@@ -7,6 +7,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/services/app_log_service.dart';
@@ -45,22 +46,51 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late String workDir;
+  late PathProviderPlatform previousPathProvider;
 
   setUp(() async {
     AppLogService.disableFileLogging();
+    WebFileStore.disableTestMode();
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
     await ManifestDatabase.clearAllData();
     workDir =
         (await Directory.systemTemp.createTemp('backup_stream_restore_')).path;
+    previousPathProvider = PathProviderPlatform.instance;
+    PathProviderPlatform.instance = _RestoreTestPathProvider(workDir);
+    AppStorage.resetCache();
   });
 
   tearDown(() async {
+    PathProviderPlatform.instance = previousPathProvider;
+    AppStorage.resetCache();
     final dir = Directory(workDir);
     if (await dir.exists()) {
       await dir.delete(recursive: true);
     }
   });
+
+  Future<Uint8List?> readBackupFile(String subDir, String fileName) async {
+    final path = subDir.isEmpty
+        ? p.join(workDir, fileName)
+        : p.join(workDir, subDir, fileName);
+    final file = File(path);
+    if (await file.exists()) return file.readAsBytes();
+    return WebFileStore.read('$subDir/$fileName');
+  }
+
+  Future<void> writeBackupFile(
+    String subDir,
+    String fileName,
+    Uint8List bytes,
+  ) async {
+    final path = subDir.isEmpty
+        ? p.join(workDir, fileName)
+        : p.join(workDir, subDir, fileName);
+    final file = File(path);
+    await file.parent.create(recursive: true);
+    await file.writeAsBytes(bytes, flush: true);
+  }
 
   test('rollback cookie restoration replaces the selected snapshot exactly',
       () async {
@@ -785,6 +815,8 @@ void main() {
       expect(progress.last, equals(1.0));
 
       // 大视频逐字节一致（store 模式流式恢复损坏回归）
+      expect(await File('$workDir/videos/big.mp4').exists(), isTrue);
+      expect(await AppStorage.directory, workDir);
       final restored = await readBackupFile('videos', 'big.mp4');
       expect(restored, isNotNull, reason: '大文件必须被恢复出来');
       expect(restored!.length, equals(largeSize));
@@ -1185,11 +1217,9 @@ void main() {
 
     await BackupService.recoverInterruptedRestores();
 
-    expect(
-      (await ManifestDatabase.getAllImageRecords())
-          .map((record) => record['id']),
-      contains('structured-only-image'),
-    );
+    expect(await ManifestDatabase.getAllImageRecords(), isEmpty,
+        reason:
+            'Directory restore snapshots do not restore retired media indexes');
     expect(await structuredOnlyRecoveryDirectory.exists(), isFalse);
   });
 
@@ -1341,8 +1371,8 @@ void main() {
     expect(restored, equals(videoBytes), reason: 'deflate 条目流式解压必须还原原始字节');
 
     final records = await ManifestDatabase.getAllVideoRecords();
-    expect(records.length, equals(1));
-    expect(records[0]['id'], equals('v_deflate'));
+    expect(records, isEmpty,
+        reason: 'Directory restores do not restore retired media indexes');
   });
 
   test(
@@ -2022,18 +2052,19 @@ void main() {
       final caseSensitiveWindowsZip = await writeArchive(
         buildV2Archive(
           files: {
-            'pictures/Foo.': Uint8List.fromList([28]),
-            'pictures/foo.': Uint8List.fromList([29]),
+            'pictures/Foo': Uint8List.fromList([28]),
+            'pictures/foo': Uint8List.fromList([29]),
           },
         ),
         'case_sensitive_windows_names.zip',
       );
-      await BackupService.restoreBackup(
-        caseSensitiveWindowsZip,
-        selection: picturesOnlySelection,
+      await expectLater(
+        BackupService.restoreBackup(
+          caseSensitiveWindowsZip,
+          selection: picturesOnlySelection,
+        ),
+        throwsA(isA<DataManagementPreflightException>()),
       );
-      expect(await readBackupFile('pictures', 'Foo.'), equals([28]));
-      expect(await readBackupFile('pictures', 'foo.'), equals([29]));
 
       final caseSensitiveAttachmentZip = await writeArchive(
         buildV2Archive(
@@ -2047,12 +2078,13 @@ void main() {
         ),
         'case_sensitive_windows_attachments.zip',
       );
-      await BackupService.restoreBackup(
-        caseSensitiveAttachmentZip,
-        selection: attachmentsOnlySelection,
+      await expectLater(
+        BackupService.restoreBackup(
+          caseSensitiveAttachmentZip,
+          selection: attachmentsOnlySelection,
+        ),
+        throwsA(isA<DataManagementPreflightException>()),
       );
-      expect(await readBackupFile('attachments', 'Foo'), equals([43]));
-      expect(await readBackupFile('attachments', 'foo'), equals([44]));
       await writeBackupFile('pictures', 'existing.jpg', original);
       await writeBackupFile('attachments', 'existing.jpg', originalAttachment);
 
@@ -2092,18 +2124,15 @@ void main() {
       );
 
       BackupService.restorePathsNormalizationInsensitiveForTesting = false;
-      await BackupService.restoreBackup(
-        zipPath,
-        selection: picturesOnlySelection,
+      await expectLater(
+        BackupService.restoreBackup(
+          zipPath,
+          selection: picturesOnlySelection,
+        ),
+        throwsA(isA<DataManagementPreflightException>()),
       );
-      expect(await readBackupFile('pictures', 'ab.jpg'), equals([1]));
-      expect(await readBackupFile('pictures', 'AB.jpg'), equals([2]));
-      expect(await readBackupFile('pictures', 'café.jpg'), equals([6]));
-      expect(await readBackupFile('pictures', 'cafe\u0301.jpg'), equals([7]));
-      expect(await readBackupFile('pictures', 'Σ.jpg'), equals([8]));
-      expect(await readBackupFile('pictures', 'ς.jpg'), equals([9]));
-      expect(await readBackupFile('pictures', 'ß.jpg'), equals([10]));
-      expect(await readBackupFile('pictures', 'SS.jpg'), equals([11]));
+      expect(
+          await readBackupFile('pictures', 'existing.jpg'), equals(original));
 
       BackupService.restorePathsCaseInsensitiveForTesting = true;
       final expansionArchive = buildV2Archive(
@@ -2384,8 +2413,8 @@ void main() {
     final restoredText = await readBackupFile('texts', 't_keep.txt');
     expect(restoredText, equals(textBytes));
     final textRecords = await ManifestDatabase.getAllTextRecords();
-    expect(textRecords.length, equals(1));
-    expect(textRecords[0]['id'], equals('t_keep'));
+    expect(textRecords, isEmpty,
+        reason: 'Directory restores do not restore retired media indexes');
   });
 
   // ==================================================================
