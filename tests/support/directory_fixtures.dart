@@ -277,6 +277,9 @@ class _WidgetDirectory extends DirectoryStore {
     bool exact = false,
   }) async {
     if (folder == true) {
+      if (destination.isEmpty || !DirectoryStore.isValidPath(destination)) {
+        throw ArgumentError.value(destination);
+      }
       if (source.isEmpty || !DirectoryStore.isValidPath(source)) {
         throw ArgumentError.value(source);
       }
