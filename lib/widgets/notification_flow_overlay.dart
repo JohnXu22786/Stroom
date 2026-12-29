@@ -781,7 +781,12 @@ class _NotificationFlowOverlayState
     final available =
         math.max(0.0, size.height - media.padding.vertical - bottomInset - 28);
     final height = math.min(available, math.max(240.0, available * .62));
-    final compact = height < 260 || media.textScaler.scale(16) > 24;
+    // With an IME covering nearly the whole screen, borrow enough room
+    // above it to keep both actions reachable and the list scrollable.
+    final panelHeight = math.min(
+        math.max(0.0, size.height - media.padding.vertical - 20),
+        math.max(160.0, height));
+    final barHeight = math.min(64.0, panelHeight * .30);
     final list = [
       ...items.where((e) => _visibleIds.contains(e.eventId)),
       ...items.where((e) => !_visibleIds.contains(e.eventId))
@@ -794,18 +799,24 @@ class _NotificationFlowOverlayState
     final header = Row(children: [
       const SizedBox(width: 18),
       Expanded(
-          child: Text('${strings.notificationInboxHeading}  ${items.length}',
-              style: Theme.of(context)
-                  .textTheme
-                  .titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w700))),
+          child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                  '${strings.notificationInboxHeading}  ${items.length}',
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700)))),
       collapse,
     ]);
     final footer = Align(
         alignment: Alignment.centerRight,
         child: TextButton(
             onPressed: _markAllRead,
-            child: Text(strings.notificationInboxReadAll)));
+            child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(strings.notificationInboxReadAll))));
     return TweenAnimationBuilder<double>(
       duration: _animationDuration == Duration.zero
           ? Duration.zero
@@ -817,7 +828,7 @@ class _NotificationFlowOverlayState
       child: ConstrainedBox(
         constraints: BoxConstraints(
             maxWidth: math.max(0, math.min(size.width - 32, 560)),
-            maxHeight: height),
+            maxHeight: panelHeight),
         child: Material(
           color: colorScheme.surfaceContainerHigh,
           elevation: 2,
@@ -825,14 +836,16 @@ class _NotificationFlowOverlayState
           borderRadius: BorderRadius.circular(22),
           clipBehavior: Clip.antiAlias,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            if (!single && !compact) header,
+            if (!single)
+              ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: barHeight),
+                  child: header),
             Flexible(
                 child: ListView(
               controller: _bannerScroll,
               shrinkWrap: true,
               padding: EdgeInsets.zero,
               children: [
-                if (!single && compact) header,
                 if (_newItemsCount > 0)
                   TextButton.icon(
                       onPressed: () {
@@ -855,10 +868,12 @@ class _NotificationFlowOverlayState
                     onOpenResult: (path) => _openResult(item, path),
                     onRead: () => _markRead(item),
                   ),
-                if (!single && compact) footer,
               ],
             )),
-            if (!single && !compact) footer,
+            if (!single)
+              ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: barHeight),
+                  child: footer),
           ]),
         ),
       ),

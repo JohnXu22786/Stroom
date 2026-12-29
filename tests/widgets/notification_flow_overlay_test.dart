@@ -216,6 +216,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Unread notifications'), findsOneWidget);
+    final header = find.byIcon(Icons.keyboard_arrow_up);
+    final footer = find.text('Mark all read');
+    final top = tester.getCenter(header);
+    final bottom = tester.getCenter(footer);
+    await tester.drag(find.byType(ListView), const Offset(0, -220));
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(header), top);
+    expect(tester.getCenter(footer), bottom);
     expect(tester.takeException(), isNull);
   });
 
