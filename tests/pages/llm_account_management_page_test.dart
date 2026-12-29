@@ -551,7 +551,7 @@ void main() {
   }
 
   for (final dark in [false, true]) {
-  for (final site in ['Conol', 'Yuanbao', 'Notrack', 'v0', 'Perplexity', 'Grok', 'Dola', 'Poe', 'Blackbox', 'Arena', 'Claude Web', 'Gemini Web']) {
+  for (final site in ['Conol', 'HuggingChat', 'Yuanbao', 'Notrack', 'InnerAI', 'T3', 'v0', 'Perplexity', 'Grok', 'Dola', 'Notion', 'Poe', 'HyperAgent', 'Blackbox', 'Arena', 'Claude Web', 'Gemini Web', 'Meta AI Web']) {
     final poe = site == 'Poe';
     final notion = site == 'Notion';
     const notionSecret = 'token_v2=mock; space_id=00000000-0000-4000-8000-000000000001; notion_user_id=00000000-0000-4000-8000-000000000002';
@@ -770,7 +770,7 @@ void main() {
       expect(choice, findsNothing);
       expect(await service.listAccounts(), isEmpty);
     });
-    for (final site in ['Microsoft 365 Copilot Web', 'TwinMind', 'Kimi Web', 'DeepSeek Web']) {
+    for (final site in ['Microsoft 365 Copilot Web', 'Syntx', 'TwinMind', 'Microsoft Copilot Web', 'ChatPlayground', 'PromptQL', 'Adapta', 'UC', 'Venice Web', 'Kimi Web', 'DeepSeek Web']) {
     for (final offline in [false, if (site == 'Syntx') true])
     testWidgets('$site stores a session token dark=$dark offline=$offline', (tester) async {
       await tester.binding.setSurfaceSize(const Size(360, 740));
@@ -1596,6 +1596,8 @@ void main() {
     final list = tester.widget<ListView>(find.byKey(const PageStorageKey('')));
     final rows = list.childrenDelegate as SliverChildListDelegate;
     final keys = rows.children.map((row) => row.key).toList();
+    expect(keys, contains(const ValueKey('llm_manual_website_import')));
+    expect(keys, isNot(contains(const ValueKey('llm_t3_cookie'))));
     expect(keys.last, const ValueKey('llm_connector_more'));
     expect(keys, containsAllInOrder(const [
       ValueKey('llm_connector_company_g4f_space'),
@@ -2295,7 +2297,7 @@ void main() {
       await tester.pumpAndSettle();
       final hint = find.byKey(const ValueKey('llm_web_cookie_hint'));
       expect(hint, findsNothing);
-      for (final query in ['cookie', 'dola', 'v0-1.5-md', 'pplx-auto', 'heavy', 'dola-speed', 'notrack-c']) {
+      for (final query in ['cookie', 'notion', 'dola', 'v0-1.5-md', 'pplx-auto', 'heavy', 'dola-speed', 'notrack-c']) {
         await tester.enterText(find.byType(TextField).first, query);
         await tester.pumpAndSettle();
         expect(hint, findsOneWidget);
@@ -2338,7 +2340,7 @@ void main() {
         ('notrack-c', 'llm_notrack_cookie'),
         ('dola-deep-think', 'llm_dola_cookie'),
         ('deepseek/deepseek-chat', 'llm_zenmux_studio'),
-
+        ('qwen3-4b', 'llm_connector_choice_venice-web'),
         ('k2d6', 'llm_connector_choice_kimi-web'),
       ]) {
         await tester.enterText(search, model);
@@ -2356,9 +2358,8 @@ void main() {
       await tester.enterText(search, 'DEEPSEEK-R1');
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 450));
-      expect(find.byKey(const ValueKey('llm_yuanbao_cookie')), findsOneWidget);
-      for (final key in ['llm_t3_cookie', 'llm_connector_choice_uc']) {
-        expect(find.byKey(ValueKey(key)), findsNothing);
+      for (final key in ['llm_t3_cookie', 'llm_yuanbao_cookie', 'llm_connector_choice_uc']) {
+        expect(find.byKey(ValueKey(key)), findsOneWidget);
       }
       await tester.enterText(search, 'deepseek-r');
       await tester.pump();
