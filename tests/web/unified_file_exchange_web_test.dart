@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:js_interop';
 import 'dart:typed_data';
 
@@ -13,6 +14,27 @@ import 'package:stroom/utils/directory_store.dart';
 import 'package:stroom/utils/web_file_store.dart';
 import 'package:stroom/widgets/unified_file_exchange.dart';
 import 'package:stroom/widgets/disable_desktop_drop_web_handlers_web.dart';
+
+class _MemoryDropStore extends DirectoryStore {
+  _MemoryDropStore() : super.web('files');
+
+  final Map<String, Uint8List> files = {};
+
+  @override
+  Future<String> write(
+    String path,
+    Uint8List bytes, {
+    bool replace = false,
+    bool exact = false,
+  }) async {
+    if (!replace && files.containsKey(path)) throw DirectoryConflict(path);
+    files[path] = Uint8List.fromList(bytes);
+    return path;
+  }
+
+  @override
+  Future<Uint8List> read(String path, {int? maxBytes}) async => files[path]!;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -30,6 +52,47 @@ void main() {
 
     expect(find.text('Files'), findsOneWidget);
     expect(UnifiedFileDropTarget.supportsSystemDrop, isTrue);
+  });
+
+  testWidgets('disabled browser drop target leaves system drops alone', (
+    tester,
+  ) async {
+    if (!kIsWeb) return;
+    var receivedDrop = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Align(
+          alignment: Alignment.topLeft,
+          child: UnifiedFileDropTarget(
+            enabled: false,
+            onDrop: (_) async => receivedDrop = true,
+            child: const SizedBox(
+              width: 300,
+              height: 200,
+              child: Text('inactive files'),
+            ),
+          ),
+        ),
+      ),
+    );
+    final center = tester.getCenter(find.text('inactive files'));
+    final transfer = web.DataTransfer();
+    transfer.items.add(web.File(<JSAny>['payload'.toJS].toJS, 'payload.bin'));
+    final drop = web.DragEvent(
+      'drop',
+      web.DragEventInit(
+        bubbles: true,
+        cancelable: true,
+        clientX: center.dx.toInt(),
+        clientY: center.dy.toInt(),
+        dataTransfer: transfer,
+      ),
+    );
+    web.window.dispatchEvent(drop);
+    await tester.pump();
+
+    expect(drop.defaultPrevented, isFalse);
+    expect(receivedDrop, isFalse);
   });
 
   testWidgets(
@@ -110,6 +173,88 @@ void main() {
       expect(receivedDrop, isTrue);
     },
   );
+
+  testWidgets('browser file drop wrapper imports real file bytes', (
+    tester,
+  ) async {
+    if (!kIsWeb) return;
+    DirectoryMode.enabled = true;
+    DirectoryMode.unified = true;
+    final store = _MemoryDropStore();
+    DirectoryMode.open = (_) => store;
+    addTearDown(() async {
+      DirectoryMode.enabled = false;
+      DirectoryMode.unified = false;
+      DirectoryMode.open = null;
+    });
+
+    final collected = Completer<List<UnifiedImportEntry>>();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Align(
+          alignment: Alignment.topLeft,
+          child: UnifiedFileDropTarget(
+            onDrop: (_) async {},
+            onDropWithCancellation: (entries, _, _) async {
+              collected.complete(entries);
+            },
+            child: const SizedBox(
+              width: 300,
+              height: 200,
+              child: Text('Files'),
+            ),
+          ),
+        ),
+      ),
+    );
+    final target = find.byType(UnifiedFileDropTarget);
+    expect(target, findsOneWidget);
+    final center = tester.getCenter(target);
+
+    final transfer = web.DataTransfer();
+    transfer.items.add(
+      web.File(<JSAny>['first payload'.toJS].toJS, 'first.txt'),
+    );
+    transfer.items.add(
+      web.File(<JSAny>['second payload'.toJS].toJS, 'second.txt'),
+    );
+    final drop = web.DragEvent(
+      'drop',
+      web.DragEventInit(
+        bubbles: true,
+        cancelable: true,
+        clientX: center.dx.toInt(),
+        clientY: center.dy.toInt(),
+        dataTransfer: transfer,
+      ),
+    );
+    web.window.dispatchEvent(drop);
+    expect(drop.defaultPrevented, isTrue);
+
+    await tester.pump();
+    final entries = (await tester.runAsync(
+      () => collected.future.timeout(
+        const Duration(seconds: 3),
+        onTimeout: () => throw StateError('Drop entries were not collected'),
+      ),
+    ))!;
+    expect(entries.map((entry) => entry.path), ['first.txt', 'second.txt']);
+    final result = await tester.runAsync(
+      () => UnifiedFileExchange.importEntries(
+        destinationFolder: '',
+        entries: entries,
+      ),
+    );
+    expect(result?.succeeded, isTrue, reason: result?.failures.toString());
+    expect(
+      store.files['first.txt'],
+      Uint8List.fromList('first payload'.codeUnits),
+    );
+    expect(
+      store.files['second.txt'],
+      Uint8List.fromList('second payload'.codeUnits),
+    );
+  });
 
   test('browser directory roots with the same name remain distinct', () async {
     final reserved = <String>{};
