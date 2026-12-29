@@ -7534,5 +7534,14 @@
         "type": "int"
       }
     }
-  }
+  },
+  "temporaryConversationRetention": "임시 대화 보관 기간",
+  "temporaryConversationRetentionDescription": "임시 대화를 켜면 즉시 타이머가 표시됩니다. 대화에서 나간 뒤에만 카운트다운이 시작되며 시간이 지나면 삭제됩니다.",
+  "temporaryConversationRetentionPickerTitle": "임시 대화 보관 기간",
+  "temporaryConversationRetentionResumeDescription": "임시 대화로 돌아오면 카운트다운이 일시 중지됩니다. 다음에 나갈 때 이 기간으로 다시 시작됩니다.",
+  "temporaryConversationDuration5Minutes": "5분",
+  "temporaryConversationDuration15Minutes": "15분",
+  "temporaryConversationDuration30Minutes": "30분",
+  "temporaryConversationDuration1Hour": "1시간",
+  "temporaryConversationDuration24Hours": "24시간"
 }

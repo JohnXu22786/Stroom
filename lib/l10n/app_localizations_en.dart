@@ -12999,6 +12999,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String chatSkillsSizeEstimate(int count) {
     return '~$count characters';
   }
+
+  @override
+  String get temporaryConversationRetention => 'Temporary chat retention';
+
+  @override
+  String get temporaryConversationRetentionDescription =>
+      'Temporary chats show a timer capsule as soon as they are enabled. The countdown starts only after you leave the conversation; it is deleted when time runs out.';
+
+  @override
+  String get temporaryConversationRetentionPickerTitle =>
+      'Temporary chat retention';
+
+  @override
+  String get temporaryConversationRetentionResumeDescription =>
+      'Returning to a temporary chat pauses the countdown. It resumes with this duration the next time you leave.';
+
+  @override
+  String get temporaryConversationDuration5Minutes => '5 minutes';
+
+  @override
+  String get temporaryConversationDuration15Minutes => '15 minutes';
+
+  @override
+  String get temporaryConversationDuration30Minutes => '30 minutes';
+
+  @override
+  String get temporaryConversationDuration1Hour => '1 hour';
+
+  @override
+  String get temporaryConversationDuration24Hours => '24 hours';
 }
 
 /// The translations for English, as used in the United States (`en_US`).
@@ -25951,4 +25981,34 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String chatSkillsSizeEstimate(int count) {
     return '~$count characters';
   }
+
+  @override
+  String get temporaryConversationRetention => 'Temporary chat retention';
+
+  @override
+  String get temporaryConversationRetentionDescription =>
+      'Temporary chats show a timer capsule as soon as they are enabled. The countdown starts only after you leave the conversation; it is deleted when time runs out.';
+
+  @override
+  String get temporaryConversationRetentionPickerTitle =>
+      'Temporary chat retention';
+
+  @override
+  String get temporaryConversationRetentionResumeDescription =>
+      'Returning to a temporary chat pauses the countdown. It resumes with this duration the next time you leave.';
+
+  @override
+  String get temporaryConversationDuration5Minutes => '5 minutes';
+
+  @override
+  String get temporaryConversationDuration15Minutes => '15 minutes';
+
+  @override
+  String get temporaryConversationDuration30Minutes => '30 minutes';
+
+  @override
+  String get temporaryConversationDuration1Hour => '1 hour';
+
+  @override
+  String get temporaryConversationDuration24Hours => '24 hours';
 }

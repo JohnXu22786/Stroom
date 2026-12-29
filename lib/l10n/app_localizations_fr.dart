@@ -13232,6 +13232,37 @@ class AppLocalizationsFr extends AppLocalizations {
   String chatSkillsSizeEstimate(int count) {
     return '~$count caractères';
   }
+
+  @override
+  String get temporaryConversationRetention =>
+      'Durée de conservation des conversations temporaires';
+
+  @override
+  String get temporaryConversationRetentionDescription =>
+      'Une capsule de minuterie apparaît dès l’activation d’une conversation temporaire. Le compte à rebours commence en quittant la conversation, qui est supprimée à l’expiration.';
+
+  @override
+  String get temporaryConversationRetentionPickerTitle =>
+      'Durée de conservation des conversations temporaires';
+
+  @override
+  String get temporaryConversationRetentionResumeDescription =>
+      'Le compte à rebours est suspendu lorsque vous revenez à une conversation temporaire. Il reprend avec cette durée lorsque vous la quittez à nouveau.';
+
+  @override
+  String get temporaryConversationDuration5Minutes => '5 minutes';
+
+  @override
+  String get temporaryConversationDuration15Minutes => '15 minutes';
+
+  @override
+  String get temporaryConversationDuration30Minutes => '30 minutes';
+
+  @override
+  String get temporaryConversationDuration1Hour => '1 heure';
+
+  @override
+  String get temporaryConversationDuration24Hours => '24 heures';
 }
 
 /// The translations for French, as used in France (`fr_FR`).
@@ -26461,4 +26492,35 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   String chatSkillsSizeEstimate(int count) {
     return '~$count caractères';
   }
+
+  @override
+  String get temporaryConversationRetention =>
+      'Durée de conservation des conversations temporaires';
+
+  @override
+  String get temporaryConversationRetentionDescription =>
+      'Une capsule de minuterie apparaît dès l’activation d’une conversation temporaire. Le compte à rebours commence en quittant la conversation, qui est supprimée à l’expiration.';
+
+  @override
+  String get temporaryConversationRetentionPickerTitle =>
+      'Durée de conservation des conversations temporaires';
+
+  @override
+  String get temporaryConversationRetentionResumeDescription =>
+      'Le compte à rebours est suspendu lorsque vous revenez à une conversation temporaire. Il reprend avec cette durée lorsque vous la quittez à nouveau.';
+
+  @override
+  String get temporaryConversationDuration5Minutes => '5 minutes';
+
+  @override
+  String get temporaryConversationDuration15Minutes => '15 minutes';
+
+  @override
+  String get temporaryConversationDuration30Minutes => '30 minutes';
+
+  @override
+  String get temporaryConversationDuration1Hour => '1 heure';
+
+  @override
+  String get temporaryConversationDuration24Hours => '24 heures';
 }

@@ -13167,6 +13167,37 @@ class AppLocalizationsPt extends AppLocalizations {
   String chatSkillsSizeEstimate(int count) {
     return '~$count caracteres';
   }
+
+  @override
+  String get temporaryConversationRetention =>
+      'Retenção de conversas temporárias';
+
+  @override
+  String get temporaryConversationRetentionDescription =>
+      'Ao ativar uma conversa temporária, a cápsula do temporizador aparece imediatamente. A contagem começa ao sair da conversa e ela é apagada ao terminar.';
+
+  @override
+  String get temporaryConversationRetentionPickerTitle =>
+      'Retenção de conversas temporárias';
+
+  @override
+  String get temporaryConversationRetentionResumeDescription =>
+      'Ao voltar a uma conversa temporária, a contagem pausa. Ela retoma com esta duração na próxima vez que sair.';
+
+  @override
+  String get temporaryConversationDuration5Minutes => '5 minutos';
+
+  @override
+  String get temporaryConversationDuration15Minutes => '15 minutos';
+
+  @override
+  String get temporaryConversationDuration30Minutes => '30 minutos';
+
+  @override
+  String get temporaryConversationDuration1Hour => '1 hora';
+
+  @override
+  String get temporaryConversationDuration24Hours => '24 horas';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -26332,4 +26363,35 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String chatSkillsSizeEstimate(int count) {
     return '~$count caracteres';
   }
+
+  @override
+  String get temporaryConversationRetention =>
+      'Retenção de conversas temporárias';
+
+  @override
+  String get temporaryConversationRetentionDescription =>
+      'Ao ativar uma conversa temporária, a cápsula do temporizador aparece imediatamente. A contagem começa ao sair da conversa e ela é apagada ao terminar.';
+
+  @override
+  String get temporaryConversationRetentionPickerTitle =>
+      'Retenção de conversas temporárias';
+
+  @override
+  String get temporaryConversationRetentionResumeDescription =>
+      'Ao voltar a uma conversa temporária, a contagem pausa. Ela retoma com esta duração na próxima vez que sair.';
+
+  @override
+  String get temporaryConversationDuration5Minutes => '5 minutos';
+
+  @override
+  String get temporaryConversationDuration15Minutes => '15 minutos';
+
+  @override
+  String get temporaryConversationDuration30Minutes => '30 minutos';
+
+  @override
+  String get temporaryConversationDuration1Hour => '1 hora';
+
+  @override
+  String get temporaryConversationDuration24Hours => '24 horas';
 }

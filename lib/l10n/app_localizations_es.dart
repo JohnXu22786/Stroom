@@ -13200,6 +13200,36 @@ class AppLocalizationsEs extends AppLocalizations {
   String chatSkillsSizeEstimate(int count) {
     return '~$count caracteres';
   }
+
+  @override
+  String get temporaryConversationRetention => 'Duración de chats temporales';
+
+  @override
+  String get temporaryConversationRetentionDescription =>
+      'Al activar un chat temporal, se muestra una cápsula con el tiempo. La cuenta atrás empieza al salir de la conversación y se elimina al vencer.';
+
+  @override
+  String get temporaryConversationRetentionPickerTitle =>
+      'Duración de chats temporales';
+
+  @override
+  String get temporaryConversationRetentionResumeDescription =>
+      'Al volver a un chat temporal, la cuenta atrás se pausa. Se reanuda con esta duración la próxima vez que salgas.';
+
+  @override
+  String get temporaryConversationDuration5Minutes => '5 minutos';
+
+  @override
+  String get temporaryConversationDuration15Minutes => '15 minutos';
+
+  @override
+  String get temporaryConversationDuration30Minutes => '30 minutos';
+
+  @override
+  String get temporaryConversationDuration1Hour => '1 hora';
+
+  @override
+  String get temporaryConversationDuration24Hours => '24 horas';
 }
 
 /// The translations for Spanish Castilian, as used in Spain (`es_ES`).
@@ -26399,4 +26429,34 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   String chatSkillsSizeEstimate(int count) {
     return '~$count caracteres';
   }
+
+  @override
+  String get temporaryConversationRetention => 'Duración de chats temporales';
+
+  @override
+  String get temporaryConversationRetentionDescription =>
+      'Al activar un chat temporal, se muestra una cápsula con el tiempo. La cuenta atrás empieza al salir de la conversación y se elimina al vencer.';
+
+  @override
+  String get temporaryConversationRetentionPickerTitle =>
+      'Duración de chats temporales';
+
+  @override
+  String get temporaryConversationRetentionResumeDescription =>
+      'Al volver a un chat temporal, la cuenta atrás se pausa. Se reanuda con esta duración la próxima vez que salgas.';
+
+  @override
+  String get temporaryConversationDuration5Minutes => '5 minutos';
+
+  @override
+  String get temporaryConversationDuration15Minutes => '15 minutos';
+
+  @override
+  String get temporaryConversationDuration30Minutes => '30 minutos';
+
+  @override
+  String get temporaryConversationDuration1Hour => '1 hora';
+
+  @override
+  String get temporaryConversationDuration24Hours => '24 horas';
 }

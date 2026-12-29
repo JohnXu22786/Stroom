@@ -12323,6 +12323,35 @@ class AppLocalizationsZh extends AppLocalizations {
   String chatSkillsSizeEstimate(int count) {
     return '约 $count 个字符';
   }
+
+  @override
+  String get temporaryConversationRetention => '临时对话保留时长';
+
+  @override
+  String get temporaryConversationRetentionDescription =>
+      '开启临时对话后立即显示时间胶囊。停留在对话中不会倒计时，离开后才开始计时，到期自动删除。';
+
+  @override
+  String get temporaryConversationRetentionPickerTitle => '临时对话保留时长';
+
+  @override
+  String get temporaryConversationRetentionResumeDescription =>
+      '返回临时对话时会暂停倒计时；下次离开时按此时长重新计时。';
+
+  @override
+  String get temporaryConversationDuration5Minutes => '5 分钟';
+
+  @override
+  String get temporaryConversationDuration15Minutes => '15 分钟';
+
+  @override
+  String get temporaryConversationDuration30Minutes => '30 分钟';
+
+  @override
+  String get temporaryConversationDuration1Hour => '1 小时';
+
+  @override
+  String get temporaryConversationDuration24Hours => '24 小时';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -24643,4 +24672,33 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String chatSkillsSizeEstimate(int count) {
     return '约 $count 个字符';
   }
+
+  @override
+  String get temporaryConversationRetention => '临时对话保留时长';
+
+  @override
+  String get temporaryConversationRetentionDescription =>
+      '开启临时对话后立即显示时间胶囊。停留在对话中不会倒计时，离开后才开始计时，到期自动删除。';
+
+  @override
+  String get temporaryConversationRetentionPickerTitle => '临时对话保留时长';
+
+  @override
+  String get temporaryConversationRetentionResumeDescription =>
+      '返回临时对话时会暂停倒计时；下次离开时按此时长重新计时。';
+
+  @override
+  String get temporaryConversationDuration5Minutes => '5 分钟';
+
+  @override
+  String get temporaryConversationDuration15Minutes => '15 分钟';
+
+  @override
+  String get temporaryConversationDuration30Minutes => '30 分钟';
+
+  @override
+  String get temporaryConversationDuration1Hour => '1 小时';
+
+  @override
+  String get temporaryConversationDuration24Hours => '24 小时';
 }

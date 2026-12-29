@@ -7534,5 +7534,14 @@
         "type": "int"
       }
     }
-  }
+  },
+  "temporaryConversationRetention": "Durée de conservation des conversations temporaires",
+  "temporaryConversationRetentionDescription": "Une capsule de minuterie apparaît dès l’activation d’une conversation temporaire. Le compte à rebours commence en quittant la conversation, qui est supprimée à l’expiration.",
+  "temporaryConversationRetentionPickerTitle": "Durée de conservation des conversations temporaires",
+  "temporaryConversationRetentionResumeDescription": "Le compte à rebours est suspendu lorsque vous revenez à une conversation temporaire. Il reprend avec cette durée lorsque vous la quittez à nouveau.",
+  "temporaryConversationDuration5Minutes": "5 minutes",
+  "temporaryConversationDuration15Minutes": "15 minutes",
+  "temporaryConversationDuration30Minutes": "30 minutes",
+  "temporaryConversationDuration1Hour": "1 heure",
+  "temporaryConversationDuration24Hours": "24 heures"
 }

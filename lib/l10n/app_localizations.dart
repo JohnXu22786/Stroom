@@ -21545,6 +21545,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'~{count} characters'**
   String chatSkillsSizeEstimate(int count);
+
+  /// No description provided for @temporaryConversationRetention.
+  ///
+  /// In en, this message translates to:
+  /// **'Temporary chat retention'**
+  String get temporaryConversationRetention;
+
+  /// No description provided for @temporaryConversationRetentionDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Temporary chats show a timer capsule as soon as they are enabled. The countdown starts only after you leave the conversation; it is deleted when time runs out.'**
+  String get temporaryConversationRetentionDescription;
+
+  /// No description provided for @temporaryConversationRetentionPickerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Temporary chat retention'**
+  String get temporaryConversationRetentionPickerTitle;
+
+  /// No description provided for @temporaryConversationRetentionResumeDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Returning to a temporary chat pauses the countdown. It resumes with this duration the next time you leave.'**
+  String get temporaryConversationRetentionResumeDescription;
+
+  /// No description provided for @temporaryConversationDuration5Minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'5 minutes'**
+  String get temporaryConversationDuration5Minutes;
+
+  /// No description provided for @temporaryConversationDuration15Minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'15 minutes'**
+  String get temporaryConversationDuration15Minutes;
+
+  /// No description provided for @temporaryConversationDuration30Minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'30 minutes'**
+  String get temporaryConversationDuration30Minutes;
+
+  /// No description provided for @temporaryConversationDuration1Hour.
+  ///
+  /// In en, this message translates to:
+  /// **'1 hour'**
+  String get temporaryConversationDuration1Hour;
+
+  /// No description provided for @temporaryConversationDuration24Hours.
+  ///
+  /// In en, this message translates to:
+  /// **'24 hours'**
+  String get temporaryConversationDuration24Hours;
 }
 
 class _AppLocalizationsDelegate
