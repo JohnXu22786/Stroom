@@ -4,6 +4,7 @@ import 'chat_service.dart';
 import 'http_tool_service.dart';
 import 'todo_tool_service.dart';
 import 'web_search_service.dart';
+import 'skill_tool_service.dart';
 
 Set<String> supportedAssistantToolNames(ProviderEntriesState entries) {
   final names = <String>{
@@ -11,6 +12,7 @@ Set<String> supportedAssistantToolNames(ProviderEntriesState entries) {
     ...HttpToolService.toolDefinitions.map((tool) => tool.name),
     ...TodoToolService.toolDefinitions.map((tool) => tool.name),
     ...WebSearchService.toolDefinitions.map((tool) => tool.name),
+    kLoadSkillToolName,
     ...kMcpSearchToolNames,
   };
   for (final entry in entries.entries.where((entry) => entry.type == 'mcp')) {

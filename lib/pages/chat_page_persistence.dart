@@ -360,6 +360,7 @@ extension _ChatPagePersistenceExt on _ChatPageState {
     String text,
     List<Attachment> attachments, {
     List<ChatMessage>? historyForRequestPrefix,
+    List<String> manualSkillIds = const [],
     void Function(String messageId)? onUserMessageCreated,
     bool allowDuringHistoryModification = false,
   }) async {
@@ -381,6 +382,76 @@ extension _ChatPagePersistenceExt on _ChatPageState {
     // _streams insertion inside manager.startStreaming.
     if (convId != null && _pendingSendConvIds.contains(convId)) return null;
     if (_savingUserMessage != null) return null;
+    var manualSkillPrompt = '';
+    if (manualSkillIds.isNotEmpty) {
+      final assistants = ref.read(assistantProvider);
+      final conversation = convId == null
+          ? null
+          : ref
+              .read(conversationsProvider)
+              .where((item) => item.id == convId)
+              .firstOrNull;
+      final assistant = resolveAssistantForSend(
+        conversationAssistantId: conversation?.assistantId,
+        sessionAssistant: ref.read(selectedAssistantProvider),
+        assistants: assistants,
+      );
+      final allowedIds = assistant?.skillIds.toSet() ?? const <String>{};
+      if (!manualSkillIds.every(allowedIds.contains)) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(AppLocalizations.of(context)!.chatSkillsUnavailable),
+            ),
+          );
+        }
+        return null;
+      }
+      try {
+        final skills = await SkillLibrary.instance.list();
+        final chosen = skills
+            .where((skill) => manualSkillIds.contains(skill.id))
+            .toList(growable: false);
+        if (chosen.length != manualSkillIds.toSet().length) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content:
+                    Text(AppLocalizations.of(context)!.chatSkillsUnavailable),
+              ),
+            );
+          }
+          return null;
+        }
+        manualSkillPrompt = SkillToolService.formatManualPrompt({
+          for (final skill in chosen) skill.name: skill.body,
+        });
+      } on ArgumentError catch (error) {
+        await AppLogService.warning('ChatPage', '本次技能内容超过请求限制：$error');
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(AppLocalizations.of(context)!.chatSkillsTooLong),
+            ),
+          );
+        }
+        return null;
+      } catch (error) {
+        await AppLogService.warning(
+          'ChatPage',
+          '本次技能读取失败，保留输入与技能选择：$error',
+        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(AppLocalizations.of(context)!.chatSkillsFailed),
+            ),
+          );
+        }
+        return null;
+      }
+    }
+
     final admission = _savingUserMessage = Completer<void>();
     void releaseNavigation() {
       if (!identical(admission, _savingUserMessage)) return;
@@ -522,6 +593,8 @@ extension _ChatPagePersistenceExt on _ChatPageState {
           historyOverride: historyForStream,
           requestHistoryOverride: requestHistory,
           historyOnSuccess: requestHistory,
+          manualSkillIds: manualSkillIds,
+          manualSkillPrompt: manualSkillPrompt,
         );
         await saveFuture;
         successful = result != null &&

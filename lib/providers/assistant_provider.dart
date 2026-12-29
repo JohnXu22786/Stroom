@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:async';
 
 import 'package:crypto/crypto.dart';
 
@@ -82,6 +83,9 @@ final assistantInitialLoadProvider = FutureProvider<void>((ref) async {
 
 class AssistantsNotifier extends StateNotifier<List<Assistant>> {
   AssistantsNotifier() : super([]);
+
+  Future<void> _editorSaveQueue = Future<void>.value();
+  Future<void> _persistQueue = Future<void>.value();
 
   Future<void> _loading = Future<void>.value();
   Future<void> get ready => _loading;
@@ -273,14 +277,69 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
     }
   }
 
-  Future<bool> _persist() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      return await prefs.setString('assistants', toJson());
-    } catch (e) {
-      debugPrint('Failed to persist assistants: $e');
-      return false;
-    }
+  Future<bool> _persist() {
+    final result = Completer<bool>();
+    _persistQueue = _persistQueue.then((_) async {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        result.complete(await prefs.setString('assistants', toJson()));
+      } catch (e) {
+        debugPrint('Failed to persist assistants: $e');
+        result.complete(false);
+      }
+    });
+    return result.future;
+  }
+
+  /// Saves one complete editor draft with a single list write.
+  /// Edits provide [expectedUpdatedAt] to reject stale editor state.
+  Future<bool> saveAssistantDraft(
+    Assistant draft, {
+    DateTime? expectedUpdatedAt,
+    Assistant? expectedAssistant,
+  }) {
+    final result = Completer<bool>();
+    _editorSaveQueue = _editorSaveQueue.then((_) async {
+      final index = state.indexWhere((assistant) => assistant.id == draft.id);
+      if (expectedUpdatedAt != null &&
+          (index < 0 || state[index].updatedAt != expectedUpdatedAt)) {
+        result.complete(false);
+        return;
+      }
+      if (expectedAssistant != null &&
+          (index < 0 || !identical(state[index], expectedAssistant))) {
+        result.complete(false);
+        return;
+      }
+      if (expectedUpdatedAt == null && index >= 0) {
+        result.complete(false);
+        return;
+      }
+      final previousAssistant = index < 0 ? null : state[index];
+
+      state = index < 0
+          ? [...state, draft]
+          : [
+              for (var i = 0; i < state.length; i++)
+                if (i == index) draft else state[i],
+            ];
+      final saved = await _persist();
+      if (!saved) {
+        final currentIndex =
+            state.indexWhere((assistant) => assistant.id == draft.id);
+        if (currentIndex >= 0 && identical(state[currentIndex], draft)) {
+          state = [
+            for (var i = 0; i < state.length; i++)
+              if (i != currentIndex) state[i]
+              else if (previousAssistant != null) previousAssistant,
+          ];
+        }
+      }
+      result.complete(saved);
+    }).catchError((Object error, StackTrace stackTrace) {
+      if (!result.isCompleted) result.complete(false);
+    });
+    return result.future;
   }
 
   /// Serializes current state to JSON string.

@@ -7417,5 +7417,101 @@
   "mermaidWorkspaceBar": "Bar",
   "mermaidWorkspaceCommand": "Command",
   "mermaidWorkspaceProcessor": "Processor",
-  "mermaidWorkspaceReadmodel": "Readmodel"
+  "mermaidWorkspaceReadmodel": "Readmodel",
+  "chatSkills": "Skills",
+  "chatSkillsClear": "Clear selected skills",
+  "skillEditTitle": "Edit skill",
+  "skillSaveAction": "Save changes",
+  "skillRevision": "Revision {revision}",
+  "skillDuplicateAction": "Duplicate",
+  "@skillRevision": {
+    "placeholders": {
+      "revision": {
+        "type": "int"
+      }
+    }
+  },
+  "skillPickerMissingHelp": "This skill is unavailable in the local library.",
+  "skillUnavailable": "Unavailable skill: {id}",
+  "skillImportAction": "Import skill",
+  "skillImportPreviewTitle": "Review skill import",
+  "skillImportConflict": "A skill named \"{name}\" already exists.",
+  "skillImportCopyAction": "Import as a copy",
+  "skillImportReplaceAction": "Replace existing skill",
+  "skillExportAction": "Export SKILL.md",
+  "skillDeleteTitle": "Delete skill",
+  "skillDeleteConfirm": "Delete \"{name}\"?",
+  "skillDeleteReferenced": "\"{name}\" is used by these assistants:",
+  "skillDeleteUnlinkNotice": "Deleting leaves an unavailable skill reference in each listed assistant.",
+  "skillDeleteAction": "Delete",
+  "skillBackupSafetyNotice": "A backup is saved before this change.",
+  "skillRestoreTitle": "Restore skill library",
+  "skillRestoreConfirmTitle": "Confirm restore",
+  "skillRestoreConfirm": "Replace the current library with {count} skills from this backup?",
+  "skillNoBackup": "No skill library backups are available.",
+  "skillBackupEntry": "Backup {index}",
+  "skillOperationFailed": "Skill operation failed",
+  "@skillUnavailable": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillImportConflict": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillDeleteConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillDeleteReferenced": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillRestoreConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@skillBackupEntry": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "assistantSkillsTitle": "Skills",
+  "assistantCapabilitiesTitle": "Capabilities",
+  "assistantSelectedSkillCount": "{count} selected",
+  "@assistantSelectedSkillCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "chatSkillsUnavailable": "Selected skills are no longer available to this assistant.",
+  "chatSkillsFailed": "Could not load the selected skills. Your draft is still here.",
+  "chatSkillsTooLong": "Selected skills exceed the request size limit.",
+  "chatSkillsSizeEstimate": "~{count} characters",
+  "@chatSkillsSizeEstimate": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

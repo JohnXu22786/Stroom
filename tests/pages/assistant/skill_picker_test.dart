@@ -1,0 +1,63 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stroom/l10n/app_localizations.dart';
+import 'package:stroom/pages/assistant/skill_picker.dart';
+import 'package:stroom/services/skill_library.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('allowed IDs filter rows, controls, and returned selection', (
+    tester,
+  ) async {
+    // ignore: invalid_use_of_visible_for_testing_member
+    SharedPreferences.setMockInitialValues({});
+    final allowed = await SkillLibrary.instance.create(
+      name: 'Allowed skill',
+      body: 'Visible to this picker.',
+    );
+    final hidden = await SkillLibrary.instance.create(
+      name: 'Private skill',
+      body: 'Not visible to this picker.',
+    );
+    List<String>? result;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => Center(
+              child: FilledButton(
+                onPressed: () async {
+                  result = await SkillPicker.show(
+                    context,
+                    [hidden.id],
+                    allowedIds: {allowed.id},
+                  );
+                },
+                child: const Text('Open picker'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open picker'));
+    await tester.pumpAndSettle();
+    expect(find.text('Allowed skill'), findsOneWidget);
+    expect(find.text('Private skill'), findsNothing);
+    expect(find.text('New skill'), findsNothing);
+    expect(find.text('Manage skills'), findsNothing);
+
+    await tester.tap(find.byType(CheckboxListTile).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    expect(result, [allowed.id]);
+  });
+}

@@ -344,6 +344,8 @@ class ChatStreamManager {
     List<ChatMessage>? historyOnSuccess,
     bool replaceHistoryOnError = false,
     List<ToolDefinition> tools = const [],
+    List<String> manualSkillIds = const [],
+    String skillPrompt = '',
     bool reasoning = false,
     String reasoningEffort = 'medium',
     Map<String, String> reasoningParamValues = const {},
@@ -574,6 +576,8 @@ class ChatStreamManager {
                 reasoningParamValues: reasoningParamValues,
                 customParamValues: customParamValues,
                 tools: tools,
+                manualSkillIds: manualSkillIds,
+                skillPrompt: skillPrompt,
                 convId: convId,
                 assistant: assistant,
                 entriesState:

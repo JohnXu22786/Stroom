@@ -327,6 +327,8 @@ extension _ChatPageStreamingExt on _ChatPageState {
     List<ChatMessage>? requestHistoryOverride,
     List<ChatMessage>? historyOnSuccess,
     bool replaceHistoryOnError = false,
+    List<String> manualSkillIds = const [],
+    String manualSkillPrompt = '',
   }) async {
     final effectiveConvId =
         capturedConvId ?? ref.read(activeConversationIdProvider) ?? '';
@@ -366,8 +368,39 @@ extension _ChatPageStreamingExt on _ChatPageState {
     }
     final allTools = _adapter.getAllToolDefinitions();
     final enabledTools = ref.read(enabledToolNamesProvider);
-    final filteredTools =
-        allTools.where((tool) => enabledTools.contains(tool.name)).toList();
+    var availableTools = allTools;
+    final canOfferSkillTool = selectedAssistant != null &&
+        selectedAssistant.skillIds.isNotEmpty &&
+        enabledTools.contains(kLoadSkillToolName) &&
+        allTools.every((tool) => tool.name != kLoadSkillToolName);
+    if (canOfferSkillTool) {
+      try {
+        final allowedIds = selectedAssistant.skillIds.toSet();
+        final skills = (await SkillLibrary.instance.list())
+            .where((skill) => allowedIds.contains(skill.id))
+            .toList(growable: false);
+        if (skills.isNotEmpty) {
+          final skillTool = SkillToolService.definitionForSkills(skills);
+          if (manualSkillPrompt.length + skillTool.description.length <=
+              SkillToolService.maxManualPromptChars) {
+            availableTools = [...allTools, skillTool];
+          }
+        }
+      } catch (_) {
+        // Keep manual selection available when the library cannot be read.
+      }
+    }
+    final filteredTools = availableTools
+        .where((tool) => enabledTools.contains(tool.name))
+        .toList();
+    final authorizedSkillIds =
+        selectedAssistant?.skillIds.toSet() ?? const <String>{};
+    final manualSkillIdsAllowed =
+        manualSkillIds.where(authorizedSkillIds.contains).toSet();
+    final scopedManualSkillPrompt =
+        manualSkillIdsAllowed.length == manualSkillIds.toSet().length
+            ? manualSkillPrompt
+            : '';
     final reasoning = ref.read(reasoningEnabledProvider);
     final reasoningEffort = ref.read(reasoningEffortProvider);
     final reasoningParamValues = ref.read(reasoningParamValuesProvider);
@@ -456,6 +489,9 @@ extension _ChatPageStreamingExt on _ChatPageState {
         historyOnSuccess: historyOnSuccess,
         replaceHistoryOnError: replaceHistoryOnError,
         tools: filteredTools,
+        manualSkillIds: manualSkillIdsAllowed.toList(),
+        skillPrompt: scopedManualSkillPrompt,
+        assistant: selectedAssistant,
         reasoning: reasoning,
         reasoningEffort: reasoningEffort,
         reasoningParamValues: reasoningParamValues,

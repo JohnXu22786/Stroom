@@ -745,8 +745,21 @@ extension _ChatPageMessagesExt on _ChatPageState {
         ? Set<String>.from(conv.enabledMcpToolNames)
         : <String>{};
     final hasExplicitPrefs = conv?.hasExplicitEnabledMcpTools ?? false;
+    final selectedAssistant = resolveAssistantForSend(
+      conversationAssistantId: conv?.assistantId,
+      sessionAssistant: ref.read(selectedAssistantProvider),
+      assistants: ref.read(assistantProvider),
+    );
+    final allTools = _adapter.getAllToolDefinitions();
+    final selectableTools = [
+      ...allTools,
+      if (selectedAssistant != null &&
+          selectedAssistant.skillIds.isNotEmpty &&
+          allTools.every((tool) => tool.name != kLoadSkillToolName))
+        SkillToolService.definition,
+    ];
     ref.read(enabledToolNamesProvider.notifier).state = resolveEnabledToolNames(
-      allTools: _adapter.getAllToolDefinitions(),
+      allTools: selectableTools,
       savedEnabledNames: convEnabled,
       hasExplicitSavedPrefs: hasExplicitPrefs,
     );

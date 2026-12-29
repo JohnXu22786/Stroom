@@ -219,6 +219,9 @@ class Assistant {
   /// 该字段（包括空集合）。
   final Set<String>? defaultToolNames;
 
+  /// Ordered local skill IDs granted to this assistant.
+  final List<String> skillIds;
+
   /// Remote catalog identity and update settings. These are local marketplace
   /// metadata and are deliberately not part of the assistant prompt schema.
   final String? remoteCatalogUrl;
@@ -274,6 +277,7 @@ class Assistant {
     this.defaultModelId,
     this.defaultProviderName,
     this.defaultToolNames,
+    this.skillIds = const [],
     this.remoteCatalogUrl,
     this.remoteFileUrl,
     this.remoteAssistantId,
@@ -327,6 +331,7 @@ class Assistant {
         // 非 null 时总是写出（含空集合）：区分"配置过但全关"与"从未配置"。
         if (defaultToolNames != null)
           'defaultToolNames': defaultToolNames!.toList(),
+        if (skillIds.isNotEmpty) 'skillIds': skillIds,
         if (remoteCatalogUrl != null) 'remoteCatalogUrl': remoteCatalogUrl,
         if (remoteFileUrl != null) 'remoteFileUrl': remoteFileUrl,
         if (remoteAssistantId != null) 'remoteAssistantId': remoteAssistantId,
@@ -416,6 +421,7 @@ class Assistant {
       defaultModelId: map['defaultModelId'] as String?,
       defaultProviderName: map['defaultProviderName'] as String?,
       defaultToolNames: defaultToolNames,
+      skillIds: (map['skillIds'] as List?)?.whereType<String>().toList() ?? const [],
       remoteCatalogUrl: map['remoteCatalogUrl'] as String?,
       remoteFileUrl: map['remoteFileUrl'] as String?,
       remoteAssistantId: map['remoteAssistantId'] as String?,
@@ -475,6 +481,7 @@ class Assistant {
     bool clearDefaultProviderName = false,
     Set<String>? defaultToolNames,
     bool clearDefaultToolNames = false,
+    List<String>? skillIds,
     String? remoteCatalogUrl,
     String? remoteFileUrl,
     String? remoteAssistantId,
@@ -535,6 +542,7 @@ class Assistant {
         defaultToolNames: clearDefaultToolNames
             ? null
             : defaultToolNames ?? this.defaultToolNames,
+        skillIds: skillIds ?? this.skillIds,
         remoteCatalogUrl: remoteCatalogUrl ?? this.remoteCatalogUrl,
         remoteFileUrl:
             clearRemoteFileUrl ? null : remoteFileUrl ?? this.remoteFileUrl,

@@ -7417,5 +7417,122 @@
   "mermaidWorkspaceBar": "막대",
   "mermaidWorkspaceCommand": "명령",
   "mermaidWorkspaceProcessor": "프로세서",
-  "mermaidWorkspaceReadmodel": "읽기 모델"
+  "mermaidWorkspaceReadmodel": "읽기 모델",
+  "chatSkills": "스킬",
+  "chatSkillsClear": "선택한 스킬 지우기",
+  "skillPickerTitle": "스킬 선택",
+  "skillPickerSearch": "스킬 검색",
+  "skillPickerSelected": "{count}개 선택됨",
+  "skillPickerNew": "새 스킬",
+  "skillPickerManage": "스킬 관리",
+  "skillPickerEmpty": "아직 스킬이 없습니다. 새 스킬을 만들어 시작하세요.",
+  "skillPickerNoMatches": "일치하는 스킬이 없습니다.",
+  "skillNameLabel": "이름",
+  "skillDescriptionLabel": "설명(선택)",
+  "skillInstructionsLabel": "지침",
+  "skillCreateAction": "만들기",
+  "skillPickerOptions": "스킬 옵션",
+  "skillPickerCancel": "취소",
+  "skillPickerDone": "완료",
+  "@skillPickerSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skillEditTitle": "스킬 편집",
+  "skillSaveAction": "변경 사항 저장",
+  "skillRevision": "개정 {revision}",
+  "skillDuplicateAction": "복제",
+  "@skillRevision": {
+    "placeholders": {
+      "revision": {
+        "type": "int"
+      }
+    }
+  },
+  "skillPickerMissingHelp": "이 스킬은 로컬 라이브러리에서 사용할 수 없습니다.",
+  "skillUnavailable": "사용할 수 없는 스킬: {id}",
+  "skillImportAction": "스킬 가져오기",
+  "skillImportPreviewTitle": "가져오기 미리보기",
+  "skillImportConflict": "\"{name}\" 이름의 스킬이 이미 있습니다.",
+  "skillImportCopyAction": "복사본으로 가져오기",
+  "skillImportReplaceAction": "기존 스킬 바꾸기",
+  "skillExportAction": "SKILL.md 내보내기",
+  "skillDeleteTitle": "스킬 삭제",
+  "skillDeleteConfirm": "\"{name}\"을(를) 삭제할까요?",
+  "skillDeleteReferenced": "\"{name}\" 스킬을 사용하는 어시스턴트:",
+  "skillDeleteUnlinkNotice": "삭제하면 나열된 각 어시스턴트에 사용할 수 없는 스킬 참조가 남습니다.",
+  "skillDeleteAction": "삭제",
+  "skillBackupSafetyNotice": "변경 전에 백업을 저장합니다.",
+  "skillRestoreTitle": "스킬 라이브러리 복원",
+  "skillRestoreConfirmTitle": "복원 확인",
+  "skillRestoreConfirm": "이 백업의 스킬 {count}개로 현재 라이브러리를 바꿀까요?",
+  "skillNoBackup": "사용 가능한 스킬 백업이 없습니다.",
+  "skillBackupEntry": "백업 {index}",
+  "skillOperationFailed": "스킬 작업 실패",
+  "@skillUnavailable": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillImportConflict": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillDeleteConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillDeleteReferenced": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillRestoreConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@skillBackupEntry": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "assistantSkillsTitle": "기술",
+  "assistantCapabilitiesTitle": "기능",
+  "assistantSelectedSkillCount": "{count}개 선택됨",
+  "@assistantSelectedSkillCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "chatSkillsUnavailable": "선택한 스킬을 이 어시스턴트에서 사용할 수 없습니다.",
+  "chatSkillsFailed": "선택한 스킬을 불러오지 못했습니다. 입력 내용은 유지됩니다.",
+  "chatSkillsTooLong": "선택한 스킬이 요청 크기 제한을 초과합니다.",
+  "chatSkillsSizeEstimate": "약 {count}자",
+  "@chatSkillsSizeEstimate": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -7417,5 +7417,122 @@
   "mermaidWorkspaceBar": "Balken",
   "mermaidWorkspaceCommand": "Befehl",
   "mermaidWorkspaceProcessor": "Prozessor",
-  "mermaidWorkspaceReadmodel": "Lesemodell"
+  "mermaidWorkspaceReadmodel": "Lesemodell",
+  "chatSkills": "Fähigkeiten",
+  "chatSkillsClear": "Ausgewählte Fähigkeiten löschen",
+  "skillPickerTitle": "Skills auswählen",
+  "skillPickerSearch": "Skills suchen",
+  "skillPickerSelected": "{count} ausgewählt",
+  "skillPickerNew": "Neuer Skill",
+  "skillPickerManage": "Skills verwalten",
+  "skillPickerEmpty": "Noch keine Skills. Erstelle einen Skill, um zu beginnen.",
+  "skillPickerNoMatches": "Keine passenden Skills.",
+  "skillNameLabel": "Name",
+  "skillDescriptionLabel": "Beschreibung (optional)",
+  "skillInstructionsLabel": "Anweisungen",
+  "skillCreateAction": "Erstellen",
+  "skillPickerOptions": "Skilloptionen",
+  "skillPickerCancel": "Abbrechen",
+  "skillPickerDone": "Fertig",
+  "@skillPickerSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skillEditTitle": "Skill bearbeiten",
+  "skillSaveAction": "Änderungen speichern",
+  "skillRevision": "Revision {revision}",
+  "skillDuplicateAction": "Duplizieren",
+  "@skillRevision": {
+    "placeholders": {
+      "revision": {
+        "type": "int"
+      }
+    }
+  },
+  "skillPickerMissingHelp": "Dieser Skill ist in der lokalen Bibliothek nicht verfügbar.",
+  "skillUnavailable": "Nicht verfügbarer Skill: {id}",
+  "skillImportAction": "Skill importieren",
+  "skillImportPreviewTitle": "Skillimport prüfen",
+  "skillImportConflict": "Ein Skill namens „{name}“ ist bereits vorhanden.",
+  "skillImportCopyAction": "Als Kopie importieren",
+  "skillImportReplaceAction": "Vorhandenen Skill ersetzen",
+  "skillExportAction": "SKILL.md exportieren",
+  "skillDeleteTitle": "Skill löschen",
+  "skillDeleteConfirm": "„{name}“ löschen?",
+  "skillDeleteReferenced": "„{name}“ wird von diesen Assistenten verwendet:",
+  "skillDeleteUnlinkNotice": "Beim Löschen bleibt in jedem aufgeführten Assistenten ein nicht verfügbarer Skillverweis zurück.",
+  "skillDeleteAction": "Löschen",
+  "skillBackupSafetyNotice": "Vor dieser Änderung wird eine Sicherung gespeichert.",
+  "skillRestoreTitle": "Skillbibliothek wiederherstellen",
+  "skillRestoreConfirmTitle": "Wiederherstellung bestätigen",
+  "skillRestoreConfirm": "Die aktuelle Bibliothek durch {count} Skills aus dieser Sicherung ersetzen?",
+  "skillNoBackup": "Keine Skillbibliothek-Sicherungen verfügbar.",
+  "skillBackupEntry": "Sicherung {index}",
+  "skillOperationFailed": "Skillvorgang fehlgeschlagen",
+  "@skillUnavailable": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillImportConflict": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillDeleteConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillDeleteReferenced": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillRestoreConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@skillBackupEntry": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "assistantSkillsTitle": "Fähigkeiten",
+  "assistantCapabilitiesTitle": "Fähigkeiten",
+  "assistantSelectedSkillCount": "{count} ausgewählt",
+  "@assistantSelectedSkillCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "chatSkillsUnavailable": "Die ausgewählten Fähigkeiten sind für diesen Assistenten nicht mehr verfügbar.",
+  "chatSkillsFailed": "Die ausgewählten Fähigkeiten konnten nicht geladen werden. Dein Entwurf bleibt erhalten.",
+  "chatSkillsTooLong": "Die ausgewählten Fähigkeiten überschreiten die Anfragegröße.",
+  "chatSkillsSizeEstimate": "~{count} Zeichen",
+  "@chatSkillsSizeEstimate": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

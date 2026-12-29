@@ -25,6 +25,7 @@ import 'chat_service_shared.dart' show setNestedParam;
 import 'chat_retry_policy.dart' show retryRateLimitedStream;
 import 'mcp_client.dart';
 import 'app_log_service.dart';
+import 'skill_tool_service.dart';
 
 part 'chat_service_tools.dart';
 part 'chat_service_streaming.dart';
@@ -468,6 +469,31 @@ class ChatService {
   /// request body alongside model-level custom params.
   void setAssistantCustomParams(List<CustomParameter>? params) {
     _assistantCustomParams = params;
+  }
+
+  /// IDs allowed for this assistant during the current request.
+  Set<String> _authorizedSkillIds = const {};
+  Set<String> _manualSkillIds = const {};
+  bool _loadSkillToolEnabled = false;
+  final Set<String> _loadedSkillIds = {};
+  final Set<String> _skillContentsForRedaction = {};
+  SkillToolRequestBudget? _skillRequestBudget;
+
+  void setSkillAccess({
+    required Iterable<String> allowedIds,
+    Iterable<String> manualIds = const [],
+    bool loadToolEnabled = false,
+    int initialChars = 0,
+  }) {
+    _authorizedSkillIds = Set<String>.unmodifiable(allowedIds);
+    _manualSkillIds = Set<String>.unmodifiable(manualIds);
+    _loadSkillToolEnabled = loadToolEnabled;
+    _skillRequestBudget = SkillToolRequestBudget(
+      allowedIds: _authorizedSkillIds,
+      manualIds: _manualSkillIds,
+      initialChars: initialChars,
+      maxChars: SkillToolService.maxManualPromptChars,
+    );
   }
 
   /// Optional assistant system prompt to prepend to API messages.

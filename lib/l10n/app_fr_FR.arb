@@ -7417,5 +7417,122 @@
   "mermaidWorkspaceBar": "Barre",
   "mermaidWorkspaceCommand": "Commande",
   "mermaidWorkspaceProcessor": "Processeur",
-  "mermaidWorkspaceReadmodel": "Modèle de lecture"
+  "mermaidWorkspaceReadmodel": "Modèle de lecture",
+  "chatSkills": "Compétences",
+  "chatSkillsClear": "Effacer les compétences sélectionnées",
+  "skillPickerTitle": "Choisir des compétences",
+  "skillPickerSearch": "Rechercher des compétences",
+  "skillPickerSelected": "{count} sélectionnée(s)",
+  "skillPickerNew": "Nouvelle compétence",
+  "skillPickerManage": "Gérer les compétences",
+  "skillPickerEmpty": "Aucune compétence. Créez-en une pour commencer.",
+  "skillPickerNoMatches": "Aucune compétence correspondante.",
+  "skillNameLabel": "Nom",
+  "skillDescriptionLabel": "Description (facultative)",
+  "skillInstructionsLabel": "Instructions",
+  "skillCreateAction": "Créer",
+  "skillPickerOptions": "Options des compétences",
+  "skillPickerCancel": "Annuler",
+  "skillPickerDone": "Terminé",
+  "@skillPickerSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skillEditTitle": "Modifier la compétence",
+  "skillSaveAction": "Enregistrer les modifications",
+  "skillRevision": "Révision {revision}",
+  "skillDuplicateAction": "Dupliquer",
+  "@skillRevision": {
+    "placeholders": {
+      "revision": {
+        "type": "int"
+      }
+    }
+  },
+  "skillPickerMissingHelp": "Cette compétence est indisponible dans la bibliothèque locale.",
+  "skillUnavailable": "Compétence indisponible : {id}",
+  "skillImportAction": "Importer une compétence",
+  "skillImportPreviewTitle": "Vérifier l’importation",
+  "skillImportConflict": "Une compétence nommée « {name} » existe déjà.",
+  "skillImportCopyAction": "Importer une copie",
+  "skillImportReplaceAction": "Remplacer la compétence existante",
+  "skillExportAction": "Exporter SKILL.md",
+  "skillDeleteTitle": "Supprimer la compétence",
+  "skillDeleteConfirm": "Supprimer « {name} » ?",
+  "skillDeleteReferenced": "« {name} » est utilisée par ces assistants :",
+  "skillDeleteUnlinkNotice": "La suppression laissera une référence indisponible dans chaque assistant indiqué.",
+  "skillDeleteAction": "Supprimer",
+  "skillBackupSafetyNotice": "Une sauvegarde est enregistrée avant cette modification.",
+  "skillRestoreTitle": "Restaurer la bibliothèque",
+  "skillRestoreConfirmTitle": "Confirmer la restauration",
+  "skillRestoreConfirm": "Remplacer la bibliothèque actuelle par les {count} compétences de cette sauvegarde ?",
+  "skillNoBackup": "Aucune sauvegarde disponible.",
+  "skillBackupEntry": "Sauvegarde {index}",
+  "skillOperationFailed": "Échec de l’opération",
+  "@skillUnavailable": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillImportConflict": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillDeleteConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillDeleteReferenced": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillRestoreConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@skillBackupEntry": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "assistantSkillsTitle": "Compétences",
+  "assistantCapabilitiesTitle": "Capacités",
+  "assistantSelectedSkillCount": "{count} sélectionnées",
+  "@assistantSelectedSkillCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "chatSkillsUnavailable": "Les compétences sélectionnées ne sont plus disponibles pour cet assistant.",
+  "chatSkillsFailed": "Impossible de charger les compétences sélectionnées. Votre brouillon est conservé.",
+  "chatSkillsTooLong": "Les compétences sélectionnées dépassent la taille maximale de la requête.",
+  "chatSkillsSizeEstimate": "~{count} caractères",
+  "@chatSkillsSizeEstimate": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

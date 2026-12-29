@@ -28,6 +28,8 @@ import 'package:stroom/widgets/image_preview_dialog.dart';
 import 'package:stroom/models/tool_call.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/services/chat_protocol.dart';
+import 'package:stroom/pages/assistant/skill_picker.dart';
+import 'package:stroom/services/skill_library.dart';
 
 import 'package:stroom/services/chat_adapter.dart' show AvailableModel;
 import 'package:stroom/utils/provider_model_identity.dart';
@@ -55,6 +57,7 @@ const chatComposerTapRegionGroupId = ValueKey('chat-composer-tap-region');
 
 class ChatComposerWidget extends ConsumerStatefulWidget {
   final void Function(String text, List<Attachment> attachments) onSend;
+  final Future<bool> Function(String text, List<Attachment> attachments, List<String> skillIds)? onSendWithSkillIds;
 
   /// Check the live topic and history lock before clearing a submitted draft.
   final bool Function()? canSubmit;
@@ -70,6 +73,8 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
   final ValueChanged<int> onModelSelected;
   final ValueChanged<String>? onModelIdentitySelected;
   final String? conversationId;
+  final String? assistantId;
+  final List<String> skillIds;
   final String initialDraftText;
 
   /// 该对话未发送的附件草稿（按对话隔离，与 [initialDraftText] 一起
@@ -121,6 +126,7 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
   const ChatComposerWidget({
     super.key,
     required this.onSend,
+    this.onSendWithSkillIds,
     required this.onStop,
     this.canSubmit,
     this.onPreviewAttachment,
@@ -134,6 +140,8 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
     required this.onModelSelected,
     this.onModelIdentitySelected,
     this.conversationId,
+    this.assistantId,
+    this.skillIds = const [],
     this.initialDraftText = '',
     this.initialDraftAttachments = const [],
     this.onModelsReordered,
@@ -176,6 +184,9 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   final _textController = TextEditingController();
   final _focusNode = FocusNode();
   final List<Attachment> _pendingAttachments = [];
+  List<String> _selectedSkillIds = const [];
+  bool _sendingSkillMessage = false;
+  int _selectedSkillSizeEstimate = 0;
   final List<_PendingAttachmentImport> _pendingAttachmentImports = [];
   final Map<String, Uint8List> _pendingImageBytes = {};
   final GlobalKey _composerKey = GlobalKey();
@@ -200,6 +211,21 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
       for (final route in routes) {
         if (route.isActive) route.navigator?.removeRoute(route);
       }
+    });
+  }
+
+  void _setSelectedSkillIds(List<String> ids, {int sizeEstimate = 0}) {
+    if (!mounted) return;
+    setState(() {
+      _selectedSkillIds = ids;
+      _selectedSkillSizeEstimate = sizeEstimate;
+    });
+  }
+
+  void _clearSelectedSkillIds() {
+    setState(() {
+      _selectedSkillIds = const [];
+      _selectedSkillSizeEstimate = 0;
     });
   }
 
@@ -424,6 +450,14 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   @override
   void didUpdateWidget(ChatComposerWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.conversationId != widget.conversationId ||
+        oldWidget.assistantId != widget.assistantId) {
+      _selectedSkillIds = const [];
+      _selectedSkillSizeEstimate = 0;
+    } else if (!listEquals(oldWidget.skillIds, widget.skillIds)) {
+      _selectedSkillIds =
+          _selectedSkillIds.where(widget.skillIds.contains).toList();
+    }
     if (oldWidget.conversationId != widget.conversationId ||
         oldWidget.editingMessageId != widget.editingMessageId) {
       _invalidateFullscreenEditor();
