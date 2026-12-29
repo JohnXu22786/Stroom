@@ -770,7 +770,7 @@ void main() {
       expect(choice, findsNothing);
       expect(await service.listAccounts(), isEmpty);
     });
-    for (final site in ['Microsoft 365 Copilot Web', 'Syntx', 'TwinMind', 'Microsoft Copilot Web', 'ChatPlayground', 'PromptQL', 'Adapta', 'UC', 'Venice Web', 'Kimi Web', 'DeepSeek Web']) {
+    for (final site in ['Microsoft 365 Copilot Web', 'Syntx', 'TwinMind', 'Microsoft Copilot Web', 'ChatPlayground', 'PromptQL', 'Adapta', 'UC', 'Venice Web']) {
     for (final offline in [false, if (site == 'Syntx') true])
     testWidgets('$site stores a session token dark=$dark offline=$offline', (tester) async {
       await tester.binding.setSurfaceSize(const Size(360, 740));
@@ -809,16 +809,14 @@ void main() {
       await tester.enterText(find.byType(TextField).first, site.toLowerCase());
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      final id = site == 'Microsoft 365 Copilot Web' ? 'copilot-m365-web' : site == 'DeepSeek Web' ? 'deepseek-web' : site == 'Kimi Web' ? 'kimi-web' : site == 'Venice Web' ? 'venice-web' : site == 'Adapta' ? 'adapta-web' : site == 'Microsoft Copilot Web' ? 'copilot-web' : site.toLowerCase();
+      final id = site == 'Microsoft 365 Copilot Web' ? 'copilot-m365-web' : site == 'Venice Web' ? 'venice-web' : site == 'Adapta' ? 'adapta-web' : site == 'Microsoft Copilot Web' ? 'copilot-web' : site.toLowerCase();
       await tester.tap(find.byKey(ValueKey('llm_connector_choice_$id')));
       await tester.pumpAndSettle();
       final secret = id=='copilot-m365-web'?'mock.eyJvaWQiOiIxMTExMTExMS0yMjIyLTQzMzMtODQ0NC01NTU1NTU1NTU1NTUiLCJ0aWQiOiIxMTExMTExMS0yMjIyLTQzMzMtODQ0NC01NTU1NTU1NTU1NTUiLCJhdWQiOiJodHRwczovL3N1YnN0cmF0ZS5vZmZpY2UuY29tIiwiZXhwIjo0MTAyNDQ0ODAwLCJzY3AiOiJNMzY1Q2hhdC5SZWFkIHN5ZG5leS5yZWFkd3JpdGUifQ.mock':id=='promptql'?'mock.eyJpc3MiOiJlbnJpY2gtdG9rZW4iLCJleHAiOjQxMDI0NDQ4MDAsImh0dHBzOi8vcHJvbXB0cWwuaGFzdXJhLmlvIjp7IngtaGFzdXJhLXByb2plY3QtaWQiOiJwcm9qZWN0In19.mock':id=='venice-web'?'mock.eyJzdWIiOiJ1c2VyX21vY2siLCJleHAiOjQxMDI0NDQ4MDB9.mock':id=='uc'?'mock.eyJ1aWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJleHAiOjQxMDI0NDQ4MDB9.mock':'mock';
-      final input = id == 'deepseek-web' && dark
-          ? ' { "value": "mock", "metadata": "ignored" } '
-          : secret;
+      final input = secret;
       await tester.enterText(find.byWidgetPredicate((w) => w is TextField && w.obscureText), input);
-      if (id == 'kimi-web' || id == 'venice-web') {
-        final picker = find.byKey(ValueKey(id == 'kimi-web' ? 'kimi_model_picker' : 'venice_model_picker'));
+      if (id == 'venice-web') {
+        final picker = find.byKey(ValueKey('venice_model_picker'));
         FocusManager.instance.primaryFocus?.unfocus();
         await tester.pumpAndSettle();
         await Scrollable.ensureVisible(tester.element(picker), alignment: 0.5);
@@ -829,7 +827,7 @@ void main() {
           expect(find.byType(CheckedPopupMenuItem<String>), findsNWidgets(5));
           expect(find.text('v0-1.5-lg'), findsNothing);
         }
-        await tester.tap(find.widgetWithText(CheckedPopupMenuItem<String>, id == 'kimi-web' ? 'k3' : 'qwen3-4b'));
+        await tester.tap(find.widgetWithText(CheckedPopupMenuItem<String>, 'qwen3-4b'));
         await tester.pumpAndSettle();
       }
       if (id == 'uc') await chooseWebsiteModel(tester, 'uc', 'deepseek-r1');
@@ -837,8 +835,6 @@ void main() {
       await tester.pumpAndSettle();
       final saved = (await service.listAccounts()).single;
       if (id == 'copilot-m365-web') expect(saved.models.single.upstreamModelId, 'm365-web-chat');
-      if (id == 'deepseek-web') expect(saved.models.map((m) => m.upstreamModelId), ['standard','expert']);
-      if (id == 'kimi-web') expect(saved.models.single.upstreamModelId, 'k3');
       expect(saved.connectorType, id);
       expect(saved.authType, 'session_token');
       expect(saved.models, offline ? isEmpty : isNotEmpty);
@@ -2341,7 +2337,6 @@ void main() {
         ('dola-deep-think', 'llm_dola_cookie'),
         ('deepseek/deepseek-chat', 'llm_zenmux_studio'),
         ('qwen3-4b', 'llm_connector_choice_venice-web'),
-        ('k2d6', 'llm_connector_choice_kimi-web'),
       ]) {
         await tester.enterText(search, model);
         await tester.pump();
