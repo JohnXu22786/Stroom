@@ -283,22 +283,32 @@ class _WidgetDirectory extends DirectoryStore {
           destinationKey.startsWith('$sourceKey/')) {
         throw ArgumentError.value(destination);
       }
+      final parent = p.posix.dirname(destination);
+      final parentPath = parent == '.' ? '' : parent;
+      if (!Directory(_path(parentPath)).existsSync()) {
+        throw DirectoryEntryUnavailable('Missing or unsafe entry: $parentPath');
+      }
       var targetPath = destination;
-      if (FileSystemEntity.typeSync(_path(targetPath), followLinks: false) !=
-          FileSystemEntityType.notFound) {
+      bool occupied(String path) {
+        final name = p.posix.basename(path);
+        return FileSystemEntity.typeSync(_path(path), followLinks: false) !=
+                FileSystemEntityType.notFound ||
+            Directory(_path(parentPath)).listSync(followLinks: false).any(
+                (entry) =>
+                    directoryPathKey(p.basename(entry.path)) ==
+                    directoryPathKey(name));
+      }
+
+      if (occupied(targetPath)) {
         if (exact) throw DirectoryConflict(destination);
-        final parent = p.posix.dirname(destination);
         final name = p.posix.basename(destination);
         var number = 2;
         do {
           final candidate = '$name ($number)';
           number++;
-          targetPath = parent == '.' ? candidate : '$parent/$candidate';
-        } while (FileSystemEntity.typeSync(
-              _path(targetPath),
-              followLinks: false,
-            ) !=
-            FileSystemEntityType.notFound);
+          targetPath =
+              parentPath.isEmpty ? candidate : '$parentPath/$candidate';
+        } while (occupied(targetPath));
       }
       final target = Directory(_path(targetPath));
       void copyDirectory(Directory from, Directory to) {

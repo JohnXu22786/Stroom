@@ -161,6 +161,11 @@ void main() {
         store.copy('trip', 'trip/backup', folder: true),
         throwsArgumentError,
       );
+      await expectLater(
+        store.copy('trip', 'missing/backup', folder: true),
+        throwsA(isA<DirectoryEntryUnavailable>()),
+      );
+      expect(await store.copy('trip', 'a', folder: true), 'a (2)');
       expect(
         await store.copy('trip', ' A/trip', folder: true),
         ' A/trip (2)',
