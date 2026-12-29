@@ -14,7 +14,6 @@ import 'package:stroom/services/snapshot_service.dart';
 import 'package:stroom/services/storage_service.dart';
 import 'package:stroom/utils/app_version.dart';
 import 'package:stroom/utils/file_manifest.dart';
-import 'package:stroom/utils/web_file_store.dart';
 
 final class _DocumentsDirectory extends PathProviderPlatform {
   _DocumentsDirectory(this.path);
@@ -23,36 +22,6 @@ final class _DocumentsDirectory extends PathProviderPlatform {
 
   @override
   Future<String?> getApplicationDocumentsPath() async => path;
-}
-
-final class _RealIO extends IOOverrides {}
-
-final class _FailingMigrationStagedFile extends Fake implements File {
-  _FailingMigrationStagedFile(this.file, this.destinationPath);
-
-  final File file;
-  final String destinationPath;
-
-  @override
-  String get path => file.path;
-
-  @override
-  Future<bool> exists() => file.exists();
-
-  @override
-  Future<File> rename(String newPath) async {
-    if (p.normalize(newPath) == p.normalize(destinationPath)) {
-      throw FileSystemException('Injected migration destination failure', path);
-    }
-    return file.rename(newPath);
-  }
-
-  @override
-  Future<FileSystemEntity> delete({bool recursive = false}) =>
-      file.delete(recursive: recursive);
-
-  @override
-  Future<String> resolveSymbolicLinks() => file.resolveSymbolicLinks();
 }
 
 final class _FailingDeleteFile extends Fake implements File {
@@ -91,6 +60,18 @@ final class _FailingListDirectory extends Fake implements Directory {
       Stream.error(
         FileSystemException('Injected cache directory read failure', path),
       );
+}
+
+Future<void> _cleanupLegacyFiles({bool includeAttachments = true}) async {
+  final wasEnabled = DirectoryMode.enabled;
+  DirectoryMode.enabled = false;
+  try {
+    await DataSafetyManager.cleanupOrphans(
+      includeAttachments: includeAttachments,
+    );
+  } finally {
+    DirectoryMode.enabled = wasEnabled;
+  }
 }
 
 void main() {
@@ -287,9 +268,8 @@ void main() {
       expect(after.state, DataSafetyState.normal);
     });
 
-    test(
-        'cleanupOrphans deletes unreferenced files older than 3 days '
-        'and keeps referenced/new ones', () async {
+    test('cleanupOrphans preserves ordinary attachments and removes old media',
+        () async {
       // 引用：附件 basename + 媒体 hash
       SharedPreferences.setMockInitialValues({
         'conversations':
@@ -323,6 +303,10 @@ void main() {
       await refMedia.writeAsString('x');
       await refMedia.setLastModified(oldReferencedTs);
 
+      final orphanMedia = File(p.join(picturesDir.path, 'orphan_hash.jpg'));
+      await orphanMedia.writeAsString('x');
+      await orphanMedia.setLastModified(oldReferencedTs);
+
       // 无引用且超 3 天 → 删除
       final orphan = File(p.join(attachmentsDir.path, 'orphan_old.jpg'));
       await orphan.writeAsString('x');
@@ -333,14 +317,17 @@ void main() {
       await fresh.writeAsString('x');
       await fresh.setLastModified(DateTime.now());
 
-      await DataSafetyManager.cleanupOrphans(includeAttachments: false);
+      await _cleanupLegacyFiles(includeAttachments: false);
       expect(await orphan.exists(), isTrue,
-          reason: 'An old file can be a renamed recovery candidate');
-      await DataSafetyManager.cleanupOrphans();
+          reason: 'ordinary attachment files are never garbage-collected');
+      await _cleanupLegacyFiles();
 
       expect(await referenced.exists(), isTrue, reason: '被引用的文件不能删');
       expect(await refMedia.exists(), isTrue, reason: '被引用的媒体文件不能删');
-      expect(await orphan.exists(), isFalse, reason: '无引用且超 3 天应删除');
+      expect(await orphan.exists(), isTrue,
+          reason: 'old ordinary attachment files remain user data');
+      expect(await orphanMedia.exists(), isFalse,
+          reason: 'managed old media files remain eligible for cleanup');
       expect(await fresh.exists(), isTrue, reason: '3 天缓冲内的文件应保留');
     });
 
@@ -366,7 +353,7 @@ void main() {
       await original.writeAsString('original attachment');
       await original.setLastModified(oldTimestamp);
 
-      await DataSafetyManager.cleanupOrphans();
+      await _cleanupLegacyFiles();
 
       expect(await agedCache.exists(), isFalse,
           reason: 'aged unreferenced compressed caches are reclaimable');
@@ -410,7 +397,7 @@ void main() {
       await original.writeAsString('legacy original attachment');
       await original.setLastModified(oldTimestamp);
 
-      await DataSafetyManager.cleanupOrphans();
+      await _cleanupLegacyFiles();
 
       expect(await agedCache.exists(), isFalse,
           reason: 'aged caches are disposable despite a referenced basename');
@@ -447,7 +434,7 @@ void main() {
 
       final outerZone = Zone.current;
       await IOOverrides.runZoned(() async {
-        await DataSafetyManager.cleanupOrphans();
+        await _cleanupLegacyFiles();
       }, createDirectory: (path) {
         final delegate = outerZone.run(() => Directory(path));
         if (p.normalize(path) == p.normalize(unreadableDir.path)) {
@@ -490,7 +477,7 @@ void main() {
       await Link(p.join(attachmentsDir.path, 'temp_compressed'))
           .create(cacheTarget.path);
 
-      await DataSafetyManager.cleanupOrphans();
+      await _cleanupLegacyFiles();
 
       expect(await agedCache.exists(), isTrue,
           reason: 'a symlink target outside the cache namespace is untouched');
@@ -521,7 +508,7 @@ void main() {
         rethrow;
       }
 
-      await DataSafetyManager.cleanupOrphans();
+      await _cleanupLegacyFiles();
 
       expect(await agedOrphan.exists(), isTrue,
           reason: 'managed media root symlinks must not expose external files');
@@ -553,7 +540,7 @@ void main() {
         await unjournaledBackup.setLastModified(oldTimestamp);
         await journal.setLastModified(oldTimestamp);
 
-        await DataSafetyManager.cleanupOrphans();
+        await _cleanupLegacyFiles();
 
         expect(await journal.exists(), isTrue);
         expect(await journaledBackup.exists(), isTrue);
@@ -561,68 +548,35 @@ void main() {
       },
     );
 
-    test(
-      'cleanupOrphans preserves legacy audio after migration write failure',
-      () async {
-        const hash = 'legacy_audio_hash';
-        const format = 'wa%v';
-        await ManifestDatabase.insertAudioRecord({
-          'id': 'legacy_audio_1',
-          'name': 'legacy audio',
-          'hash': hash,
-          'format': format,
-          'createdAt': DateTime.now().toIso8601String(),
-          'size': 100,
-          'folder': '',
-          'sourceText': '',
-          'duration': 1,
-        });
-        WebFileStore.disableTestMode();
-        addTearDown(WebFileStore.enableTestMode);
+    test('cleanupOrphans preserves a referenced legacy audio file', () async {
+      const hash = 'legacy_audio_hash';
+      const format = 'wa%v';
+      await ManifestDatabase.insertAudioRecord({
+        'id': 'legacy_audio_1',
+        'name': 'legacy audio',
+        'hash': hash,
+        'format': format,
+        'createdAt': DateTime.now().toIso8601String(),
+        'size': 100,
+        'folder': '',
+        'sourceText': '',
+        'duration': 1,
+      });
 
-        final audioDir = Directory(p.join(appDir, 'tts_audio'));
-        await audioDir.create(recursive: true);
-        const legacyName = '$hash.$format';
-        final legacyAudio = File(p.join(audioDir.path, legacyName));
-        await legacyAudio.writeAsString('only surviving audio copy');
-        final storageName = AudioRecord.storageFileNameFor(
-          hash: hash,
-          format: format,
-        );
-        final destinationPath = p.join(audioDir.path, storageName);
-        final realIO = IOOverrides.current ?? _RealIO();
-        await IOOverrides.runZoned(
-          () => FileManifest.loadRecords(),
-          createFile: (path) {
-            final file = realIO.createFile(path);
-            return p.basename(path).startsWith('.audio-migration-')
-                ? _FailingMigrationStagedFile(file, destinationPath)
-                : file;
-          },
-        );
-        expect(await legacyAudio.exists(), isTrue,
-            reason: 'failed destination migration must retain its source');
-        expect(await File(destinationPath).exists(), isFalse,
-            reason:
-                'the injected migration write failure blocks the destination');
-        await legacyAudio.setLastModified(
-          DateTime.now().subtract(const Duration(days: 10)),
-        );
+      final audioDir = Directory(p.join(appDir, 'tts_audio'));
+      await audioDir.create(recursive: true);
+      const legacyName = '$hash.$format';
+      final legacyAudio = File(p.join(audioDir.path, legacyName));
+      await legacyAudio.writeAsString('legacy audio');
+      await legacyAudio.setLastModified(
+        DateTime.now().subtract(const Duration(days: 10)),
+      );
 
-        await DataSafetyManager.cleanupOrphans();
+      await _cleanupLegacyFiles();
 
-        expect(await legacyAudio.exists(), isTrue,
-            reason: 'the live record must keep its legacy source referenced');
-
-        await FileManifest.loadRecords();
-        expect(await legacyAudio.exists(), isFalse,
-            reason:
-                'a later successful migration retry removes the legacy file');
-        expect(await File(destinationPath).exists(), isTrue,
-            reason:
-                'a later successful migration retry writes the escaped file');
-      },
-    );
+      expect(await legacyAudio.exists(), isTrue,
+          reason: 'a referenced legacy audio source remains recoverable');
+    });
 
     test('cleanupOrphans keeps old audio with a Windows-invalid format',
         () async {
@@ -651,7 +605,7 @@ void main() {
         DateTime.now().subtract(const Duration(days: 10)),
       );
 
-      await DataSafetyManager.cleanupOrphans();
+      await _cleanupLegacyFiles();
 
       expect(await audio.exists(), isTrue,
           reason: 'aged audio stored under the manifest-safe name stays alive');

@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -6,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:stroom/services/attachment_storage.dart';
+import 'package:stroom/services/storage_service.dart';
 
 /// 测试用 PathProvider：把"应用文档目录"指向临时目录，让
 /// AttachmentStorage 的磁盘读写落到真实临时文件上（无需平台通道）。
@@ -25,11 +25,14 @@ void main() {
   late Directory tmpRoot;
 
   setUp(() {
+    AppStorage.resetCache();
+    AttachmentStorage.directoryMode = false;
     tmpRoot = Directory.systemTemp.createTempSync('stroom_att_storage_test_');
     PathProviderPlatform.instance = _FakePathProviderPlatform(tmpRoot.path);
   });
 
   tearDown(() {
+    AppStorage.resetCache();
     try {
       tmpRoot.deleteSync(recursive: true);
     } catch (_) {
@@ -67,75 +70,15 @@ void main() {
     });
   });
 
-  group('AttachmentStorage 压缩缓存操作顺序', () {
-    test('删除进行中重新保存同一缓存时，写入排在删除之后', () async {
-      const conversationId = 'cache-order-conversation';
-      const hash = 'same-image-hash';
-      final cached = <String, Uint8List>{
-        '$conversationId:$hash': Uint8List.fromList([1]),
-      };
-      final deleteStarted = Completer<void>();
-      final deleteGate = Completer<void>();
-      AttachmentStorage.deleteCompressedImageOverrideForTesting = ({
-        required conversationId,
-        required hash,
-      }) async {
-        deleteStarted.complete();
-        await deleteGate.future;
-        cached.remove('$conversationId:$hash');
-        return true;
-      };
-      // ignore: invalid_use_of_visible_for_testing_member
-      AttachmentStorage.saveCompressedImageOverrideForTesting = ({
-        required conversationId,
-        required hash,
-        required bytes,
-        required mimeType,
-      }) async {
-        cached['$conversationId:$hash'] = bytes;
-        return 'temp_compressed/$conversationId/$hash.png';
-      };
-
-      try {
-        final deletion = AttachmentStorage.deleteCompressedImage(
-          conversationId: conversationId,
-          hash: hash,
-        );
-        await deleteStarted.future;
-        final replacementBytes = Uint8List.fromList([2, 3]);
-        final save = AttachmentStorage.saveCompressedImage(
-          conversationId: conversationId,
-          hash: hash,
-          bytes: replacementBytes,
-          mimeType: 'image/png',
-        );
-
-        expect(cached['$conversationId:$hash'], [1]);
-        deleteGate.complete();
-        expect(await deletion, isTrue);
-        expect(await save, 'temp_compressed/$conversationId/$hash.png');
-        expect(cached['$conversationId:$hash'], replacementBytes);
-      } finally {
-        if (!deleteGate.isCompleted) deleteGate.complete();
-        // ignore: invalid_use_of_visible_for_testing_member
-        AttachmentStorage.resetOverridesForTesting();
-      }
-    });
-  });
-
   group('AttachmentStorage 编辑后附件存储', () {
-    test('saveEditedFile 返回 temp_edited/ 前缀路径，readFile 可读回（显示修复）', () async {
-      // 回归：编辑后的图片之前被存到系统临时目录，但 storagePath 是
-      // temp_edited/xxx —— AttachmentStorage.readFile 解析到附件目录，
-      // 文件不存在 → 气泡显示“无法加载文件”。
-      // 现在编辑后的文件与普通附件同目录存储，路径标记仍保留，
-      // readFile/deleteFile 必须能通过 basename 正确解析。
+    test('saveEditedFile stores in the attachment root and reads back',
+        () async {
       final edited = Uint8List.fromList(List.generate(1024, (i) => i % 251));
 
       final path = await AttachmentStorage.saveEditedFile('photo.jpg', edited);
 
-      expect(path.startsWith('temp_edited/'), isTrue,
-          reason: '编辑后附件必须保留 temp_edited/ 标记供清理逻辑识别');
+      expect(path.startsWith('attachments/'), isTrue,
+          reason: 'edited attachments use the ordinary attachment directory');
       final onDisk =
           File(p.join(tmpRoot.path, 'attachments', p.basename(path)));
       expect(await onDisk.exists(), isTrue, reason: '文件必须落在附件存储目录（而非系统临时目录）');
@@ -152,7 +95,7 @@ void main() {
           'a.png', Uint8List.fromList([4, 5, 6]));
 
       expect(p.dirname(normal), 'attachments');
-      expect(p.dirname(edited), 'temp_edited');
+      expect(p.dirname(edited), 'attachments');
       // 两者都通过 basename 解析到附件目录
       final normalFile =
           File(p.join(tmpRoot.path, 'attachments', p.basename(normal)));
@@ -180,128 +123,41 @@ void main() {
     });
   });
 
-  group('AttachmentStorage 图片压缩缓存', () {
-    test('saveCompressedImage/readCompressedImage 往返（JPEG 与 PNG 扩展名）',
+  group('AttachmentStorage 压缩缓存操作', () {
+    test('compressed image cache operations are no-ops in directory storage',
         () async {
-      final jpegBytes = Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3]);
-      final pngBytes =
-          Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
-
-      await AttachmentStorage.saveCompressedImage(
-        conversationId: 'conv-1',
-        hash: 'hash-jpeg',
-        bytes: jpegBytes,
-        mimeType: 'image/jpeg',
-      );
-      await AttachmentStorage.saveCompressedImage(
-        conversationId: 'conv-1',
-        hash: 'hash-png',
-        bytes: pngBytes,
-        mimeType: 'image/png',
-      );
-
-      // 物理布局：<附件目录>/temp_compressed/<convId>/<hash>.<ext>
-      final jpegFile = File(p.join(tmpRoot.path, 'attachments',
-          'temp_compressed', 'conv-1', 'hash-jpeg.jpg'));
-      final pngFile = File(p.join(tmpRoot.path, 'attachments',
-          'temp_compressed', 'conv-1', 'hash-png.png'));
-      expect(await jpegFile.exists(), isTrue, reason: 'JPEG 缓存按 .jpg 落盘');
-      expect(await pngFile.exists(), isTrue, reason: 'PNG 缓存按 .png 落盘');
-
-      final jpegBack = await AttachmentStorage.readCompressedImage(
-          conversationId: 'conv-1', hash: 'hash-jpeg');
-      expect(jpegBack, isNotNull);
-      expect(jpegBack!.bytes, jpegBytes);
-      expect(jpegBack.mimeType, 'image/jpeg');
-
-      final pngBack = await AttachmentStorage.readCompressedImage(
-          conversationId: 'conv-1', hash: 'hash-png');
-      expect(pngBack, isNotNull);
-      expect(pngBack!.bytes, pngBytes);
-      expect(pngBack.mimeType, 'image/png');
-    });
-
-    test('读取不存在的缓存 / 魔数与扩展名不符的损坏缓存返回 null', () async {
-      final missing = await AttachmentStorage.readCompressedImage(
-          conversationId: 'conv-1', hash: 'ghost');
-      expect(missing, isNull);
-
-      // 扩展名 .jpg 但内容不是 JPEG 魔数 → 视为损坏跳过
-      await AttachmentStorage.saveCompressedImage(
-        conversationId: 'conv-1',
-        hash: 'corrupt',
-        bytes: Uint8List.fromList([0x89, 0x50, 1, 2, 3]),
-        mimeType: 'image/jpeg',
-      );
-      final corrupt = await AttachmentStorage.readCompressedImage(
-          conversationId: 'conv-1', hash: 'corrupt');
-      expect(corrupt, isNull, reason: '魔数与扩展名不一致的缓存必须视为未命中');
-    });
-
-    test('deleteCompressedImage 清理两种扩展名', () async {
-      await AttachmentStorage.saveCompressedImage(
-        conversationId: 'conv-1',
-        hash: 'both',
-        bytes: Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0]),
-        mimeType: 'image/jpeg',
-      );
-      // 完整 8 字节 PNG 魔数：确保 .png 变体是"有效缓存"而非损坏文件，
-      // 否则删除前/后的读取都会因魔数校验失败而返回 null，
-      // .png 删除分支的回归将无法被测试捕获。
-      await AttachmentStorage.saveCompressedImage(
-        conversationId: 'conv-1',
-        hash: 'both',
-        bytes: Uint8List.fromList(
-            [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x01]),
-        mimeType: 'image/png',
-      );
-
-      // 删除前两个变体都真实可读（证明都是有效缓存）
-      expect(
-          await AttachmentStorage.readCompressedImage(
-              conversationId: 'conv-1', hash: 'both'),
-          isNotNull);
-
-      final deleted = await AttachmentStorage.deleteCompressedImage(
-          conversationId: 'conv-1', hash: 'both');
-
-      expect(deleted, isTrue);
-      expect(
-          await AttachmentStorage.readCompressedImage(
-              conversationId: 'conv-1', hash: 'both'),
+      final bytes = Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0]);
+      for (final conversationId in ['conv-a', 'conv-b']) {
+        expect(
+          await AttachmentStorage.saveCompressedImage(
+            conversationId: conversationId,
+            hash: 'same-hash',
+            bytes: bytes,
+            mimeType: 'image/jpeg',
+          ),
           isNull,
-          reason: '同一 hash 的 .jpg 与 .png 缓存都应被删除');
-    });
-
-    test('deleteConversationCompressedImages 只清理指定对话的缓存目录', () async {
-      await AttachmentStorage.saveCompressedImage(
-        conversationId: 'conv-a',
-        hash: 'h1',
-        bytes: Uint8List.fromList([0xFF, 0xD8, 0xFF]),
-        mimeType: 'image/jpeg',
-      );
-      await AttachmentStorage.saveCompressedImage(
-        conversationId: 'conv-b',
-        hash: 'h1',
-        bytes: Uint8List.fromList([0xFF, 0xD8, 0xFF]),
-        mimeType: 'image/jpeg',
-      );
-
-      await AttachmentStorage.deleteConversationCompressedImages('conv-a');
-
-      expect(
+        );
+        expect(
           await AttachmentStorage.readCompressedImage(
-              conversationId: 'conv-a', hash: 'h1'),
+            conversationId: conversationId,
+            hash: 'same-hash',
+          ),
           isNull,
-          reason: '被删除对话的缓存必须清空');
+        );
+        expect(
+          await AttachmentStorage.deleteCompressedImage(
+            conversationId: conversationId,
+            hash: 'same-hash',
+          ),
+          isFalse,
+        );
+      }
       expect(
-          await AttachmentStorage.readCompressedImage(
-              conversationId: 'conv-b', hash: 'h1'),
-          isNotNull,
-          reason: '其他对话的缓存不受影响（缓存按对话隔离）');
-      final convADir = Directory(
-          p.join(tmpRoot.path, 'attachments', 'temp_compressed', 'conv-a'));
-      expect(await convADir.exists(), isFalse, reason: '对话目录整体删除');
+        await Directory(p.join(tmpRoot.path, 'attachments', 'temp_compressed'))
+            .exists(),
+        isFalse,
+        reason: 'ordinary attachment storage does not materialize cache trees',
+      );
     });
 
     test('路径遍历 conversationId 不能保存、读取或删除缓存根目录外文件', () async {
