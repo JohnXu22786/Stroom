@@ -158,6 +158,7 @@ flutter:
   assets:
     - assets/images/
     - assets/icons/phosphor/
+    - assets/icons/mingcute/
     # Official prompts are versioned and loaded through this explicit
     # integration point; filenames are declared by catalog.json.
     - assets/official_assistants/
