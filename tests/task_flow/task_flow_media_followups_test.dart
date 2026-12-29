@@ -37,6 +37,7 @@ import 'package:stroom/task_flow/services/block_executors/chat_executor.dart';
 import 'package:stroom/task_flow/services/task_flow_execution_service.dart';
 import 'package:stroom/task_flow/services/task_flow_scheduler.dart';
 import 'package:stroom/task_flow/services/task_flow_validator.dart';
+import 'package:stroom/task_flow/services/task_flow_input_cleanup.dart';
 
 class _Documents extends PathProviderPlatform {
   _Documents(this.path);
@@ -54,6 +55,10 @@ class _Documents extends PathProviderPlatform {
     return path;
   }
 }
+
+Future<String> _storageVersion(String path) async =>
+    (await AttachmentStorage.directory)
+        .version(AttachmentStorage.relativePath(path)!);
 
 class _Flows extends TaskFlowNotifier {
   void changeInputType(String id, IOType type) {
@@ -184,6 +189,7 @@ void main() {
   }
 
   setUp(() async {
+    TaskFlowInputCleanup.beforeDiscardForTesting = null;
     trackedExecutions.clear();
     trackedBackgrounds.clear();
     SharedPreferences.setMockInitialValues({});
@@ -194,6 +200,7 @@ void main() {
     AppStorage.resetCache();
   });
   tearDown(() async {
+    TaskFlowInputCleanup.beforeDiscardForTesting = null;
     // Flow and background notifiers enqueue writes. Finish them while their
     // path provider still points at this test's temporary directory.
     for (final execution in trackedExecutions) {
@@ -434,6 +441,7 @@ void main() {
       inputMimeType: 'application/pdf',
       inputFileName: 'notes.pdf',
       inputStoragePath: storagePath,
+      inputFileVersion: await _storageVersion(storagePath),
     );
     final second = executions.addExecution(
       flowId: 'flow',
@@ -441,6 +449,7 @@ void main() {
       inputText: copy.path,
       inputFileName: 'notes.pdf',
       inputStoragePath: storagePath,
+      inputFileVersion: await _storageVersion(storagePath),
     );
     expect(await executions.persist(), isTrue);
     final restored = TaskFlowExecution.fromMap(
@@ -494,6 +503,7 @@ void main() {
       inputType: IOType.audio,
       inputFileName: 'recording.mp4',
       inputStoragePath: storagePath,
+      inputFileVersion: await _storageVersion(storagePath),
     );
     expect(await executions.persist(), isTrue);
     final restored =
@@ -532,7 +542,8 @@ void main() {
         flowId: 'flow',
         flowName: 'Retry',
         inputText: copy.path,
-        inputStoragePath: path);
+        inputStoragePath: path,
+        inputFileVersion: await _storageVersion(path));
     final queued = Completer<void>();
     final registered = notifier.withInputStoragePathLock(path, () async {
       final pending = notifier.addExecutions([retry]);
@@ -572,7 +583,8 @@ void main() {
           flowId: 'flow',
           flowName: 'Rejected',
           inputText: copy.path,
-          inputStoragePath: path)
+          inputStoragePath: path,
+          inputFileVersion: await _storageVersion(path))
     ]);
     expect(notifier.referencesInputStoragePath(path), isTrue);
     await notifier.entered.future.timeout(const Duration(seconds: 5));
@@ -586,7 +598,10 @@ void main() {
     }
     expect(notifier.execution('rejected'), isNull);
     expect(notifier.referencesInputStoragePath(path), isFalse);
-    await notifier.cleanupInputStoragePaths([path]);
+    await notifier.cleanupInputStoragePaths(
+      [path],
+      versions: {path: await _storageVersion(path)},
+    );
     expect(await copy.exists(), isFalse);
   });
 
@@ -608,7 +623,8 @@ void main() {
           inputText: copy.path,
           inputType: IOType.file,
           inputFileName: 'retained.pdf',
-          inputStoragePath: path);
+          inputStoragePath: path,
+          inputFileVersion: await _storageVersion(path));
       expect(await notifier.addExecutions([existing]), isTrue);
       notifier.holdNextWrite = true;
       final registration = notifier.addExecutions([
@@ -620,7 +636,8 @@ void main() {
             inputText: copy.path,
             inputType: IOType.file,
             inputFileName: 'retained.pdf',
-            inputStoragePath: path)
+            inputStoragePath: path,
+            inputFileVersion: await _storageVersion(path))
       ]);
       await notifier.entered.future.timeout(const Duration(seconds: 5));
       notifier.cancelExecution(existing.id);
@@ -663,6 +680,7 @@ void main() {
           flowName: 'Flow $i',
           inputText: copy.path,
           inputStoragePath: storagePath,
+          inputFileVersion: await _storageVersion(storagePath),
         ),
     ];
     expect(await executions.persist(), isTrue);
@@ -722,20 +740,26 @@ void main() {
       flowName: 'Flow',
       inputText: copy.path,
       inputStoragePath: path,
+      inputFileVersion: await _storageVersion(path),
     );
     expect(await executions.persist(), isTrue);
 
-    final documents = PathProviderPlatform.instance as _Documents;
-    final deleteGate = documents.gate = Completer<void>();
-    documents.entered = Completer<void>();
+    final deleteGate = Completer<void>();
+    final deleteEntered = Completer<void>();
+    final inputVersion = await _storageVersion(path);
+    TaskFlowInputCleanup.beforeDiscardForTesting = (_, _) async {
+      if (!deleteEntered.isCompleted) deleteEntered.complete();
+      await deleteGate.future;
+    };
     final removal = executions.removeExecution(old);
-    await documents.entered!.future.timeout(const Duration(seconds: 5));
+    await deleteEntered.future.timeout(const Duration(seconds: 5));
     expect(
       () => executions.addExecution(
         flowId: 'flow',
         flowName: 'Unsafe retry',
         inputText: copy.path,
         inputStoragePath: path,
+        inputFileVersion: inputVersion,
       ),
       throwsStateError,
     );
@@ -754,6 +778,7 @@ void main() {
     expect(container.read(taskFlowExecutionsProvider), isEmpty,
         reason: 'the retry waits until the copy deletion completes');
     deleteGate.complete();
+    TaskFlowInputCleanup.beforeDiscardForTesting = null;
     await removal;
     await expectLater(
       retry,
@@ -773,6 +798,7 @@ void main() {
       flowName: 'Second flow',
       inputText: secondCopy.path,
       inputStoragePath: secondPath,
+      inputFileVersion: await _storageVersion(secondPath),
     );
     expect(await executions.persist(), isTrue);
     final registerGate = Completer<void>();
@@ -786,6 +812,7 @@ void main() {
         flowName: 'Second retry',
         inputText: secondCopy.path,
         inputStoragePath: secondPath,
+        inputFileVersion: await _storageVersion(secondPath),
       );
       expect(await executions.persist(), isTrue);
       return id;
@@ -812,6 +839,7 @@ void main() {
       flowName: 'Flow',
       inputText: copy.path,
       inputStoragePath: storagePath,
+      inputFileVersion: await _storageVersion(storagePath),
     );
     executions.addSubTask(
       id,

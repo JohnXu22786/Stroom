@@ -656,6 +656,37 @@ void main() {
     },
   );
 
+  test('cancellation during title lookup does not register an orphan task',
+      () async {
+    final entered = Completer<void>();
+    final release = Completer<void>();
+    final pending = executeAsrBlock(
+      block: asrBlock(),
+      def: BlockTypeDefinition.asr,
+      input: '/storage/audio/input.mp3',
+      execId: execId,
+      execNotifier: executions,
+      flowSubTask: subTask,
+      bgNotifier: background,
+      providerEntries: providers(),
+      loadAudioRecordsForTitle: () async {
+        entered.complete();
+        await release.future;
+        return const [];
+      },
+    );
+
+    await entered.future.timeout(const Duration(seconds: 5));
+    executions.cancelExecution(execId);
+    release.complete();
+
+    await expectLater(
+      pending,
+      throwsA(isA<BlockExecutionException>()),
+    );
+    expect(background.state, isEmpty);
+  });
+
   test(
     'cancel reaches a chunked HTTP request and prevents orphan saves',
     () async {
