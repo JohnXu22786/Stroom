@@ -2590,8 +2590,8 @@ void main() {
           base64Data: base64Encode(Uint8List(10 * 1000)),
         );
         final currentImage = Attachment(
-          fileName: 'current.png',
-          mimeType: 'image/png',
+          fileName: 'current.tiff',
+          mimeType: 'image/tiff',
           fileType: 'image',
           hash: 'current-image-budget',
           storagePath: '/unused',

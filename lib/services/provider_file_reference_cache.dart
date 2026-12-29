@@ -117,8 +117,17 @@ class ProviderFileReferenceCache {
           continue;
         }
 
-        final contentHash = await sha256.bind(File(path).openRead()).first;
+        String? contentHash;
+        try {
+          contentHash = await _hashFile(path, cancelToken);
+        } catch (_) {
+          if (cancelToken?.isCancelled == true) return refs;
+          // A file may disappear after the earlier size and prefix checks.
+          // Leave it for protocol assembly so normal missing-file handling runs.
+          continue;
+        }
         if (cancelToken?.isCancelled == true) return refs;
+        if (contentHash == null) continue;
         final key = '${protocol}\n${endpoint}\n${attachment.storagePath}\n'
             '${provider.fileUploadCacheNamespace}\n${fileSize}\n$contentHash';
         final cached = attachment.missingOriginal ? null : _references[key];
@@ -172,4 +181,21 @@ class ProviderFileReferenceCache {
   }
 
   static set nowForTesting(DateTime Function() now) => _now = now;
+
+  static Future<String?> _hashFile(
+      String path, CancelToken? cancelToken) async {
+    final digest =
+        await sha256.bind(_readForHash(File(path), cancelToken)).first;
+    return cancelToken?.isCancelled == true ? null : digest.toString();
+  }
+
+  static Stream<List<int>> _readForHash(
+    File file,
+    CancelToken? cancelToken,
+  ) async* {
+    await for (final chunk in file.openRead()) {
+      if (cancelToken?.isCancelled == true) return;
+      yield chunk;
+    }
+  }
 }
