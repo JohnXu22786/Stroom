@@ -134,6 +134,7 @@ class _UnifiedFilesBrowserPageState
   bool _renameRunning = false;
   bool _exchangeRunning = false;
   OverlayEntry? _exchangeProgressOverlay;
+  ModalRoute<dynamic>? _exchangeRoute;
   ({String title, int? completed, int? total})? _exchangeProgressInfo;
   final _hoveredFolder = ValueNotifier<String?>(null);
   String? _requestedFolder;
@@ -208,6 +209,23 @@ class _UnifiedFilesBrowserPageState
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (identical(route, _exchangeRoute)) return;
+    _exchangeRoute?.secondaryAnimation?.removeListener(
+      _handleExchangeRouteChange,
+    );
+    _exchangeRoute = route;
+    route?.secondaryAnimation?.addListener(_handleExchangeRouteChange);
+    if (route?.isCurrent != true) _finishExchangeProgress();
+  }
+
+  void _handleExchangeRouteChange() {
+    if (_exchangeRoute?.isCurrent != true) _finishExchangeProgress();
+  }
+
+  @override
   void didUpdateWidget(covariant UnifiedFilesBrowserPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.isVisible != widget.isVisible) {
@@ -229,6 +247,10 @@ class _UnifiedFilesBrowserPageState
     _contentScroll.dispose();
     _search.dispose();
     _previewRevision.dispose();
+    _exchangeRoute?.secondaryAnimation?.removeListener(
+      _handleExchangeRouteChange,
+    );
+    _exchangeRoute = null;
     _exchangeProgressOverlay?.remove();
     _exchangeProgressOverlay = null;
     super.dispose();
@@ -867,7 +889,11 @@ class _UnifiedFilesBrowserPageState
     int? completed,
     int? total,
   }) {
-    if (!mounted) return;
+    if (!mounted ||
+        !widget.isVisible ||
+        (ModalRoute.of(context)?.isCurrent ?? true) == false) {
+      return;
+    }
     _exchangeProgressInfo = (title: title, completed: completed, total: total);
     final existing = _exchangeProgressOverlay;
     if (existing != null) {
