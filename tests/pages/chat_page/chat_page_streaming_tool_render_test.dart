@@ -86,8 +86,11 @@ Widget _buildTestApp(
   _HangingStreamManager manager, {
   List<ChatMessage> history = const [],
   DateTime? temporaryExpiresAt,
+  int? temporaryDurationMinutes,
 }) {
-  SharedPreferences.setMockInitialValues({});
+  SharedPreferences.setMockInitialValues(temporaryDurationMinutes == null
+      ? {}
+      : {'temporary_conversation_duration_minutes': temporaryDurationMinutes});
   return ProviderScope(
     overrides: [
       chatStreamManagerProvider.overrideWith((ref) => manager),
@@ -940,6 +943,7 @@ void main() {
           manager,
           history: history,
           temporaryExpiresAt: originalExpiry,
+          temporaryDurationMinutes: 15,
         ),
       );
       for (int i = 0; i < 30; i++) {
@@ -966,11 +970,9 @@ void main() {
         tester.element(find.byType(ChatPage)),
       );
       expect(
-        container
-            .read(conversationsProvider)
-            .single
-            .temporaryPausedRemainingMilliseconds,
-        isNotNull,
+        container.read(conversationsProvider).single.temporaryExpiresAt,
+        isNull,
+        reason: 'the countdown stays paused while the temporary chat is visible',
       );
 
       final stopped = ChatMessage(
@@ -995,16 +997,16 @@ void main() {
       expect(find.text('Later question'), findsOneWidget);
       expect(find.text('Later answer'), findsOneWidget);
       final restoredConversation = container.read(conversationsProvider).single;
-      expect(
-        restoredConversation.temporaryPausedRemainingMilliseconds,
-        isNull,
-      );
-      expect(
-        restoredConversation.temporaryExpiresAt!
-            .difference(DateTime.now())
-            .inMinutes,
-        greaterThanOrEqualTo(39),
-      );
+      expect(restoredConversation.temporaryExpiresAt, isNull);
+      await container
+          .read(conversationsProvider.notifier)
+          .setTemporaryConversationVisible('test-conv', false);
+      final departedConversation = container.read(conversationsProvider).single;
+      expect(departedConversation.temporaryExpiresAt, isNotNull);
+      final remaining = departedConversation.temporaryExpiresAt!
+          .difference(DateTime.now());
+      expect(remaining.inMinutes, greaterThanOrEqualTo(14));
+      expect(remaining.inMinutes, lessThanOrEqualTo(15));
       await tester.pumpWidget(const SizedBox());
       await _flushPendingTimers(tester);
     });

@@ -35,6 +35,7 @@ import 'package:stroom/models/tool_call.dart'
     show ToolCallData, ToolCallStatus, ToolDefinition;
 import 'package:stroom/pages/chat/chat_types.dart' show isStreamingProvider;
 import 'package:stroom/pages/chat_page.dart';
+import 'package:stroom/pages/message_search_page.dart';
 import 'package:stroom/providers/assistant_provider.dart';
 import 'package:stroom/providers/chat_manager_provider.dart';
 import 'package:stroom/providers/chat_stream_provider.dart';
@@ -432,15 +433,19 @@ void main() {
             .single
             .content,
         'existing history');
-    await tester.tap(find.byIcon(Icons.search));
-    await _pumpLoaded(tester);
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.tap(find.byKey(const ValueKey('chat-more')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('搜索消息'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('所有对话'));
-    await _pumpLoaded(tester);
-    Navigator.of(tester.element(find.byIcon(Icons.close).last)).pop({
-      'conversationId': id,
-      'query': 'existing',
-    });
-    await _pumpLoaded(tester);
+    await tester.pumpAndSettle();
+    expect(find.byType(MessageSearchPage), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'existing');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('existing history').last);
+    await tester.pumpAndSettle();
     expect(
         scope
             .read(conversationsProvider)
