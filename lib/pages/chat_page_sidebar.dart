@@ -321,7 +321,7 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
 
   bool names = false;
   LocalHistoryEntry? _namesHistoryEntry;
-  OverlayEntry? _namesDismissLayer;
+  final _namesDismissController = OverlayPortalController();
   bool _disposing = false;
   double _namesScrimDragDistance = 0;
   bool _namesScrimSwipeHandled = false;
@@ -397,42 +397,11 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
       }
     });
     ModalRoute.of(context)?.addLocalHistoryEntry(_namesHistoryEntry!);
-    _namesDismissLayer = OverlayEntry(
-        builder: (context) => PositionedDirectional(
-              start: widget.compactDrawerWidth,
-              top: 0,
-              bottom: 0,
-              end: 0,
-              child: GestureDetector(
-                key: const ValueKey('chat-sidebar-scrim'),
-                behavior: HitTestBehavior.translucent,
-                onTap: _dismissNames,
-                onHorizontalDragStart: (_) {
-                  _namesScrimDragDistance = 0;
-                  _namesScrimSwipeHandled = false;
-                },
-                onHorizontalDragUpdate: (details) {
-                  _namesScrimDragDistance += details.primaryDelta ?? 0;
-                  final closesDrawer = Directionality.of(context) ==
-                          TextDirection.ltr
-                      ? _namesScrimDragDistance < -72
-                      : _namesScrimDragDistance > 72;
-                  if (closesDrawer && !_namesScrimSwipeHandled) {
-                    _namesScrimSwipeHandled = true;
-                    widget.onClose();
-                  }
-                },
-                child: ColoredBox(
-                    color: Colors.transparent),
-              ),
-            ));
-    Overlay.of(context).insert(_namesDismissLayer!);
+    _namesDismissController.show();
   }
 
   void _removeNamesDismissLayer() {
-    _namesDismissLayer?.remove();
-    _namesDismissLayer?.dispose();
-    _namesDismissLayer = null;
+    if (_namesDismissController.isShowing) _namesDismissController.hide();
   }
 
   void _removeNamesHistory() {
@@ -953,13 +922,46 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
             style: IconButton.styleFrom(
                 iconSize: 20, foregroundColor: cs.primary)),
         child: body);
-    if (widget.compact) return panel;
+    // Keep the dismiss scrim inside this route's overlay order. A standalone
+    // OverlayEntry can sit above later dialogs and intercept their actions.
+    final namesDismissPortal = OverlayPortal(
+      controller: _namesDismissController,
+      overlayChildBuilder: (context) => PositionedDirectional(
+        start: widget.compactDrawerWidth,
+        top: 0,
+        bottom: 0,
+        end: 0,
+        child: GestureDetector(
+          key: const ValueKey('chat-sidebar-scrim'),
+          behavior: HitTestBehavior.translucent,
+          onTap: _dismissNames,
+          onHorizontalDragStart: (_) {
+            _namesScrimDragDistance = 0;
+            _namesScrimSwipeHandled = false;
+          },
+          onHorizontalDragUpdate: (details) {
+            _namesScrimDragDistance += details.primaryDelta ?? 0;
+            final closesDrawer = Directionality.of(context) ==
+                    TextDirection.ltr
+                ? _namesScrimDragDistance < -72
+                : _namesScrimDragDistance > 72;
+            if (closesDrawer && !_namesScrimSwipeHandled) {
+              _namesScrimSwipeHandled = true;
+              widget.onClose();
+            }
+          },
+          child: const ColoredBox(color: Colors.transparent),
+        ),
+      ),
+      child: panel,
+    );
+    if (widget.compact) return namesDismissPortal;
     // Opening names temporarily expands the rail without changing the user's
     // topic visibility preference. Closing or selecting restores its width.
     return SizedBox(
       width: (widget.rail ? 64.0 : 0) +
           (widget.topics || showNames ? widget.topicWidth : 0),
-      child: panel,
+      child: namesDismissPortal,
     );
   }
 }
