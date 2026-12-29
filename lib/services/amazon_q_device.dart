@@ -106,8 +106,11 @@ final class AmazonQDeviceGrant {
         'refresh_token': _required(data, 'refreshToken'),
         'expires_at': DateTime.now().toUtc().add(Duration(seconds: ttl)).toIso8601String(),
       };
+      final profile = await _findProfile(token, cancel);
+      if (cancel.isCancelled) break;
+      if (profile != null) bundle['profileArn'] = profile;
       final response = await _dio.getUri<Object?>(
-        AmazonQConnector.modelsUri(_region),
+        AmazonQConnector.modelsUri(_region, profileArn: profile),
         options: Options(headers: {'Authorization': 'Bearer $token'}, followRedirects: false),
         cancelToken: cancel,
       );
@@ -116,5 +119,45 @@ final class AmazonQDeviceGrant {
       return (bundle: bundle, models: models);
     }
     throw const FormatException();
+  }
+
+  // Builder ID can also grant access without a named profile.
+  Future<String?> _findProfile(String token, CancelToken cancel) async {
+    try {
+      final response = await _dio.postUri<Object?>(
+        AmazonQConnector.chatUri(_region, kiro: true).replace(path: '/'),
+        data: const {'maxResults': 10},
+        options: Options(
+          headers: {
+            'Accept': 'application/json',
+            'Authorization': 'Bearer $token',
+            'x-amz-target': 'AmazonCodeWhispererService.ListAvailableProfiles',
+          },
+          contentType: 'application/x-amz-json-1.0',
+          followRedirects: false,
+          receiveTimeout: const Duration(seconds: 10),
+        ),
+        cancelToken: cancel,
+      );
+      final data = response.data;
+      final profiles = data is Map ? data['profiles'] : null;
+      if (profiles is! List) return null;
+      String? first;
+      for (final profile in profiles.whereType<Map>()) {
+        final arn = profile['arn'];
+        if (arn is! String) continue;
+        try {
+          if (AmazonQConnector.profileRegion(arn) == _region) return arn;
+          first ??= arn;
+        } on FormatException {
+          continue;
+        }
+      }
+      return first;
+    } on DioException catch (error) {
+      if (cancel.isCancelled || error.response?.statusCode == 401 ||
+          error.response?.statusCode == 429) rethrow;
+      return null;
+    }
   }
 }

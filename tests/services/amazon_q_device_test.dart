@@ -6,9 +6,11 @@ void main() {
   late Dio dio;
   late List<RequestOptions> calls;
   late String login;
+  late bool hasProfiles;
   setUp(() {
     login = 'https://view.awsapps.com/start/#/device';
     calls = [];
+    hasProfiles = true;
     dio = Dio()..interceptors.add(InterceptorsWrapper(onRequest: (request, handler) {
       calls.add(request);
       final data = switch (request.uri.path) {
@@ -18,6 +20,10 @@ void main() {
           'verificationUri': login, 'interval': 1, 'expiresIn': 600,
         },
         '/token' => {'accessToken': 'access', 'refreshToken': 'refresh', 'expiresIn': 900},
+        '/' => {'profiles': !hasProfiles ? [] : [
+          {'arn': 'arn:aws:codewhisperer:us-east-1:123456789012:profile/US'},
+          {'arn': 'arn:aws:codewhisperer:eu-central-1:123456789012:profile/EU'},
+        ]},
         '/ListAvailableModels' => {'models': [{'modelId': 'allowed'}]},
         _ => throw StateError('Unexpected request'),
       };
@@ -37,11 +43,24 @@ void main() {
     expect(calls, hasLength(2));
   });
 
+  test('Builder ID can discover models without a named profile', () async {
+    hasProfiles = false;
+    final grant = await AmazonQDeviceGrant.begin(dio, 'us-east-1');
+    final result = await grant.complete(CancelToken());
+    expect(result.bundle.containsKey('profileArn'), isFalse);
+    expect(calls.last.uri.queryParameters.containsKey('profileArn'), isFalse);
+    expect(result.models.single.upstreamModelId, 'allowed');
+  });
+
   test('keeps OIDC independent of the Q profile region', () async {
     final grant = await AmazonQDeviceGrant.begin(dio, 'eu-central-1');
     expect(grant.userCode, 'ABCD');
     final result = await grant.complete(CancelToken());
     expect(calls.take(3).every((r) => r.uri.host == 'oidc.us-east-1.amazonaws.com'), isTrue);
+    expect(calls[3].headers['x-amz-target'], 'AmazonCodeWhispererService.ListAvailableProfiles');
+    expect(calls[3].followRedirects, isFalse);
+    expect(result.bundle['profileArn'], endsWith('/EU'));
+    expect(calls.last.uri.queryParameters['profileArn'], result.bundle['profileArn']);
     expect(calls.last.uri.host, 'q.eu-central-1.amazonaws.com');
     expect(calls.last.headers['Authorization'], 'Bearer access');
     expect(result.models.single.upstreamModelId, 'allowed');
