@@ -75,9 +75,7 @@ class OpenAIProtocol implements ChatProtocol {
       includeAttachment: (attachment) =>
           providerFileReference(attachment, providerFileReferences) == null &&
           (attachment.fileType != 'image' ||
-              isSupportedImageAttachmentMimeType(attachment.mimeType)) &&
-          (attachment.fileType != 'audio' ||
-              _isSupportedOpenAiAudioMimeType(attachment.mimeType)),
+              isSupportedImageAttachmentMimeType(attachment.mimeType)),
     );
     final currentFileInputReserve = currentFileInputs.reservedBytes;
     final attachmentBudget = RequestAttachmentBudget(inlineAttachmentBodyLimit)

@@ -27,12 +27,15 @@ class _TestPathProvider extends PathProviderPlatform {
 }
 
 class _TestProvider extends BaseChatProvider {
+  _TestProvider({this.namespace = 'test-provider'});
+
+  final String namespace;
   int uploads = 0;
 
   @override
   String get name => 'OpenAI';
   @override
-  String get fileUploadCacheNamespace => 'test-provider';
+  String get fileUploadCacheNamespace => namespace;
   @override
   List<String> get supportedModelIds => const [];
   @override
@@ -368,6 +371,18 @@ void main() {
         expect(reused[attachment.id], 'file-1');
         expect(reused[otherAttachment.id], 'file-2');
         expect(provider.uploads, 2);
+
+        final otherProvider = _TestProvider(namespace: 'other-account');
+        final isolated = await ProviderFileReferenceCache.prepare(
+          provider: otherProvider,
+          history: history,
+          endpoint: 'https://api.openai.com/v1/responses',
+          protocol: 'responses',
+          cancelToken: null,
+        );
+        expect(isolated[attachment.id], 'file-1');
+        expect(isolated[otherAttachment.id], 'file-2');
+        expect(otherProvider.uploads, 2);
 
         now = now.add(const Duration(days: 7));
         final refreshed = await ProviderFileReferenceCache.prepare(

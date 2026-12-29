@@ -1,7 +1,7 @@
 import 'dart:collection';
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 
 import '../models/chat_message.dart';
@@ -101,25 +101,6 @@ class ProviderFileReferenceCache {
           continue;
         }
 
-        final fileBytes = await File(path).readAsBytes();
-        if (cancelToken?.isCancelled == true) return refs;
-        if (fileBytes.length != fileSize || !hasPdfHeader(fileBytes)) continue;
-        final key = '${protocol}\n${endpoint}\n${attachment.storagePath}\n'
-            '${fileSize}\n${AttachmentStorage.computeHash(
-          Uint8List.fromList(fileBytes),
-        )}';
-        final cached = attachment.missingOriginal ? null : _references[key];
-        if (cached != null && _now().isBefore(cached.expiresAt)) {
-          refs[attachment.id] = cached.id;
-          refs.uploads[(attachment.id, attachment.storagePath)] = (
-            id: cached.id,
-            size: fileSize,
-          );
-          if (protocol != 'anthropic') {
-            openAiRequestFileBytes += fileSize;
-          }
-          continue;
-        }
         if (fileSize <= _largePdfThreshold) {
           if (protocol != 'anthropic' &&
               openAiRequestFileBytes + fileSize <= openAiRequestFileLimit) {
@@ -133,6 +114,23 @@ class ProviderFileReferenceCache {
         if (fileSize > maxFileBytes) continue;
         if (protocol != 'anthropic' &&
             openAiRequestFileBytes + fileSize > openAiRequestFileLimit) {
+          continue;
+        }
+
+        final contentHash = await sha256.bind(File(path).openRead()).first;
+        if (cancelToken?.isCancelled == true) return refs;
+        final key = '${protocol}\n${endpoint}\n${attachment.storagePath}\n'
+            '${provider.fileUploadCacheNamespace}\n${fileSize}\n$contentHash';
+        final cached = attachment.missingOriginal ? null : _references[key];
+        if (cached != null && _now().isBefore(cached.expiresAt)) {
+          refs[attachment.id] = cached.id;
+          refs.uploads[(attachment.id, attachment.storagePath)] = (
+            id: cached.id,
+            size: fileSize,
+          );
+          if (protocol != 'anthropic') {
+            openAiRequestFileBytes += fileSize;
+          }
           continue;
         }
         // Re-read on send: a file may have been replaced in place.
