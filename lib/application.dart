@@ -16,6 +16,7 @@ import 'pages/assistant_selection_page.dart' show rootRouteObserver;
 import 'pages/chat_page.dart';
 import 'pages/files_page.dart';
 import 'pages/settings_page.dart';
+import 'pages/unified_task_list_page.dart';
 import 'providers/theme_provider.dart';
 import 'providers/locale_provider.dart';
 import 'providers/update_provider.dart';
@@ -32,6 +33,7 @@ import 'widgets/update_dialog.dart';
 import 'widgets/quit_confirmation_dialog.dart';
 import 'widgets/tap_outside_unfocus.dart';
 import 'widgets/stroom_menu_style.dart';
+import 'widgets/notification_flow_overlay.dart';
 
 import 'widgets/constrained_text.dart';
 
@@ -119,11 +121,48 @@ class _ApplicationState extends ConsumerState<Application>
       });
     }
 
-    // Set up in-app notification handler
-    NotificationService().onInAppNotification = (payload) {
-      if (mounted) {
-        ref.read(inAppNotificationProvider.notifier).state = payload;
+    final notifications = NotificationService();
+    notifications.onNotificationEvent = (payload, announce) {
+      if (!mounted) return;
+      unawaited(
+        ref
+            .read(notificationInboxProvider.notifier)
+            .add(payload)
+            .then((_) {
+              if (announce && mounted) {
+                final provider = notificationAnnouncementProvider.notifier;
+                ref.read(provider).state++;
+              }
+            })
+            .catchError((error) {
+              debugPrint(
+                '[Application] Could not save in-app notification: $error',
+              );
+            }),
+      );
+    };
+    notifications.onNotificationTap = (target) {
+      if (!mounted) return;
+      if (target.eventId != null) {
+        unawaited(
+          ref
+              .read(notificationInboxProvider.notifier)
+              .markRead(target.eventId!)
+              .catchError((error) {
+                debugPrint(
+                  '[Application] Could not mark tapped notification read: $error',
+                );
+              }),
+        );
       }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _navigatorKey.currentState?.push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => UnifiedTaskListPage(initialTaskId: target.taskId),
+          ),
+        );
+      });
     };
   }
 
@@ -279,88 +318,90 @@ class _ApplicationState extends ConsumerState<Application>
 
     // Check SharedPreferences flag to confirm it's a real update scenario
     // (not a stale in-memory flag from a previous failed install).
-    hasPendingUpdateRestart().then<void>((bool hasPrefsFlag) {
-      if (!hasPrefsFlag) {
-        // SharedPreferences flag cleared externally（例如 Kotlin 侧已处理）：
-        // 同步清除内存标记，避免每次 resume 都重复读取 prefs。
-        setPendingRestartInMemory(false);
-        return;
-      }
-      if (!mounted) return;
+    hasPendingUpdateRestart()
+        .then<void>((bool hasPrefsFlag) {
+          if (!hasPrefsFlag) {
+            // SharedPreferences flag cleared externally（例如 Kotlin 侧已处理）：
+            // 同步清除内存标记，避免每次 resume 都重复读取 prefs。
+            setPendingRestartInMemory(false);
+            return;
+          }
+          if (!mounted) return;
 
-      final navigatorContext = _navigatorKey.currentContext;
-      if (navigatorContext == null || !navigatorContext.mounted) return;
+          final navigatorContext = _navigatorKey.currentContext;
+          if (navigatorContext == null || !navigatorContext.mounted) return;
 
-      debugPrint(
-        '[Application] Warm resume after APK install detected — '
-        'showing restart dialog (Kotlin handler may have failed)',
-      );
-
-      // Clear both flags immediately to prevent re-entry
-      setPendingRestartInMemory(false);
-      unawaited(
-        clearPendingUpdateRestart().catchError((
-          Object error,
-          StackTrace stackTrace,
-        ) {
           debugPrint(
-            '[Application] Failed to clear update restart flag: $error',
+            '[Application] Warm resume after APK install detected — '
+            'showing restart dialog (Kotlin handler may have failed)',
           );
-        }),
-      );
 
-      showDialog<void>(
-        context: navigatorContext,
-        barrierDismissible: false,
-        builder: (ctx) => AlertDialog(
-          title: Row(
-            children: [
-              Icon(
-                Icons.system_update,
-                color: Theme.of(ctx).colorScheme.primary,
+          // Clear both flags immediately to prevent re-entry
+          setPendingRestartInMemory(false);
+          unawaited(
+            clearPendingUpdateRestart().catchError((
+              Object error,
+              StackTrace stackTrace,
+            ) {
+              debugPrint(
+                '[Application] Failed to clear update restart flag: $error',
+              );
+            }),
+          );
+
+          showDialog<void>(
+            context: navigatorContext,
+            barrierDismissible: false,
+            builder: (ctx) => AlertDialog(
+              title: Row(
+                children: [
+                  Icon(
+                    Icons.system_update,
+                    color: Theme.of(ctx).colorScheme.primary,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ConstrainedText(
+                      AppLocalizations.of(ctx)!.updateRestartDialogTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: ConstrainedText(
-                  AppLocalizations.of(ctx)!.updateRestartDialogTitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+              content: Text(AppLocalizations.of(ctx)!.updateRestartDialogBody),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.of(ctx).pop();
+                    // User chose to continue — hope for the best
+                  },
+                  child: ConstrainedText(
+                    AppLocalizations.of(ctx)!.updateRestartDialogLater,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-              ),
-            ],
-          ),
-          content: Text(AppLocalizations.of(ctx)!.updateRestartDialogBody),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.of(ctx).pop();
-                // User chose to continue — hope for the best
-              },
-              child: ConstrainedText(
-                AppLocalizations.of(ctx)!.updateRestartDialogLater,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+                FilledButton(
+                  onPressed: () {
+                    Navigator.of(ctx).pop();
+                    _exitApp();
+                  },
+                  child: ConstrainedText(
+                    AppLocalizations.of(ctx)!.updateRestartDialogNow,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
             ),
-            FilledButton(
-              onPressed: () {
-                Navigator.of(ctx).pop();
-                _exitApp();
-              },
-              child: ConstrainedText(
-                AppLocalizations.of(ctx)!.updateRestartDialogNow,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-      );
-    }).catchError((Object error, StackTrace stackTrace) {
-      debugPrint(
-        '[Application] Failed to read update restart flag: $error',
-      );
-    });
+          );
+        })
+        .catchError((Object error, StackTrace stackTrace) {
+          debugPrint(
+            '[Application] Failed to read update restart flag: $error',
+          );
+        });
   }
 
   /// Exits the application (triggers clean cold start on next launch).
@@ -409,6 +450,13 @@ class _ApplicationState extends ConsumerState<Application>
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(backgroundTasksProvider, (previous, tasks) {
+      unawaited(
+        ref
+            .read(notificationInboxProvider.notifier)
+            .retainTaskIds(tasks.map((task) => task.id).toSet()),
+      );
+    });
     final themeMode = ref.watch(themeProvider);
     final locale = ref.watch(localeProvider);
     NotificationService().updateLocaleOverride(locale);
@@ -533,124 +581,84 @@ class _ApplicationState extends ConsumerState<Application>
         final colorScheme = themeMode == ThemeMode.light
             ? lightColorScheme
             : themeMode == ThemeMode.dark
-                ? darkColorScheme
-                : MediaQuery.platformBrightnessOf(context) == Brightness.light
-                    ? lightColorScheme
-                    : darkColorScheme;
+            ? darkColorScheme
+            : MediaQuery.platformBrightnessOf(context) == Brightness.light
+            ? lightColorScheme
+            : darkColorScheme;
 
         return Directionality(
           textDirection: textDirectionForLocale(locale),
-          child: Stack(
-            children: [
-              MaterialApp(
-                title: 'Stroom',
-                navigatorKey: _navigatorKey,
-                navigatorObservers: [rootRouteObserver],
-                theme: ThemeData(
-                  useMaterial3: true,
-                  colorScheme: colorScheme,
-                  appBarTheme: const AppBarTheme(
-                    surfaceTintColor: Colors.transparent,
-                  ),
-                  cardTheme: const CardThemeData(elevation: 0),
-                  popupMenuTheme: StroomMenuStyle.popupMenu(colorScheme),
-                  dropdownMenuTheme: DropdownMenuThemeData(
-                    menuStyle: StroomMenuStyle.dropdownMenu(colorScheme),
-                  ),
-                  pageTransitionsTheme: PageTransitionsTheme(
-                    builders: {
-                      TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-                      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-                    },
-                  ),
-                ),
-                darkTheme: ThemeData(
-                  useMaterial3: true,
-                  colorScheme: darkColorScheme,
-                  appBarTheme: const AppBarTheme(
-                    surfaceTintColor: Colors.transparent,
-                  ),
-                  cardTheme: const CardThemeData(elevation: 0),
-                  popupMenuTheme: StroomMenuStyle.popupMenu(darkColorScheme),
-                  dropdownMenuTheme: DropdownMenuThemeData(
-                    menuStyle: StroomMenuStyle.dropdownMenu(darkColorScheme),
-                  ),
-                  pageTransitionsTheme: PageTransitionsTheme(
-                    builders: {
-                      TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-                      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-                    },
-                  ),
-                ),
-                themeMode: themeMode,
-                localizationsDelegates: Application.localizationsDelegates,
-                supportedLocales: supportedAppLocales,
-                locale: locale,
-                localeResolutionCallback: (deviceLocale, _) =>
-                    resolveSystemLocale(deviceLocale ?? const Locale('en')),
-                home: const HomePage(),
-                routes: {
-                  '/home': (context) => const HomePage(),
-                  '/chat': (context) => const ChatPage(),
-                  '/files': (context) => const FilesPage(),
-                  '/settings': (context) => const SettingsPage(),
-                },
-                debugShowCheckedModeBanner: false,
-                // Make tapping outside a focused text field blur it on
-                // EVERY platform and pointer kind. Flutter's default only
-                // unfocuses on desktop (and mouse/stylus events on mobile);
-                // a mobile touch outside a focused field leaves the cursor
-                // and soft keyboard stuck there — the "can't leave this
-                // input" bug. (Fields with their own onTapOutside keep
-                // their custom behavior.)
-                builder: (context, child) =>
-                    TapOutsideUnfocus(child: child ?? const SizedBox.shrink()),
+          child: MaterialApp(
+            title: 'Stroom',
+            navigatorKey: _navigatorKey,
+            navigatorObservers: [rootRouteObserver],
+            theme: ThemeData(
+              useMaterial3: true,
+              colorScheme: colorScheme,
+              appBarTheme: const AppBarTheme(
+                surfaceTintColor: Colors.transparent,
               ),
-              // In-app notification banner overlay
-              _InAppBannerOverlay(),
-            ],
+              cardTheme: const CardThemeData(elevation: 0),
+              popupMenuTheme: StroomMenuStyle.popupMenu(colorScheme),
+              dropdownMenuTheme: DropdownMenuThemeData(
+                menuStyle: StroomMenuStyle.dropdownMenu(colorScheme),
+              ),
+              pageTransitionsTheme: PageTransitionsTheme(
+                builders: {
+                  TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+                  TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+                },
+              ),
+            ),
+            darkTheme: ThemeData(
+              useMaterial3: true,
+              colorScheme: darkColorScheme,
+              appBarTheme: const AppBarTheme(
+                surfaceTintColor: Colors.transparent,
+              ),
+              cardTheme: const CardThemeData(elevation: 0),
+              popupMenuTheme: StroomMenuStyle.popupMenu(darkColorScheme),
+              dropdownMenuTheme: DropdownMenuThemeData(
+                menuStyle: StroomMenuStyle.dropdownMenu(darkColorScheme),
+              ),
+              pageTransitionsTheme: PageTransitionsTheme(
+                builders: {
+                  TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+                  TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+                },
+              ),
+            ),
+            themeMode: themeMode,
+            localizationsDelegates: Application.localizationsDelegates,
+            supportedLocales: supportedAppLocales,
+            locale: locale,
+            localeResolutionCallback: (deviceLocale, _) =>
+                resolveSystemLocale(deviceLocale ?? const Locale('en')),
+            home: const HomePage(),
+            routes: {
+              '/home': (context) => const HomePage(),
+              '/chat': (context) => const ChatPage(),
+              '/files': (context) => const FilesPage(),
+              '/settings': (context) => const SettingsPage(),
+            },
+            debugShowCheckedModeBanner: false,
+            // Make tapping outside a focused text field blur it on
+            // EVERY platform and pointer kind. Flutter's default only
+            // unfocuses on desktop (and mouse/stylus events on mobile);
+            // a mobile touch outside a focused field leaves the cursor
+            // and soft keyboard stuck there — the "can't leave this
+            // input" bug. (Fields with their own onTapOutside keep
+            // their custom behavior.)
+            builder: (context, child) => Stack(
+              fit: StackFit.expand,
+              children: [
+                TapOutsideUnfocus(child: child ?? const SizedBox.shrink()),
+                NotificationFlowOverlay(navigatorKey: _navigatorKey),
+              ],
+            ),
           ),
         );
       },
-    );
-  }
-}
-
-// ============================================================================
-// In-App Notification Banner Overlay
-// ============================================================================
-
-/// Overlay widget that displays on top of the MaterialApp when a
-/// notification payload is set. Listens to [inAppNotificationProvider].
-///
-/// The banner floats below the status bar with side margins instead of
-/// covering the whole top edge. Effective brightness is resolved here
-/// (outside MaterialApp, so no Theme ancestor is available) from
-/// [themeProvider] so the frosted-glass colors follow the app's theme.
-class _InAppBannerOverlay extends ConsumerWidget {
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final payload = ref.watch(inAppNotificationProvider);
-    if (payload == null) return const SizedBox.shrink();
-
-    final themeMode = ref.watch(themeProvider);
-    final isDark = themeMode == ThemeMode.dark ||
-        (themeMode == ThemeMode.system &&
-            MediaQuery.platformBrightnessOf(context) == Brightness.dark);
-
-    return Positioned(
-      top: MediaQuery.of(context).padding.top + 12,
-      left: 12,
-      right: 12,
-      child: InAppNotificationBanner(
-        key: ValueKey(payload.taskId),
-        payload: payload,
-        locale: ref.watch(localeProvider),
-        isDark: isDark,
-        onDismiss: () {
-          ref.read(inAppNotificationProvider.notifier).state = null;
-        },
-      ),
     );
   }
 }

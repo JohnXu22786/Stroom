@@ -12401,6 +12401,51 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get mermaidWorkspaceReadmodel => '読み取りモデル';
+
+  @override
+  String get inAppNotificationsTitle => 'In-app notifications';
+
+  @override
+  String get inAppNotificationsDescription =>
+      'Show task updates inside Stroom while you use the app.';
+
+  @override
+  String get systemNotificationsTitle => 'System notifications';
+
+  @override
+  String get systemNotificationsDescription =>
+      'Send task alerts through your operating system when Stroom is in the background.';
+
+  @override
+  String get notificationInboxHeading => '未読の通知';
+
+  @override
+  String get notificationInboxRead => '既読にする';
+
+  @override
+  String get notificationInboxReadAll => 'すべて既読にする';
+
+  @override
+  String get notificationInboxOpenTask => 'タスクを開く';
+
+  @override
+  String get notificationInboxOpenResult => '結果を開く';
+
+  @override
+  String get notificationInboxPreview => '通知をプレビュー';
+
+  @override
+  String get notificationInboxNewItems => '新しい通知';
+
+  @override
+  String get notificationSettingsInAppSection => 'アプリ内通知';
+
+  @override
+  String get notificationSettingsInAppTitle => 'Stroom 内でタスクの更新を表示';
+
+  @override
+  String get notificationSettingsInAppDescription =>
+      'タスクの更新をアプリ内の島、フローティングボール、未読リストに表示します。';
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -24799,4 +24844,35 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get mermaidWorkspaceReadmodel => '読み取りモデル';
+
+  @override
+  String get notificationInboxHeading => '未読の通知';
+
+  @override
+  String get notificationInboxRead => '既読にする';
+
+  @override
+  String get notificationInboxReadAll => 'すべて既読にする';
+
+  @override
+  String get notificationInboxOpenTask => 'タスクを開く';
+
+  @override
+  String get notificationInboxOpenResult => '結果を開く';
+
+  @override
+  String get notificationInboxPreview => '通知をプレビュー';
+
+  @override
+  String get notificationInboxNewItems => '新しい通知';
+
+  @override
+  String get notificationSettingsInAppSection => 'アプリ内通知';
+
+  @override
+  String get notificationSettingsInAppTitle => 'Stroom 内でタスクの更新を表示';
+
+  @override
+  String get notificationSettingsInAppDescription =>
+      'タスクの更新をアプリ内の島、フローティングボール、未読リストに表示します。';
 }

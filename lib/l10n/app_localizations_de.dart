@@ -1393,8 +1393,7 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other:
           'Die $count ausgewählten Gespräche löschen? Dies kann nicht rückgängig gemacht werden.',
-      one:
-          'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
+      one: 'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
     );
     return '$_temp0';
   }
@@ -12888,6 +12887,53 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get mermaidWorkspaceReadmodel => 'Lesemodell';
+
+  @override
+  String get inAppNotificationsTitle => 'In-app notifications';
+
+  @override
+  String get inAppNotificationsDescription =>
+      'Show task updates inside Stroom while you use the app.';
+
+  @override
+  String get systemNotificationsTitle => 'System notifications';
+
+  @override
+  String get systemNotificationsDescription =>
+      'Send task alerts through your operating system when Stroom is in the background.';
+
+  @override
+  String get notificationInboxHeading => 'Ungelesene Benachrichtigungen';
+
+  @override
+  String get notificationInboxRead => 'Gelesen';
+
+  @override
+  String get notificationInboxReadAll => 'Alle als gelesen markieren';
+
+  @override
+  String get notificationInboxOpenTask => 'Aufgabe öffnen';
+
+  @override
+  String get notificationInboxOpenResult => 'Ergebnis öffnen';
+
+  @override
+  String get notificationInboxPreview => 'Ablauf ansehen';
+
+  @override
+  String get notificationInboxNewItems => 'Neue Benachrichtigungen';
+
+  @override
+  String get notificationSettingsInAppSection =>
+      'App-interne Benachrichtigungen';
+
+  @override
+  String get notificationSettingsInAppTitle =>
+      'Aufgabenupdates in Stroom anzeigen';
+
+  @override
+  String get notificationSettingsInAppDescription =>
+      'Aufgabenupdates als Insel, schwebende Kugel und ungelesene Liste in der App anzeigen.';
 }
 
 /// The translations for German, as used in Germany (`de_DE`).
@@ -14278,8 +14324,7 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
       locale: localeName,
       other:
           'Die $count ausgewählten Gespräche löschen? Dies kann nicht rückgängig gemacht werden.',
-      one:
-          'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
+      one: 'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
     );
     return '$_temp0';
   }
@@ -25773,4 +25818,37 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
 
   @override
   String get mermaidWorkspaceReadmodel => 'Lesemodell';
+
+  @override
+  String get notificationInboxHeading => 'Ungelesene Benachrichtigungen';
+
+  @override
+  String get notificationInboxRead => 'Gelesen';
+
+  @override
+  String get notificationInboxReadAll => 'Alle als gelesen markieren';
+
+  @override
+  String get notificationInboxOpenTask => 'Aufgabe öffnen';
+
+  @override
+  String get notificationInboxOpenResult => 'Ergebnis öffnen';
+
+  @override
+  String get notificationInboxPreview => 'Ablauf ansehen';
+
+  @override
+  String get notificationInboxNewItems => 'Neue Benachrichtigungen';
+
+  @override
+  String get notificationSettingsInAppSection =>
+      'App-interne Benachrichtigungen';
+
+  @override
+  String get notificationSettingsInAppTitle =>
+      'Aufgabenupdates in Stroom anzeigen';
+
+  @override
+  String get notificationSettingsInAppDescription =>
+      'Aufgabenupdates als Insel, schwebende Kugel und ungelesene Liste in der App anzeigen.';
 }

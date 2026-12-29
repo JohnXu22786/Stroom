@@ -178,39 +178,40 @@ Future<FileOpenKind> fileOpenKind(String filePath, {bool? isWeb}) async {
 /// - Video files → [VideoPlayerPage]
 /// - Audio files → [AudioPlayerPage]
 /// - Other files → OS default application
-Future<void> openFile(String filePath, BuildContext context) async {
+Future<bool> openFile(String filePath, BuildContext context) async {
   try {
     if (shouldAbortFileOpenForMissingFile(
       isWeb: kIsWeb,
       existsSync: () => File(filePath).existsSync(),
     )) {
       debugPrint('File not found: $filePath');
-      return;
+      return false;
     }
 
     final kind = await fileOpenKind(filePath);
-    if (!context.mounted) return;
+    if (!context.mounted) return false;
     switch (kind) {
       case FileOpenKind.text:
-        await _openTextFile(filePath, context);
+        return await _openTextFile(filePath, context);
       case FileOpenKind.video:
-        _openVideoFile(filePath, context);
+        return _openVideoFile(filePath, context);
       case FileOpenKind.audio:
-        _openAudioFile(filePath, context);
+        return _openAudioFile(filePath, context);
       case FileOpenKind.system:
-        await openWithOsDefault(filePath);
+        return await openWithOsDefault(filePath);
     }
   } catch (e) {
     debugPrint('Failed to open file: $e');
+    return false;
   }
 }
 
-Future<void> _openTextFile(String filePath, BuildContext context) async {
+Future<bool> _openTextFile(String filePath, BuildContext context) async {
   try {
     // Async read — a multi-MB transcript must not block the UI thread.
     final bytes = await readFileBytesForOpen(filePath, isWeb: kIsWeb);
     if (bytes == null) throw FileSystemException('File not found', filePath);
-    if (!context.mounted) return;
+    if (!context.mounted) return false;
     final content = utf8.decode(bytes);
     final name = p.basenameWithoutExtension(filePath);
     final hash = _computeSimpleHash(bytes);
@@ -232,13 +233,15 @@ Future<void> _openTextFile(String filePath, BuildContext context) async {
         ),
       ),
     );
+    return true;
   } catch (e) {
     debugPrint('Failed to open text file: $e');
-    if (!kIsWeb) await openWithOsDefault(filePath);
+    if (!kIsWeb) return await openWithOsDefault(filePath);
+    return false;
   }
 }
 
-void _openVideoFile(String filePath, BuildContext context) {
+bool _openVideoFile(String filePath, BuildContext context) {
   Navigator.push(
     context,
     MaterialPageRoute(
@@ -248,9 +251,10 @@ void _openVideoFile(String filePath, BuildContext context) {
       ),
     ),
   );
+  return true;
 }
 
-void _openAudioFile(String filePath, BuildContext context) {
+bool _openAudioFile(String filePath, BuildContext context) {
   Navigator.push(
     context,
     MaterialPageRoute(
@@ -260,9 +264,10 @@ void _openAudioFile(String filePath, BuildContext context) {
       ),
     ),
   );
+  return true;
 }
 
-Future<void> openWithOsDefault(
+Future<bool> openWithOsDefault(
   String filePath, {
   Future<void> Function(String filePath)? launch,
 }) async {
@@ -281,17 +286,30 @@ Future<void> openWithOsDefault(
         );
       }
     } else if (Platform.isMacOS) {
-      await Process.start('open', [filePath], mode: ProcessStartMode.detached);
+      final result = await Process.run('open', [filePath]);
+      if (result.exitCode != 0) {
+        throw ProcessException(
+          'open',
+          [filePath],
+          'OS opener exited with code ${result.exitCode}: ${result.stderr}',
+          result.exitCode,
+        );
+      }
     } else {
-      await Process.start(
+      final result = await Process.run('xdg-open', [filePath]);
+      if (result.exitCode != 0) {
+        throw ProcessException(
           'xdg-open',
-          [
-            filePath,
-          ],
-          mode: ProcessStartMode.detached);
+          [filePath],
+          'OS opener exited with code ${result.exitCode}: ${result.stderr}',
+          result.exitCode,
+        );
+      }
     }
+    return true;
   } catch (e) {
     debugPrint('Failed to open file with OS default: $e');
+    return false;
   }
 }
 

@@ -796,17 +796,50 @@
   "taskFlowCardRetryAsNew": "Reintentar como nueva ejecución",
   "taskFlowCheckpointTitle": "Puntos de control guardados",
   "taskFlowCheckpointLastSuccess": "Último paso completado: {step}",
-  "@taskFlowCheckpointLastSuccess": {"placeholders": {"step": {"type": "String"}}},
+  "@taskFlowCheckpointLastSuccess": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointInitialInput": "Entrada inicial",
   "taskFlowCheckpointOutput": "resultado guardado",
   "taskFlowCheckpointMappedStep": "Resultados de los elementos de {step}",
-  "@taskFlowCheckpointMappedStep": {"placeholders": {"step": {"type": "String"}}},
+  "@taskFlowCheckpointMappedStep": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointItem": "Elemento {index} · {source}",
-  "@taskFlowCheckpointItem": {"placeholders": {"index": {"type": "int"}, "source": {"type": "String"}}},
+  "@taskFlowCheckpointItem": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointUnavailable": "{type} · no disponible",
-  "@taskFlowCheckpointUnavailable": {"placeholders": {"type": {"type": "String"}}},
+  "@taskFlowCheckpointUnavailable": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointMissingFile": "El punto de control guardado «{name}» no está disponible. Puedes reintentar como una nueva ejecución.",
-  "@taskFlowCheckpointMissingFile": {"placeholders": {"name": {"type": "String"}}},
+  "@taskFlowCheckpointMissingFile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointUnknownFile": "archivo",
   "taskFlowCardDeleteRecord": "Eliminar registro de flujo de tareas",
   "taskFlowCardDeleteBatchConfirm": "Eliminar esta ejecución cancelará las tareas inacabadas en el lote y borrará sus registros de subtareas. ¿Borrar?",
@@ -2794,8 +2827,12 @@
   "bgTaskOcrRequestSizeExceeded": "El JSON de la solicitud OCR ocupa {encodedBytes} bytes y supera el límite configurado de {budgetBytes} bytes.",
   "@bgTaskOcrRequestSizeExceeded": {
     "placeholders": {
-      "encodedBytes": {"type": "int"},
-      "budgetBytes": {"type": "int"}
+      "encodedBytes": {
+        "type": "int"
+      },
+      "budgetBytes": {
+        "type": "int"
+      }
     }
   },
   "bgTaskOcrError": "Error de OCR: {details}",
@@ -7182,11 +7219,17 @@
     }
   },
   "ocrSamplingTemperatureOutOfRange": "La temperatura guardada está fuera del intervalo 0–2. Ajusta el control deslizante o desactívalo antes de guardar.",
-  "@ocrSamplingTemperatureOutOfRange": {"description": "Explains how to repair an invalid stored OCR temperature."},
+  "@ocrSamplingTemperatureOutOfRange": {
+    "description": "Explains how to repair an invalid stored OCR temperature."
+  },
   "ocrSamplingTopPOutOfRange": "El valor top-P guardado está fuera del intervalo 0–1. Ajusta el control deslizante o desactívalo antes de guardar.",
-  "@ocrSamplingTopPOutOfRange": {"description": "Explains how to repair an invalid stored OCR top-P value."},
+  "@ocrSamplingTopPOutOfRange": {
+    "description": "Explains how to repair an invalid stored OCR top-P value."
+  },
   "ocrSamplingSliderRepairRequired": "Ajusta cada control deslizante de muestreo fuera de rango o desactívalo antes de guardar.",
-  "@ocrSamplingSliderRepairRequired": {"description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."},
+  "@ocrSamplingSliderRepairRequired": {
+    "description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."
+  },
   "endpointResponsesApi": "OpenAI Responses API",
   "providerResponsesEndpointHelp": "Usa la URL de Responses configurada para este proveedor, por ejemplo, /v1/responses. Stroom la envía tal como está configurada.",
   "assistantSchemaNonEmptyString": "Non-empty string",
@@ -7395,5 +7438,15 @@
   "mermaidWorkspaceBar": "Barra",
   "mermaidWorkspaceCommand": "Comando",
   "mermaidWorkspaceProcessor": "Procesador",
-  "mermaidWorkspaceReadmodel": "Modelo de lectura"
+  "mermaidWorkspaceReadmodel": "Modelo de lectura",
+  "notificationInboxHeading": "Notificaciones sin leer",
+  "notificationInboxRead": "Leído",
+  "notificationInboxReadAll": "Marcar todo como leído",
+  "notificationInboxOpenTask": "Abrir tarea",
+  "notificationInboxOpenResult": "Abrir resultado",
+  "notificationInboxPreview": "Vista previa",
+  "notificationInboxNewItems": "Nuevas notificaciones",
+  "notificationSettingsInAppSection": "Notificaciones en la aplicación",
+  "notificationSettingsInAppTitle": "Mostrar actualizaciones en Stroom",
+  "notificationSettingsInAppDescription": "Mostrar actualizaciones dentro de la aplicación como isla, burbuja y lista sin leer."
 }

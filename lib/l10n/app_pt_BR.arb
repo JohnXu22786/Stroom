@@ -1022,17 +1022,50 @@
   "taskFlowCardRetryAsNew": "Tentar novamente como nova execução",
   "taskFlowCheckpointTitle": "Pontos de verificação salvos",
   "taskFlowCheckpointLastSuccess": "Última etapa concluída: {step}",
-  "@taskFlowCheckpointLastSuccess": {"placeholders": {"step": {"type": "String"}}},
+  "@taskFlowCheckpointLastSuccess": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointInitialInput": "Entrada inicial",
   "taskFlowCheckpointOutput": "resultado salvo",
   "taskFlowCheckpointMappedStep": "Resultados dos itens de {step}",
-  "@taskFlowCheckpointMappedStep": {"placeholders": {"step": {"type": "String"}}},
+  "@taskFlowCheckpointMappedStep": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointItem": "Item {index} · {source}",
-  "@taskFlowCheckpointItem": {"placeholders": {"index": {"type": "int"}, "source": {"type": "String"}}},
+  "@taskFlowCheckpointItem": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointUnavailable": "{type} · indisponível",
-  "@taskFlowCheckpointUnavailable": {"placeholders": {"type": {"type": "String"}}},
+  "@taskFlowCheckpointUnavailable": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointMissingFile": "O ponto de verificação salvo “{name}” está indisponível. Você pode tentar novamente como uma nova execução.",
-  "@taskFlowCheckpointMissingFile": {"placeholders": {"name": {"type": "String"}}},
+  "@taskFlowCheckpointMissingFile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointUnknownFile": "arquivo",
   "taskFlowCardDeleteRecord": "Excluir registro do fluxo de tarefas",
   "taskFlowCardDeleteBatchConfirm": "Ao excluir esta execução, as tarefas não concluídas do lote serão canceladas e os registros das subtarefas serão limpos. Excluir?",
@@ -5422,8 +5455,12 @@
   "bgTaskOcrRequestSizeExceeded": "O JSON da solicitação de OCR tem {encodedBytes} bytes e excede o limite configurado de {budgetBytes} bytes.",
   "@bgTaskOcrRequestSizeExceeded": {
     "placeholders": {
-      "encodedBytes": {"type": "int"},
-      "budgetBytes": {"type": "int"}
+      "encodedBytes": {
+        "type": "int"
+      },
+      "budgetBytes": {
+        "type": "int"
+      }
     }
   },
   "bgTaskOcrError": "Falha no OCR: {details}",
@@ -7182,11 +7219,17 @@
   "appLogUnlimited": "Ilimitado",
   "appLogUntilTime": "Até",
   "ocrSamplingTemperatureOutOfRange": "A temperatura salva está fora do intervalo de 0–2. Ajuste o controle deslizante ou desative a opção antes de salvar.",
-  "@ocrSamplingTemperatureOutOfRange": {"description": "Explains how to repair an invalid stored OCR temperature."},
+  "@ocrSamplingTemperatureOutOfRange": {
+    "description": "Explains how to repair an invalid stored OCR temperature."
+  },
   "ocrSamplingTopPOutOfRange": "O valor top-P salvo está fora do intervalo de 0–1. Ajuste o controle deslizante ou desative a opção antes de salvar.",
-  "@ocrSamplingTopPOutOfRange": {"description": "Explains how to repair an invalid stored OCR top-P value."},
+  "@ocrSamplingTopPOutOfRange": {
+    "description": "Explains how to repair an invalid stored OCR top-P value."
+  },
   "ocrSamplingSliderRepairRequired": "Ajuste cada controle de amostragem fora do intervalo ou desative a opção antes de salvar.",
-  "@ocrSamplingSliderRepairRequired": {"description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."},
+  "@ocrSamplingSliderRepairRequired": {
+    "description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."
+  },
   "endpointResponsesApi": "OpenAI Responses API",
   "providerResponsesEndpointHelp": "Use a URL de Responses configurada para este provedor, como /v1/responses. O Stroom a envia sem alterações.",
   "assistantSchemaNonEmptyString": "Non-empty string",
@@ -7395,5 +7438,15 @@
   "mermaidWorkspaceBar": "Barra",
   "mermaidWorkspaceCommand": "Comando",
   "mermaidWorkspaceProcessor": "Processador",
-  "mermaidWorkspaceReadmodel": "Modelo de leitura"
+  "mermaidWorkspaceReadmodel": "Modelo de leitura",
+  "notificationInboxHeading": "Notificações não lidas",
+  "notificationInboxRead": "Lida",
+  "notificationInboxReadAll": "Marcar tudo como lido",
+  "notificationInboxOpenTask": "Abrir tarefa",
+  "notificationInboxOpenResult": "Abrir resultado",
+  "notificationInboxPreview": "Prévia do fluxo",
+  "notificationInboxNewItems": "Novas notificações",
+  "notificationSettingsInAppSection": "Notificações no aplicativo",
+  "notificationSettingsInAppTitle": "Mostrar atualizações no Stroom",
+  "notificationSettingsInAppDescription": "Mostrar atualizações no app como ilha, bola flutuante e lista não lida."
 }

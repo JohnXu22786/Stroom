@@ -1020,17 +1020,50 @@
   "taskFlowCardRetryAsNew": "Als neue Ausführung wiederholen",
   "taskFlowCheckpointTitle": "Gespeicherte Prüfpunkte",
   "taskFlowCheckpointLastSuccess": "Letzter erfolgreicher Schritt: {step}",
-  "@taskFlowCheckpointLastSuccess": {"placeholders": {"step": {"type": "String"}}},
+  "@taskFlowCheckpointLastSuccess": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointInitialInput": "Eingabe",
   "taskFlowCheckpointOutput": "gespeicherte Ausgabe",
   "taskFlowCheckpointMappedStep": "Elementergebnisse für {step}",
-  "@taskFlowCheckpointMappedStep": {"placeholders": {"step": {"type": "String"}}},
+  "@taskFlowCheckpointMappedStep": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointItem": "Element {index} · {source}",
-  "@taskFlowCheckpointItem": {"placeholders": {"index": {"type": "int"}, "source": {"type": "String"}}},
+  "@taskFlowCheckpointItem": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointUnavailable": "{type} · nicht verfügbar",
-  "@taskFlowCheckpointUnavailable": {"placeholders": {"type": {"type": "String"}}},
+  "@taskFlowCheckpointUnavailable": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointMissingFile": "Der gespeicherte Prüfpunkt „{name}“ ist nicht verfügbar. Du kannst die Ausführung neu starten.",
-  "@taskFlowCheckpointMissingFile": {"placeholders": {"name": {"type": "String"}}},
+  "@taskFlowCheckpointMissingFile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointUnknownFile": "Datei",
   "taskFlowCardDeleteRecord": "Aufgabenablauf-Datensatz löschen",
   "taskFlowCardDeleteBatchConfirm": "Wenn du diesen Durchlauf löschst, werden nicht abgeschlossene Aufgaben im Stapel abgebrochen und ihre Unteraufgaben-Datensätze entfernt. Löschen?",
@@ -5420,8 +5453,12 @@
   "bgTaskOcrRequestSizeExceeded": "Die OCR-Anfrage ist {encodedBytes} Byte groß und überschreitet das konfigurierte Limit von {budgetBytes} Byte.",
   "@bgTaskOcrRequestSizeExceeded": {
     "placeholders": {
-      "encodedBytes": {"type": "int"},
-      "budgetBytes": {"type": "int"}
+      "encodedBytes": {
+        "type": "int"
+      },
+      "budgetBytes": {
+        "type": "int"
+      }
     }
   },
   "bgTaskOcrError": "OCR fehlgeschlagen: {details}",
@@ -7182,11 +7219,17 @@
     }
   },
   "ocrSamplingTemperatureOutOfRange": "Der gespeicherte Temperaturwert liegt außerhalb von 0–2. Passe den Regler an oder deaktiviere die Option vor dem Speichern.",
-  "@ocrSamplingTemperatureOutOfRange": {"description": "Explains how to repair an invalid stored OCR temperature."},
+  "@ocrSamplingTemperatureOutOfRange": {
+    "description": "Explains how to repair an invalid stored OCR temperature."
+  },
   "ocrSamplingTopPOutOfRange": "Der gespeicherte top-P-Wert liegt außerhalb von 0–1. Passe den Regler an oder deaktiviere die Option vor dem Speichern.",
-  "@ocrSamplingTopPOutOfRange": {"description": "Explains how to repair an invalid stored OCR top-P value."},
+  "@ocrSamplingTopPOutOfRange": {
+    "description": "Explains how to repair an invalid stored OCR top-P value."
+  },
   "ocrSamplingSliderRepairRequired": "Passe jeden Regler für einen ungültigen Stichprobenwert an oder deaktiviere die Option vor dem Speichern.",
-  "@ocrSamplingSliderRepairRequired": {"description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."},
+  "@ocrSamplingSliderRepairRequired": {
+    "description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."
+  },
   "endpointResponsesApi": "OpenAI Responses API",
   "providerResponsesEndpointHelp": "Verwende die für diesen Anbieter konfigurierte Responses-URL, zum Beispiel /v1/responses. Stroom sendet die URL unverändert.",
   "assistantSchemaNonEmptyString": "Non-empty string",
@@ -7395,5 +7438,15 @@
   "mermaidWorkspaceBar": "Balken",
   "mermaidWorkspaceCommand": "Befehl",
   "mermaidWorkspaceProcessor": "Prozessor",
-  "mermaidWorkspaceReadmodel": "Lesemodell"
+  "mermaidWorkspaceReadmodel": "Lesemodell",
+  "notificationInboxHeading": "Ungelesene Benachrichtigungen",
+  "notificationInboxRead": "Gelesen",
+  "notificationInboxReadAll": "Alle als gelesen markieren",
+  "notificationInboxOpenTask": "Aufgabe öffnen",
+  "notificationInboxOpenResult": "Ergebnis öffnen",
+  "notificationInboxPreview": "Ablauf ansehen",
+  "notificationInboxNewItems": "Neue Benachrichtigungen",
+  "notificationSettingsInAppSection": "App-interne Benachrichtigungen",
+  "notificationSettingsInAppTitle": "Aufgabenupdates in Stroom anzeigen",
+  "notificationSettingsInAppDescription": "Aufgabenupdates als Insel, schwebende Kugel und ungelesene Liste in der App anzeigen."
 }

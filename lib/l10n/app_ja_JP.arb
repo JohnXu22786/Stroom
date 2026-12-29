@@ -796,17 +796,50 @@
   "taskFlowCardRetryAsNew": "新しい実行として再試行",
   "taskFlowCheckpointTitle": "保存済みチェックポイント",
   "taskFlowCheckpointLastSuccess": "最後に成功したステップ：{step}",
-  "@taskFlowCheckpointLastSuccess": {"placeholders": {"step": {"type": "String"}}},
+  "@taskFlowCheckpointLastSuccess": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointInitialInput": "開始時の入力",
   "taskFlowCheckpointOutput": "保存済みの出力",
   "taskFlowCheckpointMappedStep": "{step} の項目結果",
-  "@taskFlowCheckpointMappedStep": {"placeholders": {"step": {"type": "String"}}},
+  "@taskFlowCheckpointMappedStep": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointItem": "項目 {index} · {source}",
-  "@taskFlowCheckpointItem": {"placeholders": {"index": {"type": "int"}, "source": {"type": "String"}}},
+  "@taskFlowCheckpointItem": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointUnavailable": "{type} · 利用不可",
-  "@taskFlowCheckpointUnavailable": {"placeholders": {"type": {"type": "String"}}},
+  "@taskFlowCheckpointUnavailable": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointMissingFile": "保存済みチェックポイント「{name}」を利用できません。新しい実行として再試行できます。",
-  "@taskFlowCheckpointMissingFile": {"placeholders": {"name": {"type": "String"}}},
+  "@taskFlowCheckpointMissingFile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointUnknownFile": "ファイル",
   "taskFlowCardDeleteRecord": "タスクフローレコードの削除",
   "taskFlowCardDeleteBatchConfirm": "この実行を削除すると、バッチ内の未完了のタスクがキャンセルされ、サブタスク レコードがクリアされます。消去？",
@@ -2794,8 +2827,12 @@
   "bgTaskOcrRequestSizeExceeded": "OCRリクエストのJSONサイズは{encodedBytes}バイトで、設定された上限{budgetBytes}バイトを超えています。",
   "@bgTaskOcrRequestSizeExceeded": {
     "placeholders": {
-      "encodedBytes": {"type": "int"},
-      "budgetBytes": {"type": "int"}
+      "encodedBytes": {
+        "type": "int"
+      },
+      "budgetBytes": {
+        "type": "int"
+      }
     }
   },
   "bgTaskOcrError": "OCR が失敗しました: {details}",
@@ -7182,11 +7219,17 @@
     }
   },
   "ocrSamplingTemperatureOutOfRange": "保存された温度が 0～2 の範囲外です。保存する前にスライダーを調整するか、この設定をオフにしてください。",
-  "@ocrSamplingTemperatureOutOfRange": {"description": "Explains how to repair an invalid stored OCR temperature."},
+  "@ocrSamplingTemperatureOutOfRange": {
+    "description": "Explains how to repair an invalid stored OCR temperature."
+  },
   "ocrSamplingTopPOutOfRange": "保存された top-P が 0～1 の範囲外です。保存する前にスライダーを調整するか、この設定をオフにしてください。",
-  "@ocrSamplingTopPOutOfRange": {"description": "Explains how to repair an invalid stored OCR top-P value."},
+  "@ocrSamplingTopPOutOfRange": {
+    "description": "Explains how to repair an invalid stored OCR top-P value."
+  },
   "ocrSamplingSliderRepairRequired": "範囲外のサンプリングスライダーを調整するか、保存する前に設定をオフにしてください。",
-  "@ocrSamplingSliderRepairRequired": {"description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."},
+  "@ocrSamplingSliderRepairRequired": {
+    "description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."
+  },
   "endpointResponsesApi": "OpenAI Responses API",
   "providerResponsesEndpointHelp": "このプロバイダーに設定した Responses API の URL（例: /v1/responses）を使用します。Stroom は URL を変更せずに送信します。",
   "assistantSchemaNonEmptyString": "Non-empty string",
@@ -7395,5 +7438,15 @@
   "mermaidWorkspaceBar": "棒",
   "mermaidWorkspaceCommand": "コマンド",
   "mermaidWorkspaceProcessor": "プロセッサ",
-  "mermaidWorkspaceReadmodel": "読み取りモデル"
+  "mermaidWorkspaceReadmodel": "読み取りモデル",
+  "notificationInboxHeading": "未読の通知",
+  "notificationInboxRead": "既読にする",
+  "notificationInboxReadAll": "すべて既読にする",
+  "notificationInboxOpenTask": "タスクを開く",
+  "notificationInboxOpenResult": "結果を開く",
+  "notificationInboxPreview": "通知をプレビュー",
+  "notificationInboxNewItems": "新しい通知",
+  "notificationSettingsInAppSection": "アプリ内通知",
+  "notificationSettingsInAppTitle": "Stroom 内でタスクの更新を表示",
+  "notificationSettingsInAppDescription": "タスクの更新をアプリ内の島、フローティングボール、未読リストに表示します。"
 }

@@ -12884,6 +12884,51 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get mermaidWorkspaceReadmodel => 'Modelo de leitura';
+
+  @override
+  String get inAppNotificationsTitle => 'In-app notifications';
+
+  @override
+  String get inAppNotificationsDescription =>
+      'Show task updates inside Stroom while you use the app.';
+
+  @override
+  String get systemNotificationsTitle => 'System notifications';
+
+  @override
+  String get systemNotificationsDescription =>
+      'Send task alerts through your operating system when Stroom is in the background.';
+
+  @override
+  String get notificationInboxHeading => 'Notificações não lidas';
+
+  @override
+  String get notificationInboxRead => 'Lida';
+
+  @override
+  String get notificationInboxReadAll => 'Marcar tudo como lido';
+
+  @override
+  String get notificationInboxOpenTask => 'Abrir tarefa';
+
+  @override
+  String get notificationInboxOpenResult => 'Abrir resultado';
+
+  @override
+  String get notificationInboxPreview => 'Prévia do fluxo';
+
+  @override
+  String get notificationInboxNewItems => 'Novas notificações';
+
+  @override
+  String get notificationSettingsInAppSection => 'Notificações no aplicativo';
+
+  @override
+  String get notificationSettingsInAppTitle => 'Mostrar atualizações no Stroom';
+
+  @override
+  String get notificationSettingsInAppDescription =>
+      'Mostrar atualizações no app como ilha, bola flutuante e lista não lida.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -25766,4 +25811,35 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get mermaidWorkspaceReadmodel => 'Modelo de leitura';
+
+  @override
+  String get notificationInboxHeading => 'Notificações não lidas';
+
+  @override
+  String get notificationInboxRead => 'Lida';
+
+  @override
+  String get notificationInboxReadAll => 'Marcar tudo como lido';
+
+  @override
+  String get notificationInboxOpenTask => 'Abrir tarefa';
+
+  @override
+  String get notificationInboxOpenResult => 'Abrir resultado';
+
+  @override
+  String get notificationInboxPreview => 'Prévia do fluxo';
+
+  @override
+  String get notificationInboxNewItems => 'Novas notificações';
+
+  @override
+  String get notificationSettingsInAppSection => 'Notificações no aplicativo';
+
+  @override
+  String get notificationSettingsInAppTitle => 'Mostrar atualizações no Stroom';
+
+  @override
+  String get notificationSettingsInAppDescription =>
+      'Mostrar atualizações no app como ilha, bola flutuante e lista não lida.';
 }

@@ -1022,17 +1022,50 @@
   "taskFlowCardRetryAsNew": "作为新执行重试",
   "taskFlowCheckpointTitle": "已保存的检查点",
   "taskFlowCheckpointLastSuccess": "最近成功步骤：{step}",
-  "@taskFlowCheckpointLastSuccess": {"placeholders": {"step": {"type": "String"}}},
+  "@taskFlowCheckpointLastSuccess": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointInitialInput": "起始输入",
   "taskFlowCheckpointOutput": "已保存产物",
   "taskFlowCheckpointMappedStep": "{step} 的项目结果",
-  "@taskFlowCheckpointMappedStep": {"placeholders": {"step": {"type": "String"}}},
+  "@taskFlowCheckpointMappedStep": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointItem": "项目 {index} · {source}",
-  "@taskFlowCheckpointItem": {"placeholders": {"index": {"type": "int"}, "source": {"type": "String"}}},
+  "@taskFlowCheckpointItem": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointUnavailable": "{type} · 不可用",
-  "@taskFlowCheckpointUnavailable": {"placeholders": {"type": {"type": "String"}}},
+  "@taskFlowCheckpointUnavailable": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointMissingFile": "已保存的检查点“{name}”不可用。您可以作为新执行重试。",
-  "@taskFlowCheckpointMissingFile": {"placeholders": {"name": {"type": "String"}}},
+  "@taskFlowCheckpointMissingFile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointUnknownFile": "文件",
   "taskFlowCardDeleteRecord": "删除任务流记录",
   "taskFlowCardDeleteBatchConfirm": "删除此运行记录将取消整个批次尚未完成的任务，并清除其子任务记录。确定删除？",
@@ -5422,8 +5455,12 @@
   "bgTaskOcrRequestSizeExceeded": "OCR 请求 JSON 大小为 {encodedBytes} 字节，超过配置的 {budgetBytes} 字节上限。",
   "@bgTaskOcrRequestSizeExceeded": {
     "placeholders": {
-      "encodedBytes": {"type": "int"},
-      "budgetBytes": {"type": "int"}
+      "encodedBytes": {
+        "type": "int"
+      },
+      "budgetBytes": {
+        "type": "int"
+      }
     }
   },
   "bgTaskOcrError": "OCR识别失败：{details}",
@@ -7182,11 +7219,17 @@
     }
   },
   "ocrSamplingTemperatureOutOfRange": "已保存的温度值超出 0–2 范围。请调整滑块，或在保存前关闭此选项。",
-  "@ocrSamplingTemperatureOutOfRange": {"description": "Explains how to repair an invalid stored OCR temperature."},
+  "@ocrSamplingTemperatureOutOfRange": {
+    "description": "Explains how to repair an invalid stored OCR temperature."
+  },
   "ocrSamplingTopPOutOfRange": "已保存的 top-P 值超出 0–1 范围。请调整滑块，或在保存前关闭此选项。",
-  "@ocrSamplingTopPOutOfRange": {"description": "Explains how to repair an invalid stored OCR top-P value."},
+  "@ocrSamplingTopPOutOfRange": {
+    "description": "Explains how to repair an invalid stored OCR top-P value."
+  },
   "ocrSamplingSliderRepairRequired": "保存前请调整所有超出范围的采样参数滑块，或关闭相应选项。",
-  "@ocrSamplingSliderRepairRequired": {"description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."},
+  "@ocrSamplingSliderRepairRequired": {
+    "description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."
+  },
   "endpointResponsesApi": "OpenAI Responses API",
   "providerResponsesEndpointHelp": "请填写此供应商配置的 Responses API 地址，例如 /v1/responses；Stroom 会按原样请求该地址。",
   "assistantSchemaNonEmptyString": "非空字符串",
@@ -7395,5 +7438,19 @@
   "mermaidWorkspaceBar": "柱状",
   "mermaidWorkspaceCommand": "命令",
   "mermaidWorkspaceProcessor": "处理器",
-  "mermaidWorkspaceReadmodel": "读取模型"
+  "mermaidWorkspaceReadmodel": "读取模型",
+  "inAppNotificationsTitle": "应用内通知",
+  "inAppNotificationsDescription": "使用 Stroom 时在应用内显示任务动态。",
+  "systemNotificationsTitle": "系统通知",
+  "systemNotificationsDescription": "Stroom 在后台时通过操作系统发送任务提醒。",
+  "notificationInboxHeading": "未读通知",
+  "notificationInboxRead": "已读",
+  "notificationInboxReadAll": "全部已读",
+  "notificationInboxOpenTask": "打开任务",
+  "notificationInboxOpenResult": "打开结果",
+  "notificationInboxPreview": "预览通知流程",
+  "notificationInboxNewItems": "有新通知",
+  "notificationSettingsInAppSection": "应用内通知",
+  "notificationSettingsInAppTitle": "在 Stroom 中显示任务更新",
+  "notificationSettingsInAppDescription": "在应用内以灵动岛、悬浮球和未读列表显示任务更新。"
 }

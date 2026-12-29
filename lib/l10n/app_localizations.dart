@@ -70,7 +70,7 @@ import 'app_localizations_zh.dart';
 /// property.
 abstract class AppLocalizations {
   AppLocalizations(String locale)
-      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -93,11 +93,11 @@ abstract class AppLocalizations {
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
-    delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-  ];
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
@@ -21113,6 +21113,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Readmodel'**
   String get mermaidWorkspaceReadmodel;
+
+  /// No description provided for @inAppNotificationsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'In-app notifications'**
+  String get inAppNotificationsTitle;
+
+  /// No description provided for @inAppNotificationsDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Show task updates inside Stroom while you use the app.'**
+  String get inAppNotificationsDescription;
+
+  /// No description provided for @systemNotificationsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'System notifications'**
+  String get systemNotificationsTitle;
+
+  /// No description provided for @systemNotificationsDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Send task alerts through your operating system when Stroom is in the background.'**
+  String get systemNotificationsDescription;
+
+  /// No description provided for @notificationInboxHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Unread notifications'**
+  String get notificationInboxHeading;
+
+  /// No description provided for @notificationInboxRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get notificationInboxRead;
+
+  /// No description provided for @notificationInboxReadAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark all read'**
+  String get notificationInboxReadAll;
+
+  /// No description provided for @notificationInboxOpenTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Open task'**
+  String get notificationInboxOpenTask;
+
+  /// No description provided for @notificationInboxOpenResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Open result'**
+  String get notificationInboxOpenResult;
+
+  /// No description provided for @notificationInboxPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview flow'**
+  String get notificationInboxPreview;
+
+  /// No description provided for @notificationInboxNewItems.
+  ///
+  /// In en, this message translates to:
+  /// **'New notifications'**
+  String get notificationInboxNewItems;
+
+  /// No description provided for @notificationSettingsInAppSection.
+  ///
+  /// In en, this message translates to:
+  /// **'In-app notifications'**
+  String get notificationSettingsInAppSection;
+
+  /// No description provided for @notificationSettingsInAppTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show task updates in Stroom'**
+  String get notificationSettingsInAppTitle;
+
+  /// No description provided for @notificationSettingsInAppDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep task updates in the app as an island, floating ball, and unread list.'**
+  String get notificationSettingsInAppDescription;
 }
 
 class _AppLocalizationsDelegate
@@ -21126,16 +21210,16 @@ class _AppLocalizationsDelegate
 
   @override
   bool isSupported(Locale locale) => <String>[
-        'ar',
-        'de',
-        'en',
-        'es',
-        'fr',
-        'ja',
-        'ko',
-        'pt',
-        'zh',
-      ].contains(locale.languageCode);
+    'ar',
+    'de',
+    'en',
+    'es',
+    'fr',
+    'ja',
+    'ko',
+    'pt',
+    'zh',
+  ].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;

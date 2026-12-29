@@ -33,16 +33,14 @@ Map<String, dynamic> _unrestoredTaskRecord({
   bool retireAfterSnapshot = false,
   bool ocrCacheOwnershipKnown = true,
   String? ocrCacheTaskId,
-}) =>
-    {
-      '_unrestoredTaskRecord': true,
-      'retryAudioOwnershipKnown': retryAudioOwnershipKnown,
-      'ocrCacheOwnershipKnown': ocrCacheOwnershipKnown,
-      if (ocrCacheTaskId != null) 'ocrCacheTaskId': ocrCacheTaskId,
-      if (retryAudioIds.isNotEmpty)
-        'retryAudioIds': retryAudioIds.toList()..sort(),
-      if (retireAfterSnapshot) 'retireAfterSnapshot': true,
-    };
+}) => {
+  '_unrestoredTaskRecord': true,
+  'retryAudioOwnershipKnown': retryAudioOwnershipKnown,
+  'ocrCacheOwnershipKnown': ocrCacheOwnershipKnown,
+  if (ocrCacheTaskId != null) 'ocrCacheTaskId': ocrCacheTaskId,
+  if (retryAudioIds.isNotEmpty) 'retryAudioIds': retryAudioIds.toList()..sort(),
+  if (retireAfterSnapshot) 'retireAfterSnapshot': true,
+};
 
 bool _canRetireAsrOwnershipAfterSnapshot(Map? task, Object? retryData) {
   if (task?['type'] != BackgroundTaskType.asr.name) return false;
@@ -103,8 +101,9 @@ Set<String>? _recoverRetryAudioIds(Object? record) {
   if (retryData == null) return <String>{};
   if (retryData is! Map) return null;
   final retryDataMap = Map<String, dynamic>.from(retryData);
-  final recognizedIds =
-      AsrRetryAudioStore.recoverableReferencedIds(retryDataMap);
+  final recognizedIds = AsrRetryAudioStore.recoverableReferencedIds(
+    retryDataMap,
+  );
   if (recognizedIds == null) return null;
   return {...recognizedIds, ..._unrecognizedRetryAudioIds(retryDataMap)};
 }
@@ -179,7 +178,8 @@ bool _canSafelyPreserveLegacyAsrRetryData(Object? value, [String? field]) {
     return false;
   }
   if (value == null || value is num || value is bool) return true;
-  final isAudioReferenceContainer = normalizedField == 'audio-reference' ||
+  final isAudioReferenceContainer =
+      normalizedField == 'audio-reference' ||
       normalizedField == 'audio-references';
   if ((!isAudioReferenceContainer && normalizedField.contains('audio')) ||
       normalizedField.contains('byte') ||
@@ -197,7 +197,8 @@ bool _canSafelyPreserveLegacyAsrRetryData(Object? value, [String? field]) {
       return false;
     }
     final uri = Uri.tryParse(trimmed);
-    final looksLikeUrl = uri != null &&
+    final looksLikeUrl =
+        uri != null &&
         (uri.hasAuthority ||
             uri.scheme.toLowerCase() == 'http' ||
             uri.scheme.toLowerCase() == 'https');
@@ -216,10 +217,12 @@ bool _canSafelyPreserveLegacyAsrRetryData(Object? value, [String? field]) {
       return false;
     }
     final isTaskId = normalizedField == 'id' || normalizedField == 'uuid';
-    final isHash = normalizedField == 'sha256' ||
+    final isHash =
+        normalizedField == 'sha256' ||
         normalizedField == 'checksum' ||
         normalizedField == 'digest';
-    final isKnownIdentifier = isTaskId &&
+    final isKnownIdentifier =
+        isTaskId &&
             RegExp(
               r'^(?:[a-f0-9]{32}|[a-f0-9-]{36})$',
               caseSensitive: false,
@@ -263,8 +266,10 @@ bool _canSafelyPreserveLegacyAsrRetryData(Object? value, [String? field]) {
 }
 
 bool _looksLikeLineWrappedBase64(String value) {
-  final lines =
-      value.split(RegExp(r'\r\n|\n|\r')).map((line) => line.trim()).toList();
+  final lines = value
+      .split(RegExp(r'\r\n|\n|\r'))
+      .map((line) => line.trim())
+      .toList();
   if (lines.length < 2 ||
       lines.any(
         (line) =>
@@ -321,38 +326,38 @@ enum BackgroundTaskType {
   }
 
   String localizedLabel(AppLocalizations strings) => switch (this) {
-        BackgroundTaskType.ocr => strings.unifiedTaskTypeOcr,
-        BackgroundTaskType.asr => strings.unifiedTaskTypeAsr,
-        BackgroundTaskType.audioSeparation =>
-          strings.unifiedTaskTypeAudioSeparation,
-        BackgroundTaskType.chat => strings.unifiedTaskTypeChat,
-      };
+    BackgroundTaskType.ocr => strings.unifiedTaskTypeOcr,
+    BackgroundTaskType.asr => strings.unifiedTaskTypeAsr,
+    BackgroundTaskType.audioSeparation =>
+      strings.unifiedTaskTypeAudioSeparation,
+    BackgroundTaskType.chat => strings.unifiedTaskTypeChat,
+  };
 
   List<String> localizedStepLabels(AppLocalizations strings) => switch (this) {
-        BackgroundTaskType.ocr => [
-            strings.bgStepConnectServer,
-            strings.bgStepUploadImage,
-            strings.bgStepWaitRecognition,
-            strings.bgStepParseResult,
-            strings.bgStepSaveFile,
-          ],
-        BackgroundTaskType.asr => [
-            strings.bgStepConnectServer,
-            strings.bgStepUploadAudio,
-            strings.bgStepTranscribing,
-            strings.bgStepReceiveResult,
-            strings.bgStepSaveFile,
-          ],
-        BackgroundTaskType.audioSeparation => [
-            strings.bgStepSeparateAudio,
-            strings.bgStepSaveToFile,
-          ],
-        BackgroundTaskType.chat => [
-            strings.bgStepSendRequest,
-            strings.bgStepWaitReply,
-            strings.bgStepReceiveResult,
-          ],
-      };
+    BackgroundTaskType.ocr => [
+      strings.bgStepConnectServer,
+      strings.bgStepUploadImage,
+      strings.bgStepWaitRecognition,
+      strings.bgStepParseResult,
+      strings.bgStepSaveFile,
+    ],
+    BackgroundTaskType.asr => [
+      strings.bgStepConnectServer,
+      strings.bgStepUploadAudio,
+      strings.bgStepTranscribing,
+      strings.bgStepReceiveResult,
+      strings.bgStepSaveFile,
+    ],
+    BackgroundTaskType.audioSeparation => [
+      strings.bgStepSeparateAudio,
+      strings.bgStepSaveToFile,
+    ],
+    BackgroundTaskType.chat => [
+      strings.bgStepSendRequest,
+      strings.bgStepWaitReply,
+      strings.bgStepReceiveResult,
+    ],
+  };
 
   /// Steps appropriate for each task type (used for step chain display).
   List<String> get stepLabels {
@@ -402,21 +407,22 @@ String _localizeStoredBackgroundStep(String label, AppLocalizations strings) {
   if (ocrPercent != null) {
     return strings.bgTaskOcrUploadProgress(ocrPercent.group(1)!);
   }
-  final englishOcrPercent =
-      RegExp(r'^Uploading images (\d+)%$').firstMatch(label);
+  final englishOcrPercent = RegExp(r'^Uploading images (\d+)%$')
+      .firstMatch(label);
   if (englishOcrPercent != null) {
     return strings.bgTaskOcrUploadProgress(englishOcrPercent.group(1)!);
   }
-  final ocrPages = RegExp(
-    r'第 (\d+)/(\d+) 张图片 (\d+)%|Image (\d+)/(\d+) (\d+)%',
-  ).allMatches(label);
+  final ocrPages = RegExp(r'第 (\d+)/(\d+) 张图片 (\d+)%|Image (\d+)/(\d+) (\d+)%')
+      .allMatches(label);
   if (ocrPages.isNotEmpty) {
     final details = ocrPages
-        .map((match) => strings.bgTaskOcrUploadPageProgress(
-              match.group(1) ?? match.group(4)!,
-              match.group(2) ?? match.group(5)!,
-              match.group(3) ?? match.group(6)!,
-            ))
+        .map(
+          (match) => strings.bgTaskOcrUploadPageProgress(
+            match.group(1) ?? match.group(4)!,
+            match.group(2) ?? match.group(5)!,
+            match.group(3) ?? match.group(6)!,
+          ),
+        )
         .join(strings.localeName.startsWith('zh') ? '，' : ', ');
     return strings.bgTaskOcrUploadPagesProgress(details);
   }
@@ -435,8 +441,9 @@ String _localizeStoredBackgroundStep(String label, AppLocalizations strings) {
           metricValue(3, 7),
           metricValue(4, 8),
         );
-  final core =
-      metricMatch == null ? label : label.substring(0, metricMatch.start);
+  final core = metricMatch == null
+      ? label
+      : label.substring(0, metricMatch.start);
   final upload = RegExp(
     r'^上传音频(?:（片段 (\d+)/(\d+)）)?(?: (\d+)% · (\d+) bytes)?$|'
     r'^Uploading audio(?: \(chunk (\d+)/(\d+)\))?(?: (\d+)% · (\d+) bytes)?$',
@@ -452,12 +459,7 @@ String _localizeStoredBackgroundStep(String label, AppLocalizations strings) {
     if (percent == null) {
       return strings.bgTaskAsrUploadChunk(chunk, metrics);
     }
-    return strings.bgTaskAsrUploadProgress(
-      chunk,
-      percent,
-      bytes!,
-      metrics,
-    );
+    return strings.bgTaskAsrUploadProgress(chunk, percent, bytes!, metrics);
   }
   final transcribing = RegExp(
     r'^转写中(?:（片段 (\d+)/(\d+)）)?$|'
@@ -469,15 +471,12 @@ String _localizeStoredBackgroundStep(String label, AppLocalizations strings) {
     if (chunkIndex == null) {
       return strings.bgTaskAsrTranscribing(metrics);
     }
-    return strings.bgTaskAsrTranscribingChunk(
-      chunkIndex,
-      chunkCount!,
-      metrics,
-    );
+    return strings.bgTaskAsrTranscribingChunk(chunkIndex, chunkCount!, metrics);
   }
-  final receivingChunk = RegExp(r'^转写中（接收片段 (\d+)/(\d+)）$|'
-          r'^Transcribing \(receiving chunk (\d+)/(\d+)\)$')
-      .firstMatch(core);
+  final receivingChunk = RegExp(
+    r'^转写中（接收片段 (\d+)/(\d+)）$|'
+    r'^Transcribing \(receiving chunk (\d+)/(\d+)\)$',
+  ).firstMatch(core);
   if (receivingChunk != null) {
     return strings.bgTaskAsrReceivingChunk(
       receivingChunk.group(1) ?? receivingChunk.group(3)!,
@@ -485,9 +484,10 @@ String _localizeStoredBackgroundStep(String label, AppLocalizations strings) {
       metrics,
     );
   }
-  final completedChunks = RegExp(r'^转写中（已完成片段 (\d+)/(\d+)）$|'
-          r'^Transcribing \((\d+)/(\d+) chunks completed\)$')
-      .firstMatch(core);
+  final completedChunks = RegExp(
+    r'^转写中（已完成片段 (\d+)/(\d+)）$|'
+    r'^Transcribing \((\d+)/(\d+) chunks completed\)$',
+  ).firstMatch(core);
   if (completedChunks != null) {
     return strings.bgTaskAsrCompletedChunks(
       completedChunks.group(1) ?? completedChunks.group(3)!,
@@ -495,9 +495,10 @@ String _localizeStoredBackgroundStep(String label, AppLocalizations strings) {
       metrics,
     );
   }
-  final returnedChunk = RegExp(r'^转写中（片段 (\d+)/(\d+) 已返回）$|'
-          r'^Transcribing \(chunk (\d+)/(\d+) returned\)$')
-      .firstMatch(core);
+  final returnedChunk = RegExp(
+    r'^转写中（片段 (\d+)/(\d+) 已返回）$|'
+    r'^Transcribing \(chunk (\d+)/(\d+) returned\)$',
+  ).firstMatch(core);
   if (returnedChunk != null) {
     return strings.bgTaskAsrChunkReturned(
       returnedChunk.group(1) ?? returnedChunk.group(3)!,
@@ -522,8 +523,10 @@ String? _localizeStoredBackgroundError(
 ) {
   if (error == null) return null;
   if (error == '已取消' || error == 'Canceled') return strings.bgTaskCancelled;
-  final requestSizeSummary =
-      OcrRequestSizeFailureSummary.localize(error, strings);
+  final requestSizeSummary = OcrRequestSizeFailureSummary.localize(
+    error,
+    strings,
+  );
   if (requestSizeSummary != null) return requestSizeSummary;
   for (final locale in AppLocalizations.supportedLocales) {
     final source = lookupAppLocalizations(locale);
@@ -643,7 +646,8 @@ String? _localizeStoredBackgroundError(
     if (error.startsWith(prefix)) {
       final detail = error.substring(prefix.length);
       return localize(
-          _localizeStoredBackgroundError(detail, strings) ?? detail);
+        _localizeStoredBackgroundError(detail, strings) ?? detail,
+      );
     }
   }
   final incompletePrefixes = {
@@ -698,8 +702,10 @@ String? _localizeStoredOcrPageFailureSummary(
   String error,
   AppLocalizations strings,
 ) {
-  final requestSizeSummary =
-      OcrRequestSizeFailureSummary.localize(error, strings);
+  final requestSizeSummary = OcrRequestSizeFailureSummary.localize(
+    error,
+    strings,
+  );
   if (requestSizeSummary != null) return requestSizeSummary;
   return OcrPageFailureSummary.localize(error, strings);
 }
@@ -713,26 +719,30 @@ BackgroundTask _localizeRestoredBackgroundTask(
       ? _localizeStoredBackgroundError(task.error, strings)
       : task.error;
   var changed = error != task.error;
-  final steps = task.steps.map((step) {
-    final label = _localizeStoredBackgroundStep(step.label, strings);
-    final stepError = canRelocalizeErrors
-        ? _localizeStoredBackgroundError(step.error, strings)
-        : step.error;
-    if (label != step.label || stepError != step.error) changed = true;
-    return step.copyWith(label: label, error: stepError);
-  }).toList(growable: false);
-  final outcomes = task.ocrPageOutcomes.map((outcome) {
-    final outcomeError = canRelocalizeErrors
-        ? _localizeStoredBackgroundError(outcome.error, strings)
-        : outcome.error;
-    if (outcomeError != outcome.error) changed = true;
-    return OcrPageOutcome(
-      imageIndex: outcome.imageIndex,
-      status: outcome.status,
-      text: outcome.text,
-      error: outcomeError,
-    );
-  }).toList(growable: false);
+  final steps = task.steps
+      .map((step) {
+        final label = _localizeStoredBackgroundStep(step.label, strings);
+        final stepError = canRelocalizeErrors
+            ? _localizeStoredBackgroundError(step.error, strings)
+            : step.error;
+        if (label != step.label || stepError != step.error) changed = true;
+        return step.copyWith(label: label, error: stepError);
+      })
+      .toList(growable: false);
+  final outcomes = task.ocrPageOutcomes
+      .map((outcome) {
+        final outcomeError = canRelocalizeErrors
+            ? _localizeStoredBackgroundError(outcome.error, strings)
+            : outcome.error;
+        if (outcomeError != outcome.error) changed = true;
+        return OcrPageOutcome(
+          imageIndex: outcome.imageIndex,
+          status: outcome.status,
+          text: outcome.text,
+          error: outcomeError,
+        );
+      })
+      .toList(growable: false);
   if (!changed) {
     return task;
   }
@@ -762,25 +772,23 @@ class BgTaskStep {
     String? error,
     bool clearError = false,
     String? label,
-  }) =>
-      BgTaskStep(
-        label: label ?? this.label,
-        status: status ?? this.status,
-        error: clearError ? null : (error ?? this.error),
-      );
+  }) => BgTaskStep(
+    label: label ?? this.label,
+    status: status ?? this.status,
+    error: clearError ? null : (error ?? this.error),
+  );
 
   Map<String, dynamic> toMap() => {
-        'label': label,
-        'status': status.name,
-        if (error != null) 'error': error,
-      };
+    'label': label,
+    'status': status.name,
+    if (error != null) 'error': error,
+  };
 
   factory BgTaskStep.fromMap(Map<String, dynamic> map) => BgTaskStep(
-        label: map['label'] as String,
-        status:
-            BgStepStatus.values.byName(map['status'] as String? ?? 'pending'),
-        error: map['error'] as String?,
-      );
+    label: map['label'] as String,
+    status: BgStepStatus.values.byName(map['status'] as String? ?? 'pending'),
+    error: map['error'] as String?,
+  );
 }
 
 // ============================================================================
@@ -914,30 +922,36 @@ String? _sanitizeOcrTaskError(
           return _localizedOcrHiddenTaskError(strings, credentialValues);
         }
         final details = error.substring(prefix.length);
-        final localizedHiddenDetails =
-            _localizedOcrHiddenTaskError(strings, credentialValues);
+        final localizedHiddenDetails = _localizedOcrHiddenTaskError(
+          strings,
+          credentialValues,
+        );
         final sanitizedDetails =
             prefix == taskFlowFailurePrefix && details == localizedHiddenDetails
-                ? details
-                : OcrDiagnosticSnapshot.sanitizeStoredTaskError(
-                    details,
-                    excludedValues: credentialValues,
-                  );
+            ? details
+            : OcrDiagnosticSnapshot.sanitizeStoredTaskError(
+                details,
+                excludedValues: credentialValues,
+              );
         var safeDetails = sanitizedDetails;
         final candidateDetails = safeDetails;
         if (candidateDetails != null) {
           String safeLocalizedLabel(String preferred) =>
               _legacyOcrTextContainsCredential(preferred, credentialValues)
-                  ? _localizedOcrHiddenTaskError(strings, credentialValues)
-                  : preferred;
+              ? _localizedOcrHiddenTaskError(strings, credentialValues)
+              : preferred;
 
           final hiddenDetailsLabels = <String, String>{
             for (final locale in AppLocalizations.supportedLocales)
-              lookupAppLocalizations(locale).bgTaskOcrErrorDetailsHidden:
-                  safeLocalizedLabel(strings.bgTaskOcrErrorDetailsHidden),
+              lookupAppLocalizations(locale)
+                  .bgTaskOcrErrorDetailsHidden: safeLocalizedLabel(
+                strings.bgTaskOcrErrorDetailsHidden,
+              ),
             for (final locale in AppLocalizations.supportedLocales)
-              lookupAppLocalizations(locale).bgTaskErrorDetailsHidden:
-                  safeLocalizedLabel(strings.bgTaskErrorDetailsHidden),
+              lookupAppLocalizations(locale)
+                  .bgTaskErrorDetailsHidden: safeLocalizedLabel(
+                strings.bgTaskErrorDetailsHidden,
+              ),
           };
           for (final entry in hiddenDetailsLabels.entries) {
             final hiddenDetailsPrefix = entry.key;
@@ -974,7 +988,8 @@ String? _sanitizeOcrTaskError(
       caseSensitive: false,
     ).firstMatch(error)?.group(1);
     final safeStatus = statusCode == null ? null : 'HTTP $statusCode';
-    final summary = safeStatus != null &&
+    final summary =
+        safeStatus != null &&
             !_legacyOcrTextContainsCredential(safeStatus, credentialValues) &&
             !_legacyOcrTextContainsMaskedCredential(
               safeStatus,
@@ -1027,8 +1042,7 @@ Iterable<String> _combinedOcrCredentialValues(
 Map<String, dynamic> _unavailableOcrRetryData(
   String taskId,
   OcrRetrySnapshot snapshot,
-) =>
-    OcrRetryStorage.unavailableSnapshot(taskId: taskId, snapshot: snapshot);
+) => OcrRetryStorage.unavailableSnapshot(taskId: taskId, snapshot: snapshot);
 
 const _maxRecoverableLegacyOcrImageCount = 1000;
 
@@ -1080,10 +1094,7 @@ bool _isSafeOcrModelId(String value, Iterable<String> credentialValues) =>
 Iterable<String> _legacyOcrCredentialValues(Map<String, dynamic>? rawRequest) =>
     OcrDiagnosticSnapshot.credentialValuesFromRequest(rawRequest);
 
-bool _isLocalizedOcrPageFailureLabel(
-  String value,
-  AppLocalizations strings,
-) {
+bool _isLocalizedOcrPageFailureLabel(String value, AppLocalizations strings) {
   const indexMarker = '7391846250';
   for (final template in [
     strings.bgTaskOcrPageFailed(indexMarker),
@@ -1116,10 +1127,13 @@ bool _hasOcrErrorLocalizationCredentialCollision(
           strings.bgTaskErrorDetailsHidden,
         ].any((label) => _legacyOcrTextContainsCredential(label, values)) ||
         AppLocalizations.supportedLocales.any(
-            (locale) => values.any((value) => _isLocalizedOcrPageFailureLabel(
-                  value,
-                  lookupAppLocalizations(locale),
-                )));
+          (locale) => values.any(
+            (value) => _isLocalizedOcrPageFailureLabel(
+              value,
+              lookupAppLocalizations(locale),
+            ),
+          ),
+        );
   });
 }
 
@@ -1138,8 +1152,11 @@ bool _legacyOcrIsOrdinaryTerminalReadCarefullyPrompt(
     if (ellipsis == null || value.substring(ellipsis.end).isNotEmpty) {
       return false;
     }
-    final prefix =
-        value.substring(0, ellipsis.start).trim().split(RegExp(r'\s+')).last;
+    final prefix = value
+        .substring(0, ellipsis.start)
+        .trim()
+        .split(RegExp(r'\s+'))
+        .last;
     return prefix.toLowerCase() == 'read';
   });
 }
@@ -1181,8 +1198,11 @@ bool _legacyOcrHasWhitespaceSplitMaskedDocumentationEcho(
   for (final value in credentialValues) {
     final ellipsis = RegExp(r'\.\.\.|…').firstMatch(value);
     if (ellipsis == null || value.substring(ellipsis.end).isNotEmpty) continue;
-    final prefix =
-        value.substring(0, ellipsis.start).trim().split(RegExp(r'\s+')).last;
+    final prefix = value
+        .substring(0, ellipsis.start)
+        .trim()
+        .split(RegExp(r'\s+'))
+        .last;
     if (prefix.toLowerCase() != 'documentation') continue;
     final pattern = RegExp(
       r'(^|[^a-zA-Z0-9])'
@@ -1195,16 +1215,13 @@ bool _legacyOcrHasWhitespaceSplitMaskedDocumentationEcho(
     for (final match in pattern.allMatches(text)) {
       final naturalPromptLength =
           _legacyOcrNaturalReadDocumentationBlueprintPromptLength(
-        text.substring(0, match.start),
-        match.group(2)!,
-      );
+            text.substring(0, match.start),
+            match.group(2)!,
+          );
       final echoSuffix = naturalPromptLength == null
           ? match.group(2)!
           : match.group(2)!.substring(naturalPromptLength);
-      if (_legacyOcrMaskedDocumentationCredentialEchoLength(
-            echoSuffix,
-            value,
-          ) >
+      if (_legacyOcrMaskedDocumentationCredentialEchoLength(echoSuffix, value) >
           0) {
         return true;
       }
@@ -1220,9 +1237,10 @@ int? _legacyOcrNaturalReadDocumentationBlueprintPromptLength(
   if (!RegExp(r'\bread\s+the\s*$', caseSensitive: false).hasMatch(before)) {
     return null;
   }
-  return RegExp(r'^\s*blueprints\b', caseSensitive: false)
-      .firstMatch(suffix)
-      ?.end;
+  return RegExp(
+    r'^\s*blueprints\b',
+    caseSensitive: false,
+  ).firstMatch(suffix)?.end;
 }
 
 int _legacyOcrMaskedDocumentationCredentialEchoLength(
@@ -1237,11 +1255,13 @@ int _legacyOcrMaskedDocumentationCredentialEchoLength(
     final token = chunk.group(0)!.replaceFirst(RegExp(r'[.,!?;:]+$'), '');
     if (token.isEmpty) break;
     final alphaCount = RegExp(r'[a-zA-Z]').allMatches(token).length;
-    final hasExplicitMarker = alphaCount >= 4 &&
+    final hasExplicitMarker =
+        alphaCount >= 4 &&
         (RegExp(r'[-_./+=~]').hasMatch(token) ||
             (token.length >= 8 && RegExp(r'[0-9]').hasMatch(token)));
     final normalizedToken = token.toLowerCase();
-    final isNaturalContinuation = RegExp(
+    final isNaturalContinuation =
+        RegExp(
           r'(?:ly|ing|ed|er|est|able|ary|aries|ation|ize|ise|ization|istic|based)$',
         ).hasMatch(normalizedToken) ||
         RegExp(
@@ -1253,8 +1273,9 @@ int _legacyOcrMaskedDocumentationCredentialEchoLength(
     if (credentialEnd > 0) {
       final hasNumericCredentialContinuation =
           RegExp(r'^\d{3,}$').hasMatch(token) &&
-              RegExp(r'[0-9]').hasMatch(compactSuffix);
-      final hasStrongContinuationShape = hasExplicitMarker ||
+          RegExp(r'[0-9]').hasMatch(compactSuffix);
+      final hasStrongContinuationShape =
+          hasExplicitMarker ||
           hasNumericCredentialContinuation ||
           (RegExp(r'^[A-Z]{5,}$').hasMatch(token) &&
               _legacyOcrHasHighAlphabeticEntropy(
@@ -1282,7 +1303,8 @@ int _legacyOcrMaskedDocumentationCredentialEchoLength(
       credentialEnd = chunk.start + token.length;
       continue;
     }
-    final hasStrongInitialCredentialShape = hasExplicitMarker ||
+    final hasStrongInitialCredentialShape =
+        hasExplicitMarker ||
         (RegExp(r'^[a-z]{8,}$').hasMatch(token) &&
             _legacyOcrHasHighAlphabeticEntropy(
               token,
@@ -1301,8 +1323,9 @@ int _legacyOcrMaskedDocumentationCredentialEchoLength(
     if (!hasStrongInitialCredentialShape) {
       if (chunkIndex + 1 < chunks.length) {
         final nextChunk = chunks[chunkIndex + 1];
-        final nextToken =
-            nextChunk.group(0)!.replaceFirst(RegExp(r'[.,!?;:]+$'), '');
+        final nextToken = nextChunk
+            .group(0)!
+            .replaceFirst(RegExp(r'[.,!?;:]+$'), '');
         final combinedToken = '$token$nextToken';
         if (RegExp(r'^[a-z]{6,}xyz$').hasMatch(combinedToken) &&
             _legacyOcrTextContainsMaskedCredential(
@@ -1318,10 +1341,9 @@ int _legacyOcrMaskedDocumentationCredentialEchoLength(
       break;
     }
     compactSuffix += token;
-    if (_legacyOcrTextContainsMaskedCredential(
-      'documentation$compactSuffix',
-      [maskedValue],
-    )) {
+    if (_legacyOcrTextContainsMaskedCredential('documentation$compactSuffix', [
+      maskedValue,
+    ])) {
       credentialEnd = chunk.start + token.length;
     }
   }
@@ -1357,7 +1379,7 @@ bool _legacyOcrHasHighAlphabeticEntropy(
       : normalized.codeUnits;
   final isAlphabetic = allowUnicodeLetterMarks
       ? RegExp(r'^[\p{L}\p{M}]+$', unicode: true).hasMatch(normalized) &&
-          RegExp(r'\p{L}', unicode: true).hasMatch(normalized)
+            RegExp(r'\p{L}', unicode: true).hasMatch(normalized)
       : RegExp(r'^[a-z]+$').hasMatch(normalized);
   if (letters.length < minimumLength || !isAlphabetic) {
     return false;
@@ -1456,24 +1478,24 @@ bool _legacyOcrHasRepeatedCharacterRun(String value) =>
     RegExp(r'([a-z])\1{3,}', caseSensitive: false).hasMatch(value);
 
 bool _legacyOcrHasCredentialWord(String value) => RegExp(
-      r'^[^a-zA-Z0-9]*(?:secret|token|credential|password|passwd|api[-_]?key|access[-_]?token|private[-_]?key)',
-      caseSensitive: false,
-    ).hasMatch(value);
+  r'^[^a-zA-Z0-9]*(?:secret|token|credential|password|passwd|api[-_]?key|access[-_]?token|private[-_]?key)',
+  caseSensitive: false,
+).hasMatch(value);
 
 bool _legacyOcrIsCredentialWord(String value) => RegExp(
-      r'^(?:secrets?|secretar(?:y|ies)|tokens?|tokenizings?|tokenizations?|credentials?|credentialings?|passwords?|passwds?|authorizations?|authenticates?|authentications?|api[-_]?keys?|access[-_]?tokens?|private[-_]?keys?)$',
-      caseSensitive: false,
-    ).hasMatch(value);
+  r'^(?:secrets?|secretar(?:y|ies)|tokens?|tokenizings?|tokenizations?|credentials?|credentialings?|passwords?|passwds?|authorizations?|authenticates?|authentications?|api[-_]?keys?|access[-_]?tokens?|private[-_]?keys?)$',
+  caseSensitive: false,
+).hasMatch(value);
 
 bool _legacyOcrHasCredentialCompound(String value) => RegExp(
-      r'^[^a-zA-Z0-9]*(?:secret|access|private|api)[_-]?(?:key|token|credential|password|passwd)(?:$|[^a-zA-Z0-9])',
-      caseSensitive: false,
-    ).hasMatch(value);
+  r'^[^a-zA-Z0-9]*(?:secret|access|private|api)[_-]?(?:key|token|credential|password|passwd)(?:$|[^a-zA-Z0-9])',
+  caseSensitive: false,
+).hasMatch(value);
 
 bool _legacyOcrHasNaturalAlphaContinuation(String value) => RegExp(
-      r'^(?:s|es|ed|ing|er|est|ly|able|ary|aries|ation|ization|istic|based)$',
-      caseSensitive: false,
-    ).hasMatch(value);
+  r'^(?:s|es|ed|ing|er|est|ly|able|ary|aries|ation|ization|istic|based)$',
+  caseSensitive: false,
+).hasMatch(value);
 
 bool _legacyOcrHasNaturalWordContinuation(String prefix, String suffix) {
   if (RegExp(r'[\p{N}_]', unicode: true).hasMatch(suffix)) return false;
@@ -1490,8 +1512,9 @@ bool _legacyOcrHasNaturalWordContinuation(String prefix, String suffix) {
   }.contains(unicodeWord)) {
     return true;
   }
-  final word =
-      '$prefix$suffix'.replaceAll(RegExp(r'[^a-zA-Z]'), '').toLowerCase();
+  final word = '$prefix$suffix'
+      .replaceAll(RegExp(r'[^a-zA-Z]'), '')
+      .toLowerCase();
   const naturalWords = {
     'abstraction',
     'abstractionism',
@@ -1595,20 +1618,20 @@ bool _legacyOcrHasNaturalWordContinuation(String prefix, String suffix) {
     RegExp(r'''[.,!?;:)}\]"'“”‘’`]+$'''),
     '',
   );
-  final isNaturalPossessiveSuffix = RegExp(
-    r"^[a-zA-Z]*['’]s$",
-  ).hasMatch(suffixWithoutTerminalPunctuation);
-  final hasNonNaturalSeparator = suffixWithoutTerminalPunctuation.isNotEmpty &&
+  final isNaturalPossessiveSuffix = RegExp(r"^[a-zA-Z]*['’]s$")
+      .hasMatch(suffixWithoutTerminalPunctuation);
+  final hasNonNaturalSeparator =
+      suffixWithoutTerminalPunctuation.isNotEmpty &&
       !RegExp(r'^[a-zA-Z]+$').hasMatch(suffixWithoutTerminalPunctuation) &&
       !isNaturalPossessiveSuffix;
   final isKnownNaturalHyphenatedWord =
       (suffixWithoutTerminalPunctuation.toLowerCase() == '-based' ||
-              (prefix.toLowerCase() == 'secret' &&
-                  suffixWithoutTerminalPunctuation.toLowerCase() == '-menu') ||
-              (prefix.toLowerCase() == 'password' &&
-                  suffixWithoutTerminalPunctuation.toLowerCase() ==
-                      '-protected')) &&
-          naturalWords.contains(word);
+          (prefix.toLowerCase() == 'secret' &&
+              suffixWithoutTerminalPunctuation.toLowerCase() == '-menu') ||
+          (prefix.toLowerCase() == 'password' &&
+              suffixWithoutTerminalPunctuation.toLowerCase() ==
+                  '-protected')) &&
+      naturalWords.contains(word);
   final hasCredentialWordPrefix =
       prefix.toLowerCase() == 'auth' || _legacyOcrHasCredentialWord(prefix);
   if (hasCredentialWordPrefix &&
@@ -1625,7 +1648,9 @@ bool _legacyOcrCanRedactShortNaturalWordEcho(String word) =>
     const {'documentation', 'obfuscated'}.contains(word);
 
 bool _legacyOcrIsNaturalReadCharacterPrompt(
-        String naturalWord, String before) =>
+  String naturalWord,
+  String before,
+) =>
     const {
       'characteristic',
       'characteristics',
@@ -1648,15 +1673,14 @@ bool _legacyOcrHasCredentialUseContext(
   Match match,
   String prefix,
   String suffix,
-) =>
-    _legacyOcrHasCredentialUseContextAt(
-      text,
-      match.start,
-      match.end,
-      match.group(0)!,
-      prefix,
-      suffix,
-    );
+) => _legacyOcrHasCredentialUseContextAt(
+  text,
+  match.start,
+  match.end,
+  match.group(0)!,
+  prefix,
+  suffix,
+);
 
 bool _legacyOcrHasCredentialUseContextAt(
   String text,
@@ -1674,43 +1698,50 @@ bool _legacyOcrHasCredentialUseContextAt(
   ).firstMatch(before);
   final credentialTargetAfterConsumedConnector =
       const {'as', 'to'}.contains(suffix.toLowerCase()) &&
-          RegExp(
-            r'^(?:(?:the|a|an|my|your|our|their|his|her|its) )?(?:(?:api|access|private|oidc|openid\s+connect|oauth(?:\s*[0-9]+(?:\.[0-9]+)*)?|secret|temporary|bearer) )*(?:authorization|auth|keys?|credentials?|tokens?|secrets?|passwords?)\b',
-            caseSensitive: false,
-          ).hasMatch(after);
-  final explicitCredentialTarget = RegExp(
+      RegExp(
+        r'^(?:(?:the|a|an|my|your|our|their|his|her|its) )?(?:(?:api|access|private|oidc|openid\s+connect|oauth(?:\s*[0-9]+(?:\.[0-9]+)*)?|secret|temporary|bearer) )*(?:authorization|auth|keys?|credentials?|tokens?|secrets?|passwords?)\b',
+        caseSensitive: false,
+      ).hasMatch(after);
+  final explicitCredentialTarget =
+      RegExp(
         r'^as (?:(?:the|a|an|my|your|our|their|his|her|its) )?(?:(?:api|access|private|oidc|openid\s+connect|oauth(?:\s*[0-9]+(?:\.[0-9]+)*)?|secret|temporary|bearer) )*(?:authorization|auth|keys?|credentials?|tokens?|secrets?|passwords?)\b',
         caseSensitive: false,
       ).hasMatch(after) ||
       credentialTargetAfterConsumedConnector;
-  final requestTargetAfterConsumedConnector = suffix.toLowerCase() == 'for' &&
+  final requestTargetAfterConsumedConnector =
+      suffix.toLowerCase() == 'for' &&
       RegExp(r'^(?:the )?request\b', caseSensitive: false).hasMatch(after);
   final credentialHeaderTarget = RegExp(
     r'^(?:in(?:to)?|to|for) (?:the )?(?:authorization|auth|api[\s_-]*key|key|token|secret|credential|password)(?: header)(?: value)?\b',
     caseSensitive: false,
   ).hasMatch(after);
-  final actionTarget = RegExp(
+  final actionTarget =
+      RegExp(
         r'^for (?:the )?request\b',
         caseSensitive: false,
       ).hasMatch(after) ||
       _legacyOcrNaturalSourcePhrasePattern.hasMatch(after) ||
       explicitCredentialTarget ||
       credentialHeaderTarget;
-  final naturalWord =
-      '$prefix$suffix'.replaceAll(RegExp(r'[^a-zA-Z]'), '').toLowerCase();
+  final naturalWord = '$prefix$suffix'
+      .replaceAll(RegExp(r'[^a-zA-Z]'), '')
+      .toLowerCase();
   final matchedPrefix = RegExp(
     RegExp.escape(prefix),
     caseSensitive: false,
     unicode: true,
   ).firstMatch(matchedText);
-  final absolutePrefixStart =
-      matchedPrefix == null ? -1 : matchStart + matchedPrefix.start;
-  final maskPrefixIsEmbedded = absolutePrefixStart > 0 &&
+  final absolutePrefixStart = matchedPrefix == null
+      ? -1
+      : matchStart + matchedPrefix.start;
+  final maskPrefixIsEmbedded =
+      absolutePrefixStart > 0 &&
       RegExp(
         r'[\p{L}\p{M}\p{N}_/+~-]',
         unicode: true,
       ).hasMatch(text.substring(absolutePrefixStart - 1, absolutePrefixStart));
-  final shortNaturalWordEcho = prefix.length < 8 &&
+  final shortNaturalWordEcho =
+      prefix.length < 8 &&
       _legacyOcrCanRedactShortNaturalWordEcho(naturalWord) &&
       !explicitCredentialTarget;
   final isNaturalContinuation = _legacyOcrHasNaturalAlphaContinuation(suffix);
@@ -1722,7 +1753,8 @@ bool _legacyOcrHasCredentialUseContextAt(
     'use',
     'using',
   }.contains(actionVerb?.group(1)?.toLowerCase());
-  final tokenRequestEchoContext = prefix.toLowerCase() == 'token' &&
+  final tokenRequestEchoContext =
+      prefix.toLowerCase() == 'token' &&
       useVerb &&
       requestTargetAfterConsumedConnector &&
       RegExp(
@@ -1730,14 +1762,17 @@ bool _legacyOcrHasCredentialUseContextAt(
         caseSensitive: false,
         multiLine: true,
       ).hasMatch(text);
-  final bareSecretBasedUseContext = useVerb &&
+  final bareSecretBasedUseContext =
+      useVerb &&
       prefix.toLowerCase() == 'secret' &&
       suffix.toLowerCase() == '-based' &&
       RegExp(r'^[.!?]*$').hasMatch(after);
-  final naturalReadFromSourcePrompt = isNaturalWordContinuation &&
+  final naturalReadFromSourcePrompt =
+      isNaturalWordContinuation &&
       actionVerb?.group(1)?.toLowerCase() == 'read' &&
       _legacyOcrNaturalSourcePhrasePattern.hasMatch(after);
-  final identifiedLabelContext = maskPrefixIsEmbedded &&
+  final identifiedLabelContext =
+      maskPrefixIsEmbedded &&
       !isNaturalContinuation &&
       !isNaturalWordContinuation &&
       RegExp(
@@ -1745,7 +1780,8 @@ bool _legacyOcrHasCredentialUseContextAt(
         unicode: true,
         caseSensitive: false,
       ).hasMatch(before);
-  final actionContext = !shortNaturalWordEcho &&
+  final actionContext =
+      !shortNaturalWordEcho &&
       !naturalReadFromSourcePrompt &&
       (credentialHeaderTarget ||
           credentialTargetAfterConsumedConnector ||
@@ -1766,14 +1802,16 @@ bool _legacyOcrHasCredentialUseContextAt(
     caseSensitive: false,
   ).hasMatch(before);
   // A label's authenticity is a safe property description, not its secret value.
-  final reportedValueContext = !shortNaturalWordEcho &&
+  final reportedValueContext =
+      !shortNaturalWordEcho &&
       _legacyOcrHasNaturalWordContinuation(prefix, suffix) &&
       suffix.replaceAll(RegExp(r'[^a-zA-Z]'), '').length >= 4 &&
       RegExp(
         r'\b(?:says|states|reports|returns)$',
         caseSensitive: false,
       ).hasMatch(before);
-  final useToProcessContext = useVerb &&
+  final useToProcessContext =
+      useVerb &&
       (!_legacyOcrHasNaturalWordContinuation(prefix, suffix) ||
           maskPrefixIsEmbedded ||
           explicitCredentialTarget ||
@@ -1782,19 +1820,23 @@ bool _legacyOcrHasCredentialUseContextAt(
         r'^to (?:process|analyze|recognize|extract|upload|download|access|authenticate|connect|send|submit|ocr|decode)\b',
         caseSensitive: false,
       ).hasMatch(after);
-  final useForReceiptContext = useVerb &&
+  final useForReceiptContext =
+      useVerb &&
       !_legacyOcrHasNaturalWordContinuation(prefix, suffix) &&
-      RegExp(r'^for (?:this|the) receipt\b', caseSensitive: false)
-          .hasMatch(after);
-  final terminalUseCredentialContext = useVerb &&
+      RegExp(
+        r'^for (?:this|the) receipt\b',
+        caseSensitive: false,
+      ).hasMatch(after);
+  final terminalUseCredentialContext =
+      useVerb &&
       !_legacyOcrHasNaturalAlphaContinuation(suffix) &&
       !_legacyOcrHasNaturalWordContinuation(prefix, suffix) &&
       after.isEmpty;
   final authenticateWithToProcessContext =
       RegExp(r'\bauthenticate with$', caseSensitive: false).hasMatch(before) &&
-          (!_legacyOcrHasNaturalWordContinuation(prefix, suffix) ||
-              maskPrefixIsEmbedded) &&
-          RegExp(r'^to process\b', caseSensitive: false).hasMatch(after);
+      (!_legacyOcrHasNaturalWordContinuation(prefix, suffix) ||
+          maskPrefixIsEmbedded) &&
+      RegExp(r'^to process\b', caseSensitive: false).hasMatch(after);
   return actionContext ||
       tokenRequestEchoContext ||
       bareSecretBasedUseContext ||
@@ -1865,34 +1907,40 @@ bool _legacyOcrHasEmbeddedShortMaskCredential(
   }
 
   final continuation = candidate.substring(prefixOffset + prefix.length);
-  final hasMixedCaseContinuation = RegExp(r'[a-z]').hasMatch(continuation) &&
+  final hasMixedCaseContinuation =
+      RegExp(r'[a-z]').hasMatch(continuation) &&
       RegExp(r'[A-Z]').hasMatch(continuation);
-  final hasShortMixedCaseOpaqueContinuation = continuation.length >= 5 &&
+  final hasShortMixedCaseOpaqueContinuation =
+      continuation.length >= 5 &&
       hasMixedCaseContinuation &&
       !_legacyOcrHasNaturalWordContinuation(prefix, continuation);
-  final hasShortUncommonAlphaContinuation = continuation.length >= 5 &&
+  final hasShortUncommonAlphaContinuation =
+      continuation.length >= 5 &&
       _legacyOcrHasUncommonAlphaContinuation(continuation) &&
       !_legacyOcrHasNaturalWordContinuation(prefix, continuation);
-  final hasShortKeyboardSequence = continuation.length >= 5 &&
+  final hasShortKeyboardSequence =
+      continuation.length >= 5 &&
       _legacyOcrHasKeyboardSequence(continuation) &&
       !_legacyOcrHasNaturalWordContinuation(prefix, continuation);
   final hasNumericMarker = RegExp(
     r'[\p{N}_]',
     unicode: true,
   ).hasMatch(continuation);
-  final hasCredentialUseContext = text != null &&
+  final hasCredentialUseContext =
+      text != null &&
       match != null &&
       _legacyOcrHasCredentialUseContext(text, match, prefix, continuation);
   final hasCredentialLikeContinuation =
       (hasNumericMarker && continuation.length >= 5) ||
-          hasShortMixedCaseOpaqueContinuation ||
-          hasShortUncommonAlphaContinuation ||
-          hasShortKeyboardSequence;
+      hasShortMixedCaseOpaqueContinuation ||
+      hasShortUncommonAlphaContinuation ||
+      hasShortKeyboardSequence;
   if (prefix.length < 3 &&
       (!hasCredentialUseContext || !hasCredentialLikeContinuation)) {
     return false;
   }
-  final ordinaryReadInstructionsPrompt = text != null &&
+  final ordinaryReadInstructionsPrompt =
+      text != null &&
       match != null &&
       _legacyOcrHasNaturalWordContinuation(prefix, continuation) &&
       RegExp(
@@ -1980,8 +2028,8 @@ bool _legacyOcrHasInterleavedAlphaNumericKeyPrefix(String prefix) {
     final characterClass = codeUnit >= 48 && codeUnit <= 57
         ? 2
         : codeUnit >= 65 && codeUnit <= 90
-            ? 1
-            : 0;
+        ? 1
+        : 0;
     if (previousClass >= 0 && characterClass != previousClass) {
       classTransitions++;
     }
@@ -2000,10 +2048,9 @@ bool _legacyOcrHasCredentialUseContextAcrossLineBreak(
     caseSensitive: false,
   );
   for (final match in splitPrefix.allMatches(text)) {
-    final suffix = match.group(1)!.replaceFirst(
-          RegExp(r'''[.,!?;:)\]}"'“”‘’`/*=+_~—-]+$'''),
-          '',
-        );
+    final suffix = match
+        .group(1)!
+        .replaceFirst(RegExp(r'''[.,!?;:)\]}"'“”‘’`/*=+_~—-]+$'''), '');
     if (_legacyOcrHasCredentialUseContext(text, match, prefix, suffix)) {
       return true;
     }
@@ -2058,8 +2105,11 @@ String? _legacyOcrRedactPasswordCredentialEchoAcrossLineBreak(
   for (final value in credentialValues) {
     final ellipsis = RegExp(r'\.\.\.|…').firstMatch(value);
     if (ellipsis == null || value.substring(ellipsis.end).isNotEmpty) continue;
-    final prefix =
-        value.substring(0, ellipsis.start).trim().split(RegExp(r'\s+')).last;
+    final prefix = value
+        .substring(0, ellipsis.start)
+        .trim()
+        .split(RegExp(r'\s+'))
+        .last;
     if (prefix.toLowerCase() != 'password') continue;
     final pattern = RegExp(
       '(^|[^a-zA-Z0-9])${RegExp.escape(prefix)}'
@@ -2172,8 +2222,9 @@ bool _legacyOcrHasNaturalConnectorAfterLineBreak(
   }
   final followingText = text.substring(match.end).trimLeft();
   final beforeMatch = text.substring(0, match.start).trimRight();
-  final ocrSourcePhrase =
-      _legacyOcrNaturalSourcePhrasePattern.firstMatch(followingText);
+  final ocrSourcePhrase = _legacyOcrNaturalSourcePhrasePattern.firstMatch(
+    followingText,
+  );
   final sourcePhraseTail = ocrSourcePhrase == null
       ? null
       : followingText.substring(ocrSourcePhrase.end).trim();
@@ -2183,19 +2234,23 @@ bool _legacyOcrHasNaturalConnectorAfterLineBreak(
   ).firstMatch(sourcePhraseTail ?? followingText)?.group(1)?.toLowerCase();
   final isNaturalCarefullyObjectPhrase =
       _legacyOcrIsNaturalCarefullyObjectPhrase(prefix, followingText);
-  final isReadCarefullyFromOcrSource = prefix.toLowerCase() == 'read' &&
+  final isReadCarefullyFromOcrSource =
+      prefix.toLowerCase() == 'read' &&
       ocrSourcePhrase != null &&
       (sourcePhraseTail!.isEmpty ||
           RegExp(r'^[.!?]$').hasMatch(sourcePhraseTail) ||
           (sourceFollowUpAction != null &&
-              _legacyOcrNaturalCarefulInstructionActions
-                  .contains(sourceFollowUpAction)));
-  final isReadCarefullyFollowUp = prefix.toLowerCase() == 'read' &&
+              _legacyOcrNaturalCarefulInstructionActions.contains(
+                sourceFollowUpAction,
+              )));
+  final isReadCarefullyFollowUp =
+      prefix.toLowerCase() == 'read' &&
       ocrSourcePhrase == null &&
       sourceFollowUpAction != null &&
       _legacyOcrNaturalCarefulInstructionActions.contains(sourceFollowUpAction);
-  if (_legacyOcrNaturalCarefulInstructionActions
-          .contains(prefix.toLowerCase()) &&
+  if (_legacyOcrNaturalCarefulInstructionActions.contains(
+        prefix.toLowerCase(),
+      ) &&
       suffix.toLowerCase() == 'carefully' &&
       RegExp(
         r'^(?:(?:can|could|would)\s+you\s+)?please$',
@@ -2248,8 +2303,11 @@ String _legacyOcrNormalizeNulsWithinMaskedPrefixes(
   for (final value in credentialValues) {
     final ellipsis = RegExp(r'\.\.\.|…').firstMatch(value);
     if (ellipsis == null || value.substring(ellipsis.end).isNotEmpty) continue;
-    final prefix =
-        value.substring(0, ellipsis.start).trim().split(RegExp(r'\s+')).last;
+    final prefix = value
+        .substring(0, ellipsis.start)
+        .trim()
+        .split(RegExp(r'\s+'))
+        .last;
     if (prefix.isEmpty) continue;
     final splitPrefix = RegExp(
       prefix.split('').map(RegExp.escape).join(r'\u0000*'),
@@ -2334,8 +2392,11 @@ bool _legacyOcrTextContainsMaskedCredential(
   for (final value in credentialValues) {
     final ellipsis = RegExp(r'\.\.\.|…').firstMatch(value);
     if (ellipsis != null) {
-      final prefix =
-          value.substring(0, ellipsis.start).trim().split(RegExp(r'\s+')).last;
+      final prefix = value
+          .substring(0, ellipsis.start)
+          .trim()
+          .split(RegExp(r'\s+'))
+          .last;
       final suffix = value.substring(ellipsis.end);
       final allowEmbeddedPrefix = _legacyOcrCanMatchOpenMaskPrefixWithinToken(
         prefix,
@@ -2347,9 +2408,9 @@ bool _legacyOcrTextContainsMaskedCredential(
               : r'(?:^|[^a-zA-Z0-9])';
           final lineBreakContinuation =
               _legacyOcrLineBreakContinuationAfterOpenMaskPrefix(
-            prefix,
-            text: textWithoutPartMarkers,
-          );
+                prefix,
+                text: textWithoutPartMarkers,
+              );
           final extendedPrefix = RegExp(
             '$leftBoundary${_legacyOcrOpenMaskPrefixPattern(prefix)}'
             '$lineBreakContinuation(\\S+)',
@@ -2374,15 +2435,14 @@ bool _legacyOcrTextContainsMaskedCredential(
               continue;
             }
             if (suffix.isEmpty) {
-              final hasTerminalCredentialDelimiter = RegExp(
-                r'[-_/=+~]+$',
-              ).hasMatch(rawSuffix);
+              final hasTerminalCredentialDelimiter = RegExp(r'[-_/=+~]+$')
+                  .hasMatch(rawSuffix);
               final prefixHasCredentialShape =
                   RegExp(r'[-_0-9]').hasMatch(prefix) ||
-                      _legacyOcrHasShortOpaqueAlphaKey(prefix) ||
-                      _legacyOcrHasRepeatedAlphabeticSequence(prefix) ||
-                      _legacyOcrHasRepeatedCharacterRun(prefix) ||
-                      _legacyOcrHasHighAlphabeticEntropy(prefix);
+                  _legacyOcrHasShortOpaqueAlphaKey(prefix) ||
+                  _legacyOcrHasRepeatedAlphabeticSequence(prefix) ||
+                  _legacyOcrHasRepeatedCharacterRun(prefix) ||
+                  _legacyOcrHasHighAlphabeticEntropy(prefix);
               if (_legacyOcrHasCredentialUseContext(
                     textWithoutPartMarkers,
                     match,
@@ -2408,35 +2468,43 @@ bool _legacyOcrTextContainsMaskedCredential(
             final naturalWord = '$prefix$suffix'
                 .replaceAll(RegExp(r'[^a-zA-Z]'), '')
                 .toLowerCase();
-            final beforePartBoundaryWord =
-                textWithoutPartMarkers.substring(0, match.start).trimRight();
-            final afterPartBoundaryWord =
-                textWithoutPartMarkers.substring(match.end).trimLeft();
+            final beforePartBoundaryWord = textWithoutPartMarkers
+                .substring(0, match.start)
+                .trimRight();
+            final afterPartBoundaryWord = textWithoutPartMarkers
+                .substring(match.end)
+                .trimLeft();
             final myProjectManagementCredentialRequest =
                 naturalWord == 'myprojectmanagement' &&
-                    RegExp(r'\buse$', caseSensitive: false)
-                        .hasMatch(beforePartBoundaryWord) &&
-                    RegExp(r'^for (?:the )?request\b', caseSensitive: false)
-                        .hasMatch(afterPartBoundaryWord);
+                RegExp(
+                  r'\buse$',
+                  caseSensitive: false,
+                ).hasMatch(beforePartBoundaryWord) &&
+                RegExp(
+                  r'^for (?:the )?request\b',
+                  caseSensitive: false,
+                ).hasMatch(afterPartBoundaryWord);
             final ordinaryNaturalPromptContext =
                 _legacyOcrHasOrdinaryNaturalPromptContext(
-              textWithoutPartMarkers,
-              match,
-              naturalWord,
-              openMaskPrefix: prefix,
-              hasCredentialUseContext: myProjectManagementCredentialRequest ||
-                  _legacyOcrHasCredentialUseContext(
-                    textWithoutPartMarkers,
-                    match,
-                    prefix,
-                    suffix,
-                  ),
-              isNaturalWordContinuation: naturalWordContinuation,
-              isNaturalSecretPlural:
-                  naturalWord == 'secrets' && suffix.toLowerCase() == 's',
-            );
+                  textWithoutPartMarkers,
+                  match,
+                  naturalWord,
+                  openMaskPrefix: prefix,
+                  hasCredentialUseContext:
+                      myProjectManagementCredentialRequest ||
+                      _legacyOcrHasCredentialUseContext(
+                        textWithoutPartMarkers,
+                        match,
+                        prefix,
+                        suffix,
+                      ),
+                  isNaturalWordContinuation: naturalWordContinuation,
+                  isNaturalSecretPlural:
+                      naturalWord == 'secrets' && suffix.toLowerCase() == 's',
+                );
             if (ordinaryNaturalPromptContext) continue;
-            final naturalHyphenatedAlphaContinuation = suffix.startsWith('-') &&
+            final naturalHyphenatedAlphaContinuation =
+                suffix.startsWith('-') &&
                 RegExp(r'^[a-zA-Z]+$').hasMatch(prefix) &&
                 _legacyOcrHasNaturalAlphaContinuation(
                   alphaSuffix.toLowerCase(),
@@ -2444,7 +2512,8 @@ bool _legacyOcrTextContainsMaskedCredential(
             final crossesPartBoundary = partBoundaryOffsets.any(
               (offset) => offset > match.start && offset < match.end,
             );
-            final hasNaturalInstructionAroundPartBoundary = RegExp(
+            final hasNaturalInstructionAroundPartBoundary =
+                RegExp(
                   r'\b(?:check|read|review|identify|recognize|describe|summarize|analyze|extract|inspect|scan|transcribe|translate|classify|explain|process)\s*$',
                   caseSensitive: false,
                 ).hasMatch(beforePartBoundaryWord) &&
@@ -2452,55 +2521,63 @@ bool _legacyOcrTextContainsMaskedCredential(
                   r'^(?:the|this|that|these|those|a|an)\b',
                   caseSensitive: false,
                 ).hasMatch(afterPartBoundaryWord);
-            final naturalWordAcrossPartBoundary = crossesPartBoundary &&
+            final naturalWordAcrossPartBoundary =
+                crossesPartBoundary &&
                 naturalWordsAtPartBoundaries.contains(suffix.toLowerCase()) &&
                 hasNaturalInstructionAroundPartBoundary;
-            final naturalPrefixAcrossPartBoundary = crossesPartBoundary &&
+            final naturalPrefixAcrossPartBoundary =
+                crossesPartBoundary &&
                 _legacyOcrHasNaturalWordContinuation(prefix, '');
-            final shortUnclassifiedAlphaContinuation = tokenLength >= 10 &&
+            final shortUnclassifiedAlphaContinuation =
+                tokenLength >= 10 &&
                 RegExp(r'^[a-zA-Z]{2,5}$').hasMatch(suffix) &&
                 !naturalWordContinuation &&
                 !naturalWordAcrossPartBoundary &&
                 !naturalPrefixAcrossPartBoundary;
-            final oneLetterUnclassifiedAlphaContinuation = tokenLength >= 9 &&
+            final oneLetterUnclassifiedAlphaContinuation =
+                tokenLength >= 9 &&
                 RegExp(r'^[a-zA-Z]$').hasMatch(suffix) &&
                 !naturalWordContinuation &&
                 !naturalPrefixAcrossPartBoundary;
-            final unclassifiedAlphaContinuation = tokenLength >= 13 &&
+            final unclassifiedAlphaContinuation =
+                tokenLength >= 13 &&
                 RegExp(r'^[a-zA-Z]{5,}$').hasMatch(suffix) &&
                 !naturalWordContinuation &&
                 !naturalPrefixAcrossPartBoundary;
             final hyphenatedUnclassifiedAlphaContinuation =
                 suffix.startsWith('-') &&
-                    tokenLength >= 12 &&
-                    alphaSuffix.isNotEmpty &&
-                    !naturalWordContinuation &&
-                    !naturalHyphenatedAlphaContinuation;
-            final shortDottedKeyContinuation = tokenLength >= 11 &&
+                tokenLength >= 12 &&
+                alphaSuffix.isNotEmpty &&
+                !naturalWordContinuation &&
+                !naturalHyphenatedAlphaContinuation;
+            final shortDottedKeyContinuation =
+                tokenLength >= 11 &&
                 RegExp(r'^\.[a-zA-Z0-9]{2}$').hasMatch(suffix);
             final punctuationDelimitedContinuation =
                 RegExp(r'^[._/=][a-zA-Z0-9]+$').hasMatch(suffix) &&
-                    (RegExp(r'[-_0-9]').hasMatch(prefix) ||
-                        prefix.contains('.') ||
-                        shortDottedKeyContinuation ||
-                        (tokenLength >= 12 &&
-                            RegExp(r'^[._/=][a-zA-Z0-9]{3,}$')
-                                .hasMatch(suffix))) &&
-                    !naturalWordContinuation;
-            final internalBearerPunctuationContinuation = tokenLength >= 11 &&
+                (RegExp(r'[-_0-9]').hasMatch(prefix) ||
+                    prefix.contains('.') ||
+                    shortDottedKeyContinuation ||
+                    (tokenLength >= 12 &&
+                        RegExp(r'^[._/=][a-zA-Z0-9]{3,}$').hasMatch(suffix))) &&
+                !naturalWordContinuation;
+            final internalBearerPunctuationContinuation =
+                tokenLength >= 11 &&
                 RegExp(r'^[+~][a-zA-Z0-9]+$').hasMatch(suffix) &&
                 !naturalWordContinuation;
-            final repeatedStructuredHyphenatedSuffix = allowEmbeddedPrefix &&
+            final repeatedStructuredHyphenatedSuffix =
+                allowEmbeddedPrefix &&
                 _legacyOcrHasRepeatedHyphenatedAlphaComponent(prefix, suffix);
             final hasExplicitCredentialUseContext =
                 myProjectManagementCredentialRequest ||
-                    _legacyOcrHasCredentialUseContext(
-                      textWithoutPartMarkers,
-                      match,
-                      prefix,
-                      suffix,
-                    );
-            final looksCredentialLike = hasExplicitCredentialUseContext ||
+                _legacyOcrHasCredentialUseContext(
+                  textWithoutPartMarkers,
+                  match,
+                  prefix,
+                  suffix,
+                );
+            final looksCredentialLike =
+                hasExplicitCredentialUseContext ||
                 unicodeOpaqueContinuation ||
                 prefixHasKeyMarker ||
                 suffixHasKeyMarker ||
@@ -2593,9 +2670,9 @@ bool _legacyOcrTextContainsMaskedCredential(
         } else if (prefix.isNotEmpty) {
           final lineBreakContinuation =
               _legacyOcrLineBreakContinuationAfterOpenMaskPrefix(
-            prefix,
-            text: textWithoutPartMarkers,
-          );
+                prefix,
+                text: textWithoutPartMarkers,
+              );
           if (prefix.length < 8) {
             final embeddedPrefix = RegExp(
               '(^|[^\\p{L}\\p{M}\\p{N}])'
@@ -2627,36 +2704,33 @@ bool _legacyOcrTextContainsMaskedCredential(
             textWithoutPartMarkers,
           )) {
             final rawSuffix = match.group(1)!;
-            final hasTerminalCredentialDelimiter = RegExp(
-              r'[-_/=+~]+$',
-            ).hasMatch(rawSuffix);
+            final hasTerminalCredentialDelimiter = RegExp(r'[-_/=+~]+$')
+                .hasMatch(rawSuffix);
             final suffix = rawSuffix.replaceFirst(
               RegExp(r'''[.,!?;:)}\]"'“”‘’`/*=_+~—-]+$'''),
               '',
             );
             final isLineBrokenCarefulActionEcho =
-                _legacyOcrNaturalCarefulInstructionActions
-                        .contains(prefix.toLowerCase()) &&
-                    suffix.toLowerCase() == 'carefully' &&
-                    match.group(0)!.contains(RegExp(r'[\r\n]')) &&
-                    RegExp(
-                      r'^(?:(?:can|could|would)\s+you\s+)?please$',
-                      caseSensitive: false,
-                    ).hasMatch(
-                      textWithoutPartMarkers.substring(0, match.start).trim(),
-                    );
-            final followingText =
-                textWithoutPartMarkers.substring(match.end).trimLeft();
-            final naturalCheckPrompt = prefix.toLowerCase() == 'check' &&
-                _legacyOcrIsNaturalCarefullyObjectPhrase(
-                  prefix,
-                  followingText,
+                _legacyOcrNaturalCarefulInstructionActions.contains(
+                  prefix.toLowerCase(),
+                ) &&
+                suffix.toLowerCase() == 'carefully' &&
+                match.group(0)!.contains(RegExp(r'[\r\n]')) &&
+                RegExp(
+                  r'^(?:(?:can|could|would)\s+you\s+)?please$',
+                  caseSensitive: false,
+                ).hasMatch(
+                  textWithoutPartMarkers.substring(0, match.start).trim(),
                 );
-            final naturalReadPrompt = prefix.toLowerCase() == 'read' &&
-                _legacyOcrIsNaturalCarefullyObjectPhrase(
-                  prefix,
-                  followingText,
-                );
+            final followingText = textWithoutPartMarkers
+                .substring(match.end)
+                .trimLeft();
+            final naturalCheckPrompt =
+                prefix.toLowerCase() == 'check' &&
+                _legacyOcrIsNaturalCarefullyObjectPhrase(prefix, followingText);
+            final naturalReadPrompt =
+                prefix.toLowerCase() == 'read' &&
+                _legacyOcrIsNaturalCarefullyObjectPhrase(prefix, followingText);
             final naturalTerminalReviewPrompt =
                 prefix.toLowerCase() == 'review' && followingText.isEmpty;
             if (isLineBrokenCarefulActionEcho &&
@@ -2700,27 +2774,29 @@ bool _legacyOcrTextContainsMaskedCredential(
                 _legacyOcrHasOpaqueUnicodeContinuation(prefix, suffix);
             final naturalWordContinuation =
                 _legacyOcrHasNaturalWordContinuation(prefix, suffix);
-            final naturalWordAcrossPartBoundary = partBoundaryOffsets.any(
+            final naturalWordAcrossPartBoundary =
+                partBoundaryOffsets.any(
                   (offset) => offset > match.start && offset < match.end,
                 ) &&
                 naturalWordsAtPartBoundaries.contains(suffix.toLowerCase());
             final unclassifiedAlphaContinuation =
                 RegExp(r'^[a-zA-Z]{5,}$').hasMatch(suffix) &&
-                    !naturalWordContinuation &&
-                    ((prefix.length >= 4 && token.length >= 10) ||
-                        _legacyOcrHasHighAlphabeticEntropy(
-                          token,
-                          minimumLength: 8,
-                          minimumEntropy: 3.0,
-                          maximumVowelRatio: 0.15,
-                        ));
+                !naturalWordContinuation &&
+                ((prefix.length >= 4 && token.length >= 10) ||
+                    _legacyOcrHasHighAlphabeticEntropy(
+                      token,
+                      minimumLength: 8,
+                      minimumEntropy: 3.0,
+                      maximumVowelRatio: 0.15,
+                    ));
             final shortOpaqueAlphaContinuation =
                 RegExp(r'^[a-zA-Z]{1,4}$').hasMatch(suffix) &&
-                    !naturalWordContinuation &&
-                    !naturalWordAcrossPartBoundary &&
-                    (_legacyOcrHasShortOpaqueAlphaKey(token) ||
-                        _legacyOcrHasLongConsonantRun(token));
-            final hyphenatedAlphaContinuation = !naturalWordContinuation &&
+                !naturalWordContinuation &&
+                !naturalWordAcrossPartBoundary &&
+                (_legacyOcrHasShortOpaqueAlphaKey(token) ||
+                    _legacyOcrHasLongConsonantRun(token));
+            final hyphenatedAlphaContinuation =
+                !naturalWordContinuation &&
                 ((suffix.startsWith('-') &&
                         token.length >= 12 &&
                         alphaSuffix.length >= 8 &&
@@ -2735,16 +2811,17 @@ bool _legacyOcrTextContainsMaskedCredential(
                         alphaSuffix.length >= 4));
             final terminalPunctuationHyphenatedContinuation =
                 hasTerminalCredentialDelimiter &&
-                    suffix.startsWith('-') &&
-                    token.length >= 11 &&
-                    alphaSuffix.length >= 4 &&
-                    !naturalWordContinuation;
-            final internalBearerPunctuationContinuation = token.length >= 11 &&
+                suffix.startsWith('-') &&
+                token.length >= 11 &&
+                alphaSuffix.length >= 4 &&
+                !naturalWordContinuation;
+            final internalBearerPunctuationContinuation =
+                token.length >= 11 &&
                 RegExp(r'^[+~][a-zA-Z0-9]+$').hasMatch(suffix) &&
                 !naturalWordContinuation;
-            final internalSeparatorAlphaKeyContinuation = RegExp(
-                  r'^[a-zA-Z0-9]+[-_/=+~][a-zA-Z0-9]+$',
-                ).hasMatch(suffix) &&
+            final internalSeparatorAlphaKeyContinuation =
+                RegExp(r'^[a-zA-Z0-9]+[-_/=+~][a-zA-Z0-9]+$')
+                    .hasMatch(suffix) &&
                 token.length >= 12 &&
                 !naturalWordContinuation &&
                 _legacyOcrHasHighAlphabeticEntropy(
@@ -2755,30 +2832,31 @@ bool _legacyOcrTextContainsMaskedCredential(
                 );
             final credentialWordPrefixContinuation =
                 _legacyOcrHasCredentialWord(prefix) &&
-                    RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(suffix) &&
-                    !_legacyOcrHasNaturalAlphaContinuation(suffix) &&
-                    !naturalWordContinuation &&
-                    (!(suffix.startsWith('-') || prefix.endsWith('-')) ||
-                        (alphaSuffix.length >= 8 &&
-                            _legacyOcrHasHighAlphabeticEntropy(
-                              alphaSuffix,
-                              minimumLength: 8,
-                              minimumEntropy: 3.2,
-                              maximumVowelRatio: 0.45,
-                            )));
+                RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(suffix) &&
+                !_legacyOcrHasNaturalAlphaContinuation(suffix) &&
+                !naturalWordContinuation &&
+                (!(suffix.startsWith('-') || prefix.endsWith('-')) ||
+                    (alphaSuffix.length >= 8 &&
+                        _legacyOcrHasHighAlphabeticEntropy(
+                          alphaSuffix,
+                          minimumLength: 8,
+                          minimumEntropy: 3.2,
+                          maximumVowelRatio: 0.45,
+                        )));
             final shortAuthOpaqueContinuation =
                 prefix.toLowerCase() == 'auth' &&
-                    (RegExp(r'^[a-zA-Z0-9]{1,4}$').hasMatch(suffix) ||
-                        RegExp(r'^[a-zA-Z]{5,}$').hasMatch(suffix) ||
-                        RegExp(r'^-[a-zA-Z0-9]{3,}$').hasMatch(suffix) ||
-                        _legacyOcrHasUncommonAlphaContinuation(suffix)) &&
-                    !naturalWordContinuation;
+                (RegExp(r'^[a-zA-Z0-9]{1,4}$').hasMatch(suffix) ||
+                    RegExp(r'^[a-zA-Z]{5,}$').hasMatch(suffix) ||
+                    RegExp(r'^-[a-zA-Z0-9]{3,}$').hasMatch(suffix) ||
+                    _legacyOcrHasUncommonAlphaContinuation(suffix)) &&
+                !naturalWordContinuation;
             final shortCredentialWordHyphenatedContinuation =
                 _legacyOcrHasCredentialWord(prefix) &&
-                    suffix.startsWith('-') &&
-                    alphaSuffix.length >= 4 &&
-                    !naturalWordContinuation;
-            final looksCredentialLike = _legacyOcrHasCredentialUseContext(
+                suffix.startsWith('-') &&
+                alphaSuffix.length >= 4 &&
+                !naturalWordContinuation;
+            final looksCredentialLike =
+                _legacyOcrHasCredentialUseContext(
                   textWithoutPartMarkers,
                   match,
                   prefix,
@@ -2808,9 +2886,8 @@ bool _legacyOcrTextContainsMaskedCredential(
         continue;
       }
       if (prefix.isNotEmpty &&
-          RegExp(
-            '${RegExp.escape(prefix)}\\S+${RegExp.escape(suffix)}',
-          ).hasMatch(compactedText)) {
+          RegExp('${RegExp.escape(prefix)}\\S+${RegExp.escape(suffix)}')
+              .hasMatch(compactedText)) {
         return true;
       }
       continue;
@@ -2855,16 +2932,17 @@ bool _legacyOcrHasSafeRedactedInstruction(
   ).hasMatch(text);
   final safeShortDocumentationApiKeyTarget =
       allowShortDocumentationApiKeyTarget &&
-          RegExp(
-            r'^\s*(?:please\s+)?use\s+\[redacted\]\s+as\s+the\s+api\s+key\s*[.!?]?\s*$',
-            caseSensitive: false,
-          ).hasMatch(text);
+      RegExp(
+        r'^\s*(?:please\s+)?use\s+\[redacted\]\s+as\s+the\s+api\s+key\s*[.!?]?\s*$',
+        caseSensitive: false,
+      ).hasMatch(text);
   final safeReceiptUseLead = RegExp(
     r'^\s*(?:please\s+)?use\s+\[redacted\].*\bfor (?:this|the) receipt\b',
     caseSensitive: false,
     dotAll: true,
   ).hasMatch(text);
-  final safeRequestUseLead = RegExp(
+  final safeRequestUseLead =
+      RegExp(
         r'^\s*(?:for page \d+,\s*)?please\s+use\b.*\[redacted\].*\bfor (?:the )?request\b',
         caseSensitive: false,
         dotAll: true,
@@ -3000,8 +3078,11 @@ bool _legacyOcrHasShortDocumentationApiKeyEcho(
     if (ellipsis == null || value.substring(ellipsis.end).isNotEmpty) {
       return false;
     }
-    final prefix =
-        value.substring(0, ellipsis.start).trim().split(RegExp(r'\s+')).last;
+    final prefix = value
+        .substring(0, ellipsis.start)
+        .trim()
+        .split(RegExp(r'\s+'))
+        .last;
     return prefix.length < 8 && prefix.toLowerCase() == 'docu';
   });
 }
@@ -3017,9 +3098,9 @@ bool _legacyOcrHasStrongReceiptCredentialPrefix(
   if (echoedValue == null) return false;
   final echoedValueHasCredentialShape =
       RegExp(r'[-_0-9]').hasMatch(echoedValue) ||
-          _legacyOcrHasCredentialWord(echoedValue) ||
-          (_legacyOcrHasHighAlphabeticEntropy(echoedValue) &&
-              !_legacyOcrHasAscendingAlphabetRun(echoedValue));
+      _legacyOcrHasCredentialWord(echoedValue) ||
+      (_legacyOcrHasHighAlphabeticEntropy(echoedValue) &&
+          !_legacyOcrHasAscendingAlphabetRun(echoedValue));
   if (!echoedValueHasCredentialShape) return false;
   for (final credentialValue in credentialValues) {
     final prefix = RegExp(r'([A-Za-z0-9_-]{4,})(?:…|\.{3})\s*$')
@@ -3038,12 +3119,16 @@ bool _legacyOcrShouldPreserveBareRedactedAction(String sourceText) {
   ).hasMatch(sourceText)) {
     return true;
   }
-  if (!RegExp(r'^\s*(?:please\s+)?read\b', caseSensitive: false)
-      .hasMatch(sourceText)) {
+  if (!RegExp(
+    r'^\s*(?:please\s+)?read\b',
+    caseSensitive: false,
+  ).hasMatch(sourceText)) {
     return false;
   }
-  return RegExp(r'^\s*(?:please\s+)?read\s+\S*\d', caseSensitive: false)
-          .hasMatch(sourceText) ||
+  return RegExp(
+        r'^\s*(?:please\s+)?read\s+\S*\d',
+        caseSensitive: false,
+      ).hasMatch(sourceText) ||
       RegExp(
         r'^\s*please\s+read\s*[\r\n]+\s*carefully\b',
         caseSensitive: false,
@@ -3074,8 +3159,10 @@ String? _legacyOcrInstructionContent(Map<String, dynamic>? rawRequest) {
       credentialValues,
     ),
   );
-  final joinedCredentialCheckText =
-      sourceTextParts.join().replaceAll('\u0000', '');
+  final joinedCredentialCheckText = sourceTextParts.join().replaceAll(
+    '\u0000',
+    '',
+  );
   if (hasEmbeddedNul &&
       !hasCredentialInOnePart &&
       _legacyOcrTextContainsCredential(
@@ -3135,111 +3222,119 @@ String? _legacyOcrInstructionContent(Map<String, dynamic>? rawRequest) {
     textParts.join('\u0000'),
     credentialValues,
   );
-  final naturalSecretPluralRanges = RegExp(
-    r'\bsecret\u0000*s\b',
-    caseSensitive: false,
-  ).allMatches(redactedMarkedInstruction).where((match) {
-    final hasCredentialUseContext = _legacyOcrHasCredentialUseContext(
-      redactedMarkedInstruction,
-      match,
-      'secret',
-      's',
-    );
-    return _legacyOcrHasOrdinaryNaturalPromptContext(
-      redactedMarkedInstruction,
-      match,
-      match.group(0)!.replaceAll('\u0000', '').toLowerCase(),
-      hasCredentialUseContext: hasCredentialUseContext,
-      isNaturalWordContinuation: true,
-      isNaturalSecretPlural: true,
-    );
-  }).toList();
+  final naturalSecretPluralRanges =
+      RegExp(
+        r'\bsecret\u0000*s\b',
+        caseSensitive: false,
+      ).allMatches(redactedMarkedInstruction).where((match) {
+        final hasCredentialUseContext = _legacyOcrHasCredentialUseContext(
+          redactedMarkedInstruction,
+          match,
+          'secret',
+          's',
+        );
+        return _legacyOcrHasOrdinaryNaturalPromptContext(
+          redactedMarkedInstruction,
+          match,
+          match.group(0)!.replaceAll('\u0000', '').toLowerCase(),
+          hasCredentialUseContext: hasCredentialUseContext,
+          isNaturalWordContinuation: true,
+          isNaturalSecretPlural: true,
+        );
+      }).toList();
   var textOffset = 0;
   var textPartIndex = 0;
-  final safeTextParts = redactedMarkedInstruction.split('\u0000').where((text) {
-    final partIndex = textPartIndex++;
-    final hadCredential = textPartsHadCredential[partIndex];
-    final sourceText = sourceTextParts[partIndex];
-    final start = textOffset;
-    final end = start + text.length;
-    textOffset = end + 1;
-    final partNaturalPluralRanges = naturalSecretPluralRanges
-        .where((match) => match.start < end && match.end > start)
-        .toList();
-    var textWithoutNaturalPlural = text;
-    for (final match in partNaturalPluralRanges.reversed) {
-      final localStart = match.start > start ? match.start - start : 0;
-      final localEnd = match.end < end ? match.end - start : text.length;
-      textWithoutNaturalPlural =
-          '${textWithoutNaturalPlural.substring(0, localStart)} '
-          '${textWithoutNaturalPlural.substring(localEnd)}';
-    }
-    final preservesNaturalPlural = partNaturalPluralRanges.isNotEmpty;
-    final containsUnmaskedExactCredential = credentialValues.any((value) {
-      final candidate = value.trim();
-      if (candidate.isEmpty ||
-          candidate.contains('…') ||
-          candidate.trimRight().endsWith('...')) {
-        return false;
-      }
-      return text.contains(candidate);
-    });
-    if (containsUnmaskedExactCredential) return false;
-    if (text.contains('[redacted]') &&
-        _legacyOcrHasWhitespaceSplitMaskedDocumentationEcho(
-          sourceText,
+  final safeTextParts = redactedMarkedInstruction
+      .split('\u0000')
+      .where((text) {
+        final partIndex = textPartIndex++;
+        final hadCredential = textPartsHadCredential[partIndex];
+        final sourceText = sourceTextParts[partIndex];
+        final start = textOffset;
+        final end = start + text.length;
+        textOffset = end + 1;
+        final partNaturalPluralRanges = naturalSecretPluralRanges
+            .where((match) => match.start < end && match.end > start)
+            .toList();
+        var textWithoutNaturalPlural = text;
+        for (final match in partNaturalPluralRanges.reversed) {
+          final localStart = match.start > start ? match.start - start : 0;
+          final localEnd = match.end < end ? match.end - start : text.length;
+          textWithoutNaturalPlural =
+              '${textWithoutNaturalPlural.substring(0, localStart)} '
+              '${textWithoutNaturalPlural.substring(localEnd)}';
+        }
+        final preservesNaturalPlural = partNaturalPluralRanges.isNotEmpty;
+        final containsUnmaskedExactCredential = credentialValues.any((value) {
+          final candidate = value.trim();
+          if (candidate.isEmpty ||
+              candidate.contains('…') ||
+              candidate.trimRight().endsWith('...')) {
+            return false;
+          }
+          return text.contains(candidate);
+        });
+        if (containsUnmaskedExactCredential) return false;
+        if (text.contains('[redacted]') &&
+            _legacyOcrHasWhitespaceSplitMaskedDocumentationEcho(
+              sourceText,
+              credentialValues,
+            )) {
+          // Validate the complete sanitized prompt while treating our literal
+          // replacement marker as neutral text. This preserves safe context around
+          // this scoped echo without allowing a second credential to survive.
+          final neutralizedText = text.replaceAll('[redacted]', 'placeholder');
+          if (_legacyOcrTextContainsCredential(
+                neutralizedText,
+                credentialValues,
+              ) ||
+              _legacyOcrTextContainsMaskedCredential(
+                neutralizedText,
+                credentialValues,
+              )) {
+            return false;
+          }
+          return _legacyOcrHasSafeRedactedInstruction(
+            text,
+            allowBareAction: _legacyOcrShouldPreserveBareRedactedAction(
+              sourceText,
+            ),
+            allowReceiptUse: _legacyOcrHasStrongReceiptCredentialPrefix(
+              sourceText,
+              credentialValues,
+            ),
+            allowShortDocumentationApiKeyTarget:
+                _legacyOcrHasShortDocumentationApiKeyEcho(
+                  sourceText,
+                  credentialValues,
+                ),
+          );
+        }
+        if (_legacyOcrTextContainsCredential(
+          textWithoutNaturalPlural,
           credentialValues,
         )) {
-      // Validate the complete sanitized prompt while treating our literal
-      // replacement marker as neutral text. This preserves safe context around
-      // this scoped echo without allowing a second credential to survive.
-      final neutralizedText = text.replaceAll('[redacted]', 'placeholder');
-      if (_legacyOcrTextContainsCredential(
-            neutralizedText,
+          return false;
+        }
+        if (preservesNaturalPlural) return true;
+        if (!hadCredential) return true;
+        return _legacyOcrHasSafeRedactedInstruction(
+          text,
+          allowBareAction: _legacyOcrShouldPreserveBareRedactedAction(
+            sourceText,
+          ),
+          allowReceiptUse: _legacyOcrHasStrongReceiptCredentialPrefix(
+            sourceText,
             credentialValues,
-          ) ||
-          _legacyOcrTextContainsMaskedCredential(
-            neutralizedText,
-            credentialValues,
-          )) {
-        return false;
-      }
-      return _legacyOcrHasSafeRedactedInstruction(
-        text,
-        allowBareAction: _legacyOcrShouldPreserveBareRedactedAction(sourceText),
-        allowReceiptUse: _legacyOcrHasStrongReceiptCredentialPrefix(
-          sourceText,
-          credentialValues,
-        ),
-        allowShortDocumentationApiKeyTarget:
-            _legacyOcrHasShortDocumentationApiKeyEcho(
-          sourceText,
-          credentialValues,
-        ),
-      );
-    }
-    if (_legacyOcrTextContainsCredential(
-      textWithoutNaturalPlural,
-      credentialValues,
-    )) {
-      return false;
-    }
-    if (preservesNaturalPlural) return true;
-    if (!hadCredential) return true;
-    return _legacyOcrHasSafeRedactedInstruction(
-      text,
-      allowBareAction: _legacyOcrShouldPreserveBareRedactedAction(sourceText),
-      allowReceiptUse: _legacyOcrHasStrongReceiptCredentialPrefix(
-        sourceText,
-        credentialValues,
-      ),
-      allowShortDocumentationApiKeyTarget:
-          _legacyOcrHasShortDocumentationApiKeyEcho(
-        sourceText,
-        credentialValues,
-      ),
-    );
-  }).join('\u0000');
+          ),
+          allowShortDocumentationApiKeyTarget:
+              _legacyOcrHasShortDocumentationApiKeyEcho(
+                sourceText,
+                credentialValues,
+              ),
+        );
+      })
+      .join('\u0000');
   final instruction = safeTextParts.replaceAll('\u0000', '\n');
   if (instruction.length > 10000 ||
       RegExp(
@@ -3249,10 +3344,7 @@ String? _legacyOcrInstructionContent(Map<String, dynamic>? rawRequest) {
       _legacyOcrTextContainsCredential(instruction, credentialValues) ||
       // Preserve text-part boundaries separately so an echoed key split
       // between parts can be identified without removing natural whitespace.
-      _legacyOcrTextContainsMaskedCredential(
-        safeTextParts,
-        credentialValues,
-      )) {
+      _legacyOcrTextContainsMaskedCredential(safeTextParts, credentialValues)) {
     return null;
   }
   return instruction;
@@ -3273,23 +3365,28 @@ String _legacyOcrRedactMaskedCredentialEchoes(
   for (final value in credentialValues) {
     final ellipsis = RegExp(r'\.\.\.|…').firstMatch(value);
     if (ellipsis == null || value.substring(ellipsis.end).isNotEmpty) continue;
-    final prefix =
-        value.substring(0, ellipsis.start).trim().split(RegExp(r'\s+')).last;
+    final prefix = value
+        .substring(0, ellipsis.start)
+        .trim()
+        .split(RegExp(r'\s+'))
+        .last;
     if (prefix.isEmpty) continue;
     final allowEmbeddedPrefix = _legacyOcrCanMatchOpenMaskPrefixWithinToken(
       prefix,
     );
     final canMatchWithinToken = prefix.length >= 8;
-    final leftBoundary =
-        canMatchWithinToken ? r'(?:^|[^a-zA-Z0-9])?' : r'(?:^|[^a-zA-Z0-9])';
+    final leftBoundary = canMatchWithinToken
+        ? r'(?:^|[^a-zA-Z0-9])?'
+        : r'(?:^|[^a-zA-Z0-9])';
     final tokenLead = canMatchWithinToken ? r'[a-zA-Z0-9]*' : '';
     final lineBreakContinuation =
         _legacyOcrLineBreakContinuationAfterOpenMaskPrefix(
-      prefix,
-      text: sanitized,
-    );
-    final suffixPattern =
-        allowEmbeddedPrefix ? r'(?:\S+|(?=$|[^a-zA-Z0-9]))' : r'\S+';
+          prefix,
+          text: sanitized,
+        );
+    final suffixPattern = allowEmbeddedPrefix
+        ? r'(?:\S+|(?=$|[^a-zA-Z0-9]))'
+        : r'\S+';
     final extendedPrefix = RegExp(
       '$leftBoundary($tokenLead'
       '${_legacyOcrOpenMaskPrefixPattern(prefix)}'
@@ -3301,13 +3398,15 @@ String _legacyOcrRedactMaskedCredentialEchoes(
       final beforeEcho = sanitized.substring(0, match.start + boundaryLength);
       final afterEcho = sanitized.substring(match.end);
       final naturalCarefulInstructionLead =
-          _legacyOcrNaturalCarefulInstructionActions
-                  .contains(prefix.toLowerCase()) &&
-              RegExp(
-                r'^\s*(?:(?:can|could|would)\s+you\s+)?(?:please\s+)?$',
-                caseSensitive: false,
-              ).hasMatch(beforeEcho);
-      final readFromOcrSourcePrompt = (naturalCarefulInstructionLead ||
+          _legacyOcrNaturalCarefulInstructionActions.contains(
+            prefix.toLowerCase(),
+          ) &&
+          RegExp(
+            r'^\s*(?:(?:can|could|would)\s+you\s+)?(?:please\s+)?$',
+            caseSensitive: false,
+          ).hasMatch(beforeEcho);
+      final readFromOcrSourcePrompt =
+          (naturalCarefulInstructionLead ||
               (prefix.toLowerCase() == 'read' &&
                   RegExp(
                     r'^\s*(?:(?:can|could|would)\s+you\s+)?(?:please\s+)?$',
@@ -3328,7 +3427,8 @@ String _legacyOcrRedactMaskedCredentialEchoes(
         r'^\s*(?:as\s+)?(?:(?:the|a|an|my|your|our|their|his|her|its)\s+)?(?:(?:api|access|private|oidc|openid\s+connect|oauth(?:\s*[0-9]+(?:\.[0-9]+)*)?|secret|temporary|bearer)\s+)*(?:authorization|auth)\b',
         caseSensitive: false,
       ).hasMatch(sanitized.substring(match.end));
-      final safeCredentialValueActionLead = credentialValueTargetAfterEcho &&
+      final safeCredentialValueActionLead =
+          credentialValueTargetAfterEcho &&
               RegExp(
                 r'^\s*(?:(?:please)\s+)?(?:pass|set|provide|enter|supply|send)\s+$',
                 caseSensitive: false,
@@ -3338,7 +3438,8 @@ String _legacyOcrRedactMaskedCredentialEchoes(
                 r'^\s*(?:(?:please)\s+)?use\s+$',
                 caseSensitive: false,
               ).hasMatch(beforeEcho);
-      final hasSafeInstructionLead = RegExp(
+      final hasSafeInstructionLead =
+          RegExp(
             r'^\s*(?:for accurate OCR,\s*)?(?:(?:can|could|would)\s+you\s+)?(?:please\s+)?(?:read|review|examine|inspect|identify|recognize|describe|summarize|analyze|extract|interpret|count|find|search|transcribe|translate|classify|calculate|explain|process|show|tell|check|look|scan|ocr|decode)\s+(?:(?:the|this|that|these|those|a|an)\s+)?[a-z0-9]+\s+',
             caseSensitive: false,
           ).hasMatch(beforeEcho) ||
@@ -3365,22 +3466,25 @@ String _legacyOcrRedactMaskedCredentialEchoes(
         RegExp(r'''[.,!?;:)\]}"'“”‘’`/*=+_~—-]+$'''),
         '',
       );
-      final lineBrokenCarefulActionEcho = naturalCarefulInstructionLead &&
+      final lineBrokenCarefulActionEcho =
+          naturalCarefulInstructionLead &&
           rawEcho.contains(RegExp(r'[\r\n]')) &&
           echo.replaceAll(RegExp(r'\s+'), '').toLowerCase() ==
               '${prefix.toLowerCase()}carefully';
       final prefixOffset = echo.toLowerCase().indexOf(prefix.toLowerCase());
-      final echoSuffix =
-          prefixOffset < 0 ? '' : echo.substring(prefixOffset + prefix.length);
+      final echoSuffix = prefixOffset < 0
+          ? ''
+          : echo.substring(prefixOffset + prefix.length);
       final splitEchoHasCredentialUseContext =
           match.group(1)!.contains(RegExp(r'[\r\n]')) &&
-              _legacyOcrHasCredentialUseContext(
-                sanitized,
-                match,
-                prefix,
-                echoSuffix,
-              );
-      final bareSecretBasedUseContext = prefix.toLowerCase() == 'secret' &&
+          _legacyOcrHasCredentialUseContext(
+            sanitized,
+            match,
+            prefix,
+            echoSuffix,
+          );
+      final bareSecretBasedUseContext =
+          prefix.toLowerCase() == 'secret' &&
           echoSuffix.toLowerCase() == '-based' &&
           RegExp(
             r'\b(?:use|using)$',
@@ -3389,12 +3493,17 @@ String _legacyOcrRedactMaskedCredentialEchoes(
           RegExp(r'^[.!?]*$').hasMatch(afterEcho.trim());
       final myProjectManagementCredentialRequest =
           prefix.toLowerCase() == 'myproject' &&
-              echoSuffix.toLowerCase() == 'management' &&
-              RegExp(r'\buse$', caseSensitive: false)
-                  .hasMatch(beforeEcho.trimRight()) &&
-              RegExp(r'^for (?:the )?request\b', caseSensitive: false)
-                  .hasMatch(afterEcho.trimLeft());
-      final authenticateWithToProcessContext = RegExp(
+          echoSuffix.toLowerCase() == 'management' &&
+          RegExp(
+            r'\buse$',
+            caseSensitive: false,
+          ).hasMatch(beforeEcho.trimRight()) &&
+          RegExp(
+            r'^for (?:the )?request\b',
+            caseSensitive: false,
+          ).hasMatch(afterEcho.trimLeft());
+      final authenticateWithToProcessContext =
+          RegExp(
             r'\bauthenticate with$',
             caseSensitive: false,
           ).hasMatch(sanitized.substring(0, match.start).trimRight()) &&
@@ -3404,34 +3513,38 @@ String _legacyOcrRedactMaskedCredentialEchoes(
             prefix,
             echoSuffix,
           );
-      final hasCredentialUseContext = splitEchoHasCredentialUseContext ||
+      final hasCredentialUseContext =
+          splitEchoHasCredentialUseContext ||
           bareSecretBasedUseContext ||
           authenticateWithToProcessContext ||
           myProjectManagementCredentialRequest;
       final naturalReadInstructionsPrompt =
           _legacyOcrHasNaturalWordContinuation(prefix, echoSuffix) &&
-              RegExp(
-                r'\b(?:please\s+)?read\s*$',
-                caseSensitive: false,
-              ).hasMatch(beforeEcho) &&
-              RegExp(
-                r'^instructions?\b',
-                caseSensitive: false,
-              ).hasMatch(afterEcho.trimLeft());
+          RegExp(
+            r'\b(?:please\s+)?read\s*$',
+            caseSensitive: false,
+          ).hasMatch(beforeEcho) &&
+          RegExp(
+            r'^instructions?\b',
+            caseSensitive: false,
+          ).hasMatch(afterEcho.trimLeft());
       final naturalReadCharacterPrompt = _legacyOcrIsNaturalReadCharacterPrompt(
         '$prefix$echoSuffix'.replaceAll(RegExp(r'[^a-zA-Z]'), '').toLowerCase(),
         beforeEcho,
       );
-      final ordinaryNaturalPromptContext = !hasCredentialUseContext &&
+      final ordinaryNaturalPromptContext =
+          !hasCredentialUseContext &&
           (naturalReadInstructionsPrompt || naturalReadCharacterPrompt);
       if (ordinaryNaturalPromptContext) return match.group(0)!;
-      final hasRepeatedStructuredSuffix = allowEmbeddedPrefix &&
+      final hasRepeatedStructuredSuffix =
+          allowEmbeddedPrefix &&
           _legacyOcrHasRepeatedHyphenatedAlphaComponent(prefix, echoSuffix);
       final hasAuthorizationConnectorAfterEcho = RegExp(
         r'^\s+as\s+',
         caseSensitive: false,
       ).hasMatch(afterEcho);
-      final preserveAuthorizationConnector = safeCredentialValueActionLead &&
+      final preserveAuthorizationConnector =
+          safeCredentialValueActionLead &&
           !hasAuthorizationConnectorAfterEcho &&
           echoSuffix.replaceAll(RegExp(r'\s+'), '').toLowerCase() == 'as';
       final hasSafeInstructionAfterEcho = RegExp(
@@ -3455,8 +3568,9 @@ String _legacyOcrRedactMaskedCredentialEchoes(
       }
       final trailingPunctuation = rawEcho.substring(echo.length);
       final boundary = match.group(0)!.substring(0, boundaryLength);
-      final authorizationConnector =
-          preserveAuthorizationConnector ? ' as' : '';
+      final authorizationConnector = preserveAuthorizationConnector
+          ? ' as'
+          : '';
       final redactedEcho = lineBrokenCarefulActionEcho
           ? '${echo.substring(0, prefix.length)} [redacted]'
           : '[redacted]';
@@ -3465,9 +3579,9 @@ String _legacyOcrRedactMaskedCredentialEchoes(
     if (prefix.length < 8) {
       final lineBreakContinuation =
           _legacyOcrLineBreakContinuationAfterOpenMaskPrefix(
-        prefix,
-        text: sanitized,
-      );
+            prefix,
+            text: sanitized,
+          );
       final embeddedPrefix = RegExp(
         '(^|[^\\p{L}\\p{M}\\p{N}])'
         '([\\p{L}\\p{M}\\p{N}._/+~-]*'
@@ -3506,8 +3620,11 @@ String _legacyOcrRedactWhitespaceSplitMaskedDocumentationEchoes(
   for (final value in credentialValues) {
     final ellipsis = RegExp(r'\.\.\.|…').firstMatch(value);
     if (ellipsis == null || value.substring(ellipsis.end).isNotEmpty) continue;
-    final prefix =
-        value.substring(0, ellipsis.start).trim().split(RegExp(r'\s+')).last;
+    final prefix = value
+        .substring(0, ellipsis.start)
+        .trim()
+        .split(RegExp(r'\s+'))
+        .last;
     if (prefix.toLowerCase() != 'documentation') continue;
     final pattern = RegExp(
       r'(^|[^a-zA-Z0-9])'
@@ -3521,9 +3638,9 @@ String _legacyOcrRedactWhitespaceSplitMaskedDocumentationEchoes(
       final suffix = match.group(4)!;
       final naturalPromptLength =
           _legacyOcrNaturalReadDocumentationBlueprintPromptLength(
-        text.substring(0, match.start),
-        suffix,
-      );
+            text.substring(0, match.start),
+            suffix,
+          );
       final echoSuffix = naturalPromptLength == null
           ? suffix
           : suffix.substring(naturalPromptLength);
@@ -3559,8 +3676,11 @@ String _legacyOcrRedactWhitespaceSplitMaskedOpenPrefixEchoes(
   for (final value in credentialValues) {
     final ellipsis = RegExp(r'\.\.\.|…').firstMatch(value);
     if (ellipsis == null || value.substring(ellipsis.end).isNotEmpty) continue;
-    final prefix =
-        value.substring(0, ellipsis.start).trim().split(RegExp(r'\s+')).last;
+    final prefix = value
+        .substring(0, ellipsis.start)
+        .trim()
+        .split(RegExp(r'\s+'))
+        .last;
     if (prefix.isEmpty || prefix.length >= 8) continue;
 
     const token = r'[a-zA-Z0-9._/+~-]+';
@@ -3579,12 +3699,15 @@ String _legacyOcrRedactWhitespaceSplitMaskedOpenPrefixEchoes(
       while (true) {
         final whitespace = whitespacePattern.matchAsPrefix(sanitized, cursor);
         if (whitespace == null) break;
-        final tokenMatch =
-            tokenPattern.matchAsPrefix(sanitized, whitespace.end);
+        final tokenMatch = tokenPattern.matchAsPrefix(
+          sanitized,
+          whitespace.end,
+        );
         if (tokenMatch == null) break;
         suffix += tokenMatch.group(0)!;
         final echoEnd = tokenMatch.end;
-        final hasCredentialShape = suffix.length >= 5 &&
+        final hasCredentialShape =
+            suffix.length >= 5 &&
             (!_legacyOcrHasKeyboardSequence(suffix) ||
                 RegExp(r'[0-9_]').hasMatch(suffix)) &&
             (RegExp(r'[0-9_]').hasMatch(suffix) ||
@@ -3624,16 +3747,20 @@ bool _legacyOcrHasOrdinaryNaturalPromptContext(
   required bool isNaturalWordContinuation,
   required bool isNaturalSecretPlural,
 }) {
-  final before =
-      text.substring(0, match.start).replaceAll('\u0000', ' ').trimRight();
+  final before = text
+      .substring(0, match.start)
+      .replaceAll('\u0000', ' ')
+      .trimRight();
   final after = text.substring(match.end).replaceAll('\u0000', ' ').trimLeft();
-  final politeNaturalVerbPrompt = naturalWord.endsWith('ize') &&
+  final politeNaturalVerbPrompt =
+      naturalWord.endsWith('ize') &&
       RegExp(r'\bplease$', caseSensitive: false).hasMatch(before) &&
       RegExp(
         r'^(?:the|this|that|these|those|a|an)\b',
         caseSensitive: false,
       ).hasMatch(after);
-  final naturalImperativePrompt = const {
+  final naturalImperativePrompt =
+      const {
         'accommodate',
         'recognize',
         'interpret',
@@ -3655,7 +3782,8 @@ bool _legacyOcrHasOrdinaryNaturalPromptContext(
         r'^(?:the|this|that|these|those|a|an)\b',
         caseSensitive: false,
       ).hasMatch(after);
-  final readDocumentationCarefullyPrompt = naturalWord == 'documentation' &&
+  final readDocumentationCarefullyPrompt =
+      naturalWord == 'documentation' &&
       RegExp(
         r'\b(?:please\s+)?read\s+(?:(?:the|this|that|these|those|a|an))?$',
         caseSensitive: false,
@@ -3663,15 +3791,13 @@ bool _legacyOcrHasOrdinaryNaturalPromptContext(
       RegExp(r'^carefully\b', caseSensitive: false).hasMatch(after);
   final readAuthenticationDocumentationPrompt =
       naturalWord == 'documentation' &&
-          RegExp(
-            r'\b(?:please\s+)?read\s+(?:(?:the|this|that|these|those|a|an))?$',
-            caseSensitive: false,
-          ).hasMatch(before) &&
-          RegExp(
-            r'^on authentication\b',
-            caseSensitive: false,
-          ).hasMatch(after);
-  final naturalReadFromOcrSourcePrompt = isNaturalWordContinuation &&
+      RegExp(
+        r'\b(?:please\s+)?read\s+(?:(?:the|this|that|these|those|a|an))?$',
+        caseSensitive: false,
+      ).hasMatch(before) &&
+      RegExp(r'^on authentication\b', caseSensitive: false).hasMatch(after);
+  final naturalReadFromOcrSourcePrompt =
+      isNaturalWordContinuation &&
       RegExp(
         r'\b(?:please\s+)?read(?:\s+(?:the|this|that|these|those|a|an))?$',
         caseSensitive: false,
@@ -3684,50 +3810,50 @@ bool _legacyOcrHasOrdinaryNaturalPromptContext(
     'tokenization',
     'tokenizing',
   };
-  final naturalCredentialProcessSentenceWord = isNaturalWordContinuation &&
+  final naturalCredentialProcessSentenceWord =
+      isNaturalWordContinuation &&
       (credentialProcessWords.contains(naturalWord) ||
           (naturalWord.endsWith('s') &&
               credentialProcessWords.contains(
                 naturalWord.substring(0, naturalWord.length - 1),
               )));
-  final bareNaturalProcessPromptVerbPattern = const {
-    'authentication',
-    'authorization'
-  }.contains(naturalWord)
+  final bareNaturalProcessPromptVerbPattern =
+      const {'authentication', 'authorization'}.contains(naturalWord)
       ? r'\b(?:please\s+)?(?:read|explain|describe|summarize|review|discuss|outline|understand)\s*$'
       : r'\b(?:please\s+)?(?:explain|describe|summarize|review|discuss|outline|understand)\s*$';
   final naturalCredentialProcessInstructionPrompt =
       naturalCredentialProcessSentenceWord &&
-          ((RegExp(
-                    r'\b(?:please\s+)?(?:read|explain|summarize|describe|review|examine|include|provide|extract|identify|recognize|transcribe|translate|interpret|analyze|count|find|inspect|process|show|tell|check|look|scan|ocr|decode|calculate|categorize|enumerate|determine|highlight|understand)\s+(?:the|this|that|these|those|a|an|my|your|our|their|his|her|its)$',
-                    caseSensitive: false,
-                  ).hasMatch(before) &&
-                  RegExp(
-                    r"^[\p{L}][\p{L}\p{M}\p{N}_'-]*\b",
-                    unicode: true,
-                    caseSensitive: false,
-                  ).hasMatch(after)) ||
-              (RegExp(
-                    bareNaturalProcessPromptVerbPattern,
-                    caseSensitive: false,
-                  ).hasMatch(before) &&
-                  RegExp(
-                    r'^(?:methods?|process(?:es)?|flows?|guides?|messages?|tables?|diagrams?|protocols?|systems?|settings?|mechanisms?|principles|overview|instructions?|documentation)\b',
-                    caseSensitive: false,
-                  ).hasMatch(after)));
+      ((RegExp(
+                r'\b(?:please\s+)?(?:read|explain|summarize|describe|review|examine|include|provide|extract|identify|recognize|transcribe|translate|interpret|analyze|count|find|inspect|process|show|tell|check|look|scan|ocr|decode|calculate|categorize|enumerate|determine|highlight|understand)\s+(?:the|this|that|these|those|a|an|my|your|our|their|his|her|its)$',
+                caseSensitive: false,
+              ).hasMatch(before) &&
+              RegExp(
+                r"^[\p{L}][\p{L}\p{M}\p{N}_'-]*\b",
+                unicode: true,
+                caseSensitive: false,
+              ).hasMatch(after)) ||
+          (RegExp(
+                bareNaturalProcessPromptVerbPattern,
+                caseSensitive: false,
+              ).hasMatch(before) &&
+              RegExp(
+                r'^(?:methods?|process(?:es)?|flows?|guides?|messages?|tables?|diagrams?|protocols?|systems?|settings?|mechanisms?|principles|overview|instructions?|documentation)\b',
+                caseSensitive: false,
+              ).hasMatch(after)));
   final readHandwritingInstructionPrompt =
       const {'handwriting', 'handwritten'}.contains(naturalWord) &&
-          RegExp(
-            r"\b(?:please\s+)?(?:read|review|examine|inspect|identify|recognize|describe|summarize|analyze|extract|interpret|count|find|transcribe|translate|classify|explain|process|show|tell|check|look|scan|ocr|decode|calculate|categorize|enumerate|determine|highlight)(?:\s+[\p{L}\p{M}\p{N}_'’-]+)*$",
-            unicode: true,
-            caseSensitive: false,
-          ).hasMatch(before) &&
-          RegExp(
-            r'^(?:[\p{L}][\p{L}\p{M}\p{N}_-]*\b|[.!?]|$)',
-            unicode: true,
-            caseSensitive: false,
-          ).hasMatch(after);
-  final readNaturalNounInstructionPrompt = isNaturalWordContinuation &&
+      RegExp(
+        r"\b(?:please\s+)?(?:read|review|examine|inspect|identify|recognize|describe|summarize|analyze|extract|interpret|count|find|transcribe|translate|classify|explain|process|show|tell|check|look|scan|ocr|decode|calculate|categorize|enumerate|determine|highlight)(?:\s+[\p{L}\p{M}\p{N}_'’-]+)*$",
+        unicode: true,
+        caseSensitive: false,
+      ).hasMatch(before) &&
+      RegExp(
+        r'^(?:[\p{L}][\p{L}\p{M}\p{N}_-]*\b|[.!?]|$)',
+        unicode: true,
+        caseSensitive: false,
+      ).hasMatch(after);
+  final readNaturalNounInstructionPrompt =
+      isNaturalWordContinuation &&
       (!_legacyOcrIsCredentialWord(naturalWord) ||
           naturalCredentialProcessSentenceWord) &&
       RegExp(
@@ -3738,31 +3864,36 @@ bool _legacyOcrHasOrdinaryNaturalPromptContext(
         r'^(?:label|document|receipt|invoice|record|image|sign|form|chart|page|sheet|table|login|guide|instructions?)\b',
         caseSensitive: false,
       ).hasMatch(after);
-  final naturalReadCharacterPrompt =
-      _legacyOcrIsNaturalReadCharacterPrompt(naturalWord, before);
+  final naturalReadCharacterPrompt = _legacyOcrIsNaturalReadCharacterPrompt(
+    naturalWord,
+    before,
+  );
   final naturalSecretaryInstructionPrompt =
       const {'secretary', 'secretaries'}.contains(naturalWord) &&
-          RegExp(
-            r'\b(?:please\s+)?ask(?:\s+(?:the|this|that|these|those|a|an))?$',
-            caseSensitive: false,
-          ).hasMatch(before) &&
-          (after.isEmpty ||
-              RegExp(r'^[a-z]+\b', caseSensitive: false).hasMatch(after) ||
-              RegExp(r'^[.!?]$', caseSensitive: false).hasMatch(after));
-  final naturalNounInstructionPrompt = RegExp(
+      RegExp(
+        r'\b(?:please\s+)?ask(?:\s+(?:the|this|that|these|those|a|an))?$',
+        caseSensitive: false,
+      ).hasMatch(before) &&
+      (after.isEmpty ||
+          RegExp(r'^[a-z]+\b', caseSensitive: false).hasMatch(after) ||
+          RegExp(r'^[.!?]$', caseSensitive: false).hasMatch(after));
+  final naturalNounInstructionPrompt =
+      RegExp(
         r'\b(?:please\s+)?(?:describe|review|examine|include|provide|extract|read\s+about|use)(?:\s+(?:the|this|that|these|those|a|an))?$',
         caseSensitive: false,
       ).hasMatch(before) &&
       (after.isEmpty ||
           RegExp(r'^[a-z]+\b', caseSensitive: false).hasMatch(after));
-  final naturalCooperateImperativePrompt = naturalWord == 'cooperate' &&
+  final naturalCooperateImperativePrompt =
+      naturalWord == 'cooperate' &&
       RegExp(r'^(?:please\s*)?$', caseSensitive: false).hasMatch(before) &&
       (after.isEmpty ||
           RegExp(
             r'^(?:[.!?]|[a-z]+(?:\s+[a-z]+)*(?:[.!?])?)$',
             caseSensitive: false,
           ).hasMatch(after));
-  final naturalSecretPluralKeepPrompt = isNaturalSecretPlural &&
+  final naturalSecretPluralKeepPrompt =
+      isNaturalSecretPlural &&
       RegExp(r'\b(?:please\s+)?keep$', caseSensitive: false).hasMatch(before) &&
       (after.isEmpty ||
           RegExp(
@@ -3770,7 +3901,8 @@ bool _legacyOcrHasOrdinaryNaturalPromptContext(
             unicode: true,
             caseSensitive: false,
           ).hasMatch(after));
-  final naturalSecretPluralReadPrompt = isNaturalSecretPlural &&
+  final naturalSecretPluralReadPrompt =
+      isNaturalSecretPlural &&
       RegExp(
         r'\b(?:please\s+)?read(?:\s+(?:the|this|that|these|those|a|an))?$',
         caseSensitive: false,
@@ -3781,10 +3913,12 @@ bool _legacyOcrHasOrdinaryNaturalPromptContext(
       ).hasMatch(after);
   final naturalSecretPluralPrompt =
       naturalSecretPluralKeepPrompt || naturalSecretPluralReadPrompt;
-  final naturalDefinitionQuestion = isNaturalWordContinuation &&
+  final naturalDefinitionQuestion =
+      isNaturalWordContinuation &&
       RegExp(r'\bwhat does$', caseSensitive: false).hasMatch(before) &&
       RegExp(r'^mean\b', caseSensitive: false).hasMatch(after);
-  final naturalNounSentence = (!_legacyOcrIsCredentialWord(naturalWord) ||
+  final naturalNounSentence =
+      (!_legacyOcrIsCredentialWord(naturalWord) ||
           naturalCredentialProcessSentenceWord) &&
       RegExp(
         r'^(?:the|this|that|these|those|a|an)$',
@@ -3817,8 +3951,11 @@ String _legacyOcrRedactNaturalWordCredentialEchoes(
   for (final value in credentialValues) {
     final ellipsis = RegExp(r'\.\.\.|…').firstMatch(value);
     if (ellipsis == null || value.substring(ellipsis.end).isNotEmpty) continue;
-    final prefix =
-        value.substring(0, ellipsis.start).trim().split(RegExp(r'\s+')).last;
+    final prefix = value
+        .substring(0, ellipsis.start)
+        .trim()
+        .split(RegExp(r'\s+'))
+        .last;
     if (prefix.isEmpty) continue;
     final prefixPattern = prefix.split('').map(RegExp.escape).join(r'\u0000*');
     final extendedPrefix = RegExp('(^|[^a-zA-Z0-9])($prefixPattern)(\\S+)');
@@ -3835,7 +3972,8 @@ String _legacyOcrRedactNaturalWordCredentialEchoes(
       final isCredentialWord = _legacyOcrIsCredentialWord(naturalWord);
       final before = sanitized.substring(0, match.start).trimRight();
       final after = sanitized.substring(match.end).trimLeft();
-      final credentialNounForRequest = isCredentialWord &&
+      final credentialNounForRequest =
+          isCredentialWord &&
           RegExp(
             r'\b(?:use|send|provide|enter|supply)$',
             caseSensitive: false,
@@ -3844,7 +3982,8 @@ String _legacyOcrRedactNaturalWordCredentialEchoes(
             r'^for (?:the )?request\b',
             caseSensitive: false,
           ).hasMatch(after);
-      final hasCredentialUseContext = _legacyOcrHasCredentialUseContext(
+      final hasCredentialUseContext =
+          _legacyOcrHasCredentialUseContext(
             sanitized,
             match,
             prefix,
@@ -3862,28 +4001,32 @@ String _legacyOcrRedactNaturalWordCredentialEchoes(
       }.contains(naturalWord);
       final ordinaryNaturalPromptContext =
           _legacyOcrHasOrdinaryNaturalPromptContext(
-        sanitized,
-        match,
-        naturalWord,
-        openMaskPrefix: prefix,
-        hasCredentialUseContext: hasCredentialUseContext,
-        isNaturalWordContinuation: _legacyOcrHasNaturalWordContinuation(
-          prefix,
-          naturalSuffix,
-        ),
-        isNaturalSecretPlural: naturalWord == 'secrets' &&
-            naturalSuffix.replaceAll('\u0000', '').toLowerCase() == 's',
-      );
-      final credentialWordEcho = isCredentialWord &&
+            sanitized,
+            match,
+            naturalWord,
+            openMaskPrefix: prefix,
+            hasCredentialUseContext: hasCredentialUseContext,
+            isNaturalWordContinuation: _legacyOcrHasNaturalWordContinuation(
+              prefix,
+              naturalSuffix,
+            ),
+            isNaturalSecretPlural:
+                naturalWord == 'secrets' &&
+                naturalSuffix.replaceAll('\u0000', '').toLowerCase() == 's',
+          );
+      final credentialWordEcho =
+          isCredentialWord &&
           (!secretaryWord || hasCredentialUseContext) &&
           !ordinaryNaturalPromptContext;
-      final ordinaryNounInflection = RegExp(
+      final ordinaryNounInflection =
+          RegExp(
             r"^(?:s|['’]s|s['’])$",
             caseSensitive: false,
           ).hasMatch(naturalSuffix) &&
           !isCredentialWord &&
           !hasCredentialUseContext;
-      final naturalWordEcho = (prefix.length >= 8 ||
+      final naturalWordEcho =
+          (prefix.length >= 8 ||
               _legacyOcrCanRedactShortNaturalWordEcho(naturalWord) ||
               (naturalWord == 'authenticity' && hasCredentialUseContext)) &&
           _legacyOcrHasNaturalWordContinuation(prefix, naturalSuffix) &&
@@ -3893,10 +4036,13 @@ String _legacyOcrRedactNaturalWordCredentialEchoes(
         return match.group(0)!;
       }
       final trailingPunctuation = rawSuffix.substring(suffix.length);
-      final partBoundaryCount =
-          RegExp(r'\u0000').allMatches('${match.group(2)}$rawSuffix').length;
-      final preservedPartBoundaries =
-          List<String>.filled(partBoundaryCount, '\u0000').join();
+      final partBoundaryCount = RegExp(r'\u0000')
+          .allMatches('${match.group(2)}$rawSuffix')
+          .length;
+      final preservedPartBoundaries = List<String>.filled(
+        partBoundaryCount,
+        '\u0000',
+      ).join();
       return '${match.group(1)}[redacted]'
           '$preservedPartBoundaries$trailingPunctuation';
     });
@@ -4068,15 +4214,17 @@ Map<String, dynamic> _safeUnsupportedOcrRetryData(
 
   String? safeReference(String? value) =>
       value != null && _isSafeOcrModelId(value.trim(), unsafeCredentialValues)
-          ? value
-          : null;
+      ? value
+      : null;
 
-  final configId = safeReference(snapshot.configId) ??
+  final configId =
+      safeReference(snapshot.configId) ??
       safeReference(legacySnapshot?.configId);
   final modelId =
       safeReference(snapshot.modelId) ?? safeReference(legacySnapshot?.modelId);
   final rawInstruction = snapshot.instructionContent;
-  final instructionContent = rawInstruction != null &&
+  final instructionContent =
+      rawInstruction != null &&
           !_legacyOcrTextContainsCredential(
             rawInstruction,
             unsafeCredentialValues,
@@ -4089,20 +4237,24 @@ Map<String, dynamic> _safeUnsupportedOcrRetryData(
   final rawImageCount = rawImages is List ? rawImages.length : 0;
   final fallbackImageCount = fallbackImages is List ? fallbackImages.length : 0;
   final imageCount = math.max(rawImageCount, fallbackImageCount);
-  final unavailableImages = OcrRetryStorage.unavailableSnapshotForCount(
-    taskId: taskId,
-    imageCount: imageCount,
-  )['images'] as List;
+  final unavailableImages =
+      OcrRetryStorage.unavailableSnapshotForCount(
+            taskId: taskId,
+            imageCount: imageCount,
+          )['images']
+          as List;
   final images = <Map<String, dynamic>>[];
   for (var index = 0; index < imageCount; index++) {
-    final rawImage =
-        rawImages is List && index < rawImages.length ? rawImages[index] : null;
+    final rawImage = rawImages is List && index < rawImages.length
+        ? rawImages[index]
+        : null;
     final fallbackImage =
         fallbackImages is List && index < fallbackImages.length
-            ? fallbackImages[index]
-            : null;
-    final placeholder =
-        Map<String, dynamic>.from(unavailableImages[index] as Map);
+        ? fallbackImages[index]
+        : null;
+    final placeholder = Map<String, dynamic>.from(
+      unavailableImages[index] as Map,
+    );
     final image = <String, dynamic>{
       'storageRef': placeholder['storageRef'],
       'format': 'jpeg',
@@ -4177,7 +4329,8 @@ Map<String, dynamic> _unavailableRetryDataFromMalformed(
     ..._credentialValuesFromOcrRetryData(malformedRetryData),
   };
   final malformedSnapshot = OcrRetrySnapshot.fromMap(malformedRetryData);
-  final supportedVersion = malformedSnapshot.isLegacy ||
+  final supportedVersion =
+      malformedSnapshot.isLegacy ||
       malformedSnapshot.version == 1 ||
       malformedSnapshot.version == 2 ||
       malformedSnapshot.version == OcrRetrySnapshot.currentVersion;
@@ -4200,20 +4353,23 @@ Map<String, dynamic> _unavailableRetryDataFromMalformed(
       : legacyImageCount;
   final malformedConfigId = malformedSnapshot.configId;
   final legacyConfigId = legacySnapshot?.configId;
-  final configId = malformedConfigId != null &&
+  final configId =
+      malformedConfigId != null &&
           _isSafeOcrModelId(malformedConfigId.trim(), safeCredentialValues)
       ? malformedConfigId
       : legacyConfigId != null &&
-              _isSafeOcrModelId(legacyConfigId.trim(), safeCredentialValues)
-          ? legacyConfigId
-          : null;
+            _isSafeOcrModelId(legacyConfigId.trim(), safeCredentialValues)
+      ? legacyConfigId
+      : null;
   final malformedModelId = malformedSnapshot.modelId;
-  final modelId = malformedModelId != null &&
+  final modelId =
+      malformedModelId != null &&
           _isSafeOcrModelId(malformedModelId.trim(), safeCredentialValues)
       ? malformedModelId
       : legacySnapshot?.modelId;
   final malformedInstruction = malformedSnapshot.instructionContent;
-  final instructionContent = malformedInstruction != null &&
+  final instructionContent =
+      malformedInstruction != null &&
           !_legacyOcrTextContainsCredential(
             malformedInstruction,
             safeCredentialValues,
@@ -4227,10 +4383,11 @@ Map<String, dynamic> _unavailableRetryDataFromMalformed(
     configId: configId,
     modelId: modelId,
     instructionContent: instructionContent,
-    saveFolder: _legacyOcrTextContainsCredential(
-      malformedSaveFolder,
-      safeCredentialValues,
-    )
+    saveFolder:
+        _legacyOcrTextContainsCredential(
+          malformedSaveFolder,
+          safeCredentialValues,
+        )
         ? ''
         : malformedSaveFolder,
     batchMode: malformedSnapshot.batchMode,
@@ -4281,7 +4438,8 @@ Map<String, dynamic> _unavailableRetryDataFromMalformed(
 
 bool _retryDataHasSupportedOcrSchema(Map<String, dynamic> retryData) {
   final snapshot = OcrRetrySnapshot.fromMap(retryData);
-  final supportedVersion = snapshot.isLegacy ||
+  final supportedVersion =
+      snapshot.isLegacy ||
       snapshot.version == 1 ||
       snapshot.version == 2 ||
       snapshot.version == OcrRetrySnapshot.currentVersion;
@@ -4336,8 +4494,9 @@ Map<String, dynamic>? _retryDataFromTaskMap(
   final taskId = map['id'] as String;
   final rawRetryData = map['retryData'];
   final rawRequest = map['rawRequest'];
-  final request =
-      rawRequest is Map ? Map<String, dynamic>.from(rawRequest) : null;
+  final request = rawRequest is Map
+      ? Map<String, dynamic>.from(rawRequest)
+      : null;
   final credentialValues = <String>{
     ..._legacyOcrCredentialValues(request),
     ...additionalCredentialValues,
@@ -4384,9 +4543,9 @@ Map<String, dynamic>? _retryDataFromTaskMap(
             originalInstruction is String) {
           final redactedPasswordEcho =
               _legacyOcrRedactPasswordCredentialEchoAcrossLineBreak(
-            originalInstruction,
-            credentialValues,
-          );
+                originalInstruction,
+                credentialValues,
+              );
           if (redactedPasswordEcho != null &&
               !_legacyOcrTextContainsCredential(
                 redactedPasswordEcho,
@@ -4444,14 +4603,11 @@ Map<String, dynamic>? _sanitizeOcrRetryDataForConstruction({
   }, additionalCredentialValues: credentialValues);
   if (normalized == null) return null;
   return Map<String, dynamic>.from(
-    _withoutCredentialEchoes(
-      normalized,
-      {
-        ...credentialValues,
-        ..._legacyOcrCredentialValues(rawRequest),
-        ..._credentialValuesFromOcrRetryData(retryData),
-      },
-    ) as Map,
+    _withoutCredentialEchoes(normalized, {
+      ...credentialValues,
+      ..._legacyOcrCredentialValues(rawRequest),
+      ..._credentialValuesFromOcrRetryData(retryData),
+    }) as Map,
   );
 }
 
@@ -4486,8 +4642,7 @@ class BackgroundTask {
   final BackgroundTaskType type;
   final String title;
   final TaskStatus status;
-  final String?
-      result; // The text result (OCR extracted text, ASR transcription) — kept internally for saving
+  final String? result; // The text result (OCR extracted text, ASR transcription) — kept internally for saving
   final bool resultIsComplete;
   final String resultFolder;
   final bool partialSaveRequested;
@@ -4498,15 +4653,15 @@ class BackgroundTask {
   final DateTime? statusChangedAt;
   final List<BgTaskStep> steps; // Step chain for UI display
   final String?
-      downloadedFilePath; // File path for "open file" button (like CatCatch)
+  downloadedFilePath; // File path for "open file" button (like CatCatch)
   final Map<String, dynamic>?
-      rawRequest; // Raw request data for error diagnostics
+  rawRequest; // Raw request data for error diagnostics
   final Map<String, dynamic>?
-      rawResponse; // Raw response data for error diagnostics
+  rawResponse; // Raw response data for error diagnostics
   final List<String> _ocrDiagnosticCredentialValues;
   final bool hasOcrErrorLocalizationCredentialCollision;
   final Map<String, dynamic>?
-      retryData; // Retry data to pre-populate form when retrying
+  retryData; // Retry data to pre-populate form when retrying
   final List<OcrPageOutcome> ocrPageOutcomes;
 
   BackgroundTask({
@@ -4534,32 +4689,31 @@ class BackgroundTask {
     AppLocalizations? localizations,
     bool hasOcrErrorLocalizationCredentialCollision = false,
   }) : this._(
-          id: id,
-          type: type,
-          title: title,
-          status: status,
-          result: result,
-          resultIsComplete: resultIsComplete,
-          resultFolder: resultFolder,
-          partialSaveRequested: partialSaveRequested,
-          resultSavedAsPartial: resultSavedAsPartial,
-          error: error,
-          createdAt: createdAt,
-          completedAt: completedAt,
-          statusChangedAt: statusChangedAt,
-          steps: steps,
-          downloadedFilePath: downloadedFilePath,
-          rawRequest: rawRequest,
-          rawResponse: rawResponse,
-          retryData: retryData,
-          ocrPageOutcomes: ocrPageOutcomes,
-          ocrDiagnosticCredentialValues: ocrDiagnosticCredentialValues,
-          ocrCredentialValuesForSanitization:
-              ocrCredentialValuesForSanitization,
-          localizations: localizations,
-          hasOcrErrorLocalizationCredentialCollision:
-              hasOcrErrorLocalizationCredentialCollision,
-        );
+         id: id,
+         type: type,
+         title: title,
+         status: status,
+         result: result,
+         resultIsComplete: resultIsComplete,
+         resultFolder: resultFolder,
+         partialSaveRequested: partialSaveRequested,
+         resultSavedAsPartial: resultSavedAsPartial,
+         error: error,
+         createdAt: createdAt,
+         completedAt: completedAt,
+         statusChangedAt: statusChangedAt,
+         steps: steps,
+         downloadedFilePath: downloadedFilePath,
+         rawRequest: rawRequest,
+         rawResponse: rawResponse,
+         retryData: retryData,
+         ocrPageOutcomes: ocrPageOutcomes,
+         ocrDiagnosticCredentialValues: ocrDiagnosticCredentialValues,
+         ocrCredentialValuesForSanitization: ocrCredentialValuesForSanitization,
+         localizations: localizations,
+         hasOcrErrorLocalizationCredentialCollision:
+             hasOcrErrorLocalizationCredentialCollision,
+       );
 
   BackgroundTask._({
     required this.id,
@@ -4586,105 +4740,103 @@ class BackgroundTask {
     Iterable<String> ocrCredentialValuesForSanitization = const [],
     AppLocalizations? localizations,
     bool hasOcrErrorLocalizationCredentialCollision = false,
-  })  : error = type == BackgroundTaskType.ocr
-            ? _sanitizeOcrTaskError(
-                error,
-                rawRequest,
-                additionalCredentialValues: _combinedOcrCredentialValues(
-                  ocrDiagnosticCredentialValues,
-                  ocrCredentialValuesForSanitization,
-                ),
-                localizations: localizations,
-              )
-            : error,
-        steps = type == BackgroundTaskType.ocr
-            ? steps
-                .map(
-                  (step) => BgTaskStep(
-                    label: step.label,
-                    status: step.status,
-                    error: _sanitizeOcrTaskError(
-                      step.error,
-                      rawRequest,
-                      additionalCredentialValues: _combinedOcrCredentialValues(
-                        ocrDiagnosticCredentialValues,
-                        ocrCredentialValuesForSanitization,
-                      ),
-                      localizations: localizations,
-                    ),
-                  ),
-                )
-                .toList(growable: false)
-            : steps,
-        _ocrDiagnosticCredentialValues = type == BackgroundTaskType.ocr
-            ? List<String>.unmodifiable({
-                ..._legacyOcrCredentialValues(rawRequest),
-                ...ocrDiagnosticCredentialValues,
-              })
-            : const [],
-        hasOcrErrorLocalizationCredentialCollision =
-            type == BackgroundTaskType.ocr &&
-                (hasOcrErrorLocalizationCredentialCollision ||
-                    _hasOcrErrorLocalizationCredentialCollision(
-                      [
-                        ..._legacyOcrCredentialValues(rawRequest),
-                        ..._combinedOcrCredentialValues(
-                          ocrDiagnosticCredentialValues,
-                          ocrCredentialValuesForSanitization,
-                        ),
-                      ],
-                    )),
-        rawRequest = type == BackgroundTaskType.ocr
-            ? _sanitizeOcrTaskRequest(
-                rawRequest,
-                additionalCredentialValues: _combinedOcrCredentialValues(
-                  ocrDiagnosticCredentialValues,
-                  ocrCredentialValuesForSanitization,
-                ),
-              )
-            : rawRequest,
-        rawResponse = type == BackgroundTaskType.ocr
-            ? _sanitizeOcrTaskResponse(
-                rawResponse,
-                rawRequest,
-                additionalCredentialValues: _combinedOcrCredentialValues(
-                  ocrDiagnosticCredentialValues,
-                  ocrCredentialValuesForSanitization,
-                ),
-              )
-            : rawResponse,
-        retryData = type == BackgroundTaskType.ocr && !retryDataAlreadySanitized
-            ? _sanitizeOcrRetryDataForConstruction(
-                taskId: id,
-                retryData: retryData,
-                rawRequest: rawRequest,
-                credentialValues: _combinedOcrCredentialValues(
-                  ocrDiagnosticCredentialValues,
-                  ocrCredentialValuesForSanitization,
-                ),
-              )
-            : retryData,
-        ocrPageOutcomes = type == BackgroundTaskType.ocr
-            ? List.unmodifiable(
-                ocrPageOutcomes.map(
-                  (outcome) => OcrPageOutcome(
-                    imageIndex: outcome.imageIndex,
-                    status: outcome.status,
-                    text: outcome.text,
-                    error: _sanitizeOcrTaskError(
-                      outcome.error,
-                      rawRequest,
-                      additionalCredentialValues: _combinedOcrCredentialValues(
-                        ocrDiagnosticCredentialValues,
-                        ocrCredentialValuesForSanitization,
-                      ),
-                      localizations: localizations,
-                    ),
-                  ),
-                ),
-              )
-            : const [],
-        createdAt = createdAt ?? DateTime.now();
+  }) : error = type == BackgroundTaskType.ocr
+           ? _sanitizeOcrTaskError(
+               error,
+               rawRequest,
+               additionalCredentialValues: _combinedOcrCredentialValues(
+                 ocrDiagnosticCredentialValues,
+                 ocrCredentialValuesForSanitization,
+               ),
+               localizations: localizations,
+             )
+           : error,
+       steps = type == BackgroundTaskType.ocr
+           ? steps
+                 .map(
+                   (step) => BgTaskStep(
+                     label: step.label,
+                     status: step.status,
+                     error: _sanitizeOcrTaskError(
+                       step.error,
+                       rawRequest,
+                       additionalCredentialValues: _combinedOcrCredentialValues(
+                         ocrDiagnosticCredentialValues,
+                         ocrCredentialValuesForSanitization,
+                       ),
+                       localizations: localizations,
+                     ),
+                   ),
+                 )
+                 .toList(growable: false)
+           : steps,
+       _ocrDiagnosticCredentialValues = type == BackgroundTaskType.ocr
+           ? List<String>.unmodifiable({
+               ..._legacyOcrCredentialValues(rawRequest),
+               ...ocrDiagnosticCredentialValues,
+             })
+           : const [],
+       hasOcrErrorLocalizationCredentialCollision =
+           type == BackgroundTaskType.ocr &&
+           (hasOcrErrorLocalizationCredentialCollision ||
+               _hasOcrErrorLocalizationCredentialCollision([
+                 ..._legacyOcrCredentialValues(rawRequest),
+                 ..._combinedOcrCredentialValues(
+                   ocrDiagnosticCredentialValues,
+                   ocrCredentialValuesForSanitization,
+                 ),
+               ])),
+       rawRequest = type == BackgroundTaskType.ocr
+           ? _sanitizeOcrTaskRequest(
+               rawRequest,
+               additionalCredentialValues: _combinedOcrCredentialValues(
+                 ocrDiagnosticCredentialValues,
+                 ocrCredentialValuesForSanitization,
+               ),
+             )
+           : rawRequest,
+       rawResponse = type == BackgroundTaskType.ocr
+           ? _sanitizeOcrTaskResponse(
+               rawResponse,
+               rawRequest,
+               additionalCredentialValues: _combinedOcrCredentialValues(
+                 ocrDiagnosticCredentialValues,
+                 ocrCredentialValuesForSanitization,
+               ),
+             )
+           : rawResponse,
+       retryData = type == BackgroundTaskType.ocr && !retryDataAlreadySanitized
+           ? _sanitizeOcrRetryDataForConstruction(
+               taskId: id,
+               retryData: retryData,
+               rawRequest: rawRequest,
+               credentialValues: _combinedOcrCredentialValues(
+                 ocrDiagnosticCredentialValues,
+                 ocrCredentialValuesForSanitization,
+               ),
+             )
+           : retryData,
+       ocrPageOutcomes = type == BackgroundTaskType.ocr
+           ? List.unmodifiable(
+               ocrPageOutcomes.map(
+                 (outcome) => OcrPageOutcome(
+                   imageIndex: outcome.imageIndex,
+                   status: outcome.status,
+                   text: outcome.text,
+                   error: _sanitizeOcrTaskError(
+                     outcome.error,
+                     rawRequest,
+                     additionalCredentialValues: _combinedOcrCredentialValues(
+                       ocrDiagnosticCredentialValues,
+                       ocrCredentialValuesForSanitization,
+                     ),
+                     localizations: localizations,
+                   ),
+                 ),
+               ),
+             )
+           : const [],
+       createdAt = createdAt ?? DateTime.now();
 
   BackgroundTask copyWith({
     TaskStatus? status,
@@ -4712,7 +4864,8 @@ class BackgroundTask {
     bool clearRetryData = false,
   }) {
     final newStatus = status ?? this.status;
-    final newStatusChangedAt = statusChangedAt ??
+    final newStatusChangedAt =
+        statusChangedAt ??
         (status != null && status != this.status
             ? DateTime.now()
             : this.statusChangedAt);
@@ -4743,7 +4896,8 @@ class BackgroundTask {
       hasOcrErrorLocalizationCredentialCollision:
           hasOcrErrorLocalizationCredentialCollision,
       retryData: clearRetryData ? null : (retryData ?? this.retryData),
-      retryDataAlreadySanitized: retryData == null &&
+      retryDataAlreadySanitized:
+          retryData == null &&
           rawRequest == null &&
           !clearRawRequest &&
           ocrCredentialValuesForSanitization.isEmpty,
@@ -4753,43 +4907,42 @@ class BackgroundTask {
   }
 
   Map<String, dynamic> toMap() => {
-        'id': id,
-        'type': type.name,
-        'title': title,
-        'status': status.name,
-        if (result != null) 'result': result,
-        'resultIsComplete': resultIsComplete,
-        if (resultFolder.isNotEmpty) 'resultFolder': resultFolder,
-        'partialSaveRequested': partialSaveRequested,
-        'resultSavedAsPartial': resultSavedAsPartial,
-        'error': error,
-        if (hasOcrErrorLocalizationCredentialCollision)
-          'hasOcrErrorLocalizationCredentialCollision': true,
-        'createdAt': createdAt.toIso8601String(),
-        'completedAt': completedAt?.toIso8601String(),
-        'statusChangedAt': statusChangedAt?.toIso8601String(),
-        'steps': steps.map((s) => s.toMap()).toList(),
-        if (downloadedFilePath != null)
-          'downloadedFilePath': downloadedFilePath,
-        if (type != BackgroundTaskType.ocr && rawRequest != null)
-          'rawRequest': rawRequest,
-        if (type != BackgroundTaskType.ocr && rawResponse != null)
-          'rawResponse': rawResponse,
-        if (retryData != null) 'retryData': retryData,
-        if (ocrPageOutcomes.isNotEmpty)
-          'ocrPageOutcomes':
-              ocrPageOutcomes.map((outcome) => outcome.toMap()).toList(),
-      };
+    'id': id,
+    'type': type.name,
+    'title': title,
+    'status': status.name,
+    if (result != null) 'result': result,
+    'resultIsComplete': resultIsComplete,
+    if (resultFolder.isNotEmpty) 'resultFolder': resultFolder,
+    'partialSaveRequested': partialSaveRequested,
+    'resultSavedAsPartial': resultSavedAsPartial,
+    'error': error,
+    if (hasOcrErrorLocalizationCredentialCollision)
+      'hasOcrErrorLocalizationCredentialCollision': true,
+    'createdAt': createdAt.toIso8601String(),
+    'completedAt': completedAt?.toIso8601String(),
+    'statusChangedAt': statusChangedAt?.toIso8601String(),
+    'steps': steps.map((s) => s.toMap()).toList(),
+    if (downloadedFilePath != null) 'downloadedFilePath': downloadedFilePath,
+    if (type != BackgroundTaskType.ocr && rawRequest != null)
+      'rawRequest': rawRequest,
+    if (type != BackgroundTaskType.ocr && rawResponse != null)
+      'rawResponse': rawResponse,
+    if (retryData != null) 'retryData': retryData,
+    if (ocrPageOutcomes.isNotEmpty)
+      'ocrPageOutcomes': ocrPageOutcomes
+          .map((outcome) => outcome.toMap())
+          .toList(),
+  };
 
   factory BackgroundTask.fromMap(Map<String, dynamic> map) {
     final type = BackgroundTaskType.values.byName(map['type'] as String);
     final rawRetryData = map['retryData'];
     final retryCredentialValues =
         type == BackgroundTaskType.ocr && rawRetryData is Map
-            ? _credentialValuesFromOcrRetryData(
-                rawRetryData,
-              ).toList(growable: false)
-            : const <String>[];
+        ? _credentialValuesFromOcrRetryData(rawRetryData)
+              .toList(growable: false)
+        : const <String>[];
     final rowCredentialValues = type == BackgroundTaskType.ocr
         ? _credentialValuesFromOcrTaskRow(map).toList(growable: false)
         : const <String>[];
@@ -4799,7 +4952,8 @@ class BackgroundTask {
       title: map['title'] as String,
       status: TaskStatus.values.byName(map['status'] as String),
       result: map['result'] as String?,
-      resultIsComplete: map['resultIsComplete'] as bool? ??
+      resultIsComplete:
+          map['resultIsComplete'] as bool? ??
           !((map['error'] as String? ?? '').contains('finish_reason=length')),
       resultFolder: map['resultFolder'] as String? ?? '',
       partialSaveRequested: map['partialSaveRequested'] as bool? ?? false,
@@ -4812,7 +4966,8 @@ class BackgroundTask {
       statusChangedAt: map['statusChangedAt'] != null
           ? DateTime.parse(map['statusChangedAt'] as String)
           : null,
-      steps: (map['steps'] as List?)
+      steps:
+          (map['steps'] as List?)
               ?.map(
                 (s) => BgTaskStep.fromMap(Map<String, dynamic>.from(s as Map)),
               )
@@ -4843,17 +4998,14 @@ class BackgroundTask {
 // ============================================================================
 
 final backgroundTasksProvider =
-    StateNotifierProvider<BackgroundTaskNotifier, List<BackgroundTask>>(
-  (ref) {
-    final notifier = BackgroundTaskNotifier(
-      localizationsResolver: () => appLocalizationsForLocale(
-        ref.read(localeProvider),
-      ),
-    );
-    ref.listen(localeProvider, (_, _) => notifier.refreshLocalizations());
-    return notifier;
-  },
-);
+    StateNotifierProvider<BackgroundTaskNotifier, List<BackgroundTask>>((ref) {
+      final notifier = BackgroundTaskNotifier(
+        localizationsResolver: () =>
+            appLocalizationsForLocale(ref.read(localeProvider)),
+      );
+      ref.listen(localeProvider, (_, _) => notifier.refreshLocalizations());
+      return notifier;
+    });
 
 class _TaskCancellationRegistration {
   final Object owner = Object();
@@ -4870,9 +5022,10 @@ class _TaskCleanupRegistration {
 
 class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
   BackgroundTaskNotifier({AppLocalizations Function()? localizationsResolver})
-      : _localizationsResolver = localizationsResolver ??
-            (() => appLocalizationsForLocale(const Locale('zh'))),
-        super([]);
+    : _localizationsResolver =
+          localizationsResolver ??
+          (() => appLocalizationsForLocale(const Locale('zh'))),
+      super([]);
 
   final AppLocalizations Function() _localizationsResolver;
 
@@ -4881,11 +5034,13 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
   void refreshLocalizations() {
     final strings = localizations;
     var changed = false;
-    final localizedTasks = state.map((task) {
-      final localized = _localizeRestoredBackgroundTask(task, strings);
-      if (!identical(localized, task)) changed = true;
-      return localized;
-    }).toList(growable: false);
+    final localizedTasks = state
+        .map((task) {
+          final localized = _localizeRestoredBackgroundTask(task, strings);
+          if (!identical(localized, task)) changed = true;
+          return localized;
+        })
+        .toList(growable: false);
     if (changed) state = localizedTasks;
   }
 
@@ -4915,8 +5070,9 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
       ids.addAll(AsrRetryAudioStore.referencedIds(task.retryData));
     }
 
-    final currentTasks =
-        mounted ? state : _disposedSnapshot ?? const <BackgroundTask>[];
+    final currentTasks = mounted
+        ? state
+        : _disposedSnapshot ?? const <BackgroundTask>[];
     for (final task in currentTasks) {
       addTaskReferences(task);
     }
@@ -5026,10 +5182,7 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
         .add(_TaskCleanupRegistration(cleanup));
   }
 
-  void unregisterTaskCleanup(
-    String taskId, {
-    BackgroundTask? taskGeneration,
-  }) {
+  void unregisterTaskCleanup(String taskId, {BackgroundTask? taskGeneration}) {
     if (taskGeneration == null) {
       _taskCleanups.remove(taskId);
       return;
@@ -5043,8 +5196,9 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
     String taskId,
     BackgroundTask taskGeneration,
   ) async {
-    final registrations = _taskCleanups[taskId]
-        ?.remove(BackgroundTask._generationTokenFor(taskGeneration));
+    final registrations = _taskCleanups[taskId]?.remove(
+      BackgroundTask._generationTokenFor(taskGeneration),
+    );
     if (registrations == null) return;
     if (_taskCleanups[taskId]?.isEmpty ?? false) _taskCleanups.remove(taskId);
     for (final registration in registrations) {
@@ -5135,8 +5289,8 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
               status: step.running
                   ? BgStepStatus.failed
                   : step.status == BgStepStatus.pending
-                      ? BgStepStatus.skipped
-                      : step.status,
+                  ? BgStepStatus.skipped
+                  : step.status,
             ),
           )
           .toList(),
@@ -5176,7 +5330,7 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
 
   @visibleForTesting
   static Future<void> Function(String taskId)?
-      debugBeforeLegacyAsrRetryMigration;
+  debugBeforeLegacyAsrRetryMigration;
 
   @override
   void dispose() {
@@ -5235,10 +5389,7 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
     for (final activeRemoval in _activeBatchRemovalAddedGenerations) {
       activeRemoval[id]?.add(generation);
     }
-    state = [
-      task,
-      ...state.where((existingTask) => existingTask.id != id),
-    ];
+    state = [task, ...state.where((existingTask) => existingTask.id != id)];
     _persistTasks(preserveSkippedEntries: true);
     _syncIosContinuedTask();
     return id;
@@ -5305,9 +5456,11 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
   Future<bool> clearDownloadedFilePath(String taskId) {
     if (!mounted) return Future<bool>.value(false);
     state = state
-        .map((task) => task.id == taskId
-            ? task.copyWith(clearDownloadedFilePath: true)
-            : task)
+        .map(
+          (task) => task.id == taskId
+              ? task.copyWith(clearDownloadedFilePath: true)
+              : task,
+        )
         .toList();
     return _persistTasks();
   }
@@ -5539,9 +5692,7 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
     }
     _syncIosContinuedTask();
     for (final task in removedTasks) {
-      unawaited(
-        _runTaskCleanupAfterPersistence(taskId, persistence, task),
-      );
+      unawaited(_runTaskCleanupAfterPersistence(taskId, persistence, task));
     }
   }
 
@@ -5577,8 +5728,9 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
       final gate = Completer<void>();
       _removalBarrier = gate;
       try {
-        final removedTasks =
-            state.where((task) => removedIds.contains(task.id)).toList();
+        final removedTasks = state
+            .where((task) => removedIds.contains(task.id))
+            .toList();
         // A same-ID task added after this request began is a new generation
         // and must survive even when this request waited behind another batch.
         bool isNotRemovedTaskGeneration(BackgroundTask task) {
@@ -5630,8 +5782,9 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
         if (!mounted) {
           // Deferred ordinary writes own this snapshot after disposal. Only a
           // successful removal may remove these IDs from its final flush.
-          _disposedSnapshot =
-              _disposedSnapshot?.where(isNotRemovedTaskGeneration).toList();
+          _disposedSnapshot = _disposedSnapshot
+              ?.where(isNotRemovedTaskGeneration)
+              .toList();
         }
         await _deleteUnreferencedOcrCache(cacheCandidates);
         for (final task in tasksToCleanup) {
@@ -5773,9 +5926,11 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
             original.id == taskId && original.hasSameGenerationAs(task),
       );
       int? restoreIndex;
-      for (var index = removedIndex + 1;
-          index >= 0 && index < originalSnapshot.length;
-          index++) {
+      for (
+        var index = removedIndex + 1;
+        index >= 0 && index < originalSnapshot.length;
+        index++
+      ) {
         final olderTask = originalSnapshot[index];
         final currentIndex = restored.indexWhere(
           (current) =>
@@ -5809,7 +5964,8 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
             original.hasSameGenerationAs(task) &&
             original.status == TaskStatus.running,
       );
-      final canceledWhileRunning = task.status == TaskStatus.running ||
+      final canceledWhileRunning =
+          task.status == TaskStatus.running ||
           (wasRunningBeforeCancellation && task.status == TaskStatus.failed);
       final taskToRestore = canceledWhileRunning
           ? task.copyWith(
@@ -5822,8 +5978,8 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
                       status: step.running
                           ? BgStepStatus.failed
                           : step.status == BgStepStatus.pending
-                              ? BgStepStatus.skipped
-                              : step.status,
+                          ? BgStepStatus.skipped
+                          : step.status,
                     ),
                   )
                   .toList(),
@@ -5920,26 +6076,34 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
     AppLocalizations? localizations,
   }) {
     BackgroundTask? updatedTask;
+    final wasAlreadyTerminal = state.any(
+      (task) =>
+          task.id == taskId &&
+          task.status == status &&
+          (status == TaskStatus.completed || status == TaskStatus.failed),
+    );
     final errorLocalizations = localizations ?? this.localizations;
     state = state.map((t) {
       if (t.id != taskId) return t;
       final shouldClearError = error == null && status == TaskStatus.completed;
-      final steps = t.steps.map((step) {
-        if (status == TaskStatus.completed &&
-            (step.status == BgStepStatus.pending ||
-                step.status == BgStepStatus.running)) {
-          return step.copyWith(status: BgStepStatus.completed);
-        }
-        if (status == TaskStatus.failed) {
-          if (step.status == BgStepStatus.running) {
-            return step.copyWith(status: BgStepStatus.failed);
-          }
-          if (step.status == BgStepStatus.pending) {
-            return step.copyWith(status: BgStepStatus.skipped);
-          }
-        }
-        return step;
-      }).toList(growable: false);
+      final steps = t.steps
+          .map((step) {
+            if (status == TaskStatus.completed &&
+                (step.status == BgStepStatus.pending ||
+                    step.status == BgStepStatus.running)) {
+              return step.copyWith(status: BgStepStatus.completed);
+            }
+            if (status == TaskStatus.failed) {
+              if (step.status == BgStepStatus.running) {
+                return step.copyWith(status: BgStepStatus.failed);
+              }
+              if (step.status == BgStepStatus.pending) {
+                return step.copyWith(status: BgStepStatus.skipped);
+              }
+            }
+            return step;
+          })
+          .toList(growable: false);
       final updated = t.copyWith(
         status: status,
         steps: steps,
@@ -5953,14 +6117,11 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
         localizations: errorLocalizations,
         completedAt:
             status == TaskStatus.completed || status == TaskStatus.failed
-                ? DateTime.now()
-                : null,
+            ? DateTime.now()
+            : null,
       );
       final localized = updated.type == BackgroundTaskType.ocr
-          ? _localizeRestoredBackgroundTask(
-              updated,
-              errorLocalizations,
-            )
+          ? _localizeRestoredBackgroundTask(updated, errorLocalizations)
           : updated;
       updatedTask = localized;
       return localized;
@@ -5969,6 +6130,7 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
 
     // Send notification when task completes or fails
     if ((status == TaskStatus.completed || status == TaskStatus.failed) &&
+        !wasAlreadyTerminal &&
         updatedTask != null &&
         !_taskNotificationSuppressionGenerationCounts.containsKey(
           BackgroundTask._generationTokenFor(updatedTask!),
@@ -5994,6 +6156,9 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
         typeLabel: task.type.localizedLabel(localizations),
         success: status == TaskStatus.completed,
         error: error,
+        occurredAt: task.completedAt,
+        eventId:
+            '${task.id}:${status.name}:${task.completedAt?.microsecondsSinceEpoch ?? DateTime.now().microsecondsSinceEpoch}',
       );
       // Handle async errors silently
       unawaited(future.catchError((_) {}));
@@ -6237,8 +6402,8 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
     final sourceSnapshot = taskSnapshotEpoch == _taskSnapshotEpoch
         ? snapshot
         : mounted
-            ? state
-            : _disposedSnapshot;
+        ? state
+        : _disposedSnapshot;
     if (sourceSnapshot == null) return false;
     var currentSnapshot = sourceSnapshot
         .where((task) => !excludedTaskIds.contains(task.id))
@@ -6279,7 +6444,8 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
       ];
     }
 
-    final canPreserveSkippedEntries = _taskSnapshotIncomplete &&
+    final canPreserveSkippedEntries =
+        _taskSnapshotIncomplete &&
         preserveCurrentSkippedEntries &&
         _canSafelyPreserveSkippedEntries(currentSnapshot);
     if (_taskSnapshotIncomplete && !canPreserveSkippedEntries) {
@@ -6315,15 +6481,12 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
         ? List<dynamic>.unmodifiable([
             for (final entry in _skippedTaskEntries)
               if (entry is Map && entry['type'] == BackgroundTaskType.ocr.name)
-                _sanitizeSkippedOcrCredentialFields(
-                  {
-                    for (final field in entry.entries)
-                      if (field.key is String &&
-                          _knownSkippedOcrTaskFields.contains(field.key))
-                        field.key: field.value,
-                  },
-                  _credentialValuesFromOcrRetryData(entry),
-                )
+                _sanitizeSkippedOcrCredentialFields({
+                  for (final field in entry.entries)
+                    if (field.key is String &&
+                        _knownSkippedOcrTaskFields.contains(field.key))
+                      field.key: field.value,
+                }, _credentialValuesFromOcrRetryData(entry))
               else
                 entry,
           ])
@@ -6349,8 +6512,9 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
           _unrestoredTaskRecord(
             retryAudioOwnershipKnown: true,
             ocrCacheOwnershipKnown: false,
-            ocrCacheTaskId:
-                entry['id'] is String ? entry['id'] as String : null,
+            ocrCacheTaskId: entry['id'] is String
+                ? entry['id'] as String
+                : null,
           ),
     ];
     // A durable replacement snapshot removes an unknown task row and all of
@@ -6432,8 +6596,8 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
       _pendingSanitizedAsrRetryAudioIds.clear();
       _pendingReplacedRestoreAsrRetryAudioIds.clear();
       if (retireUnrestoredRecords) {
-        _retryAudioCleanupSafe = _pendingCompletedLegacyAsrRetryAudioIds
-                .isEmpty &&
+        _retryAudioCleanupSafe =
+            _pendingCompletedLegacyAsrRetryAudioIds.isEmpty &&
             !_hasUntrackedSkippedAsrAudioOwnership(_skippedTaskEntries) &&
             _unrestoredTaskRecords.every(
               (record) =>
@@ -6569,12 +6733,14 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
                 : AsrRetryConfigSnapshot.sanitizeDiagnosticText(step.error!),
           ),
       ];
-      final diagnosticsChanged = task.rawRequest != null ||
+      final diagnosticsChanged =
+          task.rawRequest != null ||
           task.rawResponse != null ||
           safeError != task.error ||
-          List.generate(task.steps.length, (i) => i).any(
-            (i) => safeSteps[i].error != task.steps[i].error,
-          );
+          List.generate(
+            task.steps.length,
+            (i) => i,
+          ).any((i) => safeSteps[i].error != task.steps[i].error);
       var preparedTask = task;
       if (diagnosticsChanged) {
         preparedTask = task.copyWith(
@@ -6653,10 +6819,7 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
       final error = entry['error'];
       if (error != null &&
           (error is! String ||
-              (!isCredentialStatusSummary(
-                    error,
-                    entryCredentialValues,
-                  ) &&
+              (!isCredentialStatusSummary(error, entryCredentialValues) &&
                   _sanitizeOcrTaskError(
                         error,
                         null,
@@ -6819,7 +6982,8 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
       }
       data['type'] ??= BackgroundTaskType.ocr.name;
       final snapshot = OcrRetrySnapshot.fromMap(data);
-      final supportedVersion = snapshot.isLegacy ||
+      final supportedVersion =
+          snapshot.isLegacy ||
           snapshot.version == 1 ||
           snapshot.version == 2 ||
           snapshot.version == OcrRetrySnapshot.currentVersion;
@@ -7185,11 +7349,12 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
           entry.key == 'rawRequest' || entry.key == 'rawResponse';
       final isPreservedOcrExtension =
           taskRow['type'] == BackgroundTaskType.ocr.name &&
-              entry.key == 'extensionData';
+          entry.key == 'extensionData';
       final rawDiagnosticsAreSanitized =
           taskRow['type'] == BackgroundTaskType.ocr.name ||
-              taskRow['type'] == BackgroundTaskType.asr.name;
-      final isDiscardedField = (!serializedTaskFields.contains(entry.key) &&
+          taskRow['type'] == BackgroundTaskType.asr.name;
+      final isDiscardedField =
+          (!serializedTaskFields.contains(entry.key) &&
               !(!rawDiagnosticsAreSanitized && isRawDiagnosticField) &&
               !isPreservedOcrExtension) ||
           (rawDiagnosticsAreSanitized && isRawDiagnosticField);
@@ -7281,7 +7446,8 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
       }
       try {
         final retrySnapshot = OcrRetrySnapshot.fromMap(task.retryData!);
-        final canMigrateVersion = retrySnapshot.isLegacy ||
+        final canMigrateVersion =
+            retrySnapshot.isLegacy ||
             retrySnapshot.version == 1 ||
             retrySnapshot.version == 2 ||
             retrySnapshot.version == OcrRetrySnapshot.currentVersion;
@@ -7314,7 +7480,8 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
         continue;
       }
 
-      final canMigrateVersion = retrySnapshot.isLegacy ||
+      final canMigrateVersion =
+          retrySnapshot.isLegacy ||
           retrySnapshot.version == 1 ||
           retrySnapshot.version == 2 ||
           retrySnapshot.version == OcrRetrySnapshot.currentVersion;
@@ -7373,8 +7540,8 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
     }
     if (changed.isEmpty) return;
 
-    List<BackgroundTask> update(List<BackgroundTask> current) =>
-        current.map((task) {
+    List<BackgroundTask> update(List<BackgroundTask> current) => current
+        .map((task) {
           final before = originalById[task.id];
           final after = changed[task.id];
           if (before == null ||
@@ -7383,7 +7550,8 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
             return task;
           }
           return task.copyWith(retryData: after.retryData);
-        }).toList(growable: false);
+        })
+        .toList(growable: false);
 
     if (mounted) state = update(state);
     if (_disposedSnapshot != null) {
@@ -7416,7 +7584,7 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
   }
 
   Future<({BackgroundTask task, List<AsrAudioReference> references})>
-      _migrateLegacyAsrRetryData(BackgroundTask task) async {
+  _migrateLegacyAsrRetryData(BackgroundTask task) async {
     final retryData = task.retryData!;
     if (task.status == TaskStatus.completed) {
       return (
@@ -7445,9 +7613,7 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
       final singleReference = versionedReferences['audioReference'];
       if (singleReference is Map) {
         preservedReferences.add(
-          AsrAudioReference.fromMap(
-            Map<String, dynamic>.from(singleReference),
-          ),
+          AsrAudioReference.fromMap(Map<String, dynamic>.from(singleReference)),
         );
       }
       final multipleReferences = versionedReferences['audioReferences'];
@@ -7482,13 +7648,13 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
     final references = <AsrAudioReference>[];
 
     AsrAudioReference missingSource(int index) => AsrAudioReference(
-          id: const Uuid().v4().replaceAll('-', '').toLowerCase(),
-          name: 'audio-${index + 1}.bin',
-          format: 'bin',
-          byteLength: 0,
-          sha256: List.filled(64, '0').join(),
-          requiresSourceReselection: true,
-        );
+      id: const Uuid().v4().replaceAll('-', '').toLowerCase(),
+      name: 'audio-${index + 1}.bin',
+      format: 'bin',
+      byteLength: 0,
+      sha256: List.filled(64, '0').join(),
+      requiresSourceReselection: true,
+    );
 
     try {
       if (audioEntries is List) {
@@ -7513,7 +7679,8 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
                 byteLength: 0,
                 sha256: List.filled(64, '0').join(),
                 url: safeUrl,
-                requiresSourceReselection: safeUrl.isEmpty ||
+                requiresSourceReselection:
+                    safeUrl.isEmpty ||
                     safeUrl != rawUrl ||
                     AsrRetryConfigSnapshot.urlContainsCredentials(rawUrl),
               ),
@@ -7549,7 +7716,8 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
             'webm',
           };
           final rawFormat = entry['format'];
-          final format = rawFormat is String &&
+          final format =
+              rawFormat is String &&
                   safeFormats.contains(rawFormat.trim().toLowerCase())
               ? rawFormat.trim().toLowerCase()
               : 'bin';
@@ -7606,17 +7774,19 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
   }
 
   Future<
-      ({
-        List<BackgroundTask> tasks,
-        bool isComplete,
-        bool isCompleteExceptLegacyAsr,
-        bool isReadable,
-        List<dynamic> skippedEntries,
-        bool cleanupSafe,
-        bool ocrCacheCleanupSafe,
-        List<dynamic> unrestoredRecords,
-        bool hasUnsafeSkippedAsrData,
-      })> _loadPersistedTasks({
+    ({
+      List<BackgroundTask> tasks,
+      bool isComplete,
+      bool isCompleteExceptLegacyAsr,
+      bool isReadable,
+      List<dynamic> skippedEntries,
+      bool cleanupSafe,
+      bool ocrCacheCleanupSafe,
+      List<dynamic> unrestoredRecords,
+      bool hasUnsafeSkippedAsrData,
+    })
+  >
+  _loadPersistedTasks({
     String? dirOverride,
     bool waitForDebugRead = true,
   }) async {
@@ -7709,12 +7879,11 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
           final hasUnsafeMarkerFields = m.entries.any(
             (entry) =>
                 !markerKeys.contains(entry.key) &&
-                !_canSafelyPreserveLegacyAsrRetryData({
-                  entry.key: entry.value,
-                }),
+                !_canSafelyPreserveLegacyAsrRetryData({entry.key: entry.value}),
           );
           if (hasUnsafeMarkerFields) hasUnsafeSkippedAsrData = true;
-          var markerValid = m.keys.every(
+          var markerValid =
+              m.keys.every(
                 (key) => key is String && markerKeys.contains(key),
               ) &&
               (rawIds == null || rawIds is List) &&
@@ -7754,19 +7923,24 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
         }
         final rawMap = m is Map ? m : null;
         final rawRetryData = rawMap?['retryData'];
-        final hasNonOcrRetryCacheReferences = rawMap != null &&
+        final hasNonOcrRetryCacheReferences =
+            rawMap != null &&
             rawMap['type'] != BackgroundTaskType.ocr.name &&
             _ocrCacheReferencesInPersistedValue(rawRetryData).isNotEmpty;
-        final hasAsrReferenceShape = rawRetryData is Map &&
+        final hasAsrReferenceShape =
+            rawRetryData is Map &&
             (rawRetryData.containsKey('audioReference') ||
                 rawRetryData.containsKey('audioReferences'));
-        final isAsrRecord = rawMap?['type'] == BackgroundTaskType.asr.name ||
+        final isAsrRecord =
+            rawMap?['type'] == BackgroundTaskType.asr.name ||
             hasAsrReferenceShape;
-        final isKnownNonAsrRecord = !isAsrRecord &&
+        final isKnownNonAsrRecord =
+            !isAsrRecord &&
             BackgroundTaskType.values.any(
               (type) => type.name == rawMap?['type'],
             );
-        final hasUnserializedOcrCacheReferences = rawMap != null &&
+        final hasUnserializedOcrCacheReferences =
+            rawMap != null &&
             (_hasUnserializedTaskOcrCacheReferences(rawMap) ||
                 hasNonOcrRetryCacheReferences);
         var ocrCacheOwnershipMarkerRecorded = false;
@@ -7776,8 +7950,9 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
             _unrestoredTaskRecord(
               retryAudioOwnershipKnown: true,
               ocrCacheOwnershipKnown: false,
-              ocrCacheTaskId:
-                  rawMap['id'] is String ? rawMap['id'] as String : null,
+              ocrCacheTaskId: rawMap['id'] is String
+                  ? rawMap['id'] as String
+                  : null,
             ),
           );
           ocrCacheOwnershipMarkerRecorded = true;
@@ -7791,9 +7966,7 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
           if (rawMap == null) {
             throw const FormatException('Task row is not an object');
           }
-          var task = BackgroundTask.fromMap(
-            Map<String, dynamic>.from(rawMap),
-          );
+          var task = BackgroundTask.fromMap(Map<String, dynamic>.from(rawMap));
           if (task.type == BackgroundTaskType.ocr &&
               !_canSafelyCollectSkippedOcrCacheReferences(rawRetryData)) {
             // Keep cleanup fail-closed until retry data has been normalized.
@@ -7810,16 +7983,21 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
           }
           if (task.type == BackgroundTaskType.asr) {
             final rawSteps = rawMap['steps'];
-            final hasUnsafeParsedTaskDiagnostics = [
-              rawMap['rawRequest'],
-              rawMap['rawResponse'],
-              rawMap['error'],
-              if (rawSteps is List)
-                for (final step in rawSteps)
-                  if (step is Map) step['error'],
-            ].any((value) =>
-                value != null && !_canSafelyPreserveLegacyAsrRetryData(value));
-            final hasUnsafeVersionedRetryMetadata = rawRetryData is Map &&
+            final hasUnsafeParsedTaskDiagnostics =
+                [
+                  rawMap['rawRequest'],
+                  rawMap['rawResponse'],
+                  rawMap['error'],
+                  if (rawSteps is List)
+                    for (final step in rawSteps)
+                      if (step is Map) step['error'],
+                ].any(
+                  (value) =>
+                      value != null &&
+                      !_canSafelyPreserveLegacyAsrRetryData(value),
+                );
+            final hasUnsafeVersionedRetryMetadata =
+                rawRetryData is Map &&
                 rawRetryData.containsKey('version') &&
                 !_canSafelyPreserveLegacyAsrRetryData(rawRetryData);
             if (hasUnsafeParsedTaskDiagnostics ||
@@ -7924,7 +8102,8 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
                   retryAudioOwnershipKnown: retryAudioIds != null,
                   retryAudioIds: retryAudioIds ?? const {},
                   ocrCacheOwnershipKnown: !hasUnserializedOcrCacheReferences,
-                  ocrCacheTaskId: hasUnserializedOcrCacheReferences &&
+                  ocrCacheTaskId:
+                      hasUnserializedOcrCacheReferences &&
                           rawMap['id'] is String
                       ? rawMap['id'] as String
                       : null,
@@ -7951,14 +8130,13 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
               _unrestoredTaskRecord(
                 retryAudioOwnershipKnown: false,
                 ocrCacheOwnershipKnown: false,
-                ocrCacheTaskId:
-                    rawMap?['id'] is String ? rawMap!['id'] as String : null,
+                ocrCacheTaskId: rawMap?['id'] is String
+                    ? rawMap!['id'] as String
+                    : null,
               ),
             );
           }
-          debugPrint(
-            '[BackgroundTaskNotifier] Skipping corrupt task entry.',
-          );
+          debugPrint('[BackgroundTaskNotifier] Skipping corrupt task entry.');
         }
       }
       return (
@@ -7989,7 +8167,8 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
   }
 
   Future<File> _tasksFile([String? dirOverride]) async {
-    final dirPath = dirOverride ??
+    final dirPath =
+        dirOverride ??
         debugStorageDirectoryOverride ??
         await AppStorage.directory;
     final bgDir = Directory(p.join(dirPath, 'background'));
@@ -8033,18 +8212,18 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
     _persistedOcrCacheReferences
       ..clear()
       ..addAll(
-        _ocrCacheReferencesFromTasksAndEntries(
-          loaded.tasks,
-          [...loaded.skippedEntries, ...loaded.unrestoredRecords],
-        ),
+        _ocrCacheReferencesFromTasksAndEntries(loaded.tasks, [
+          ...loaded.skippedEntries,
+          ...loaded.unrestoredRecords,
+        ]),
       );
     _persistedRetryAudioIds
       ..clear()
       ..addAll(
-        _retryAudioIdsInSnapshot(
-          loaded.tasks,
-          [...loaded.skippedEntries, ...loaded.unrestoredRecords],
-        ),
+        _retryAudioIdsInSnapshot(loaded.tasks, [
+          ...loaded.skippedEntries,
+          ...loaded.unrestoredRecords,
+        ]),
       );
     for (final task in loaded.tasks) {
       if (task.type == BackgroundTaskType.asr) {
@@ -8120,7 +8299,8 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
         _queueTaskCleanupAfterRemoval(task.id, task);
       }
     }
-    final canScrubRejectedPartialSnapshot = !snapshotComplete &&
+    final canScrubRejectedPartialSnapshot =
+        !snapshotComplete &&
         loaded.isReadable &&
         loaded.hasUnsafeSkippedAsrData &&
         _pendingRestoreTaskRemovals.isEmpty &&
@@ -8164,7 +8344,8 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
         OcrRetrySnapshot? parsedSnapshot;
         try {
           parsedSnapshot = OcrRetrySnapshot.fromMap(task.retryData!);
-          final canMigrateVersion = parsedSnapshot.isLegacy ||
+          final canMigrateVersion =
+              parsedSnapshot.isLegacy ||
               parsedSnapshot.version == 1 ||
               parsedSnapshot.version == 2 ||
               parsedSnapshot.version == OcrRetrySnapshot.currentVersion;
@@ -8225,7 +8406,8 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
     // 使持久化文件与内存状态保持一致（否则下次启动会重复标记）。
     // Rejected ASR rows are scrubbed on restore only if no task removal is in
     // flight and the remaining skipped rows have safe ownership markers.
-    final canPersistPartialSnapshot = snapshotComplete ||
+    final canPersistPartialSnapshot =
+        snapshotComplete ||
         (canScrubRejectedPartialSnapshot &&
             _canSafelyPreserveSkippedEntries(restored));
     final snapshotSaved = canPersistPartialSnapshot && await _persistTasks();

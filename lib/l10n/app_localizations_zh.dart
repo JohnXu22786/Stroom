@@ -12073,6 +12073,50 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mermaidWorkspaceReadmodel => '读取模型';
+
+  @override
+  String get inAppNotificationsTitle => 'In-app notifications';
+
+  @override
+  String get inAppNotificationsDescription =>
+      'Show task updates inside Stroom while you use the app.';
+
+  @override
+  String get systemNotificationsTitle => 'System notifications';
+
+  @override
+  String get systemNotificationsDescription =>
+      'Send task alerts through your operating system when Stroom is in the background.';
+
+  @override
+  String get notificationInboxHeading => '未读通知';
+
+  @override
+  String get notificationInboxRead => '已读';
+
+  @override
+  String get notificationInboxReadAll => '全部已读';
+
+  @override
+  String get notificationInboxOpenTask => '打开任务';
+
+  @override
+  String get notificationInboxOpenResult => '打开结果';
+
+  @override
+  String get notificationInboxPreview => '预览通知流程';
+
+  @override
+  String get notificationInboxNewItems => '有新通知';
+
+  @override
+  String get notificationSettingsInAppSection => '应用内通知';
+
+  @override
+  String get notificationSettingsInAppTitle => '在 Stroom 中显示任务更新';
+
+  @override
+  String get notificationSettingsInAppDescription => '在应用内以灵动岛、悬浮球和未读列表显示任务更新。';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -24143,4 +24187,46 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get mermaidWorkspaceReadmodel => '读取模型';
+
+  @override
+  String get inAppNotificationsTitle => '应用内通知';
+
+  @override
+  String get inAppNotificationsDescription => '使用 Stroom 时在应用内显示任务动态。';
+
+  @override
+  String get systemNotificationsTitle => '系统通知';
+
+  @override
+  String get systemNotificationsDescription => 'Stroom 在后台时通过操作系统发送任务提醒。';
+
+  @override
+  String get notificationInboxHeading => '未读通知';
+
+  @override
+  String get notificationInboxRead => '已读';
+
+  @override
+  String get notificationInboxReadAll => '全部已读';
+
+  @override
+  String get notificationInboxOpenTask => '打开任务';
+
+  @override
+  String get notificationInboxOpenResult => '打开结果';
+
+  @override
+  String get notificationInboxPreview => '预览通知流程';
+
+  @override
+  String get notificationInboxNewItems => '有新通知';
+
+  @override
+  String get notificationSettingsInAppSection => '应用内通知';
+
+  @override
+  String get notificationSettingsInAppTitle => '在 Stroom 中显示任务更新';
+
+  @override
+  String get notificationSettingsInAppDescription => '在应用内以灵动岛、悬浮球和未读列表显示任务更新。';
 }

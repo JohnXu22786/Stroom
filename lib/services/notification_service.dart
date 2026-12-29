@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
@@ -24,9 +25,11 @@ import '../widgets/constrained_text.dart';
 // ============================================================================
 
 const _notificationsEnabledKey = 'notifications_enabled';
+const _inAppNotificationsEnabledKey = 'in_app_notifications_enabled';
 const _notificationsPermissionRequestedKey =
     'notifications_permission_requested';
 const _lastNotificationIdKey = 'last_notification_id';
+const _systemNotificationEventIdsKey = 'system_notification_event_ids_v1';
 const _notificationIdNamespaceStart = 2000000000;
 const _legacyNotificationIdSafetyMargin = 10000000;
 
@@ -49,6 +52,8 @@ class NotificationService {
   FlutterLocalNotificationsPlugin? _plugin;
   bool _initialized = false;
   Locale? _localeOverride;
+  NotificationTapTarget? _pendingNotificationTap;
+  void Function(NotificationTapTarget target)? _notificationTapHandler;
 
   /// Keeps service strings in sync with the app's selected locale.
   void updateLocaleOverride(Locale? locale) => _localeOverride = locale;
@@ -57,10 +62,79 @@ class NotificationService {
   /// the same value in shared preferences.
   Future<void> _notificationIdReservationQueue = Future.value();
   Future<void> _notificationSettingQueue = Future.value();
+  Future<void> _inAppNotificationSettingQueue = Future.value();
+  Future<void> _systemNotificationEventMapQueue = Future<void>.value();
+
+  /// The pre-redesign setting controlled both delivery channels. Preserve its
+  /// value for users who already chose a preference, while keeping new
+  /// installs opt-in for each channel.
+  Future<void> migrateLegacySettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    final legacy = prefs.getBool(_notificationsEnabledKey);
+    if (legacy == null) return;
+    if (!prefs.containsKey(_inAppNotificationsEnabledKey)) {
+      await prefs.setBool(_inAppNotificationsEnabledKey, legacy);
+    }
+  }
+
+  Future<bool> get isInAppEnabled {
+    final completer = Completer<bool>();
+    _inAppNotificationSettingQueue = _inAppNotificationSettingQueue.then((
+      _,
+    ) async {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        completer.complete(
+          prefs.getBool(_inAppNotificationsEnabledKey) ?? false,
+        );
+      } catch (error, stackTrace) {
+        completer.completeError(error, stackTrace);
+      }
+    });
+    return completer.future;
+  }
+
+  Future<void> setInAppEnabled(bool value) {
+    final completer = Completer<void>();
+    _inAppNotificationSettingQueue = _inAppNotificationSettingQueue.then((
+      _,
+    ) async {
+      final prefs = await SharedPreferences.getInstance();
+      final previousValue = prefs.getBool(_inAppNotificationsEnabledKey);
+      try {
+        if (!await prefs.setBool(_inAppNotificationsEnabledKey, value)) {
+          throw StateError('Failed to save in-app notification setting.');
+        }
+        completer.complete();
+      } catch (error, stackTrace) {
+        if (previousValue == null) {
+          await prefs.remove(_inAppNotificationsEnabledKey);
+        } else {
+          await prefs.setBool(_inAppNotificationsEnabledKey, previousValue);
+        }
+        completer.completeError(error, stackTrace);
+      }
+    });
+    return completer.future;
+  }
 
   /// Callback for in-app notification display.
   /// Set by the app shell to show an in-app banner.
   void Function(NotificationPayload)? onInAppNotification;
+
+  /// Receives every in-app-enabled event for persistence. [announce] is true
+  /// only when the app was visible at completion time.
+  void Function(NotificationPayload payload, bool announce)?
+  onNotificationEvent;
+
+  set onNotificationTap(void Function(NotificationTapTarget target)? handler) {
+    _notificationTapHandler = handler;
+    final pending = _pendingNotificationTap;
+    if (handler != null && pending != null) {
+      _pendingNotificationTap = null;
+      handler(pending);
+    }
+  }
 
   // ========================================================================
   // Initialization
@@ -104,6 +178,13 @@ class NotificationService {
         settings: settings,
         onDidReceiveNotificationResponse: _onNotificationResponse,
       );
+
+      final launchDetails = await _plugin!.getNotificationAppLaunchDetails();
+      final launchPayload = launchDetails?.notificationResponse?.payload;
+      if (launchDetails?.didNotificationLaunchApp == true &&
+          launchPayload != null) {
+        _dispatchNotificationTap(launchPayload);
+      }
 
       _initialized = true;
       debugPrint('[NotificationService] Initialized');
@@ -154,6 +235,7 @@ class NotificationService {
   @visibleForTesting
   void resetNotificationSettingQueueForTesting() {
     _notificationSettingQueue = Future<void>.value();
+    _inAppNotificationSettingQueue = Future<void>.value();
   }
 
   Future<void> _writeEnabled(bool value) async {
@@ -244,10 +326,18 @@ class NotificationService {
     required String typeLabel,
     required bool success,
     String? error,
+    String? eventId,
+    DateTime? occurredAt,
   }) async {
-    if (!await isEnabled) return;
+    final inAppEnabled = await isInAppEnabled;
+    final systemEnabled = await isEnabled;
+    if (!inAppEnabled && !systemEnabled) return;
 
+    final eventTime = occurredAt ?? DateTime.now();
     final payload = NotificationPayload(
+      eventId:
+          eventId ??
+          '$taskId:${success ? "completed" : "failed"}:${eventTime.microsecondsSinceEpoch}',
       taskId: taskId,
       type: success
           ? NotificationType.taskCompleted
@@ -255,13 +345,20 @@ class NotificationService {
       title: title,
       typeLabel: typeLabel,
       error: error,
+      createdAt: eventTime,
     );
 
-    // Always show in-app banner (foreground)
-    onInAppNotification?.call(payload);
-
-    // Also show system notification (for when app is in background)
-    await _showSystemNotification(payload);
+    final foreground =
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    if (inAppEnabled) {
+      onNotificationEvent?.call(payload, foreground);
+      if (foreground) onInAppNotification?.call(payload);
+    }
+    if ((!foreground || !inAppEnabled) && systemEnabled) {
+      // Background and minimized apps only use the OS channel. Foreground
+      // in-app delivery never duplicates the same event as an OS alert.
+      await _showSystemNotification(payload);
+    }
   }
 
   Future<void> _showSystemNotification(NotificationPayload payload) async {
@@ -301,7 +398,7 @@ class NotificationService {
           ? strings.notificationTaskCompletedBody(payload.title)
           : strings.notificationTaskFailedBody(
               payload.title,
-              payload.error ?? strings.notificationUnknownError,
+              strings.notificationUnknownError,
             );
 
       // Persist each ID before showing it so a quick process restart cannot
@@ -312,8 +409,23 @@ class NotificationService {
         title: title,
         body: body,
         notificationDetails: details,
-        payload: payload.taskId,
+        payload: jsonEncode({
+          'eventId': payload.eventId,
+          'taskId': payload.taskId,
+        }),
       );
+      try {
+        await _updateSystemNotificationEventMap<void>((eventIds) {
+          eventIds[payload.eventId] = notificationId;
+          while (eventIds.length > 100) {
+            eventIds.remove(eventIds.keys.first);
+          }
+        });
+      } catch (error) {
+        debugPrint(
+          '[NotificationService] Could not retain system notification link: $error',
+        );
+      }
     } catch (e) {
       debugPrint(
         '[NotificationService] Failed to show system notification: $e',
@@ -329,7 +441,8 @@ class NotificationService {
       try {
         final prefs = await SharedPreferences.getInstance();
         final currentSecond = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-        final firstId = _notificationIdNamespaceStart >
+        final firstId =
+            _notificationIdNamespaceStart >
                 currentSecond + _legacyNotificationIdSafetyMargin
             ? _notificationIdNamespaceStart
             : currentSecond + _legacyNotificationIdSafetyMargin;
@@ -350,10 +463,82 @@ class NotificationService {
   }
 
   void _onNotificationResponse(NotificationResponse response) {
-    // Handle notification tap - navigate to task list
-    debugPrint(
-      '[NotificationService] Notification tapped: ${response.payload}',
+    final payload = response.payload;
+    if (payload != null) _dispatchNotificationTap(payload);
+  }
+
+  /// Cancels the OS notification associated with an event when its in-app row
+  /// is read or removed. An already dismissed notification is harmless.
+  Future<void> cancelSystemNotificationForEvent(String eventId) async {
+    final notificationId = await _updateSystemNotificationEventMap<int?>(
+      (eventIds) => eventIds.remove(eventId),
     );
+    if (notificationId == null || _plugin == null || !_initialized) return;
+    await _plugin!.cancel(id: notificationId);
+  }
+
+  Future<T> _updateSystemNotificationEventMap<T>(
+    T Function(Map<String, int> eventIds) update,
+  ) {
+    final completer = Completer<T>();
+    _systemNotificationEventMapQueue = _systemNotificationEventMapQueue.then((
+      _,
+    ) async {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final encoded = prefs.getString(_systemNotificationEventIdsKey);
+        final eventIds = <String, int>{};
+        if (encoded != null) {
+          try {
+            final decoded = jsonDecode(encoded);
+            if (decoded is Map) {
+              for (final entry in decoded.entries) {
+                if (entry.key is String && entry.value is int) {
+                  eventIds[entry.key as String] = entry.value as int;
+                }
+              }
+            }
+          } catch (_) {
+            // A stale link map cannot block task notifications.
+          }
+        }
+        final result = update(eventIds);
+        if (eventIds.isEmpty) {
+          await prefs.remove(_systemNotificationEventIdsKey);
+        } else if (!await prefs.setString(
+          _systemNotificationEventIdsKey,
+          jsonEncode(eventIds),
+        )) {
+          throw StateError('Could not persist system notification links.');
+        }
+        completer.complete(result);
+      } catch (error, stackTrace) {
+        completer.completeError(error, stackTrace);
+      }
+    });
+    return completer.future;
+  }
+
+  void _dispatchNotificationTap(String payload) {
+    NotificationTapTarget target;
+    try {
+      final decoded = jsonDecode(payload);
+      target = decoded is Map
+          ? NotificationTapTarget(
+              eventId: decoded['eventId'] as String?,
+              taskId: decoded['taskId'] as String? ?? payload,
+            )
+          : NotificationTapTarget(taskId: payload);
+    } catch (_) {
+      // Older notifications stored just the task ID in their payload.
+      target = NotificationTapTarget(taskId: payload);
+    }
+    final handler = _notificationTapHandler;
+    if (handler == null) {
+      _pendingNotificationTap = target;
+      return;
+    }
+    handler(target);
   }
 
   // ========================================================================
@@ -378,22 +563,72 @@ class NotificationService {
 
 enum NotificationType { taskCompleted, taskFailed }
 
+class NotificationTapTarget {
+  final String? eventId;
+  final String taskId;
+
+  const NotificationTapTarget({this.eventId, required this.taskId});
+}
+
 class NotificationPayload {
+  final String eventId;
   final String taskId;
   final NotificationType type;
   final String title;
   final String typeLabel;
   final String? error;
+  final DateTime? createdAt;
 
   const NotificationPayload({
+    this.eventId = '',
     required this.taskId,
     required this.type,
     required this.title,
     required this.typeLabel,
     this.error,
+    this.createdAt,
   });
 
   bool get success => type == NotificationType.taskCompleted;
+
+  DateTime get timestamp => createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+
+  Map<String, Object?> toJson() => {
+    'eventId': eventId,
+    'taskId': taskId,
+    'type': type.name,
+    'title': title,
+    'typeLabel': typeLabel,
+    'createdAt': timestamp.millisecondsSinceEpoch,
+  };
+
+  factory NotificationPayload.fromJson(Map<String, dynamic> json) {
+    final typeName = json['type'];
+    final type = NotificationType.values.firstWhere(
+      (value) => value.name == typeName,
+      orElse: () => throw const FormatException('Unknown notification type'),
+    );
+    final eventId = json['eventId'];
+    final taskId = json['taskId'];
+    final title = json['title'];
+    final typeLabel = json['typeLabel'];
+    final createdAt = json['createdAt'];
+    if (eventId is! String ||
+        taskId is! String ||
+        title is! String ||
+        typeLabel is! String ||
+        createdAt is! int) {
+      throw const FormatException('Invalid notification record');
+    }
+    return NotificationPayload(
+      eventId: eventId,
+      taskId: taskId,
+      type: type,
+      title: title,
+      typeLabel: typeLabel,
+      createdAt: DateTime.fromMillisecondsSinceEpoch(createdAt),
+    );
+  }
 }
 
 // ============================================================================
@@ -456,10 +691,7 @@ class _InAppNotificationBannerState extends State<InAppNotificationBanner>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _appVisible = state == AppLifecycleState.resumed;
-    _scheduleDismissal(
-      _measuredOverflow,
-      _appVisible && _tickerEnabled,
-    );
+    _scheduleDismissal(_measuredOverflow, _appVisible && _tickerEnabled);
   }
 
   @override
@@ -623,7 +855,8 @@ class _InAppNotificationBannerState extends State<InAppNotificationBanner>
                             );
                             final direction = Directionality.of(context);
                             final textScaler = MediaQuery.textScalerOf(context);
-                            final locale = widget.locale ??
+                            final locale =
+                                widget.locale ??
                                 Localizations.maybeLocaleOf(context);
                             final painter = TextPainter(
                               text: TextSpan(
@@ -648,15 +881,16 @@ class _InAppNotificationBannerState extends State<InAppNotificationBanner>
                             )..layout();
                             final overflow = painter.didExceedMaxLines
                                 ? (measured.width - constraints.maxWidth)
-                                    .clamp(0.0, double.infinity)
-                                    .toDouble()
+                                      .clamp(0.0, double.infinity)
+                                      .toDouble()
                                 : 0.0;
                             final reducedMotion =
                                 MediaQuery.disableAnimationsOf(context);
-                            _tickerEnabled =
-                                TickerMode.valuesOf(context).enabled;
-                            final timingOverflow =
-                                reducedMotion ? 0.0 : overflow;
+                            _tickerEnabled = TickerMode.valuesOf(context)
+                                .enabled;
+                            final timingOverflow = reducedMotion
+                                ? 0.0
+                                : overflow;
                             _measuredOverflow = timingOverflow;
                             WidgetsBinding.instance.addPostFrameCallback((_) {
                               if (mounted) {
@@ -670,8 +904,9 @@ class _InAppNotificationBannerState extends State<InAppNotificationBanner>
                               widget.payload.title,
                               style: titleStyle,
                               locale: locale,
-                              maxLines:
-                                  reducedMotion && overflow > 0 ? null : 1,
+                              maxLines: reducedMotion && overflow > 0
+                                  ? null
+                                  : 1,
                               overflow: TextOverflow.ellipsis,
                               semanticsLabel: widget.payload.title,
                             );
