@@ -213,11 +213,6 @@ extension _HomePageNavigationExt on _HomePageState {
       },
       onGenerateRoute: (settings) {
         switch (settings.name) {
-          case '/assistant-selection':
-            return MaterialPageRoute(
-              builder: (_) => const AssistantSelectionPage(),
-              settings: settings,
-            );
           case '/topic-selection':
             return MaterialPageRoute(
               builder: (_) => const TopicSelectionPage(),
@@ -239,7 +234,7 @@ extension _HomePageNavigationExt on _HomePageState {
             );
           default:
             return MaterialPageRoute(
-              builder: (_) => const AssistantSelectionPage(),
+              builder: (_) => const ChatPage(ensureTopic: true),
               settings: settings,
             );
         }

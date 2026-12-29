@@ -127,7 +127,7 @@ Widget _assistantFormDialog({
 }
 
 /// Shows a combined dialog to edit both basic info and model settings
-/// of an assistant. Used from both [AssistantSelectionPage] and
+/// of an assistant. Used from both [chat sidebar assistant list] and
 /// [TopicSelectionPage].
 void showAssistantFullEditDialog(
   BuildContext context,
