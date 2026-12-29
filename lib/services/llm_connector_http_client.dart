@@ -913,7 +913,7 @@ class LlmConnectorHttpClient {
         } on TraeSoloAuthenticationException {
           throw const LlmConnectorAuthenticationRequired();
         } on TraeSoloHttpException catch (error) {
-          if (error.statusCode == 401 || error.statusCode == 403) {
+          if (error.statusCode == 401) {
             if (!didRetry && traeCredential.refreshToken != null) {
               didRetry = true;
               if (await refreshTraeCredential()) {
@@ -1130,7 +1130,8 @@ class LlmConnectorHttpClient {
               }
             }
             throw LlmConnectorHttpException(
-              code: response.statusCode == 401 || response.statusCode == 403
+              statusCode: response.statusCode,
+              code: response.statusCode == 401
                   ? 'authentication_required'
                   : 'upstream_error',
             );

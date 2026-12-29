@@ -2233,6 +2233,12 @@ void main() {
           ).kind,
           LlmRequestFailureKind.authentication,
         );
+        final forbidden = LlmRequestErrorClassifier.classify(
+          const LlmRouteRequestException(statusCode: 403),
+          now: now,
+        );
+        expect(forbidden.kind, LlmRequestFailureKind.invalidRequest);
+        expect(forbidden.retryable, isFalse);
         expect(
           LlmRequestErrorClassifier.classify(
             const LlmRouteRequestException(
