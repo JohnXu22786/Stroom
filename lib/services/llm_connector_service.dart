@@ -135,6 +135,8 @@ const _qwenCloudRegions = {
 };
 
 String _amazonQRegion(LlmAccount account, Map<String, dynamic> credential) {
+  final profileRegion = AmazonQConnector.profileRegion(credential['profileArn']);
+  if (profileRegion != null) return profileRegion;
   final configured = account.endpointConfig['region'];
   final credentialRegion =
       credential['region'] ?? credential['regionId'] ?? credential['region_id'];
@@ -3757,7 +3759,7 @@ class LlmAccountConnectorService {
       if (token == null) throw const LlmAccountConnectorException();
       final region = _amazonQRegion(account, credential);
       Future<Response<Object?>> fetchModels() => _dio.getUri<Object?>(
-        AmazonQConnector.modelsUri(region),
+        AmazonQConnector.modelsUri(region, profileArn: credential['profileArn'] as String?),
         options: Options(
           headers: {'Authorization': 'Bearer $token'},
           followRedirects: false,
@@ -9575,6 +9577,11 @@ class LlmNativeRequestBuilder {
           );
 
     Object? requestBody = baseRequestBody;
+    if (account.connectorType == 'amazon-q' && requestBody is Map) {
+      final arn = _credentialBundleString(credential, const ['profileArn']);
+      requestBody = Map<String, dynamic>.from(requestBody)..remove('profileArn');
+      if (arn != null) (requestBody as Map)['profileArn'] = arn;
+    }
     if (_isOmniRoute(account)) {
       if (requestBody is! Map) throw const LlmAccountConnectorException();
       requestBody = {...requestBody, 'model': modelId};
@@ -10282,13 +10289,18 @@ class LlmNativeRequestBuilder {
     switch (account.connectorType) {
       case 'amazon-q':
         amazonQRegion = _amazonQRegion(account, {
+          'profileArn': _credentialBundleString(credential, const ['profileArn']),
           'region': _credentialBundleString(credential, const [
             'region',
             'regionId',
             'region_id',
           ]),
         });
-        final target = AmazonQConnector.chatUri(amazonQRegion);
+        final target = AmazonQConnector.chatUri(
+          amazonQRegion,
+          kiro: _credentialBundleString(credential, const ['profileArn']) != null ||
+              _credentialBundleString(credential, const ['authMethod']) == 'builder-id',
+        );
         baseUrl = target.origin;
         path = target.path;
       case 'aihorde':
@@ -10925,8 +10937,8 @@ class LlmNativeRequestBuilder {
                   _configString(account.endpointConfig, 'region') ??
                   '',
             ) &&
-            host ==
-                'q.${amazonQRegion ?? _configString(account.endpointConfig, 'region')}.amazonaws.com',
+            (host == 'q.${amazonQRegion ?? _configString(account.endpointConfig, 'region')}.amazonaws.com' ||
+                (amazonQRegion == 'us-east-1' && host == 'codewhisperer.us-east-1.amazonaws.com')),
       'vertex' || 'vertex-partner' =>
         host == 'aiplatform.googleapis.com' ||
             host == '$location-aiplatform.googleapis.com',

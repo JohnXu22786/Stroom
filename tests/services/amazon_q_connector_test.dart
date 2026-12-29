@@ -12,6 +12,19 @@ import 'package:stroom/providers/llm_routed_chat_provider.dart';
 
 void main() {
   group('Amazon Q Developer connector', () {
+    test('Kiro runtime follows the profile region separately from OIDC', () {
+      const arn = 'arn:aws:codewhisperer:eu-central-1:123456789012:profile/ABC123';
+      final uri = AmazonQConnector.modelsUri('us-east-1', profileArn: arn);
+      expect(uri.host, 'q.eu-central-1.amazonaws.com');
+      expect(uri.queryParameters['profileArn'], arn);
+      expect(AmazonQConnector.chatUri('us-east-1', kiro: true).host,
+          'codewhisperer.us-east-1.amazonaws.com');
+      expect(AmazonQConnector.chatUri('eu-central-1', kiro: true).host,
+          'q.eu-central-1.amazonaws.com');
+      expect(() => AmazonQConnector.profileRegion(arn.replaceFirst('eu-central-1', 'invalid')),
+          throwsFormatException);
+    });
+
     test('reauthorization retains only currently granted model mappings', () {
       final prior = AmazonQConnector.parseModels({
         'models': [{'modelId': 'retained'}, {'modelId': 'removed'}],
