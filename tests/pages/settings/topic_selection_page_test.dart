@@ -1237,20 +1237,32 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      // Should open combined edit dialog with tab bar
+      // The editor is a single form now; parameter settings are expanded on
+      // demand instead of being in a separate tab.
+      expect(find.text('编辑助手'), findsOneWidget);
       expect(find.text('助手名称'), findsOneWidget);
-      expect(find.text('基本设置'), findsOneWidget);
       expect(find.text('参数设置'), findsOneWidget);
-      // Temperature is in 参数设置 tab, not visible initially
+      // Parameter fields remain hidden until their section is expanded.
       expect(find.text('温度 (Temperature)'), findsNothing);
 
-      // Switch to 参数设置 tab to verify parameters are there
+      // Expanding 参数设置 exposes the parameter editor.
+      await tester.ensureVisible(find.text('参数设置'));
       await tester.tap(find.text('参数设置'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.text('温度 (Temperature)'), findsOneWidget);
 
       expect(find.text('保存'), findsOneWidget);
+
+      // The name remains editable in the same dialog while parameter
+      // settings are open.
+      final nameField = find.byType(TextField).first;
+      await tester.enterText(nameField, '助手J 更新');
+      await tester.pump();
+      expect(
+        tester.widget<TextField>(nameField).controller!.text,
+        '助手J 更新',
+      );
     });
   });
 
