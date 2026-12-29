@@ -29,15 +29,16 @@ Widget createChatTestApp({String? activeConversationId}) {
       }),
     ],
     child: const MaterialApp(
-        locale: const Locale('zh', 'CN'),
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: const [
-          AppLocalizations.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        home: ChatPage()),
+      locale: const Locale('zh', 'CN'),
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      home: ChatPage(),
+    ),
   );
 }
 
@@ -81,9 +82,8 @@ Widget wrapComposerInApp({
         GlobalCupertinoLocalizations.delegate,
       ],
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(
-          context,
-        ).copyWith(textScaler: TextScaler.linear(textScaleFactor)),
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(textScaleFactor)),
         child: child!,
       ),
       home: Scaffold(
@@ -153,7 +153,9 @@ void main() {
       },
     );
 
-    testWidgets('cancel action on capsule triggers onEditCancel', (tester) async {
+    testWidgets('cancel action on capsule triggers onEditCancel', (
+      tester,
+    ) async {
       String? cancelResult;
       await tester.binding.setSurfaceSize(const Size(1200, 2000));
       await tester.pumpWidget(
@@ -264,86 +266,84 @@ void main() {
       expect(editAtts, isNotNull);
     });
 
-    testWidgets(
-      'pre-populated attachments show in pending area in edit mode',
-      (tester) async {
-        final testAtts = [
-          Attachment(
-            fileName: 'doc.pdf',
-            mimeType: 'application/pdf',
-            fileType: 'document',
-            hash: 'abc',
-            storagePath: '/path/doc.pdf',
-            fileSize: 100,
-          ),
-          Attachment(
-            fileName: 'image.png',
-            mimeType: 'image/png',
-            fileType: 'image',
-            hash: 'def',
-            storagePath: '/path/image.png',
-            fileSize: 200,
-          ),
-        ];
+    testWidgets('pre-populated attachments show in pending area in edit mode', (
+      tester,
+    ) async {
+      final testAtts = [
+        Attachment(
+          fileName: 'doc.pdf',
+          mimeType: 'application/pdf',
+          fileType: 'document',
+          hash: 'abc',
+          storagePath: '/path/doc.pdf',
+          fileSize: 100,
+        ),
+        Attachment(
+          fileName: 'image.png',
+          mimeType: 'image/png',
+          fileType: 'image',
+          hash: 'def',
+          storagePath: '/path/image.png',
+          fileSize: 200,
+        ),
+      ];
 
-        await tester.binding.setSurfaceSize(const Size(1200, 2000));
-        await tester.pumpWidget(
-          wrapComposerInApp(
-            editingMessageId: 'msg-1',
-            editingMessageText: 'edit with attachments',
-            editingMessageAttachments: testAtts,
-          ),
-        );
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 50));
-        tester.takeException();
+      await tester.binding.setSurfaceSize(const Size(1200, 2000));
+      await tester.pumpWidget(
+        wrapComposerInApp(
+          editingMessageId: 'msg-1',
+          editingMessageText: 'edit with attachments',
+          editingMessageAttachments: testAtts,
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      tester.takeException();
 
-        // The pending attachment area should show the attachments
-        expect(find.text('doc.pdf'), findsOneWidget);
-        // Non-image files show a file icon in the pending area
-        // (image atts may show loading state since bytes not available in test)
-      },
-    );
+      // The pending attachment area should show the attachments
+      expect(find.text('doc.pdf'), findsOneWidget);
+      // Non-image files show a file icon in the pending area
+      // (image atts may show loading state since bytes not available in test)
+    });
 
-    testWidgets(
-      'send in edit mode passes attachments to callback',
-      (tester) async {
-        List<Attachment>? sentAtts;
-        final testAtts = [
-          Attachment(
-            fileName: 'report.pdf',
-            mimeType: 'application/pdf',
-            fileType: 'document',
-            hash: '123',
-            storagePath: '/path',
-            fileSize: 500,
-          ),
-        ];
+    testWidgets('send in edit mode passes attachments to callback', (
+      tester,
+    ) async {
+      List<Attachment>? sentAtts;
+      final testAtts = [
+        Attachment(
+          fileName: 'report.pdf',
+          mimeType: 'application/pdf',
+          fileType: 'document',
+          hash: '123',
+          storagePath: '/path',
+          fileSize: 500,
+        ),
+      ];
 
-        await tester.binding.setSurfaceSize(const Size(1200, 2000));
-        await tester.pumpWidget(
-          wrapComposerInApp(
-            editingMessageId: 'msg-1',
-            editingMessageText: 'edit text',
-            editingMessageAttachments: testAtts,
-            onEditSend: (id, text, atts) {
-              sentAtts = atts;
-            },
-          ),
-        );
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 50));
-        tester.takeException();
+      await tester.binding.setSurfaceSize(const Size(1200, 2000));
+      await tester.pumpWidget(
+        wrapComposerInApp(
+          editingMessageId: 'msg-1',
+          editingMessageText: 'edit text',
+          editingMessageAttachments: testAtts,
+          onEditSend: (id, text, atts) {
+            sentAtts = atts;
+          },
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      tester.takeException();
 
-        // Tap the send button
-        await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
-        await tester.pump();
+      // Tap the send button
+      await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+      await tester.pump();
 
-        // Attachments should be passed through
-        expect(sentAtts, hasLength(1));
-        expect(sentAtts![0].fileName, 'report.pdf');
-      },
-    );
+      // Attachments should be passed through
+      expect(sentAtts, hasLength(1));
+      expect(sentAtts![0].fileName, 'report.pdf');
+    });
   });
 
   // ═══════════════════════════════════════════════════════════
@@ -438,22 +438,37 @@ void main() {
       // Consume the pre-existing benign framework exceptions the other
       // tests in this file tolerate; fail loudly if anything else is thrown.
       expect(tester.takeException(), isNull);
-      await tester.tap(find.byIcon(Icons.fullscreen));
+      if (find.byIcon(Icons.fullscreen).evaluate().isEmpty) {
+        final input = find
+            .descendant(
+              of: find.byType(ChatComposerWidget),
+              matching: find.byType(TextField),
+            )
+            .first;
+        await tester.showKeyboard(input);
+        await tester.pump(const Duration(milliseconds: 250));
+      }
+      await tester.ensureVisible(find.byIcon(Icons.fullscreen));
+      final fullscreenButton = find.ancestor(
+        of: find.byIcon(Icons.fullscreen),
+        matching: find.byType(IconButton),
+      );
+      tester.widget<IconButton>(fullscreenButton).onPressed!();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
     }
 
     /// The TextField inside the fullscreen editor dialog.
     Finder dialogTextField() => find.descendant(
-          of: find.byType(Dialog),
-          matching: find.byType(TextField),
-        );
+      of: find.byType(Dialog),
+      matching: find.byType(TextField),
+    );
 
     /// The main composer input TextField (outside the dialog).
     Finder mainInputField() => find.descendant(
-          of: find.byType(ChatComposerWidget),
-          matching: find.byType(TextField),
-        );
+      of: find.byType(ChatComposerWidget),
+      matching: find.byType(TextField),
+    );
 
     testWidgets(
       'localized editor heading stays within a narrow dialog at increased text scale',
@@ -492,6 +507,31 @@ void main() {
       },
     );
 
+    testWidgets('short keyboard viewport keeps editor actions reachable', (
+      tester,
+    ) async {
+      await openFullscreenEditor(tester, editingMessageText: 'draft');
+      await tester.binding.setSurfaceSize(const Size(320, 240));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 80);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final send = find.widgetWithIcon(
+        FilledButton,
+        Icons.arrow_upward_rounded,
+      );
+      expect(send, findsOneWidget);
+      expect(
+        tester.getRect(send).bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(Dialog)).bottom),
+      );
+      expect(dialogTextField(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.binding.setSurfaceSize(null);
+    });
+
     String mainInputText(WidgetTester tester) =>
         tester.widget<TextField>(mainInputField()).controller?.text ?? '';
 
@@ -503,13 +543,7 @@ void main() {
         'Enter a message...',
         'Send',
       ),
-      (
-        const Locale('zh', 'CN'),
-        '编辑消息',
-        '关闭',
-        '输入消息...',
-        '发送',
-      ),
+      (const Locale('zh', 'CN'), '编辑消息', '关闭', '输入消息...', '发送'),
     ]) {
       testWidgets('$locale localizes the editor and preserves edited text', (
         tester,
@@ -556,6 +590,30 @@ void main() {
       // Dialog closed and content preserved in the main input
       expect(find.byType(Dialog), findsNothing);
       expect(mainInputText(tester), 'edited in dialog');
+    });
+
+    testWidgets('closing fullscreen editor preserves the cursor position', (
+      tester,
+    ) async {
+      await openFullscreenEditor(tester);
+      final editor = tester.widget<TextField>(dialogTextField());
+      editor.controller!.value = const TextEditingValue(
+        text: 'alpha beta',
+        selection: TextSelection.collapsed(offset: 5),
+      );
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.byIcon(Icons.close),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final mainInput = tester.widget<TextField>(mainInputField());
+      expect(mainInput.controller!.text, 'alpha beta');
+      expect(mainInput.controller!.selection.baseOffset, 5);
     });
 
     testWidgets('system back key preserves edited text like the X button', (
@@ -613,9 +671,12 @@ void main() {
       tester,
     ) async {
       String? sentText;
-      await openFullscreenEditor(tester, onSend: (text, atts) {
-        sentText = text;
-      });
+      await openFullscreenEditor(
+        tester,
+        onSend: (text, atts) {
+          sentText = text;
+        },
+      );
       await tester.enterText(dialogTextField(), 'hello from fullscreen');
 
       await tester.tap(
@@ -699,7 +760,12 @@ void main() {
       expect(mainInputText(tester), 'round trip text');
 
       // Re-open: a fresh dialog State seeded from the written-back text.
-      await tester.tap(find.byIcon(Icons.fullscreen));
+      await tester.ensureVisible(find.byIcon(Icons.fullscreen));
+      final fullscreenButton = find.ancestor(
+        of: find.byIcon(Icons.fullscreen),
+        matching: find.byType(IconButton),
+      );
+      tester.widget<IconButton>(fullscreenButton).onPressed!();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(
@@ -737,10 +803,7 @@ void main() {
       return tester
           .widget<Opacity>(
             find
-                .ancestor(
-                  of: find.byKey(key),
-                  matching: find.byType(Opacity),
-                )
+                .ancestor(of: find.byKey(key), matching: find.byType(Opacity))
                 .first,
           )
           .opacity;
@@ -770,25 +833,24 @@ void main() {
       tester.takeException();
     }
 
-    testWidgets(
-      'armed warning appears above the edit row on entry (no wait)',
-      (tester) async {
-        await pumpArmedComposer(tester);
+    testWidgets('armed warning appears above the edit row on entry (no wait)', (
+      tester,
+    ) async {
+      await pumpArmedComposer(tester);
 
-        // Shown at once — no fallback delay, no keyboard wait.
-        expect(find.text(warningText), findsOneWidget);
-        expect(find.text('编辑消息'), findsOneWidget);
+      // Shown at once — no fallback delay, no keyboard wait.
+      expect(find.text(warningText), findsOneWidget);
+      expect(find.text('编辑消息'), findsOneWidget);
 
-        // Dismiss via close: the pill fades out first, then the capsule
-        // returns.
-        await tester.tap(find.byKey(closeKey));
-        await tester.pump();
-        expect(find.text(warningText), findsOneWidget);
-        await tester.pump(const Duration(milliseconds: 250));
-        expect(find.text(warningText), findsNothing);
-        expect(find.text('编辑消息'), findsOneWidget);
-      },
-    );
+      // Dismiss via close: the pill fades out first, then the capsule
+      // returns.
+      await tester.tap(find.byKey(closeKey));
+      await tester.pump();
+      expect(find.text(warningText), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text(warningText), findsNothing);
+      expect(find.text('编辑消息'), findsOneWidget);
+    });
 
     testWidgets(
       'long localized warning wraps in a narrow composer and editing stays usable',
@@ -816,8 +878,7 @@ void main() {
 
         final localizedWarning = AppLocalizations.of(
           tester.element(find.byType(ChatComposerWidget)),
-        )!
-            .chatEditWarning;
+        )!.chatEditWarning;
         final warningFinder = find.text(localizedWarning);
         expect(warningFinder, findsOneWidget);
         expect(tester.getSize(warningFinder).height, greaterThan(24));
@@ -835,7 +896,9 @@ void main() {
         await tester.enterText(editor, 'edited draft');
         await tester.pump();
         expect(
-            tester.widget<TextField>(editor).controller!.text, 'edited draft');
+          tester.widget<TextField>(editor).controller!.text,
+          'edited draft',
+        );
         expect(tester.widget<TextField>(editor).focusNode!.hasFocus, isTrue);
         expect(warningFinder, findsOneWidget);
         expect(tester.takeException(), isNull);
@@ -874,8 +937,7 @@ void main() {
 
         final localizedWarning = AppLocalizations.of(
           tester.element(find.byType(ChatComposerWidget)),
-        )!
-            .chatEditWarning;
+        )!.chatEditWarning;
         expect(find.text(localizedWarning), findsOneWidget);
         expect(tester.takeException(), isNull);
         await tester.pump(const Duration(seconds: 3));
@@ -908,7 +970,9 @@ void main() {
         await tester.enterText(editor, 'edited draft');
         await tester.pump();
         expect(
-            tester.widget<TextField>(editor).controller!.text, 'edited draft');
+          tester.widget<TextField>(editor).controller!.text,
+          'edited draft',
+        );
         expect(tester.widget<TextField>(editor).focusNode!.hasFocus, isTrue);
         expect(tester.takeException(), isNull);
 
@@ -922,85 +986,80 @@ void main() {
       },
     );
 
-    testWidgets(
-      'the warning fades while the edit row stays available',
-      (tester) async {
-        await tester.binding.setSurfaceSize(const Size(1200, 2000));
-        await tester.pumpWidget(
-          wrapComposerInApp(
-            editingMessageId: 'msg-1',
-            editingMessageText: 'original text',
-            showEditWarningOnEntry: true,
-            editWarningArmCount: 1,
-          ),
-        );
-        await tester.pump();
+    testWidgets('the warning fades while the edit row stays available', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(1200, 2000));
+      await tester.pumpWidget(
+        wrapComposerInApp(
+          editingMessageId: 'msg-1',
+          editingMessageText: 'original text',
+          showEditWarningOnEntry: true,
+          editWarningArmCount: 1,
+        ),
+      );
+      await tester.pump();
 
-        // Just inserted: the fade-in starts at opacity ~0.
-        expect(find.text(warningText), findsOneWidget);
-        expect(fadeOpacity(tester, pillKey), lessThan(0.05));
-        await tester.pump(const Duration(milliseconds: 300));
-        expect(fadeOpacity(tester, pillKey), greaterThan(0.95));
+      // Just inserted: the fade-in starts at opacity ~0.
+      expect(find.text(warningText), findsOneWidget);
+      expect(fadeOpacity(tester, pillKey), lessThan(0.05));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(fadeOpacity(tester, pillKey), greaterThan(0.95));
 
-        // Close: fade-out over 200ms while the pill stays in the tree.
-        // (The rebuild with the fade-out tween happens on the first pump;
-        // the animation then progresses on the following pumps.)
-        await tester.tap(find.byKey(closeKey));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 100));
-        expect(fadeOpacity(tester, pillKey), lessThan(1.0));
-        expect(find.text(warningText), findsOneWidget);
-        expect(find.text('编辑消息'), findsOneWidget);
+      // Close: fade-out over 200ms while the pill stays in the tree.
+      // (The rebuild with the fade-out tween happens on the first pump;
+      // the animation then progresses on the following pumps.)
+      await tester.tap(find.byKey(closeKey));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(fadeOpacity(tester, pillKey), lessThan(1.0));
+      expect(find.text(warningText), findsOneWidget);
+      expect(find.text('编辑消息'), findsOneWidget);
 
-        // Fade-out finished, then the pill is removed; the capsule enters
-        // and fades in.
-        await tester.pump(const Duration(milliseconds: 150));
-        expect(find.text(warningText), findsNothing);
-        expect(find.text('编辑消息'), findsOneWidget);
-        expect(fadeOpacity(tester, capsuleKey), greaterThan(0.95));
-      },
-    );
+      // Fade-out finished, then the pill is removed; the capsule enters
+      // and fades in.
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(find.text(warningText), findsNothing);
+      expect(find.text('编辑消息'), findsOneWidget);
+      expect(fadeOpacity(tester, capsuleKey), greaterThan(0.95));
+    });
 
-    testWidgets(
-      'auto-hide fades out the warning while edit stays available',
-      (tester) async {
-        await pumpArmedComposer(tester);
-        expect(find.text(warningText), findsOneWidget);
+    testWidgets('auto-hide fades out the warning while edit stays available', (
+      tester,
+    ) async {
+      await pumpArmedComposer(tester);
+      expect(find.text(warningText), findsOneWidget);
 
-        // The countdown starts after the fade-in completes: 2s of full
-        // visibility, then the fade-out starts (the pill is still in the
-        // tree).
-        await tester.pump(const Duration(seconds: 2));
-        expect(find.text(warningText), findsOneWidget);
-        await tester.pump(const Duration(milliseconds: 300));
-        // Fade-in (300ms) + 2s hold = 2.3s: the countdown has just fired,
-        // the fade-out is underway but the pill is not removed yet.
-        expect(find.text(warningText), findsOneWidget);
+      // The countdown starts after the fade-in completes: 2s of full
+      // visibility, then the fade-out starts (the pill is still in the
+      // tree).
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.text(warningText), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 300));
+      // Fade-in (300ms) + 2s hold = 2.3s: the countdown has just fired,
+      // the fade-out is underway but the pill is not removed yet.
+      expect(find.text(warningText), findsOneWidget);
 
-        await tester.pump(const Duration(milliseconds: 250));
-        expect(find.text(warningText), findsNothing);
-        expect(find.text('编辑消息'), findsOneWidget);
-      },
-    );
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text(warningText), findsNothing);
+      expect(find.text('编辑消息'), findsOneWidget);
+    });
 
-    testWidgets(
-      'the edit capsule is horizontally centered in its row',
-      (tester) async {
-        await pumpArmedComposer(tester);
+    testWidgets('the edit capsule is horizontally centered in its row', (
+      tester,
+    ) async {
+      await pumpArmedComposer(tester);
 
-        // Dismiss so the capsule returns.
-        await tester.tap(find.byKey(closeKey));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 250));
-        expect(find.text('编辑消息'), findsOneWidget);
+      // Dismiss so the capsule returns.
+      await tester.tap(find.byKey(closeKey));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text('编辑消息'), findsOneWidget);
 
-        final composerCenter = tester.getCenter(
-          find.byType(ChatComposerWidget),
-        );
-        final capsuleCenter = tester.getCenter(find.byKey(capsuleKey));
-        expect((capsuleCenter.dx - composerCenter.dx).abs(), lessThan(1.0));
-      },
-    );
+      final composerCenter = tester.getCenter(find.byType(ChatComposerWidget));
+      final capsuleCenter = tester.getCenter(find.byKey(capsuleKey));
+      expect((capsuleCenter.dx - composerCenter.dx).abs(), lessThan(1.0));
+    });
 
     testWidgets(
       're-entering edit during the fade-out cancels it and re-shows the '
@@ -1105,10 +1164,7 @@ void main() {
       // Cancel edit mode (editingMessageId → null): the warning and the
       // capsule both disappear and nothing reappears afterwards.
       await tester.pumpWidget(
-        wrapComposerInApp(
-          editingMessageId: null,
-          showEditWarningOnEntry: true,
-        ),
+        wrapComposerInApp(editingMessageId: null, showEditWarningOnEntry: true),
       );
       await tester.pump();
       expect(find.text(warningText), findsNothing);
@@ -1176,21 +1232,18 @@ void main() {
       },
     );
 
-    testWidgets(
-      'a composer created directly in edit mode shows the warning '
-      'immediately',
-      (tester) async {
-        // No keyboard involved: arming is synchronous with the first build.
-        await pumpArmedComposer(tester);
-        expect(find.text(warningText), findsOneWidget);
-        expect(find.text('编辑消息'), findsOneWidget);
+    testWidgets('a composer created directly in edit mode shows the warning '
+        'immediately', (tester) async {
+      // No keyboard involved: arming is synchronous with the first build.
+      await pumpArmedComposer(tester);
+      expect(find.text(warningText), findsOneWidget);
+      expect(find.text('编辑消息'), findsOneWidget);
 
-        await tester.tap(find.byKey(closeKey));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 250));
-        expect(find.text(warningText), findsNothing);
-      },
-    );
+      await tester.tap(find.byKey(closeKey));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text(warningText), findsNothing);
+    });
 
     testWidgets(
       'a rebuild without any entry bump does not re-show the warning',

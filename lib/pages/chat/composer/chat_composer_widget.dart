@@ -33,6 +33,7 @@ import 'package:stroom/services/skill_tool_service.dart';
 
 import 'package:stroom/services/chat_adapter.dart' show AvailableModel;
 import 'package:stroom/utils/provider_model_identity.dart';
+
 import 'chat_setting_panels.dart';
 import 'chat_file_picker_dialog.dart';
 import 'composer_shared.dart';
@@ -57,7 +58,12 @@ const chatComposerTapRegionGroupId = ValueKey('chat-composer-tap-region');
 
 class ChatComposerWidget extends ConsumerStatefulWidget {
   final void Function(String text, List<Attachment> attachments) onSend;
-  final Future<bool> Function(String text, List<Attachment> attachments, List<String> skillIds)? onSendWithSkillIds;
+  final Future<bool> Function(
+    String text,
+    List<Attachment> attachments,
+    List<String> skillIds,
+  )?
+  onSendWithSkillIds;
 
   /// Check the live topic and history lock before clearing a submitted draft.
   final bool Function()? canSubmit;
@@ -104,7 +110,8 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
     String messageId,
     String text,
     List<Attachment> attachments,
-  )? onEditSend;
+  )?
+  onEditSend;
 
   /// Called when user taps X on the edit capsule to cancel editing.
   final VoidCallback? onEditCancel;
@@ -183,17 +190,22 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   final _savingImages = <String, ({Completer<void> token, Uint8List bytes})>{};
   final _textController = TextEditingController();
   final _focusNode = FocusNode();
+  final _composerFocusScopeNode = FocusScopeNode(debugLabel: 'chat composer');
+  final _addButtonFocusNode = FocusNode(debugLabel: 'chat composer add');
 
   /// A UI action can only prepare a draft. The user still reviews and sends it.
   void insertUiDraft(String text) {
-    if (!mounted || widget.editingMessageId != null || text.trim().isEmpty) return;
+    if (!mounted || widget.editingMessageId != null || text.trim().isEmpty)
+      return;
     final current = _textController.text;
     final draft = current.isEmpty ? text : '$current\n$text';
     _textController.value = TextEditingValue(
-      text: draft, selection: TextSelection.collapsed(offset: draft.length),
+      text: draft,
+      selection: TextSelection.collapsed(offset: draft.length),
     );
     _focusNode.requestFocus();
   }
+
   final List<Attachment> _pendingAttachments = [];
   List<String> _selectedSkillIds = const [];
   bool _sendingSkillMessage = false;
@@ -249,12 +261,11 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     String fileName,
     Uint8List bytes, {
     bool scheduleDraftSave = true,
-  }) =>
-      _addPendingAttachment(
-        fileName,
-        bytes,
-        scheduleDraftSave: scheduleDraftSave,
-      );
+  }) => _addPendingAttachment(
+    fileName,
+    bytes,
+    scheduleDraftSave: scheduleDraftSave,
+  );
 
   @visibleForTesting
   Future<void> removePendingAttachmentForTesting(int index) =>
@@ -278,8 +289,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   Future<void> updatePendingAttachmentAfterEditForTesting(
     int index,
     Uint8List bytes,
-  ) =>
-      _updatePendingAttachmentAfterEdit(index, bytes);
+  ) => _updatePendingAttachmentAfterEdit(index, bytes);
 
   @visibleForTesting
   void reorderPendingAttachmentsForTesting(int oldIndex, int newIndex) =>
@@ -387,9 +397,12 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   void initState() {
     super.initState();
     _conversationsNotifier = ref.read(conversationsProvider.notifier);
+    _focusNode.addListener(_onComposerFocusChanged);
+    _composerFocusScopeNode.addListener(_onComposerFocusChanged);
 
     if (widget.editingMessageId != null) {
-      _editSessionConversationId = widget.conversationId ??
+      _editSessionConversationId =
+          widget.conversationId ??
           (widget.editingMessageAttachments?.isNotEmpty == true
               ? widget.editingMessageAttachments!.first.conversationId
               : null);
@@ -457,6 +470,10 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     };
   }
 
+  void _onComposerFocusChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void didUpdateWidget(ChatComposerWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -465,8 +482,9 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
       _selectedSkillIds = const [];
       _selectedSkillSizeEstimate = 0;
     } else if (!listEquals(oldWidget.skillIds, widget.skillIds)) {
-      _selectedSkillIds =
-          _selectedSkillIds.where(widget.skillIds.contains).toList();
+      _selectedSkillIds = _selectedSkillIds
+          .where(widget.skillIds.contains)
+          .toList();
     }
     if (oldWidget.conversationId != widget.conversationId ||
         oldWidget.editingMessageId != widget.editingMessageId) {
@@ -474,7 +492,8 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     }
     // A drag changes both the order and selected index. Keep the sorting
     // dialog alive for that exact update, but dismiss on external changes.
-    final ownReorder = _pendingModelOrder != null &&
+    final ownReorder =
+        _pendingModelOrder != null &&
         listEquals(_pendingModelOrder, widget.modelIdentities);
     _pendingModelOrder = null;
     if (oldWidget.conversationId != widget.conversationId ||
@@ -482,7 +501,9 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
             _panelRoutes.isNotEmpty &&
             (oldWidget.selectedModelIndex != widget.selectedModelIndex ||
                 !listEquals(
-                    oldWidget.modelIdentities, widget.modelIdentities)))) {
+                  oldWidget.modelIdentities,
+                  widget.modelIdentities,
+                )))) {
       _dismissOwnedPanels();
     }
 
@@ -500,7 +521,8 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
             conversationId: _editSessionConversationId,
           );
         }
-        _editSessionConversationId = widget.conversationId ??
+        _editSessionConversationId =
+            widget.conversationId ??
             (widget.editingMessageAttachments?.isNotEmpty == true
                 ? widget.editingMessageAttachments!.first.conversationId
                 : null);
@@ -593,7 +615,9 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (oldConvId == null) return;
           try {
-            ref.read(conversationsProvider.notifier).saveDraft(
+            ref
+                .read(conversationsProvider.notifier)
+                .saveDraft(
                   oldConvId,
                   oldTextSnapshot,
                   draftAttachments: oldAttsSnapshot,
@@ -663,10 +687,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
       }
     } else if (_editWarningTimerPausedForScrollableText) {
       _editWarningTimerPausedForScrollableText = false;
-      _editWarningTimer = Timer(
-        _editWarningAutoHideDelay,
-        _dismissEditWarning,
-      );
+      _editWarningTimer = Timer(_editWarningAutoHideDelay, _dismissEditWarning);
     }
   }
 
@@ -730,8 +751,12 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
       debugPrint('[ChatComposer] failed to save draft on dispose: $e');
     }
     _focusNode.onKeyEvent = null;
+    _focusNode.removeListener(_onComposerFocusChanged);
+    _composerFocusScopeNode.removeListener(_onComposerFocusChanged);
     _textController.dispose();
     _focusNode.dispose();
+    _composerFocusScopeNode.dispose();
+    _addButtonFocusNode.dispose();
     super.dispose();
   }
 
@@ -758,11 +783,14 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     ref.listen(attachmentRelinkProvider, (_, event) {
       if (event == null ||
           event.conversationId != widget.conversationId ||
-          widget.editingMessageId != event.messageId) return;
-      final index = _pendingAttachments.indexWhere((a) =>
-          a.id == event.before.id &&
-          a.storagePath == event.before.storagePath &&
-          a.hash == event.before.hash);
+          widget.editingMessageId != event.messageId)
+        return;
+      final index = _pendingAttachments.indexWhere(
+        (a) =>
+            a.id == event.before.id &&
+            a.storagePath == event.before.storagePath &&
+            a.hash == event.before.hash,
+      );
       if (index < 0) return;
       _savingImages.remove(event.before.id);
       _pendingAttachmentEditRequests.remove(event.before.id);
@@ -774,8 +802,9 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
         });
         return;
       }
-      final updated =
-          Attachment.fromMap(replacement.toMap(includeBase64Data: true));
+      final updated = Attachment.fromMap(
+        replacement.toMap(includeBase64Data: true),
+      );
       if (updated.missingOriginal) {
         updated.base64Data ??= _pendingAttachments[index].base64Data;
       }
@@ -788,17 +817,29 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
       }
     });
     final streamingConvs = ref.watch(streamingConversationsProvider);
-    final isStreaming = widget.conversationId != null &&
+    final isStreaming =
+        widget.conversationId != null &&
         streamingConvs.contains(widget.conversationId);
     final hasText = _textController.text.trim().isNotEmpty;
     final hasAttachments = _pendingAttachments.isNotEmpty;
+    final composerDescendantHasFocus =
+        _composerFocusScopeNode.hasFocus &&
+        !_composerFocusScopeNode.hasPrimaryFocus;
+    final expanded =
+        composerDescendantHasFocus ||
+        hasText ||
+        hasAttachments ||
+        _pendingAttachmentImports.isNotEmpty ||
+        _selectedSkillIds.isNotEmpty ||
+        widget.editingMessageId != null;
     final cs = Theme.of(context).colorScheme;
 
     final composer = LayoutBuilder(
       builder: (context, constraints) {
         final shortHeightViewport =
             constraints.hasBoundedHeight && constraints.maxHeight < 700;
-        final pinEditWarning = shortHeightViewport &&
+        final pinEditWarning =
+            shortHeightViewport &&
             widget.editingMessageId != null &&
             _editWarningVisible;
         final warningTextMaxHeight = pinEditWarning
@@ -807,34 +848,43 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
         if (!pinEditWarning && _editWarningTimerPausedForScrollableText) {
           _updateEditWarningScrollableText(false);
         }
-        final composerContent = Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // ── Pending attachments row (reorderable) ──
-            if (hasAttachments || _pendingAttachmentImports.isNotEmpty)
-              _buildPendingAttachmentsRow(),
+        // The add menu uses the same current model and tool state as the
+        // expanded toolbar, even when its compact plus button is visible.
+        final chipsSettingsRow = _buildChipsSettingsRow(
+          cs: cs,
+          isStreaming: isStreaming,
+          hasText: hasText,
+          hasAttachments: hasAttachments,
+        );
+        final composerContent = AnimatedSize(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.bottomCenter,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // ── Pending attachments row (reorderable) ──
+              if (hasAttachments || _pendingAttachmentImports.isNotEmpty)
+                _buildPendingAttachmentsRow(),
 
-            // Keep the safety note separate from the edit controls so the
-            // user can read it and still cancel editing from this row.
-            if (widget.editingMessageId != null &&
-                _editWarningVisible &&
-                !pinEditWarning)
-              _buildEditWarningPill(
+              // Keep the safety note separate from the edit controls so the
+              // user can read it and still cancel editing from this row.
+              if (widget.editingMessageId != null &&
+                  _editWarningVisible &&
+                  !pinEditWarning)
+                _buildEditWarningPill(cs: cs, fadingOut: _editWarningFadingOut),
+              if (widget.editingMessageId != null)
+                _buildEditModeCapsule(cs: cs),
+              // ── Input row ──
+              _buildInputRow(
                 cs: cs,
-                fadingOut: _editWarningFadingOut,
+                compact: !expanded,
+                isStreaming: isStreaming,
               ),
-            if (widget.editingMessageId != null)
-              _buildEditModeCapsule(cs: cs),
-            // ── Input row ──
-            _buildInputRow(cs: cs),
-            _buildChipsSettingsRow(
-              cs: cs,
-              isStreaming: isStreaming,
-              hasText: hasText,
-              hasAttachments: hasAttachments,
-            ),
-          ],
+              if (expanded) chipsSettingsRow,
+            ],
+          ),
         );
 
         final composerContentViewport = shortHeightViewport
@@ -854,48 +904,61 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
             // (attach / model chip / send / edit capsule) must not unfocus the
             // input — the keyboard stays up while the user adjusts the composer,
             // exactly like it stays up while reading/scrolls the list.
-            child: TextFieldTapRegion(
-              groupId: chatComposerTapRegionGroupId,
-              child: Container(
-                key: const ValueKey('chat-composer-surface'),
-                margin: EdgeInsets.fromLTRB(
-                  constraints.maxWidth < 360 ? 8 : 12,
-                  shortHeightViewport ? 4 : 6,
-                  constraints.maxWidth < 360 ? 8 : 12,
-                  8,
-                ),
-                padding: EdgeInsets.all(shortHeightViewport ? 4 : 6),
-                decoration: BoxDecoration(
-                  color: cs.brightness == Brightness.light
-                      ? cs.surfaceContainerLowest
-                      : cs.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(28),
-                  border: Border.all(
-                      color: cs.outlineVariant.withValues(alpha: .36),
-                      width: .5),
-                  boxShadow: [
-                    BoxShadow(
-                        color: cs.shadow.withValues(alpha: .09),
-                        blurRadius: 12,
-                        offset: const Offset(0, 3))
-                  ],
-                ),
-                child: pinEditWarning
-                    ? Column(
-                        mainAxisSize: MainAxisSize.max,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Keep the decision-critical text in the visible area
-                          // while keyboard focus scrolls the editable controls.
-                          _buildEditWarningPill(
-                            cs: cs,
-                            fadingOut: _editWarningFadingOut,
-                            maxTextHeight: warningTextMaxHeight,
+            child: FocusScope(
+              node: _composerFocusScopeNode,
+              child: Focus(
+                skipTraversal: true,
+                child: TextFieldTapRegion(
+                  groupId: chatComposerTapRegionGroupId,
+                  child: Container(
+                    key: const ValueKey('chat-composer-surface'),
+                    margin: EdgeInsets.fromLTRB(
+                      constraints.maxWidth < 360 ? 8 : 12,
+                      expanded ? (shortHeightViewport ? 4 : 6) : 2,
+                      constraints.maxWidth < 360 ? 8 : 12,
+                      8,
+                    ),
+                    padding: expanded
+                        ? EdgeInsets.all(shortHeightViewport ? 4 : 6)
+                        : const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 2,
                           ),
-                          Expanded(child: composerContentViewport),
-                        ],
-                      )
-                    : composerContentViewport,
+                    decoration: BoxDecoration(
+                      color: cs.brightness == Brightness.light
+                          ? cs.surfaceContainerLowest
+                          : cs.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(28),
+                      border: Border.all(
+                        color: cs.outlineVariant.withValues(alpha: .36),
+                        width: .5,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: cs.shadow.withValues(alpha: .09),
+                          blurRadius: 12,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    child: pinEditWarning
+                        ? Column(
+                            mainAxisSize: MainAxisSize.max,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Keep the decision-critical text in the visible area
+                              // while keyboard focus scrolls the editable controls.
+                              _buildEditWarningPill(
+                                cs: cs,
+                                fadingOut: _editWarningFadingOut,
+                                maxTextHeight: warningTextMaxHeight,
+                              ),
+                              Expanded(child: composerContentViewport),
+                            ],
+                          )
+                        : composerContentViewport,
+                  ),
+                ),
               ),
             ),
           ),

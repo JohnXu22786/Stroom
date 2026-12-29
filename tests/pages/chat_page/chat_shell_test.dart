@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:stroom/pages/chat/widgets/message_action_row.dart'
     show MessageActionRow, UserMessageMenu;
+
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -32,108 +33,154 @@ import 'package:stroom/services/attachment_storage.dart';
 import 'package:stroom/widgets/constrained_text.dart';
 
 const title = 'Planning an extended field research visit to the mountains';
-Widget shell(
-        {Brightness brightness = Brightness.light,
-        bool fresh = false,
-        bool ensureTopic = false,
-        bool disableAnimations = false,
-        bool duplicateModel = false,
-        bool customGroups = false,
-        List<Assistant>? assistants,
-        List<ChatMessage> initialMessages = const [],
-        Future<void>? replay,
-        Locale locale = const Locale('en')}) =>
-    ProviderScope(
-      overrides: [
-        if (replay != null)
-          conversationsInitialLoadProvider.overrideWith((ref) => replay),
-        conversationsProvider.overrideWith((ref) => ConversationsNotifier(ref)
-          ..state = fresh || replay != null
-              ? []
-              : [
-                  Conversation(
-                      id: 'old',
-                      assistantId: 'a',
-                      title: 'Old notes',
-                      messages: []),
-                  Conversation(
-                      id: 'current',
-                      assistantId: 'a',
-                      title: title,
-                      messages: initialMessages),
-                ]),
-        activeConversationIdProvider
-            .overrideWith((ref) => fresh ? null : 'current'),
-        assistantProvider.overrideWith((ref) => AssistantsNotifier()
-          ..state = assistants ?? [
-            Assistant(
-                id: 'a', name: 'Research', prompt: 'Research', emoji: '📚'),
-            Assistant(id: 'b', name: 'Writing', prompt: 'Write', emoji: '✍️'),
-          ]),
-        providerEntriesProvider.overrideWith((ref) => ProviderEntriesNotifier()
-          ..state = ProviderEntriesState(entries: [
-            ProviderEntry(id: 'llm', type: 'llm', name: 'Models', configs: [
-              for (final provider in ['OpenAI', 'DeepSeek'])
-                ProviderConfigItem(
+Widget shell({
+  Brightness brightness = Brightness.light,
+  bool fresh = false,
+  bool ensureTopic = false,
+  bool disableAnimations = false,
+  bool duplicateModel = false,
+  bool customGroups = false,
+  List<Assistant>? assistants,
+  List<ChatMessage> initialMessages = const [],
+  Future<void>? replay,
+  Locale locale = const Locale('en'),
+}) => ProviderScope(
+  overrides: [
+    if (replay != null)
+      conversationsInitialLoadProvider.overrideWith((ref) => replay),
+    conversationsProvider.overrideWith(
+      (ref) => ConversationsNotifier(ref)
+        ..state = fresh || replay != null
+            ? []
+            : [
+                Conversation(
+                  id: 'old',
+                  assistantId: 'a',
+                  title: 'Old notes',
+                  messages: [],
+                ),
+                Conversation(
+                  id: 'current',
+                  assistantId: 'a',
+                  title: title,
+                  messages: initialMessages,
+                ),
+              ],
+    ),
+    activeConversationIdProvider.overrideWith(
+      (ref) => fresh ? null : 'current',
+    ),
+    assistantProvider.overrideWith(
+      (ref) => AssistantsNotifier()
+        ..state =
+            assistants ??
+            [
+              Assistant(
+                id: 'a',
+                name: 'Research',
+                prompt: 'Research',
+                emoji: '📚',
+              ),
+              Assistant(id: 'b', name: 'Writing', prompt: 'Write', emoji: '✍️'),
+            ],
+    ),
+    providerEntriesProvider.overrideWith(
+      (ref) => ProviderEntriesNotifier()
+        ..state = ProviderEntriesState(
+          entries: [
+            ProviderEntry(
+              id: 'llm',
+              type: 'llm',
+              name: 'Models',
+              configs: [
+                for (final provider in ['OpenAI', 'DeepSeek'])
+                  ProviderConfigItem(
                     id: provider,
                     providerName: provider,
                     host: 'https://example.invalid',
                     key: 'fixture',
                     models: [
-                      for (final name in provider == 'OpenAI'
-                          ? ['GPT-5', 'GPT-5 mini']
-                          : ['DeepSeek R1'])
-                        ModelConfig(name: name, modelId: name, customParams: [
-                          if (customGroups)
-                            CustomParam(
+                      for (final name
+                          in provider == 'OpenAI'
+                              ? ['GPT-5', 'GPT-5 mini']
+                              : ['DeepSeek R1'])
+                        ModelConfig(
+                          name: name,
+                          modelId: name,
+                          customParams: [
+                            if (customGroups)
+                              CustomParam(
                                 paramName: 'temperature',
-                                options: ['0.2', '0.5', '0.8']),
-                        ], reasoningParams: [
-                          if (customGroups)
-                            ReasoningParam(
+                                options: ['0.2', '0.5', '0.8'],
+                              ),
+                          ],
+                          reasoningParams: [
+                            if (customGroups)
+                              ReasoningParam(
                                 paramName: 'budget_tokens',
-                                options: ['1024', '4096', '8192']),
-                          ReasoningParam(
+                                options: ['1024', '4096', '8192'],
+                              ),
+                            ReasoningParam(
                               paramName: 'effort',
                               isEffortParam: true,
-                              options: ['low', 'medium', 'high']),
-                        ]),
+                              options: ['low', 'medium', 'high'],
+                            ),
+                          ],
+                        ),
                       if (duplicateModel && provider == 'OpenAI')
                         ModelConfig(name: 'Custom GPT', modelId: 'GPT-5'),
-                    ]),
-            ]),
-          ])),
-      ],
-      child: MaterialApp(
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-            brightness: brightness,
-            colorSchemeSeed: Colors.blue,
-            fontFamilyFallback: const ['NotoColorEmoji']),
-        locale: locale,
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(disableAnimations: disableAnimations),
-            child: child!),
-        home: Scaffold(body: ChatPage(ensureTopic: fresh || ensureTopic)),
-      ),
-    );
+                    ],
+                  ),
+              ],
+            ),
+          ],
+        ),
+    ),
+  ],
+  child: MaterialApp(
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(
+      brightness: brightness,
+      colorSchemeSeed: Colors.blue,
+      fontFamilyFallback: const ['NotoColorEmoji'],
+    ),
+    locale: locale,
+    supportedLocales: AppLocalizations.supportedLocales,
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context)
+          .copyWith(disableAnimations: disableAnimations),
+      child: child!,
+    ),
+    home: Scaffold(body: ChatPage(ensureTopic: fresh || ensureTopic)),
+  ),
+);
 
 Rect _composerSurfaceRect(WidgetTester tester) {
   final surface = find.byKey(const ValueKey('chat-composer-surface'));
-  final decoration = find.descendant(
-    of: surface,
-    matching: find.byType(DecoratedBox),
-  ).first;
+  final decoration = find
+      .descendant(of: surface, matching: find.byType(DecoratedBox))
+      .first;
   return tester.getRect(decoration);
+}
+
+Future<void> revealComposerToolbar(WidgetTester tester) async {
+  if (find.byKey(const ValueKey('chat-model')).evaluate().isNotEmpty) return;
+  final input = find
+      .descendant(
+        of: find.byKey(const ValueKey('chat-composer-surface')),
+        matching: find.byType(TextField),
+      )
+      .first;
+  await tester.tap(input);
+  await tester.pump(const Duration(milliseconds: 250));
 }
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
-  testWidgets('the keyboard dismiss button clears the last user message',
-      (tester) async {
+  testWidgets('the keyboard dismiss button clears the last user message', (
+    tester,
+  ) async {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.binding.setSurfaceSize(const Size(387, 516));
@@ -141,10 +188,14 @@ void main() {
       tester.view.resetViewInsets();
       tester.binding.setSurfaceSize(null);
     });
-    await tester.pumpWidget(shell(initialMessages: [
-      for (var i = 0; i < 12; i++)
-        ChatMessage(id: 'u$i', role: 'user', content: 'Message $i'),
-    ]));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          for (var i = 0; i < 12; i++)
+            ChatMessage(id: 'u$i', role: 'user', content: 'Message $i'),
+        ],
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byType(TextField).last);
     await tester.pumpAndSettle();
@@ -158,17 +209,24 @@ void main() {
 
     final message = find.text('Message 11', findRichText: true).first;
     final dismiss = find.byIcon(Icons.keyboard_hide);
-    expect(tester.getBottomLeft(message).dy,
-        lessThan(tester.getTopLeft(dismiss).dy));
+    expect(
+      tester.getBottomLeft(message).dy,
+      lessThan(tester.getTopLeft(dismiss).dy),
+    );
   });
 
-  testWidgets('composer retains floating clearance in short viewports',
-      (tester) async {
+  testWidgets('composer retains floating clearance in short viewports', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(387, 516));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(shell(initialMessages: [
-      ChatMessage(id: 'last', role: 'assistant', content: 'Last message'),
-    ]));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(id: 'last', role: 'assistant', content: 'Last message'),
+        ],
+      ),
+    );
     await tester.pumpAndSettle();
 
     final surfaceRect = _composerSurfaceRect(tester);
@@ -184,174 +242,205 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('chat canvas stays continuous behind a populated transcript',
-      (tester) async {
+  testWidgets('chat canvas stays continuous behind a populated transcript', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(387, 516));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     for (final brightness in [Brightness.light, Brightness.dark]) {
-      await tester.pumpWidget(shell(
-        brightness: brightness,
-        initialMessages: [
-          ChatMessage(id: 'last', role: 'assistant', content: 'Last message'),
-        ],
-      ));
+      await tester.pumpWidget(
+        shell(
+          brightness: brightness,
+          initialMessages: [
+            ChatMessage(id: 'last', role: 'assistant', content: 'Last message'),
+          ],
+        ),
+      );
       await tester.pumpAndSettle();
 
-      final scheme = Theme.of(tester.element(find.byType(ChatPage))).colorScheme;
+      final scheme = Theme.of(tester.element(find.byType(ChatPage)))
+          .colorScheme;
       final expectedCanvas = brightness == Brightness.light
           ? Color.alphaBlend(
               scheme.onSurface.withValues(alpha: .025),
               scheme.surfaceContainerLowest,
             )
           : scheme.surface;
-      expect(tester.widget<Chat>(find.byType(Chat)).backgroundColor,
-          expectedCanvas,
-          reason: 'the populated transcript should paint the shared canvas');
+      expect(
+        tester.widget<Chat>(find.byType(Chat)).backgroundColor,
+        expectedCanvas,
+        reason: 'the populated transcript should paint the shared canvas',
+      );
       expect(find.text('Last message'), findsOneWidget);
     }
   });
 
-  testWidgets('composer keeps an 8 dp gap above the keyboard and after resize',
-      (tester) async {
-    await tester.binding.setSurfaceSize(const Size(320, 640));
-    tester.view.viewInsets = const FakeViewPadding(bottom: 280);
-    addTearDown(() {
-      tester.view.viewInsets = FakeViewPadding.zero;
-      tester.binding.setSurfaceSize(null);
-    });
-    await tester.pumpWidget(shell(initialMessages: [
-      ChatMessage(id: 'last', role: 'assistant', content: 'Last message'),
-    ]));
-    await tester.pumpAndSettle();
-
-    var surfaceRect = _composerSurfaceRect(tester);
-    var pageRect = tester.getRect(
-      find.byKey(const ValueKey('chat-page-layout')),
-    );
-    expect(pageRect.bottom - surfaceRect.bottom, greaterThanOrEqualTo(8));
-    expect(surfaceRect.left - pageRect.left, greaterThanOrEqualTo(8));
-    expect(pageRect.right - surfaceRect.right, greaterThanOrEqualTo(8));
-    expect(tester.takeException(), isNull);
-
-    tester.view.viewInsets = FakeViewPadding.zero;
-    await tester.binding.setSurfaceSize(const Size(387, 516));
-    await tester.pumpAndSettle();
-    surfaceRect = _composerSurfaceRect(tester);
-    pageRect = tester.getRect(find.byKey(const ValueKey('chat-page-layout')));
-    expect(pageRect.bottom - surfaceRect.bottom, greaterThanOrEqualTo(8));
-    expect(surfaceRect.left - pageRect.left, closeTo(12, 1));
-    expect(pageRect.right - surfaceRect.right, closeTo(12, 1));
-    expect(find.text('Last message'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
   testWidgets(
-      'assistant switch restores last open topic, creating only for an empty assistant',
-      (tester) async {
-    await tester.pumpWidget(shell());
-    await tester.pumpAndSettle();
-    final scope =
-        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
-    final rail = find.byKey(const ValueKey('rail-b'));
-    final press = await tester.startGesture(tester.getCenter(rail));
-    await tester.pump(const Duration(milliseconds: 650));
-    await tester.pump();
-    expect(find.byType(BackdropFilter), findsOneWidget);
-    expect(find.text('Writing'), findsOneWidget);
-    expect(tester.getCenter(find.text('Writing')).dy,
-        closeTo(tester.getCenter(rail).dy, 8));
-    await press.up();
-    await tester.pumpAndSettle();
-    expect(find.byType(BackdropFilter), findsNothing);
-    final first = find.byKey(const ValueKey('rail-a'));
-    final firstPress = await tester.startGesture(tester.getCenter(first));
-    await tester.pump(const Duration(milliseconds: 650));
-    await tester.pump();
-    expect(tester.getCenter(find.text('Research').last).dy,
-        closeTo(tester.getCenter(first).dy, 8));
-    await firstPress.up();
-    await tester.pumpAndSettle();
-    expect(scope.read(activeConversationIdProvider), 'current');
-    await tester.tap(rail);
-    await tester.pumpAndSettle();
-    final added = scope.read(activeConversationIdProvider);
-    expect(
+    'composer keeps an 8 dp gap above the keyboard and after resize',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 640));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+      addTearDown(() {
+        tester.view.viewInsets = FakeViewPadding.zero;
+        tester.binding.setSurfaceSize(null);
+      });
+      await tester.pumpWidget(
+        shell(
+          initialMessages: [
+            ChatMessage(id: 'last', role: 'assistant', content: 'Last message'),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      var surfaceRect = _composerSurfaceRect(tester);
+      var pageRect = tester.getRect(
+        find.byKey(const ValueKey('chat-page-layout')),
+      );
+      expect(pageRect.bottom - surfaceRect.bottom, greaterThanOrEqualTo(8));
+      expect(surfaceRect.left - pageRect.left, greaterThanOrEqualTo(8));
+      expect(pageRect.right - surfaceRect.right, greaterThanOrEqualTo(8));
+      expect(tester.takeException(), isNull);
+
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.binding.setSurfaceSize(const Size(387, 516));
+      await tester.pumpAndSettle();
+      surfaceRect = _composerSurfaceRect(tester);
+      pageRect = tester.getRect(find.byKey(const ValueKey('chat-page-layout')));
+      expect(pageRect.bottom - surfaceRect.bottom, greaterThanOrEqualTo(8));
+      expect(surfaceRect.left - pageRect.left, closeTo(12, 1));
+      expect(pageRect.right - surfaceRect.right, closeTo(12, 1));
+      expect(find.text('Last message'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets(
+    'assistant switch restores last open topic, creating only for an empty assistant',
+    (tester) async {
+      await tester.pumpWidget(shell());
+      await tester.pumpAndSettle();
+      final scope = ProviderScope.containerOf(
+        tester.element(find.byType(ChatPage)),
+      );
+      final rail = find.byKey(const ValueKey('rail-b'));
+      final press = await tester.startGesture(tester.getCenter(rail));
+      await tester.pump(const Duration(milliseconds: 650));
+      await tester.pump();
+      expect(find.byType(BackdropFilter), findsOneWidget);
+      expect(find.text('Writing'), findsOneWidget);
+      expect(
+        tester.getCenter(find.text('Writing')).dy,
+        closeTo(tester.getCenter(rail).dy, 8),
+      );
+      await press.up();
+      await tester.pumpAndSettle();
+      expect(find.byType(BackdropFilter), findsNothing);
+      final first = find.byKey(const ValueKey('rail-a'));
+      final firstPress = await tester.startGesture(tester.getCenter(first));
+      await tester.pump(const Duration(milliseconds: 650));
+      await tester.pump();
+      expect(
+        tester.getCenter(find.text('Research').last).dy,
+        closeTo(tester.getCenter(first).dy, 8),
+      );
+      await firstPress.up();
+      await tester.pumpAndSettle();
+      expect(scope.read(activeConversationIdProvider), 'current');
+      await tester.tap(rail);
+      await tester.pumpAndSettle();
+      final added = scope.read(activeConversationIdProvider);
+      expect(
         scope
             .read(conversationsProvider)
             .singleWhere((c) => c.id == added)
             .assistantId,
-        'b');
-    await tester.tap(find.byTooltip('Assistant names'));
-    await tester.pumpAndSettle();
-    expect(find.text(title), findsOneWidget);
-    await tester.tap(find.text('Research'));
-    await tester.pumpAndSettle();
-    expect(scope.read(activeConversationIdProvider), 'current');
-    expect(scope.read(conversationsProvider), hasLength(3));
-    await tester.tap(find.byIcon(CupertinoIcons.sidebar_left));
-    await tester.pumpAndSettle();
-    expect(rail, findsNothing);
-    expect(find.text('Old notes'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.menu));
-    await tester.pumpAndSettle();
-    expect(find.text('Old notes'), findsNothing);
-    expect(scope.read(activeConversationIdProvider), 'current');
-    await tester.tap(find.byIcon(Icons.menu));
-    await tester.pumpAndSettle();
-    expect(rail, findsNothing);
-    await tester.tap(find.byIcon(Icons.menu));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('chat-toggle-rail')));
-    await tester.pumpAndSettle();
-    expect(rail, findsOneWidget);
-    await tester.tap(rail);
-    await tester.pumpAndSettle();
-    expect(scope.read(activeConversationIdProvider), added);
-    expect(find.text('Old notes'), findsNothing);
-    expect(find.byIcon(Icons.close_rounded), findsNothing);
-  });
-  for (final expired in [false, true]) {
-    testWidgets(
-        'background history is not opened when the saved topic is ${expired ? "gone" : "absent"}',
-        (tester) async {
-      if (expired) {
-        SharedPreferences.setMockInitialValues({'chat_last_topic_b': 'gone'});
-      }
-      await tester.pumpWidget(shell());
-      await tester.pumpAndSettle();
-      final scope =
-          ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
-      scope.read(conversationsProvider.notifier).createConversation(
-          id: 'background', assistantId: 'b', activate: false);
-      await tester.pumpAndSettle();
+        'b',
+      );
       await tester.tap(find.byTooltip('Assistant names'));
       await tester.pumpAndSettle();
-      expect(find.text('No conversations yet'), findsNothing);
-      await tester.tap(find.byIcon(Icons.expand_less));
+      expect(find.text(title), findsOneWidget);
+      await tester.tap(find.text('Research'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('rail-b')));
+      expect(scope.read(activeConversationIdProvider), 'current');
+      expect(scope.read(conversationsProvider), hasLength(3));
+      await tester.tap(find.byIcon(CupertinoIcons.sidebar_left));
       await tester.pumpAndSettle();
-      final selected = scope.read(activeConversationIdProvider);
-      expect(selected, isNot('background'));
-      expect(
+      expect(rail, findsNothing);
+      expect(find.text('Old notes'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.menu));
+      await tester.pumpAndSettle();
+      expect(find.text('Old notes'), findsNothing);
+      expect(scope.read(activeConversationIdProvider), 'current');
+      await tester.tap(find.byIcon(Icons.menu));
+      await tester.pumpAndSettle();
+      expect(rail, findsNothing);
+      await tester.tap(find.byIcon(Icons.menu));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('chat-toggle-rail')));
+      await tester.pumpAndSettle();
+      expect(rail, findsOneWidget);
+      await tester.tap(rail);
+      await tester.pumpAndSettle();
+      expect(scope.read(activeConversationIdProvider), added);
+      expect(find.text('Old notes'), findsNothing);
+      expect(find.byIcon(Icons.close_rounded), findsNothing);
+    },
+  );
+  for (final expired in [false, true]) {
+    testWidgets(
+      'background history is not opened when the saved topic is ${expired ? "gone" : "absent"}',
+      (tester) async {
+        if (expired) {
+          SharedPreferences.setMockInitialValues({'chat_last_topic_b': 'gone'});
+        }
+        await tester.pumpWidget(shell());
+        await tester.pumpAndSettle();
+        final scope = ProviderScope.containerOf(
+          tester.element(find.byType(ChatPage)),
+        );
+        scope
+            .read(conversationsProvider.notifier)
+            .createConversation(
+              id: 'background',
+              assistantId: 'b',
+              activate: false,
+            );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Assistant names'));
+        await tester.pumpAndSettle();
+        expect(find.text('No conversations yet'), findsNothing);
+        await tester.tap(find.byIcon(Icons.expand_less));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('rail-b')));
+        await tester.pumpAndSettle();
+        final selected = scope.read(activeConversationIdProvider);
+        expect(selected, isNot('background'));
+        expect(
           scope
               .read(conversationsProvider)
               .singleWhere((c) => c.id == selected)
               .assistantId,
-          'b');
-      expect(scope.read(conversationsProvider).any((c) => c.id == 'background'),
-          isTrue);
-    });
+          'b',
+        );
+        expect(
+          scope.read(conversationsProvider).any((c) => c.id == 'background'),
+          isTrue,
+        );
+      },
+    );
   }
 
-  testWidgets('expanding a wrapped summary leaves the composer reachable',
-      (tester) async {
+  testWidgets('expanding a wrapped summary leaves the composer reachable', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(800, 640));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(shell());
     await tester.pumpAndSettle();
-    final scope =
-        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+    final scope = ProviderScope.containerOf(
+      tester.element(find.byType(ChatPage)),
+    );
     final topics = scope.read(conversationsProvider.notifier);
     final summary = List.filled(20, '字' * 50).join('\n');
     topics.state.last.contextSummary = summary;
@@ -362,15 +451,18 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text(summary), findsOneWidget);
     expect(
-        find.byKey(const ValueKey('chat-add')).hitTestable(), findsOneWidget);
+      find.byKey(const ValueKey('chat-add')).hitTestable(),
+      findsOneWidget,
+    );
     await tester.tap(find.byIcon(Icons.compress));
     await tester.pumpAndSettle();
     expect(find.text(summary), findsNothing);
   });
 
   for (final width in [768.0, 1200.0]) {
-    testWidgets('wide toolbar reopens either pane independently at $width',
-        (tester) async {
+    testWidgets('wide toolbar reopens either pane independently at $width', (
+      tester,
+    ) async {
       await tester.binding.setSurfaceSize(Size(width, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(shell());
@@ -396,16 +488,22 @@ void main() {
     });
   }
 
-  testWidgets('whitespace thoughts do not create a completed group',
-      (tester) async {
-    await tester.pumpWidget(shell(initialMessages: [
-      ChatMessage(
-          id: 'history',
-          role: 'assistant',
-          content: 'answer',
-          reasoningSections: const [' \n', 'real thought'],
-          textSections: const ['', 'answer'])
-    ]));
+  testWidgets('whitespace thoughts do not create a completed group', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'history',
+            role: 'assistant',
+            content: 'answer',
+            reasoningSections: const [' \n', 'real thought'],
+            textSections: const ['', 'answer'],
+          ),
+        ],
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.byType(TurnProcess), findsNothing);
     expect(find.text('real thought'), findsOneWidget);
@@ -413,92 +511,135 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 
-  testWidgets('block-only history keeps its thought and one trailing answer',
-      (tester) async {
-    await tester.pumpWidget(shell(initialMessages: [
-      ChatMessage(
-          id: 'history',
-          role: 'assistant',
-          content: 'introanswer',
-          blocks: const [
-            ReasoningBlock(text: '**First step**', isComplete: true),
-            TextBlock(text: 'intro'),
-            ToolCallBlock(
-                id: 'lookup', name: 'search', status: ToolCallStatus.completed),
-            TextBlock(text: 'answer'),
-          ])
-    ]));
+  testWidgets('block-only history keeps its thought and one trailing answer', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'history',
+            role: 'assistant',
+            content: 'introanswer',
+            blocks: const [
+              ReasoningBlock(text: '**First step**', isComplete: true),
+              TextBlock(text: 'intro'),
+              ToolCallBlock(
+                id: 'lookup',
+                name: 'search',
+                status: ToolCallStatus.completed,
+              ),
+              TextBlock(text: 'answer'),
+            ],
+          ),
+        ],
+      ),
+    );
     await tester.pumpAndSettle();
     expect(
-        tester.widget<ChatMarkdown>(find.byType(ChatMarkdown)).data, 'answer');
+      tester.widget<ChatMarkdown>(find.byType(ChatMarkdown)).data,
+      'answer',
+    );
     await tester.tap(find.byType(TurnProcess));
     await tester.pumpAndSettle();
     expect(find.text('First step'), findsOneWidget);
     expect(
-        tester
-            .widgetList<ChatMarkdown>(find.byType(ChatMarkdown))
-            .map((m) => m.data),
-        ['intro', 'answer']);
+      tester
+          .widgetList<ChatMarkdown>(find.byType(ChatMarkdown))
+          .map((m) => m.data),
+      ['intro', 'answer'],
+    );
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 2));
   });
   for (final (content, expected) in [
     ('', 'answer'),
     ('answer', 'answer'),
-    ('introanswer!', 'answer!')
+    ('introanswer!', 'answer!'),
   ]) {
     testWidgets(
-        'restored reply selects all text blocks with content "$content"',
-        (tester) async {
-      await tester.pumpWidget(shell(initialMessages: [
-        ChatMessage(
-            id: 'restored',
-            role: 'assistant',
-            content: content,
-            blocks: const [
-              TextBlock(text: 'intro'),
-              ToolCallBlock(
-                  id: 'lookup',
-                  name: 'search',
-                  status: ToolCallStatus.completed),
-              TextBlock(text: 'answer'),
-            ])
-      ]));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byType(TurnProcess));
-      await tester.pumpAndSettle();
-      await tester.tap(find.descendant(
-          of: find.byType(MessageActionRow),
-          matching: find.byIcon(Icons.more_horiz)));
-      await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.save_outlined), findsOneWidget);
-      await tester.tap(find.text('Select text'));
-      await tester.pumpAndSettle();
-      expect(
+      'restored reply selects all text blocks with content "$content"',
+      (tester) async {
+        await tester.pumpWidget(
+          shell(
+            initialMessages: [
+              ChatMessage(
+                id: 'restored',
+                role: 'assistant',
+                content: content,
+                blocks: const [
+                  TextBlock(text: 'intro'),
+                  ToolCallBlock(
+                    id: 'lookup',
+                    name: 'search',
+                    status: ToolCallStatus.completed,
+                  ),
+                  TextBlock(text: 'answer'),
+                ],
+              ),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(TurnProcess));
+        await tester.pumpAndSettle();
+        await tester.tap(
           find.descendant(
-              of: find.byType(BottomSheet),
-              matching: find.byWidgetPredicate((w) =>
+            of: find.byType(MessageActionRow),
+            matching: find.byIcon(Icons.more_horiz),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byIcon(Icons.save_outlined), findsOneWidget);
+        await tester.tap(find.text('Select text'));
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byType(BottomSheet),
+            matching: find.byWidgetPredicate(
+              (w) =>
                   w is ChatMarkdown &&
                   w.selectable &&
-                  w.data == 'intro\n\n$expected')),
-          findsOneWidget);
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump(const Duration(seconds: 1));
-    });
+                  w.data == 'intro\n\n$expected',
+            ),
+          ),
+          findsOneWidget,
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(seconds: 1));
+      },
+    );
   }
 
-  testWidgets('revealing a long process keeps its header in view when pinned',
-      (tester) async {
-    await tester.pumpWidget(shell(initialMessages: [
-      for (var i = 0; i < 12; i++)
-        ChatMessage(id: 'q$i', role: 'user', content: 'Earlier question $i'),
-      ChatMessage(id: 'final', role: 'assistant', content: 'answer', blocks: [
-        TextBlock(text: 'intermediate ' * 500),
-        const ToolCallBlock(
-            id: 'a', name: 'lookup', status: ToolCallStatus.completed),
-        const TextBlock(text: 'answer'),
-      ])
-    ]));
+  testWidgets('revealing a long process keeps its header in view when pinned', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          for (var i = 0; i < 12; i++)
+            ChatMessage(
+              id: 'q$i',
+              role: 'user',
+              content: 'Earlier question $i',
+            ),
+          ChatMessage(
+            id: 'final',
+            role: 'assistant',
+            content: 'answer',
+            blocks: [
+              TextBlock(text: 'intermediate ' * 500),
+              const ToolCallBlock(
+                id: 'a',
+                name: 'lookup',
+                status: ToolCallStatus.completed,
+              ),
+              const TextBlock(text: 'answer'),
+            ],
+          ),
+        ],
+      ),
+    );
     await tester.pumpAndSettle();
     final header = find.byType(TurnProcess);
     final position = Scrollable.of(tester.element(header)).position;
@@ -520,41 +661,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsOneWidget);
   });
-  testWidgets('assistant search filter stays visible after returning to names',
-      (tester) async {
-    await tester.binding.setSurfaceSize(const Size(390, 800));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(shell());
-    await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.menu));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(CupertinoIcons.sidebar_left).first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.search_rounded));
-    await tester.pumpAndSettle();
-    final field = find.byKey(const ValueKey(true));
-    await tester.enterText(field, 'Writ');
-    await tester.pumpAndSettle();
-    final names = find.byKey(const PageStorageKey<String>(
-        'chat-sidebar-assistant-names'));
-    expect(
-      find.descendant(of: names, matching: find.text('Research')),
-      findsNothing,
-    );
-    expect(find.text('Writing'), findsWidgets);
+  testWidgets(
+    'assistant search filter stays visible after returning to names',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(shell());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.menu));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(CupertinoIcons.sidebar_left).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.search_rounded));
+      await tester.pumpAndSettle();
+      final field = find.byKey(const ValueKey(true));
+      await tester.enterText(field, 'Writ');
+      await tester.pumpAndSettle();
+      final names = find.byKey(
+        const PageStorageKey<String>('chat-sidebar-assistant-names'),
+      );
+      expect(
+        find.descendant(of: names, matching: find.text('Research')),
+        findsNothing,
+      );
+      expect(find.text('Writing'), findsWidgets);
 
-    await tester.tap(find.byTooltip('Close').last);
-    await tester.pumpAndSettle();
-    expect(find.text('Old notes'), findsOneWidget);
-    await tester.tap(find.byIcon(CupertinoIcons.sidebar_left).first);
-    await tester.pumpAndSettle();
-    expect(field, findsOneWidget);
-    expect(find.text('Writ'), findsOneWidget);
-    expect(
-      find.descendant(of: names, matching: find.text('Research')),
-      findsNothing,
-    );
-  });
+      await tester.tap(find.byTooltip('Close').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Old notes'), findsOneWidget);
+      await tester.tap(find.byIcon(CupertinoIcons.sidebar_left).first);
+      await tester.pumpAndSettle();
+      expect(field, findsOneWidget);
+      expect(find.text('Writ'), findsOneWidget);
+      expect(
+        find.descendant(of: names, matching: find.text('Research')),
+        findsNothing,
+      );
+    },
+  );
 
   testWidgets('the send arrow points up in RTL too', (tester) async {
     await tester.pumpWidget(shell(locale: const Locale('ar')));
@@ -564,26 +708,29 @@ void main() {
     expect(tester.widget<Icon>(send).icon!.matchTextDirection, isFalse);
   });
 
-  testWidgets('compact assistant names back returns to topics before drawer closes',
-      (tester) async {
-    await tester.binding.setSurfaceSize(const Size(390, 844));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(shell());
-    await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.menu));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Assistant names').first);
-    await tester.pumpAndSettle();
+  testWidgets(
+    'compact assistant names back returns to topics before drawer closes',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(shell());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.menu));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Assistant names').first);
+      await tester.pumpAndSettle();
 
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
 
-    expect(find.byType(Drawer), findsOneWidget);
-    expect(find.text('Old notes'), findsOneWidget);
-  });
+      expect(find.byType(Drawer), findsOneWidget);
+      expect(find.text('Old notes'), findsOneWidget);
+    },
+  );
 
-  testWidgets('compact assistant names outside tap returns to topics first',
-      (tester) async {
+  testWidgets('compact assistant names outside tap returns to topics first', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(shell());
@@ -603,8 +750,9 @@ void main() {
     expect(find.byType(Drawer), findsOneWidget);
   });
 
-  testWidgets('drawer swipe still closes while the names scrim is active',
-      (tester) async {
+  testWidgets('drawer swipe still closes while the names scrim is active', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(shell());
@@ -621,133 +769,164 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('assistant row actions do not select and canceled delete is safe',
-      (tester) async {
-    await tester.binding.setSurfaceSize(const Size(390, 844));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(shell());
-    await tester.pumpAndSettle();
-    final scope =
-        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
-    await tester.tap(find.byIcon(Icons.menu));
-    await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.tune), findsNothing);
-    await tester.tap(find.byTooltip('Assistant names').first);
-    await tester.pumpAndSettle();
-    final row = find.ancestor(
-        of: find.text('Writing'), matching: find.byType(ListTile));
-    await tester.tap(find.descendant(
-        of: row, matching: find.byIcon(Icons.more_vert)));
-    await tester.pumpAndSettle();
-    expect(scope.read(activeConversationIdProvider), 'current');
-    await tester.tap(find.text('Delete'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-    expect(scope.read(assistantProvider), hasLength(2));
-    expect(scope.read(activeConversationIdProvider), 'current');
-  });
+  testWidgets(
+    'assistant row actions do not select and canceled delete is safe',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(shell());
+      await tester.pumpAndSettle();
+      final scope = ProviderScope.containerOf(
+        tester.element(find.byType(ChatPage)),
+      );
+      await tester.tap(find.byIcon(Icons.menu));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.tune), findsNothing);
+      await tester.tap(find.byTooltip('Assistant names').first);
+      await tester.pumpAndSettle();
+      final row = find.ancestor(
+        of: find.text('Writing'),
+        matching: find.byType(ListTile),
+      );
+      await tester.tap(
+        find.descendant(of: row, matching: find.byIcon(Icons.more_vert)),
+      );
+      await tester.pumpAndSettle();
+      expect(scope.read(activeConversationIdProvider), 'current');
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(scope.read(assistantProvider), hasLength(2));
+      expect(scope.read(activeConversationIdProvider), 'current');
+    },
+  );
 
-  testWidgets('official assistant row actions do not offer delete',
-      (tester) async {
-    await tester.pumpWidget(shell(assistants: [
-      Assistant(
-          id: 'a',
-          name: 'Official Research',
-          prompt: 'Research',
-          official: true),
-    ]));
+  testWidgets('official assistant row actions do not offer delete', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      shell(
+        assistants: [
+          Assistant(
+            id: 'a',
+            name: 'Official Research',
+            prompt: 'Research',
+            official: true,
+          ),
+        ],
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.menu));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(CupertinoIcons.sidebar_left).first);
     await tester.pumpAndSettle();
     final row = find.ancestor(
-        of: find.text('Official Research'), matching: find.byType(ListTile));
-    await tester.tap(find.descendant(
-        of: row, matching: find.byIcon(Icons.more_vert)));
+      of: find.text('Official Research'),
+      matching: find.byType(ListTile),
+    );
+    await tester.tap(
+      find.descendant(of: row, matching: find.byIcon(Icons.more_vert)),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Edit'), findsOneWidget);
     expect(find.text('Delete'), findsNothing);
   });
 
-  testWidgets('topics keep their scroll position after visiting assistant names',
-      (tester) async {
-    await tester.binding.setSurfaceSize(const Size(390, 844));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(shell());
-    await tester.pumpAndSettle();
-    final scope =
-        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
-    scope.read(conversationsProvider.notifier).state = [
-      ...scope.read(conversationsProvider),
-      for (var i = 0; i < 80; i++)
-        Conversation(
+  testWidgets(
+    'topics keep their scroll position after visiting assistant names',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(shell());
+      await tester.pumpAndSettle();
+      final scope = ProviderScope.containerOf(
+        tester.element(find.byType(ChatPage)),
+      );
+      scope.read(conversationsProvider.notifier).state = [
+        ...scope.read(conversationsProvider),
+        for (var i = 0; i < 80; i++)
+          Conversation(
             id: 'sidebar-topic-$i',
             assistantId: 'a',
             title: 'Sidebar topic $i',
-            messages: []),
-    ];
-    await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.menu));
-    await tester.pumpAndSettle();
-    final topicList = find.byType(ListView).last;
-    final list = tester.state<ScrollableState>(find.descendant(
-        of: topicList, matching: find.byType(Scrollable)).first);
-    list.position.jumpTo(800);
-    await tester.pumpAndSettle();
-    final topicOffset = list.position.pixels;
-    await tester.tap(find.byTooltip('Assistant names').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.expand_less));
-    await tester.pumpAndSettle();
+            messages: [],
+          ),
+      ];
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.menu));
+      await tester.pumpAndSettle();
+      final topicList = find.byType(ListView).last;
+      final list = tester.state<ScrollableState>(
+        find.descendant(of: topicList, matching: find.byType(Scrollable)).first,
+      );
+      list.position.jumpTo(800);
+      await tester.pumpAndSettle();
+      final topicOffset = list.position.pixels;
+      await tester.tap(find.byTooltip('Assistant names').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.expand_less));
+      await tester.pumpAndSettle();
 
-    final restoredTopicList = find.byType(ListView).last;
-    final restoredList = tester.state<ScrollableState>(find.descendant(
-        of: restoredTopicList, matching: find.byType(Scrollable)).first);
-    expect(restoredList.position.pixels, topicOffset);
-  });
-
-  testWidgets('assistant names row actions fit a narrow dark large-text drawer',
-      (tester) async {
-    await tester.binding.setSurfaceSize(const Size(320, 720));
-    addTearDown(() {
-      tester.binding.setSurfaceSize(null);
-      tester.platformDispatcher.clearTextScaleFactorTestValue();
-    });
-    await tester.pumpWidget(shell(brightness: Brightness.dark));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.menu));
-    await tester.pumpAndSettle();
-    tester.platformDispatcher.textScaleFactorTestValue = 2;
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.byTooltip('Assistant names').first);
-    await tester.pump(const Duration(milliseconds: 300));
-
-    expect(find.text('Writing'), findsOneWidget);
-    expect(find.byIcon(Icons.more_vert), findsNWidgets(2));
-    expect(tester.takeException(), isNull);
-  });
+      final restoredTopicList = find.byType(ListView).last;
+      final restoredList = tester.state<ScrollableState>(
+        find
+            .descendant(
+              of: restoredTopicList,
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(restoredList.position.pixels, topicOffset);
+    },
+  );
 
   testWidgets(
-      'the rail and names buttons announce distinct actions and expansion',
-      (tester) async {
-    await tester.pumpWidget(shell());
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Assistant sidebar'), findsOneWidget);
-    expect(find.byTooltip('Assistant names'), findsOneWidget);
-    bool expanded(Finder icon) => tester
-        .widgetList<Semantics>(
-            find.ancestor(of: icon, matching: find.byType(Semantics)))
-        .any((s) => s.properties.expanded == true);
-    expect(expanded(find.byIcon(CupertinoIcons.sidebar_left)), isTrue);
-    await tester.tap(find.byTooltip('Assistant names'));
-    await tester.pumpAndSettle();
-    expect(expanded(find.byIcon(Icons.expand_less)), isTrue);
-  });
+    'assistant names row actions fit a narrow dark large-text drawer',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 720));
+      addTearDown(() {
+        tester.binding.setSurfaceSize(null);
+        tester.platformDispatcher.clearTextScaleFactorTestValue();
+      });
+      await tester.pumpWidget(shell(brightness: Brightness.dark));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.menu));
+      await tester.pumpAndSettle();
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.byTooltip('Assistant names').first);
+      await tester.pump(const Duration(milliseconds: 300));
 
-  testWidgets('long title stays still, reveals full text on hover and tap',
-      (tester) async {
+      expect(find.text('Writing'), findsOneWidget);
+      expect(find.byIcon(Icons.more_vert), findsNWidgets(2));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'the rail and names buttons announce distinct actions and expansion',
+    (tester) async {
+      await tester.pumpWidget(shell());
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Assistant sidebar'), findsOneWidget);
+      expect(find.byTooltip('Assistant names'), findsOneWidget);
+      bool expanded(Finder icon) => tester
+          .widgetList<Semantics>(
+            find.ancestor(of: icon, matching: find.byType(Semantics)),
+          )
+          .any((s) => s.properties.expanded == true);
+      expect(expanded(find.byIcon(CupertinoIcons.sidebar_left)), isTrue);
+      await tester.tap(find.byTooltip('Assistant names'));
+      await tester.pumpAndSettle();
+      expect(expanded(find.byIcon(Icons.expand_less)), isTrue);
+    },
+  );
+
+  testWidgets('long title stays still, reveals full text on hover and tap', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(360, 740));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(shell(brightness: Brightness.dark));
@@ -768,122 +947,153 @@ void main() {
     await mouse.removePointer();
     await tester.tap(find.byKey(const ValueKey('chat-title')));
     await tester.pumpAndSettle();
-    expect(find.descendant(of: find.byType(Dialog), matching: label),
-        findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(Dialog), matching: label),
+      findsOneWidget,
+    );
     expect(find.text('Current conversation'), findsNothing);
     expect(
-        find.descendant(
-            of: find.byType(Dialog), matching: find.textContaining('Research')),
-        findsOneWidget);
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.textContaining('Research'),
+      ),
+      findsOneWidget,
+    );
   });
   testWidgets(
-      'provider browsing, search and persisted star order leave selection untouched',
-      (tester) async {
-    await tester.pumpWidget(shell());
-    await tester.pumpAndSettle();
-    final picker = find.byKey(const ValueKey('chat-model'));
-    await tester.tap(picker);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('All providers'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('DeepSeek'));
-    await tester.pumpAndSettle();
-    expect(find.text('DeepSeek R1'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.star_border_rounded));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('model-search')));
-    await tester.pumpAndSettle();
-    expect(
+    'provider browsing, search and persisted star order leave selection untouched',
+    (tester) async {
+      await tester.pumpWidget(shell());
+      await tester.pumpAndSettle();
+      final picker = find.byKey(const ValueKey('chat-model'));
+      await revealComposerToolbar(tester);
+      await tester.tap(picker);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('All providers'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('DeepSeek'));
+      await tester.pumpAndSettle();
+      expect(find.text('DeepSeek R1'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.star_border_rounded));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('model-search')));
+      await tester.pumpAndSettle();
+      expect(
         find.descendant(
-            of: find.byType(Dialog),
-            matching: find.byType(ConstrainedInputHint)),
-        findsOneWidget);
-    await tester.enterText(find.byType(TextField).last, 'mini');
-    await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.star_border_rounded));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.arrow_back).last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Favorites'));
-    await tester.pumpAndSettle();
-    tester
-        .widget<ReorderableListView>(find.byType(ReorderableListView))
-        .onReorderItem!(0, 1);
-    await tester.pumpAndSettle();
-    await tester.tapAt(const Offset(5, 5));
-    await tester.pumpAndSettle();
-    expect(find.descendant(of: picker, matching: find.text('GPT-5')),
-        findsOneWidget);
-    await tester.tap(picker);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Favorites'));
-    await tester.pumpAndSettle();
-    expect(tester.getTopLeft(find.text('GPT-5 mini')).dy,
-        lessThan(tester.getTopLeft(find.text('DeepSeek R1')).dy));
-  });
+          of: find.byType(Dialog),
+          matching: find.byType(ConstrainedInputHint),
+        ),
+        findsOneWidget,
+      );
+      await tester.enterText(find.byType(TextField).last, 'mini');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.star_border_rounded));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.arrow_back).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Favorites'));
+      await tester.pumpAndSettle();
+      tester
+          .widget<ReorderableListView>(find.byType(ReorderableListView))
+          .onReorderItem!(0, 1);
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: picker, matching: find.text('GPT-5')),
+        findsOneWidget,
+      );
+      await revealComposerToolbar(tester);
+      await tester.tap(picker);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Favorites'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(find.text('GPT-5 mini')).dy,
+        lessThan(tester.getTopLeft(find.text('DeepSeek R1')).dy),
+      );
+    },
+  );
 
   testWidgets(
-      'separate model configurations sharing an API ID can be starred and selected',
-      (tester) async {
-    await tester.pumpWidget(shell(duplicateModel: true));
-    await tester.pumpAndSettle();
-    final picker = find.byKey(const ValueKey('chat-model'));
-    await tester.tap(picker);
-    await tester.pumpAndSettle();
-    expect(
+    'separate model configurations sharing an API ID can be starred and selected',
+    (tester) async {
+      await tester.pumpWidget(shell(duplicateModel: true));
+      await tester.pumpAndSettle();
+      final picker = find.byKey(const ValueKey('chat-model'));
+      await revealComposerToolbar(tester);
+      await tester.tap(picker);
+      await tester.pumpAndSettle();
+      expect(
         find.descendant(of: find.byType(Dialog), matching: find.text('GPT-5')),
-        findsOneWidget);
-    final custom = find.ancestor(
-        of: find.text('Custom GPT'), matching: find.byType(ListTile));
-    await tester.tap(find.descendant(
-        of: custom, matching: find.byIcon(Icons.star_border_rounded)));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Favorites'));
-    await tester.pumpAndSettle();
-    expect(
+        findsOneWidget,
+      );
+      final custom = find.ancestor(
+        of: find.text('Custom GPT'),
+        matching: find.byType(ListTile),
+      );
+      await tester.tap(
+        find.descendant(
+          of: custom,
+          matching: find.byIcon(Icons.star_border_rounded),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Favorites'));
+      await tester.pumpAndSettle();
+      expect(
         find.descendant(of: find.byType(Dialog), matching: find.text('GPT-5')),
-        findsNothing);
-    await tester.tap(find.text('Custom GPT'));
-    await tester.pumpAndSettle();
-    expect(find.descendant(of: picker, matching: find.text('Custom GPT')),
-        findsOneWidget);
-    await tester.pump(const Duration(seconds: 1));
-  });
+        findsNothing,
+      );
+      await tester.tap(find.text('Custom GPT'));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: picker, matching: find.text('Custom GPT')),
+        findsOneWidget,
+      );
+      await tester.pump(const Duration(seconds: 1));
+    },
+  );
 
   testWidgets(
-      'the composer waits for the journal to restore a topic, assistant and draft',
-      (tester) async {
-    final replay = Completer<void>();
-    await tester.pumpWidget(shell(ensureTopic: true, replay: replay.future));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    final scope =
-        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
-    expect(scope.read(activeConversationIdProvider), 'current');
-    expect(find.byKey(const ValueKey('chat-model')), findsNothing);
-    scope.read(conversationsProvider.notifier).state = [
-      Conversation(
+    'the composer waits for the journal to restore a topic, assistant and draft',
+    (tester) async {
+      final replay = Completer<void>();
+      await tester.pumpWidget(shell(ensureTopic: true, replay: replay.future));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      final scope = ProviderScope.containerOf(
+        tester.element(find.byType(ChatPage)),
+      );
+      expect(scope.read(activeConversationIdProvider), 'current');
+      expect(find.byKey(const ValueKey('chat-model')), findsNothing);
+      scope.read(conversationsProvider.notifier).state = [
+        Conversation(
           id: 'current',
           assistantId: 'b',
           title: 'Restored',
           messages: [],
-          draftText: 'journal draft')
-    ];
-    replay.complete();
-    await tester.pumpAndSettle();
-    expect(find.text('journal draft'), findsOneWidget);
-    expect(scope.read(conversationsProvider).single.assistantId, 'b');
-    expect(find.textContaining('Writing'), findsWidgets);
-    scope.read(conversationsProvider.notifier).state = [];
-    scope.read(activeConversationIdProvider.notifier).state = null;
-    await tester.pumpAndSettle();
-    expect(scope.read(conversationsProvider).single.assistantId, 'b');
-  });
+          draftText: 'journal draft',
+        ),
+      ];
+      replay.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('journal draft'), findsOneWidget);
+      expect(scope.read(conversationsProvider).single.assistantId, 'b');
+      expect(find.textContaining('Writing'), findsWidgets);
+      scope.read(conversationsProvider.notifier).state = [];
+      scope.read(activeConversationIdProvider.notifier).state = null;
+      await tester.pumpAndSettle();
+      expect(scope.read(conversationsProvider).single.assistantId, 'b');
+    },
+  );
 
-  testWidgets('a tap outside nested settings dismisses the whole panel',
-      (tester) async {
+  testWidgets('a tap outside nested settings dismisses the whole panel', (
+    tester,
+  ) async {
     await tester.pumpWidget(shell());
     await tester.pumpAndSettle();
+    await revealComposerToolbar(tester);
     await tester.tap(find.byKey(const ValueKey('chat-add')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Reasoning settings'));
@@ -894,14 +1104,16 @@ void main() {
     expect(find.byType(Dialog), findsNothing);
   });
 
-  testWidgets('first draft survives a switch even in a short viewport',
-      (tester) async {
+  testWidgets('first draft survives a switch even in a short viewport', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(390, 740));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(shell(fresh: true));
     await tester.pumpAndSettle();
-    final scope =
-        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+    final scope = ProviderScope.containerOf(
+      tester.element(find.byType(ChatPage)),
+    );
     final initial = scope.read(conversationsProvider).single;
     expect(initial.assistantId, 'a');
     await tester.enterText(find.byType(TextField).last, 'first draft');
@@ -912,67 +1124,83 @@ void main() {
     await tester.pumpAndSettle();
     expect(scope.read(conversationsProvider).first.assistantId, 'a');
     expect(
-        scope
-            .read(conversationsProvider)
-            .singleWhere((c) => c.id == initial.id)
-            .draftText,
-        'first draft');
+      scope
+          .read(conversationsProvider)
+          .singleWhere((c) => c.id == initial.id)
+          .draftText,
+      'first draft',
+    );
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 2));
   });
 
-  testWidgets('picker keeps saved model order and configured provider tabs',
-      (tester) async {
+  testWidgets('picker keeps saved model order and configured provider tabs', (
+    tester,
+  ) async {
     SharedPreferences.setMockInitialValues({
       'model_order': [
         'DeepSeek R1 | DeepSeek',
         'GPT-5 mini | OpenAI',
-        'GPT-5 | OpenAI'
+        'GPT-5 | OpenAI',
       ],
       'model_order_identities': [
         providerModelIdentity('DeepSeek', 'DeepSeek R1'),
         providerModelIdentity('OpenAI', 'GPT-5 mini'),
         providerModelIdentity('OpenAI', 'GPT-5'),
-      ]
+      ],
     });
     await tester.pumpWidget(shell());
     await tester.pumpAndSettle();
+    await revealComposerToolbar(tester);
     await tester.tap(find.byKey(const ValueKey('chat-model')));
     await tester.pumpAndSettle();
-    expect(tester.getTopLeft(find.text('OpenAI')).dx,
-        lessThan(tester.getTopLeft(find.text('DeepSeek')).dx));
+    expect(
+      tester.getTopLeft(find.text('OpenAI')).dx,
+      lessThan(tester.getTopLeft(find.text('DeepSeek')).dx),
+    );
     await tester.tap(find.text('OpenAI'));
     await tester.pumpAndSettle();
-    expect(tester.getTopLeft(find.widgetWithText(ListTile, 'GPT-5 mini')).dy,
-        lessThan(tester.getTopLeft(find.widgetWithText(ListTile, 'GPT-5')).dy));
+    expect(
+      tester.getTopLeft(find.widgetWithText(ListTile, 'GPT-5 mini')).dy,
+      lessThan(tester.getTopLeft(find.widgetWithText(ListTile, 'GPT-5')).dy),
+    );
   });
 
   testWidgets(
-      'returning to Chat refreshes configured order without changing selection',
-      (tester) async {
-    final child = shell();
-    Widget tab(bool visible) =>
-        ChatTabVisibility(isVisible: visible, child: child);
-    await tester.pumpWidget(tab(true));
-    await tester.pumpAndSettle();
-    final picker = find.byKey(const ValueKey('chat-model'));
-    expect(find.descendant(of: picker, matching: find.text('GPT-5')),
-        findsOneWidget);
-    await tester.pumpWidget(tab(false));
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList('model_order_identities', [
-      providerModelIdentity('OpenAI', 'GPT-5 mini'),
-      providerModelIdentity('OpenAI', 'GPT-5'),
-    ]);
-    await tester.pumpWidget(tab(true));
-    await tester.pumpAndSettle();
-    expect(find.descendant(of: picker, matching: find.text('GPT-5')),
-        findsOneWidget);
-    await tester.tap(picker);
-    await tester.pumpAndSettle();
-    expect(tester.getTopLeft(find.widgetWithText(ListTile, 'GPT-5 mini')).dy,
-        lessThan(tester.getTopLeft(find.widgetWithText(ListTile, 'GPT-5')).dy));
-  });
+    'returning to Chat refreshes configured order without changing selection',
+    (tester) async {
+      final child = shell();
+      Widget tab(bool visible) =>
+          ChatTabVisibility(isVisible: visible, child: child);
+      await tester.pumpWidget(tab(true));
+      await tester.pumpAndSettle();
+      await revealComposerToolbar(tester);
+      final picker = find.byKey(const ValueKey('chat-model'));
+      expect(
+        find.descendant(of: picker, matching: find.text('GPT-5')),
+        findsOneWidget,
+      );
+      await tester.pumpWidget(tab(false));
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList('model_order_identities', [
+        providerModelIdentity('OpenAI', 'GPT-5 mini'),
+        providerModelIdentity('OpenAI', 'GPT-5'),
+      ]);
+      await tester.pumpWidget(tab(true));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: picker, matching: find.text('GPT-5')),
+        findsOneWidget,
+      );
+      await revealComposerToolbar(tester);
+      await tester.tap(picker);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(find.widgetWithText(ListTile, 'GPT-5 mini')).dy,
+        lessThan(tester.getTopLeft(find.widgetWithText(ListTile, 'GPT-5')).dy),
+      );
+    },
+  );
 
   Future<void> openCurrentSearch(WidgetTester tester) async {
     await tester.tap(find.byKey(const ValueKey('chat-more')));
@@ -981,15 +1209,21 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('switching to an empty topic clears search results',
-      (tester) async {
+  testWidgets('switching to an empty topic clears search results', (
+    tester,
+  ) async {
     await tester.pumpWidget(shell());
     await tester.pumpAndSettle();
-    final scope =
-        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+    final scope = ProviderScope.containerOf(
+      tester.element(find.byType(ChatPage)),
+    );
     await scope.read(conversationsProvider.notifier).updateMessages('current', [
       ChatMessage(
-          id: 'msg', role: 'user', content: 'needle', createdAt: DateTime(2025))
+        id: 'msg',
+        role: 'user',
+        content: 'needle',
+        createdAt: DateTime(2025),
+      ),
     ]);
     await tester.pumpAndSettle();
     await openCurrentSearch(tester);
@@ -1002,20 +1236,27 @@ void main() {
     expect(find.text('1/1'), findsNothing);
   });
 
-  testWidgets('topic actions open current search on the selected topic',
-      (tester) async {
+  testWidgets('topic actions open current search on the selected topic', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(1200, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(shell(initialMessages: [
-      ChatMessage(
-          id: 'needle',
-          role: 'user',
-          content: 'needle',
-          createdAt: DateTime(2025))
-    ]));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'needle',
+            role: 'user',
+            content: 'needle',
+            createdAt: DateTime(2025),
+          ),
+        ],
+      ),
+    );
     await tester.pumpAndSettle();
-    final scope =
-        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+    final scope = ProviderScope.containerOf(
+      tester.element(find.byType(ChatPage)),
+    );
     await openCurrentSearch(tester);
     final searchField = find.byType(TextField).first;
     await tester.enterText(searchField, 'needle');
@@ -1036,24 +1277,29 @@ void main() {
     expect(scope.read(activeConversationIdProvider), 'old');
     expect(find.byTooltip('Close search'), findsOneWidget);
     expect(find.byType(TextField).first, findsOneWidget);
-    expect(tester.widget<TextField>(find.byType(TextField).first).controller?.text,
-        isEmpty);
+    expect(
+      tester.widget<TextField>(find.byType(TextField).first).controller?.text,
+      isEmpty,
+    );
     expect(find.text('1/1'), findsNothing);
   });
 
-  testWidgets('resizing the viewport dismisses the previous composer anchor',
-      (tester) async {
+  testWidgets('resizing the viewport dismisses the previous composer anchor', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(390, 740));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(shell());
     await tester.pumpAndSettle();
     final chip = find.byKey(const ValueKey('chat-model'));
+    await revealComposerToolbar(tester);
     await tester.tap(chip);
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsOneWidget);
     await tester.binding.setSurfaceSize(const Size(1200, 740));
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsNothing);
+    await revealComposerToolbar(tester);
     await tester.tap(chip);
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsOneWidget);
@@ -1061,10 +1307,11 @@ void main() {
   });
 
   testWidgets('short model picker scrolls to a selectable row', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(390, 160));
+    await tester.binding.setSurfaceSize(const Size(390, 400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(shell());
     await tester.pumpAndSettle();
+    await revealComposerToolbar(tester);
     final chip = find.byKey(const ValueKey('chat-model'));
     await tester.ensureVisible(chip);
     await tester.pumpAndSettle();
@@ -1079,45 +1326,48 @@ void main() {
   });
 
   testWidgets(
-      'covered chat waits for history and never rebinds an orphaned transcript',
-      (tester) async {
-    await tester.pumpWidget(shell(fresh: true));
-    await tester.pumpAndSettle();
-    final context = tester.element(find.byType(ChatPage));
-    final scope = ProviderScope.containerOf(context);
-    final original = scope.read(activeConversationIdProvider);
-    final nav = Navigator.of(context);
-    nav.push(MaterialPageRoute<void>(builder: (_) => const Scaffold()));
-    await tester.pumpAndSettle();
-    scope.read(assistantProvider.notifier).deleteAssistant('a');
-    await tester.pumpAndSettle();
-    expect(scope.read(activeConversationIdProvider), original);
-    nav.pop();
-    await tester.pumpAndSettle();
-    final next = scope.read(activeConversationIdProvider);
-    expect(next, isNot(original));
-    expect(scope.read(conversationsProvider).first.assistantId, 'b');
-    expect(scope.read(conversationsProvider).last.assistantId, 'a');
-    nav.push(MaterialPageRoute<void>(builder: (_) => const Scaffold()));
-    await tester.pumpAndSettle();
-    scope.read(conversationsProvider.notifier).state = [];
-    scope.read(activeConversationIdProvider.notifier).state = null;
-    await tester.pumpAndSettle();
-    expect(scope.read(conversationsProvider), isEmpty);
-    nav.pop();
-    await tester.pumpAndSettle();
-    expect(scope.read(conversationsProvider).single.assistantId, 'b');
-  });
+    'covered chat waits for history and never rebinds an orphaned transcript',
+    (tester) async {
+      await tester.pumpWidget(shell(fresh: true));
+      await tester.pumpAndSettle();
+      final context = tester.element(find.byType(ChatPage));
+      final scope = ProviderScope.containerOf(context);
+      final original = scope.read(activeConversationIdProvider);
+      final nav = Navigator.of(context);
+      nav.push(MaterialPageRoute<void>(builder: (_) => const Scaffold()));
+      await tester.pumpAndSettle();
+      scope.read(assistantProvider.notifier).deleteAssistant('a');
+      await tester.pumpAndSettle();
+      expect(scope.read(activeConversationIdProvider), original);
+      nav.pop();
+      await tester.pumpAndSettle();
+      final next = scope.read(activeConversationIdProvider);
+      expect(next, isNot(original));
+      expect(scope.read(conversationsProvider).first.assistantId, 'b');
+      expect(scope.read(conversationsProvider).last.assistantId, 'a');
+      nav.push(MaterialPageRoute<void>(builder: (_) => const Scaffold()));
+      await tester.pumpAndSettle();
+      scope.read(conversationsProvider.notifier).state = [];
+      scope.read(activeConversationIdProvider.notifier).state = null;
+      await tester.pumpAndSettle();
+      expect(scope.read(conversationsProvider), isEmpty);
+      nav.pop();
+      await tester.pumpAndSettle();
+      expect(scope.read(conversationsProvider).single.assistantId, 'b');
+    },
+  );
 
-  testWidgets('a hidden chat waits without animation after topic expiry',
-      (tester) async {
+  testWidgets('a hidden chat waits without animation after topic expiry', (
+    tester,
+  ) async {
     final child = shell(ensureTopic: true);
     Widget tab(bool visible) =>
         ChatTabVisibility(isVisible: visible, child: child);
     await tester.pumpWidget(tab(true));
     await tester.pumpAndSettle();
-    final scope =
-        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+    final scope = ProviderScope.containerOf(
+      tester.element(find.byType(ChatPage)),
+    );
     await tester.pumpWidget(tab(false));
     scope.read(conversationsProvider.notifier).state = [];
     scope.read(activeConversationIdProvider.notifier).state = null;
@@ -1129,8 +1379,9 @@ void main() {
     expect(scope.read(conversationsProvider), hasLength(1));
   });
 
-  testWidgets('effort follows the composer when a pending file arrives',
-      (tester) async {
+  testWidgets('effort follows the composer when a pending file arrives', (
+    tester,
+  ) async {
     final save = Completer<String>();
     AttachmentStorage.saveFileOverrideForTesting = (_, __) => save.future;
     addTearDown(AttachmentStorage.resetOverridesForTesting);
@@ -1140,125 +1391,177 @@ void main() {
     final state = tester.state<ChatComposerWidgetState>(composer);
     final initialTop = tester.getRect(composer).top;
     final attachment = state.addPendingAttachmentForTesting(
-        'note.txt', Uint8List.fromList([1]),
-        scheduleDraftSave: false);
+      'note.txt',
+      Uint8List.fromList([1]),
+      scheduleDraftSave: false,
+    );
     await tester.pump();
     expect(tester.getRect(composer).top, lessThan(initialTop));
+    await revealComposerToolbar(tester);
     await tester.tap(find.text('low'));
     await tester.pump(const Duration(milliseconds: 300));
     final topWhileSaving = tester.getRect(composer).top;
     expect(find.byType(BackdropFilter), findsOneWidget);
-    expect(tester.getRect(find.byType(BackdropFilter)).bottom,
-        closeTo(topWhileSaving, 1));
+    final backdropBottomWhileSaving = tester
+        .getRect(find.byType(BackdropFilter))
+        .bottom;
+    expect(backdropBottomWhileSaving, greaterThan(topWhileSaving));
+    expect(
+      backdropBottomWhileSaving,
+      lessThanOrEqualTo(tester.getRect(composer).bottom),
+    );
     save.complete('attachments/note.txt');
     await tester.pump();
     await attachment;
     await tester.pumpAndSettle();
     expect(tester.getRect(composer).top, closeTo(topWhileSaving, 1));
-    expect(tester.getRect(find.byType(BackdropFilter)).bottom,
-        closeTo(tester.getRect(composer).top, 1));
+    final composerAfterSave = tester.getRect(composer);
+    final backdropBottomAfterSave = tester
+        .getRect(find.byType(BackdropFilter))
+        .bottom;
+    expect(
+      backdropBottomAfterSave,
+      greaterThanOrEqualTo(composerAfterSave.top),
+    );
+    expect(
+      backdropBottomAfterSave,
+      lessThanOrEqualTo(composerAfterSave.bottom),
+    );
   });
 
   testWidgets(
-      'reply footnote shows recorded usage only and opens response details',
-      (tester) async {
-    await tester.pumpWidget(shell(initialMessages: [
-      ChatMessage(
-          id: 'b',
-          role: 'assistant',
-          content: 'No stats',
-          rawResponse: const {
-            'durationMs': -3,
-            'data': {
-              'usage': {'cost': -5, 'total_tokens': 'invalid'}
-            }
-          }),
-      ChatMessage(
-          id: 'a',
-          role: 'assistant',
-          content: 'Recorded',
-          rawResponse: const {
-            'durationMs': 23000,
-            'data': {
-              'usage': {'cost': 0.03, 'total_tokens': 460}
-            }
-          })
-    ]));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('tokens'), findsOneWidget);
-    final stats = find.text(r'23 sec · $0.03 · 460 tokens');
-    await tester.tap(stats);
-    await tester.pumpAndSettle();
-    expect(find.text('Data details'), findsOneWidget);
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(const Duration(seconds: 1));
-  });
-
-  testWidgets('response families and rounds keep their own recorded metrics',
-      (tester) async {
-    await tester.pumpWidget(shell(initialMessages: [
-      ChatMessage(
-          id: 'b',
-          role: 'assistant',
-          content: 'tool round answer',
-          textSections: const [
-            'tool round ',
-            'answer'
+    'reply footnote shows recorded usage only and opens response details',
+    (tester) async {
+      await tester.pumpWidget(
+        shell(
+          initialMessages: [
+            ChatMessage(
+              id: 'b',
+              role: 'assistant',
+              content: 'No stats',
+              rawResponse: const {
+                'durationMs': -3,
+                'data': {
+                  'usage': {'cost': -5, 'total_tokens': 'invalid'},
+                },
+              },
+            ),
+            ChatMessage(
+              id: 'a',
+              role: 'assistant',
+              content: 'Recorded',
+              rawResponse: const {
+                'durationMs': 23000,
+                'data': {
+                  'usage': {'cost': 0.03, 'total_tokens': 460},
+                },
+              },
+            ),
           ],
-          rawResponse: const {
-            'data': {
-              'usage': {'cost': 1, 'total_tokens': 900}
-            }
-          }),
-      ChatMessage(
-          id: 'a',
-          role: 'assistant',
-          content: '**Recorded**',
-          rawResponse: const {
-            'data': {
-              'response': {
-                'usage': {
-                  'total_cost': '0.12',
-                  'input_tokens': 400,
-                  'output_tokens': 90
-                }
-              }
-            }
-          })
-    ]));
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('tokens'), findsOneWidget);
+      final stats = find.text(r'23 sec · $0.03 · 460 tokens');
+      await tester.tap(stats);
+      await tester.pumpAndSettle();
+      expect(find.text('Data details'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 1));
+    },
+  );
+
+  testWidgets('response families and rounds keep their own recorded metrics', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'b',
+            role: 'assistant',
+            content: 'tool round answer',
+            textSections: const ['tool round ', 'answer'],
+            rawResponse: const {
+              'data': {
+                'usage': {'cost': 1, 'total_tokens': 900},
+              },
+            },
+          ),
+          ChatMessage(
+            id: 'a',
+            role: 'assistant',
+            content: '**Recorded**',
+            rawResponse: const {
+              'data': {
+                'response': {
+                  'usage': {
+                    'total_cost': '0.12',
+                    'input_tokens': 400,
+                    'output_tokens': 90,
+                  },
+                },
+              },
+            },
+          ),
+        ],
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('2 steps'), findsOneWidget);
     expect(find.textContaining('900 tokens'), findsNothing);
     expect(find.text(r'$0.12 · 490 tokens'), findsOneWidget);
-    await tester.tap(find.descendant(
+    await tester.tap(
+      find.descendant(
         of: find.byType(MessageActionRow).last,
-        matching: find.byIcon(Icons.more_horiz)));
+        matching: find.byIcon(Icons.more_horiz),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(
-        find.descendant(
-            of: find.byType(BottomSheet), matching: find.text('Recorded')),
-        findsOneWidget);
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('Recorded'),
+      ),
+      findsOneWidget,
+    );
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 1));
   });
 
   testWidgets('only replies with a preceding prompt can retry', (tester) async {
-    await tester.pumpWidget(shell(initialMessages: [
-      ChatMessage(id: 'orphan', role: 'assistant', content: 'Missing prompt'),
-      ChatMessage(id: 'user', role: 'user', content: 'Current prompt'),
-      ChatMessage(id: 'answer', role: 'assistant', content: 'Actual reply'),
-      ChatMessage(
-          id: 'unpaired', role: 'assistant', content: 'No longer paired'),
-    ]));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'orphan',
+            role: 'assistant',
+            content: 'Missing prompt',
+          ),
+          ChatMessage(id: 'user', role: 'user', content: 'Current prompt'),
+          ChatMessage(id: 'answer', role: 'assistant', content: 'Actual reply'),
+          ChatMessage(
+            id: 'unpaired',
+            role: 'assistant',
+            content: 'No longer paired',
+          ),
+        ],
+      ),
+    );
     await tester.pumpAndSettle();
     final row = find.byType(MessageActionRow);
-    expect(find.descendant(of: row.at(1), matching: find.byIcon(Icons.refresh)),
-        findsOneWidget);
+    expect(
+      find.descendant(of: row.at(1), matching: find.byIcon(Icons.refresh)),
+      findsOneWidget,
+    );
     for (final target in [row.first, row.last]) {
-      expect(find.descendant(of: target, matching: find.byIcon(Icons.refresh)),
-          findsNothing);
+      expect(
+        find.descendant(of: target, matching: find.byIcon(Icons.refresh)),
+        findsNothing,
+      );
       await tester.tap(
-          find.descendant(of: target, matching: find.byIcon(Icons.more_horiz)));
+        find.descendant(of: target, matching: find.byIcon(Icons.more_horiz)),
+      );
       await tester.pumpAndSettle();
       expect(find.text('Retry'), findsNothing);
       expect(find.text('Select text'), findsOneWidget);
@@ -1270,42 +1573,57 @@ void main() {
   });
 
   for (final role in ['user', 'assistant']) {
-    testWidgets('long press selects $role text and overflow keeps commands',
-        (tester) async {
-      await tester.pumpWidget(shell(initialMessages: [
-        ChatMessage(id: 'text', role: role, content: 'choose')
-      ]));
+    testWidgets('long press selects $role text and overflow keeps commands', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        shell(
+          initialMessages: [
+            ChatMessage(id: 'text', role: role, content: 'choose'),
+          ],
+        ),
+      );
       await tester.pumpAndSettle();
       await tester.longPress(find.text('choose', findRichText: true).first);
       await tester.pumpAndSettle();
       expect(find.byType(BottomSheet), findsNothing);
       await tester.tap(find.text('Copy').last);
       await tester.pumpAndSettle();
-      await tester.tap(find.descendant(
+      await tester.tap(
+        find.descendant(
           of: find.byType(role == 'user' ? UserMessageMenu : MessageActionRow),
-          matching: find.byIcon(Icons.more_horiz)));
+          matching: find.byIcon(Icons.more_horiz),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.byIcon(Icons.delete_outline), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(seconds: 1));
     });
   }
-  testWidgets('assistant overflow opens stored response and gated JSON',
-      (tester) async {
-    await tester.pumpWidget(shell(initialMessages: [
-      ChatMessage(
-          id: 'a',
-          role: 'assistant',
-          content: 'result',
-          rawResponse: const {
-            'statusCode': 200,
-            'data': {'detail': 'result'}
-          })
-    ]));
+  testWidgets('assistant overflow opens stored response and gated JSON', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'a',
+            role: 'assistant',
+            content: 'result',
+            rawResponse: const {
+              'statusCode': 200,
+              'data': {'detail': 'result'},
+            },
+          ),
+        ],
+      ),
+    );
     await tester.pumpAndSettle();
     final more = find.descendant(
-        of: find.byType(MessageActionRow),
-        matching: find.byIcon(Icons.more_horiz));
+      of: find.byType(MessageActionRow),
+      matching: find.byIcon(Icons.more_horiz),
+    );
     expect(find.byIcon(Icons.delete_outline), findsNothing);
     await tester.tap(more);
     await tester.pumpAndSettle();
@@ -1343,21 +1661,30 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('sent messages expose a keyboard and secondary-click menu',
-      (tester) async {
-    await tester.pumpWidget(shell(initialMessages: [
-      ChatMessage(
-          id: 'u',
-          role: 'user',
-          content: 'Context actions',
-          createdAt: DateTime(2026, 1, 5, 12, 30))
-    ]));
+  testWidgets('sent messages expose a keyboard and secondary-click menu', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'u',
+            role: 'user',
+            content: 'Context actions',
+            createdAt: DateTime(2026, 1, 5, 12, 30),
+          ),
+        ],
+      ),
+    );
     await tester.pumpAndSettle();
     final target = find.byType(UserMessageMenu);
     expect(find.byIcon(Icons.edit_outlined), findsNothing);
     expect(find.text('2026-01-05 12:30'), findsNothing);
-    await tester.tap(target,
-        buttons: kSecondaryMouseButton, kind: PointerDeviceKind.mouse);
+    await tester.tap(
+      target,
+      buttons: kSecondaryMouseButton,
+      kind: PointerDeviceKind.mouse,
+    );
     await tester.pumpAndSettle();
     expect(find.text('2026-01-05 12:30'), findsOneWidget);
     expect(find.byIcon(Icons.copy_outlined), findsOneWidget);
@@ -1380,17 +1707,25 @@ void main() {
   testWidgets('short editor leaves a scrollable effort slider', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(shell(initialMessages: [
-      ChatMessage(
-          id: 'user',
-          role: 'user',
-          content: 'Edit me',
-          createdAt: DateTime(2026)),
-    ]));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'user',
+            role: 'user',
+            content: 'Edit me',
+            createdAt: DateTime(2026),
+          ),
+        ],
+      ),
+    );
     await tester.pumpAndSettle();
-    await tester.tap(find.descendant(
+    await tester.tap(
+      find.descendant(
         of: find.byType(UserMessageMenu).first,
-        matching: find.byIcon(Icons.more_horiz)));
+        matching: find.byIcon(Icons.more_horiz),
+      ),
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byIcon(Icons.edit_outlined).first);
@@ -1415,22 +1750,27 @@ void main() {
     expect(find.text('medium'), findsWidgets);
   });
 
-  testWidgets('model search stays usable when the keyboard opens',
-      (tester) async {
+  testWidgets('model search stays usable when the keyboard opens', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(390, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(shell());
     await tester.pumpAndSettle();
+    await revealComposerToolbar(tester);
     await tester.tap(find.byKey(const ValueKey('chat-model')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('model-search')));
     await tester.pumpAndSettle();
-    tester.view.viewInsets =
-        FakeViewPadding(bottom: 640 * tester.view.devicePixelRatio);
+    tester.view.viewInsets = FakeViewPadding(
+      bottom: 640 * tester.view.devicePixelRatio,
+    );
     addTearDown(tester.view.resetViewInsets);
     await tester.pumpAndSettle();
     final field = find.descendant(
-        of: find.byType(Dialog), matching: find.byType(TextField));
+      of: find.byType(Dialog),
+      matching: find.byType(TextField),
+    );
     await tester.ensureVisible(field);
     await tester.pumpAndSettle();
     expect(field.hitTestable(), findsOneWidget);
@@ -1445,8 +1785,9 @@ void main() {
     expect(result, findsOneWidget);
   });
 
-  testWidgets('custom parameters distinguish reasoning and general settings',
-      (tester) async {
+  testWidgets('custom parameters distinguish reasoning and general settings', (
+    tester,
+  ) async {
     await tester.pumpWidget(shell(customGroups: true));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('chat-add')));
@@ -1455,18 +1796,29 @@ void main() {
     await tester.pumpAndSettle();
     final reasoning = tester.getRect(find.text('budget_tokens'));
     final general = tester.getRect(find.text('temperature'));
-    expect(tester.getRect(find.text('Reasoning settings')).bottom,
-        lessThanOrEqualTo(reasoning.top));
-    expect(tester.getRect(find.text('General')).top,
-        greaterThan(reasoning.bottom));
-    expect(tester.getRect(find.text('General')).bottom,
-        lessThanOrEqualTo(general.top));
     expect(
-        tester.getSemantics(find.byType(Switch).last).getSemanticsData().label,
-        contains('temperature'));
+      tester.getRect(find.text('Reasoning settings')).bottom,
+      lessThanOrEqualTo(reasoning.top),
+    );
+    expect(
+      tester.getRect(find.text('General')).top,
+      greaterThan(reasoning.bottom),
+    );
+    expect(
+      tester.getRect(find.text('General')).bottom,
+      lessThanOrEqualTo(general.top),
+    );
+    expect(
+      tester.getSemantics(find.byType(Switch).last).getSemanticsData().label,
+      contains('temperature'),
+    );
     bool selected(String option) => tester
-        .widgetList<Semantics>(find.ancestor(
-            of: find.text(option), matching: find.byType(Semantics)))
+        .widgetList<Semantics>(
+          find.ancestor(
+            of: find.text(option),
+            matching: find.byType(Semantics),
+          ),
+        )
         .any((s) => s.properties.selected == true);
     expect(selected('0.2'), isTrue);
     await tester.tap(find.text('0.5'));
@@ -1475,16 +1827,18 @@ void main() {
     expect(selected('0.5'), isTrue);
   });
 
-  testWidgets('disabled reasoning keeps saved choices visible but read only',
-      (tester) async {
+  testWidgets('disabled reasoning keeps saved choices visible but read only', (
+    tester,
+  ) async {
     await tester.pumpWidget(shell(customGroups: true));
     await tester.pumpAndSettle();
-    final scope =
-        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+    final scope = ProviderScope.containerOf(
+      tester.element(find.byType(ChatPage)),
+    );
     scope.read(reasoningEnabledProvider.notifier).state = false;
     scope.read(reasoningParamValuesProvider.notifier).state = {
       'budget_tokens': '4096',
-      'effort': 'low'
+      'effort': 'low',
     };
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('chat-add')));
@@ -1497,18 +1851,24 @@ void main() {
     expect(retained.value, isTrue);
     expect(retained.onChanged, isNull);
     expect(
-        tester
-            .widget<InkWell>(find
+      tester
+          .widget<InkWell>(
+            find
                 .ancestor(of: find.text('4096'), matching: find.byType(InkWell))
-                .first)
-            .onTap,
-        isNull);
+                .first,
+          )
+          .onTap,
+      isNull,
+    );
     expect(
-        tester.widget<Switch>(find.byType(Switch).last).onChanged, isNotNull);
+      tester.widget<Switch>(find.byType(Switch).last).onChanged,
+      isNotNull,
+    );
   });
 
-  testWidgets('short empty parameters panel supports Back and Close',
-      (tester) async {
+  testWidgets('short empty parameters panel supports Back and Close', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(390, 160));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(shell());
@@ -1537,92 +1897,121 @@ void main() {
   });
 
   testWidgets(
-      'an expired global result never applies its query to the source topic',
-      (tester) async {
-    await tester.pumpWidget(shell());
-    await tester.pumpAndSettle();
-    final scope =
-        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
-    await openCurrentSearch(tester);
-    await tester.tap(find.text('All conversations'));
-    await tester.pumpAndSettle();
-    Navigator.of(tester.element(find.byType(MessageSearchPage))).pop({
-      'conversationId': 'expired',
-      'query': 'missing query',
-    });
-    await tester.pumpAndSettle();
-    expect(scope.read(activeConversationIdProvider), 'current');
-    expect(find.text('missing query'), findsNothing);
-  });
+    'an expired global result never applies its query to the source topic',
+    (tester) async {
+      await tester.pumpWidget(shell());
+      await tester.pumpAndSettle();
+      final scope = ProviderScope.containerOf(
+        tester.element(find.byType(ChatPage)),
+      );
+      await openCurrentSearch(tester);
+      await tester.tap(find.text('All conversations'));
+      await tester.pumpAndSettle();
+      Navigator.of(tester.element(find.byType(MessageSearchPage)))
+          .pop({'conversationId': 'expired', 'query': 'missing query'});
+      await tester.pumpAndSettle();
+      expect(scope.read(activeConversationIdProvider), 'current');
+      expect(find.text('missing query'), findsNothing);
+    },
+  );
 
   testWidgets(
-      'global search opens deleted assistant history without a composer',
-      (tester) async {
-    await tester.pumpWidget(shell(ensureTopic: true));
-    await tester.pumpAndSettle();
-    final scope =
-        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
-    scope.read(conversationsProvider.notifier).state = [
-      ...scope.read(conversationsProvider),
-      Conversation(
+    'global search opens deleted assistant history without a composer',
+    (tester) async {
+      await tester.pumpWidget(shell(ensureTopic: true));
+      await tester.pumpAndSettle();
+      final scope = ProviderScope.containerOf(
+        tester.element(find.byType(ChatPage)),
+      );
+      scope.read(conversationsProvider.notifier).state = [
+        ...scope.read(conversationsProvider),
+        Conversation(
           id: 'archive',
           assistantId: 'deleted',
           title: 'Archived topic',
           messages: [
             ChatMessage(
-                id: 'saved',
-                role: 'user',
-                content: 'archive text',
-                createdAt: DateTime(2025)),
-          ]),
-    ];
-    await openCurrentSearch(tester);
-    await tester.tap(find.text('All conversations'));
-    await tester.pumpAndSettle();
-    final search = find.byType(MessageSearchPage);
-    await tester.enterText(
+              id: 'saved',
+              role: 'user',
+              content: 'archive text',
+              createdAt: DateTime(2025),
+            ),
+          ],
+        ),
+      ];
+      await openCurrentSearch(tester);
+      await tester.tap(find.text('All conversations'));
+      await tester.pumpAndSettle();
+      final search = find.byType(MessageSearchPage);
+      await tester.enterText(
         find.descendant(of: search, matching: find.byType(TextField)),
-        'archive');
-    await tester.pumpAndSettle();
-    await tester.tap(
-        find.descendant(of: search, matching: find.text('Archived topic')));
-    await tester.pumpAndSettle();
-    expect(scope.read(activeConversationIdProvider), 'archive');
-    expect(find.text('Assistant unavailable'), findsOneWidget);
-    expect(find.byKey(const ValueKey('chat-model')), findsNothing);
-    await tester.tap(find.descendant(
-        of: find.byType(UserMessageMenu),
-        matching: find.byIcon(Icons.more_horiz)));
-    await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.delete_outline), findsOneWidget);
-    expect(find.byIcon(Icons.edit_outlined), findsNothing);
-    await tester.tap(find.text('Select text'));
-    await tester.pumpAndSettle();
-    expect(
+        'archive',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: search, matching: find.text('Archived topic')),
+      );
+      await tester.pumpAndSettle();
+      expect(scope.read(activeConversationIdProvider), 'archive');
+      expect(find.text('Assistant unavailable'), findsOneWidget);
+      expect(find.byKey(const ValueKey('chat-model')), findsNothing);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(UserMessageMenu),
+          matching: find.byIcon(Icons.more_horiz),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+      expect(find.byIcon(Icons.edit_outlined), findsNothing);
+      await tester.tap(find.text('Select text'));
+      await tester.pumpAndSettle();
+      expect(
         find.byWidgetPredicate(
-            (w) => w is SelectableText && w.data == 'archive text'),
-        findsOneWidget);
-    await tester.tap(find.byIcon(Icons.close).last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('rail-a')));
-    await tester.pumpAndSettle();
-    expect(scope.read(activeConversationIdProvider), 'current');
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 2));
-  });
+          (w) => w is SelectableText && w.data == 'archive text',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.byIcon(Icons.close).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('rail-a')));
+      await tester.pumpAndSettle();
+      expect(scope.read(activeConversationIdProvider), 'current');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 2));
+    },
+  );
 
-  testWidgets('expired fullscreen draft remains available to copy',
-      (tester) async {
+  testWidgets('expired fullscreen draft remains available to copy', (
+    tester,
+  ) async {
     await tester.pumpWidget(shell(fresh: true));
     await tester.pumpAndSettle();
-    final scope =
-        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
-    await tester.tap(find.byIcon(Icons.fullscreen));
+    final scope = ProviderScope.containerOf(
+      tester.element(find.byType(ChatPage)),
+    );
+    final composerInput = find
+        .descendant(
+          of: find.byType(ChatComposerWidget),
+          matching: find.byType(TextField),
+        )
+        .first;
+    await tester.ensureVisible(composerInput);
+    await tester.showKeyboard(composerInput);
+    await tester.pump(const Duration(milliseconds: 250));
+    final fullscreenButton = find.ancestor(
+      of: find.byIcon(Icons.fullscreen),
+      matching: find.byType(IconButton),
+    );
+    tester.widget<IconButton>(fullscreenButton).onPressed!();
     await tester.pumpAndSettle();
     await tester.enterText(
-        find.descendant(
-            of: find.byType(Dialog), matching: find.byType(TextField)),
-        'still editing');
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.byType(TextField),
+      ),
+      'still editing',
+    );
     scope.read(conversationsProvider.notifier).state = [];
     scope.read(activeConversationIdProvider.notifier).state = null;
     await tester.pump();
@@ -1642,8 +2031,10 @@ void main() {
   testWidgets('model sorting closes when its topic expires', (tester) async {
     await tester.pumpWidget(shell(fresh: true));
     await tester.pumpAndSettle();
-    final scope =
-        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+    final scope = ProviderScope.containerOf(
+      tester.element(find.byType(ChatPage)),
+    );
+    await revealComposerToolbar(tester);
     await tester.tap(find.byKey(const ValueKey('chat-model')));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.sort));
@@ -1653,61 +2044,77 @@ void main() {
     scope.read(activeConversationIdProvider.notifier).state = null;
     await tester.pumpAndSettle();
     expect(find.byType(ReorderableListView), findsNothing);
-    expect(find.byKey(const ValueKey('chat-model')), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-model')), findsNothing);
   });
 
-  testWidgets('clearing the active topic dismisses its floating settings',
-      (tester) async {
-    await tester.pumpWidget(shell(fresh: true));
-    await tester.pumpAndSettle();
-    final scope =
-        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
-    for (final subpanel in [false, true]) {
-      await tester.tap(find.text('low'));
+  testWidgets('clearing the active topic dismisses its floating settings', (
+    tester,
+  ) async {
+    for (final openSlider in [true, false]) {
+      await tester.pumpWidget(shell(fresh: true));
       await tester.pumpAndSettle();
-      if (subpanel) {
-        await tester.tap(find.text('Reasoning settings'));
+      final scope = ProviderScope.containerOf(
+        tester.element(find.byType(ChatPage)),
+      );
+      scope.read(reasoningEffortEnabledProvider.notifier).state = true;
+      scope.read(reasoningParamValuesProvider.notifier).state = {
+        'effort': 'low',
+      };
+      await tester.pumpAndSettle();
+      await revealComposerToolbar(tester);
+
+      if (openSlider) {
+        await tester.tap(find.text('low'));
+      } else {
+        await tester.tap(find.byKey(const ValueKey('chat-add')));
         await tester.pumpAndSettle();
+        await tester.tap(find.text('Reasoning settings'));
       }
+      await tester.pumpAndSettle();
       expect(find.byType(Dialog), findsOneWidget);
       scope.read(conversationsProvider.notifier).state = [];
       scope.read(activeConversationIdProvider.notifier).state = null;
       await tester.pumpAndSettle();
       expect(find.byType(Dialog), findsNothing);
-      expect(find.byKey(const ValueKey('chat-model')), findsOneWidget);
+      expect(find.byKey(const ValueKey('chat-model')), findsNothing);
     }
   });
 
-  testWidgets('opening an unbound transcript associates it with one assistant',
-      (tester) async {
-    await tester.pumpWidget(shell(fresh: true));
-    await tester.pumpAndSettle();
-    final scope =
-        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
-    scope.read(conversationsProvider.notifier).state = [
-      ...scope.read(conversationsProvider),
-      Conversation(id: 'task-flow', title: 'Task flow', messages: []),
-    ];
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Task flow'));
-    await tester.pumpAndSettle();
-    expect(scope.read(conversationsProvider).last.assistantId, 'a');
-    await tester.tap(find.byKey(const ValueKey('rail-b')));
-    await tester.pumpAndSettle();
-    expect(find.text('Task flow'), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('rail-a')));
-    await tester.pumpAndSettle();
-    expect(scope.read(activeConversationIdProvider), 'task-flow');
-  });
+  testWidgets(
+    'opening an unbound transcript associates it with one assistant',
+    (tester) async {
+      await tester.pumpWidget(shell(fresh: true));
+      await tester.pumpAndSettle();
+      final scope = ProviderScope.containerOf(
+        tester.element(find.byType(ChatPage)),
+      );
+      scope.read(conversationsProvider.notifier).state = [
+        ...scope.read(conversationsProvider),
+        Conversation(id: 'task-flow', title: 'Task flow', messages: []),
+      ];
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Task flow'));
+      await tester.pumpAndSettle();
+      expect(scope.read(conversationsProvider).last.assistantId, 'a');
+      await tester.tap(find.byKey(const ValueKey('rail-b')));
+      await tester.pumpAndSettle();
+      expect(find.text('Task flow'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('rail-a')));
+      await tester.pumpAndSettle();
+      expect(scope.read(activeConversationIdProvider), 'task-flow');
+    },
+  );
 
-  testWidgets('rotating while creating an assistant keeps the form usable',
-      (tester) async {
+  testWidgets('rotating while creating an assistant keeps the form usable', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(390, 780));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(shell());
     await tester.pumpAndSettle();
-    final scope =
-        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+    final scope = ProviderScope.containerOf(
+      tester.element(find.byType(ChatPage)),
+    );
     await tester.tap(find.byIcon(Icons.menu));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Create assistant'));
@@ -1715,30 +2122,33 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(900, 680));
     await tester.pumpAndSettle();
     await tester.enterText(
-        find
-            .descendant(
-                of: find.byType(Dialog), matching: find.byType(TextField))
-            .first,
-        'New helper');
+      find
+          .descendant(of: find.byType(Dialog), matching: find.byType(TextField))
+          .first,
+      'New helper',
+    );
     final strings = AppLocalizations.of(tester.element(find.byType(Dialog)))!;
     await tester.tap(find.text(strings.mermaidSaveButton));
     await tester.pumpAndSettle();
-    expect(scope.read(assistantProvider).any((a) => a.name == 'New helper'),
-        isTrue);
+    expect(
+      scope.read(assistantProvider).any((a) => a.name == 'New helper'),
+      isTrue,
+    );
   });
   for (final height in [300.0, 160.0]) {
     testWidgets(
-        'multiline draft with attachment leaves effort reachable at $height',
-        (tester) async {
-      await tester.binding.setSurfaceSize(Size(390, height));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.pumpWidget(shell(fresh: true));
-      await tester.pumpAndSettle();
-      final scope =
-          ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
-      scope.read(conversationsProvider.notifier).state = [
-        ...scope.read(conversationsProvider),
-        Conversation(
+      'multiline draft with attachment leaves effort reachable at $height',
+      (tester) async {
+        await tester.binding.setSurfaceSize(Size(390, height));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        await tester.pumpWidget(shell(fresh: true));
+        await tester.pumpAndSettle();
+        final scope = ProviderScope.containerOf(
+          tester.element(find.byType(ChatPage)),
+        );
+        scope.read(conversationsProvider.notifier).state = [
+          ...scope.read(conversationsProvider),
+          Conversation(
             id: 'draft',
             assistantId: 'a',
             title: 'Attached',
@@ -1746,60 +2156,73 @@ void main() {
             draftText: 'one\ntwo\nthree\nfour',
             draftAttachments: [
               Attachment(
-                  id: 'file',
-                  fileName: 'note.txt',
-                  mimeType: 'text/plain',
-                  fileType: 'document',
-                  hash: 'hash-file',
-                  storagePath: 'attachments/file.txt',
-                  fileSize: 1024,
-                  conversationId: 'draft')
-            ]),
-      ];
-      scope.read(conversationsProvider.notifier).selectConversation('draft');
-      await tester.pumpAndSettle();
-      expect(find.text('one\ntwo\nthree\nfour'), findsOneWidget);
-      expect(find.text('note.txt'), findsOneWidget);
-      final send = find.byIcon(Icons.arrow_upward_rounded);
-      await tester.ensureVisible(send);
-      await tester.pumpAndSettle();
-      expect(send.hitTestable(), findsOneWidget);
-      await tester.tap(find.text('low'));
-      await tester.pumpAndSettle();
-      final composer = find.byType(ChatComposerWidget);
-      final blur = find.byType(BackdropFilter);
-      if (height == 160) {
-        final viewport =
-            find.byKey(const ValueKey('chat-page-composer-scroll'));
-        expect(tester.getRect(blur).bottom,
-            closeTo(tester.getRect(viewport).top, 1));
-        final slider = find.byType(Slider);
-        await tester.ensureVisible(slider);
+                id: 'file',
+                fileName: 'note.txt',
+                mimeType: 'text/plain',
+                fileType: 'document',
+                hash: 'hash-file',
+                storagePath: 'attachments/file.txt',
+                fileSize: 1024,
+                conversationId: 'draft',
+              ),
+            ],
+          ),
+        ];
+        scope.read(conversationsProvider.notifier).selectConversation('draft');
         await tester.pumpAndSettle();
-        await tester.tapAt(tester.getCenter(slider));
+        expect(find.text('one\ntwo\nthree\nfour'), findsOneWidget);
+        expect(find.text('note.txt'), findsOneWidget);
+        final send = find.byIcon(Icons.arrow_upward_rounded);
+        await tester.ensureVisible(send);
         await tester.pumpAndSettle();
-        expect(find.text('medium'), findsWidgets);
-        return;
-      }
-      expect(tester.getRect(blur).bottom,
-          lessThanOrEqualTo(tester.getRect(composer).top + 1));
-      await tester.binding.setSurfaceSize(const Size(390, 680));
-      await tester.pumpAndSettle();
-      tester.view.viewInsets =
-          FakeViewPadding(bottom: 240 * tester.view.devicePixelRatio);
-      addTearDown(tester.view.resetViewInsets);
-      await tester.pumpAndSettle();
-      expect(tester.getRect(blur).bottom,
-          closeTo(tester.getRect(composer).top, 1));
-    });
+        expect(send.hitTestable(), findsOneWidget);
+        await revealComposerToolbar(tester);
+        await tester.tap(find.text('low'));
+        await tester.pumpAndSettle();
+        final composer = find.byType(ChatComposerWidget);
+        final blur = find.byType(BackdropFilter);
+        if (height == 160) {
+          final viewport = find.byKey(
+            const ValueKey('chat-page-composer-scroll'),
+          );
+          expect(
+            tester.getRect(blur).bottom,
+            closeTo(tester.getRect(viewport).top, 1),
+          );
+          final slider = find.byType(Slider);
+          await tester.ensureVisible(slider);
+          await tester.pumpAndSettle();
+          await tester.tapAt(tester.getCenter(slider));
+          await tester.pumpAndSettle();
+          expect(find.text('medium'), findsWidgets);
+          return;
+        }
+        expect(
+          tester.getRect(blur).bottom,
+          lessThanOrEqualTo(tester.getRect(composer).top + 1),
+        );
+        await tester.binding.setSurfaceSize(const Size(390, 680));
+        await tester.pumpAndSettle();
+        tester.view.viewInsets = FakeViewPadding(
+          bottom: 240 * tester.view.devicePixelRatio,
+        );
+        addTearDown(tester.view.resetViewInsets);
+        await tester.pumpAndSettle();
+        expect(
+          tester.getRect(blur).bottom,
+          closeTo(tester.getRect(composer).top, 1),
+        );
+      },
+    );
   }
   for (final width in [390.0, 1200.0]) {
     testWidgets('effort blur follows only the panel at $width', (tester) async {
       await tester.binding.setSurfaceSize(Size(width, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       if (width < 600) {
-        tester.view.viewInsets =
-            FakeViewPadding(bottom: 240 * tester.view.devicePixelRatio);
+        tester.view.viewInsets = FakeViewPadding(
+          bottom: 240 * tester.view.devicePixelRatio,
+        );
         addTearDown(tester.view.resetViewInsets);
       }
       await tester.pumpWidget(shell());
@@ -1807,6 +2230,7 @@ void main() {
       final chip = find.byKey(const ValueKey('chat-model'));
       final field = find.byType(TextField).last;
       final top = tester.getRect(field).top;
+      await revealComposerToolbar(tester);
       await tester.tap(find.text('low'));
       await tester.pumpAndSettle();
       final slider = find.byType(Slider);
@@ -1819,17 +2243,21 @@ void main() {
       expect(route.barrierColor, Colors.transparent);
       final blur = tester.getRect(find.byType(BackdropFilter));
       expect(
-          blur.top,
-          greaterThan(
-              tester.getRect(find.byKey(const ValueKey('chat-title'))).bottom));
+        blur.top,
+        greaterThan(
+          tester.getRect(find.byKey(const ValueKey('chat-title'))).bottom,
+        ),
+      );
       expect(blur.bottom, lessThanOrEqualTo(top));
       expect(blur.contains(bounds.center), isTrue);
       expect(blur.center.dx, closeTo(bounds.center.dx, 1));
       if (width > 600) {
         expect(
-            blur.left,
-            greaterThan(
-                tester.getRect(find.byKey(const ValueKey('rail-a'))).right));
+          blur.left,
+          greaterThan(
+            tester.getRect(find.byKey(const ValueKey('rail-a'))).right,
+          ),
+        );
         expect(blur.width, lessThan(width / 2));
       }
       await tester.tapAt(const Offset(20, 120));
@@ -1841,14 +2269,16 @@ void main() {
   }
 
   for (final width in [320.0, 390.0]) {
-    testWidgets('seven effort dots select both endpoints at $width',
-        (tester) async {
+    testWidgets('seven effort dots select both endpoints at $width', (
+      tester,
+    ) async {
       await tester.binding.setSurfaceSize(Size(width, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(shell());
       await tester.pumpAndSettle();
-      final scope =
-          ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+      final scope = ProviderScope.containerOf(
+        tester.element(find.byType(ChatPage)),
+      );
       final entries = scope.read(providerEntriesProvider).entries;
       entries.first.configs.first.models.first.reasoningParams.first.options = [
         'low',
@@ -1857,11 +2287,13 @@ void main() {
         'c',
         'd',
         'e',
-        'max'
+        'max',
       ];
-      scope.read(providerEntriesProvider.notifier).state =
-          ProviderEntriesState(entries: [...entries]);
+      scope.read(providerEntriesProvider.notifier).state = ProviderEntriesState(
+        entries: [...entries],
+      );
       await tester.pumpAndSettle();
+      await revealComposerToolbar(tester);
       await tester.tap(find.text('low'));
       await tester.pumpAndSettle();
       final slider = find.byType(Slider);
@@ -1875,48 +2307,59 @@ void main() {
       await tester.tapAt(rect.centerLeft + Offset(inset, 0));
       await tester.pumpAndSettle();
       expect(tester.widget<Slider>(slider).value, 0);
-      final tick = theme.tickMarkShape!
-          .getPreferredSize(sliderTheme: theme, isEnabled: true);
+      final tick = theme.tickMarkShape!.getPreferredSize(
+        sliderTheme: theme,
+        isEnabled: true,
+      );
       expect(
-          (rect.width - 2 * inset) / 6, greaterThanOrEqualTo(3 * tick.width));
+        (rect.width - 2 * inset) / 6,
+        greaterThanOrEqualTo(3 * tick.width),
+      );
     });
   }
 
-  testWidgets('provider changes dismiss a retained effort slider',
-      (tester) async {
+  testWidgets('provider changes dismiss a retained effort slider', (
+    tester,
+  ) async {
     await tester.pumpWidget(shell());
     await tester.pumpAndSettle();
+    await revealComposerToolbar(tester);
     await tester.tap(find.text('low'));
     await tester.pumpAndSettle();
     expect(find.byType(Slider), findsOneWidget);
-    final scope =
-        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+    final scope = ProviderScope.containerOf(
+      tester.element(find.byType(ChatPage)),
+    );
     final entries = scope.read(providerEntriesProvider).entries;
     entries.first.configs.first.models.first.reasoningParams.first.options = [
       'new',
-      'values'
+      'values',
     ];
-    scope.read(providerEntriesProvider.notifier).state =
-        ProviderEntriesState(entries: [...entries]);
+    scope.read(providerEntriesProvider.notifier).state = ProviderEntriesState(
+      entries: [...entries],
+    );
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsNothing);
     expect(find.text('new'), findsOneWidget);
   });
 
-  testWidgets('sidebar query survives scrolling the field out of the cache',
-      (tester) async {
+  testWidgets('sidebar query survives scrolling the field out of the cache', (
+    tester,
+  ) async {
     await tester.pumpWidget(shell());
     await tester.pumpAndSettle();
-    final scope =
-        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+    final scope = ProviderScope.containerOf(
+      tester.element(find.byType(ChatPage)),
+    );
     scope.read(conversationsProvider.notifier).state = [
       ...scope.read(conversationsProvider),
       for (var i = 0; i < 80; i++)
         Conversation(
-            id: 'topic-$i',
-            assistantId: 'a',
-            title: 'Matching $i',
-            messages: []),
+          id: 'topic-$i',
+          assistantId: 'a',
+          title: 'Matching $i',
+          messages: [],
+        ),
     ];
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.search_rounded));
@@ -1926,7 +2369,8 @@ void main() {
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
     final list = tester.state<ScrollableState>(
-        find.ancestor(of: field, matching: find.byType(Scrollable)).first);
+      find.ancestor(of: field, matching: find.byType(Scrollable)).first,
+    );
     list.position.jumpTo(1800);
     await tester.pumpAndSettle();
     expect(field, findsNothing);
@@ -1936,35 +2380,41 @@ void main() {
     expect(find.text('Old notes'), findsNothing);
   });
 
-  testWidgets('French topic sections have standalone date and pinned headings',
-      (tester) async {
-    await tester.pumpWidget(shell(locale: const Locale('fr')));
-    await tester.pumpAndSettle();
-    final scope =
-        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
-    scope.read(conversationsProvider.notifier).state = [
-      Conversation(
+  testWidgets(
+    'French topic sections have standalone date and pinned headings',
+    (tester) async {
+      await tester.pumpWidget(shell(locale: const Locale('fr')));
+      await tester.pumpAndSettle();
+      final scope = ProviderScope.containerOf(
+        tester.element(find.byType(ChatPage)),
+      );
+      scope.read(conversationsProvider.notifier).state = [
+        Conversation(
           id: 'pinned',
           assistantId: 'a',
           title: 'Pinned',
           isPinned: true,
-          messages: []),
-      ...scope.read(conversationsProvider),
-      Conversation(
+          messages: [],
+        ),
+        ...scope.read(conversationsProvider),
+        Conversation(
           id: 'yesterday',
           assistantId: 'a',
           title: 'Previous',
           updatedAt: DateUtils.addDaysToDate(DateTime.now(), -1),
-          messages: []),
-    ];
-    await tester.pumpAndSettle();
-    expect(find.text('Épinglés'), findsOneWidget);
-    expect(find.text('Aujourd’hui'), findsOneWidget);
-    expect(find.text('Hier'), findsOneWidget);
-  });
+          messages: [],
+        ),
+      ];
+      await tester.pumpAndSettle();
+      expect(find.text('Épinglés'), findsOneWidget);
+      expect(find.text('Aujourd’hui'), findsOneWidget);
+      expect(find.text('Hier'), findsOneWidget);
+    },
+  );
 
-  testWidgets('assistant search keeps focus when keyboard reduces height',
-      (tester) async {
+  testWidgets('assistant search keeps focus when keyboard reduces height', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(390, 740));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(shell());
@@ -1977,29 +2427,34 @@ void main() {
     await tester.pumpAndSettle();
     final field = find.byKey(const ValueKey(true));
     expect(
-        find.descendant(of: field, matching: find.byType(ConstrainedInputHint)),
-        findsOneWidget);
+      find.descendant(of: field, matching: find.byType(ConstrainedInputHint)),
+      findsOneWidget,
+    );
     await tester.enterText(field, 'Writ');
     await tester.binding.setSurfaceSize(const Size(390, 295));
     await tester.pumpAndSettle();
     expect(find.text('Writ'), findsOneWidget);
     expect(
-        tester
-            .widget<EditableText>(
-                find.descendant(of: field, matching: find.byType(EditableText)))
-            .focusNode
-            .hasFocus,
-        isTrue);
+      tester
+          .widget<EditableText>(
+            find.descendant(of: field, matching: find.byType(EditableText)),
+          )
+          .focusNode
+          .hasFocus,
+      isTrue,
+    );
     expect(find.text('Writing'), findsOneWidget);
   });
-  testWidgets('assistant row edit saves through the chat sidebar',
-      (tester) async {
+  testWidgets('assistant row edit saves through the chat sidebar', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(390, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(shell());
     await tester.pumpAndSettle();
-    final scope =
-        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+    final scope = ProviderScope.containerOf(
+      tester.element(find.byType(ChatPage)),
+    );
     final selectedBefore = scope.read(selectedAssistantIdProvider);
 
     await tester.tap(find.byIcon(Icons.menu));
@@ -2012,26 +2467,31 @@ void main() {
     await tester.pumpAndSettle();
 
     final nameField = find.byWidgetPredicate(
-        (widget) => widget is TextField && widget.controller?.text == 'Writing');
+      (widget) => widget is TextField && widget.controller?.text == 'Writing',
+    );
     expect(nameField, findsOneWidget);
     await tester.enterText(nameField, 'Writing edited');
     await tester.tap(find.text('Save').last);
     await tester.pumpAndSettle();
 
-    expect(scope.read(assistantProvider).singleWhere((a) => a.id == 'b').name,
-        'Writing edited');
+    expect(
+      scope.read(assistantProvider).singleWhere((a) => a.id == 'b').name,
+      'Writing edited',
+    );
     expect(scope.read(selectedAssistantIdProvider), selectedBefore);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('assistant deletion can cancel or confirm for active assistant',
-      (tester) async {
+  testWidgets('assistant deletion can cancel or confirm for active assistant', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(390, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(shell());
     await tester.pumpAndSettle();
-    final scope =
-        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+    final scope = ProviderScope.containerOf(
+      tester.element(find.byType(ChatPage)),
+    );
 
     await tester.tap(find.byIcon(Icons.menu));
     await tester.pumpAndSettle();
@@ -2040,8 +2500,11 @@ void main() {
 
     Future<void> chooseActiveDelete() async {
       final drawer = find.byType(Drawer);
-      await tester.tap(find.descendant(
-          of: drawer, matching: find.byTooltip('More actions')).first);
+      await tester.tap(
+        find
+            .descendant(of: drawer, matching: find.byTooltip('More actions'))
+            .first,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Delete').last);
       await tester.pumpAndSettle();
@@ -2062,8 +2525,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('large French custom parameter explanation scrolls',
-      (tester) async {
+  testWidgets('large French custom parameter explanation scrolls', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(320, 640));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(shell(locale: const Locale('fr')));

@@ -70,6 +70,8 @@ void main() {
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
 
+    expect(find.byKey(const ValueKey('chat-model')), findsOneWidget);
+
     await tester.tap(find.byKey(const ValueKey('chat-add')));
     await tester.pumpAndSettle();
     final skillChip = find.byWidgetPredicate(

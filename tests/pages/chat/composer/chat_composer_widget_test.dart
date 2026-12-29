@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/widgets/chat_attachment_panel.dart';
@@ -32,37 +33,62 @@ Widget createChatTestApp({
       }),
     ],
     child: MaterialApp(
-        locale: locale,
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: const [
-          AppLocalizations.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        home: const ChatPage()),
+      locale: locale,
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      home: const ChatPage(),
+    ),
   );
 }
 
 void main() {
-  testWidgets('empty model panel scrolls and closes at large text sizes',
-      (tester) async {
+  testWidgets('compact send semantics report whether submission is enabled', (
+    tester,
+  ) async {
+    await tester.pumpWidget(createChatTestApp());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    final send = find.byKey(const ValueKey('chat-send'));
+    final semantics = tester.getSemantics(
+      find.ancestor(of: send, matching: find.byType(Semantics)).first,
+    );
+    expect(semantics.hasFlag(SemanticsFlag.hasEnabledState), isTrue);
+    expect(semantics.hasFlag(SemanticsFlag.isEnabled), isFalse);
+  });
+
+  testWidgets('empty model panel scrolls and closes at large text sizes', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(320, 340));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     tester.platformDispatcher.textScaleFactorTestValue = 4;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     SharedPreferences.setMockInitialValues({});
-    await tester.pumpWidget(ProviderScope(
+    await tester.pumpWidget(
+      ProviderScope(
         child: MaterialApp(
-            locale: const Locale('fr'),
-            supportedLocales: AppLocalizations.supportedLocales,
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            home: Scaffold(
-                body: ChatComposerWidget(
-                    onSend: (text, attachments) {},
-                    onStop: () {},
-                    onModelSelected: (_) {},
-                    onEnabledToolsChanged: (_) {})))));
+          locale: const Locale('fr'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(
+            body: ChatComposerWidget(
+              onSend: (text, attachments) {},
+              onStop: () {},
+              onModelSelected: (_) {},
+              onEnabledToolsChanged: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(TextField).first);
     await tester.pumpAndSettle();
     final chip = find.byKey(const ValueKey('chat-model'));
     await tester.ensureVisible(chip);
@@ -83,14 +109,8 @@ void main() {
     final english = lookupAppLocalizations(const Locale('en', 'US'));
     final chinese = lookupAppLocalizations(const Locale('zh', 'CN'));
 
-    expect(
-      english.chatAttachmentCameraFailed(details),
-      contains(details),
-    );
-    expect(
-      chinese.chatAttachmentCameraFailed(details),
-      contains(details),
-    );
+    expect(english.chatAttachmentCameraFailed(details), contains(details));
+    expect(chinese.chatAttachmentCameraFailed(details), contains(details));
     expect(
       english.chatAttachmentEditedImageSaveFailed(details),
       contains(details),
@@ -102,23 +122,25 @@ void main() {
   });
 
   testWidgets('chat attachment panel uses localized labels', (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      supportedLocales: AppLocalizations.supportedLocales,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      locale: const Locale('en', 'US'),
-      home: Builder(
-        builder: (context) => TextButton(
-          onPressed: () => showChatAttachmentPanel(
-            context: context,
-            onPickFromCamera: () {},
-            onPickFromGallery: () {},
-            onPickFromFilePicker: () {},
-            onPickFromAppFiles: () {},
+    await tester.pumpWidget(
+      MaterialApp(
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        locale: const Locale('en', 'US'),
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showChatAttachmentPanel(
+              context: context,
+              onPickFromCamera: () {},
+              onPickFromGallery: () {},
+              onPickFromFilePicker: () {},
+              onPickFromAppFiles: () {},
+            ),
+            child: const Text('Open attachments'),
           ),
-          child: const Text('Open attachments'),
         ),
       ),
-    ));
+    );
     await tester.tap(find.text('Open attachments'));
     await tester.pumpAndSettle();
     expect(find.text('Attach file'), findsOneWidget);
@@ -140,6 +162,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
+      await tester.tap(find.byType(TextField).first);
+      await tester.pump();
 
       // The reasoning button exists
       expect(find.text('推理'), findsOneWidget);
@@ -155,91 +179,90 @@ void main() {
       expect(find.text('推理设置'), findsOneWidget);
 
       // The disable hint should appear
-      expect(
-        find.textContaining('当前模型未配置推理参数'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('当前模型未配置推理参数'), findsOneWidget);
     });
 
     testWidgets(
-        'opening reasoning panel with unusable effort param heals stale '
-        'state (prunes value + resets effort flag)', (tester) async {
-      await setupSurface(tester);
-      SharedPreferences.setMockInitialValues({});
-      final container = ProviderContainer(
-        overrides: [
-          reasoningEnabledProvider.overrideWith((ref) => true),
-          reasoningEffortEnabledProvider.overrideWith((ref) => true),
-          reasoningParamValuesProvider.overrideWith(
-            (ref) => {'reasoning_effort': 'high'},
-          ),
-          conversationsProvider.overrideWith((ref) {
-            return ConversationsNotifier(ref);
-          }),
-          activeConversationIdProvider.overrideWith(
-            (ref) => 'test-conv-id',
-          ),
-          providerEntriesProvider.overrideWith((ref) {
-            return ProviderEntriesNotifier();
-          }),
-        ],
-      );
-      addTearDown(container.dispose);
+      'opening reasoning panel with unusable effort param heals stale '
+      'state (prunes value + resets effort flag)',
+      (tester) async {
+        await setupSurface(tester);
+        SharedPreferences.setMockInitialValues({});
+        final container = ProviderContainer(
+          overrides: [
+            reasoningEnabledProvider.overrideWith((ref) => true),
+            reasoningEffortEnabledProvider.overrideWith((ref) => true),
+            reasoningParamValuesProvider.overrideWith(
+              (ref) => {'reasoning_effort': 'high'},
+            ),
+            conversationsProvider.overrideWith((ref) {
+              return ConversationsNotifier(ref);
+            }),
+            activeConversationIdProvider.overrideWith((ref) => 'test-conv-id'),
+            providerEntriesProvider.overrideWith((ref) {
+              return ProviderEntriesNotifier();
+            }),
+          ],
+        );
+        addTearDown(container.dispose);
 
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: MaterialApp(
-            locale: const Locale('zh', 'CN'),
-            supportedLocales: AppLocalizations.supportedLocales,
-            localizationsDelegates: const [
-              AppLocalizations.delegate,
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
-            ],
-            home: Scaffold(
-              body: ChatComposerWidget(
-                onSend: (text, attachments) {},
-                onStop: () {},
-                modelNames: ['test-model'],
-                selectedModelIndex: 0,
-                onModelSelected: (idx) {},
-                onEnabledToolsChanged: (tools) {},
-                // 力度参数仅声明参数名（无选项值、非布尔）：不可用
-                reasoningParams: [
-                  ReasoningParam(
-                    paramName: 'reasoning_effort',
-                    isEffortParam: true,
-                    options: [],
-                  ),
-                ],
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              locale: const Locale('zh', 'CN'),
+              supportedLocales: AppLocalizations.supportedLocales,
+              localizationsDelegates: const [
+                AppLocalizations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              home: Scaffold(
+                body: ChatComposerWidget(
+                  onSend: (text, attachments) {},
+                  onStop: () {},
+                  modelNames: ['test-model'],
+                  selectedModelIndex: 0,
+                  onModelSelected: (idx) {},
+                  onEnabledToolsChanged: (tools) {},
+                  // 力度参数仅声明参数名（无选项值、非布尔）：不可用
+                  reasoningParams: [
+                    ReasoningParam(
+                      paramName: 'reasoning_effort',
+                      isEffortParam: true,
+                      options: [],
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
-      tester.takeException();
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        tester.takeException();
+        await tester.tap(find.byType(TextField).first);
+        await tester.pump();
 
-      // Open the reasoning panel
-      await tester.tap(find.text('推理'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.pump(const Duration(milliseconds: 100));
+        // Open the reasoning panel
+        await tester.tap(find.text('推理'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump(const Duration(milliseconds: 100));
 
-      // The effort switch (second switch) is disabled AND off
-      final effortSwitch = tester.widget<Switch>(find.byType(Switch).at(1));
-      expect(effortSwitch.onChanged, isNull);
-      expect(effortSwitch.value, isFalse);
+        // The effort switch (second switch) is disabled AND off
+        final effortSwitch = tester.widget<Switch>(find.byType(Switch).at(1));
+        expect(effortSwitch.onChanged, isNull);
+        expect(effortSwitch.value, isFalse);
 
-      // Self-heal: stale value pruned + effort flag reset in the providers
-      expect(container.read(reasoningParamValuesProvider), isEmpty);
-      expect(container.read(reasoningEffortEnabledProvider), isFalse);
-      // No usable params → reasoning flag also reset
-      expect(container.read(reasoningEnabledProvider), isFalse);
-    });
+        // Self-heal: stale value pruned + effort flag reset in the providers
+        expect(container.read(reasoningParamValuesProvider), isEmpty);
+        expect(container.read(reasoningEffortEnabledProvider), isFalse);
+        // No usable params → reasoning flag also reset
+        expect(container.read(reasoningEnabledProvider), isFalse);
+      },
+    );
   });
 
   // ═══════════════════════════════════════════════════════════
@@ -259,8 +282,9 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            streamingConversationsProvider
-                .overrideWith((ref) => {'test-conv-id'}),
+            streamingConversationsProvider.overrideWith(
+              (ref) => {'test-conv-id'},
+            ),
             conversationsProvider.overrideWith(
               (ref) => ConversationsNotifier(ref),
             ),
@@ -270,15 +294,16 @@ void main() {
             ),
           ],
           child: const MaterialApp(
-              locale: const Locale('zh', 'CN'),
-              supportedLocales: AppLocalizations.supportedLocales,
-              localizationsDelegates: const [
-                AppLocalizations.delegate,
-                GlobalMaterialLocalizations.delegate,
-                GlobalWidgetsLocalizations.delegate,
-                GlobalCupertinoLocalizations.delegate,
-              ],
-              home: ChatPage()),
+            locale: const Locale('zh', 'CN'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            home: ChatPage(),
+          ),
         ),
       );
       await tester.pump();
@@ -306,8 +331,9 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            streamingConversationsProvider
-                .overrideWith((ref) => {'test-conv-id'}),
+            streamingConversationsProvider.overrideWith(
+              (ref) => {'test-conv-id'},
+            ),
             conversationsProvider.overrideWith(
               (ref) => ConversationsNotifier(ref),
             ),
@@ -317,23 +343,44 @@ void main() {
             ),
           ],
           child: const MaterialApp(
-              locale: const Locale('zh', 'CN'),
-              supportedLocales: AppLocalizations.supportedLocales,
-              localizationsDelegates: const [
-                AppLocalizations.delegate,
-                GlobalMaterialLocalizations.delegate,
-                GlobalWidgetsLocalizations.delegate,
-                GlobalCupertinoLocalizations.delegate,
-              ],
-              home: ChatPage()),
+            locale: const Locale('zh', 'CN'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            home: ChatPage(),
+          ),
         ),
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
 
+      // A focused empty input expands the toolbar while generation is active.
+      await tester.tap(find.byType(TextField).first);
+      await tester.pump(const Duration(milliseconds: 250));
       // During streaming, stop button should be visible
-      expect(find.byIcon(Icons.stop_circle_outlined), findsOneWidget);
+      final stop = find.byKey(const ValueKey('chat-stop'));
+      expect(stop, findsOneWidget);
+      expect(tester.getSize(stop), const Size(48, 48));
+      final stopSemantics = tester.getSemantics(
+        find.ancestor(of: stop, matching: find.byType(Semantics)).first,
+      );
+      expect(stopSemantics.hasFlag(SemanticsFlag.isEnabled), isTrue);
+      final stopLayers = find.descendant(
+        of: stop,
+        matching: find.byType(Container),
+      );
+      final stopCircle = tester.widget<Container>(stopLayers.first);
+      expect(
+        (stopCircle.decoration! as BoxDecoration).color,
+        const Color(0xFF99B4EF),
+      );
+      expect(tester.getSize(stopLayers.at(1)), const Size(13, 13));
+      expect(tester.takeException(), isNull);
 
       // Send button should NOT be visible during streaming
       expect(find.byIcon(Icons.arrow_upward_rounded), findsNothing);
@@ -362,27 +409,30 @@ void main() {
           ProviderScope(
             overrides: [
               // Conversation "other-conv" is streaming, not "test-conv-id"
-              streamingConversationsProvider
-                  .overrideWith((ref) => {'other-conv'}),
+              streamingConversationsProvider.overrideWith(
+                (ref) => {'other-conv'},
+              ),
               conversationsProvider.overrideWith(
                 (ref) => ConversationsNotifier(ref),
               ),
-              activeConversationIdProvider
-                  .overrideWith((ref) => 'test-conv-id'),
+              activeConversationIdProvider.overrideWith(
+                (ref) => 'test-conv-id',
+              ),
               providerEntriesProvider.overrideWith(
                 (ref) => ProviderEntriesNotifier(),
               ),
             ],
             child: const MaterialApp(
-                locale: const Locale('zh', 'CN'),
-                supportedLocales: AppLocalizations.supportedLocales,
-                localizationsDelegates: const [
-                  AppLocalizations.delegate,
-                  GlobalMaterialLocalizations.delegate,
-                  GlobalWidgetsLocalizations.delegate,
-                  GlobalCupertinoLocalizations.delegate,
-                ],
-                home: ChatPage()),
+              locale: const Locale('zh', 'CN'),
+              supportedLocales: AppLocalizations.supportedLocales,
+              localizationsDelegates: const [
+                AppLocalizations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              home: ChatPage(),
+            ),
           ),
         );
         await tester.pump();
@@ -394,7 +444,7 @@ void main() {
         // The current conversation is NOT streaming — should show send button
         expect(find.byIcon(Icons.arrow_upward_rounded), findsOneWidget);
         // Should NOT show stop button
-        expect(find.byIcon(Icons.stop_circle_outlined), findsNothing);
+        expect(find.byKey(const ValueKey('chat-stop')), findsNothing);
       },
     );
   });
