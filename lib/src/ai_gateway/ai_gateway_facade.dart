@@ -1229,7 +1229,11 @@ class _LlmGatewayOAuthAuthorization
         if (kIsWeb) throw const AiGatewayOAuthException();
         return _LlmKiloDeviceAuthorization(
           account: account,
-          amazon: await _tokenClient.startAmazonQDevice(account.endpointConfig['region']),
+          amazon: await _tokenClient.startAmazonQDevice(
+          account.endpointConfig['region'],
+          startUrl: account.endpointConfig['idcStartUrl'],
+          oidcRegion: account.endpointConfig['idcRegion'],
+        ),
           tokenClient: _tokenClient,
           accountManagement: _accountManagement,
         );

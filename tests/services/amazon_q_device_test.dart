@@ -31,6 +31,25 @@ void main() {
     }));
   });
 
+  test('rejects a custom IdC origin before registration', () async {
+    await expectLater(AmazonQDeviceGrant.begin(dio, 'us-east-1',
+      startUrl: 'https://org.awsapps.com.example.org/start'), throwsFormatException);
+    expect(calls, isEmpty);
+  });
+
+  test('IdC uses the organization region independently of runtime', () async {
+    login = 'https://device.sso.us-west-2.amazonaws.com/';
+    const start = 'https://org.awsapps.com/start';
+    final grant = await AmazonQDeviceGrant.begin(dio, 'eu-central-1',
+      startUrl: start, oidcRegion: 'us-west-2');
+    final result = await grant.complete(CancelToken());
+    expect(calls.take(3).every((r) => r.uri.host == 'oidc.us-west-2.amazonaws.com'), isTrue);
+    expect(calls[1].data['startUrl'], start);
+    expect(result.bundle['authMethod'], 'idc');
+    expect(result.bundle['oidcRegion'], 'us-west-2');
+    expect(calls.last.uri.host, 'q.eu-central-1.amazonaws.com');
+  });
+
   test('rejects untrusted verification origins', () async {
     login = 'https://example.org/start/#/device';
     await expectLater(AmazonQDeviceGrant.begin(dio, 'us-east-1'), throwsFormatException);
