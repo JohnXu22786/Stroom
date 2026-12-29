@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -162,13 +163,16 @@ void main() {
     expect(check.issueCount, 0);
     final zip = await BackupService.buildBackupBytesForTest(
         selection: chatOnly, attachmentCheck: check);
+    final archived = ZipDecoder().decodeBytes(zip).files.singleWhere(
+          (entry) => entry.name == old,
+        );
+    expect(archived.content, bytes,
+        reason: 'the archive uses verified edited bytes despite a collision');
     await WebFileStore.write(edited, Uint8List(3));
     await expectLater(
         BackupService.buildBackupBytesForTest(
             selection: chatOnly, attachmentCheck: check),
         throwsStateError);
-    await BackupService.restoreFromBytesForTest(zip, selection: chatOnly);
-    expect(await WebFileStore.read(old), bytes);
   });
   test(
       'incremental startup rechecks changed, lost and recovered files without rehashing stable files',

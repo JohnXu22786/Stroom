@@ -785,7 +785,9 @@ class DirectoryStore {
       final dir = _directory!;
       final type = await FileSystemEntity.type(dir, followLinks: false);
       if (type == FileSystemEntityType.notFound) {
-        await Directory(dir).create();
+        if (write) {
+          await Directory(dir).create();
+        }
       } else if (type != FileSystemEntityType.directory) {
         throw StateError('Invalid storage root: $root');
       }
@@ -929,8 +931,19 @@ class _Session {
         }
       }
     } else {
+      final directoryPath = local(folder);
+      final type = await FileSystemEntity.type(
+        directoryPath,
+        followLinks: false,
+      );
+      if (type == FileSystemEntityType.notFound && folder.isEmpty) {
+        return result;
+      }
+      if (type != FileSystemEntityType.directory) {
+        throw DirectoryEntryUnavailable(folder);
+      }
       await for (final entity in Directory(
-        local(folder),
+        directoryPath,
       ).list(followLinks: false)) {
         final name = p.basename(entity.path);
         if (!strict && entity is Directory && name.startsWith(_temporary)) {
@@ -951,6 +964,17 @@ class _Session {
   }) async {
     final prefix = folder.isEmpty ? '' : '$folder/';
     if (web == null) {
+      if (folder.isEmpty &&
+          await FileSystemEntity.type(local(folder), followLinks: false) ==
+              FileSystemEntityType.notFound) {
+        return (
+          entries: const <_SnapshotEntry>[],
+          nextKey: null,
+          nativeIterator: null,
+          visited: 0,
+          done: true,
+        );
+      }
       final iterator = nativeIterator ??
           StreamIterator(Directory(local(folder)).list(followLinks: false));
       final entries = <_SnapshotEntry>[];

@@ -490,7 +490,6 @@ class DataSafetyManager {
 
       // 扫描附件与媒体目录
       final dirsToScan = [
-        if (includeAttachments) p.join(appDir, 'attachments'),
         p.join(appDir, 'pictures'),
         p.join(appDir, 'tts_audio'),
         p.join(appDir, 'videos'),
