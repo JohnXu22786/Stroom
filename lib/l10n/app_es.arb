@@ -2253,6 +2253,7 @@
   "audioPlayerEditSourceText": "Editar texto fuente",
   "audioPlayerCompanionTextMissing": "No se encontró ningún archivo de texto complementario",
   "audioPlayerPlaySelection": "Selección de juego",
+  "audioPlayerPauseSelection": "Pausar reproducción",
   "audioPlayerGenerateSelection": "Generar selección",
   "audioPlayerPlaying": "Jugando...",
   "audioPlayerPaused": "En pausa",

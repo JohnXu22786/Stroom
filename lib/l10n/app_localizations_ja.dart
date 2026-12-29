@@ -7770,6 +7770,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get audioPlayerPlaySelection => 'プレイセレクション';
 
   @override
+  String get audioPlayerPauseSelection => '再生を一時停止';
+
+  @override
   String get audioPlayerGenerateSelection => '選択範囲の生成';
 
   @override
@@ -19808,6 +19811,9 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get audioPlayerPlaySelection => 'プレイセレクション';
+
+  @override
+  String get audioPlayerPauseSelection => '再生を一時停止';
 
   @override
   String get audioPlayerGenerateSelection => '選択範囲の生成';

@@ -13392,6 +13392,12 @@ abstract class AppLocalizations {
   /// **'Play selection'**
   String get audioPlayerPlaySelection;
 
+  /// No description provided for @audioPlayerPauseSelection.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause playback'**
+  String get audioPlayerPauseSelection;
+
   /// No description provided for @audioPlayerGenerateSelection.
   ///
   /// In en, this message translates to:

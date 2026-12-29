@@ -4386,6 +4386,7 @@
   "audioPlayerEditSourceText": "修改源文本",
   "audioPlayerCompanionTextMissing": "未找到伴生文本文件",
   "audioPlayerPlaySelection": "播放选中",
+  "audioPlayerPauseSelection": "暂停播放",
   "audioPlayerGenerateSelection": "生成选中",
   "audioPlayerPlaying": "正在播放...",
   "audioPlayerPaused": "已暂停",

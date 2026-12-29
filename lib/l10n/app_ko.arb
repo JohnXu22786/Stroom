@@ -4391,6 +4391,7 @@
   "audioPlayerEditSourceText": "원문 텍스트 편집",
   "audioPlayerCompanionTextMissing": "연결된 텍스트 파일을 찾을 수 없습니다",
   "audioPlayerPlaySelection": "선택 항목 재생",
+  "audioPlayerPauseSelection": "재생 일시 중지",
   "audioPlayerGenerateSelection": "선택 항목 생성",
   "audioPlayerPlaying": "재생 중...",
   "audioPlayerPaused": "일시 정지됨",

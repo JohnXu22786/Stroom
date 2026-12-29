@@ -4386,6 +4386,7 @@
   "audioPlayerEditSourceText": "Quelltext bearbeiten",
   "audioPlayerCompanionTextMissing": "Keine zugehörige Textdatei gefunden",
   "audioPlayerPlaySelection": "Auswahl abspielen",
+  "audioPlayerPauseSelection": "Auswahl pausieren",
   "audioPlayerGenerateSelection": "Auswahl erstellen",
   "audioPlayerPlaying": "Wiedergabe läuft …",
   "audioPlayerPaused": "Pausiert",

@@ -4388,6 +4388,7 @@
   "audioPlayerEditSourceText": "تعديل نص المصدر",
   "audioPlayerCompanionTextMissing": "لم يتم العثور على ملف نصي مرافق",
   "audioPlayerPlaySelection": "تشغيل التحديد",
+  "audioPlayerPauseSelection": "إيقاف تشغيل التحديد مؤقتًا",
   "audioPlayerGenerateSelection": "إنشاء التحديد",
   "audioPlayerPlaying": "جارٍ التشغيل...",
   "audioPlayerPaused": "متوقف مؤقتًا",

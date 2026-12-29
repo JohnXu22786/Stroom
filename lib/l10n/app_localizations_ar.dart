@@ -8065,6 +8065,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get audioPlayerPlaySelection => 'تشغيل التحديد';
 
   @override
+  String get audioPlayerPauseSelection => 'إيقاف تشغيل التحديد مؤقتًا';
+
+  @override
   String get audioPlayerGenerateSelection => 'إنشاء التحديد';
 
   @override
@@ -20560,6 +20563,9 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get audioPlayerPlaySelection => 'تشغيل التحديد';
+
+  @override
+  String get audioPlayerPauseSelection => 'إيقاف تشغيل التحديد مؤقتًا';
 
   @override
   String get audioPlayerGenerateSelection => 'إنشاء التحديد';

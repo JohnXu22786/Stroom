@@ -17,7 +17,7 @@ Counts below cover the current `next-filesys-rebuild` checkout and this change. 
 | `tools/` | 24 | Utility source |
 | **Total** | **1572** | **735 production files in guide scope** |
 
-The production census found **30** `PopupMenuButton`, **2** `showMenu`, **38** legacy `DropdownButton` / `DropdownButtonFormField`, and **3** `OverlayEntry` owners. There are no production call sites for `DropdownMenu`, `MenuAnchor`, `MenuItemButton`, `Autocomplete`, or `RawAutocomplete`. The [UI guidelines](ui-guidelines.md) explain component selection, shared styling, and review expectations.
+The production census found **29** `PopupMenuButton`, **3** `showMenu`, **38** legacy `DropdownButton` / `DropdownButtonFormField`, and **3** `OverlayEntry` owners. There are no production call sites for `DropdownMenu`, `MenuAnchor`, `MenuItemButton`, `Autocomplete`, or `RawAutocomplete`. The [UI guidelines](ui-guidelines.md) explain component selection, shared styling, and review expectations.
 
 ## Shared menu styling
 
@@ -32,7 +32,7 @@ Line links below point to current source locations. Refresh them after code chan
 
 ### PopupMenuButton
 
-The [unified files browser](../lib/pages/unified_files_browser_page.dart) has a [New menu](../lib/pages/unified_files_browser_page.dart#L1315), [toolbar menu](../lib/pages/unified_files_browser_page.dart#L2570), and [ancestor menu](../lib/pages/unified_files_browser_page.dart#L2918). They use the shared app popup surface and shape.
+The [unified files browser](../lib/pages/unified_files_browser_page.dart) has a [toolbar menu](../lib/pages/unified_files_browser_page.dart#L2884) and [ancestor menu](../lib/pages/unified_files_browser_page.dart#L3233). They use the shared app popup surface and shape.
 
 | Screen / component | Source call sites |
 |---|---|
@@ -55,7 +55,7 @@ The [unified files browser](../lib/pages/unified_files_browser_page.dart) has a 
 | Screen / component | Source call sites |
 |---|---|
 | mermaid chart page | [`312`](../lib/pages/mermaid_chart_page.dart#L312) |
-| unified files browser item actions | [`1896`](../lib/pages/unified_files_browser_page.dart#L1896) |
+| unified files browser New menu and item actions | [`1374`](../lib/pages/unified_files_browser_page.dart#L1374), [`2177`](../lib/pages/unified_files_browser_page.dart#L2177) |
 
 ### DropdownButton / DropdownButtonFormField
 

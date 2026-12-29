@@ -7768,6 +7768,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get audioPlayerPlaySelection => '선택 항목 재생';
 
   @override
+  String get audioPlayerPauseSelection => '재생 일시 중지';
+
+  @override
   String get audioPlayerGenerateSelection => '선택 항목 생성';
 
   @override
@@ -19797,6 +19800,9 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get audioPlayerPlaySelection => '선택 항목 재생';
+
+  @override
+  String get audioPlayerPauseSelection => '재생 일시 중지';
 
   @override
   String get audioPlayerGenerateSelection => '선택 항목 생성';

@@ -4388,6 +4388,7 @@
   "audioPlayerEditSourceText": "Modifier le texte source",
   "audioPlayerCompanionTextMissing": "Aucun fichier texte associé n’a été trouvé",
   "audioPlayerPlaySelection": "Lire la sélection",
+  "audioPlayerPauseSelection": "Mettre la lecture en pause",
   "audioPlayerGenerateSelection": "Générer la sélection",
   "audioPlayerPlaying": "Lecture en cours…",
   "audioPlayerPaused": "En pause",

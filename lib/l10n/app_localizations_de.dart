@@ -8092,6 +8092,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get audioPlayerPlaySelection => 'Auswahl abspielen';
 
   @override
+  String get audioPlayerPauseSelection => 'Auswahl pausieren';
+
+  @override
   String get audioPlayerGenerateSelection => 'Auswahl erstellen';
 
   @override
@@ -20629,6 +20632,9 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
 
   @override
   String get audioPlayerPlaySelection => 'Auswahl abspielen';
+
+  @override
+  String get audioPlayerPauseSelection => 'Auswahl pausieren';
 
   @override
   String get audioPlayerGenerateSelection => 'Auswahl erstellen';

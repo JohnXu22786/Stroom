@@ -2253,6 +2253,7 @@
   "audioPlayerEditSourceText": "ソーステキストを編集する",
   "audioPlayerCompanionTextMissing": "コンパニオンテキストファイルが見つかりません",
   "audioPlayerPlaySelection": "プレイセレクション",
+  "audioPlayerPauseSelection": "再生を一時停止",
   "audioPlayerGenerateSelection": "選択範囲の生成",
   "audioPlayerPlaying": "遊んでいます...",
   "audioPlayerPaused": "一時停止中",

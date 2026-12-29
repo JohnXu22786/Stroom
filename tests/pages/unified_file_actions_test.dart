@@ -20,9 +20,15 @@ import 'package:stroom/utils/text_manifest.dart';
 import '../support/directory_fixtures.dart';
 
 class _ActionsHarness extends ConsumerStatefulWidget {
-  const _ActionsHarness({this.path, required this.onChanged, super.key});
+  const _ActionsHarness({
+    this.path,
+    this.allowOpen = true,
+    required this.onChanged,
+    super.key,
+  });
 
   final String? path;
+  final bool allowOpen;
   final Future<void> Function() onChanged;
 
   @override
@@ -75,6 +81,7 @@ class _ActionsHarnessState extends ConsumerState<_ActionsHarness> {
                   ref,
                   relativePath: widget.path!,
                   onChanged: widget.onChanged,
+                  canOpen: () => widget.allowOpen,
                 ),
           child: const Text('Open'),
         ),
@@ -97,13 +104,19 @@ class _ActionsHarnessState extends ConsumerState<_ActionsHarness> {
 
 Widget _app({
   String? path,
+  bool allowOpen = true,
   Key? key,
   required Future<void> Function() onChanged,
 }) => ProviderScope(
   child: MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
-    home: _ActionsHarness(key: key, path: path, onChanged: onChanged),
+    home: _ActionsHarness(
+      key: key,
+      path: path,
+      allowOpen: allowOpen,
+      onChanged: onChanged,
+    ),
   ),
 );
 
@@ -177,6 +190,24 @@ void main() {
     expect(changes, 1);
   });
 
+  testWidgets('typed Open does not push a viewer after becoming inactive', (
+    tester,
+  ) async {
+    final record = await TextManifest.library.save(
+      '',
+      'inactive.txt',
+      'txt',
+      Uint8List.fromList(utf8.encode('inactive')),
+    );
+    await tester.pumpWidget(
+      _app(path: record.id, allowOpen: false, onChanged: () async {}),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('typed-open')));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextPreviewEditPage), findsNothing);
+  });
+
   testWidgets('image edit opens crop tools and OCR receives selected bytes', (
     tester,
   ) async {
@@ -206,6 +237,10 @@ void main() {
   testWidgets('unsupported image formats do not expose preview or edit', (
     tester,
   ) async {
+    expect(UnifiedFileActions.supportsOpen('photo.heic'), isFalse);
+    expect(UnifiedFileActions.supportsOpen('photo.avif'), isFalse);
+    expect(UnifiedFileActions.supportsOpen('photo.tiff'), isFalse);
+    expect(UnifiedFileActions.supportsOpen('photo.png'), isTrue);
     final record = await ImageManifest.library.save(
       '',
       'photo',

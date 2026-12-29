@@ -7600,6 +7600,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get audioPlayerPlaySelection => '播放选中';
 
   @override
+  String get audioPlayerPauseSelection => '暂停播放';
+
+  @override
   String get audioPlayerGenerateSelection => '生成选中';
 
   @override
@@ -19308,6 +19311,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get audioPlayerPlaySelection => '播放选中';
+
+  @override
+  String get audioPlayerPauseSelection => '暂停播放';
 
   @override
   String get audioPlayerGenerateSelection => '生成选中';
