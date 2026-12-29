@@ -215,6 +215,8 @@ void main() {
         (tester) async {
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await _pumpLoadedChatPage(tester, _alternatingMessages(3));
+      await tester.tap(find.byKey(const ValueKey('chat-more')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.search));
       await tester.pumpAndSettle();
       await _edit(tester, last: false);
@@ -277,8 +279,11 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(find.text(warning), findsOneWidget);
-        expect(
-            tester.getRect(find.text(warning)).bottom, lessThanOrEqualTo(380));
+        final viewport = find.byKey(const Key('editWarningTextScrollView'));
+        final visible = tester.getRect(viewport);
+        expect(visible.bottom, lessThanOrEqualTo(380));
+        expect(visible.height, greaterThan(0));
+        expect(tester.getTopLeft(find.text(warning)).dy, closeTo(visible.top, 1));
         await expectLater(
           find.byType(ChatPage),
           matchesGoldenFile(
@@ -286,6 +291,11 @@ void main() {
           ),
         );
 
+        // The full warning can be taller than its pinned scroll viewport.
+        await tester.drag(viewport, const Offset(0, -300));
+        await tester.pumpAndSettle();
+        expect(tester.getBottomLeft(find.text(warning)).dy,
+            lessThanOrEqualTo(visible.bottom + 1));
         final closeButton = find.byKey(_closeButtonKey);
         expect(tester.getRect(closeButton).bottom, lessThanOrEqualTo(380));
         await tester.tap(closeButton);

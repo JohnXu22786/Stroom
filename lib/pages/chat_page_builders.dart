@@ -3,6 +3,7 @@ part of 'chat_page.dart';
 extension _ChatPageBuildersExt on _ChatPageState {
   /// Builds the [Chat] widget with its message builders.
   Widget _buildChatWidget({
+    required Color canvas,
     required bool isDark,
     required bool isStreaming,
     required String? streamingMsgId,
@@ -46,6 +47,7 @@ extension _ChatPageBuildersExt on _ChatPageState {
             return null;
           },
           chatController: controller,
+          backgroundColor: canvas,
           onMessageSend: (text) => _onMessageSend(text, []),
           theme: chatTheme.copyWith(
             colors: chatTheme.colors.copyWith(
@@ -212,6 +214,21 @@ extension _ChatPageBuildersExt on _ChatPageState {
       scrollController: _chatScrollController,
       // 顶部"没有更多内容了"提示（用户滚到顶部且无更早历史消息时显示）。
       topSliver: _buildNoMoreMessagesSliver(),
+      // The shell consumes the keyboard inset. Listen to the actual view
+      // only inside this spacer so keyboard frames never rebuild messages.
+      bottomSliver: SliverToBoxAdapter(
+        child: MediaQuery.fromView(
+          view: View.of(context),
+          child: Builder(builder: (context) {
+            final keyboard = MediaQuery.viewInsetsOf(context).bottom >
+                ChatOverlayButtons.keyboardVisibleThreshold;
+            // The list already leaves 20 dp below the last message.
+            return SizedBox(
+              height: keyboard ? ChatOverlayButtons.overlayButtonSize : 0,
+            );
+          }),
+        ),
+      ),
       // Scrolling the list must NOT dismiss the soft keyboard — the
       // keyboard stays up while the user reads/scrolls; it is dismissed
       // via the keyboard's own close key or the page's dismiss button.

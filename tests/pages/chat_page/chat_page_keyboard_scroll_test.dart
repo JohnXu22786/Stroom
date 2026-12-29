@@ -308,6 +308,8 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.view.resetViewInsets);
       await pumpChat(tester, textScale: 2, messageCount: 0);
+      await tester.tap(find.byKey(const ValueKey('chat-more')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.search));
       await settle(tester);
       await setKeyboardInset(tester, 500);

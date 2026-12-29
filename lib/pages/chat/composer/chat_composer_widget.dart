@@ -189,7 +189,6 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   int _selectedSkillSizeEstimate = 0;
   final List<_PendingAttachmentImport> _pendingAttachmentImports = [];
   final Map<String, Uint8List> _pendingImageBytes = {};
-  final GlobalKey _composerKey = GlobalKey();
   late VoidCallback _openAddMenu;
   final _panelRoutes = <_ComposerPanelRoute>{};
   List<String>? _pendingModelOrder;
@@ -847,13 +846,14 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
             child: TextFieldTapRegion(
               groupId: chatComposerTapRegionGroupId,
               child: Container(
-                key: _composerKey,
-                margin: shortHeightViewport
-                    ? EdgeInsets.zero
-                    : const EdgeInsets.fromLTRB(12, 6, 12, 12),
-                padding: shortHeightViewport
-                    ? EdgeInsets.zero
-                    : const EdgeInsets.all(6),
+                key: const ValueKey('chat-composer-surface'),
+                margin: EdgeInsets.fromLTRB(
+                  constraints.maxWidth < 360 ? 8 : 12,
+                  shortHeightViewport ? 4 : 6,
+                  constraints.maxWidth < 360 ? 8 : 12,
+                  8,
+                ),
+                padding: EdgeInsets.all(shortHeightViewport ? 4 : 6),
                 decoration: BoxDecoration(
                   color: cs.brightness == Brightness.light
                       ? cs.surfaceContainerLowest
