@@ -116,7 +116,7 @@ FUNCTIONAL_SUITES: dict[str, tuple[str, ...]] = {
         "widgets/temporary_conversation_confirmation_test.dart",
         "widgets/temporary_conversations_page_test.dart",
         "qa/temporary_countdown_capture_test.dart",
-        "qa/assistant_card_scaled_grid_capture_test.dart",
+        "qa/assistant_sidebar_scaled_capture_test.dart",
         "qa/round13_llm_shared_hints_capture_test.dart",
         "widgets/reasoning*_test.dart",
         "widgets/tool_call_card_test.dart",

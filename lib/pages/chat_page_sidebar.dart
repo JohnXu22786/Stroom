@@ -96,6 +96,18 @@ extension _ChatNavigation on _ChatPageState {
     final cs = Theme.of(context).colorScheme;
     return LayoutBuilder(builder: (context, constraints) {
       final compact = constraints.maxWidth < 640;
+      final previousCompact = _lastCompactSidebarLayout;
+      _lastCompactSidebarLayout = compact;
+      if (previousCompact == true && !compact && _compactSidebarShowsNames) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted ||
+              _lastCompactSidebarLayout != false ||
+              !_compactSidebarShowsNames) {
+            return;
+          }
+          setState(() => _compactSidebarShowsNames = false);
+        });
+      }
       final panelWidth = (constraints.maxWidth - 32).clamp(200.0, 340.0);
       Widget sidebar() {
         final child = _ChatSidebar(
@@ -313,6 +325,8 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
   // The names panel and topic list retain independent filters.
   final _topicSearch = TextEditingController();
   final _assistantSearch = TextEditingController();
+  final _topicSearchFocus = FocusNode();
+  final _assistantSearchFocus = FocusNode();
   final _topicHintStates = WidgetStatesController();
   final _assistantHintStates = WidgetStatesController();
   bool _topicSearching = false;
@@ -337,6 +351,10 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
     if (oldWidget.compactShowNames != widget.compactShowNames) {
       final visible = widget.compactShowNames;
       names = visible;
+      if (!visible) {
+        _topicSearchFocus.unfocus();
+        _assistantSearchFocus.unfocus();
+      }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || widget.compactShowNames != visible) return;
         if (visible) {
@@ -348,8 +366,14 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
     }
     if (oldWidget.assistant?.id != widget.assistant?.id ||
         oldWidget.topics != widget.topics) {
+      _topicSearchFocus.unfocus();
       _topicSearch.clear();
       _topicSearching = false;
+      if (oldWidget.assistant?.id != widget.assistant?.id) {
+        _assistantSearchFocus.unfocus();
+        _assistantSearch.clear();
+        _assistantSearching = false;
+      }
       names = false;
       if (widget.compact && widget.compactShowNames) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -441,6 +465,8 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
     _hidePreview();
     _topicSearch.dispose();
     _assistantSearch.dispose();
+    _topicSearchFocus.dispose();
+    _assistantSearchFocus.dispose();
     _topicHintStates.dispose();
     _assistantHintStates.dispose();
     super.dispose();
@@ -555,14 +581,9 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
         .toList();
     void toggleNames() {
       _hidePreview();
-      setState(() {
-        names = !showNames;
-        if (showNames) {
-          _assistantSearching = false;
-        } else {
-          _topicSearching = false;
-        }
-      });
+      _topicSearchFocus.unfocus();
+      _assistantSearchFocus.unfocus();
+      setState(() => names = !showNames);
       if (widget.compact) widget.onNamesChanged(!showNames);
     }
 
@@ -747,18 +768,30 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                                       size: 18),
                                   title: ConstrainedText(l.conversationSearch,
                                       maxLines: 1),
-                                  onTap: () => setState(() {
-                                        if (showNames) {
-                                          _assistantSearching = true;
-                                        } else {
-                                          _topicSearching = true;
-                                        }
-                                      })))
+                                  onTap: () {
+                                    setState(() {
+                                      if (showNames) {
+                                        _assistantSearching = true;
+                                      } else {
+                                        _topicSearching = true;
+                                      }
+                                    });
+                                    WidgetsBinding.instance
+                                        .addPostFrameCallback((_) {
+                                      if (!mounted || names != showNames) return;
+                                      (showNames
+                                              ? _assistantSearchFocus
+                                              : _topicSearchFocus)
+                                          .requestFocus();
+                                    });
+                                  }))
                         else
                           TextField(
-                              autofocus: true,
                               key: ValueKey(showNames),
                               controller: activeSearch,
+                              focusNode: showNames
+                                  ? _assistantSearchFocus
+                                  : _topicSearchFocus,
                               statesController: activeHintStates,
                               onChanged: (_) => setState(() {}),
                               decoration: InputDecoration(
@@ -767,6 +800,10 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                                       icon: const Icon(Icons.close_rounded),
                                       tooltip: l.searchClose,
                                       onPressed: () => setState(() {
+                                            (showNames
+                                                    ? _assistantSearchFocus
+                                                    : _topicSearchFocus)
+                                                .unfocus();
                                             activeSearch.clear();
                                             if (showNames) {
                                               _assistantSearching = false;

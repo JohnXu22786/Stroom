@@ -488,6 +488,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
   final _shellKey = GlobalKey<ScaffoldState>();
   bool _assistantPreviewVisible = false;
   bool _compactSidebarShowsNames = false;
+  bool? _lastCompactSidebarLayout;
   bool _railVisible = true;
   bool _topicsVisible = true;
   int _switchRequest = 0;

@@ -1,5 +1,3 @@
-// ignore_for_file: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
-
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -36,6 +34,7 @@ Widget createTestApp({
   bool darkMode = false,
   bool? disableAnimations,
 }) {
+  // ignore: invalid_use_of_visible_for_testing_member
   SharedPreferences.setMockInitialValues({});
   return ProviderScope(
     overrides: [
@@ -694,6 +693,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(BottomSheet), findsOneWidget);
 
+      // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(findEmojiGrid(), findsNothing);
@@ -1205,6 +1205,7 @@ void main() {
     testWidgets('tapping a card opens detail panel instead of adding', (
       tester,
     ) async {
+      // ignore: invalid_use_of_visible_for_testing_member
       SharedPreferences.setMockInitialValues({});
       await tester.pumpWidget(
         createTestApp(
@@ -1244,6 +1245,7 @@ void main() {
     testWidgets(
       'importing from the detail panel creates assistant and closes dialogs',
       (tester) async {
+        // ignore: invalid_use_of_visible_for_testing_member
         SharedPreferences.setMockInitialValues({});
         await tester.pumpWidget(
           createTestApp(
@@ -1274,6 +1276,7 @@ void main() {
     );
 
     testWidgets('card 添加 button imports the prompt directly', (tester) async {
+      // ignore: invalid_use_of_visible_for_testing_member
       SharedPreferences.setMockInitialValues({});
       await tester.pumpWidget(
         createTestApp(
@@ -1299,6 +1302,7 @@ void main() {
     testWidgets('rapid double tap on 添加助手 does not import twice', (
       tester,
     ) async {
+      // ignore: invalid_use_of_visible_for_testing_member
       SharedPreferences.setMockInitialValues({});
       await tester.pumpWidget(
         createTestApp(
@@ -1342,6 +1346,7 @@ void main() {
     testWidgets('closing dialog via X button does not create any assistant', (
       tester,
     ) async {
+      // ignore: invalid_use_of_visible_for_testing_member
       SharedPreferences.setMockInitialValues({});
       await tester.pumpWidget(
         createTestApp(
@@ -1597,6 +1602,7 @@ void main() {
       (tester) async {
         await tester.binding.setSurfaceSize(const Size(320, 640));
         addTearDown(() => tester.binding.setSurfaceSize(null));
+        // ignore: invalid_use_of_visible_for_testing_member
         SharedPreferences.setMockInitialValues({});
 
         await tester.pumpWidget(
@@ -2099,6 +2105,7 @@ void main() {
     });
 
     testWidgets('已配置为空（全部关闭）的助手，默认设置 tab 显示全部工具关闭', (tester) async {
+      // ignore: invalid_use_of_visible_for_testing_member
       SharedPreferences.setMockInitialValues({});
       await tester.pumpWidget(
         ProviderScope(
@@ -2143,6 +2150,7 @@ void main() {
     testWidgets(
         '默认模型已失效（从供应商配置中删除）时：tab 退化为暂不设置，'
         '保存后自动清除失效记录', (tester) async {
+      // ignore: invalid_use_of_visible_for_testing_member
       SharedPreferences.setMockInitialValues({});
       await tester.pumpWidget(
         ProviderScope(
@@ -2192,6 +2200,7 @@ void main() {
     testWidgets(
         '同名模型（不同供应商配置）只显示一个单选选项，不触发 RadioGroup '
         '重复 value 崩溃', (tester) async {
+      // ignore: invalid_use_of_visible_for_testing_member
       SharedPreferences.setMockInitialValues({
         'provider_entries': jsonEncode([
           {
@@ -2266,6 +2275,7 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(360, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
+      // ignore: invalid_use_of_visible_for_testing_member
       SharedPreferences.setMockInitialValues({});
       await tester.pumpWidget(
         ProviderScope(
@@ -2311,6 +2321,7 @@ void main() {
     testWidgets('默认设置 tab saves default model and default tools', (
       tester,
     ) async {
+      // ignore: invalid_use_of_visible_for_testing_member
       SharedPreferences.setMockInitialValues({
         'provider_entries': jsonEncode([
           {
@@ -2387,6 +2398,7 @@ void main() {
     testWidgets(
         '默认设置 tab 的模型列表按对话页底部模型选择器的保存顺序（model_order）'
         '排序，而不是按供应商配置的添加顺序', (tester) async {
+      // ignore: invalid_use_of_visible_for_testing_member
       SharedPreferences.setMockInitialValues({
         'provider_entries': jsonEncode([
           {
@@ -2453,6 +2465,7 @@ void main() {
     testWidgets(
         'saving the dialog without touching 默认设置 keeps defaults '
         'unconfigured', (tester) async {
+      // ignore: invalid_use_of_visible_for_testing_member
       SharedPreferences.setMockInitialValues({});
       await tester.pumpWidget(
         ProviderScope(
