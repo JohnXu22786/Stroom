@@ -152,6 +152,24 @@ class _WidgetDirectory extends DirectoryStore {
     return '$base/$root/$name';
   }
 
+  void _requireDirectoryPath(String path) {
+    var current = '';
+    if (path.isEmpty) {
+      if (FileSystemEntity.typeSync(_path(''), followLinks: false) !=
+          FileSystemEntityType.directory) {
+        throw DirectoryEntryUnavailable('Missing or unsafe entry: $path');
+      }
+      return;
+    }
+    for (final name in path.split('/')) {
+      current = current.isEmpty ? name : '$current/$name';
+      if (FileSystemEntity.typeSync(_path(current), followLinks: false) !=
+          FileSystemEntityType.directory) {
+        throw DirectoryEntryUnavailable('Missing or unsafe entry: $current');
+      }
+    }
+  }
+
   String _key(FileSystemEntity e) => e.path
       .substring(_path('').length)
       .replaceAll(Platform.pathSeparator, '/');
@@ -283,10 +301,7 @@ class _WidgetDirectory extends DirectoryStore {
       if (source.isEmpty || !DirectoryStore.isValidPath(source)) {
         throw ArgumentError.value(source);
       }
-      if (FileSystemEntity.typeSync(_path(source), followLinks: false) !=
-          FileSystemEntityType.directory) {
-        throw DirectoryEntryUnavailable('Missing or unsafe entry: $source');
-      }
+      _requireDirectoryPath(source);
       final sourceKey = directoryPathKey(p.posix.normalize(source));
       final destinationKey = directoryPathKey(p.posix.normalize(destination));
       if (destinationKey.startsWith('$sourceKey/')) {
@@ -294,9 +309,7 @@ class _WidgetDirectory extends DirectoryStore {
       }
       final parent = p.posix.dirname(destination);
       final parentPath = parent == '.' ? '' : parent;
-      if (!Directory(_path(parentPath)).existsSync()) {
-        throw DirectoryEntryUnavailable('Missing or unsafe entry: $parentPath');
-      }
+      _requireDirectoryPath(parentPath);
       var targetPath = destination;
       bool occupied(String path) {
         final name = p.posix.basename(path);
@@ -335,6 +348,8 @@ class _WidgetDirectory extends DirectoryStore {
             copyDirectory(entry, Directory('${to.path}/$name'));
           } else if (entry is File) {
             entry.copySync('${to.path}/$name');
+          } else {
+            throw DirectoryEntryUnavailable('Unsafe directory entry: $name');
           }
         }
       }
