@@ -120,10 +120,26 @@ void main() {
     final navigation = find.byKey(const ValueKey('home-bottom-navigation'));
     final row = find.descendant(of: navigation, matching: find.byType(Row));
     expect(tester.getSize(row).height, 56);
+    final navigationRect = tester.getRect(navigation);
+    expect(navigationRect.left, 12);
+    expect(navigationRect.right, 378);
+    expect(navigationRect.bottom, 812);
     final navigationMaterial = find
         .ancestor(of: navigation, matching: find.byType(Material))
         .first;
-    expect(tester.getSize(navigationMaterial).height, 80);
+    expect(tester.getSize(navigationMaterial), const Size(366, 56));
+    final navigationSurface = tester.widget<Material>(navigationMaterial);
+    expect(navigationSurface.elevation, 3);
+    expect(navigationSurface.clipBehavior, Clip.none);
+    expect(
+      navigationSurface.color,
+      Theme.of(tester.element(navigation))
+          .colorScheme
+          .surfaceContainerLowest,
+    );
+    final shape = navigationSurface.shape! as RoundedRectangleBorder;
+    expect(shape.borderRadius, BorderRadius.circular(28));
+    expect(shape.side.width, .5);
 
     final destinations = find.descendant(
       of: row,
@@ -146,9 +162,44 @@ void main() {
     final scaledRow =
         find.descendant(of: scaledNavigation, matching: find.byType(Row));
     expect(tester.getSize(scaledRow).height, 56);
+    final scaledSurface = tester.widget<Material>(find
+        .ancestor(of: scaledNavigation, matching: find.byType(Material))
+        .first);
+    expect(scaledSurface.color, isNot(Colors.transparent));
     expect(
       find.descendant(of: scaledRow, matching: find.byType(InkResponse)),
       findsNWidgets(4),
+    );
+    expect(tester.takeException(), isNull);
+
+    await pumpNavigation(tester, const Size(387, 516), bottomInset: 24);
+    final shortPortraitNavigation =
+        find.byKey(const ValueKey('home-bottom-navigation'));
+    final shortPortraitRect = tester.getRect(shortPortraitNavigation);
+    expect(shortPortraitRect.left, 12);
+    expect(shortPortraitRect.right, 375);
+    expect(shortPortraitRect.bottom, 484);
+    final shortPortraitRow = find.descendant(
+      of: shortPortraitNavigation,
+      matching: find.byType(Row),
+    );
+    expect(tester.getSize(shortPortraitRow).height, 56);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('dark bottom navigation separates from the page surface', (
+    tester,
+  ) async {
+    await pumpNavigation(tester, const Size(320, 640), reduced: true);
+    final navigation = find.byKey(const ValueKey('home-bottom-navigation'));
+    final navigationMaterial = find
+        .ancestor(of: navigation, matching: find.byType(Material))
+        .first;
+    final colors = Theme.of(tester.element(navigation)).colorScheme;
+    expect(colors.brightness, Brightness.dark);
+    expect(
+      tester.widget<Material>(navigationMaterial).color,
+      colors.surfaceContainerHigh,
     );
     expect(tester.takeException(), isNull);
   });

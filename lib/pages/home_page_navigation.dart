@@ -55,42 +55,61 @@ class _HomeBottomNavigationBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Material(
-      color: colors.surface,
-      elevation: 0,
-      surfaceTintColor: Colors.transparent,
+      color: Colors.transparent,
       child: SafeArea(
-        child: SizedBox(
-          height: 56,
-          child: Semantics(
-            key: const ValueKey('home-bottom-navigation'),
-            role: SemanticsRole.tabBar,
-            explicitChildNodes: true,
-            container: true,
-            child: Row(
-              children: [
-                for (var index = 0; index < labels.length; index++)
-                  Expanded(
-                    child: Semantics(
-                      role: SemanticsRole.tab,
-                      label: labels[index],
-                      selected: selectedIndex == index,
-                      button: true,
-                      onTap: () => onDestinationSelected(index),
-                      excludeSemantics: true,
-                      child: InkResponse(
-                        containedInkWell: false,
-                        highlightShape: BoxShape.circle,
-                        radius: 36,
-                        onTap: () => onDestinationSelected(index),
-                        child: Center(
-                          child: _HomeDestinationIcon(
-                              page: AppPage.values[index],
-                              selected: selectedIndex == index),
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+          child: Material(
+            color: colors.brightness == Brightness.light
+                ? colors.surfaceContainerLowest
+                : colors.surfaceContainerHigh,
+            elevation: 3,
+            shadowColor: colors.shadow.withValues(alpha: .09),
+            surfaceTintColor: Colors.transparent,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(28),
+              side: BorderSide(
+                color: colors.outlineVariant.withValues(alpha: .36),
+                width: .5,
+              ),
+            ),
+            clipBehavior: Clip.none,
+            child: SizedBox(
+              height: 56,
+              child: Semantics(
+                key: const ValueKey('home-bottom-navigation'),
+                role: SemanticsRole.tabBar,
+                explicitChildNodes: true,
+                container: true,
+                child: Row(
+                  children: [
+                    for (var index = 0; index < labels.length; index++)
+                      Expanded(
+                        child: Semantics(
+                          role: SemanticsRole.tab,
+                          label: labels[index],
+                          selected: selectedIndex == index,
+                          button: true,
+                          onTap: () => onDestinationSelected(index),
+                          excludeSemantics: true,
+                          child: InkResponse(
+                            containedInkWell: false,
+                            highlightShape: BoxShape.circle,
+                            radius: 36,
+                            onTap: () => onDestinationSelected(index),
+                            child: Center(
+                              child: _HomeDestinationIcon(
+                                page: AppPage.values[index],
+                                selected: selectedIndex == index,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-              ],
+                  ],
+                ),
+              ),
             ),
           ),
         ),

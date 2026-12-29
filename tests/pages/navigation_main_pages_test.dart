@@ -755,5 +755,26 @@ void main() {
       expect(_bottomNavigationBar, findsNothing);
       expect(find.byKey(const Key('files_page')), findsOneWidget);
     });
+
+    testWidgets('portrait Settings content clears the floating navigation',
+        (tester) async {
+      await tester.pumpWidget(_buildTestApp(screenSize: const Size(390, 844)));
+      await _pumpPageAnimations(tester);
+      await tester.tap(_mainNavDestination('设置'));
+      await _pumpPageAnimations(tester);
+      await tester.drag(find.byType(ListView).first, const Offset(0, -5000));
+      await tester.pump();
+
+      final lastSettingsOption = find.text(
+        AppLocalizations.of(tester.element(find.byType(HomePage)))!
+            .aboutOpenSourceLicenses,
+      );
+      await tester.ensureVisible(lastSettingsOption);
+      await tester.pump();
+
+      final optionRect = tester.getRect(lastSettingsOption);
+      final navigationRect = tester.getRect(_bottomNavigationBar);
+      expect(optionRect.bottom, lessThanOrEqualTo(navigationRect.top - 8));
+    });
   });
 }
