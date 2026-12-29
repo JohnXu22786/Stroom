@@ -289,8 +289,7 @@ class _WidgetDirectory extends DirectoryStore {
       }
       final sourceKey = directoryPathKey(p.posix.normalize(source));
       final destinationKey = directoryPathKey(p.posix.normalize(destination));
-      if (destinationKey == sourceKey ||
-          destinationKey.startsWith('$sourceKey/')) {
+      if (destinationKey.startsWith('$sourceKey/')) {
         throw ArgumentError.value(destination);
       }
       final parent = p.posix.dirname(destination);

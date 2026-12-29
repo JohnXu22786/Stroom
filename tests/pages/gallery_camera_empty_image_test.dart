@@ -161,6 +161,7 @@ void main() {
         store.copy('trip', 'trip/backup', folder: true),
         throwsArgumentError,
       );
+      expect(await store.copy('trip', 'trip', folder: true), 'trip (2)');
       await expectLater(
         store.copy('', 'backup', folder: true),
         throwsArgumentError,
