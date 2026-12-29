@@ -9,10 +9,10 @@ is closed. The visible row keeps the complete format, file size, and localized
 duration; the duration wraps to a second line in the finite-width file-info
 column.
 
-The QA entrypoint registers one synthetic `AudioRecord` in the in-memory
-manifest and never creates audio bytes, reads an audio file, calls a provider, or
-accesses a network service. Nothing is selected in the picker. The long sample
-duration is only metadata to make the wrap visible.
+The QA entrypoint writes a silent PCM WAV fixture through the same isolated
+`DirectoryStore` used by production and makes no provider or network requests.
+Nothing is selected in the picker. The WAV header supplies the long sample
+duration that makes the wrap visible.
 
 Reproduce from the repository root:
 
