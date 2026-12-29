@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,9 +9,22 @@ import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/backup_restore_page.dart';
 import 'package:stroom/services/app_log_service.dart';
 import 'package:stroom/services/manifest_database.dart';
+import 'package:stroom/utils/web_file_store.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import '../support/directory_fixtures.dart';
+
+class _DocumentsPathProvider extends PathProviderPlatform {
+  _DocumentsPathProvider(this.path);
+
+  final String path;
+
+  @override
+  Future<String?> getApplicationDocumentsPath() async => path;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  useTestDirectories(widgets: true);
 
   setUp(() {
     // ignore: invalid_use_of_visible_for_testing_member
@@ -82,6 +97,16 @@ void main() {
   testWidgets(
     'long German clear and restart titles stay inside their finite rows',
     (tester) async {
+      final previousPathProvider = PathProviderPlatform.instance;
+      final documents =
+          Directory.systemTemp.createTempSync('backup-layout-test-');
+      PathProviderPlatform.instance = _DocumentsPathProvider(documents.path);
+      addTearDown(() {
+        PathProviderPlatform.instance = previousPathProvider;
+        documents.deleteSync(recursive: true);
+      });
+      WebFileStore.enableTestMode();
+      addTearDown(WebFileStore.disableTestMode);
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       tester.view.devicePixelRatio = 1;
@@ -130,7 +155,11 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 500));
 
-      expect(find.text('Einige Daten gelöscht'), findsOneWidget);
+      final strings = AppLocalizations.of(
+        tester.element(find.byType(BackupRestorePage)),
+      )!;
+      expect(find.text(strings.backupRestorePartiallyClearedTitle),
+          findsOneWidget);
       final layoutErrors = <String>[];
       Object? error;
       while ((error = tester.takeException()) != null) {
