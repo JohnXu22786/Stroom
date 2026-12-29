@@ -24,6 +24,7 @@ Future<ProviderContainer> _pumpOverlay(
   Brightness brightness = Brightness.light,
   Size? viewport,
   double textScale = 1,
+  VoidCallback? onBackgroundTap,
   ProviderContainer? providerContainer,
 }) async {
   if (viewport != null) {
@@ -60,7 +61,13 @@ Future<ProviderContainer> _pumpOverlay(
             ],
           ),
         ),
-        home: const Scaffold(body: Center(child: Text('Task list'))),
+        home: Scaffold(
+          body: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onBackgroundTap,
+            child: const Center(child: Text('Task list')),
+          ),
+        ),
       ),
     ),
   );
@@ -123,6 +130,85 @@ void main() {
     await tester.pumpAndSettle();
     expect(container.read(notificationInboxProvider), isEmpty);
     expect(find.text('OCR ready'), findsNothing);
+  });
+
+  testWidgets('ball expands directly into the banner and collapse animates', (
+    tester,
+  ) async {
+    final container = await _pumpOverlay(tester);
+    await _announce(tester, container, _payload('motion:1', 'Motion check'));
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 500));
+    final ballRect = tester.getRect(find.byIcon(Icons.notifications_active));
+    await tester.tap(find.byIcon(Icons.notifications_active));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 180));
+    final openingRect = tester.getRect(find.byKey(const ValueKey('notification-surface-morph')));
+    expect(openingRect.width, greaterThan(ballRect.width));
+    expect(openingRect.width, lessThan(tester.view.physicalSize.width));
+    expect(find.byIcon(Icons.notifications_active), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(milliseconds: 250));
+    final endingMorphRect = tester.getRect(
+      find.byKey(const ValueKey('notification-surface-morph')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Motion check'), findsOneWidget);
+    final bannerRect = tester.getRect(find.byKey(const ValueKey('notification-banner-panel')));
+    expect(bannerRect.height, closeTo(endingMorphRect.height, 2));
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 175));
+    final collapsingRect = tester.getRect(find.byKey(const ValueKey('notification-surface-morph')));
+    expect(collapsingRect.width, lessThan(tester.view.physicalSize.width - 32));
+    expect(find.byKey(const ValueKey('notification-surface-morph')), findsOneWidget);
+    expect(find.byIcon(Icons.keyboard_arrow_up), findsOneWidget);
+    expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 180));
+    expect(find.byKey(const ValueKey('notification-surface-morph')), findsNothing);
+    expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a second arrival never overflows a narrow island', (tester) async {
+    final container = await _pumpOverlay(tester, viewport: const Size(240, 480));
+    await _announce(tester, container, _payload('narrow:1', 'First task'));
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 500));
+    await _announce(tester, container, _payload('narrow:2', 'Second task'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(tester.takeException(), isNull);
+    final ball = find.byIcon(Icons.notifications_active);
+    final ballRect = tester.getRect(ball);
+    await tester.tap(ball);
+    await tester.pump();
+    final morphRect = tester.getRect(
+      find.byKey(const ValueKey('notification-surface-morph')),
+    );
+    expect(morphRect.center.dx, closeTo(ballRect.center.dx, .1));
+    expect(morphRect.center.dy, closeTo(ballRect.center.dy, .1));
+    await tester.pumpAndSettle();
+    expect(find.text('Second task'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('morph blocks taps through to the page', (tester) async {
+    var backgroundTaps = 0;
+    final container = await _pumpOverlay(
+      tester,
+      onBackgroundTap: () => backgroundTaps++,
+    );
+    await _announce(tester, container, _payload('barrier:1', 'Barrier check'));
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byIcon(Icons.notifications_active));
+    await tester.pump();
+    await tester.tapAt(const Offset(12, 300));
+    expect(backgroundTaps, 0);
+    await tester.pumpAndSettle();
+    expect(find.text('Barrier check'), findsOneWidget);
   });
 
   testWidgets('dragging the island to the ball skips its dwell', (

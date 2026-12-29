@@ -32,7 +32,7 @@ class NotificationFlowOverlay extends ConsumerStatefulWidget {
 
 class _NotificationFlowOverlayState
     extends ConsumerState<NotificationFlowOverlay>
-    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
+    with WidgetsBindingObserver, TickerProviderStateMixin {
   static const _ballSize = 56.0;
   static const _horizontalInset = 16.0;
   static const _islandHeight = 48.0;
@@ -53,6 +53,14 @@ class _NotificationFlowOverlayState
   final _bannerScroll = ScrollController();
   Set<String> _visibleIds = {};
   late final AnimationController _flight;
+  late final AnimationController _surfaceMorph;
+  Rect? _morphFrom;
+  Rect? _morphTo;
+  Rect? _bannerBounds;
+  bool _morphToBanner = true;
+  bool _morphFromBall = false;
+  bool _morphActive = false;
+  final _bannerMeasureKey = GlobalKey();
   bool _draggingBall = false;
   bool _hasBall = false;
   bool _pendingIsland = false;
@@ -74,6 +82,25 @@ class _NotificationFlowOverlayState
       ..addStatusListener((status) {
         if (status != AnimationStatus.completed || !mounted) return;
         _arrive();
+      });
+    _surfaceMorph = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 440),
+    )..addStatusListener((status) {
+        if (status != AnimationStatus.completed || !_morphActive || !mounted) {
+          return;
+        }
+        setState(() {
+          _morphActive = false;
+          _mode = _morphToBanner ? _OverlayMode.banner : _OverlayMode.island;
+          _dragOffset = Offset.zero;
+        });
+        if (!_morphToBanner) {
+          _burst.reset();
+          _burst.start();
+          _dwellRemaining = _islandDwell;
+          _resumeDwellTimer();
+        }
       });
     _loadBallPosition();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -238,7 +265,8 @@ class _NotificationFlowOverlayState
     _resumeDwellTimer();
   }
 
-  void _openBanner() {
+  void _openBanner({bool fromBall = false}) {
+    if (_mode == _OverlayMode.banner || _morphActive) return;
     _flight.reset();
     _pendingIsland = false;
     _burst.stop();
@@ -247,12 +275,47 @@ class _NotificationFlowOverlayState
     _dwellTimer = null;
     _dwellDeadline = null;
     _dwellRemaining = null;
+    final media = MediaQuery.of(context);
+    final size = media.size;
+    final top = media.padding.top + 12;
+    final available = math.max(0.0, size.height - media.padding.vertical -
+        media.viewInsets.bottom - 28);
+    final height = math.min(math.max(0.0, size.height - media.padding.vertical - 20),
+        math.max(160.0, math.min(available, math.max(240.0, available * .62))));
+    final width = math.max(0.0, math.min(size.width - 32, 560)).toDouble();
+    final source = _surfaceRect(size, media.padding.top, fromBall: fromBall);
     setState(() {
-      _mode = _OverlayMode.banner;
+      _morphFrom = source;
+      _morphTo = Rect.fromLTWH((size.width - width) / 2, top, width, height);
+      _morphToBanner = true;
+      _morphFromBall = fromBall || _mode == _OverlayMode.ball;
+      _morphActive = true;
       _dragOffset = Offset.zero;
       _newItemsCount = 0;
       _visibleIds =
           ref.read(notificationInboxProvider).map((e) => e.eventId).toSet();
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_morphActive || !_morphToBanner) return;
+      final box = _bannerMeasureKey.currentContext?.findRenderObject() as RenderBox?;
+      if (box != null && box.hasSize) {
+        final width = box.size.width;
+        final height = box.size.height;
+        setState(() {
+          _bannerBounds = Rect.fromLTWH(
+            (size.width - width) / 2,
+            top,
+            width,
+            height,
+          );
+          _morphTo = _bannerBounds;
+        });
+      }
+      if (_animationDuration == Duration.zero) {
+        _surfaceMorph.value = 1;
+      } else {
+        _surfaceMorph.forward(from: 0);
+      }
     });
   }
 
@@ -265,7 +328,54 @@ class _NotificationFlowOverlayState
       setState(() => _mode = _OverlayMode.hidden);
       return;
     }
-    _openIsland();
+    if (_mode != _OverlayMode.banner || _morphActive) return;
+    final media = MediaQuery.of(context);
+    final size = media.size;
+    final top = media.padding.top + 12;
+    final available = math.max(0.0, size.height - media.padding.vertical -
+        media.viewInsets.bottom - 28);
+    final height = math.min(math.max(0.0, size.height - media.padding.vertical - 20),
+        math.max(160.0, math.min(available, math.max(240.0, available * .62))));
+    final width = math.max(0.0, math.min(size.width - 32, 560)).toDouble();
+    final islandWidth = math.min(_islandWidth, size.width - 24);
+    final currentBanner = _bannerMeasureKey.currentContext?.findRenderObject() as RenderBox?;
+    final bannerBounds = currentBanner != null && currentBanner.hasSize
+        ? Rect.fromLTWH(
+            (size.width - currentBanner.size.width) / 2,
+            top,
+            currentBanner.size.width,
+            currentBanner.size.height,
+          )
+        : _bannerBounds;
+    setState(() {
+      _morphFrom = bannerBounds ?? Rect.fromLTWH((size.width - width) / 2, top, width, height);
+      _morphTo = Rect.fromLTWH((size.width - islandWidth) / 2, top, islandWidth, _islandHeight);
+      _morphToBanner = false;
+      _morphActive = true;
+      _mode = _OverlayMode.hidden;
+      _dragOffset = Offset.zero;
+    });
+    _surfaceMorph.duration = _animationDuration == Duration.zero
+        ? Duration.zero
+        : const Duration(milliseconds: 350);
+    if (_animationDuration == Duration.zero) {
+      _surfaceMorph.value = 1;
+    } else {
+      _surfaceMorph.forward(from: 0);
+    }
+  }
+
+  Rect _surfaceRect(Size size, double topInset, {bool fromBall = false}) {
+    if (_mode == _OverlayMode.island && !fromBall) {
+      final width = math.min(_islandWidth, size.width - 24);
+      return Rect.fromLTWH((size.width - width) / 2, topInset + 12, width, _islandHeight);
+    }
+    final top = _clampedBallTop(size, MediaQuery.viewInsetsOf(context).bottom,
+        _ballVerticalFraction);
+    final left = _ballOnLeft
+        ? MediaQuery.paddingOf(context).left + _horizontalInset
+        : size.width - MediaQuery.paddingOf(context).right - _horizontalInset - _ballSize;
+    return Rect.fromLTWH(left, top, _ballSize, _ballSize);
   }
 
   void _pauseDwellTimer() {
@@ -433,6 +543,9 @@ class _NotificationFlowOverlayState
         : inbox;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     _animationDuration = reduceMotion ? Duration.zero : _flightDuration;
+    _surfaceMorph.duration = _animationDuration == Duration.zero
+        ? Duration.zero
+        : Duration(milliseconds: _morphToBanner ? 440 : 350);
 
     ref.listen(inAppNotificationsEnabledProvider, (previous, enabled) {
       if (!enabled && !_previewActive) {
@@ -484,7 +597,7 @@ class _NotificationFlowOverlayState
       });
     }
 
-    if (_mode == _OverlayMode.hidden || items.isEmpty) {
+    if ((_mode == _OverlayMode.hidden && !_morphActive) || items.isEmpty) {
       return const SizedBox.shrink();
     }
 
@@ -511,7 +624,7 @@ class _NotificationFlowOverlayState
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (_mode == _OverlayMode.banner)
+          if (_mode == _OverlayMode.banner && !_morphActive)
             Positioned.fill(
               child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
@@ -524,12 +637,18 @@ class _NotificationFlowOverlayState
                       padding: EdgeInsets.only(top: islandTop),
                       child: GestureDetector(
                         onTap: () {},
-                        child: _buildBanner(
-                          items,
-                          strings,
-                          colorScheme,
-                          size,
-                          bottomInset,
+                        child: KeyedSubtree(
+                          key: const ValueKey('notification-banner-panel'),
+                          child: KeyedSubtree(
+                            key: _bannerMeasureKey,
+                            child: _buildBanner(
+                              items,
+                              strings,
+                              colorScheme,
+                              size,
+                              bottomInset,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -537,7 +656,23 @@ class _NotificationFlowOverlayState
                 ),
               ),
             ),
-          if (island && (_hasBall || _draggingIsland))
+          if (_morphActive && _morphToBanner)
+            Positioned.fill(
+              child: Offstage(
+                offstage: true,
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: Padding(
+                    padding: EdgeInsets.only(top: islandTop),
+                    child: KeyedSubtree(
+                      key: _bannerMeasureKey,
+                      child: _buildBanner(items, strings, colorScheme, size, bottomInset),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          if (!_morphActive && island && (_hasBall || _draggingIsland))
             Positioned(
                 left: ballLeft,
                 top: ballTop,
@@ -546,7 +681,7 @@ class _NotificationFlowOverlayState
                 child: Opacity(
                     opacity: _hasBall ? 1 : .45,
                     child: GestureDetector(
-                        onTap: _openBanner,
+                  onTap: () => _openBanner(fromBall: true),
                         child: DecoratedBox(
                             decoration: BoxDecoration(
                                 color: colorScheme.primaryContainer,
@@ -554,7 +689,7 @@ class _NotificationFlowOverlayState
                             child: _hasBall
                                 ? _buildBall(_storedCount, colorScheme)
                                 : const Icon(Icons.notifications_outlined))))),
-          if (island && _flight.isAnimating)
+          if (!_morphActive && island && _flight.isAnimating)
             AnimatedBuilder(
                 animation: _flight,
                 builder: (context, child) {
@@ -584,7 +719,7 @@ class _NotificationFlowOverlayState
                                       : Icons.priority_high,
                                   color: colorScheme.primary))));
                 })
-          else if (isOrbVisible)
+          else if (!_morphActive && isOrbVisible)
             AnimatedPositioned(
               duration: _draggingIsland || _draggingBall
                   ? Duration.zero
@@ -670,6 +805,76 @@ class _NotificationFlowOverlayState
                 ),
               ),
             ),
+          if (_morphActive && _morphFrom != null && _morphTo != null)
+            AnimatedBuilder(
+              animation: _surfaceMorph,
+              builder: (context, _) {
+                final t = Curves.easeInOutCubicEmphasized.transform(_surfaceMorph.value);
+                final rect = Rect.lerp(_morphFrom, _morphTo, t)!;
+                final sourceRadius = _morphFromBall ? 28.0 : 32.0;
+                final radius = _morphToBanner
+                    ? sourceRadius + (22 - sourceRadius) * t
+                    : 22 + (32 - 22) * t;
+                final contentProgress = ((t - .4) / .6).clamp(0.0, 1.0);
+                final sourceColor = _morphToBanner && _morphFromBall
+                    ? colorScheme.primaryContainer
+                    : colorScheme.surfaceContainerHigh;
+                return Positioned.fromRect(
+                  key: const ValueKey('notification-surface-morph'),
+                  rect: rect,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Color.lerp(sourceColor, colorScheme.surfaceContainerHigh, t),
+                      borderRadius: BorderRadius.circular(radius),
+                      border: Border.all(color: colorScheme.outlineVariant),
+                      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .16), blurRadius: 16, offset: const Offset(0, 4))],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(radius),
+                      child: _morphToBanner
+                          ? Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                Opacity(
+                                  opacity: 1 - contentProgress,
+                                  child: Center(
+                                    child: _morphFromBall
+                                        ? _buildBall(items.length, colorScheme)
+                                        : _buildIsland(items, colorScheme, strings),
+                                  ),
+                                ),
+                                Opacity(
+                                  opacity: contentProgress,
+                                  child: _buildBanner(items, strings, colorScheme, size, bottomInset),
+                                ),
+                              ],
+                            )
+                          : Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                Opacity(
+                                  opacity: 1 - contentProgress,
+                                  child: _buildBanner(items, strings, colorScheme, size, bottomInset),
+                                ),
+                                Opacity(
+                                  opacity: contentProgress,
+                                  child: Center(child: _buildIsland(items, colorScheme, strings)),
+                                ),
+                              ],
+                            ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          if (_morphActive)
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {},
+                child: const ColoredBox(color: Colors.transparent),
+              ),
+            ),
         ],
       ),
     );
@@ -693,7 +898,11 @@ class _NotificationFlowOverlayState
         : '${items.length}${failures > 0 ? " · ! $failures" : ""}';
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
+      child: LayoutBuilder(builder: (context, constraints) {
+        if (constraints.maxWidth < 176) {
+          return Align(alignment: Alignment.centerLeft, child: _StatusIcon(payload: statusPayload, size: 26));
+        }
+        return Row(
         children: [
           _StatusIcon(payload: statusPayload, size: 26),
           const SizedBox(width: 10),
@@ -718,7 +927,8 @@ class _NotificationFlowOverlayState
           const SizedBox(width: 8),
           Icon(Icons.keyboard_arrow_down, color: colorScheme.onSurfaceVariant),
         ],
-      ),
+      );
+      }),
     );
   }
 
@@ -817,15 +1027,7 @@ class _NotificationFlowOverlayState
             child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(strings.notificationInboxReadAll))));
-    return TweenAnimationBuilder<double>(
-      duration: _animationDuration == Duration.zero
-          ? Duration.zero
-          : const Duration(milliseconds: 230),
-      tween: Tween(begin: .88, end: 1),
-      curve: Curves.easeOutCubic,
-      builder: (_, v, child) => Transform.scale(
-          scale: v, alignment: Alignment.topCenter, child: child),
-      child: ConstrainedBox(
+    return ConstrainedBox(
         constraints: BoxConstraints(
             maxWidth: math.max(0, math.min(size.width - 32, 560)),
             maxHeight: panelHeight),
@@ -876,13 +1078,13 @@ class _NotificationFlowOverlayState
                   child: footer),
           ]),
         ),
-      ),
-    );
+      );
   }
 
   @override
   void dispose() {
     _flight.dispose();
+    _surfaceMorph.dispose();
     _bannerScroll.dispose();
     WidgetsBinding.instance.removeObserver(this);
     _dwellTimer?.cancel();
