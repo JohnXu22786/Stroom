@@ -9,6 +9,186 @@ import 'package:web/web.dart' as web;
 
 import 'unified_import_entry.dart';
 
+/// Runs the same root collection path used by browser drops against entries.
+/// Web tests use this to exercise batched readers without an OS drag gesture.
+Future<({List<UnifiedImportEntry> entries, List<String> failures})>
+collectUnifiedWebDropRootsForTesting(
+  List<web.FileSystemEntry> roots, {
+  required String Function(String, Set<String>) uniqueRootName,
+  bool Function()? shouldContinue,
+}) => _collectWebDropRoots(
+  roots.map(_WebDropRoot.entry).toList(),
+  uniqueRootName: uniqueRootName,
+  shouldContinue: shouldContinue ?? () => true,
+);
+
+/// Verifies the cancellation boundary used before a web drop reaches its
+/// captured callback, without synthesizing an operating system drop gesture.
+Future<void> deliverUnifiedWebDropRootsForTesting(
+  List<web.FileSystemEntry> roots, {
+  required String Function(String, Set<String>) uniqueRootName,
+  required bool Function() shouldContinue,
+  required Future<void> Function(
+    List<UnifiedImportEntry>,
+    bool Function(),
+    List<String>,
+  )
+  onDropWithCancellation,
+}) => _deliverWebDropRoots(
+  roots.map(_WebDropRoot.entry).toList(),
+  uniqueRootName: uniqueRootName,
+  shouldContinue: shouldContinue,
+  onDropWithCancellation: onDropWithCancellation,
+);
+
+Future<({List<UnifiedImportEntry> entries, List<String> failures})>
+_collectWebDropRoots(
+  List<_WebDropRoot> roots, {
+  required String Function(String, Set<String>) uniqueRootName,
+  required bool Function() shouldContinue,
+}) async {
+  final entries = <UnifiedImportEntry>[];
+  final failures = <String>[];
+  final rootNames = <String>{};
+  for (final root in roots) {
+    if (!shouldContinue()) break;
+    try {
+      if (root.entry case final entry?) {
+        final name = entry.isDirectory
+            ? uniqueRootName(entry.name, rootNames)
+            : entry.name;
+        await _appendWebEntry(entries, entry, '', name, shouldContinue);
+        continue;
+      }
+      final file = root.file;
+      if (file != null) {
+        entries.add(
+          UnifiedImportEntry.fileFromSource(file.name, () async {
+            if (!shouldContinue()) {
+              throw StateError('Drop target is no longer active');
+            }
+            final bytes = await _readFile(file);
+            if (!shouldContinue()) {
+              throw StateError('Drop target is no longer active');
+            }
+            return bytes;
+          }),
+        );
+      }
+    } catch (error) {
+      final entry = root.entry;
+      final name = entry?.name ?? root.file?.name ?? '';
+      failures.add(name.isEmpty ? error.toString() : '$name: $error');
+    }
+  }
+  return (entries: entries, failures: failures);
+}
+
+Future<void> _deliverWebDropRoots(
+  List<_WebDropRoot> roots, {
+  required String Function(String, Set<String>) uniqueRootName,
+  required bool Function() shouldContinue,
+  required Future<void> Function(
+    List<UnifiedImportEntry>,
+    bool Function(),
+    List<String>,
+  )
+  onDropWithCancellation,
+}) async {
+  final collected = await _collectWebDropRoots(
+    roots,
+    uniqueRootName: uniqueRootName,
+    shouldContinue: shouldContinue,
+  );
+  if (!shouldContinue()) return;
+  await onDropWithCancellation(
+    collected.entries,
+    shouldContinue,
+    collected.failures,
+  );
+}
+
+Future<void> _appendWebEntry(
+  List<UnifiedImportEntry> entries,
+  web.FileSystemEntry entry,
+  String parent,
+  String rootName,
+  bool Function() shouldContinue,
+) async {
+  if (!shouldContinue()) return;
+  final name = parent.isEmpty ? rootName : entry.name;
+  final path = parent.isEmpty ? name : p.posix.join(parent, name);
+  if (entry.isDirectory) {
+    final directory = entry as web.FileSystemDirectoryEntry;
+    entries.add(UnifiedImportEntry.folder(path));
+    final reader = directory.createReader();
+    while (true) {
+      final batch = await _readEntries(reader);
+      if (!shouldContinue() || batch.isEmpty) break;
+      for (final child in batch) {
+        if (!shouldContinue()) break;
+        await _appendWebEntry(entries, child, path, child.name, shouldContinue);
+      }
+    }
+    return;
+  }
+  if (!entry.isFile) return;
+  final file = entry as web.FileSystemFileEntry;
+  entries.add(
+    UnifiedImportEntry.fileFromSource(path, () async {
+      if (!shouldContinue()) {
+        throw StateError('Drop target is no longer active');
+      }
+      final source = await _readFileEntry(file);
+      if (!shouldContinue()) {
+        throw StateError('Drop target is no longer active');
+      }
+      final bytes = await _readFile(source);
+      if (!shouldContinue()) {
+        throw StateError('Drop target is no longer active');
+      }
+      return bytes;
+    }),
+  );
+}
+
+Future<List<web.FileSystemEntry>> _readEntries(
+  web.FileSystemDirectoryReader reader,
+) {
+  final result = Completer<List<web.FileSystemEntry>>();
+  reader.readEntries(
+    (JSArray<web.FileSystemEntry> batch) {
+      result.complete(batch.toDart);
+    }.toJS,
+    ((web.DOMException error) {
+      result.completeError(StateError(error.message));
+    }).toJS,
+  );
+  return result.future;
+}
+
+Future<web.File> _readFileEntry(web.FileSystemFileEntry entry) {
+  final result = Completer<web.File>();
+  entry.file(
+    (web.File file) {
+      result.complete(file);
+    }.toJS,
+    ((web.DOMException error) {
+      result.completeError(StateError(error.message));
+    }).toJS,
+  );
+  return result.future;
+}
+
+Future<Uint8List> _readFile(web.File file) async {
+  final url = web.URL.createObjectURL(file);
+  try {
+    return await XFile(url, name: file.name).readAsBytes();
+  } finally {
+    web.URL.revokeObjectURL(url);
+  }
+}
+
 Widget buildUnifiedWebDropTarget({
   required Widget child,
   required Future<void> Function(List<UnifiedImportEntry>) onDrop,
@@ -214,54 +394,28 @@ class _WebDropTargetState extends State<_WebDropTarget> {
       final handler = cancellationHandler == null
           ? widget.captureDropHandler?.call() ?? widget.onDrop
           : null;
-      final entries = <UnifiedImportEntry>[];
-      final collectionFailures = <String>[];
-      final rootNames = <String>{};
-      for (final root in roots) {
-        if (!isActive()) return;
-        try {
-          if (root.entry case final entry?) {
-            final rootName = entry.isDirectory
-                ? widget.uniqueRootName(entry.name, rootNames)
-                : entry.name;
-            await _appendEntry(entries, entry, '', rootName, isActive);
-            continue;
-          }
-          final file = root.file;
-          if (file != null) {
-            entries.add(
-              UnifiedImportEntry.fileFromSource(file.name, () async {
-                if (!isActive()) {
-                  throw StateError('Drop target is no longer active');
-                }
-                final bytes = await _readFile(file);
-                if (!isActive()) {
-                  throw StateError('Drop target is no longer active');
-                }
-                return bytes;
-              }),
-            );
-          }
-        } catch (error) {
-          final entry = root.entry;
-          final name = entry?.name ?? root.file?.name ?? '';
-          collectionFailures.add(
-            name.isEmpty ? error.toString() : '$name: $error',
-          );
-        }
-      }
-      if (!isActive()) return;
       if (cancellationHandler != null) {
-        await cancellationHandler(entries, isActive, collectionFailures);
-      } else {
-        if (collectionFailures.isNotEmpty) {
-          _reportError(
-            StateError(collectionFailures.join('\n')),
-            shouldContinue: isActive,
-          );
-        }
-        if (isActive()) await handler!(entries);
+        await _deliverWebDropRoots(
+          roots,
+          uniqueRootName: widget.uniqueRootName,
+          shouldContinue: isActive,
+          onDropWithCancellation: cancellationHandler,
+        );
+        return;
       }
+      final collected = await _collectWebDropRoots(
+        roots,
+        uniqueRootName: widget.uniqueRootName,
+        shouldContinue: isActive,
+      );
+      if (!isActive()) return;
+      if (collected.failures.isNotEmpty) {
+        _reportError(
+          StateError(collected.failures.join('\n')),
+          shouldContinue: isActive,
+        );
+      }
+      if (isActive()) await handler!(collected.entries);
     } catch (error) {
       _reportError(error, shouldContinue: isActive);
     }
@@ -276,87 +430,6 @@ class _WebDropTargetState extends State<_WebDropTarget> {
       normalized = normalized.substring(0, normalized.length - 1);
     }
     return normalized;
-  }
-
-  Future<void> _appendEntry(
-    List<UnifiedImportEntry> entries,
-    web.FileSystemEntry entry,
-    String parent,
-    String rootName,
-    bool Function() shouldContinue,
-  ) async {
-    if (!shouldContinue()) return;
-    final name = parent.isEmpty ? rootName : entry.name;
-    final path = parent.isEmpty ? name : p.posix.join(parent, name);
-    if (entry.isDirectory) {
-      final directory = entry as web.FileSystemDirectoryEntry;
-      entries.add(UnifiedImportEntry.folder(path));
-      final reader = directory.createReader();
-      while (true) {
-        final batch = await _readEntries(reader);
-        if (!shouldContinue() || batch.isEmpty) break;
-        for (final child in batch) {
-          if (!shouldContinue()) break;
-          await _appendEntry(entries, child, path, child.name, shouldContinue);
-        }
-      }
-      return;
-    }
-    if (!entry.isFile) return;
-    final file = entry as web.FileSystemFileEntry;
-    entries.add(
-      UnifiedImportEntry.fileFromSource(path, () async {
-        if (!shouldContinue()) {
-          throw StateError('Drop target is no longer active');
-        }
-        final source = await _readFileEntry(file);
-        if (!shouldContinue()) {
-          throw StateError('Drop target is no longer active');
-        }
-        final bytes = await _readFile(source);
-        if (!shouldContinue()) {
-          throw StateError('Drop target is no longer active');
-        }
-        return bytes;
-      }),
-    );
-  }
-
-  Future<List<web.FileSystemEntry>> _readEntries(
-    web.FileSystemDirectoryReader reader,
-  ) {
-    final result = Completer<List<web.FileSystemEntry>>();
-    reader.readEntries(
-      (JSArray<web.FileSystemEntry> batch) {
-        result.complete(batch.toDart);
-      }.toJS,
-      ((web.DOMException error) {
-        result.completeError(StateError(error.message));
-      }).toJS,
-    );
-    return result.future;
-  }
-
-  Future<web.File> _readFileEntry(web.FileSystemFileEntry entry) {
-    final result = Completer<web.File>();
-    entry.file(
-      (web.File file) {
-        result.complete(file);
-      }.toJS,
-      ((web.DOMException error) {
-        result.completeError(StateError(error.message));
-      }).toJS,
-    );
-    return result.future;
-  }
-
-  Future<Uint8List> _readFile(web.File file) async {
-    final url = web.URL.createObjectURL(file);
-    try {
-      return await XFile(url, name: file.name).readAsBytes();
-    } finally {
-      web.URL.revokeObjectURL(url);
-    }
   }
 
   void _reportError(Object error, {bool Function()? shouldContinue}) {
