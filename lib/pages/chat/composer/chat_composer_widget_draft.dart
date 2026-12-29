@@ -7,50 +7,28 @@ part of 'chat_composer_widget.dart';
 // ignore_for_file: invalid_use_of_protected_member
 
 extension _ChatComposerDraftExt on ChatComposerWidgetState {
-  /// 草稿 JSON 携带 base64 的总预算（按原始字节计）。
-  ///
-  /// 超过预算的图片放弃携带压缩 base64（恢复时从磁盘压缩缓存/重新
-  /// 压缩取回，见 [_restoreDraftAttachmentPayload]）——保护 Web 端
-  /// localStorage（约 5MB）不被草稿撑爆：一旦爆掉，**整个对话持久化
-  /// 都会静默失败**（不止草稿）。桌面端无硬限，但预算也能避免每次
-  /// 防抖持久化编码数 MB 字符串。
-  static const int _kDraftB64BudgetBytes = 1500 * 1024;
-
-  /// 当前 pending 附件的草稿快照签名：文字未变但附件变了时也要保存。
-  /// 含 base64Data 长度——预压缩完成（base64 从原始大字节变为压缩
-  /// 产物）也会触发一次保存，把可零等待的载荷落进草稿。
+  /// Current pending attachment signature: a changed path or availability
+  /// state must save even when the draft text is unchanged.
   List<String> _draftAttSignature([
     List<Attachment>? attachments,
   ]) =>
       (attachments ?? _pendingAttachments)
           .map(
             (a) =>
-                '${a.id}:${(a.storagePath)}:${a.fileType}:${a.missingOriginal}:${a.base64Data?.length ?? 0}',
+                '${a.id}:${a.storagePath}:${a.fileType}:${a.missingOriginal}',
           )
           .toList();
 
   /// 生成待保存的附件草稿快照（深拷贝，与 pending 列表无引用共享）。
   ///
-  /// 仅图片附件携带 base64Data，且必须是"已压缩完成/小图"的可直接
-  /// 发送载荷（≤ 阈值）——未压缩完的原始大 base64 不携带（体积无谓
-  /// 膨胀），恢复时重新读文件并触发预压缩。文件附件只存引用，
-  /// 恢复时重新读取编码。总携带量受 [_kDraftB64BudgetBytes] 预算约束。
+  /// DirectoryMode drafts keep paths only. Send-time reads use the current
+  /// file bytes, so a draft cannot retain stale payload data after an edit in
+  /// another application.
   List<Attachment> _draftAttachmentSnapshot([ChatComposerWidget? ownerWidget]) {
     final conversationId = (ownerWidget ?? widget).conversationId;
-    var budget = _kDraftB64BudgetBytes;
     return _pendingAttachments.map((a) {
-      var includeB64 = false;
-      if (a.fileType == 'image' &&
-          attachmentHasReadyPayload(a, maxBytes: imageCompressThresholdBytes)) {
-        // base64 体积 ≈ 4/3 × 原始字节；预算内才携带
-        final payloadLen = a.base64Data!.length * 3 ~/ 4;
-        if (payloadLen <= budget) {
-          includeB64 = true;
-          budget -= payloadLen;
-        }
-      }
-      final copy = Attachment.fromMap(a.toMap(includeBase64Data: includeB64));
-      // 草稿归属当前对话：恢复后的清理/缓存定位使用
+      final copy = Attachment.fromMap(a.toMap(includeBase64Data: false));
+      // Keep the owning conversation available for cleanup after restore.
       copy.conversationId ??= conversationId;
       return copy;
     }).toList();
@@ -188,14 +166,12 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
 
   /// 恢复该对话的附件草稿（替换当前 pending）。
   ///
-  /// - 图片附件：base64Data 为预压缩产物时直接可用（发送零等待，
-  ///   无需读文件）；否则先查磁盘压缩缓存，再读原文件重新预压缩。
-  /// - 文件附件：异步读原文件并重新 base64 编码。
+  /// - All attachments: keep the persisted storage path authoritative. Image
+  ///   preview bytes may be loaded here; provider payloads are read at send.
   /// - 预览字节（原始图）异步从 storagePath 读取。
   ///
-  /// **深拷贝**：草稿附件是对话持有的对象，恢复进 pending 后会被
-  /// 预压缩/文件编码就地修改——直接引用会把大体积 base64 写回
-  /// 对话状态，撑爆持久化。
+  /// Deep-copy provider objects before clearing any legacy payload data from
+  /// the local pending attachment.
   void _restoreDraftAttachments(List<Attachment> attachments) {
     _pendingAttachmentDraftGeneration++;
     _pendingAttachmentEditRequests.clear();
@@ -215,8 +191,7 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
     }
   }
 
-  /// 恢复单个草稿附件的载荷（base64Data/预览字节），并重新触发
-  /// 未完成的后台预压缩。
+  /// Restore preview bytes without attaching a payload to the persisted draft.
   Future<void> _restoreDraftAttachmentPayload(Attachment att) async {
     if (att.missingOriginal) return;
 

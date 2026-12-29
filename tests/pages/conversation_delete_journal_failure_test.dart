@@ -369,7 +369,10 @@ void main() {
 
       expect(
           attemptedPaths, ['attachments/file.txt', 'attachments/second.txt']);
-      expect(restoredPaths.toSet(), {'file.txt', 'second.txt'});
+      expect(restoredPaths.toSet(), {
+        'attachments/file.txt',
+        'attachments/second.txt',
+      });
       expect(find.textContaining('attachments/file.txt'), findsNothing);
       expect(find.text('Delete test'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
@@ -426,6 +429,9 @@ void main() {
             base64Data: 'AQID',
           ),
         ];
+      final draftFile = File(p.join(root.path, 'attachments', 'draft.png'));
+      await draftFile.parent.create(recursive: true);
+      await draftFile.writeAsBytes([1, 2, 3]);
       final deletedAt = DateTime.now().toIso8601String();
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('conversations', '[]');
@@ -456,8 +462,18 @@ void main() {
             .draftAttachments
             .single
             .base64Data,
-        'AQID',
+        isNull,
       );
+      expect(
+        replayContainer
+            .read(conversationsProvider)
+            .single
+            .draftAttachments
+            .single
+            .storagePath,
+        'attachments/draft.png',
+      );
+      expect(await draftFile.readAsBytes(), [1, 2, 3]);
 
       await prefs.setString('conversations', '[]');
       final fallbackRestoredAt = DateTime.now().add(const Duration(seconds: 1));
@@ -488,7 +504,7 @@ void main() {
             .draftAttachments
             .single
             .base64Data,
-        'AQID',
+        isNull,
       );
       final newerSelection = _conversationSharingFile(
         id: 'delete-test-new-active',
@@ -667,7 +683,7 @@ void main() {
       container.read(conversationsProvider.notifier).state = [
         _conversationSharingFile(
           id: 'delete-test-retained',
-          storagePath: 'temp_edited/file.txt',
+          storagePath: 'attachments/file.txt',
         ),
       ];
       allowRead.complete();
@@ -676,7 +692,7 @@ void main() {
       await _pumpUi(tester);
 
       expect(attemptedPaths, ['attachments/second.txt']);
-      expect(restoredPaths, ['second.txt']);
+      expect(restoredPaths, ['attachments/second.txt']);
       expect(find.text('Delete test'), findsOneWidget);
       expect(find.text('Delete test shared'), findsOneWidget);
       expect(
@@ -721,7 +737,7 @@ void main() {
             ),
             _conversationSharingFile(
               id: 'delete-test-retained',
-              storagePath: 'temp_edited/file.txt',
+              storagePath: 'attachments/file.txt',
             ),
           ],
         ),
@@ -754,7 +770,7 @@ void main() {
       );
       expect(container.read(activeConversationIdProvider), 'delete-test');
       expect(attemptedPaths, ['attachments/second.txt']);
-      expect(restoredPaths, ['second.txt']);
+      expect(restoredPaths, ['attachments/second.txt']);
     },
   );
 

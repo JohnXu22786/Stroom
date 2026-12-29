@@ -132,7 +132,7 @@ void conversationGroup6() {
   // 6. Draft attachments (unsent attachment snapshots) persistence
   // ===================================================================
   group('Conversation draft attachments persistence', () {
-    test('draftAttachments 携带图片压缩 base64 往返', () {
+    test('legacy draft base64 loads but new snapshots persist paths only', () {
       final draftAtt = Attachment(
         id: 'draft-1',
         fileName: 'photo.jpg',
@@ -152,7 +152,11 @@ void conversationGroup6() {
         draftAttachments: [draftAtt],
       );
 
-      final restored = Conversation.fromMap(conv.toMap());
+      // Simulate a conversation written by a previous version, where draft
+      // attachment payloads were serialized into the conversation record.
+      final legacyMap = conv.toMap()
+        ..['draftAttachments'] = [draftAtt.toMap(includeBase64Data: true)];
+      final restored = Conversation.fromMap(legacyMap);
 
       expect(restored.draftText, 'hello');
       expect(restored.draftAttachments, hasLength(1));
@@ -161,7 +165,16 @@ void conversationGroup6() {
       expect(restored.draftAttachments[0].conversationId, 'conv-9');
       expect(restored.draftAttachments[0].base64Data,
           '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAYEBQYFBAYGBQYH',
-          reason: '草稿附件的压缩 base64 必须随对话持久化（重启后发送零等待）');
+          reason: 'legacy payloads remain readable while old records migrate');
+
+      final resavedAttachment =
+          (restored.toMap()['draftAttachments'] as List).single;
+      expect(
+        (resavedAttachment as Map<String, dynamic>).containsKey('base64Data'),
+        isFalse,
+        reason:
+            'new conversation snapshots persist the path without stale bytes',
+      );
     });
 
     test('草稿附件缺省为空；旧数据无 draftAttachments 字段兼容', () {

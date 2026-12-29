@@ -19,6 +19,8 @@ import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/services/app_log_service.dart';
 import 'package:stroom/services/attachment_storage.dart';
+import 'package:stroom/services/chat_protocol.dart'
+    show AttachmentReadStatus, readAttachmentBase64;
 import 'package:stroom/widgets/image_preview_dialog.dart';
 
 /// 测试用 PathProvider：把"应用文档目录"指向临时目录，让
@@ -201,7 +203,7 @@ Widget _composer({
   );
 }
 
-/// 已压缩完成的图片附件（base64 ≤ 阈值 → 可直接发送）。
+/// Image attachment fixture with legacy payload data to verify file authority.
 Attachment readyImage({String id = 'ready-1', String hash = 'hash-ready'}) {
   final payload = base64Encode(List<int>.generate(500, (i) => i % 251));
   return Attachment(
@@ -217,7 +219,7 @@ Attachment readyImage({String id = 'ready-1', String hash = 'hash-ready'}) {
   );
 }
 
-/// 未压缩完成的大图附件（base64 为原始字节 → 不随草稿携带）。
+/// Large image attachment fixture with legacy payload data.
 Attachment rawImage({String id = 'raw-1', String hash = 'hash-raw'}) {
   final big = base64Encode(List<int>.generate(3 * 1024 * 1024, (i) => i % 251));
   return Attachment(
@@ -251,8 +253,6 @@ void main() {
         ..createSync(recursive: true);
       file.writeAsBytesSync(bytes);
     };
-    AttachmentStorage.deleteCompressedImageOverrideForTesting =
-        ({required conversationId, required hash}) async => true;
   });
 
   tearDown(() {
@@ -531,11 +531,28 @@ void main() {
       await tester.pump();
     });
 
-    testWidgets('恢复：initialDraftAttachments 进入 pending，发送时载荷直接可用', (
+    testWidgets('恢复草稿忽略旧 base64，发送时从当前附件文件读取', (
       tester,
     ) async {
       final container = _buildContainer();
-      final att = readyImage();
+      final bytes = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC',
+      );
+      const storagePath = 'attachments/current.png';
+      File('${tmpRoot.path}/$storagePath')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(bytes);
+      final att = Attachment(
+        id: 'ready-1',
+        fileName: 'photo.png',
+        mimeType: 'image/png',
+        fileType: 'image',
+        hash: 'hash-ready',
+        storagePath: storagePath,
+        fileSize: bytes.length,
+        conversationId: 'conv-1',
+        base64Data: base64Encode([1, 2, 3, 4]),
+      );
       List<Attachment>? sent;
 
       await tester.pumpWidget(
@@ -554,7 +571,6 @@ void main() {
         reason: '恢复的附件草稿必须显示为待发芯片',
       );
 
-      // 发送：载荷（压缩 base64）原样带出，无需重新读取/压缩
       await tester.enterText(find.byType(TextField), '带着图发');
       await tester.pump();
       await tester.tap(find.byIcon(Icons.send_rounded));
@@ -564,14 +580,15 @@ void main() {
 
       expect(sent, hasLength(1));
       expect(sent![0].id, 'ready-1');
-      expect(
-        sent![0].base64Data,
-        att.base64Data,
-        reason: '恢复的压缩 base64 必须直接可用（发送零等待）',
+      expect(sent![0].base64Data, isNull);
+      final outcome = await tester.runAsync(
+        () => readAttachmentBase64(sent!.single),
       );
+      expect(outcome?.status, AttachmentReadStatus.ok);
+      expect(outcome?.base64, base64Encode(bytes));
     });
 
-    testWidgets('保存：打字触发防抖保存，草稿快照写入 provider（压缩图带 base64，大图不带）', (
+    testWidgets('保存草稿只保存附件路径，不嵌入图片 payload', (
       tester,
     ) async {
       final container = _buildContainer();
@@ -601,16 +618,9 @@ void main() {
       expect(conv.draftAttachments, hasLength(2));
 
       final byId = {for (final a in conv.draftAttachments) a.id: a};
-      expect(
-        byId['ready-1']!.base64Data,
-        ready.base64Data,
-        reason: '压缩完成的图片必须携带 base64 随草稿持久化',
-      );
-      expect(
-        byId['raw-1']!.base64Data,
-        isNull,
-        reason: '未压缩完的原始大 base64 不得塞进草稿 JSON（体积）',
-      );
+      expect(byId['ready-1']!.base64Data, isNull);
+      expect(byId['ready-1']!.storagePath, ready.storagePath);
+      expect(byId['raw-1']!.base64Data, isNull);
       expect(
         byId['raw-1']!.storagePath,
         raw.storagePath,
@@ -1214,20 +1224,8 @@ void main() {
         draftAttachments: [attachment],
       );
       final key = GlobalKey<ChatComposerWidgetState>();
-      final preCompressGate = Completer<void>();
       var savedPathAtDelete = '';
       var oldFileExistedAtDelete = false;
-      var cacheDeletedBeforePreCompressFinished = false;
-      var cacheDeletedAfterPreCompressFinished = false;
-      AttachmentStorage.deleteCompressedImageOverrideForTesting =
-          ({required conversationId, required hash}) async {
-        if (hash == attachment.hash && !preCompressGate.isCompleted) {
-          cacheDeletedBeforePreCompressFinished = true;
-        } else if (hash == attachment.hash) {
-          cacheDeletedAfterPreCompressFinished = true;
-        }
-        return true;
-      };
       AttachmentStorage.deleteFileOverrideForTesting = (path) async {
         final prefs = await SharedPreferences.getInstance();
         final saved = (jsonDecode(prefs.getString('conversations')!) as List)
@@ -1249,33 +1247,25 @@ void main() {
         ),
       );
       await tester.pump();
-      key.currentState!.setPreCompressFutureForTesting(
-        attachment.hash,
-        preCompressGate.future,
-      );
       final editedBytes = base64Decode(
         'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC',
       );
-      // Keep the edit and the persisted draft on the same widget clock.
       AttachmentStorage.saveEditedFileOverrideForTesting = (name, bytes) async {
         File('${tmpRoot.path}/attachments/edited.png').writeAsBytesSync(bytes);
-        return 'temp_edited/edited.png';
+        return 'attachments/edited.png';
       };
       final replaceFuture = key.currentState!
           .updatePendingAttachmentAfterEditForTesting(0, editedBytes);
       await tester.pump();
-      expect(key.currentState!.pendingAttachmentsForTesting.single.storagePath,
-          'temp_edited/edited.png');
-      expect(savedPathAtDelete, isEmpty);
-      expect(file.existsSync(), isTrue);
-      preCompressGate.complete();
+      expect(
+        key.currentState!.pendingAttachmentsForTesting.single.storagePath,
+        'attachments/edited.png',
+      );
       await replaceFuture;
       await tester.pump();
 
       expect(savedPathAtDelete, isNot(storagePath));
       expect(oldFileExistedAtDelete, isTrue);
-      expect(cacheDeletedBeforePreCompressFinished, isFalse);
-      expect(cacheDeletedAfterPreCompressFinished, isTrue);
       expect(file.existsSync(), isFalse);
       container.dispose();
     });
@@ -1879,7 +1869,8 @@ void main() {
       container.dispose();
     });
 
-    testWidgets('移除图片时保存失败会保留压缩缓存并重试引用检查', (tester) async {
+    test('移除草稿图片时保存失败会保留文件并重试路径引用检查', () async {
+      final bytes = Uint8List.fromList([1, 2, 3]);
       final first = Attachment(
         id: 'retry-image-first',
         fileName: 'first.png',
@@ -1887,7 +1878,7 @@ void main() {
         fileType: 'image',
         hash: 'retry-shared-hash',
         storagePath: 'attachments/retry-image-first.png',
-        fileSize: 3,
+        fileSize: bytes.length,
         conversationId: 'conv-1',
       );
       final second = Attachment(
@@ -1897,9 +1888,14 @@ void main() {
         fileType: 'image',
         hash: first.hash,
         storagePath: 'attachments/retry-image-second.png',
-        fileSize: 3,
+        fileSize: bytes.length,
         conversationId: 'conv-1',
       );
+      for (final attachment in [first, second]) {
+        File('${tmpRoot.path}/${attachment.storagePath}')
+          ..createSync(recursive: true)
+          ..writeAsBytesSync(bytes);
+      }
       late _RetryableWritePreferencesStore store;
       final container = await _buildPersistedContainer(
         draftAttachments: [first, second],
@@ -1907,142 +1903,118 @@ void main() {
           store = preferencesStore..allowWrites = false;
         },
       );
-      final deletedCaches = <String>[];
-      AttachmentStorage.deleteCompressedImageOverrideForTesting =
-          ({required conversationId, required hash}) async {
-        deletedCaches.add('$conversationId:$hash');
+      final deletedPaths = <String>[];
+      AttachmentStorage.deleteFileOverrideForTesting = (path) async {
+        deletedPaths.add(path);
+        final file = File('${tmpRoot.path}/$path');
+        if (await file.exists()) await file.delete();
         return true;
       };
-      AttachmentStorage.deleteFileOverrideForTesting = (path) async => true;
 
-      await tester.pumpWidget(
-        _composer(
-          container: container,
-          initialDraftAttachments: [first, second],
-          onSend: (text, atts) {},
-        ),
-      );
-      await tester.pump();
-      await tester.tap(
-        find.descendant(
-          of: find.byKey(const ValueKey('pending_att_retry-image-first')),
-          matching: find.byIcon(Icons.close),
-        ),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
-      expect(deletedCaches, isEmpty);
-
-      store.allowWrites = true;
       final notifier = container.read(conversationsProvider.notifier);
-      final retainedSave = await notifier.saveDraftAndWait(
+      notifier.queueDraftAttachmentFileDelete(
+        first.storagePath,
+        expected: bytes,
+      );
+      final failedSave = await notifier.saveDraftAndWait(
         'conv-1',
         '',
         draftAttachments: [second],
       );
-      expect(retainedSave, isTrue);
-      expect(deletedCaches, isEmpty);
+      expect(failedSave, isFalse);
+      expect(deletedPaths, isEmpty);
+      expect(File('${tmpRoot.path}/${first.storagePath}').existsSync(), isTrue);
+      expect(
+          File('${tmpRoot.path}/${second.storagePath}').existsSync(), isTrue);
 
-      final removedSave = await notifier.saveDraftAndWait(
+      store.allowWrites = true;
+      final retry = await notifier.saveDraftAndWait(
         'conv-1',
         '',
-        draftAttachments: [],
+        draftAttachments: [second],
       );
-      expect(removedSave, isTrue);
-      expect(deletedCaches, ['conv-1:${first.hash}']);
+      expect(retry, isTrue);
+      expect(deletedPaths, [first.storagePath]);
+      expect(
+          File('${tmpRoot.path}/${first.storagePath}').existsSync(), isFalse);
+      expect(
+          File('${tmpRoot.path}/${second.storagePath}').existsSync(), isTrue);
       container.dispose();
     });
 
-    testWidgets('移除保存期间重新添加同 hash 图片会取消旧缓存清理', (tester) async {
-      final imageBytes = Uint8List.fromList([1, 2, 3]);
-      final hash = AttachmentStorage.computeHash(imageBytes);
-      final attachment = Attachment(
-        id: 'readded-image',
-        fileName: 'readded.png',
+    test('同 hash 的重新导入按新文件路径管理', () async {
+      final bytes = Uint8List.fromList([1, 2, 3]);
+      final oldAttachment = Attachment(
+        id: 'same-hash-old',
+        fileName: 'old.png',
         mimeType: 'image/png',
         fileType: 'image',
-        hash: hash,
-        storagePath: 'attachments/readded.png',
-        fileSize: imageBytes.length,
+        hash: 'same-image-content',
+        storagePath: 'attachments/same-hash-old.png',
+        fileSize: bytes.length,
         conversationId: 'conv-1',
       );
-      late _RetryableWritePreferencesStore store;
-      final removalWriteGate = Completer<void>();
-      final container = await _buildPersistedContainer(
-        draftAttachments: [attachment],
-        configureStore: (preferencesStore) {
-          store = preferencesStore
-            ..allowWrites = true
-            ..writeStarted = Completer<void>()
-            ..writeGate = removalWriteGate;
-        },
+      final newAttachment = Attachment(
+        id: 'same-hash-new',
+        fileName: 'new.png',
+        mimeType: 'image/png',
+        fileType: 'image',
+        hash: oldAttachment.hash,
+        storagePath: 'attachments/same-hash-new.png',
+        fileSize: bytes.length,
+        conversationId: 'conv-1',
       );
-      final key = GlobalKey<ChatComposerWidgetState>();
-      final deletedCaches = <String>[];
-      AttachmentStorage.deleteCompressedImageOverrideForTesting =
-          ({required conversationId, required hash}) async {
-        deletedCaches.add('$conversationId:$hash');
+      for (final attachment in [oldAttachment, newAttachment]) {
+        File('${tmpRoot.path}/${attachment.storagePath}')
+          ..createSync(recursive: true)
+          ..writeAsBytesSync(bytes);
+      }
+      final container = await _buildPersistedContainer(
+        draftAttachments: [oldAttachment],
+      );
+      final deletedPaths = <String>[];
+      AttachmentStorage.deleteFileOverrideForTesting = (path) async {
+        deletedPaths.add(path);
+        final file = File('${tmpRoot.path}/$path');
+        if (await file.exists()) await file.delete();
         return true;
       };
-      AttachmentStorage.deleteFileOverrideForTesting = (path) async => true;
-
-      await tester.pumpWidget(
-        _composer(
-          container: container,
-          key: key,
-          initialDraftAttachments: [attachment],
-          onSend: (text, atts) {},
-        ),
+      final notifier = container.read(conversationsProvider.notifier);
+      notifier.queueDraftAttachmentFileDelete(
+        oldAttachment.storagePath,
+        expected: bytes,
       );
-      await tester.pump();
-      await tester.tap(
-        find.descendant(
-          of: find.byKey(const ValueKey('pending_att_readded-image')),
-          matching: find.byIcon(Icons.close),
-        ),
-      );
-      await tester.pump();
-      expect(store.writeStarted!.isCompleted, isTrue);
 
-      await tester.runAsync(
-        () => key.currentState!.addPendingAttachmentForTesting(
-          'readded.png',
-          imageBytes,
-        ),
+      final saved = await notifier.saveDraftAndWait(
+        'conv-1',
+        '',
+        draftAttachments: [newAttachment],
       );
-      expect(deletedCaches, isEmpty);
 
-      removalWriteGate.complete();
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 600));
-      await tester.pump();
-
-      expect(deletedCaches, isEmpty);
-      expect(
-        container
-            .read(conversationsProvider)
-            .single
-            .draftAttachments
-            .single
-            .hash,
-        hash,
-      );
+      expect(saved, isTrue);
+      expect(deletedPaths, [oldAttachment.storagePath]);
+      expect(File('${tmpRoot.path}/${oldAttachment.storagePath}').existsSync(),
+          isFalse);
+      expect(File('${tmpRoot.path}/${newAttachment.storagePath}').existsSync(),
+          isTrue);
       container.dispose();
     });
 
-    // This is persistence/cache orchestration only, so use a real async test
-    // zone instead of widget FakeAsync for the serialized cleanup futures.
-    test('保存失败后下一次成功保存再清理旧压缩缓存', () async {
+    test('保存失败后下一次成功保存再清理旧附件文件', () async {
+      final bytes = Uint8List.fromList([4, 5, 6]);
       final attachment = Attachment(
         id: 'retry-image',
         fileName: 'retry.png',
         mimeType: 'image/png',
         fileType: 'image',
-        hash: 'retry-image-hash',
+        hash: 'shared-image-content',
         storagePath: 'attachments/retry.png',
-        fileSize: 3,
+        fileSize: bytes.length,
         conversationId: 'conv-1',
       );
+      File('${tmpRoot.path}/${attachment.storagePath}')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(bytes);
       late _RetryableWritePreferencesStore store;
       final container = await _buildPersistedContainer(
         draftAttachments: [attachment],
@@ -2050,17 +2022,18 @@ void main() {
           store = preferencesStore..allowWrites = false;
         },
       );
-      final deletedCaches = <String>[];
-      AttachmentStorage.deleteCompressedImageOverrideForTesting =
-          ({required conversationId, required hash}) async {
-        deletedCaches.add('$conversationId:$hash');
+      final deletedPaths = <String>[];
+      AttachmentStorage.deleteFileOverrideForTesting = (path) async {
+        deletedPaths.add(path);
+        final file = File('${tmpRoot.path}/$path');
+        if (await file.exists()) await file.delete();
         return true;
       };
 
       final notifier = container.read(conversationsProvider.notifier);
-      notifier.queueDraftAttachmentCacheDelete(
-        conversationId: 'conv-1',
-        hash: attachment.hash,
+      notifier.queueDraftAttachmentFileDelete(
+        attachment.storagePath,
+        expected: bytes,
       );
       final failedSave = await notifier.saveDraftAndWait(
         'conv-1',
@@ -2068,7 +2041,9 @@ void main() {
         draftAttachments: [],
       );
       expect(failedSave, isFalse);
-      expect(deletedCaches, isEmpty);
+      expect(deletedPaths, isEmpty);
+      expect(File('${tmpRoot.path}/${attachment.storagePath}').existsSync(),
+          isTrue);
 
       store.allowWrites = true;
       final retainedSave = await notifier.saveDraftAndWait(
@@ -2077,7 +2052,7 @@ void main() {
         draftAttachments: [attachment],
       );
       expect(retainedSave, isTrue);
-      expect(deletedCaches, isEmpty);
+      expect(deletedPaths, isEmpty);
 
       notifier.createConversation(id: 'conv-2', activate: false);
       final otherConversationAttachment = Attachment(
@@ -2087,9 +2062,12 @@ void main() {
         fileType: 'image',
         hash: attachment.hash,
         storagePath: 'attachments/other.png',
-        fileSize: 3,
+        fileSize: bytes.length,
         conversationId: 'conv-2',
       );
+      File('${tmpRoot.path}/${otherConversationAttachment.storagePath}')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(bytes);
       final otherConversationSave = await notifier.saveDraftAndWait(
         'conv-2',
         '',
@@ -2103,53 +2081,52 @@ void main() {
         draftAttachments: [],
       );
       expect(successfulSave, isTrue);
-      expect(deletedCaches, ['conv-1:${attachment.hash}']);
+      expect(deletedPaths, [attachment.storagePath]);
+      expect(File('${tmpRoot.path}/${attachment.storagePath}').existsSync(),
+          isFalse);
+      expect(
+        File('${tmpRoot.path}/${otherConversationAttachment.storagePath}')
+            .existsSync(),
+        isTrue,
+      );
       container.dispose();
     });
 
-    testWidgets('缓存删除期间新排队的清理请求不会被旧删除吞掉', (tester) async {
-      final cacheDeleteGate = Completer<void>();
-      final cacheDeleteStarted = Completer<void>();
+    test('同一路径删除期间新排队的清理请求不会被旧删除吞掉', () async {
+      final oldBytes = Uint8List.fromList([1, 2, 3]);
+      final replacementBytes = Uint8List.fromList([7, 8, 9, 10]);
+      const storagePath = 'attachments/replaced-during-cleanup.png';
+      final file = File('${tmpRoot.path}/$storagePath')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(oldBytes);
+      final deleteStarted = Completer<void>();
+      final releaseDelete = Completer<void>();
       final container = await _buildPersistedContainer();
       var deleteCount = 0;
-      AttachmentStorage.deleteCompressedImageOverrideForTesting =
-          ({required conversationId, required hash}) async {
+      AttachmentStorage.deleteFileOverrideForTesting = (path) async {
         deleteCount++;
         if (deleteCount == 1) {
-          cacheDeleteStarted.complete();
-          await cacheDeleteGate.future;
+          deleteStarted.complete();
+          await releaseDelete.future;
+          await file.writeAsBytes(replacementBytes);
+        } else {
+          if (await file.exists()) await file.delete();
         }
         return true;
       };
       final notifier = container.read(conversationsProvider.notifier);
-      notifier.queueDraftAttachmentCacheDelete(
-        conversationId: 'conv-1',
-        hash: 'same-hash',
-      );
-      late Future<bool> firstSave;
-      firstSave = notifier.saveDraftAndWait(
+      notifier.queueDraftAttachmentFileDelete(storagePath);
+      final firstSave = notifier.saveDraftAndWait(
         'conv-1',
         '',
         draftAttachments: const [],
       );
-      await tester.pump();
-      expect(cacheDeleteStarted.isCompleted, isTrue);
+      await deleteStarted.future;
+      notifier.queueDraftAttachmentFileDelete(storagePath);
+      releaseDelete.complete();
 
-      final replacementCacheWrite = Completer<void>();
-      notifier
-        ..cancelDraftAttachmentCacheDelete(
-          conversationId: 'conv-1',
-          hash: 'same-hash',
-        )
-        ..queueDraftAttachmentCacheDelete(
-          conversationId: 'conv-1',
-          hash: 'same-hash',
-          waitFor: replacementCacheWrite.future,
-        );
-      cacheDeleteGate.complete();
-      await tester.pump();
       expect(await firstSave, isTrue);
-      replacementCacheWrite.complete();
+      expect(await file.readAsBytes(), replacementBytes);
       final retriedSave = await notifier.saveDraftAndWait(
         'conv-1',
         '',
@@ -2158,62 +2135,67 @@ void main() {
 
       expect(retriedSave, isTrue);
       expect(deleteCount, 2);
+      expect(await file.exists(), isFalse);
       container.dispose();
     });
 
-    testWidgets('删除首个缓存期间新增的后续引用受到保护', (tester) async {
-      final deleteGate = Completer<void>();
+    test('删除首个文件期间新增的后续引用受到保护', () async {
+      final firstBytes = Uint8List.fromList([1]);
+      final secondBytes = Uint8List.fromList([2]);
+      const firstPath = 'attachments/first-queued.png';
+      const secondPath = 'attachments/second-queued.png';
+      final firstFile = File('${tmpRoot.path}/$firstPath')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(firstBytes);
+      final secondFile = File('${tmpRoot.path}/$secondPath')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(secondBytes);
       final firstDeleteStarted = Completer<void>();
+      final releaseFirstDelete = Completer<void>();
       final container = await _buildPersistedContainer();
-      final deletedHashes = <String>[];
-      AttachmentStorage.deleteCompressedImageOverrideForTesting =
-          ({required conversationId, required hash}) async {
-        deletedHashes.add(hash);
-        if (hash == 'first-cache') {
+      final deletedPaths = <String>[];
+      AttachmentStorage.deleteFileOverrideForTesting = (path) async {
+        deletedPaths.add(path);
+        if (path == firstPath) {
           firstDeleteStarted.complete();
-          await deleteGate.future;
+          await releaseFirstDelete.future;
         }
+        final file = File('${tmpRoot.path}/$path');
+        if (await file.exists()) await file.delete();
         return true;
       };
       final notifier = container.read(conversationsProvider.notifier);
       notifier
-        ..queueDraftAttachmentCacheDelete(
-          conversationId: 'conv-1',
-          hash: 'first-cache',
-        )
-        ..queueDraftAttachmentCacheDelete(
-          conversationId: 'conv-1',
-          hash: 'second-cache',
-        );
-      late Future<bool> firstSave;
-      late Future<bool> secondSave;
-      firstSave = notifier.saveDraftAndWait(
+        ..queueDraftAttachmentFileDelete(firstPath, expected: firstBytes)
+        ..queueDraftAttachmentFileDelete(secondPath, expected: secondBytes);
+      final firstSave = notifier.saveDraftAndWait(
         'conv-1',
         '',
         draftAttachments: const [],
       );
-      await tester.pump();
-      expect(firstDeleteStarted.isCompleted, isTrue);
+      await firstDeleteStarted.future;
       final secondAttachment = Attachment(
-        id: 'second-cache-reference',
+        id: 'second-file-reference',
         fileName: 'second.png',
         mimeType: 'image/png',
         fileType: 'image',
-        hash: 'second-cache',
-        storagePath: 'attachments/second.png',
-        fileSize: 1,
+        hash: 'different-content',
+        storagePath: secondPath,
+        fileSize: secondBytes.length,
         conversationId: 'conv-1',
       );
-      secondSave = notifier.saveDraftAndWait(
+      final secondSave = notifier.saveDraftAndWait(
         'conv-1',
         '',
         draftAttachments: [secondAttachment],
       );
-      deleteGate.complete();
-      await tester.pump();
-      expect(await firstSave && await secondSave, isTrue);
+      releaseFirstDelete.complete();
 
-      expect(deletedHashes, ['first-cache']);
+      expect(await firstSave, isTrue);
+      expect(await secondSave, isTrue);
+      expect(deletedPaths, [firstPath]);
+      expect(await firstFile.exists(), isFalse);
+      expect(await secondFile.exists(), isTrue);
       container.dispose();
     });
 

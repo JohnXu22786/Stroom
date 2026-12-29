@@ -188,6 +188,25 @@ class _WidgetDirectory extends DirectoryStore {
         ).listSync(recursive: true, followLinks: false))
           if (e is File) _key(e): await stat(_key(e)),
       };
+
+  @override
+  Future<DirectorySnapshot> scanSnapshot() async {
+    final files = <String, DirectoryFileStat>{};
+    final folders = <String>{};
+    final root = Directory(_path(''));
+    if (!root.existsSync()) return (files: files, folders: folders);
+    for (final entity in root.listSync(recursive: true, followLinks: false)) {
+      final path = _key(entity);
+      if (entity is Directory) {
+        folders.add(path);
+      } else if (entity is File) {
+        final info = entity.statSync();
+        files[path] = (size: info.size, modified: info.modified);
+      }
+    }
+    return (files: files, folders: folders);
+  }
+
   @override
   Future<Uint8List> readPrefix(String path, int limit) async {
     final file = _file(path).openSync();
