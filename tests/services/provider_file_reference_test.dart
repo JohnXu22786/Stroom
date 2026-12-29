@@ -11,8 +11,12 @@ import 'package:stroom/services/anthropic_protocol.dart';
 import 'package:stroom/services/attachment_storage.dart';
 import 'package:stroom/services/openai_protocol.dart';
 import 'package:stroom/services/provider_file_reference_cache.dart';
+import 'package:stroom/services/storage_service.dart';
 import 'package:stroom/services/responses_protocol.dart';
 import 'package:stroom/providers/chat_api_shared.dart';
+
+Uint8List _pdfFixture(int size) =>
+    Uint8List(size)..setRange(0, 5, '%PDF-'.codeUnits);
 
 class _TestPathProvider extends PathProviderPlatform {
   _TestPathProvider(this.root);
@@ -23,12 +27,15 @@ class _TestPathProvider extends PathProviderPlatform {
 }
 
 class _TestProvider extends BaseChatProvider {
+  _TestProvider({this.namespace = 'test-provider'});
+
+  final String namespace;
   int uploads = 0;
 
   @override
   String get name => 'OpenAI';
   @override
-  String get fileUploadCacheNamespace => 'test-provider';
+  String get fileUploadCacheNamespace => namespace;
   @override
   List<String> get supportedModelIds => const [];
   @override
@@ -209,10 +216,12 @@ void main() {
     final temp = await Directory.systemTemp.createTemp();
     final previous = PathProviderPlatform.instance;
     PathProviderPlatform.instance = _TestPathProvider(temp.path);
+    AppStorage.resetCache();
     AttachmentStorage.directoryMode = true;
     addTearDown(() async {
       AttachmentStorage.directoryMode = false;
       PathProviderPlatform.instance = previous;
+      AppStorage.resetCache();
       ProviderFileReferenceCache.clearForTesting();
       await temp.delete(recursive: true);
     });
@@ -303,13 +312,14 @@ void main() {
       );
       final previousPathProvider = PathProviderPlatform.instance;
       PathProviderPlatform.instance = _TestPathProvider(temporary.path);
+      AppStorage.resetCache();
       final attachmentDirectory = Directory('${temporary.path}/attachments')
         ..createSync(recursive: true);
       final source = File('${attachmentDirectory.path}/large.pdf');
       final otherSource = File('${attachmentDirectory.path}/other.pdf');
       const size = 8 * 1024 * 1024 + 1;
-      await source.writeAsBytes(Uint8List(size));
-      await otherSource.writeAsBytes(Uint8List(size));
+      await source.writeAsBytes(_pdfFixture(size));
+      await otherSource.writeAsBytes(_pdfFixture(size));
       final attachment = Attachment(
         id: 'cached-attachment',
         fileName: 'large.pdf',
@@ -362,6 +372,18 @@ void main() {
         expect(reused[otherAttachment.id], 'file-2');
         expect(provider.uploads, 2);
 
+        final otherProvider = _TestProvider(namespace: 'other-account');
+        final isolated = await ProviderFileReferenceCache.prepare(
+          provider: otherProvider,
+          history: history,
+          endpoint: 'https://api.openai.com/v1/responses',
+          protocol: 'responses',
+          cancelToken: null,
+        );
+        expect(isolated[attachment.id], 'file-1');
+        expect(isolated[otherAttachment.id], 'file-2');
+        expect(otherProvider.uploads, 2);
+
         now = now.add(const Duration(days: 7));
         final refreshed = await ProviderFileReferenceCache.prepare(
           provider: provider,
@@ -376,6 +398,7 @@ void main() {
       } finally {
         ProviderFileReferenceCache.clearForTesting();
         PathProviderPlatform.instance = previousPathProvider;
+        AppStorage.resetCache();
         await temporary.delete(recursive: true);
       }
     },
@@ -389,11 +412,12 @@ void main() {
       );
       final previousPathProvider = PathProviderPlatform.instance;
       PathProviderPlatform.instance = _TestPathProvider(temporary.path);
+      AppStorage.resetCache();
       final attachmentDirectory = Directory('${temporary.path}/attachments')
         ..createSync(recursive: true);
       const currentSize = 8 * 1024 * 1024 + 1;
       final currentFile = File('${attachmentDirectory.path}/current.pdf');
-      await currentFile.writeAsBytes(Uint8List(currentSize));
+      await currentFile.writeAsBytes(_pdfFixture(currentSize));
       final oldMessages = List.generate(8, (index) {
         return ChatMessage(
           role: 'user',
@@ -438,6 +462,7 @@ void main() {
       } finally {
         ProviderFileReferenceCache.clearForTesting();
         PathProviderPlatform.instance = previousPathProvider;
+        AppStorage.resetCache();
         await temporary.delete(recursive: true);
       }
     },

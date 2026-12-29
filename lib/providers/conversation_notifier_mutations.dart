@@ -927,6 +927,7 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
   void queueDraftAttachmentFileDelete(String storagePath,
       {Uint8List? expected}) {
     _pendingDraftAttachmentFileDeletes[storagePath] = expected;
+    _pendingDraftAttachmentFileDeleteTokens[storagePath] = Object();
   }
 
   void queueDraftAttachmentCacheDelete({

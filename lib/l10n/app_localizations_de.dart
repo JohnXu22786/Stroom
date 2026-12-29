@@ -25031,4 +25031,62 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
 
   @override
   String get attachmentExportContinue => 'Sicherung fortsetzen';
+
+  @override
+  String get filesInvalidFolderName =>
+      'Geben Sie einen gültigen Ordnernamen ohne Pfad ein.';
+
+  @override
+  String get filesFilterAll => 'Alle';
+
+  @override
+  String get filesNew => 'Neu';
+
+  @override
+  String get filesNoMatchingItems => 'Keine passenden Elemente';
+
+  @override
+  String get filesLoading => 'Wird geladen…';
+
+  @override
+  String get filesUnifiedBrowser => 'Einheitlicher Dateibrowser';
+
+  @override
+  String get fileManagerSearchTitle => 'Dateien und Ordner suchen';
+
+  @override
+  String get fileManagerSearchName => 'Name';
+
+  @override
+  String get fileManagerSearchAll => 'Alle Dateien durchsuchen';
+
+  @override
+  String get fileManagerSearch => 'Suchen';
+
+  @override
+  String get fileManagerOther => 'Sonstiges';
+
+  @override
+  String get fileManagerFolders => 'Ordner';
+
+  @override
+  String get fileManagerExpand => 'Ordner erweitern';
+
+  @override
+  String get fileManagerCollapse => 'Ordner einklappen';
+
+  @override
+  String get fileManagerCopyPath => 'Pfad kopieren';
+
+  @override
+  String get fileManagerLocate => 'Element suchen';
+
+  @override
+  String get fileManagerUnsupportedOpen =>
+      'Keine App kann diesen Dateityp öffnen.';
+
+  @override
+  String fileManagerOpenFailed(Object error) {
+    return 'Datei konnte nicht geöffnet werden: $error';
+  }
 }

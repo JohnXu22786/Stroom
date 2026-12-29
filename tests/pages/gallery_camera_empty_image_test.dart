@@ -13,6 +13,7 @@ import 'package:stroom/services/manifest_database.dart';
 import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/utils/directory_store.dart';
 import 'package:stroom/widgets/file_manager_view.dart';
+import '../support/directory_fixtures.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:stroom/utils/image_manifest.dart';
 
@@ -47,6 +48,7 @@ class _VideoStore extends Fake implements DirectoryStore {
 }
 
 void main() {
+  useTestDirectories(widgets: true);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
@@ -129,15 +131,6 @@ void main() {
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             home: const GalleryPage())));
     await tester.pump();
-    final base = await tester.runAsync(() => Directory.systemTemp.createTemp());
-    DirectoryMode.enabled = true;
-    DirectoryMode.open =
-        (root) => DirectoryStore.native(root, documentsPath: base!.path);
-    addTearDown(() async {
-      DirectoryMode.enabled = false;
-      DirectoryMode.open = null;
-      await base!.delete(recursive: true);
-    });
     await tester.runAsync(() async {
       await ImageManifest.library.save('', 'a', 'jpg', Uint8List(1));
     });
@@ -151,8 +144,54 @@ void main() {
       for (final path in ['A', ' A', 'A/trip', 'trip']) {
         await ImageManifest.library.createFolder(path);
       }
+      await ImageManifest.library.save(
+        'trip',
+        'inside',
+        'jpg',
+        Uint8List.fromList([7, 8, 9]),
+      );
       await manager.onCopyFolder('trip', ' A');
       expect(await ImageManifest.getAllFolders(), contains(' A/trip'));
+      expect(
+        (await ImageManifest.readFile(' A/trip/inside.jpg'))?.toList(),
+        [7, 8, 9],
+      );
+      final store = await ImageManifest.library.store;
+      await expectLater(
+        store.copy('trip', 'trip/backup', folder: true),
+        throwsArgumentError,
+      );
+      expect(await store.copy('trip', 'trip', folder: true), 'trip (2)');
+      final maxName = 'a' * 255;
+      await store.createFolder(maxName);
+      final numberedMaxName = await store.copy(
+        maxName,
+        maxName,
+        folder: true,
+      );
+      expect(numberedMaxName, '${'a' * 251} (2)');
+      await expectLater(
+        store.copy('', 'backup', folder: true),
+        throwsArgumentError,
+      );
+      await expectLater(
+        store.copy('trip', '', folder: true),
+        throwsArgumentError,
+      );
+      await expectLater(
+        store.copy('trip', 'missing/backup', folder: true),
+        throwsA(isA<DirectoryEntryUnavailable>()),
+      );
+      expect(await store.copy('trip', 'a', folder: true), 'a (2)');
+      expect(
+        await store.copy('trip', ' A/trip', folder: true),
+        ' A/trip (2)',
+      );
+      expect(await ImageManifest.getAllFolders(), contains(' A/trip (2)'));
+      expect(
+        (await ImageManifest.readFile(' A/trip (2)/inside.jpg'))?.toList(),
+        [7, 8, 9],
+      );
       await manager.onMoveFolder(' A/trip', 'trip');
       await manager.onMoveFolders(['trip'], ' A');
       expect(await ImageManifest.getAllFolders(), contains(' A/trip/trip'));

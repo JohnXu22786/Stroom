@@ -1,12 +1,17 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import '../../../utils/file_record.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers/background_task_provider.dart';
 import '../../../providers/task_provider_shared.dart';
 import '../../../utils/text_manifest.dart';
 import '../../providers/task_flow_execution_provider.dart';
+
+@visibleForTesting
+Future<void> Function()? afterFlowTextWriteForTesting;
 
 /// A cancelled or otherwise finished execution can remain in the task list.
 /// Child work must stop before saving output even when its record still exists.
@@ -104,6 +109,7 @@ Future<String?> saveTextForFlow(
     title ?? 'FLOW',
     'txt',
     bytes,
+    afterWrite: afterFlowTextWriteForTesting,
   );
   if (shouldCommit != null && !shouldCommit()) {
     await TextManifest.library.discard(output.record);

@@ -14,16 +14,15 @@ void main() {
       });
 
       expect(restored.format, equals('wa?v'));
-      expect(restored.storagePath, equals('hash123.wa%003fv'));
+      expect(restored.storagePath, equals('audio_invalid_format'));
+      expect(restored.legacyStorageFileName, equals('hash123.wa%003fv'));
       expect(
-        AudioRecord(
-          name: 'percent format',
-          hash: 'hash123',
-          format: 'wa%003fv',
-          createdAt: DateTime(2024, 1, 1),
-          size: 100,
-        ).storagePath,
-        isNot(restored.storagePath),
+        AudioRecord.storageFileNameFor(hash: 'hash123', format: 'wav'),
+        equals('hash123.wav'),
+      );
+      expect(
+        AudioRecord.storageFileNameFor(hash: 'hash123', format: 'wa%003fv'),
+        isNot(restored.legacyStorageFileName),
       );
       final longFormatRecord = AudioRecord(
         name: 'long format',
@@ -32,16 +31,11 @@ void main() {
         createdAt: DateTime(2024, 1, 1),
         size: 100,
       );
-      expect(longFormatRecord.storagePath.length, lessThanOrEqualTo(255));
-      expect(longFormatRecord.storagePath, isNot(contains('?')));
+      expect(longFormatRecord.legacyStorageFileName.length,
+          lessThanOrEqualTo(255));
+      expect(longFormatRecord.legacyStorageFileName, isNot(contains('?')));
       expect(
-        AudioRecord(
-          name: 'empty format',
-          hash: 'hash123',
-          format: '',
-          createdAt: DateTime(2024, 1, 1),
-          size: 100,
-        ).storagePath,
+        AudioRecord.storageFileNameFor(hash: 'hash123', format: ''),
         equals('hash123.%'),
       );
     });

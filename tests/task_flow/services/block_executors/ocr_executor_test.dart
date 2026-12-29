@@ -25,6 +25,7 @@ import 'package:stroom/task_flow/models/task_flow_execution.dart';
 import 'package:stroom/task_flow/models/task_flow_exception.dart';
 import 'package:stroom/task_flow/providers/task_flow_execution_provider.dart';
 import 'package:stroom/task_flow/services/block_executors/ocr_executor.dart';
+import 'package:stroom/task_flow/services/block_executors/shared_helpers.dart';
 import 'package:stroom/utils/http_timeout.dart';
 import 'package:stroom/utils/ocr_image_payload.dart';
 import 'package:stroom/utils/web_file_store.dart';
@@ -141,6 +142,7 @@ void main() {
   });
 
   setUp(() async {
+    afterFlowTextWriteForTesting = null;
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
     ManifestDatabase.beforeWebDataReadForTesting = null;
@@ -163,6 +165,7 @@ void main() {
     await background.pendingPersistence;
     ManifestDatabase.beforeWebDataReadForTesting = null;
     ManifestDatabase.beforeWebDataSaveForTesting = null;
+    afterFlowTextWriteForTesting = null;
     if (executions.mounted) executions.dispose();
     background.dispose();
     WebFileStore.disableTestMode();
@@ -1343,12 +1346,12 @@ void main() {
       () async {
     final source = await File('${directory.path}/cancelled_save.png')
         .writeAsBytes(_validPng());
-    final manifestReadStarted = Completer<void>();
-    final releaseManifestRead = Completer<void>();
-    ManifestDatabase.beforeWebDataSaveForTesting = () async {
-      if (!manifestReadStarted.isCompleted) {
-        manifestReadStarted.complete();
-        await releaseManifestRead.future;
+    final outputWriteFinished = Completer<void>();
+    final releaseOutputWrite = Completer<void>();
+    afterFlowTextWriteForTesting = () async {
+      if (!outputWriteFinished.isCompleted) {
+        outputWriteFinished.complete();
+        await releaseOutputWrite.future;
       }
     };
 
@@ -1364,9 +1367,9 @@ void main() {
       requestOcr: (_, _) async => 'recognized text',
     );
 
-    await manifestReadStarted.future;
+    await outputWriteFinished.future;
     executions.cancelExecution(execId);
-    releaseManifestRead.complete();
+    releaseOutputWrite.complete();
 
     await expectLater(
       execution,

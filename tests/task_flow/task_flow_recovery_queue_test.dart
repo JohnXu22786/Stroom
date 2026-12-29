@@ -303,7 +303,7 @@ void main() {
         FlowExecutionStatus.completed);
   });
 
-  test('resume checks saved artifacts before starting remaining steps',
+  test('resume rejects a missing artifact before starting remaining steps',
       () async {
     final missing = '${dir.path}/missing.wav';
     runner = (block, input, id, step) async {
@@ -318,7 +318,7 @@ void main() {
     await _waitForStatus(container, ids.single, FlowExecutionStatus.failed);
     await expectLater(service.resumeExecution(ids.single),
         throwsA(isA<TaskFlowValidationException>()));
-    expect(dispatches, hasLength(2));
+    expect(dispatches, hasLength(1));
     expect(container.read(taskFlowExecutionsProvider).single.status,
         FlowExecutionStatus.failed);
   });

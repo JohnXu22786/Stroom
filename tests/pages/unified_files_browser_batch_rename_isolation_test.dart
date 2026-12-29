@@ -135,8 +135,10 @@ void main() {
               .onPressed,
           isNotNull,
         );
-        await tester.tap(find.byKey(const Key('batch_rename_apply_btn')));
-        await tester.pump(const Duration(milliseconds: 300));
+        await tester.runAsync(() async {
+          await tester.tap(find.byKey(const Key('batch_rename_apply_btn')));
+          await tester.pump(const Duration(milliseconds: 300));
+        });
       }
 
       Future<void> waitForBatchNames() async {

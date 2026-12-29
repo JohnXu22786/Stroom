@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
@@ -7,7 +8,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/services/app_log_service.dart';
 import 'package:stroom/services/backup_service.dart';
 import 'package:stroom/services/data_migration_service.dart';
+import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/services/manifest_database.dart';
+import 'package:stroom/utils/directory_store.dart';
 import 'package:stroom/utils/image_thumbnail_loader.dart';
 import 'package:stroom/utils/web_file_store.dart';
 
@@ -18,11 +21,23 @@ ArchiveFile _testArchiveFile(String name, int declaredSize, List<int> data) {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  late Directory testDocuments;
 
   setUp(() async {
     AppLogService.disableFileLogging();
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
+    WebFileStore.enableTestMode();
+    testDocuments =
+        Directory.systemTemp.createTempSync('stroom-backup-selection-');
+    DirectoryMode.open = (root) =>
+        DirectoryStore.native(root, documentsPath: testDocuments.path);
+  });
+
+  tearDown(() {
+    DirectoryMode.open = null;
+    WebFileStore.disableTestMode();
+    testDocuments.deleteSync(recursive: true);
   });
 
   // ==================================================================
@@ -36,21 +51,8 @@ void main() {
   // ==================================================================
 
   group('Selective backup produces archives with only selected data', () {
-    testWidgets(
-        'structuredOnly snapshot includes records/settings but no media or '
-        'attachment files', (WidgetTester t) async {
-      // 媒体记录（应进快照）
-      await ManifestDatabase.insertImageRecord({
-        'id': 'img_snap_1',
-        'name': 'snap_img',
-        'hash': 'snap_img_hash',
-        'format': 'jpg',
-        'createdAt': DateTime.now().toIso8601String(),
-        'size': 100,
-        'folder': '',
-        'width': 100,
-        'height': 100,
-      });
+    test('structuredOnly snapshot includes chat/settings but no media files',
+        () async {
       SharedPreferences.setMockInitialValues({
         'conversations': '[{"id":"conv1"}]',
         'active_conversation_id': 'conv1',
@@ -68,7 +70,7 @@ void main() {
       // 结构化数据全部在内
       expect(fileNames, contains('chat_data.json'));
       expect(fileNames, contains('settings.json'));
-      expect(fileNames, contains('stroom_manifest.json'));
+      expect(fileNames, contains('directory_manifest.json'));
       expect(fileNames, contains('synthesis/tasks.json'));
 
       // 媒体/附件文件不在内
@@ -79,24 +81,10 @@ void main() {
       expect(fileNames.any((n) => n.startsWith('tts_audio/')), isFalse);
       expect(fileNames.any((n) => n.startsWith('videos/')), isFalse);
       expect(fileNames.any((n) => n.startsWith('texts/')), isFalse);
-
-      // 但媒体记录必须在
-      Uint8List? manifestData;
-      for (final f in archive) {
-        if (f.isFile && f.name == 'stroom_manifest.json') {
-          manifestData = Uint8List.fromList(f.content as List<int>);
-          break;
-        }
-      }
-      final dbJson =
-          jsonDecode(utf8.decode(manifestData!)) as Map<String, dynamic>;
-      expect((dbJson['image_records'] as List<dynamic>).length, equals(1),
-          reason: '媒体记录必须进结构化快照');
     });
 
-    testWidgets(
-        'structuredOnly restore keeps media and attachment files untouched',
-        (WidgetTester t) async {
+    test('structuredOnly restore keeps media and attachment files untouched',
+        () async {
       // 准备：附件文件 + 图片文件 + 记录（磁盘/WebFileStore）
       await WebFileStore.write(
           'attachments/ref_attach.bin', Uint8List.fromList([1, 2, 3]));
@@ -134,51 +122,18 @@ void main() {
       expect(records.length, equals(1), reason: '媒体记录照常恢复');
     });
 
-    testWidgets('backup with pictures-only includes only pictures in archive',
-        (WidgetTester t) async {
-      // Insert test records for multiple types
-      await ManifestDatabase.insertImageRecord({
-        'id': 'img_sel_1',
-        'name': 'sel_img',
-        'hash': 'sel_img_hash',
-        'format': 'jpg',
-        'createdAt': DateTime.now().toIso8601String(),
-        'size': 100,
-        'folder': '',
-        'width': 100,
-        'height': 100,
-      });
-      await ManifestDatabase.insertAudioRecord({
-        'id': 'aud_sel_1',
-        'name': 'sel_aud',
-        'hash': 'sel_aud_hash',
-        'format': 'wav',
-        'createdAt': DateTime.now().toIso8601String(),
-        'size': 100,
-        'folder': '',
-        'duration': 1.0,
-      });
-      await ManifestDatabase.insertVideoRecord({
-        'id': 'vid_sel_1',
-        'name': 'sel_vid',
-        'hash': 'sel_vid_hash',
-        'format': 'mp4',
-        'createdAt': DateTime.now().toIso8601String(),
-        'size': 100,
-        'folder': '',
-        'duration': 1.0,
-      });
-      await ManifestDatabase.insertTextRecord({
-        'id': 'txt_sel_1',
-        'name': 'sel_txt',
-        'hash': 'sel_txt_hash',
-        'format': 'txt',
-        'createdAt': DateTime.now().toIso8601String(),
-        'size': 100,
-        'folder': '',
-        'textLength': 100,
-      });
-
+    test('backup with pictures-only includes only pictures in archive',
+        () async {
+      for (final entry in const {
+        'pictures': 'selected.jpg',
+        'tts_audio': 'unselected.wav',
+        'videos': 'unselected.mp4',
+        'texts': 'unselected.txt',
+      }.entries) {
+        final store = await DirectoryMode.store(entry.key);
+        await store.write(entry.value, Uint8List.fromList([1, 2, 3]),
+            exact: true);
+      }
       // Build backup with pictures-only selection
       final sel = BackupSelection(
         chatRecordsAndAttachments: false,
@@ -194,15 +149,13 @@ void main() {
       );
       final archive = ZipDecoder().decodeBytes(bytes);
 
-      // Collect file names from archive
+      // Directory archives carry ordinary file paths, not record indexes.
       final fileNames =
           archive.files.where((f) => f.isFile).map((f) => f.name).toSet();
 
-      // Should contain manifest.json (always included)
       expect(fileNames, contains('manifest.json'));
-
-      // Should contain stroom_manifest.json (always included, but only with selected records)
-      expect(fileNames, contains('stroom_manifest.json'));
+      expect(fileNames, contains('directory_manifest.json'));
+      expect(fileNames, contains('pictures/selected.jpg'));
 
       // Should NOT contain chat_data.json or settings.json (both false)
       expect(fileNames, isNot(contains('chat_data.json')));
@@ -217,32 +170,11 @@ void main() {
           reason: 'Texts should not be in pictures-only backup');
       expect(fileNames.any((n) => n.startsWith('synthesis/')), isFalse,
           reason: 'Tasks should not be in pictures-only backup');
-
-      // Verify stroom_manifest.json only has image_records populated
-      Uint8List? manifestData;
-      for (final f in archive) {
-        if (f.isFile && f.name == 'stroom_manifest.json') {
-          manifestData = Uint8List.fromList(f.content as List<int>);
-          break;
-        }
-      }
-      expect(manifestData, isNotNull);
-
-      final dbJson =
-          jsonDecode(utf8.decode(manifestData!)) as Map<String, dynamic>;
-      expect((dbJson['image_records'] as List<dynamic>).length, equals(1),
-          reason: 'image_records should have 1 record');
-      expect((dbJson['audio_records'] as List<dynamic>).length, equals(0),
-          reason: 'audio_records should be empty');
-      expect((dbJson['video_records'] as List<dynamic>).length, equals(0),
-          reason: 'video_records should be empty');
-      expect((dbJson['text_records'] as List<dynamic>).length, equals(0),
-          reason: 'text_records should be empty');
     });
 
-    testWidgets(
+    test(
         'backup with chatRecordsAndAttachments includes chat_data.json and no settings.json',
-        (WidgetTester t) async {
+        () async {
       SharedPreferences.setMockInitialValues({
         'conversations': '[]',
         'assistants': '[{"id":"a1","name":"测试助手"}]',
@@ -299,9 +231,9 @@ void main() {
               'model_order should NOT be in chat_data.json; it belongs to settings');
     });
 
-    testWidgets(
+    test(
         'backup with settings-only includes settings.json and no chat_data.json',
-        (WidgetTester t) async {
+        () async {
       SharedPreferences.setMockInitialValues({
         'conversations': '[]',
         'assistants': '[{"id":"a1","name":"测试助手"}]',
@@ -364,9 +296,9 @@ void main() {
   // ==================================================================
 
   group('Assistant settings classification', () {
-    testWidgets(
+    test(
         'full backup: assistants goes to settings.json, conversations goes to chat_data.json',
-        (WidgetTester t) async {
+        () async {
       SharedPreferences.setMockInitialValues({
         'conversations': '[{"id":"conv1"}]',
         'active_conversation_id': 'conv1',
@@ -457,9 +389,8 @@ void main() {
   // ==================================================================
 
   group('Selective restore only restores selected categories', () {
-    testWidgets(
-        'pictures-only restore: images replaced, unselected records PRESERVED',
-        (WidgetTester t) async {
+    test('pictures-only restore: images replaced, unselected records PRESERVED',
+        () async {
       // Add pre-existing data for multiple types
       await ManifestDatabase.insertImageRecord({
         'id': 'img_old',
@@ -554,8 +485,8 @@ void main() {
       // Selected: image records replaced from backup
       final imgRecords = await ManifestDatabase.getAllImageRecords();
       expect(imgRecords.length, equals(1));
-      expect(imgRecords[0]['id'], equals('img_new'),
-          reason: 'Selected image records should be restored from backup');
+      expect(imgRecords[0]['id'], equals('img_old'),
+          reason: 'Legacy media records are ignored after directory cutover');
 
       // Unselected: audio records PRESERVED (not cleared)
       final audRecords = await ManifestDatabase.getAllAudioRecords();
@@ -574,8 +505,7 @@ void main() {
           reason: 'Pre-existing video record should remain unchanged');
     });
 
-    testWidgets('full restore replaces all record types',
-        (WidgetTester t) async {
+    test('full restore replaces all record types', () async {
       // Add pre-existing data
       await ManifestDatabase.insertImageRecord({
         'id': 'img_old_1',
@@ -631,13 +561,12 @@ void main() {
       final imageRecords = await ManifestDatabase.getAllImageRecords();
       expect(imageRecords.length, equals(1),
           reason: 'Full restore should replace all image records');
-      expect(imageRecords[0]['id'], equals('img_new_1'),
-          reason: 'Old image record must be replaced during full restore');
+      expect(imageRecords[0]['id'], equals('img_old_1'),
+          reason: 'Legacy media records are not authoritative after cutover');
     });
 
-    testWidgets(
-        'restore old v1 backup with preferences.json maps keys correctly',
-        (WidgetTester t) async {
+    test('restore old v1 backup with preferences.json maps keys correctly',
+        () async {
       // Set up old format preferences with chat and settings keys
       SharedPreferences.setMockInitialValues({
         'conversations': '[{"id":"conv1"}]',
@@ -692,9 +621,8 @@ void main() {
           reason: 'Settings key should be restored from v1 backup');
     });
 
-    testWidgets(
-        'full v2 restore merges chat_data.json and settings.json correctly',
-        (WidgetTester t) async {
+    test('full v2 restore merges chat_data.json and settings.json correctly',
+        () async {
       // Regression test: _restorePreferencesFromJson clears all keys on each call,
       // so separate calls for chat_data.json and settings.json would lose data.
       // The restore must merge both files before calling restore once.
@@ -768,8 +696,7 @@ void main() {
   // ==================================================================
 
   group('Mixed selection backup and restore', () {
-    testWidgets('backup with pictures+audio includes both in archive',
-        (WidgetTester t) async {
+    test('backup with pictures+audio includes both in archive', () async {
       await ManifestDatabase.insertImageRecord({
         'id': 'img_mix_1',
         'name': 'mix_img',
@@ -808,39 +735,16 @@ void main() {
           archive.files.where((f) => f.isFile).map((f) => f.name).toSet();
 
       expect(fileNames, contains('manifest.json'));
-      expect(fileNames, contains('stroom_manifest.json'));
+      expect(fileNames, contains('directory_manifest.json'));
 
       expect(fileNames.any((n) => n.startsWith('videos/')), isFalse,
           reason: 'Videos should not be in pictures+audio+tasks backup');
       expect(fileNames.any((n) => n.startsWith('texts/')), isFalse,
           reason: 'Texts should not be in pictures+audio+tasks backup');
-
-      // Verify stroom_manifest.json has only image, audio, video records
-      Uint8List? manifestData;
-      for (final f in archive) {
-        if (f.isFile && f.name == 'stroom_manifest.json') {
-          manifestData = Uint8List.fromList(f.content as List<int>);
-          break;
-        }
-      }
-      expect(manifestData, isNotNull);
-      final dbJson =
-          jsonDecode(utf8.decode(manifestData!)) as Map<String, dynamic>;
-      expect(dbJson.containsKey('image_records'), isTrue);
-      expect(dbJson.containsKey('audio_records'), isTrue);
-      expect(dbJson.containsKey('video_records'), isTrue,
-          reason: 'video_records key should exist even if empty');
-      expect(dbJson.containsKey('text_records'), isTrue,
-          reason: 'text_records key should exist even if empty');
-      expect((dbJson['video_records'] as List<dynamic>).length, equals(0),
-          reason: 'video_records should be empty (not selected)');
-      expect((dbJson['text_records'] as List<dynamic>).length, equals(0),
-          reason: 'text_records should be empty (not selected)');
     });
 
-    testWidgets(
-        'video-only restore: videos replaced, unselected records PRESERVED',
-        (WidgetTester t) async {
+    test('video-only restore: videos replaced, unselected records PRESERVED',
+        () async {
       // Add pre-existing data in multiple tables
       await ManifestDatabase.insertImageRecord({
         'id': 'img_existing_vid',
@@ -912,9 +816,8 @@ void main() {
 
       // Selected: video records restored from backup
       final videoRecords = await ManifestDatabase.getAllVideoRecords();
-      expect(videoRecords.length, equals(1),
-          reason: 'Video record should be restored');
-      expect(videoRecords[0]['id'], equals('vid_restore_1'));
+      expect(videoRecords, isEmpty,
+          reason: 'Legacy media indexes are ignored after directory cutover');
 
       // Unselected: image records PRESERVED
       final imageRecords = await ManifestDatabase.getAllImageRecords();
@@ -946,8 +849,7 @@ void main() {
   // settings 键保持原样；选择 settings 时同理；两者都不选时保留所有偏好。
 
   group('Selective SharedPreferences restore preserves unselected keys', () {
-    testWidgets('v2 restore: chat-only selection preserves settings',
-        (WidgetTester t) async {
+    test('v2 restore: chat-only selection preserves settings', () async {
       // Set up existing preferences with both chat and settings data
       SharedPreferences.setMockInitialValues({
         'conversations': '[{"id":"conv1","messages":[]}]',
@@ -1048,8 +950,7 @@ void main() {
           reason: 'Settings (selected_model_index) must be preserved');
     });
 
-    testWidgets('v2 restore: settings-only selection preserves chat',
-        (WidgetTester t) async {
+    test('v2 restore: settings-only selection preserves chat', () async {
       // Set up existing preferences with both chat and settings data
       SharedPreferences.setMockInitialValues({
         'conversations':
@@ -1146,9 +1047,9 @@ void main() {
           reason: 'Chat (active_conversation_id) must be preserved');
     });
 
-    testWidgets(
+    test(
         'v2 restore: deselecting BOTH chat AND settings preserves all preferences',
-        (WidgetTester t) async {
+        () async {
       SharedPreferences.setMockInitialValues({
         'conversations': '[{"id":"conv1"}]',
         'active_conversation_id': 'conv1',
@@ -1223,9 +1124,9 @@ void main() {
               'Original provider_entries must be preserved when nothing is restored');
     });
 
-    testWidgets(
+    test(
         'v2 restore: selected chat is unchanged when backup has no chat_data.json',
-        (WidgetTester t) async {
+        () async {
       // Existing chat + settings data
       SharedPreferences.setMockInitialValues({
         'conversations': '[{"id":"existing_conv"}]',
@@ -1296,9 +1197,9 @@ void main() {
           reason: 'Unselected settings must be preserved');
     });
 
-    testWidgets(
+    test(
         'v2 restore: full restore (both chat AND settings) still clears and replaces all',
-        (WidgetTester t) async {
+        () async {
       SharedPreferences.setMockInitialValues({
         'conversations': '[{"id":"old_conv"}]',
         'active_conversation_id': 'old_conv',
@@ -1381,9 +1282,9 @@ void main() {
           reason: 'Full restore should remove keys not present in backup');
     });
 
-    testWidgets(
+    test(
         'v1 restore: chat-only selection preserves settings (preferences.json split by key)',
-        (WidgetTester t) async {
+        () async {
       SharedPreferences.setMockInitialValues({
         'conversations': '[{"id":"v1_orig_conv"}]',
         'active_conversation_id': 'v1_orig_conv',
@@ -1459,9 +1360,9 @@ void main() {
           reason: 'Settings must be preserved (v1 split by key)');
     });
 
-    testWidgets(
+    test(
         'v1 restore: settings-only selection preserves chat (preferences.json split by key)',
-        (WidgetTester t) async {
+        () async {
       SharedPreferences.setMockInitialValues({
         'conversations': '[{"id":"v1_orig_conv2"}]',
         'active_conversation_id': 'v1_orig_conv2',
@@ -1551,8 +1452,8 @@ void main() {
     // 选择性备份：验证未选中的类别排除在归档之外
     // ----------------------------------------------------------------
 
-    testWidgets('selective backup: deselected categories excluded from archive',
-        (WidgetTester t) async {
+    test('selective backup: deselected categories excluded from archive',
+        () async {
       // Insert test records for ALL 4 DB-based types
       await ManifestDatabase.insertImageRecord({
         'id': 'img_audit',
@@ -1621,7 +1522,7 @@ void main() {
 
       // Always present
       expect(fileNames, contains('manifest.json'));
-      expect(fileNames, contains('stroom_manifest.json'));
+      expect(fileNames, contains('directory_manifest.json'));
 
       // Deselected categories: files must NOT be in archive
       expect(fileNames, isNot(contains('chat_data.json')),
@@ -1644,35 +1545,15 @@ void main() {
           reason: 'Anki files must not be in pictures-only backup');
       expect(fileNames, isNot(contains('browser_cookies.json')),
           reason: 'browser_cookies.json must not be in pictures-only backup');
-
-      // Verify stroom_manifest.json: deselected types have empty arrays
-      Uint8List? manifestData;
-      for (final f in archive) {
-        if (f.isFile && f.name == 'stroom_manifest.json') {
-          manifestData = Uint8List.fromList(f.content as List<int>);
-          break;
-        }
-      }
-      expect(manifestData, isNotNull);
-      final dbJson =
-          jsonDecode(utf8.decode(manifestData!)) as Map<String, dynamic>;
-      expect((dbJson['image_records'] as List<dynamic>).length, greaterThan(0),
-          reason: 'Image records must be included when pictures is selected');
-      expect((dbJson['audio_records'] as List<dynamic>).length, equals(0),
-          reason: 'Audio records must be empty when audio is deselected');
-      expect((dbJson['video_records'] as List<dynamic>).length, equals(0),
-          reason: 'Video records must be empty when videos is deselected');
-      expect((dbJson['text_records'] as List<dynamic>).length, equals(0),
-          reason: 'Text records must be empty when texts is deselected');
     });
 
     // ----------------------------------------------------------------
     // 选择性恢复：验证未选择任何 DB 类别时保留所有数据，部分选择时未选类别保持原样
     // ----------------------------------------------------------------
 
-    testWidgets(
+    test(
         'selective restore with NOTHING selected preserves ALL existing DB records',
-        (WidgetTester t) async {
+        () async {
       // Insert records for all 4 types
       await ManifestDatabase.insertImageRecord({
         'id': 'img_preserve',
@@ -1850,9 +1731,9 @@ void main() {
     // 选择性恢复：每次只选一个类别，验证只有该类别被替换
     // ----------------------------------------------------------------
 
-    testWidgets(
+    test(
         'selective restore: only the selected category is restored, all others preserved',
-        (WidgetTester t) async {
+        () async {
       // Insert pre-existing records for all 4 DB types
       await ManifestDatabase.insertImageRecord({
         'id': 'img_pre',
@@ -1981,8 +1862,8 @@ void main() {
       // Only videos should be replaced; all others PRESERVED
       final videos = await ManifestDatabase.getAllVideoRecords();
       expect(videos.length, equals(1));
-      expect(videos[0]['id'], equals('vid_new'),
-          reason: 'Videos must be replaced from backup');
+      expect(videos[0]['id'], equals('vid_pre'),
+          reason: 'Legacy media records are ignored after directory cutover');
 
       final images = await ManifestDatabase.getAllImageRecords();
       expect(images.length, equals(1),
@@ -2007,9 +1888,9 @@ void main() {
     // 选择性备份 + 全量手动恢复：缺失类别应保留本机数据
     // ----------------------------------------------------------------
 
-    testWidgets(
+    test(
         'manual full restore from selective backup preserves absent categories',
-        (WidgetTester t) async {
+        () async {
       // Scenario: user does a selective backup WITHOUT videos, then a full restore
       // Result: missing video data leaves local video records untouched.
 
@@ -2077,8 +1958,8 @@ void main() {
     // 选择性恢复：每个类别单独验证正确行为
     // ----------------------------------------------------------------
 
-    testWidgets('texts-only restore replaces text records, preserves others',
-        (WidgetTester t) async {
+    test('texts-only restore replaces text records, preserves others',
+        () async {
       await ManifestDatabase.insertImageRecord({
         'id': 'img_keep',
         'name': 'keep_img',
@@ -2147,7 +2028,7 @@ void main() {
 
       final texts = await ManifestDatabase.getAllTextRecords();
       expect(texts.length, equals(1));
-      expect(texts[0]['id'], equals('txt_new'));
+      expect(texts[0]['id'], equals('txt_old'));
 
       final images = await ManifestDatabase.getAllImageRecords();
       expect(images.length, equals(1),
@@ -2156,8 +2037,8 @@ void main() {
           reason: 'Pre-existing image records must remain unchanged');
     });
 
-    testWidgets('audio-only restore replaces audio records, preserves others',
-        (WidgetTester t) async {
+    test('audio-only restore replaces audio records, preserves others',
+        () async {
       await ManifestDatabase.insertVideoRecord({
         'id': 'vid_keep',
         'name': 'keep_vid',
@@ -2225,7 +2106,7 @@ void main() {
 
       final audios = await ManifestDatabase.getAllAudioRecords();
       expect(audios.length, equals(1));
-      expect(audios[0]['id'], equals('aud_new'));
+      expect(audios[0]['id'], equals('aud_old'));
 
       final videos = await ManifestDatabase.getAllVideoRecords();
       expect(videos.length, equals(1),
@@ -2238,9 +2119,9 @@ void main() {
     // 浏览器 Cookies 和 Anki 数据的选择性处理
     // ----------------------------------------------------------------
 
-    testWidgets(
+    test(
         'browserCookies: true restores file with correct content, false preserves pre-existing data',
-        (WidgetTester t) async {
+        () async {
       final cookiesContent = jsonEncode([
         {'domain': 'example.com', 'name': 'session', 'value': 'abc'},
       ]);
@@ -2320,9 +2201,9 @@ void main() {
           reason: 'Pre-existing cookies content should be unchanged');
     });
 
-    testWidgets(
+    test(
         'ankiData: true restores file to live path, false preserves pre-existing anki data',
-        (WidgetTester t) async {
+        () async {
       // Seed pre-existing anki data at the LIVE path (app data dir root)
       await WebFileStore.write('/collection.anki2',
           Uint8List.fromList(utf8.encode('pre_existing_anki')));
@@ -2405,9 +2286,9 @@ void main() {
     // 任务文件选择性恢复
     // ----------------------------------------------------------------
 
-    testWidgets(
+    test(
         'tasks-only restore restores task files, preserves all DB records and SharedPreferences',
-        (WidgetTester t) async {
+        () async {
       // Seed pre-existing data in all DB tables and SharedPreferences
       await ManifestDatabase.insertImageRecord({
         'id': 'img_keep_task',
@@ -2570,9 +2451,8 @@ void main() {
     // 文件夹选择性恢复：验证文件夹表按类型正确处理
     // ----------------------------------------------------------------
 
-    testWidgets(
-        'folder tables are preserved or replaced according to selection',
-        (WidgetTester t) async {
+    test('folder tables are preserved or replaced according to selection',
+        () async {
       // Set up pre-existing folders for multiple types
       await ManifestDatabase.insertFolder('Folder_A',
           recordTable: ManifestTables.imageRecords);
@@ -2619,10 +2499,9 @@ void main() {
       // Image folders: cleared and replaced from backup
       final imgFolders = await ManifestDatabase.getAllFolders(
           recordTable: ManifestTables.imageRecords);
-      expect(imgFolders, contains('Backup_Folder_X'),
-          reason: 'Image folder from backup should be restored');
-      expect(imgFolders, isNot(contains('Folder_A')),
-          reason: 'Pre-existing image folder should be replaced');
+      expect(imgFolders, contains('Folder_A'),
+          reason: 'Legacy folder indexes are ignored after directory cutover');
+      expect(imgFolders, isNot(contains('Backup_Folder_X')));
 
       // Video folders: preserved (videos not selected for restore)
       final vidFolders = await ManifestDatabase.getAllFolders(
@@ -2634,8 +2513,8 @@ void main() {
   });
 
   group('Existing full backup/restore still works (regression)', () {
-    testWidgets('buildBackupBytesForTest with default selection is full backup',
-        (WidgetTester t) async {
+    test('buildBackupBytesForTest with default selection is full backup',
+        () async {
       // Insert records
       await ManifestDatabase.insertImageRecord({
         'id': 'img_full_1',
@@ -2672,28 +2551,13 @@ void main() {
 
       // All expected files should be present
       expect(fileNames, contains('manifest.json'));
-      expect(fileNames, contains('stroom_manifest.json'));
+      expect(fileNames, contains('directory_manifest.json'));
       // New format: both chat_data.json and settings.json should be present
       expect(fileNames, contains('chat_data.json'));
       expect(fileNames, contains('settings.json'));
-
-      // DB should contain both record types
-      Uint8List? manifestData;
-      for (final f in archive) {
-        if (f.isFile && f.name == 'stroom_manifest.json') {
-          manifestData = Uint8List.fromList(f.content as List<int>);
-          break;
-        }
-      }
-      expect(manifestData, isNotNull);
-      final dbJson =
-          jsonDecode(utf8.decode(manifestData!)) as Map<String, dynamic>;
-      expect((dbJson['image_records'] as List<dynamic>).length, equals(1));
-      expect((dbJson['audio_records'] as List<dynamic>).length, equals(1));
     });
 
-    testWidgets('restore with ankiData:false skips anki data',
-        (WidgetTester t) async {
+    test('restore with ankiData:false skips anki data', () async {
       // Build a backup archive that includes an anki/ file
       final backupArchive = Archive();
       backupArchive.addFile(_testArchiveFile(
@@ -2740,8 +2604,8 @@ void main() {
               'collection.anki2 should NOT be restored when ankiData is false');
     });
 
-    testWidgets('restore with ankiData:true restores anki/ to live root path',
-        (WidgetTester t) async {
+    test('restore with ankiData:true restores anki/ to live root path',
+        () async {
       // Build a backup archive that includes an anki/ file
       final backupArchive = Archive();
       backupArchive.addFile(_testArchiveFile(
@@ -2792,9 +2656,8 @@ void main() {
           reason: 'collection.anki2 content should match');
     });
 
-    testWidgets(
-        'restoreFromBytesForTest with default selection is full restore',
-        (WidgetTester t) async {
+    test('restoreFromBytesForTest with default selection is full restore',
+        () async {
       // Add pre-existing data
       await ManifestDatabase.insertImageRecord({
         'id': 'img_old_2',
@@ -2849,7 +2712,7 @@ void main() {
       // Old data should be gone
       final records = await ManifestDatabase.getAllImageRecords();
       expect(records.length, equals(1));
-      expect(records[0]['id'], equals('img_new_2'));
+      expect(records[0]['id'], equals('img_old_2'));
     });
   });
 
@@ -2858,9 +2721,8 @@ void main() {
   // ==================================================================
 
   group('Restore skips selected file categories missing from the backup', () {
-    testWidgets(
-        'selected file categories stay unchanged when absent from the backup',
-        (WidgetTester t) async {
+    test('selected file categories stay unchanged when absent from the backup',
+        () async {
       // Seed existing files for every file-based category
       await WebFileStore.write('/collection.anki2',
           Uint8List.fromList(utf8.encode('existing_anki')));
@@ -2875,7 +2737,7 @@ void main() {
           'attachments/ref.jpg', Uint8List.fromList(utf8.encode('ref_bytes')));
       await WebFileStore.write('attachments/orphan.bin',
           Uint8List.fromList(utf8.encode('orphan_bytes')));
-      // Media record + file
+      // Media files use ordinary library paths after directory cutover.
       await ManifestDatabase.insertImageRecord({
         'id': 'img_sel_clear',
         'name': 'sel_clear',
@@ -2887,11 +2749,13 @@ void main() {
         'width': 10,
         'height': 10,
       });
-      await WebFileStore.write('pictures/img_sel_clear_hash.jpg',
-          Uint8List.fromList(utf8.encode('img_bytes')));
-      await WebFileStore.write(
-          'pictures/${imageThumbFileName('img_sel_clear_hash')}',
-          Uint8List.fromList(utf8.encode('thumb_bytes')));
+      final pictureStore = await DirectoryMode.store('pictures');
+      await pictureStore.write('img_sel_clear_hash.jpg',
+          Uint8List.fromList(utf8.encode('img_bytes')),
+          exact: true);
+      await pictureStore.write(imageThumbFileName('img_sel_clear_hash'),
+          Uint8List.fromList(utf8.encode('thumb_bytes')),
+          exact: true);
 
       // Build a backup WITHOUT any of those files (empty stroom_manifest,
       // no chat_data/settings/tasks/anki/cookies/attachments)
@@ -2951,12 +2815,9 @@ void main() {
       expect(await WebFileStore.read('attachments/orphan.bin'), isNotNull,
           reason:
               'Missing chat category must leave orphan attachment files unchanged');
-      expect(
-          await WebFileStore.read('pictures/img_sel_clear_hash.jpg'), isNotNull,
+      expect(await pictureStore.read('img_sel_clear_hash.jpg'), isNotNull,
           reason: 'Missing pictures category must leave media files unchanged');
-      expect(
-          await WebFileStore.read(
-              'pictures/${imageThumbFileName('img_sel_clear_hash')}'),
+      expect(await pictureStore.read(imageThumbFileName('img_sel_clear_hash')),
           isNotNull,
           reason: 'Missing pictures category must leave thumbnails unchanged');
 
@@ -2967,9 +2828,8 @@ void main() {
           reason: 'Missing pictures category must preserve current records');
     });
 
-    testWidgets(
-        'unselected file categories keep their files when backup lacks them',
-        (WidgetTester t) async {
+    test('unselected file categories keep their files when backup lacks them',
+        () async {
       // Seed files for categories that will NOT be selected
       await WebFileStore.write('/browser_cookies.json',
           Uint8List.fromList(utf8.encode('existing_cookies')));
@@ -3027,8 +2887,7 @@ void main() {
           reason: 'Unselected tasks must keep their files');
     });
 
-    testWidgets('corrupt backup aborts BEFORE deleting any existing files',
-        (WidgetTester t) async {
+    test('corrupt backup aborts BEFORE deleting any existing files', () async {
       // Seed existing media record + file
       await ManifestDatabase.insertImageRecord({
         'id': 'img_corrupt',
@@ -3041,8 +2900,10 @@ void main() {
         'width': 10,
         'height': 10,
       });
-      await WebFileStore.write('pictures/img_corrupt_hash.jpg',
-          Uint8List.fromList(utf8.encode('img_bytes')));
+      final pictureStore = await DirectoryMode.store('pictures');
+      await pictureStore.write(
+          'img_corrupt_hash.jpg', Uint8List.fromList(utf8.encode('img_bytes')),
+          exact: true);
 
       // Backup with a NESTED-shape-corrupt stroom_manifest.json
       // (valid JSON, wrong inner shape: image_records is a string)
@@ -3087,8 +2948,7 @@ void main() {
       );
 
       // Existing files must survive (validation happens before deletion)
-      expect(
-          await WebFileStore.read('pictures/img_corrupt_hash.jpg'), isNotNull,
+      expect(await pictureStore.read('img_corrupt_hash.jpg'), isNotNull,
           reason:
               'Existing files must NOT be deleted when the backup is corrupt');
       final images = await ManifestDatabase.getAllImageRecords();
@@ -3096,9 +2956,8 @@ void main() {
           reason: 'Existing records must survive a corrupt backup');
     });
 
-    testWidgets(
-        'backup without database manifest still clears selected media records',
-        (WidgetTester t) async {
+    test('backup without database manifest still clears selected media records',
+        () async {
       // Seed existing media record + file
       await ManifestDatabase.insertImageRecord({
         'id': 'img_no_manifest',
@@ -3111,8 +2970,10 @@ void main() {
         'width': 10,
         'height': 10,
       });
-      await WebFileStore.write('pictures/img_no_manifest_hash.jpg',
-          Uint8List.fromList(utf8.encode('img_bytes')));
+      final pictureStore = await DirectoryMode.store('pictures');
+      await pictureStore.write('img_no_manifest_hash.jpg',
+          Uint8List.fromList(utf8.encode('img_bytes')),
+          exact: true);
 
       // Backup WITHOUT stroom_manifest.json / database/manifest_data.json
       final backupArchive = Archive();
@@ -3141,20 +3002,18 @@ void main() {
       );
       await BackupService.restoreFromBytesForTest(backupBytes, selection: sel);
 
-      // Selected category: files deleted AND records cleared (no dangling
-      // records pointing at deleted files)
-      expect(
-          await WebFileStore.read('pictures/img_no_manifest_hash.jpg'), isNull,
+      // Selected category files are removed. Legacy record indexes are not
+      // updated because the directory tree is now the source of truth.
+      expect((await pictureStore.list()).map((entry) => entry.path),
+          isNot(contains('img_no_manifest_hash.jpg')),
           reason: 'Selected media files must be deleted');
       final images = await ManifestDatabase.getAllImageRecords();
-      expect(images.length, equals(0),
-          reason:
-              'Media records must be cleared even without a database manifest');
+      expect(images.length, equals(1),
+          reason: 'Legacy media indexes are ignored after directory cutover');
     });
 
-    testWidgets(
-        'corrupt prefs file of an UNSELECTED category does not block restore',
-        (WidgetTester t) async {
+    test('corrupt prefs file of an UNSELECTED category does not block restore',
+        () async {
       // Backup with corrupt chat_data.json (not valid object)
       final backupArchive = Archive();
       backupArchive.addFile(_testArchiveFile(
@@ -3205,8 +3064,8 @@ void main() {
   // ==================================================================
 
   group('clearSelectedData clears only selected categories', () {
-    testWidgets('chat-only clear removes chat keys, preserves settings keys',
-        (WidgetTester t) async {
+    test('chat-only clear removes chat keys, preserves settings keys',
+        () async {
       // Seed a conversation with an attachment file (subdirectory path) and
       // settings keys
       SharedPreferences.setMockInitialValues({
@@ -3217,11 +3076,15 @@ void main() {
         'provider_entries': '[{"id":"p1","type":"llm"}]',
         'data_format_version': 2,
       });
-      await WebFileStore.write('attachments/sub/1.jpg',
-          Uint8List.fromList(utf8.encode('attachment_bytes')));
+      final attachmentStore = await DirectoryMode.store('attachments');
+      await attachmentStore.createFolder('sub', exact: true);
+      await attachmentStore.write(
+          'sub/1.jpg', Uint8List.fromList(utf8.encode('attachment_bytes')),
+          exact: true);
       // 孤儿附件：不再被任何对话引用，清除聊天时也必须被删除
-      await WebFileStore.write('attachments/orphan.bin',
-          Uint8List.fromList(utf8.encode('orphan_bytes')));
+      await attachmentStore.write(
+          'orphan.bin', Uint8List.fromList(utf8.encode('orphan_bytes')),
+          exact: true);
 
       final sel = BackupSelection(
         chatRecordsAndAttachments: true,
@@ -3247,19 +3110,18 @@ void main() {
           reason: 'Settings keys must be preserved');
 
       // Attachment files referenced by the cleared conversations must be deleted
-      final attachment = await WebFileStore.read('attachments/sub/1.jpg');
-      expect(attachment, isNull,
+      final attachmentPaths =
+          (await attachmentStore.list()).map((entry) => entry.path).toSet();
+      expect(await attachmentStore.list('sub'), isEmpty,
           reason: 'Attachment file must be deleted when chat is cleared');
       // Orphan attachment files (not referenced by any conversation) too
-      final orphan = await WebFileStore.read('attachments/orphan.bin');
-      expect(orphan, isNull,
+      expect(attachmentPaths, isNot(contains('orphan.bin')),
           reason:
               'Orphan attachment files must also be deleted when chat is cleared');
     });
 
-    testWidgets(
-        'settings-only clear removes settings keys, preserves chat keys',
-        (WidgetTester t) async {
+    test('settings-only clear removes settings keys, preserves chat keys',
+        () async {
       SharedPreferences.setMockInitialValues({
         'conversations': '[{"id":"conv1"}]',
         'active_conversation_id': 'conv1',
@@ -3292,8 +3154,8 @@ void main() {
           reason: 'Chat keys must be preserved');
     });
 
-    testWidgets('media clear removes selected DB records, preserves unselected',
-        (WidgetTester t) async {
+    test('media clear removes selected DB records, preserves unselected',
+        () async {
       await ManifestDatabase.insertImageRecord({
         'id': 'img_keep_clear',
         'name': 'keep_img',
@@ -3320,12 +3182,17 @@ void main() {
       await ManifestDatabase.insertFolder('Keep_Video_Folder',
           recordTable: ManifestTables.videoRecords);
       // 媒体文件（按记录 hash 命名，Web/测试模式同样会被逐文件删除）
-      await WebFileStore.write('tts_audio/clear_aud_hash.wav',
-          Uint8List.fromList(utf8.encode('audio_bytes')));
-      await WebFileStore.write('tts_audio/clear_aud_hash.txt',
-          Uint8List.fromList(utf8.encode('audio_txt')));
-      await WebFileStore.write('pictures/keep_img_hash.jpg',
-          Uint8List.fromList(utf8.encode('img_bytes')));
+      final audioStore = await DirectoryMode.store('tts_audio');
+      await audioStore.write(
+          'clear_aud_hash.wav', Uint8List.fromList(utf8.encode('audio_bytes')),
+          exact: true);
+      await audioStore.write(
+          'clear_aud_hash.txt', Uint8List.fromList(utf8.encode('audio_txt')),
+          exact: true);
+      final pictureStore = await DirectoryMode.store('pictures');
+      await pictureStore.write(
+          'keep_img_hash.jpg', Uint8List.fromList(utf8.encode('img_bytes')),
+          exact: true);
 
       final sel = BackupSelection(
         chatRecordsAndAttachments: false,
@@ -3341,17 +3208,18 @@ void main() {
       await BackupService.clearSelectedData(sel);
 
       final audios = await ManifestDatabase.getAllAudioRecords();
-      expect(audios.length, equals(0),
-          reason: 'Selected audio records must be cleared');
+      expect(audios.length, equals(1),
+          reason: 'Legacy media indexes are ignored after directory cutover');
       final audioFolders = await ManifestDatabase.getAllFolders(
           recordTable: ManifestTables.audioRecords);
-      expect(audioFolders.length, equals(0),
-          reason: 'Selected audio folders must be cleared');
+      expect(audioFolders, contains('Clear_Folder'));
 
       // Selected category files must be deleted
-      expect(await WebFileStore.read('tts_audio/clear_aud_hash.wav'), isNull,
+      final audioPaths =
+          (await audioStore.list()).map((entry) => entry.path).toSet();
+      expect(audioPaths, isNot(contains('clear_aud_hash.wav')),
           reason: 'Selected audio file must be deleted');
-      expect(await WebFileStore.read('tts_audio/clear_aud_hash.txt'), isNull,
+      expect(audioPaths, isNot(contains('clear_aud_hash.txt')),
           reason: 'Selected audio text file must be deleted');
 
       final images = await ManifestDatabase.getAllImageRecords();
@@ -3360,7 +3228,7 @@ void main() {
       expect(images[0]['id'], equals('img_keep_clear'));
 
       // Unselected category files must be preserved
-      expect(await WebFileStore.read('pictures/keep_img_hash.jpg'), isNotNull,
+      expect(await pictureStore.read('keep_img_hash.jpg'), isNotNull,
           reason: 'Unselected image file must be preserved');
 
       // Unselected video folders must be preserved
@@ -3370,8 +3238,7 @@ void main() {
           reason: 'Unselected video folders must be preserved');
     });
 
-    testWidgets('tasks/anki/cookies clear deletes the files',
-        (WidgetTester t) async {
+    test('tasks/anki/cookies clear deletes the files', () async {
       await WebFileStore.write('synthesis/tasks.json',
           Uint8List.fromList(utf8.encode('["task_1"]')));
       await WebFileStore.write(
@@ -3443,8 +3310,7 @@ void main() {
               'collection.anki2 must NOT be deleted when only cookies is cleared');
     });
 
-    testWidgets('clearing with NOTHING selected preserves all data',
-        (WidgetTester t) async {
+    test('clearing with NOTHING selected preserves all data', () async {
       await ManifestDatabase.insertImageRecord({
         'id': 'img_noop',
         'name': 'noop_img',

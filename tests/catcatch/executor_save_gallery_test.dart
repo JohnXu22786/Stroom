@@ -1624,8 +1624,10 @@ void main() {
       ).exists(),
       isTrue,
     );
-    expect(
-        await Directory(p.join(root.path, 'videos')).list().toList(), isEmpty);
+    final videoGallery = Directory(p.join(root.path, 'videos'));
+    expect(await videoGallery.exists(), isFalse);
+    expect(await (await DirectoryMode.store('videos')).list(), isEmpty);
+    expect(await videoGallery.exists(), isFalse);
   });
 
   test('video MP4 still enters only the video gallery', () async {
@@ -1646,8 +1648,10 @@ void main() {
       await File(p.join(root.path, 'videos', videoRecords.single.id)).exists(),
       isTrue,
     );
-    expect(await Directory(p.join(root.path, 'tts_audio')).list().toList(),
-        isEmpty);
+    final audioGallery = Directory(p.join(root.path, 'tts_audio'));
+    expect(await audioGallery.exists(), isFalse);
+    expect(await (await DirectoryMode.store('tts_audio')).list(), isEmpty);
+    expect(await audioGallery.exists(), isFalse);
   });
 
   test('a resource selected during execution reaches the save step', () async {

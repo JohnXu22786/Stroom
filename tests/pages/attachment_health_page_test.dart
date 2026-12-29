@@ -3,9 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/models/chat_message.dart';
-import 'package:stroom/pages/attachment_health_page.dart';
 import 'package:stroom/providers/conversation_provider.dart';
+import 'package:stroom/pages/attachment_health_page.dart';
 import 'package:stroom/widgets/message_attachment_preview.dart';
+
+class _UiConversationsNotifier extends ConversationsNotifier {
+  _UiConversationsNotifier(super.ref);
+
+  @override
+  Future<void> recoverAttachments() async {}
+}
 
 void main() {
   for (final brightness in Brightness.values) {
@@ -21,17 +28,14 @@ void main() {
           mimeType: 'image/png',
           fileType: 'image',
           hash: 'abc',
-          storagePath: 'attachments/scan.png',
+          storagePath: '',
           fileSize: 100,
           missingOriginal: true);
       await tester.pumpWidget(ProviderScope(
           overrides: [
-            conversationsProvider
-                .overrideWith((ref) => ConversationsNotifier(ref)
-                  ..state = [
-                    Conversation(
-                        id: 'a', title: 'Notes', draftAttachments: [file]),
-                  ]),
+            conversationsProvider.overrideWith(
+              (ref) => _UiConversationsNotifier(ref),
+            ),
           ],
           child: MaterialApp(
             theme: ThemeData(brightness: brightness),
@@ -53,6 +57,14 @@ void main() {
           )));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(MessageAttachmentPreview)),
+      );
+      final conversations = container.read(conversationsProvider.notifier);
+      await conversations.ready;
+      conversations.state = [
+        Conversation(id: 'a', title: 'Notes', draftAttachments: [file]),
+      ];
       await tester.tap(find.byType(OutlinedButton));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));

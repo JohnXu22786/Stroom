@@ -2,12 +2,16 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:stroom/models/chat_message.dart';
 import 'package:stroom/models/tool_call.dart';
 import 'package:stroom/services/attachment_storage.dart';
 import 'package:stroom/services/chat_protocol.dart';
+import 'attachment_storage_test_support.dart';
 
 void main() {
+  setUpAll(useInlineAttachmentBytesForTests);
+  tearDownAll(resetInlineAttachmentBytesForTests);
   group('ResponsesProtocol', () {
     test('reuses preloaded current PDF bytes during request assembly',
         () async {
@@ -294,6 +298,9 @@ void main() {
     );
 
     test('preserves interleaved text and attachment order', () async {
+      final imageBytes = Uint8List.fromList(
+        img.encodePng(img.Image(width: 1, height: 1)),
+      );
       final image = Attachment(
         id: 'ordered-image',
         fileName: 'image.png',
@@ -301,8 +308,8 @@ void main() {
         fileType: 'image',
         hash: 'ordered-image',
         storagePath: '/unused',
-        fileSize: 3,
-        base64Data: base64Encode([1, 2, 3]),
+        fileSize: imageBytes.length,
+        base64Data: base64Encode(imageBytes),
       );
       final request = await const ResponsesProtocol().buildRequest(
         history: [
@@ -396,14 +403,18 @@ void main() {
     test(
       'maps instructions, image input, and tool call/result history',
       () async {
+        final imageBytes = Uint8List.fromList(
+          img.encodePng(img.Image(width: 1, height: 1)),
+        );
         final image = Attachment(
           fileName: 'cat.png',
           mimeType: 'image/png',
           fileType: 'image',
           hash: 'cat',
           storagePath: '/unused',
-          fileSize: 3,
-        )..base64Data = 'AQID';
+          fileSize: imageBytes.length,
+          base64Data: base64Encode(imageBytes),
+        );
         final request = await ResponsesProtocol().buildRequest(
           history: [
             ChatMessage(
@@ -439,7 +450,10 @@ void main() {
           'role': 'user',
           'content': [
             {'type': 'input_text', 'text': 'Describe this'},
-            {'type': 'input_image', 'image_url': 'data:image/png;base64,AQID'},
+            {
+              'type': 'input_image',
+              'image_url': 'data:image/png;base64,${base64Encode(imageBytes)}',
+            },
           ],
         });
         expect(request.messages[1], {
@@ -674,14 +688,16 @@ void main() {
     });
 
     test('maps supported audio and file inputs', () async {
+      final audioBytes = Uint8List.fromList([0xff, 0xfb, 0x90, 0x64]);
       final audio = Attachment(
         fileName: 'voice.mp3',
         mimeType: 'audio/mpeg',
         fileType: 'audio',
         hash: 'audio',
         storagePath: '/unused',
-        fileSize: 3,
-      )..base64Data = 'AQID';
+        fileSize: audioBytes.length,
+        base64Data: base64Encode(audioBytes),
+      );
       final pdf = Attachment(
         fileName: 'notes.pdf',
         mimeType: 'application/pdf',
@@ -698,7 +714,10 @@ void main() {
       expect(request.messages.single['content'], [
         {
           'type': 'input_audio',
-          'input_audio': {'data': 'AQID', 'format': 'mp3'},
+          'input_audio': {
+            'data': base64Encode(audioBytes),
+            'format': 'mp3',
+          },
         },
         {
           'type': 'input_file',

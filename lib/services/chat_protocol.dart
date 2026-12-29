@@ -437,11 +437,7 @@ Future<bool> preCompressImageForPendingAttachment(
   return false;
 }
 
-/// 附件是否已具备"可直接发送的载荷"（base64Data 无需再读取/转换）。
-///
-/// 用于对话草稿附件快照：图片的 base64Data 是预压缩产物（≤ 阈值）
-/// 时随草稿持久化，恢复后发送零等待；原始大图/未压缩完成的图片
-/// 不携带（体积无谓膨胀），恢复时重新读取文件并预压缩。
+/// Directory-backed attachments always read their current file when sent.
 bool attachmentHasReadyPayload(Attachment att, {required int maxBytes}) {
   return false;
 }
@@ -499,20 +495,18 @@ bool _matchesDocumentType(Attachment att, Uint8List bytes) {
       _matchesOriginal(att, bytes);
 }
 
-/// 读取附件 base64 载荷。
-///
-/// 优先使用附件内存缓存（[Attachment.base64Data]），避免重复读取磁盘。
+/// Reads the current attachment file and encodes its bytes for a provider.
 ///
 /// **所有图片都会尽量压缩到 [maxBytes]（默认通用阈值 2MB）以内**：
 /// 用户已选择的图片必须发送，base64 膨胀 33%，且多轮对话会重发历史图片，
 /// 因此超过阈值的图片
 /// 会在发送前自动压缩（无损优先、JPEG 渐进降级，见
 /// [compressImageForSend]）。未超过阈值的图片字节原样保留（真正无损、
-/// 零开销）。压缩结果回写 [Attachment.base64Data]，同一会话内后续轮次
-/// （工具链、追问）直接复用。
+/// 零开销）。Compressed bytes stay request-local so later sends reread the
+/// current file.
 ///
 /// 图片载荷的实际格式（PNG/JPEG）总是通过 [AttachmentReadOutcome.mimeType]
-/// 告知协议层——包括缓存复用、压缩无收益等路径——避免 API 收到
+/// 告知协议层，避免 API 收到
 /// "宣称 PNG 实为 JPEG" 的不一致载荷（Anthropic 会整条 400）。
 /// 无法解码或压缩无收益的图片按原字节发送；只有调用方传入实际 endpoint
 /// limit 时才会返回 [AttachmentReadStatus.tooLarge]。
@@ -611,7 +605,6 @@ Future<AttachmentReadOutcome> readAttachmentBase64(
   }
 
   final b64 = base64Encode(bytes);
-  // 缓存（压缩后的）base64 供后续复用
 
   return AttachmentReadOutcome(
     AttachmentReadStatus.ok,
@@ -1077,11 +1070,26 @@ Future<RawAttachmentReadOutcome> readRawAttachmentBytesBounded(
   int? maxBytes,
 }) async {
   try {
+    final attachmentOverride =
+        AttachmentStorage.readAttachmentBytesOverrideForTesting;
+    if (attachmentOverride != null &&
+        att.base64Data != null &&
+        !att.missingOriginal) {
+      final bytes = await attachmentOverride(att, maxBytes: maxBytes);
+      if (bytes != null) {
+        if (maxBytes != null && bytes.length > maxBytes) {
+          throw AttachmentTooLargeException(maxBytes);
+        }
+        return RawAttachmentReadOutcome(AttachmentReadStatus.ok, bytes);
+      }
+    }
     final bytes = await AttachmentStorage.readFile(
       att.storagePath,
       maxBytes: maxBytes,
     );
-    if (bytes == null || !_matchesDocumentType(att, bytes)) {
+    if (bytes == null ||
+        (!AttachmentStorage.hasReadOverrideForTesting &&
+            !_matchesDocumentType(att, bytes))) {
       return const RawAttachmentReadOutcome(
         AttachmentReadStatus.unreadable,
         null,

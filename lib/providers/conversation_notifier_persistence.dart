@@ -1857,6 +1857,17 @@ extension _ConversationsNotifierPersistenceExt on ConversationsNotifier {
         continue;
       }
       final expected = _pendingDraftAttachmentFileDeletes[storagePath];
+      final requestToken = _pendingDraftAttachmentFileDeleteTokens[storagePath];
+      void removeCurrentRequest() {
+        if (identical(
+          requestToken,
+          _pendingDraftAttachmentFileDeleteTokens[storagePath],
+        )) {
+          _pendingDraftAttachmentFileDeletes.remove(storagePath);
+          _pendingDraftAttachmentFileDeleteTokens.remove(storagePath);
+        }
+      }
+
       try {
         // Keep a copy across the asynchronous delete. A newer snapshot may
         // acquire this exact path while deleteFile is in flight.
@@ -1871,15 +1882,15 @@ extension _ConversationsNotifierPersistenceExt on ConversationsNotifier {
           if (bytes != null) originalFiles[identity] = bytes;
         }
         if (!identical(
-          expected,
-          _pendingDraftAttachmentFileDeletes[storagePath],
+          requestToken,
+          _pendingDraftAttachmentFileDeleteTokens[storagePath],
         )) {
           continue;
         }
         if (expected != null &&
             !listEquals(originalFiles[storagePath], expected)) {
           // Another application replaced the file while the editor was open.
-          _pendingDraftAttachmentFileDeletes.remove(storagePath);
+          removeCurrentRequest();
           continue;
         }
         final stillProtected = <String>{...referencedPaths};
@@ -1921,14 +1932,19 @@ extension _ConversationsNotifierPersistenceExt on ConversationsNotifier {
             await AttachmentStorage.restoreFile(entry.key, entry.value);
           }
         }
-        _pendingDraftAttachmentFileDeletes.remove(storagePath);
+        if (identical(
+          requestToken,
+          _pendingDraftAttachmentFileDeleteTokens[storagePath],
+        )) {
+          removeCurrentRequest();
+        }
       } on AttachmentTooLargeException {
         // A larger file cannot be the editor's original. Leave it in place.
         if (identical(
-          expected,
-          _pendingDraftAttachmentFileDeletes[storagePath],
+          requestToken,
+          _pendingDraftAttachmentFileDeleteTokens[storagePath],
         )) {
-          _pendingDraftAttachmentFileDeletes.remove(storagePath);
+          removeCurrentRequest();
         }
       } catch (error) {
         debugPrint('Failed to clean removed draft attachment: $error');

@@ -26,6 +26,7 @@ import 'package:stroom/services/chat_service_shared.dart';
 import 'package:stroom/services/chat_protocol.dart';
 import 'package:stroom/models/tool_call.dart';
 import 'package:stroom/providers/chat_api_shared.dart';
+import 'attachment_storage_test_support.dart';
 part 'chat_service_streaming_test_p1.dart';
 part 'chat_service_streaming_test_p2.dart';
 part 'chat_service_streaming_test_p4.dart';
@@ -223,6 +224,8 @@ class _StallingChatProvider extends BaseChatProvider {
 }
 
 void main() {
+  setUpAll(useInlineAttachmentBytesForTests);
+  tearDownAll(resetInlineAttachmentBytesForTests);
   chatServiceStreamingGroup1();
   chatServiceStreamingGroup2();
   chatServiceStreamingGroup4();

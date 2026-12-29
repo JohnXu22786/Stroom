@@ -71,25 +71,6 @@ Future<void> _pumpUntil(
   }
 }
 
-/// Pumps until [condition] (an async disk check) is true or [timeout]
-/// elapses. The condition runs inside `tester.runAsync` — real disk IO
-/// never completes in the widget-test FakeAsync zone.
-Future<void> _pumpUntilDisk(
-  WidgetTester tester,
-  Future<bool> Function() condition, {
-  Duration timeout = const Duration(seconds: 10),
-}) async {
-  final end = DateTime.now().add(timeout);
-  while (true) {
-    final done = await tester.runAsync(condition) ?? false;
-    if (done) return;
-    if (DateTime.now().isAfter(end)) {
-      fail('Timed out waiting for disk condition');
-    }
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-}
-
 /// Opens the quick editor from the pending attachment chip: taps the
 /// preview dialog's crop icon — both preview buttons open the same quick
 /// editor.
@@ -97,19 +78,12 @@ Future<void> _pumpUntilDisk(
 /// The preview bytes load asynchronously via real file IO, so the chip
 /// tap is retried (harmlessly) until the preview dialog actually opens.
 Future<void> _openEditor(WidgetTester tester) async {
-  final end = DateTime.now().add(const Duration(seconds: 8));
-  while (find.byType(ImagePreviewDialog).evaluate().isEmpty) {
-    if (DateTime.now().isAfter(end)) {
-      fail('preview dialog never opened');
-    }
-    if (find.byType(FilePreviewChip).evaluate().isNotEmpty) {
-      await tester.tap(find.byType(FilePreviewChip), warnIfMissed: false);
-      await tester.pump();
-    }
-    await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 100)));
-    await tester.pump(const Duration(milliseconds: 50));
-  }
+  expect(find.byType(FilePreviewChip), findsOneWidget);
+  await tester.tap(find.byType(FilePreviewChip));
+  await _pumpUntil(
+    tester,
+    () => find.byType(ImagePreviewDialog).evaluate().isNotEmpty,
+  );
 
   await tester.tap(find.descendant(
     of: find.byType(ImagePreviewDialog),
@@ -117,13 +91,28 @@ Future<void> _openEditor(WidgetTester tester) async {
   ));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 300));
+  final editorEnd = DateTime.now().add(const Duration(seconds: 10));
+  while (find.byType(ExtendedImageEditorPage).evaluate().isEmpty) {
+    if (DateTime.now().isAfter(editorEnd)) {
+      fail(
+        'editor page never opened; preview=${find.byType(ImagePreviewDialog).evaluate().length}, '
+        'chip=${find.byType(FilePreviewChip).evaluate().length}, '
+        'snackbar=${find.byType(SnackBar).evaluate().length}',
+      );
+    }
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+  await tester.pumpAndSettle();
 }
 
 void main() {
-  late Directory tempRoot;
-  late PathProviderPlatform originalPathProvider;
+  late final Directory tempRoot;
+  late final PathProviderPlatform originalPathProvider;
 
-  setUp(() async {
+  setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     originalPathProvider = PathProviderPlatform.instance;
     tempRoot = await Directory.systemTemp.createTemp('composer_edit_test');
@@ -132,7 +121,12 @@ void main() {
     await Directory('${tempRoot.path}/attachments').create(recursive: true);
   });
 
-  tearDown(() async {
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    await Directory('${tempRoot.path}/attachments').create(recursive: true);
+  });
+
+  tearDownAll(() async {
     PathProviderPlatform.instance = originalPathProvider;
     try {
       await tempRoot.delete(recursive: true);
@@ -142,6 +136,7 @@ void main() {
   });
 
   Widget buildComposer({
+    Key? key,
     required List<Attachment> editingAttachments,
     required void Function(String, List<Attachment>) onSend,
     void Function(String, String, List<Attachment>)? onEditSend,
@@ -165,6 +160,7 @@ void main() {
         home: Scaffold(
           body: Center(
             child: ChatComposerWidget(
+              key: key,
               editingMessageId: 'msg-1',
               editingMessageText: 'hello',
               editingMessageAttachments: editingAttachments,
@@ -200,9 +196,13 @@ void main() {
         'the quick editor processes the image in place (page stays open '
         'while processing) and then the pending attachment is updated '
         'with the edited bytes', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1200, 2000));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
       final att = await saveTestAttachment(tester);
+      final composerKey = GlobalKey<ChatComposerWidgetState>();
       List<Attachment>? sent;
       await tester.pumpWidget(buildComposer(
+        key: composerKey,
         editingAttachments: [att],
         onSend: (text, attachments) => sent = attachments,
         onEditSend: (id, text, attachments) => sent = attachments,
@@ -242,21 +242,31 @@ void main() {
         () => find.byType(ExtendedImageEditorPage).evaluate().isEmpty,
       );
 
-      // The pop resumes the attachment apply (async file IO) — wait for
-      // the edited file to appear in the attachments storage (edit mode
-      // keeps the original file, so a second file means the edit landed).
-      await _pumpUntilDisk(tester, () async {
-        final dir = Directory('${tempRoot.path}/attachments');
-        if (!await dir.exists()) return false;
-        final files = await dir.list().toList();
-        return files.length >= 2;
-      });
+      // The pop resumes the attachment apply (async file IO). Wait for the
+      // pending reference itself to switch to the edited file before sending.
+      await _pumpUntil(
+        tester,
+        () {
+          final pending =
+              composerKey.currentState?.pendingAttachmentsForTesting;
+          return pending != null &&
+              pending.length == 1 &&
+              pending.single.storagePath != att.storagePath;
+        },
+      );
+      final edited =
+          composerKey.currentState!.pendingAttachmentsForTesting.single;
+      expect(edited.storagePath, startsWith('attachments/'));
+      final editedBytes = await tester.runAsync(
+        () => AttachmentStorage.readFile(edited.storagePath),
+      );
+      expect(editedBytes, isNotNull);
 
       // Sending now carries the EDITED attachment, not the original.
       await tester.tap(find.byTooltip('发送'));
       await tester.pump();
       expect(sent, isNotNull);
-      expect(sent!.single.storagePath, startsWith('temp_edited/'),
+      expect(sent!.single.storagePath, startsWith('attachments/'),
           reason: 'the sent attachment must be the edited one');
       expect(sent!.single.hash, isNot('orig-hash'));
     });
@@ -264,6 +274,8 @@ void main() {
     testWidgets(
         'closing the editor without confirming does not modify the '
         'attachment', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1200, 2000));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
       final att = await saveTestAttachment(tester);
       List<Attachment>? sent;
       await tester.pumpWidget(buildComposer(

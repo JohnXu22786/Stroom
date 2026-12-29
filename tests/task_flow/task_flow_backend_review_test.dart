@@ -1761,6 +1761,7 @@ void main() {
         'owned file retry');
     expect(notifier.execution(retryIds.single)!.inputText, storagePath);
 
+    AppStorage.resetCache();
     PathProviderPlatform.instance =
         _FailOnDocumentsLookup(directory.path, failOnCall: 1);
     await expectLater(
@@ -1776,6 +1777,7 @@ void main() {
     expect(failedRetry.inputStoragePath, storagePath);
     expect(failedRetry.error, contains('文件不存在'));
     PathProviderPlatform.instance = _Documents(directory.path);
+    AppStorage.resetCache();
 
     saved = notifier.execution(ids.single)!;
     notifier.state = [
@@ -1819,6 +1821,7 @@ void main() {
         ],
       ),
     ];
+    AppStorage.resetCache();
     PathProviderPlatform.instance =
         _FailOnDocumentsLookup(directory.path, failOnCall: 1);
     await expectLater(
@@ -1826,6 +1829,8 @@ void main() {
       throwsA(isA<TaskFlowValidationException>()),
     );
     expect(notifier.execution(ids.single)?.status, FlowExecutionStatus.failed);
+    PathProviderPlatform.instance = _Documents(directory.path);
+    AppStorage.resetCache();
 
     saved = notifier.execution(ids.single)!;
     notifier.state = [
@@ -1843,16 +1848,17 @@ void main() {
         ],
       ),
     ];
+    AppStorage.resetCache();
     PathProviderPlatform.instance =
-        _FailOnDocumentsLookup(directory.path, failOnCall: 2);
-    await service.resumeExecution(ids.single);
-    await _waitFor(
-        () =>
-            notifier.execution(ids.single)?.status ==
-            FlowExecutionStatus.failed,
-        'owned file resolution failure handling');
+        _FailOnDocumentsLookup(directory.path, failOnCall: 1);
+    await expectLater(
+      service.resumeExecution(ids.single),
+      throwsA(isA<TaskFlowValidationException>()),
+    );
+    expect(notifier.execution(ids.single)?.status, FlowExecutionStatus.failed);
     expect(received, hasLength(3));
     PathProviderPlatform.instance = _Documents(directory.path);
+    AppStorage.resetCache();
 
     saved = notifier.execution(ids.single)!;
     notifier.state = [

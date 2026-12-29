@@ -1,24 +1,30 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/chat/composer/chat_file_picker_dialog.dart';
-import 'package:stroom/services/manifest_database.dart';
-import 'package:stroom/utils/text_manifest.dart';
+import 'package:stroom/services/directory_mode.dart';
+import 'package:stroom/utils/directory_store.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // ignore: invalid_use_of_visible_for_testing_member
   SharedPreferences.setMockInitialValues({});
-  ManifestDatabase.enableTestMode();
-  TextManifest.invalidateCache();
-  await TextManifest.writeText('picker-chrome-note.txt', 'safe fixture');
-  await TextManifest.addRecord(
-    TextRecord(
-      name: 'picker-chrome-note',
-      hash: 'picker-chrome-note',
-      size: 12,
-      createdAt: DateTime(2026, 11, 27),
-    ),
+  final sandbox =
+      kIsWeb ? null : await Directory.systemTemp.createTemp('qa-picker-');
+  final databaseName = 'qa_picker_${DateTime.now().microsecondsSinceEpoch}';
+  DirectoryMode.enabled = true;
+  DirectoryMode.unified = true;
+  DirectoryMode.open = (root) => kIsWeb
+      ? DirectoryStore.web(root, databaseName: databaseName)
+      : DirectoryStore.native(root, documentsPath: sandbox!.path);
+  await (await DirectoryMode.store('texts')).writeCreatedWithVersion(
+    'picker-chrome-note.txt',
+    utf8.encode('safe fixture'),
+    DateTime(2026, 11, 27),
   );
   runApp(const _CaptureApp());
 }

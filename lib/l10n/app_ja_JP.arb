@@ -7252,5 +7252,30 @@
         "type": "int"
       }
     }
+  },
+  "filesInvalidFolderName": "パスを含めず、有効なフォルダー名を入力してください。",
+  "filesFilterAll": "すべて",
+  "filesNew": "新規",
+  "filesNoMatchingItems": "一致する項目はありません",
+  "filesLoading": "読み込み中…",
+  "filesUnifiedBrowser": "統合ファイルブラウザー",
+  "fileManagerSearchTitle": "ファイルとフォルダーを検索",
+  "fileManagerSearchName": "名前",
+  "fileManagerSearchAll": "すべてのファイルを検索",
+  "fileManagerSearch": "検索",
+  "fileManagerOther": "その他",
+  "fileManagerFolders": "フォルダー",
+  "fileManagerExpand": "フォルダーを展開",
+  "fileManagerCollapse": "フォルダーを折りたたむ",
+  "fileManagerCopyPath": "パスをコピー",
+  "fileManagerLocate": "項目の場所を表示",
+  "fileManagerUnsupportedOpen": "このファイル形式を開けるアプリがありません。",
+  "fileManagerOpenFailed": "ファイルを開けませんでした: {error}",
+  "@fileManagerOpenFailed": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
   }
 }

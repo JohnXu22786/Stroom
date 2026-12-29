@@ -326,6 +326,7 @@ class TaskFlowExecutionNotifier extends StateNotifier<List<TaskFlowExecution>>
     IOType? inputType,
     String? inputFileName,
     String? inputStoragePath,
+    String? inputFileVersion,
   }) {
     if (_deletingInputPaths.contains(inputStoragePath)) {
       throw StateError('输入文件正在删除，请重新选择文件');
@@ -340,6 +341,7 @@ class TaskFlowExecutionNotifier extends StateNotifier<List<TaskFlowExecution>>
       inputType: inputType,
       inputFileName: inputFileName,
       inputStoragePath: inputStoragePath,
+      inputFileVersion: inputFileVersion,
     );
     state = [entry, ...state];
     unawaited(persist());

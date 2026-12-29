@@ -26,7 +26,6 @@ import 'package:stroom/widgets/image_preview_dialog.dart';
 import 'package:stroom/pages/extended_image_editor_page.dart';
 import 'package:stroom/models/tool_call.dart';
 import 'package:stroom/providers/conversation_provider.dart';
-import 'package:stroom/services/chat_protocol.dart';
 
 import 'chat_setting_panels.dart';
 import 'chat_file_picker_dialog.dart';
@@ -64,9 +63,9 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
   final String? conversationId;
   final String initialDraftText;
 
-  /// 该对话未发送的附件草稿（按对话隔离，与 [initialDraftText] 一起
-  /// 恢复）。图片附件带预压缩 base64（发送零等待），文件附件只带
-  /// 引用（恢复时重新读取编码）。
+  /// Unsent attachments for this conversation, restored with
+  /// [initialDraftText]. Drafts retain storage paths; current file bytes are
+  /// read when the message is sent.
   final List<Attachment> initialDraftAttachments;
   final ValueChanged<List<String>>? onModelsReordered;
   final ValueChanged<List<String>>? onModelIdentitiesReordered;

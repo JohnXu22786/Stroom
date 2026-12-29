@@ -240,6 +240,22 @@ void main() {
   );
 
   group('disk', () {
+    test('read-only listing does not create a missing storage root', () async {
+      final root = Directory('${base.path}/attachments');
+      final missingRoot = DirectoryStore.native(
+        'attachments',
+        documentsPath: base.path,
+      );
+
+      expect(await missingRoot.list(), isEmpty);
+      expect(await root.exists(), isFalse);
+      await expectLater(
+        missingRoot.read('missing.jpg'),
+        throwsA(isA<DirectoryEntryUnavailable>()),
+      );
+      expect(await root.exists(), isFalse);
+    });
+
     test(
       'never follows links through a parent, leaf or storage root',
       () async {
@@ -268,6 +284,7 @@ void main() {
       'rescans external files and atomically publishes replacements',
       () async {
         await store.list();
+        await Directory('${base.path}/texts').create(recursive: true);
         final path = '${base.path}/texts/a.txt';
         await File(path).writeAsBytes(bytes);
         expect((await store.list()).single.path, 'a.txt');

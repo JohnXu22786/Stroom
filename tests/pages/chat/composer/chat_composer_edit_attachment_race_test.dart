@@ -43,7 +43,7 @@ void main() {
 
   Future<String> saveEditedFileInMemory(
       String fileName, Uint8List bytes) async {
-    final path = 'temp_edited/test_${nextStorageFileId++}_$fileName';
+    final path = 'attachments/test_edited_${nextStorageFileId++}_$fileName';
     storageFiles[path] = bytes;
     return path;
   }
@@ -71,8 +71,6 @@ void main() {
     AttachmentStorage.restoreFileOverrideForTesting = (path, bytes) async {
       storageFiles[path] = bytes;
     };
-    AttachmentStorage.deleteCompressedImageOverrideForTesting =
-        ({required conversationId, required hash}) async => true;
     AttachmentStorage.deleteFileOverrideForTesting = (path) async {
       storageFiles.remove(path);
       return true;
@@ -128,6 +126,7 @@ void main() {
                   editingAttachment == null ? null : 'message text',
               editingMessageAttachments:
                   editingAttachment == null ? null : [editingAttachment],
+              onEditSend: (id, text, attachments) => sent = attachments,
               initialDraftAttachments: const [],
               onSend: (text, attachments) => sent = attachments,
               onStop: () {},
@@ -299,7 +298,7 @@ void main() {
         editedOriginal.id,
       ]);
       final edited = sent!.last;
-      expect(edited.storagePath, startsWith('temp_edited/'));
+      expect(edited.storagePath, startsWith('attachments/test_edited_'));
       expect(
         await _runInTestZone(
           () => AttachmentStorage.readFile(edited.storagePath),
@@ -466,7 +465,8 @@ void main() {
       );
       final editedOriginal =
           composerKey.currentState!.pendingAttachmentsForTesting.single;
-      expect(editedOriginal.storagePath, startsWith('temp_edited/'));
+      expect(
+          editedOriginal.storagePath, startsWith('attachments/test_edited_'));
 
       await _runInTestZone(
         () => composerKey.currentState!
@@ -491,7 +491,7 @@ void main() {
       });
       final editedAdded = composerKey.currentState!.pendingAttachmentsForTesting
           .singleWhere((attachment) => attachment.id == addedOriginal.id);
-      expect(editedAdded.storagePath, startsWith('temp_edited/'));
+      expect(editedAdded.storagePath, startsWith('attachments/test_edited_'));
       expect(
         await _runInTestZone(
           () => AttachmentStorage.readFile(addedOriginal.storagePath),
@@ -585,15 +585,8 @@ void main() {
   );
 
   testWidgets(
-    'canceling an edit after switching conversations cleans its original cache',
+    'canceling an edit after switching conversations preserves original files',
     (tester) async {
-      final deletedCacheConversations = <String?>[];
-      AttachmentStorage.deleteCompressedImageOverrideForTesting =
-          ({required conversationId, required hash}) async {
-        deletedCacheConversations.add(conversationId);
-        return true;
-      };
-
       await mountComposer(tester, conversationId: 'original-conversation');
       final original = await addImage(tester, 'source');
       await pumpComposer(
@@ -613,6 +606,8 @@ void main() {
             .updatePendingAttachmentAfterEditForTesting(0, editedBytes),
       );
       await tester.pump();
+      final editedPath = composerKey
+          .currentState!.pendingAttachmentsForTesting.single.storagePath;
       final newlyAdded = await addImage(tester, 'newly-added');
 
       await pumpComposer(
@@ -622,19 +617,25 @@ void main() {
       );
       await pumpComposer(tester, conversationId: 'new-conversation');
 
-      expect(deletedCacheConversations, isNotEmpty);
       expect(
-        deletedCacheConversations,
-        everyElement('original-conversation'),
+        await _runInTestZone(
+          () => AttachmentStorage.readFile(original.storagePath),
+        ),
+        isNotNull,
         reason:
-            'cancel cleanup must not delete a cache for the new conversation',
+            'canceling the edit must leave the original message file intact',
+      );
+      expect(
+        await _runInTestZone(() => AttachmentStorage.readFile(editedPath)),
+        isNull,
+        reason: 'canceling the edit must remove its unreferenced replacement',
       );
       expect(
         await _runInTestZone(
           () => AttachmentStorage.readFile(newlyAdded.storagePath),
         ),
         isNull,
-        reason: 'canceling edit must delete newly added attachment files',
+        reason: 'canceling the edit must remove newly added files',
       );
     },
   );
@@ -672,15 +673,8 @@ void main() {
   );
 
   testWidgets(
-    'submitting an edit after switching conversations cleans its original cache',
+    'submitting an edit after switching conversations preserves its source path',
     (tester) async {
-      final deletedCacheConversations = <String?>[];
-      AttachmentStorage.deleteCompressedImageOverrideForTesting =
-          ({required conversationId, required hash}) async {
-        deletedCacheConversations.add(conversationId);
-        return true;
-      };
-
       await mountComposer(tester, conversationId: 'original-conversation');
       final original = await addImage(tester, 'original');
       await pumpComposer(
@@ -688,7 +682,6 @@ void main() {
         editingAttachment: original,
         conversationId: 'original-conversation',
       );
-
       await tester.tap(
         find.descendant(
           of: find.byKey(ValueKey('pending_att_${original.id}')),
@@ -705,48 +698,36 @@ void main() {
       await tester.tap(find.byIcon(Icons.send_rounded));
       await tester.pump();
 
-      expect(deletedCacheConversations, isNotEmpty);
-      expect(
-        deletedCacheConversations,
-        everyElement('original-conversation'),
-        reason:
-            'submitting the old edit must not delete a new conversation cache',
-      );
+      expect(sent, isEmpty);
       expect(
         await _runInTestZone(
           () => AttachmentStorage.readFile(original.storagePath),
         ),
         isNotNull,
-        reason:
-            'submitting the edit must preserve its original attachment file',
+        reason: 'submitting the edit must not delete the source file',
       );
     },
   );
 
   testWidgets(
-    'conversationless replacement still checks the old cache owner',
+    'conversationless edit cancellation removes only the replacement file',
     (tester) async {
       final originalBytes = Uint8List.fromList([1, 2, 3, 4]);
       final original = Attachment(
-        id: 'owned-cache',
+        id: 'owned-file',
         fileName: 'owned.png',
         mimeType: 'image/png',
         fileType: 'image',
         hash: AttachmentStorage.computeHash(originalBytes),
-        storagePath: 'attachments/owned-cache.png',
+        storagePath: 'attachments/owned-file.png',
         fileSize: originalBytes.length,
         conversationId: 'original-conversation',
       );
-      final deletedCacheConversations = <String?>[];
-      AttachmentStorage.deleteCompressedImageOverrideForTesting =
-          ({required conversationId, required hash}) async {
-        deletedCacheConversations.add(conversationId);
-        return true;
-      };
+      storageFiles[original.storagePath] = originalBytes;
       final conversationJson = jsonEncode([
         Conversation(
           id: 'original-conversation',
-          title: 'Cache owner',
+          title: 'File owner',
           messages: [
             ChatMessage(
               id: 'attachment-owner',
@@ -789,8 +770,15 @@ void main() {
                 body: ChatComposerWidget(
                   key: composerKey,
                   conversationId: conversationId,
+                  editingMessageId:
+                      conversationId == null ? null : 'message-to-edit',
+                  editingMessageText:
+                      conversationId == null ? null : 'saved attachment',
+                  editingMessageAttachments:
+                      conversationId == null ? null : [original],
                   initialDraftAttachments:
                       conversationId == null ? const [] : [original],
+                  onEditSend: (id, text, attachments) => sent = attachments,
                   onSend: (text, attachments) => sent = attachments,
                   onStop: () {},
                   onEnabledToolsChanged: (_) {},
@@ -802,43 +790,36 @@ void main() {
       await tester.pumpWidget(composer('original-conversation'));
       await tester.pump();
       await container.read(conversationsProvider.notifier).ready;
-      final oldCompression = Completer<void>();
-      composerKey.currentState!.setPreCompressFutureForTesting(
-        original.hash,
-        oldCompression.future,
-      );
-      final edit =
+      final replacementFuture =
           composerKey.currentState!.updatePendingAttachmentAfterEditForTesting(
         0,
         Uint8List.fromList([9, 8, 7, 6]),
       );
       await tester.pump();
-      expect(
-        composerKey
-            .currentState!.pendingAttachmentsForTesting.single.storagePath,
-        startsWith('temp_edited/'),
-      );
+      final replacementPath = composerKey
+          .currentState!.pendingAttachmentsForTesting.single.storagePath;
+      expect(replacementPath, startsWith('attachments/test_edited_'));
 
       await tester.pumpWidget(composer(null));
       await tester.pump();
-      oldCompression.complete();
-      await edit;
+      await replacementFuture;
 
-      expect(deletedCacheConversations, isEmpty);
       final savedConversation = container
           .read(conversationsProvider)
           .singleWhere(
               (conversation) => conversation.id == 'original-conversation');
-      expect(
-        savedConversation.messages.single.attachments.single.hash,
-        original.hash,
-      );
+      expect(savedConversation.messages.single.attachments.single.hash,
+          original.hash);
+      expect(savedConversation.messages.single.attachments.single.storagePath,
+          original.storagePath);
+      expect(storageFiles[original.storagePath], originalBytes);
+      expect(storageFiles.containsKey(replacementPath), isFalse);
       container.dispose();
     },
   );
 
   testWidgets(
-    'canceling edit during old replacement cleanup deletes the latest edit',
+    'canceling while old replacement cleanup waits deletes the latest edit',
     (tester) async {
       await mountComposer(tester);
       final source = await addImage(tester, 'source');
@@ -903,7 +884,7 @@ void main() {
   );
 
   testWidgets(
-    'a canceled edit cannot commit into a reopened session for the same message',
+    'a canceled edit cannot publish into a reopened session for that message',
     (tester) async {
       final sourceBytes = base64Decode(
         'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC',

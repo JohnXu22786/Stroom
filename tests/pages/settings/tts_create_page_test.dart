@@ -12,6 +12,7 @@ import 'package:stroom/pages/tts_create_page.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/providers/task_provider.dart';
 import 'package:stroom/services/manifest_database.dart';
+import '../../support/directory_fixtures.dart';
 import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/widgets/constrained_text.dart';
 
@@ -130,6 +131,7 @@ SynthesisTask _retryTask({String? folder}) {
 }
 
 void main() {
+  useTestDirectories(widgets: true);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {

@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:idb_shim/idb_browser.dart';
+import 'package:path/path.dart' as p;
 import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/services/directory_library.dart';
 import 'package:stroom/utils/directory_store.dart';
@@ -151,6 +152,24 @@ class _WidgetDirectory extends DirectoryStore {
     return '$base/$root/$name';
   }
 
+  void _requireDirectoryPath(String path) {
+    var current = '';
+    if (path.isEmpty) {
+      if (FileSystemEntity.typeSync(_path(''), followLinks: false) !=
+          FileSystemEntityType.directory) {
+        throw DirectoryEntryUnavailable('Missing or unsafe entry: $path');
+      }
+      return;
+    }
+    for (final name in path.split('/')) {
+      current = current.isEmpty ? name : '$current/$name';
+      if (FileSystemEntity.typeSync(_path(current), followLinks: false) !=
+          FileSystemEntityType.directory) {
+        throw DirectoryEntryUnavailable('Missing or unsafe entry: $current');
+      }
+    }
+  }
+
   String _key(FileSystemEntity e) => e.path
       .substring(_path('').length)
       .replaceAll(Platform.pathSeparator, '/');
@@ -188,6 +207,25 @@ class _WidgetDirectory extends DirectoryStore {
         ).listSync(recursive: true, followLinks: false))
           if (e is File) _key(e): await stat(_key(e)),
       };
+
+  @override
+  Future<DirectorySnapshot> scanSnapshot() async {
+    final files = <String, DirectoryFileStat>{};
+    final folders = <String>{};
+    final root = Directory(_path(''));
+    if (!root.existsSync()) return (files: files, folders: folders);
+    for (final entity in root.listSync(recursive: true, followLinks: false)) {
+      final path = _key(entity);
+      if (entity is Directory) {
+        folders.add(path);
+      } else if (entity is File) {
+        final info = entity.statSync();
+        files[path] = (size: info.size, modified: info.modified);
+      }
+    }
+    return (files: files, folders: folders);
+  }
+
   @override
   Future<Uint8List> readPrefix(String path, int limit) async {
     final file = _file(path).openSync();
@@ -256,7 +294,90 @@ class _WidgetDirectory extends DirectoryStore {
     bool? folder,
     bool exact = false,
   }) async {
-    if (folder == true) throw UnsupportedError('folder copy');
+    if (folder == true) {
+      if (destination.isEmpty || !DirectoryStore.isValidPath(destination)) {
+        throw ArgumentError.value(destination);
+      }
+      if (source.isEmpty || !DirectoryStore.isValidPath(source)) {
+        throw ArgumentError.value(source);
+      }
+      _requireDirectoryPath(source);
+      final sourceKey = directoryPathKey(p.posix.normalize(source));
+      final destinationKey = directoryPathKey(p.posix.normalize(destination));
+      if (destinationKey.startsWith('$sourceKey/')) {
+        throw ArgumentError.value(destination);
+      }
+      final parent = p.posix.dirname(destination);
+      final parentPath = parent == '.' ? '' : parent;
+      _requireDirectoryPath(parentPath);
+      var targetPath = destination;
+      bool occupied(String path) {
+        final name = p.posix.basename(path);
+        return FileSystemEntity.typeSync(_path(path), followLinks: false) !=
+                FileSystemEntityType.notFound ||
+            Directory(_path(parentPath)).listSync(followLinks: false).any(
+                (entry) =>
+                    directoryPathKey(p.basename(entry.path)) ==
+                    directoryPathKey(name));
+      }
+
+      if (occupied(targetPath)) {
+        if (exact) throw DirectoryConflict(destination);
+        final name = p.posix.basename(destination);
+        var number = 2;
+        do {
+          final suffix = ' ($number)';
+          final runes = name.runes.toList();
+          while (utf8.encode('${String.fromCharCodes(runes)}$suffix').length >
+                  255 &&
+              runes.length > 1) {
+            runes.removeLast();
+          }
+          final candidate = '${String.fromCharCodes(runes)}$suffix';
+          number++;
+          targetPath =
+              parentPath.isEmpty ? candidate : '$parentPath/$candidate';
+        } while (occupied(targetPath));
+      }
+      final sourceDirectory = Directory(_path(source));
+      void validateDirectory(Directory directory) {
+        for (final entry in directory.listSync(followLinks: false)) {
+          final name = p.basename(entry.path);
+          if (!DirectoryStore.isValidPath(name)) {
+            throw DirectoryEntryUnavailable('Unsafe directory entry: $name');
+          }
+          if (entry is Directory) {
+            validateDirectory(entry);
+          } else if (entry is! File) {
+            throw DirectoryEntryUnavailable('Unsafe directory entry: $name');
+          }
+        }
+      }
+
+      validateDirectory(sourceDirectory);
+      final target = Directory(_path(targetPath));
+      void copyDirectory(Directory from, Directory to) {
+        to.createSync(recursive: true);
+        for (final entry in from.listSync(followLinks: false)) {
+          final name = p.basename(entry.path);
+          if (entry is Directory) {
+            copyDirectory(entry, Directory('${to.path}/$name'));
+          } else if (entry is File) {
+            entry.copySync('${to.path}/$name');
+          } else {
+            throw DirectoryEntryUnavailable('Unsafe directory entry: $name');
+          }
+        }
+      }
+
+      try {
+        copyDirectory(sourceDirectory, target);
+      } catch (_) {
+        if (target.existsSync()) target.deleteSync(recursive: true);
+        rethrow;
+      }
+      return targetPath;
+    }
     return write(destination, await read(source), exact: exact);
   }
 

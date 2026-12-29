@@ -29,6 +29,10 @@ class _Documents extends PathProviderPlatform {
   Future<String?> getApplicationDocumentsPath() async => path;
 }
 
+Future<String> _storageVersion(String path) async =>
+    (await AttachmentStorage.directory)
+        .version(AttachmentStorage.relativePath(path)!);
+
 class _Backgrounds extends BackgroundTaskNotifier {
   List<BackgroundTask> get tasks => state;
   void load(List<BackgroundTask> tasks) => state = tasks;
@@ -262,6 +266,7 @@ void main() {
       () async {
     final path = await AttachmentStorage.saveFile(
         'notes.pdf', Uint8List.fromList(utf8.encode('%PDF-1.7\nreport')));
+    final version = await _storageVersion(path);
     final copy = File(p.join(directory.path, path));
     final owners = [
       for (final id in ['first', 'second'])
@@ -270,7 +275,8 @@ void main() {
             flowId: 'f',
             flowName: id,
             status: FlowExecutionStatus.completed,
-            inputStoragePath: path)
+            inputStoragePath: path,
+            inputFileVersion: version)
     ];
     expect(await executions.addExecutions(owners), isTrue);
     expect(await executions.removeExecutionsPersisted(['first']), isTrue);
@@ -282,6 +288,7 @@ void main() {
   test('bulk removal keeps a copy reserved by a queued registration', () async {
     final path = await AttachmentStorage.saveFile(
         'notes.pdf', Uint8List.fromList(utf8.encode('%PDF-1.7\nreport')));
+    final version = await _storageVersion(path);
     final copy = File(p.join(directory.path, path));
     final held = _HeldRemoval();
     addTearDown(held.dispose);
@@ -290,7 +297,8 @@ void main() {
         flowId: 'f',
         flowName: 'Old',
         status: FlowExecutionStatus.completed,
-        inputStoragePath: path);
+        inputStoragePath: path,
+        inputFileVersion: version);
     expect(await held.addExecutions([old]), isTrue);
     held.holdNextWrite = true;
     final removal = held.removeExecutionsPersisted([old.id]);
@@ -300,7 +308,8 @@ void main() {
         flowId: 'f',
         flowName: 'Next',
         status: FlowExecutionStatus.waiting,
-        inputStoragePath: path);
+        inputStoragePath: path,
+        inputFileVersion: version);
     final registration = held.addExecutions([next]);
     expect(held.execution(next.id), isNull,
         reason:
@@ -323,6 +332,7 @@ void main() {
       () async {
     final path = await AttachmentStorage.saveFile(
         'notes.pdf', Uint8List.fromList(utf8.encode('%PDF-1.7\nreport')));
+    final version = await _storageVersion(path);
     final copy = File(p.join(directory.path, path));
     final held = _HeldRemoval();
     addTearDown(held.dispose);
@@ -331,7 +341,8 @@ void main() {
         flowId: 'f',
         flowName: 'Old',
         status: FlowExecutionStatus.completed,
-        inputStoragePath: path);
+        inputStoragePath: path,
+        inputFileVersion: version);
     expect(await held.addExecutions([old]), isTrue);
     held.holdNextWrite = true;
     final removal = held.removeExecutionsPersisted([old.id]);
@@ -342,7 +353,8 @@ void main() {
         flowId: 'f',
         flowName: 'Retry',
         status: FlowExecutionStatus.waiting,
-        inputStoragePath: path);
+        inputStoragePath: path,
+        inputFileVersion: version);
     final registration = held.withInputStoragePathLock(path, () {
       entered.complete();
       return held.addExecutions([retry]);
@@ -680,6 +692,7 @@ void main() {
   test('failed removal write keeps the saved cancellation for retry', () async {
     final path = await AttachmentStorage.saveFile(
         'notes.pdf', Uint8List.fromList(utf8.encode('%PDF-1.7\nreport')));
+    final version = await _storageVersion(path);
     final copy = File(p.join(directory.path, path));
     final execution = TaskFlowExecution(
       id: 'cancelled',
@@ -687,6 +700,7 @@ void main() {
       flowName: 'Cancelled',
       status: FlowExecutionStatus.cancelled,
       inputStoragePath: path,
+      inputFileVersion: version,
     );
     expect(await executions.addExecutions([execution]), isTrue);
 

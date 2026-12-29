@@ -7,10 +7,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/models/assistant.dart';
 import 'package:stroom/pages/files_page_shared.dart';
+import 'package:stroom/pages/files_page.dart';
 import 'package:stroom/pages/home_page.dart';
+import 'package:stroom/pages/unified_files_browser_page.dart';
 import 'package:stroom/providers/assistant_provider.dart';
 import 'package:stroom/services/manifest_database.dart';
-import 'package:stroom/utils/text_manifest.dart';
+import 'package:stroom/services/directory_mode.dart';
 
 /// A GlobalKey for the outer [Navigator] so tests can trigger [Navigator.maybePop]
 /// to simulate the Android system back button, which is intercepted by [PopScope]
@@ -21,7 +23,11 @@ final _navigatorKey = GlobalKey<NavigatorState>();
 /// the system back button (simulated via [_navigatorKey]) triggers [PopScope].
 /// When [assistants] is given, [assistantProvider] is overridden with those
 /// assistants so the chat tab's assistant selection page has entries to tap.
-Widget _buildTestApp({Size? screenSize, List<Assistant>? assistants}) {
+Widget _buildTestApp({
+  Size? screenSize,
+  List<Assistant>? assistants,
+  String initialFilesFolder = '',
+}) {
   final app = ProviderScope(
     overrides: [
       if (assistants != null)
@@ -37,6 +43,10 @@ Widget _buildTestApp({Size? screenSize, List<Assistant>? assistants}) {
           }
           return notifier;
         }),
+      if (initialFilesFolder.isNotEmpty)
+        filesPageCurrentFolderProvider.overrideWith(
+          (ref) => initialFilesFolder,
+        ),
     ],
     child: MaterialApp(
       locale: const Locale('zh', 'CN'),
@@ -97,44 +107,48 @@ Future<void> _expectSamePageFilesTapResetsFolder(
   WidgetTester tester, {
   required Size screenSize,
 }) async {
-  await seedFile(
-    TextManifest.library,
-    TextRecord(
-      name: 'nested_note',
-      hash: 'nested-note-hash',
-      createdAt: DateTime(2026, 1, 1),
-      size: 10,
-      folder: 'subfolder',
+  final fileStore = await DirectoryMode.store('files');
+  await fileStore.createFolder('subfolder');
+  expect(
+    (await fileStore.list()).any(
+      (entry) => entry.path == 'subfolder' && entry.isFolder,
+    ),
+    isTrue,
+    reason: 'the reset test uses a real folder fixture',
+  );
+  await tester.pumpWidget(
+    _buildTestApp(
+      screenSize: screenSize,
+      initialFilesFolder: 'subfolder',
     ),
   );
-
-  await tester.pumpWidget(_buildTestApp(screenSize: screenSize));
   await _pumpPageAnimations(tester);
 
-  final filesDestination =
-      screenSize.height > screenSize.width ? _navTab('文件') : find.text('文件');
+  final filesDestination = screenSize.height > screenSize.width
+      ? _navTab('文件')
+      : find.descendant(
+          of: find.byType(NavigationRail),
+          matching: find.text('文件'),
+        );
   await tester.tap(filesDestination);
   await _pumpPageAnimations(tester);
-  expect(find.byKey(const Key('files_page')), findsOneWidget);
+  expect(find.byType(FilesPage), findsOneWidget);
+  expect(find.text('subfolder'), findsOneWidget);
 
   final container = ProviderScope.containerOf(
-    tester.element(find.byKey(const Key('files_page'))),
+    tester.element(find.byType(FilesPage)),
   );
-  await tester.tap(find.text('subfolder'));
-  await _pumpPageAnimations(tester);
   expect(container.read(filesPageCurrentFolderProvider), 'subfolder');
-  expect(find.text('nested_note.txt'), findsOneWidget);
 
   await tester.tap(filesDestination);
   await _pumpPageAnimations(tester);
+  expect(find.text('根目录'), findsOneWidget);
 
   expect(
     container.read(filesPageCurrentFolderProvider),
     isEmpty,
     reason: 'selecting Files again should return its active tab to root',
   );
-  expect(find.text('subfolder'), findsOneWidget);
-  expect(find.text('nested_note.txt'), findsNothing);
   expect(tester.takeException(), isNull);
 }
 
@@ -236,23 +250,38 @@ void main() {
       expect(find.text('欢迎使用 Stroom'), findsOneWidget);
     });
 
-    testWidgets('Back closes the unified drawer before leaving Files',
+    testWidgets('Home Files filters and Back closes its folder drawer',
         (tester) async {
       await tester.pumpWidget(_buildTestApp(screenSize: const Size(390, 844)));
       await _pumpPageAnimations(tester);
       await tester.tap(_mainNavDestination('文件'));
       await _pumpPageAnimations(tester);
-      await tester.tap(find.byTooltip('统一文件浏览器'));
+      expect(find.byType(UnifiedFilesBrowserPage), findsOneWidget);
+      expect(find.byType(TabBar), findsOneWidget);
+      expect(find.text('全部'), findsOneWidget);
+      expect(find.text('文本'), findsOneWidget);
+      await tester.tap(find.text('图片'));
       await _pumpPageAnimations(tester);
+      expect(
+          DefaultTabController.of(tester.element(find.byType(TabBar))).index, 1,
+          reason: 'the unified browser selects the image filter');
+      await tester.tap(find.text('全部'));
+      await _pumpPageAnimations(tester);
+      expect(DefaultTabController.of(tester.element(find.byType(TabBar))).index,
+          0);
+      expect(_navTab('文件'), findsOneWidget,
+          reason: 'the icon-only Files tab retains its accessible label');
+
       await tester.tap(find.byIcon(Icons.more_vert).last);
       await _pumpPageAnimations(tester);
-      await tester.ensureVisible(find.text('文件夹').last);
       await tester.tap(find.text('文件夹').last);
       await _pumpPageAnimations(tester);
       expect(find.byType(Drawer), findsOneWidget);
       await _simulateBackButton(tester);
       expect(find.byType(Drawer), findsNothing);
-      expect(find.byKey(const Key('unified-browser-back')), findsOneWidget);
+      expect(find.byType(UnifiedFilesBrowserPage), findsOneWidget);
+      expect(_navTab('文件'), findsOneWidget,
+          reason: 'Back closes the drawer without leaving the Files tab');
     });
 
     testWidgets('back from Files page returns to Home', (tester) async {
@@ -537,7 +566,7 @@ void main() {
       // Switch to files — the chat navigator stack must stay alive (hidden)
       await tester.tap(_navTab('文件'));
       await _pumpPageAnimations(tester);
-      expect(find.byKey(const Key('files_page')), findsOneWidget);
+      expect(find.byType(FilesPage), findsOneWidget);
       // The chat navigator stack must stay alive (hidden) — IndexedStack
       // keeps non-selected pages in the tree, so search includes offstage.
       expect(find.text('选择对话', skipOffstage: false), findsOneWidget,
@@ -706,7 +735,7 @@ void main() {
       // the rail even if navigation never happened).
       await tester.tap(_mainNavDestination('文件'));
       await _pumpPageAnimations(tester);
-      expect(find.byKey(const Key('files_page')), findsOneWidget);
+      expect(find.byType(FilesPage), findsOneWidget);
 
       // Tap "设置" in the rail to go to the Settings page. Its "常规设置" section
       // header proves the Settings page actually opened (the "设置" label
@@ -749,21 +778,21 @@ void main() {
       // verified across the resize
       await tester.tap(_mainNavDestination('文件'));
       await _pumpPageAnimations(tester);
-      expect(find.byKey(const Key('files_page')), findsOneWidget);
+      expect(find.byType(FilesPage), findsOneWidget);
 
       await tester.pumpWidget(_buildTestApp(screenSize: const Size(390, 844)));
       await _pumpPageAnimations(tester);
       expect(_bottomNavigationBar, findsOneWidget);
       expect(find.byType(NavigationRail), findsNothing);
       // Still on the Files page after the resize
-      expect(find.byKey(const Key('files_page')), findsOneWidget);
+      expect(find.byType(FilesPage), findsOneWidget);
 
       // And back to landscape again
       await tester.pumpWidget(_buildTestApp(screenSize: const Size(844, 390)));
       await _pumpPageAnimations(tester);
       expect(find.byType(NavigationRail), findsOneWidget);
       expect(_bottomNavigationBar, findsNothing);
-      expect(find.byKey(const Key('files_page')), findsOneWidget);
+      expect(find.byType(FilesPage), findsOneWidget);
     });
   });
 }

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../../support/directory_fixtures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,15 +11,13 @@ import 'package:stroom/models/chat_message.dart';
 import 'package:stroom/pages/chat_page.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
-import 'package:stroom/services/manifest_database.dart';
-import 'package:stroom/utils/text_manifest.dart';
+import 'package:stroom/services/directory_mode.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 void main() {
   useTestDirectories(widgets: true);
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    ManifestDatabase.enableTestMode();
     VisibilityDetectorController.instance.updateInterval = Duration.zero;
   });
 
@@ -103,19 +103,21 @@ void main() {
       );
       expect(find.text('输入文件名（自动添加 .md 后缀）'), findsOneWidget);
 
+      final fileName = tester.widget<TextField>(defaultName).controller!.text;
+      final store = await DirectoryMode.store('texts');
+      await store.write('$fileName.md', utf8.encode('existing file'));
       await tester.tap(find.text('确定'));
       await tester.pumpAndSettle();
 
-      final records = await TextManifest.loadRecords();
-      expect(records, hasLength(1));
-      final saved = records.single;
-      expect(saved.name, matches(RegExp(r'^chat_message_\d{8}_\d{6}$')));
-      expect(saved.format, 'md');
-      expect(saved.folder, '');
       expect(
-        await TextManifest.readText('${saved.hash}.txt'),
-        '这是一条可保存的回复。',
+        await store.read('$fileName.md'),
+        utf8.encode('existing file'),
       );
+      expect(
+        await store.read('$fileName (2).md'),
+        utf8.encode('这是一条可保存的回复。'),
+      );
+      expect(find.text('已保存到应用文件：$fileName (2).md'), findsOneWidget);
     },
   );
 }

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:file_picker_platform_interface/file_picker_platform_interface.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,6 +12,27 @@ import 'package:stroom/pages/backup_restore_page.dart';
 import 'package:stroom/services/app_log_service.dart';
 import 'package:stroom/services/manifest_database.dart';
 import 'package:stroom/utils/web_file_store.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import '../support/directory_fixtures.dart';
+
+class _DocumentsPathProvider extends PathProviderPlatform {
+  _DocumentsPathProvider(this.path);
+
+  final String path;
+
+  @override
+  Future<String?> getApplicationDocumentsPath() async => path;
+}
+
+void _useTemporaryDocumentsPath(WidgetTester tester) {
+  final previous = PathProviderPlatform.instance;
+  final documents = Directory.systemTemp.createTempSync('backup-restore-test-');
+  PathProviderPlatform.instance = _DocumentsPathProvider(documents.path);
+  addTearDown(() {
+    PathProviderPlatform.instance = previous;
+    documents.deleteSync(recursive: true);
+  });
+}
 
 class _CancelingFilePicker extends FilePickerPlatform {
   int pickCallCount = 0;
@@ -77,6 +100,7 @@ Widget createTestApp({Locale locale = const Locale('zh', 'CN')}) {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  useTestDirectories(widgets: true);
 
   testWidgets('backup page title and categories follow the selected locale', (
     tester,
@@ -337,6 +361,9 @@ void main() {
 
     testWidgets('clear flow unlocks confirmation after the countdown',
         (tester) async {
+      _useTemporaryDocumentsPath(tester);
+      WebFileStore.enableTestMode();
+      addTearDown(WebFileStore.disableTestMode);
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       tester.view.devicePixelRatio = 1;
@@ -358,13 +385,19 @@ void main() {
       await tester.tap(
         find.widgetWithText(FilledButton, '清除所选数据'),
       );
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump();
 
       // Button-based restart prompt (mirrors the startup migration dialog),
       // no countdown digits
-      expect(find.text('部分数据已清除'), findsOneWidget);
-      expect(find.text('立即重启'), findsOneWidget);
-      expect(find.text('退出应用'), findsOneWidget);
+      final strings = AppLocalizations.of(
+        tester.element(find.byType(BackupRestorePage)),
+      )!;
+      expect(find.text(strings.backupRestorePartiallyClearedTitle),
+          findsOneWidget);
+      expect(find.text(strings.backupRestoreRestartNow), findsOneWidget);
+      expect(find.text(strings.backupRestoreExitApp), findsOneWidget);
       expect(
         tester.widget<AlertDialog>(find.byType(AlertDialog)).scrollable,
         isTrue,

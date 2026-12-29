@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart'
 import 'package:path/path.dart' as p;
 
 import 'storage_service.dart';
+import '../models/chat_message.dart' show Attachment;
 
 import 'package:uuid/uuid.dart';
 
@@ -129,6 +130,18 @@ class AttachmentStorage {
   @visibleForTesting
   static Future<Uint8List?> Function(String)? readFileOverrideForTesting;
 
+  @visibleForTesting
+  static Future<Uint8List?> Function(
+    Attachment attachment, {
+    required int? maxBytes,
+  })? readAttachmentBytesOverrideForTesting;
+
+  @visibleForTesting
+  static bool get hasReadOverrideForTesting =>
+      readAttachmentBytesOverrideForTesting != null ||
+      readFileBoundedOverrideForTesting != null ||
+      readFileOverrideForTesting != null;
+
   static Future<Uint8List?> Function(String, {required int? maxBytes})?
       readFileBoundedOverrideForTesting;
 
@@ -147,6 +160,7 @@ class AttachmentStorage {
     deleteCompressedImageOverrideForTesting = null;
     saveCompressedImageOverrideForTesting = null;
     readFileOverrideForTesting = null;
+    readAttachmentBytesOverrideForTesting = null;
     readFileBoundedOverrideForTesting = null;
     restoreFileOverrideForTesting = null;
     deletionIdentitiesOverrideForTesting = null;
@@ -220,7 +234,7 @@ class AttachmentStorage {
     int? maxBytes,
   }) async {
     final boundedOverride = readFileBoundedOverrideForTesting;
-    if (maxBytes != null && boundedOverride != null) {
+    if (boundedOverride != null) {
       return _checkMaxBytes(
         await boundedOverride(storagePath, maxBytes: maxBytes),
         maxBytes,

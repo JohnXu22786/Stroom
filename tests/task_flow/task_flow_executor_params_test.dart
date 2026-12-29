@@ -123,6 +123,39 @@ void main() {
       ),
     ];
 
+    test('execution-facing title loads ordinary audio records', () async {
+      var loaded = false;
+      final title = await asrOutputTitle(
+        '/storage/audio/d41d8cd98f00b204e9800998ecf8427e.mp3',
+        loadRecords: () async {
+          loaded = true;
+          return records;
+        },
+      );
+
+      expect(loaded, isTrue);
+      expect(title, '语音识别_我想听一段新闻');
+    });
+
+    test('execution-facing title matches current manifest storage IDs',
+        () async {
+      final currentRecord = AudioRecord(
+        id: 'tts_audio/rec_audio_123.mp3',
+        name: 'Current audio name',
+        hash: 'content-hash',
+        format: 'mp3',
+        createdAt: DateTime(2024),
+        size: 10,
+      );
+
+      final title = await asrOutputTitle(
+        '/storage/tts_audio/rec_audio_123.mp3',
+        loadRecords: () async => [currentRecord],
+      );
+
+      expect(title, '语音识别_Current audio name');
+    });
+
     test(
         'input matching an in-app audio record uses the record name '
         '(TTS product → source text), not the hash filename', () {
@@ -314,6 +347,7 @@ void main() {
         'sends the previous block output VERBATIM as a role:user message '
         'and persists the exchange as a real conversation (no text file)',
         () async {
+      final textRecordCountBefore = (await TextManifest.loadRecords()).length;
       final fakeManager = _FakeChatStreamManager(
         () async => StreamResult(
           history: [
@@ -362,7 +396,8 @@ void main() {
       // not hijack the chat tab's active conversation.
       expect(container.read(activeConversationIdProvider), isNull);
       // No text record is written to the gallery anymore.
-      expect(await TextManifest.loadRecords(), isEmpty);
+      expect(
+          await TextManifest.loadRecords(), hasLength(textRecordCountBefore));
       // The background task keeps 助手回复_<short name> and completes
       // without an "open file" target.
       expect(bgNotifier.state[0].title, '助手回复_上一步传递的内容');

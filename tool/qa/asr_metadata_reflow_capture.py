@@ -90,7 +90,7 @@ try:
                 "text_scale": 1,
                 "focus": "none",
                 "keyboard": "closed",
-                "fixture": "one in-memory AudioRecord; no audio bytes or provider/network requests",
+                "fixture": "one silent PCM WAV in an isolated DirectoryStore; no provider/network requests",
                 "page_errors": errors,
             }
         )

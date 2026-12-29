@@ -4,9 +4,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/mermaid_chart_page.dart';
+import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/services/manifest_database.dart';
+import 'package:stroom/utils/directory_store.dart';
 import 'package:stroom/widgets/constrained_text.dart';
 import 'package:stroom/widgets/folder_picker_dialog.dart';
+
+class _EmptyDirectoryStore extends Fake implements DirectoryStore {
+  @override
+  Future<List<DirectoryEntry>> list([
+    String folder = '',
+    int? matchingSize,
+  ]) async =>
+      [];
+}
 
 Widget _buildTestApp({
   String? initialCode,
@@ -37,6 +48,13 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
+    DirectoryMode.enabled = true;
+    DirectoryMode.open = (_) => _EmptyDirectoryStore();
+  });
+
+  tearDown(() {
+    DirectoryMode.enabled = false;
+    DirectoryMode.open = null;
   });
 
   testWidgets(

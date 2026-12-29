@@ -1107,12 +1107,11 @@ extension _ChatPageUiExt on _ChatPageState {
   /// 保存到应用的文本储存区，可选择文件夹并编辑默认的 Markdown 文件名。
   Future<void> _saveMarkdownToAppFiles(MessageSavePlan plan) async {
     if (!mounted) return;
-    final recordsNotifier = ref.read(textRecordsProvider.notifier);
-    final foldersNotifier = ref.read(textFolderListProvider.notifier);
     final refreshSignal = ref.read(filesRefreshSignalProvider.notifier);
 
     try {
-      final folders = await TextManifest.getAllFolders();
+      final store = await DirectoryMode.store('texts');
+      final folders = (await store.scanSnapshot()).folders;
       if (!mounted) return;
 
       // 控制器由页面持有，在对话框退场动画期间仍保持有效。
@@ -1125,10 +1124,14 @@ extension _ChatPageUiExt on _ChatPageState {
         fileNameController: _saveMarkdownFileNameController,
         fileNameHintText: AppLocalizations.of(context)!.chatSaveFilenameHint,
         onCreateFolder: (name) async {
-          await TextManifest.addFolder(name);
-          return null;
+          try {
+            await store.createFolder(name);
+            return null;
+          } catch (error) {
+            return error.toString();
+          }
         },
-        onRefreshFolders: TextManifest.getAllFolders,
+        onRefreshFolders: () async => (await store.scanSnapshot()).folders,
       );
       if (selectedFolder == null || !mounted) return;
 
@@ -1152,22 +1155,20 @@ extension _ChatPageUiExt on _ChatPageState {
       final markdown = await _chooseMarkdownContent(context, plan);
       if (markdown == null || !mounted) return;
 
-      final saved = await TextManifest.library.save(
-        selectedFolder,
-        fileName,
-        'md',
-        utf8.encode(markdown),
+      final path = selectedFolder.isEmpty
+          ? '$fileName.md'
+          : '$selectedFolder/$fileName.md';
+      final savedPath = await store.write(
+        path,
+        Uint8List.fromList(utf8.encode(markdown)),
       );
-      await recordsNotifier.loadRecords();
-      await foldersNotifier.loadFolders();
       refreshSignal.state++;
 
       if (mounted) {
-        final folderPath = saved.id;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              AppLocalizations.of(context)!.chatSavedToAppFiles(folderPath),
+              AppLocalizations.of(context)!.chatSavedToAppFiles(savedPath),
             ),
             duration: const Duration(seconds: 3),
           ),

@@ -25089,4 +25089,62 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
 
   @override
   String get attachmentExportContinue => 'Continuar la copia';
+
+  @override
+  String get filesInvalidFolderName =>
+      'Introduce un nombre de carpeta válido sin incluir una ruta.';
+
+  @override
+  String get filesFilterAll => 'Todos';
+
+  @override
+  String get filesNew => 'Nuevo';
+
+  @override
+  String get filesNoMatchingItems => 'No hay elementos coincidentes';
+
+  @override
+  String get filesLoading => 'Cargando…';
+
+  @override
+  String get filesUnifiedBrowser => 'Explorador de archivos unificado';
+
+  @override
+  String get fileManagerSearchTitle => 'Buscar archivos y carpetas';
+
+  @override
+  String get fileManagerSearchName => 'Nombre';
+
+  @override
+  String get fileManagerSearchAll => 'Buscar en todos los archivos';
+
+  @override
+  String get fileManagerSearch => 'Buscar';
+
+  @override
+  String get fileManagerOther => 'Otros';
+
+  @override
+  String get fileManagerFolders => 'Carpetas';
+
+  @override
+  String get fileManagerExpand => 'Expandir carpeta';
+
+  @override
+  String get fileManagerCollapse => 'Contraer carpeta';
+
+  @override
+  String get fileManagerCopyPath => 'Copiar ruta';
+
+  @override
+  String get fileManagerLocate => 'Localizar elemento';
+
+  @override
+  String get fileManagerUnsupportedOpen =>
+      'Ninguna aplicación puede abrir este tipo de archivo.';
+
+  @override
+  String fileManagerOpenFailed(Object error) {
+    return 'No se pudo abrir el archivo: $error';
+  }
 }
