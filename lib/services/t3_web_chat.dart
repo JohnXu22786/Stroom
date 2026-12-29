@@ -7,6 +7,10 @@ import 'llm_connector_service.dart';
 import 'llm_connector_authentication.dart';
 import 'llm_connector_cancellation.dart';
 
+bool hasT3SessionCookie(String cookie) => cookie.split(';').any(
+  (part) => RegExp(r'^convex-session-id=S+$').hasMatch(part.trim()),
+);
+
 /// The caller supplies an account-scoped client and an eligible model.
 Stream<AIStreamEvent> sendT3Web({
   bool vercelV0 = false,

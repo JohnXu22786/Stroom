@@ -30,6 +30,13 @@ class _Transport implements HttpClientAdapter {
 }
 
 void main() {
+  test('T3 imports require an exact nonempty session field', () {
+    expect(hasT3SessionCookie('other=mock'), isFalse);
+    expect(hasT3SessionCookie('other-convex-session-id=mock'), isFalse);
+    expect(hasT3SessionCookie('convex-session-id=; other=x'), isFalse);
+    expect(hasT3SessionCookie('other=x; convex-session-id=mock=='), isTrue);
+  });
+
   for (final mode in [
     'ok',
     'cancel',
