@@ -5164,21 +5164,7 @@ class LlmAccountConnectorService {
       Future<void> registerClient() async {
         final registration = await _dio.postUri<Object?>(
           Uri.https('oidc.$region.amazonaws.com', '/client/register'),
-          data: const {
-            'clientName': 'kiro-oauth-client',
-            'clientType': 'public',
-            'scopes': [
-              'codewhisperer:completions',
-              'codewhisperer:analysis',
-              'codewhisperer:conversations',
-            ],
-            'grantTypes': [
-              'urn:ietf:params:oauth:grant-type:device_code',
-              'refresh_token',
-            ],
-            'issuerUrl':
-                'https://identitycenter.amazonaws.com/ssoins-722374e8c3c8e6c6',
-          },
+          data: AmazonQConnector.builderRegistration,
           options: Options(
             contentType: Headers.jsonContentType,
             responseType: ResponseType.json,
