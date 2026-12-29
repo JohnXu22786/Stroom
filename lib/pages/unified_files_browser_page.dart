@@ -4255,8 +4255,9 @@ class _UnifiedFilesBrowserPageState
               min: 0,
               max: maximum,
               value: position.toDouble(),
-              onChanged: (value) =>
-                  unawaited(player.seek(Duration(milliseconds: value.round()))),
+              onChanged: (value) {
+                player.seek(Duration(milliseconds: value.round()));
+              },
             )
           else
             const LinearProgressIndicator(minHeight: 2),
