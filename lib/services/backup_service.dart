@@ -5519,9 +5519,9 @@ class BackupService {
         comparableDestination = unorm.nfc(comparableDestination);
       }
       if (caseInsensitive) {
-        comparableDestination = _caseInsensitiveRestorePath(
-          comparableDestination,
-        );
+        comparableDestination = directoryStoreTarget
+            ? directoryPathKey(comparableDestination)
+            : _caseInsensitiveRestorePath(comparableDestination);
       }
 
       final candidate = (
