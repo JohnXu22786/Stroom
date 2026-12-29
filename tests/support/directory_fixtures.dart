@@ -277,6 +277,13 @@ class _WidgetDirectory extends DirectoryStore {
     bool exact = false,
   }) async {
     if (folder == true) {
+      if (source.isEmpty || !DirectoryStore.isValidPath(source)) {
+        throw ArgumentError.value(source);
+      }
+      if (FileSystemEntity.typeSync(_path(source), followLinks: false) !=
+          FileSystemEntityType.directory) {
+        throw DirectoryEntryUnavailable('Missing or unsafe entry: $source');
+      }
       final sourceKey = directoryPathKey(p.posix.normalize(source));
       final destinationKey = directoryPathKey(p.posix.normalize(destination));
       if (destinationKey == sourceKey ||
