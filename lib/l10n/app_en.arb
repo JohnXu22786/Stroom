@@ -4388,6 +4388,7 @@
   "audioPlayerEditSourceText": "Edit source text",
   "audioPlayerCompanionTextMissing": "No companion text file found",
   "audioPlayerPlaySelection": "Play selection",
+  "audioPlayerPauseSelection": "Pause playback",
   "audioPlayerGenerateSelection": "Generate selection",
   "audioPlayerPlaying": "Playing...",
   "audioPlayerPaused": "Paused",

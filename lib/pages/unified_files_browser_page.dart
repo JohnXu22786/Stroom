@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RendererBinding;
@@ -9,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:video_player/video_player.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/directory_mode.dart';
@@ -16,7 +19,10 @@ import '../utils/directory_file_kind.dart';
 import '../utils/directory_store.dart';
 import '../utils/folder_path_utils.dart';
 import '../utils/natural_sort.dart';
+import '../utils/audio_playback.dart';
+import '../utils/audio_utils.dart';
 import '../utils/video_preview.dart';
+import '../utils/video_player_cleanup.dart';
 import '../widgets/browser_context_menu_guard.dart';
 import '../widgets/constrained_text.dart';
 import '../widgets/file_manager_utils.dart';
@@ -26,10 +32,11 @@ import '../widgets/unified_destination_panel.dart';
 import '../widgets/unified_rename.dart';
 import '../widgets/unified_transfer.dart';
 import '../widgets/unified_file_exchange.dart';
-import 'chat/dialogs/image_preview_dialog.dart';
 import 'files_page_shared.dart';
 import 'text_storage_shared.dart' show kTextFileFormats;
+import 'unified_file_actions.dart' as media_actions;
 import 'unified_task_list/file_opener.dart';
+import 'video_gallery_shared.dart' show formatDuration;
 
 class _MouseDraggable extends Draggable<String> {
   const _MouseDraggable({
@@ -49,10 +56,8 @@ class _MouseDraggable extends Draggable<String> {
 }
 
 /// A filesystem-backed, type-filtered browser over the ordinary `files` tree.
-/// This page owns unified location, category filtering, preview, and refresh.
-/// Existing typed pages stay mounted behind [FilesPage] during staged action
-/// migration. The next action stage should extend this toolbar's one create
-/// entry and use DirectoryMode.store('files') for file operations.
+/// This page owns unified location, category filtering, preview, typed file
+/// actions, and refresh for the application's shared files library.
 class UnifiedFilesBrowserPage extends ConsumerStatefulWidget {
   const UnifiedFilesBrowserPage({
     super.key,
@@ -61,7 +66,8 @@ class UnifiedFilesBrowserPage extends ConsumerStatefulWidget {
     this.initialSelection,
     this.isVisible = true,
     this.onClose,
-    this.handleSystemBack = false,
+    this.handleSystemBack = true,
+    this.testMiniAudioPlayerFactory,
   });
 
   final String? initialFolder;
@@ -70,6 +76,8 @@ class UnifiedFilesBrowserPage extends ConsumerStatefulWidget {
   final bool isVisible;
   final VoidCallback? onClose;
   final bool handleSystemBack;
+  @visibleForTesting
+  final AudioPlayerAdapter Function()? testMiniAudioPlayerFactory;
 
   @override
   ConsumerState<UnifiedFilesBrowserPage> createState() =>
@@ -94,7 +102,21 @@ class _UnifiedFilesBrowserPageState
   final _previewRevision = ValueNotifier(0);
   final Set<String> _expanded = {''};
   final Map<String, Future<Uint8List?>> _thumbnailLoads = {};
+  final Map<String, Future<int>> _videoDurationLoads = {};
   final Map<String, Future<String?>> _textPreviewLoads = {};
+  AudioPlayerAdapter? _miniAudioPlayer;
+  String? _miniAudioPath;
+  String? _miniAudioVersion;
+  DirectoryFileStat? _miniAudioStat;
+  bool _miniAudioLoading = false;
+  bool _miniAudioPlaying = false;
+  int _miniAudioGeneration = 0;
+  int _miniAudioRequestGeneration = 0;
+  Duration _miniAudioPosition = Duration.zero;
+  Duration _miniAudioDuration = Duration.zero;
+  StreamSubscription<Duration>? _miniAudioPositionSubscription;
+  StreamSubscription<Duration?>? _miniAudioDurationSubscription;
+  StreamSubscription<void>? _miniAudioStateSubscription;
   String _folder = '';
   String? _error;
   String? _query;
@@ -231,12 +253,16 @@ class _UnifiedFilesBrowserPageState
     if (oldWidget.isVisible != widget.isVisible) {
       _openRequest++;
       _refresh.setTabActive(widget.isVisible);
-      if (!widget.isVisible) _finishExchangeProgress();
+      if (!widget.isVisible) {
+        _finishExchangeProgress();
+        unawaited(_disposeMiniAudio());
+      }
     }
   }
 
   @override
   void dispose() {
+    unawaited(_disposeMiniAudio(notify: false));
     BrowserContextMenuGuard.unregister(_contextMenuGuardToken);
     _hoveredFolder.dispose();
     _refresh.dispose();
@@ -262,6 +288,32 @@ class _UnifiedFilesBrowserPageState
       final snapshot = await (await DirectoryMode.store('files'))
           .scanSnapshot();
       if (!mounted || scan != _scan) return;
+      final miniPath = _miniAudioPath;
+      final miniPlayer = _miniAudioPlayer;
+      final miniVersion = _miniAudioVersion;
+      var miniAudioChanged =
+          miniPath != null &&
+          (snapshot.files[miniPath] == null ||
+              snapshot.files[miniPath] != _miniAudioStat);
+      if (miniPath != null && !miniAudioChanged) {
+        try {
+          miniAudioChanged =
+              await (await DirectoryMode.store('files')).version(miniPath) !=
+              _miniAudioVersion;
+        } catch (_) {
+          miniAudioChanged = true;
+        }
+      }
+      if (!mounted ||
+          scan != _scan ||
+          miniPath != _miniAudioPath ||
+          !identical(miniPlayer, _miniAudioPlayer) ||
+          miniVersion != _miniAudioVersion) {
+        return;
+      }
+      if (miniAudioChanged) {
+        unawaited(_disposeMiniAudio());
+      }
       bool isPendingRenameTarget(String path) => _pendingRenameTargets.any(
         (target) => path == target || path.startsWith('$target/'),
       );
@@ -1305,6 +1357,70 @@ class _UnifiedFilesBrowserPageState
     }
   }
 
+  Future<void> _showNewMenu(BuildContext anchorContext) async {
+    final actions = await media_actions.UnifiedFileActions.createActions(
+      context,
+      ref,
+      currentFolder: _folder,
+      onChanged: _refresh.refresh,
+    );
+    if (!mounted || !anchorContext.mounted || !widget.isVisible) return;
+    final box = anchorContext.findRenderObject() as RenderBox;
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+    final rect = Rect.fromPoints(
+      box.localToGlobal(Offset.zero, ancestor: overlay),
+      box.localToGlobal(box.size.bottomRight(Offset.zero), ancestor: overlay),
+    );
+    final selection = await showMenu<int>(
+      context: context,
+      color: StroomMenuStyle.surface(context),
+      shape: StroomMenuStyle.popupMenu(Theme.of(context).colorScheme).shape,
+      position: RelativeRect.fromRect(rect, Offset.zero & overlay.size),
+      items: [
+        PopupMenuItem(
+          value: 0,
+          child: ConstrainedText(
+            AppLocalizations.of(context)!.fileManagerCreateFolder,
+            maxLines: 1,
+          ),
+        ),
+        PopupMenuItem(
+          value: 1,
+          child: ConstrainedText(
+            AppLocalizations.of(context)!.fileManagerImport,
+            maxLines: 1,
+          ),
+        ),
+        const PopupMenuDivider(),
+        for (var i = 0; i < actions.length; i++)
+          PopupMenuItem(
+            value: i + 2,
+            child: Semantics(
+              label: actions[i].semanticsLabel,
+              excludeSemantics: actions[i].semanticsLabel != null,
+              child: Row(
+                children: [
+                  Icon(actions[i].icon, size: 20),
+                  const SizedBox(width: 12),
+                  Flexible(
+                    child: ConstrainedText(actions[i].label, maxLines: 1),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+    if (!mounted || selection == null) return;
+    if (selection == 0) {
+      await _createFolder();
+    } else if (selection == 1) {
+      await _importFiles();
+    } else {
+      await actions[selection - 2].invoke();
+    }
+  }
+
   Widget _newMenuButton(
     AppLocalizations strings, {
     bool compact = false,
@@ -1312,78 +1428,68 @@ class _UnifiedFilesBrowserPageState
   }) {
     final scheme = Theme.of(context).colorScheme;
     final corner = BorderRadius.circular(12);
-    return PopupMenuButton<String>(
-      tooltip: strings.filesNew,
-      color: StroomMenuStyle.surface(context),
-      surfaceTintColor: Colors.transparent,
-      shape: StroomMenuStyle.popupMenu(scheme).shape,
-      borderRadius: floating ? BorderRadius.circular(28) : corner,
-      onSelected: (value) {
-        if (value == 'folder') unawaited(_createFolder());
-        if (value == 'import') unawaited(_importFiles());
-      },
-      itemBuilder: (_) => [
-        PopupMenuItem(
-          value: 'folder',
-          child: ConstrainedText(strings.fileManagerCreateFolder, maxLines: 1),
-        ),
-        PopupMenuItem(
-          value: 'import',
-          child: ConstrainedText(strings.fileManagerImport, maxLines: 1),
-        ),
-      ],
-      child: compact
-          ? const SizedBox(width: 48, height: 48, child: Icon(Icons.add))
-          : Ink(
-              decoration: ShapeDecoration(
-                color: floating ? scheme.primaryContainer : scheme.primary,
-                shape: RoundedRectangleBorder(
-                  borderRadius: floating ? BorderRadius.circular(28) : corner,
-                ),
-                shadows: floating
-                    ? [
-                        BoxShadow(
-                          color: scheme.shadow.withValues(alpha: 0.24),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ]
-                    : const [],
-              ),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: floating ? 56 : 48,
-                  minWidth: floating ? 56 : 0,
-                ),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: floating ? 20 : 16,
-                    vertical: floating ? 16 : 12,
+    return Builder(
+      builder: (anchorContext) => Tooltip(
+        message: strings.filesNew,
+        child: InkWell(
+          borderRadius: floating ? BorderRadius.circular(28) : corner,
+          onTap: () => unawaited(_showNewMenu(anchorContext)),
+          child: compact
+              ? const SizedBox(width: 48, height: 48, child: Icon(Icons.add))
+              : Ink(
+                  decoration: ShapeDecoration(
+                    color: floating ? scheme.primaryContainer : scheme.primary,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: floating
+                          ? BorderRadius.circular(28)
+                          : corner,
+                    ),
+                    shadows: floating
+                        ? [
+                            BoxShadow(
+                              color: scheme.shadow.withValues(alpha: 0.24),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3),
+                            ),
+                          ]
+                        : const [],
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.add,
-                        color: floating
-                            ? scheme.onPrimaryContainer
-                            : scheme.onPrimary,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: floating ? 56 : 48,
+                      minWidth: floating ? 56 : 0,
+                    ),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: floating ? 20 : 16,
+                        vertical: floating ? 16 : 12,
                       ),
-                      const SizedBox(width: 8),
-                      ConstrainedText(
-                        strings.filesNew,
-                        maxLines: 1,
-                        style: TextStyle(
-                          color: floating
-                              ? scheme.onPrimaryContainer
-                              : scheme.onPrimary,
-                        ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.add,
+                            color: floating
+                                ? scheme.onPrimaryContainer
+                                : scheme.onPrimary,
+                          ),
+                          const SizedBox(width: 8),
+                          ConstrainedText(
+                            strings.filesNew,
+                            maxLines: 1,
+                            style: TextStyle(
+                              color: floating
+                                  ? scheme.onPrimaryContainer
+                                  : scheme.onPrimary,
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-            ),
+        ),
+      ),
     );
   }
 
@@ -1400,36 +1506,37 @@ class _UnifiedFilesBrowserPageState
         file != null &&
         file == _snapshot.files[relative] &&
         revision == _navigationRevision;
+    if (_miniAudioPath != null) {
+      await _disposeMiniAudio();
+      if (!active()) return;
+    }
     try {
       final store = await DirectoryMode.store('files');
-      if (_kind(relative) == DirectoryFileKind.image) {
-        final data = await store.read(relative, maxBytes: 32 * 1024 * 1024);
-        if (!mounted || !active()) return;
-        final before = _refresh.changeGeneration;
-        await showImagePreviewDialog(
-          context: context,
-          fileName: p.posix.basename(relative),
-          data: data,
-        );
-        if (mounted) await _refresh.refreshOnReturn(before);
-        return;
-      }
-      if (_kind(relative) == DirectoryFileKind.text) {
-        final data = await store.read(relative, maxBytes: 2 * 1024 * 1024);
-        if (!mounted || !active()) return;
-        final before = _refresh.changeGeneration;
-        await _showTextFile(relative, utf8.decode(data, allowMalformed: true));
-        if (mounted) await _refresh.refreshOnReturn(before);
-        return;
-      }
+      if (!mounted || !active()) return;
       final path = await store.nativePath(relative) ?? 'files/$relative';
       if (!mounted || !active()) return;
-      final before = _refresh.changeGeneration;
-      if (_kind(relative) == null) {
-        await openSystemFile(path, context);
-      } else {
+      final extension = p.extension(relative).toLowerCase();
+      if (const {'.mov', '.avi', '.flv', '.mpeg', '.mpg'}.contains(extension)) {
+        // These containers can hold audio as well as video. Keep the existing
+        // content probe so audio-only files still reach the audio player.
+        final before = _refresh.changeGeneration;
         await openFile(path, context, canOpen: active);
+        if (mounted) await _refresh.refreshOnReturn(before);
+        return;
       }
+      final typedOpen = media_actions.UnifiedFileActions.supportsOpen(relative);
+      if (typedOpen) {
+        await media_actions.UnifiedFileActions.open(
+          context,
+          ref,
+          relativePath: relative,
+          onChanged: _refresh.refresh,
+          canOpen: active,
+        );
+        return;
+      }
+      final before = _refresh.changeGeneration;
+      await openSystemFile(path, context);
       if (mounted) await _refresh.refreshOnReturn(before);
     } catch (error) {
       if (!mounted || !active()) return;
@@ -1445,34 +1552,188 @@ class _UnifiedFilesBrowserPageState
     }
   }
 
-  Future<void> _showTextFile(String path, String content) async {
+  Future<void> _toggleMiniAudio(String path) async {
+    if (!widget.isVisible || !mounted) return;
+    final current = _miniAudioPlayer;
+    if (current != null && _miniAudioPath == path) {
+      if (_miniAudioLoading) return;
+      if (current.playing) {
+        current.pause();
+      } else {
+        await current.play();
+      }
+      if (mounted && identical(current, _miniAudioPlayer)) {
+        setState(() => _miniAudioPlaying = current.playing);
+      }
+      return;
+    }
+    final requestGeneration = ++_miniAudioRequestGeneration;
+    await _disposeMiniAudio(invalidateRequest: false);
+    final expectedStat = _snapshot.files[path];
+    if (expectedStat == null ||
+        requestGeneration != _miniAudioRequestGeneration ||
+        !mounted ||
+        !widget.isVisible) {
+      return;
+    }
     final strings = AppLocalizations.of(context)!;
-    final viewport = MediaQuery.sizeOf(context);
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: ConstrainedText(
-          p.posix.basename(path),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
-        content: SizedBox(
-          width: math.min(720, viewport.width - 64),
-          height: math.min(560, viewport.height * .7),
-          child: SingleChildScrollView(child: SelectableText(content)),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: ConstrainedText(
-              strings.fileManagerCancel,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
+    final messenger = ScaffoldMessenger.of(context);
+    late final DirectoryStore store;
+    late final String version;
+    try {
+      store = await DirectoryMode.store('files');
+      if (requestGeneration != _miniAudioRequestGeneration ||
+          !mounted ||
+          !widget.isVisible) {
+        return;
+      }
+      version = await store.version(path);
+    } catch (error) {
+      if (requestGeneration == _miniAudioRequestGeneration && mounted) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(strings.fileManagerOpenFailed(error.toString())),
           ),
-        ],
-      ),
-    );
+        );
+      }
+      return;
+    }
+    if (requestGeneration != _miniAudioRequestGeneration ||
+        !mounted ||
+        !widget.isVisible ||
+        _snapshot.files[path] != expectedStat) {
+      return;
+    }
+    final player =
+        widget.testMiniAudioPlayerFactory?.call() ?? AudioPlayerAdapter();
+    final playerGeneration = ++_miniAudioGeneration;
+    setState(() {
+      _miniAudioPlayer = player;
+      _miniAudioPath = path;
+      _miniAudioVersion = version;
+      _miniAudioStat = expectedStat;
+      _miniAudioLoading = true;
+      _miniAudioPlaying = false;
+      _miniAudioPosition = Duration.zero;
+      _miniAudioDuration = Duration.zero;
+    });
+    _miniAudioPositionSubscription = player.positionStream.listen((position) {
+      if (mounted && identical(_miniAudioPlayer, player)) {
+        setState(() => _miniAudioPosition = position);
+      }
+    });
+    _miniAudioDurationSubscription = player.durationStream.listen((duration) {
+      if (mounted && identical(_miniAudioPlayer, player) && duration != null) {
+        setState(() => _miniAudioDuration = duration);
+      }
+    });
+    _miniAudioStateSubscription = player.stateStream.listen((_) {
+      if (mounted && identical(_miniAudioPlayer, player)) {
+        setState(() => _miniAudioPlaying = player.playing);
+      }
+    });
+    try {
+      if (kIsWeb) {
+        final bytes = await store.read(path);
+        final extension = p.extension(path).replaceFirst('.', '').toLowerCase();
+        await player.load(createAudioUrl(bytes, getMimeType(extension)));
+      } else {
+        final nativePath = await store.nativePath(path);
+        if (nativePath == null) throw StateError('Audio file is unavailable');
+        await player.load(nativePath);
+      }
+      if (playerGeneration != _miniAudioGeneration ||
+          !identical(_miniAudioPlayer, player)) {
+        await player.dispose();
+        return;
+      }
+      final currentVersion = await store.version(path);
+      if (playerGeneration != _miniAudioGeneration ||
+          requestGeneration != _miniAudioRequestGeneration ||
+          !identical(_miniAudioPlayer, player)) {
+        await player.dispose();
+        return;
+      }
+      if (!mounted || !widget.isVisible || currentVersion != version) {
+        await _disposeMiniAudio();
+        return;
+      }
+      unawaited(_startMiniAudio(player, strings, messenger));
+    } catch (error) {
+      if (mounted && identical(_miniAudioPlayer, player)) {
+        await _disposeMiniAudio();
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(strings.fileManagerOpenFailed(error.toString())),
+          ),
+        );
+      } else {
+        await player.dispose();
+      }
+    } finally {
+      if (mounted && identical(_miniAudioPlayer, player)) {
+        setState(() => _miniAudioLoading = false);
+      }
+    }
+  }
+
+  Future<void> _startMiniAudio(
+    AudioPlayerAdapter player,
+    AppLocalizations strings,
+    ScaffoldMessengerState messenger,
+  ) async {
+    try {
+      await player.play();
+    } catch (error) {
+      if (mounted && identical(_miniAudioPlayer, player)) {
+        await _disposeMiniAudio();
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(strings.fileManagerOpenFailed(error.toString())),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _disposeMiniAudio({
+    bool notify = true,
+    bool invalidateRequest = true,
+  }) async {
+    if (invalidateRequest) _miniAudioRequestGeneration++;
+    final generation = ++_miniAudioGeneration;
+    final player = _miniAudioPlayer;
+    final positionSubscription = _miniAudioPositionSubscription;
+    final durationSubscription = _miniAudioDurationSubscription;
+    final stateSubscription = _miniAudioStateSubscription;
+    _miniAudioPlayer = null;
+    _miniAudioPositionSubscription = null;
+    _miniAudioDurationSubscription = null;
+    _miniAudioStateSubscription = null;
+    await positionSubscription?.cancel();
+    await durationSubscription?.cancel();
+    await stateSubscription?.cancel();
+    await player?.dispose();
+    if (generation != _miniAudioGeneration) return;
+    if (notify && mounted) {
+      setState(() {
+        _miniAudioPath = null;
+        _miniAudioVersion = null;
+        _miniAudioStat = null;
+        _miniAudioLoading = false;
+        _miniAudioPlaying = false;
+        _miniAudioPosition = Duration.zero;
+        _miniAudioDuration = Duration.zero;
+      });
+    } else {
+      _miniAudioPath = null;
+      _miniAudioVersion = null;
+      _miniAudioStat = null;
+      _miniAudioLoading = false;
+      _miniAudioPlaying = false;
+      _miniAudioPosition = Duration.zero;
+      _miniAudioDuration = Duration.zero;
+    }
   }
 
   void _selectPreview(String path) {
@@ -1890,7 +2151,27 @@ class _UnifiedFilesBrowserPageState
   Future<void> _showItemMenu(String path, Offset position) async {
     if (_isAudioCompanion(path)) return;
     _prepareItemSelection(path);
+    final selectedAtOpen = _activeSelection.toSet();
     final strings = AppLocalizations.of(context)!;
+    var toolActions = const <media_actions.UnifiedFileAction>[];
+    try {
+      toolActions = await media_actions.UnifiedFileActions.fileActions(
+        context,
+        ref,
+        relativePath: path,
+        onChanged: _refresh.refresh,
+      );
+    } catch (_) {
+      // Keep the core file operations available if a specialized tool cannot
+      // resolve stale or legacy media metadata for this selection.
+    }
+    final selectedNow = _activeSelection.toSet();
+    if (!mounted ||
+        !widget.isVisible ||
+        selectedAtOpen.length != selectedNow.length ||
+        !selectedAtOpen.containsAll(selectedNow)) {
+      return;
+    }
     final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
     final local = overlay.globalToLocal(position);
     final result = await showMenu<String>(
@@ -1907,6 +2188,24 @@ class _UnifiedFilesBrowserPageState
         PopupMenuItem(value: 'copy', child: Text(strings.fileManagerCopy)),
         PopupMenuItem(value: 'move', child: Text(strings.fileManagerMove)),
         PopupMenuItem(value: 'export', child: Text(strings.fileManagerExport)),
+        if (toolActions.isNotEmpty) const PopupMenuDivider(),
+        for (var i = 0; i < toolActions.length; i++)
+          PopupMenuItem(
+            value: 'tool_$i',
+            child: Semantics(
+              label: toolActions[i].semanticsLabel,
+              excludeSemantics: toolActions[i].semanticsLabel != null,
+              child: Row(
+                children: [
+                  Icon(toolActions[i].icon, size: 20),
+                  const SizedBox(width: 12),
+                  Flexible(
+                    child: ConstrainedText(toolActions[i].label, maxLines: 1),
+                  ),
+                ],
+              ),
+            ),
+          ),
         const PopupMenuDivider(),
         PopupMenuItem(
           value: 'delete',
@@ -1918,7 +2217,18 @@ class _UnifiedFilesBrowserPageState
       ],
     );
     if (!mounted) return;
-    await _runItemMenuAction(result, itemPath: path);
+    if (result != null && result.startsWith('tool_')) {
+      final index = int.tryParse(result.substring(5));
+      if (index != null && index >= 0 && index < toolActions.length) {
+        await toolActions[index].invoke();
+      }
+      return;
+    }
+    await _runItemMenuAction(
+      result,
+      itemPath: path,
+      selectionPaths: selectedAtOpen,
+    );
   }
 
   void _prepareItemSelection(String path) {
@@ -1932,8 +2242,12 @@ class _UnifiedFilesBrowserPageState
     });
   }
 
-  Future<void> _runItemMenuAction(String? result, {String? itemPath}) async {
-    final selected = _activeSelection;
+  Future<void> _runItemMenuAction(
+    String? result, {
+    String? itemPath,
+    Set<String>? selectionPaths,
+  }) async {
+    final selected = selectionPaths ?? _activeSelection;
     switch (result) {
       case 'open':
         final path = itemPath ?? (selected.isEmpty ? null : selected.first);
@@ -2475,7 +2789,7 @@ class _UnifiedFilesBrowserPageState
             // a shared parent-navigation signal. Standalone routes handle it
             // here so folder Back stays in the browser and root Back pops the
             // route through PopScope.
-            if (widget.onClose != null && !widget.handleSystemBack) return;
+            if (!widget.handleSystemBack) return;
             final scaffold = _scaffoldKey.currentState;
             if (scaffold != null &&
                 scaffold.hasDrawer &&
@@ -2831,6 +3145,7 @@ class _UnifiedFilesBrowserPageState
                             ],
                           ),
                         ),
+                        if (_miniAudioPath != null) _miniAudioBar(strings),
                       ],
                     );
                     // An outer scaffold can shrink this area beneath a keyboard.
@@ -3754,25 +4069,28 @@ class _UnifiedFilesBrowserPageState
         path.toLowerCase().endsWith('.svg')) {
       return Icon(_icon(path), size: 56);
     }
-    return FutureBuilder<Uint8List?>(
-      future: _thumbnailBytes(path),
-      builder: (context, snapshot) =>
-          snapshot.connectionState != ConnectionState.done ||
-              snapshot.data == null
-          ? Icon(_icon(path), size: 56)
-          : Image(
-              image: ResizeImage(
-                MemoryImage(snapshot.data!),
-                width: 256,
-                height: 192,
-                policy: ResizeImagePolicy.fit,
+    return _withVideoDuration(
+      path,
+      FutureBuilder<Uint8List?>(
+        future: _thumbnailBytes(path),
+        builder: (context, snapshot) =>
+            snapshot.connectionState != ConnectionState.done ||
+                snapshot.data == null
+            ? Icon(_icon(path), size: 56)
+            : Image(
+                image: ResizeImage(
+                  MemoryImage(snapshot.data!),
+                  width: 256,
+                  height: 192,
+                  policy: ResizeImagePolicy.fit,
+                ),
+                width: 112,
+                height: 84,
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) =>
+                    Icon(_icon(path), size: 56),
               ),
-              width: 112,
-              height: 84,
-              fit: BoxFit.contain,
-              errorBuilder: (context, error, stackTrace) =>
-                  Icon(_icon(path), size: 56),
-            ),
+      ),
     );
   }
 
@@ -3800,25 +4118,28 @@ class _UnifiedFilesBrowserPageState
               SizedBox(
                 height: 190,
                 width: double.infinity,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: FutureBuilder<Uint8List?>(
-                    future: _thumbnailBytes(path),
-                    builder: (context, snapshot) =>
-                        snapshot.connectionState != ConnectionState.done ||
-                            snapshot.data == null
-                        ? Center(child: Icon(_icon(path), size: 40))
-                        : Image(
-                            image: ResizeImage(
-                              MemoryImage(snapshot.data!),
-                              width: 560,
-                              height: 380,
-                              policy: ResizeImagePolicy.fit,
+                child: _withVideoDuration(
+                  path,
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: FutureBuilder<Uint8List?>(
+                      future: _thumbnailBytes(path),
+                      builder: (context, snapshot) =>
+                          snapshot.connectionState != ConnectionState.done ||
+                              snapshot.data == null
+                          ? Center(child: Icon(_icon(path), size: 40))
+                          : Image(
+                              image: ResizeImage(
+                                MemoryImage(snapshot.data!),
+                                width: 560,
+                                height: 380,
+                                policy: ResizeImagePolicy.fit,
+                              ),
+                              fit: BoxFit.contain,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  Center(child: Icon(_icon(path), size: 40)),
                             ),
-                            fit: BoxFit.contain,
-                            errorBuilder: (context, error, stackTrace) =>
-                                Center(child: Icon(_icon(path), size: 40)),
-                          ),
+                    ),
                   ),
                 ),
               )
@@ -3878,17 +4199,121 @@ class _UnifiedFilesBrowserPageState
             Text(formatFileSize(stat.size)),
             Text(formatDate(stat.modified.toLocal(), strings)),
             const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: onOpen ?? () => unawaited(_open(path)),
-              icon: const Icon(Icons.open_in_new),
-              label: ConstrainedText(
-                strings.fileManagerOpen,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (_kind(path) == DirectoryFileKind.audio)
+                  IconButton.filledTonal(
+                    tooltip: _miniAudioPath == path && _miniAudioPlaying
+                        ? strings.audioPlayerPauseSelection
+                        : strings.audioPlayerPlaySelection,
+                    onPressed: _miniAudioLoading
+                        ? null
+                        : () => unawaited(_toggleMiniAudio(path)),
+                    icon: Icon(
+                      _miniAudioPath == path && _miniAudioPlaying
+                          ? Icons.pause
+                          : Icons.play_arrow,
+                    ),
+                  ),
+                FilledButton.icon(
+                  onPressed: onOpen ?? () => unawaited(_open(path)),
+                  icon: const Icon(Icons.open_in_new),
+                  label: ConstrainedText(
+                    strings.fileManagerOpen,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _miniAudioBar(AppLocalizations strings) {
+    final path = _miniAudioPath;
+    final player = _miniAudioPlayer;
+    if (path == null || player == null) return const SizedBox.shrink();
+    final maximum = _miniAudioDuration.inMilliseconds.toDouble();
+    final position = _miniAudioPosition.inMilliseconds.toDouble().clamp(
+      0,
+      maximum > 0 ? maximum : 1,
+    );
+    return Material(
+      key: const Key('unified-mini-audio-bar'),
+      color: Theme.of(context).colorScheme.surfaceContainerHigh,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (maximum > 0)
+            Slider(
+              min: 0,
+              max: maximum,
+              value: position.toDouble(),
+              onChanged: (value) =>
+                  unawaited(player.seek(Duration(milliseconds: value.round()))),
+            )
+          else
+            const LinearProgressIndicator(minHeight: 2),
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(8, 0, 4, 4),
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: _miniAudioPlaying
+                      ? strings.audioPlayerPauseSelection
+                      : strings.audioPlayerPlaySelection,
+                  onPressed: _miniAudioLoading
+                      ? null
+                      : () => unawaited(_toggleMiniAudio(path)),
+                  icon: Icon(
+                    _miniAudioLoading
+                        ? Icons.hourglass_top
+                        : _miniAudioPlaying
+                        ? Icons.pause
+                        : Icons.play_arrow,
+                  ),
+                ),
+                Expanded(
+                  child: InkWell(
+                    onTap: () => unawaited(_open(path)),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ConstrainedText(
+                            p.posix.basename(path),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          ConstrainedText(
+                            maximum > 0
+                                ? '${formatDuration(_miniAudioPosition.inMilliseconds)} / ${formatDuration(_miniAudioDuration.inMilliseconds)}'
+                                : strings.audioPlayerLoading,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                  onPressed: () => unawaited(_disposeMiniAudio()),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -3922,27 +4347,31 @@ class _UnifiedFilesBrowserPageState
         path.toLowerCase().endsWith('.svg')) {
       return Icon(_icon(path));
     }
-    return FutureBuilder<Uint8List?>(
-      future: _thumbnailBytes(path),
-      builder: (context, snapshot) =>
-          snapshot.connectionState != ConnectionState.done ||
-              snapshot.data == null
-          ? Icon(_icon(path))
-          : ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: Image(
-                image: ResizeImage(
-                  MemoryImage(snapshot.data!),
-                  width: 96,
-                  height: 96,
-                  policy: ResizeImagePolicy.fit,
+    return _withVideoDuration(
+      path,
+      FutureBuilder<Uint8List?>(
+        future: _thumbnailBytes(path),
+        builder: (context, snapshot) =>
+            snapshot.connectionState != ConnectionState.done ||
+                snapshot.data == null
+            ? Icon(_icon(path))
+            : ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: Image(
+                  image: ResizeImage(
+                    MemoryImage(snapshot.data!),
+                    width: 96,
+                    height: 96,
+                    policy: ResizeImagePolicy.fit,
+                  ),
+                  width: 44,
+                  height: 44,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) =>
+                      Icon(_icon(path)),
                 ),
-                width: 44,
-                height: 44,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => Icon(_icon(path)),
               ),
-            ),
+      ),
     );
   }
 
@@ -3968,6 +4397,86 @@ class _UnifiedFilesBrowserPageState
           return null;
         }
       });
+
+  Future<int> _videoDuration(String path) {
+    final stat = _snapshot.files[path];
+    if (stat == null) return Future<int>.value(0);
+    final key =
+        '$path\u0000${stat.size}\u0000${stat.modified.microsecondsSinceEpoch}';
+    if (_videoDurationLoads.length > 128 &&
+        !_videoDurationLoads.containsKey(key)) {
+      _videoDurationLoads.remove(_videoDurationLoads.keys.first);
+    }
+    return _videoDurationLoads.putIfAbsent(key, () async {
+      VideoPlayerController? controller;
+      var initialized = false;
+      try {
+        final store = await DirectoryMode.store('files');
+        if (kIsWeb) return await store.webVideoDuration(path);
+        final nativePath = await store.nativePath(path);
+        if (nativePath == null) return 0;
+        controller = VideoPlayerController.file(
+          File(nativePath),
+          videoPlayerOptions: VideoPlayerOptions(allowBackgroundPlayback: true),
+        );
+        await controller.initialize();
+        initialized = true;
+        return controller.value.duration.inMilliseconds;
+      } catch (_) {
+        return 0;
+      } finally {
+        try {
+          if (controller != null) {
+            if (initialized) {
+              await controller.dispose();
+            } else {
+              await disposeVideoPlayerAfterInitializationFailure(controller);
+            }
+          }
+        } catch (_) {}
+      }
+    });
+  }
+
+  Widget _withVideoDuration(String path, Widget child) {
+    if (_kind(path) != DirectoryFileKind.video) return child;
+    return Stack(
+      children: [
+        child,
+        FutureBuilder<int>(
+          future: _videoDuration(path),
+          builder: (context, snapshot) {
+            final milliseconds = snapshot.data ?? 0;
+            if (milliseconds <= 0) return const SizedBox.shrink();
+            final label = formatDuration(milliseconds);
+            return PositionedDirectional(
+              end: 4,
+              bottom: 4,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Colors.black54,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 2,
+                  ),
+                  child: ConstrainedText(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.clip,
+                    semanticsLabel: label,
+                    style: const TextStyle(color: Colors.white, fontSize: 11),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
 
   Future<String?> _textPreview(String path) =>
       _textPreviewLoads.putIfAbsent(path, () async {

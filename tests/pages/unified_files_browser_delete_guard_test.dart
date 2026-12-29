@@ -58,7 +58,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.longPress(find.text('copy-me.txt'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete').last);
+    await tester.tap(find.byTooltip('Delete').last);
 
     for (var index = 0; index < 3000; index++) {
       if (find.byType(AlertDialog).evaluate().isNotEmpty) break;

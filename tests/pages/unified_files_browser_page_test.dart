@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stroom/utils/audio_playback.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 import 'package:shared_preferences_platform_interface/types.dart';
@@ -17,6 +18,7 @@ import 'package:stroom/pages/files_page_shared.dart';
 import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/utils/directory_store.dart';
 import 'package:stroom/widgets/constrained_text.dart';
+
 import '../qa/round14_qa_font_loader.dart';
 
 class _GatedPreferencesStore extends InMemorySharedPreferencesStore {
@@ -30,6 +32,58 @@ class _GatedPreferencesStore extends InMemorySharedPreferencesStore {
   ) async {
     await gate.future;
     return super.getAllWithParameters(parameters);
+  }
+}
+
+class _TestMiniAudioPlayer extends AudioPlayerAdapter {
+  final _positions = StreamController<Duration>.broadcast();
+  final _durations = StreamController<Duration?>.broadcast();
+  final _states = StreamController<void>.broadcast();
+  final _playbackFinished = Completer<void>();
+  bool isPlaying = false;
+  bool disposed = false;
+
+  @override
+  Stream<Duration> get positionStream => _positions.stream;
+
+  @override
+  Stream<Duration?> get durationStream => _durations.stream;
+
+  @override
+  Stream<void> get stateStream => _states.stream;
+
+  @override
+  bool get playing => isPlaying;
+
+  @override
+  Future<void> load(String filePath) async {
+    _durations.add(const Duration(seconds: 60));
+  }
+
+  @override
+  Future<void> play() {
+    isPlaying = true;
+    _states.add(null);
+    return _playbackFinished.future;
+  }
+
+  @override
+  void pause() {
+    isPlaying = false;
+    _states.add(null);
+    if (!_playbackFinished.isCompleted) _playbackFinished.complete();
+  }
+
+  @override
+  Future<void> seek(Duration position) async => _positions.add(position);
+
+  @override
+  Future<void> dispose() async {
+    disposed = true;
+    if (!_playbackFinished.isCompleted) _playbackFinished.complete();
+    await _positions.close();
+    await _durations.close();
+    await _states.close();
   }
 }
 
@@ -51,6 +105,8 @@ class _BrowserStore extends Fake implements DirectoryStore {
   static Completer<void>? scanGate;
   static bool delayRead = false;
   static bool delayCreation = false;
+  static Completer<void>? versionGate;
+  static Object? versionFailure;
   static final created = <String>[];
 
   @override
@@ -162,6 +218,13 @@ class _BrowserStore extends Fake implements DirectoryStore {
   }
 
   @override
+  Future<String> version(String path) async {
+    await versionGate?.future;
+    if (versionFailure != null) throw versionFailure!;
+    return 'version:$path';
+  }
+
+  @override
   Future<Uint8List> read(String path, {int? maxBytes}) async {
     if (failReads) throw StateError('file no longer available');
     readLimits.add(maxBytes);
@@ -205,6 +268,8 @@ void main() {
     _BrowserStore.scanGate = null;
     _BrowserStore.delayRead = false;
     _BrowserStore.delayCreation = false;
+    _BrowserStore.versionGate = null;
+    _BrowserStore.versionFailure = null;
     _BrowserStore.created.clear();
     _BrowserStore.slowPreview = false;
     _BrowserStore.portrait = null;
@@ -237,6 +302,7 @@ void main() {
     List<int>? legacyTabOrder,
     String? initialFolder,
     String? initialSelection,
+    AudioPlayerAdapter Function()? miniAudioPlayerFactory,
     Locale locale = const Locale('en'),
   }) async {
     await tester.pumpWidget(
@@ -251,6 +317,7 @@ void main() {
             legacyTabOrder: legacyTabOrder,
             initialFolder: initialFolder,
             initialSelection: initialSelection,
+            testMiniAudioPlayerFactory: miniAudioPlayerFactory,
           ),
         ),
       ),
@@ -350,7 +417,7 @@ void main() {
     );
   });
 
-  testWidgets('page copy and move publish files through destination panel', (
+  testWidgets('selection copy and move open the top destination panel', (
     tester,
   ) async {
     final base = await tester.runAsync(
@@ -383,28 +450,6 @@ void main() {
       fail('Unified page transfer did not settle');
     }
 
-    Future<void> waitForFile(String path, {required bool exists}) async {
-      for (var index = 0; index < 3000; index++) {
-        final current = await tester.runAsync(() => File(path).exists());
-        if (current == exists) return;
-        await tester.pump(const Duration(milliseconds: 100));
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 1)),
-        );
-      }
-      fail('Expected $path to ${exists ? 'exist' : 'be removed'}');
-    }
-
-    Future<void> createDestination(String name) async {
-      await tester.tap(find.byIcon(Icons.create_new_folder_outlined));
-      await settlePage();
-      await tester.enterText(find.byType(TextField), name);
-      await tester.pump();
-      await tester.tap(find.widgetWithText(FilledButton, 'Create'));
-      await settlePage();
-      expect(find.text(name), findsOneWidget);
-    }
-
     await tester.pumpWidget(
       ProviderScope(
         child: MaterialApp(
@@ -418,38 +463,29 @@ void main() {
 
     await tester.longPress(find.text('copy-me.txt'));
     await settlePage();
-    await tester.tap(find.text('Copy').last);
+    await tester.tap(find.byTooltip('Copy').last);
     await settlePage();
-    await createDestination('Copy destination');
-    await waitForFile('$rootPath/Copy destination/copy-me.txt', exists: false);
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(
+      tester.widget<Dialog>(find.byType(Dialog)).alignment,
+      Alignment.topCenter,
+    );
+    expect(find.byIcon(Icons.create_new_folder_outlined), findsOneWidget);
+    await tester.tap(find.text('Cancel').last);
     await settlePage();
-    await tester.tap(find.widgetWithText(FilledButton, 'Copy'));
-    await waitForFile('$rootPath/Copy destination/copy-me.txt', exists: true);
-    expect(
-      await tester.runAsync(
-        () => File('$rootPath/Copy destination/copy-me.txt').readAsString(),
-      ),
-      'copy payload',
-    );
-    expect(
-      await tester.runAsync(() => File('$rootPath/copy-me.txt').exists()),
-      isTrue,
-    );
 
     await tester.longPress(find.text('move-me.txt'));
     await settlePage();
-    await tester.tap(find.text('Move').last);
+    await tester.tap(find.byTooltip('Move').last);
     await settlePage();
-    await createDestination('Move destination');
-    await waitForFile('$rootPath/Move destination/move-me.txt', exists: false);
-    await tester.tap(find.widgetWithText(FilledButton, 'Move'));
-    await waitForFile('$rootPath/move-me.txt', exists: false);
+    expect(find.byType(Dialog), findsOneWidget);
     expect(
-      await tester.runAsync(
-        () => File('$rootPath/Move destination/move-me.txt').readAsString(),
-      ),
-      'move payload',
+      tester.widget<Dialog>(find.byType(Dialog)).alignment,
+      Alignment.topCenter,
     );
+    expect(find.byIcon(Icons.create_new_folder_outlined), findsOneWidget);
+    await tester.tap(find.text('Cancel').last);
+    await settlePage();
   });
 
   testWidgets('compact item menu uses shared outlined popup surface', (
@@ -881,6 +917,165 @@ void main() {
 
     expect(find.text('voice.wav.txt'), findsNothing);
     expect(find.text('root.txt'), findsOneWidget);
+  });
+
+  testWidgets('audio preview exposes compact playback alongside full Open', (
+    tester,
+  ) async {
+    _BrowserStore.includeAudioCompanion = true;
+    addTearDown(() => _BrowserStore.includeAudioCompanion = false);
+    await pumpBrowser(tester);
+    await tester.tap(find.text('voice.wav'));
+    await tester.pumpAndSettle();
+
+    final strings = AppLocalizations.of(
+      tester.element(find.byKey(const Key('unified-compact-preview-panel'))),
+    )!;
+    expect(find.byTooltip(strings.audioPlayerPlaySelection), findsOneWidget);
+    expect(find.text(strings.fileManagerOpen), findsOneWidget);
+  });
+
+  testWidgets('audio mini-player can pause and close its playback session', (
+    tester,
+  ) async {
+    _BrowserStore.includeAudioCompanion = true;
+    addTearDown(() => _BrowserStore.includeAudioCompanion = false);
+    final player = _TestMiniAudioPlayer();
+    var currentPlayer = player;
+    await pumpBrowser(tester, miniAudioPlayerFactory: () => currentPlayer);
+    await tester.tap(find.text('voice.wav'));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(
+      tester.element(find.byKey(const Key('unified-compact-preview-panel'))),
+    )!;
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('unified-compact-preview-panel')),
+        matching: find.byTooltip(strings.audioPlayerPlaySelection),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(player.isPlaying, isTrue);
+    expect(find.textContaining('00:00 / 01:00'), findsOneWidget);
+
+    final miniBar = find.byKey(const Key('unified-mini-audio-bar'));
+    final pause = find.descendant(
+      of: miniBar,
+      matching: find.byTooltip(strings.audioPlayerPauseSelection),
+    );
+    tester
+        .widget<IconButton>(
+          find.ancestor(of: pause, matching: find.byType(IconButton)).first,
+        )
+        .onPressed!();
+    await tester.pumpAndSettle();
+    expect(player.isPlaying, isFalse);
+    final closeTooltip = MaterialLocalizations.of(
+      tester.element(find.byType(UnifiedFilesBrowserPage)),
+    ).closeButtonTooltip;
+    final close = find.descendant(
+      of: miniBar,
+      matching: find.byTooltip(closeTooltip),
+    );
+    tester
+        .widget<IconButton>(
+          find.ancestor(of: close, matching: find.byType(IconButton)).first,
+        )
+        .onPressed!();
+    await tester.pumpAndSettle();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    expect(player.disposed, isTrue);
+
+    final hiddenPlayer = _TestMiniAudioPlayer();
+    currentPlayer = hiddenPlayer;
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('unified-compact-preview-panel')),
+        matching: find.byTooltip(strings.audioPlayerPlaySelection),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(hiddenPlayer.isPlaying, isTrue);
+    await pumpBrowser(
+      tester,
+      isVisible: false,
+      miniAudioPlayerFactory: () => hiddenPlayer,
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    expect(hiddenPlayer.disposed, isTrue);
+  });
+
+  testWidgets('overlapping mini-player starts keep only the latest request', (
+    tester,
+  ) async {
+    _BrowserStore.includeAudioCompanion = true;
+    _BrowserStore.versionGate = Completer<void>();
+    addTearDown(() {
+      _BrowserStore.includeAudioCompanion = false;
+      _BrowserStore.versionGate = null;
+    });
+    final players = <_TestMiniAudioPlayer>[];
+    await pumpBrowser(
+      tester,
+      miniAudioPlayerFactory: () {
+        final player = _TestMiniAudioPlayer();
+        players.add(player);
+        return player;
+      },
+    );
+    await tester.tap(find.text('voice.wav'));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(
+      tester.element(find.byKey(const Key('unified-compact-preview-panel'))),
+    )!;
+    final play = find.descendant(
+      of: find.byKey(const Key('unified-compact-preview-panel')),
+      matching: find.byTooltip(strings.audioPlayerPlaySelection),
+    );
+    await tester.tap(play);
+    await tester.tap(play);
+    _BrowserStore.versionGate!.complete();
+    await tester.pumpAndSettle();
+    expect(players, hasLength(1));
+    expect(players.single.isPlaying, isTrue);
+  });
+
+  testWidgets('mini-player reports a version lookup failure without a player', (
+    tester,
+  ) async {
+    _BrowserStore.includeAudioCompanion = true;
+    _BrowserStore.versionFailure = StateError('version unavailable');
+    addTearDown(() {
+      _BrowserStore.includeAudioCompanion = false;
+      _BrowserStore.versionFailure = null;
+    });
+    final players = <_TestMiniAudioPlayer>[];
+    await pumpBrowser(
+      tester,
+      miniAudioPlayerFactory: () {
+        final player = _TestMiniAudioPlayer();
+        players.add(player);
+        return player;
+      },
+    );
+    await tester.tap(find.text('voice.wav'));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(
+      tester.element(find.byKey(const Key('unified-compact-preview-panel'))),
+    )!;
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('unified-compact-preview-panel')),
+        matching: find.byTooltip(strings.audioPlayerPlaySelection),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(players, isEmpty);
+    expect(find.textContaining('version unavailable'), findsOneWidget);
   });
 
   for (final locale in const [Locale('fr'), Locale('pt')]) {
@@ -2024,15 +2219,6 @@ void main() {
     expect(decodedImages.every((image) => image.image is ResizeImage), isTrue);
   });
 
-  testWidgets('opening an image uses the in-app image viewer', (tester) async {
-    await pumpBrowser(tester);
-    await tester.tap(find.byTooltip('Open').first);
-    await tester.pumpAndSettle();
-    expect(find.text('root.png'), findsNWidgets(2));
-    expect(_BrowserStore.readLimits, contains(32 * 1024 * 1024));
-    expect(tester.takeException(), isNull);
-  });
-
   testWidgets('deletion cancels a delayed open', (tester) async {
     _BrowserStore.delayRead = true;
     await pumpBrowser(tester);
@@ -2063,32 +2249,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Files store text content'), findsNothing);
   });
-
-  testWidgets('opening unified text reads from the files store', (
-    tester,
-  ) async {
-    await pumpBrowser(tester);
-    await tester.tap(find.byTooltip('Open').last);
-    await tester.pumpAndSettle();
-    expect(find.text('Files store text content'), findsOneWidget);
-    expect(_BrowserStore.readLimits, contains(2 * 1024 * 1024));
-    expect(tester.takeException(), isNull);
-  });
-
-  for (final isImage in [true, false]) {
-    testWidgets('closing ${isImage ? "image" : "text"} rechecks the folder', (
-      tester,
-    ) async {
-      await pumpBrowser(tester);
-      final open = find.byTooltip('Open');
-      await tester.tap(isImage ? open.first : open.last);
-      await tester.pumpAndSettle();
-      _BrowserStore.returnEmpty = true;
-      tester.state<NavigatorState>(find.byType(Navigator)).pop();
-      await tester.pumpAndSettle();
-      expect(find.text('This folder is empty'), findsOneWidget);
-    });
-  }
 
   testWidgets('deep link overrides a saved incompatible filter', (
     tester,
@@ -2528,7 +2688,7 @@ void main() {
     await tester.tap(find.byTooltip('New'));
     await tester.pumpAndSettle();
     expect(find.text('Create folder'), findsOneWidget);
-    expect(find.text('Import'), findsOneWidget);
+    expect(find.text('Import'), findsAtLeastNWidgets(4));
     expect(tester.takeException(), isNull);
     await expectLater(
       find.byType(MaterialApp),

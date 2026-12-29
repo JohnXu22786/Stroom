@@ -41,12 +41,14 @@ class UnifiedFileAction {
     required this.icon,
     required this.invoke,
     this.destructive = false,
+    this.semanticsLabel,
   });
 
   final String label;
   final IconData icon;
   final Future<void> Function() invoke;
   final bool destructive;
+  final String? semanticsLabel;
 }
 
 /// Production media and document actions shared by the unified file browser.
@@ -119,6 +121,7 @@ abstract final class UnifiedFileActions {
       UnifiedFileAction(
         label: l10n.galleryImport,
         icon: Icons.add_photo_alternate_outlined,
+        semanticsLabel: '${l10n.fileManagerImport} ${l10n.filesTabImages}',
         invoke: () => _guardAction(
           context,
           () => _importImages(context, currentFolder, onChanged),
@@ -146,6 +149,7 @@ abstract final class UnifiedFileActions {
       UnifiedFileAction(
         label: l10n.ttsImport,
         icon: Icons.audio_file_outlined,
+        semanticsLabel: '${l10n.fileManagerImport} ${l10n.filesTabAudio}',
         invoke: () => _guardAction(
           context,
           () => _importAudio(context, currentFolder, onChanged),
@@ -155,6 +159,7 @@ abstract final class UnifiedFileActions {
       UnifiedFileAction(
         label: l10n.textStorageImport,
         icon: Icons.note_add_outlined,
+        semanticsLabel: '${l10n.fileManagerImport} ${l10n.filesTabText}',
         invoke: () => _guardAction(
           context,
           () => _importText(context, currentFolder, onChanged),
@@ -164,6 +169,11 @@ abstract final class UnifiedFileActions {
     ];
   }
 
+  /// Whether the typed open path recognizes the selected file's format.
+  /// Unsupported formats stay eligible for the browser's system-open fallback.
+  static bool supportsOpen(String relativePath) =>
+      _kindForPath(relativePath) != null;
+
   /// Opens a selected relative path with the production typed viewer/editor.
   /// The caller owns the row tap, generic Open command, and refresh lifecycle.
   static Future<void> open(
@@ -171,36 +181,59 @@ abstract final class UnifiedFileActions {
     WidgetRef ref, {
     required String relativePath,
     required Future<void> Function() onChanged,
+    bool Function()? canOpen,
   }) async {
     final store = await DirectoryMode.store('files');
     final version = await _selectedVersion(store, relativePath);
-    if (version == null) return;
-    if (!context.mounted) return;
+    if (version == null || !(context.mounted && (canOpen?.call() ?? true))) {
+      return;
+    }
     try {
       await store.stat(relativePath);
     } on DirectoryEntryUnavailable {
       return;
     }
-    if (!await _isCurrent(store, relativePath, version) || !context.mounted) {
+    if (!await _isCurrent(store, relativePath, version) ||
+        !(context.mounted && (canOpen?.call() ?? true))) {
       return;
     }
     switch (_kindForPath(relativePath)) {
       case _EntryKind.text:
-        await _openText(context, relativePath, expectedVersion: version);
+        await _openText(
+          context,
+          relativePath,
+          expectedVersion: version,
+          canOpen: canOpen,
+        );
         break;
       case _EntryKind.image:
-        await _openImage(context, relativePath, expectedVersion: version);
+        await _openImage(
+          context,
+          relativePath,
+          expectedVersion: version,
+          canOpen: canOpen,
+        );
         break;
       case _EntryKind.video:
-        await _openVideo(context, relativePath, expectedVersion: version);
+        await _openVideo(
+          context,
+          relativePath,
+          expectedVersion: version,
+          canOpen: canOpen,
+        );
         break;
       case _EntryKind.audio:
-        await _openAudio(context, relativePath, expectedVersion: version);
+        await _openAudio(
+          context,
+          relativePath,
+          expectedVersion: version,
+          canOpen: canOpen,
+        );
         break;
       case null:
         return;
     }
-    if (context.mounted) await onChanged();
+    if ((context.mounted && (canOpen?.call() ?? true))) await onChanged();
   }
 
   /// Typed open and the specialized tools historically exposed by each
@@ -309,12 +342,13 @@ abstract final class UnifiedFileActions {
     BuildContext context,
     String path, {
     String? expectedVersion,
+    bool Function()? canOpen,
   }) async {
     final record = (await TextManifest.library.records())
         .where((entry) => entry.id == path)
         .firstOrNull;
     if (record == null ||
-        !context.mounted ||
+        !(context.mounted && (canOpen?.call() ?? true)) ||
         (expectedVersion != null && record.fileVersion != expectedVersion)) {
       return;
     }
@@ -326,7 +360,7 @@ abstract final class UnifiedFileActions {
     } on FormatException {
       return;
     }
-    if (!context.mounted) return;
+    if (!(context.mounted && (canOpen?.call() ?? true))) return;
     if (record.format == 'mmd') {
       await Navigator.of(context).push<void>(
         MaterialPageRoute(
@@ -348,16 +382,17 @@ abstract final class UnifiedFileActions {
     BuildContext context,
     String path, {
     String? expectedVersion,
+    bool Function()? canOpen,
   }) async {
     final records = await ImageManifest.library.records();
     final record = records.where((entry) => entry.id == path).firstOrNull;
     if (record == null ||
-        !context.mounted ||
+        !(context.mounted && (canOpen?.call() ?? true)) ||
         (expectedVersion != null && record.fileVersion != expectedVersion)) {
       return;
     }
     if (await ImageManifest.library.readSelected(record) == null ||
-        !context.mounted) {
+        !(context.mounted && (canOpen?.call() ?? true))) {
       return;
     }
     await Navigator.of(context).push<void>(
@@ -398,11 +433,12 @@ abstract final class UnifiedFileActions {
     BuildContext context,
     String path, {
     String? expectedVersion,
+    bool Function()? canOpen,
   }) async {
     final store = await DirectoryMode.store('files');
     final version = await _selectedVersion(store, path);
     if (version == null ||
-        !context.mounted ||
+        !(context.mounted && (canOpen?.call() ?? true)) ||
         (expectedVersion != null && version != expectedVersion)) {
       return;
     }
@@ -412,7 +448,7 @@ abstract final class UnifiedFileActions {
     } on DirectoryEntryUnavailable {
       return;
     }
-    if (!context.mounted) return;
+    if (!(context.mounted && (canOpen?.call() ?? true))) return;
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => VideoPlayerPage(
@@ -428,14 +464,16 @@ abstract final class UnifiedFileActions {
     BuildContext context,
     String path, {
     String? expectedVersion,
+    bool Function()? canOpen,
   }) async {
     final store = await DirectoryMode.store('files');
     final version = await _selectedVersion(store, path);
     if (version == null ||
-        !context.mounted ||
+        !(context.mounted && (canOpen?.call() ?? true)) ||
         (expectedVersion != null && version != expectedVersion)) {
       return;
     }
+    if (!(context.mounted && (canOpen?.call() ?? true))) return;
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => AudioPlayerPage(

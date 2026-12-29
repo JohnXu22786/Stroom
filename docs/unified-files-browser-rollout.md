@@ -1,30 +1,29 @@
-# Unified files browser rollout seam
+# Unified files browser
 
-`FilesPage` hosts `UnifiedFilesBrowserPage` inside the existing Files navigation
-surface. The unified page owns the directory tree, location and breadcrumbs,
-category filters, search, list/grid display, selection preview, preferences, and
-the single `listenForLibraryRefresh` subscription for the `files` root. It reads
-and mutates the ordinary filesystem through `DirectoryMode.store('files')`.
-On compact layouts, selecting a file opens its bounded preview in a modal sheet;
-the same preview content is used in the wide side panel.
+`FilesPage` now opens directly into `UnifiedFilesBrowserPage` for both the
+standalone `/files` route and the Files destination in the Home shell. The old
+four-page tab container and its duplicate entry button are removed. Text,
+image, video, and audio files open through the existing typed editors and
+players from the browser's preview and Open action.
 
-The existing typed pages remain mounted in `FilesPage` and are reachable through
-the unified page's back action. This keeps their editors, import flows, and
-specialized media actions available during the migration. The next action stage
-should extend the unified toolbar's one create entry and move copy/move actions
-onto the top panel, reusing the existing destination-folder picker behavior.
-The media-tools stage should add its tool entry at the same page-level action
-scope. Both stages should keep the unified page as the owner of navigation and
-refresh, and should not add a second root refresh listener.
+The browser owns the ordinary `files` directory tree, filters, search,
+selection, copy/move, import/export, rename, delete, preferences, and its one
+`listenForLibraryRefresh` subscription. New offers folder creation and generic
+file import alongside typed text, TTS, audio recording/import, image
+capture/import, video recording/import, and text import actions. Item menus
+keep the common file operations and add the relevant typed tools, including
+image editing/OCR and audio regeneration when source text is available.
+Video thumbnails retain the persisted list/grid toggle and show probed duration
+badges where the platform can read duration metadata. Audio preview offers a
+compact play/pause bar with seek, close, and full-player entry; it disposes on
+page hide, file replacement, or full-player navigation.
 
-Stage 04c owns replacing the current create-folder callback with the single
-creation and import menu. Stage 05 owns media-specific actions, duration probing
-and thumbnail options. Until those land, the original gallery and audio pages
-remain available. List and grid show the size and modification time supplied
-by the directory snapshot without opening media players to probe every row.
+The Home shell continues to pass page visibility to pause watchers while the
+Files page is hidden. Its existing reset and parent-navigation signals act on
+the unified browser, and entering Files refreshes the current directory while
+preserving the selected folder. Typed media routes refresh the browser when
+they return.
 
-On first use the browser preserves a reordered legacy tab sequence between All
-and Other. The unchanged legacy order uses the new default category sequence.
-If legacy views disagree, the first explicitly saved list or grid choice in
-legacy tab order wins. Audio has no saved mode. Saved unified choices take
-precedence and the browser leaves legacy preferences intact.
+Legacy tab ordering remains a migration input for the browser's category
+filters. Saved unified preferences take precedence; no legacy file page stays
+mounted or listens in the background after cutover.
