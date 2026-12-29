@@ -157,6 +157,10 @@ void main() {
         [7, 8, 9],
       );
       final store = await ImageManifest.library.store;
+      await expectLater(
+        store.copy('trip', 'trip/backup', folder: true),
+        throwsArgumentError,
+      );
       expect(
         await store.copy('trip', ' A/trip', folder: true),
         ' A/trip (2)',

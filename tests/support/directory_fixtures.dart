@@ -277,6 +277,12 @@ class _WidgetDirectory extends DirectoryStore {
     bool exact = false,
   }) async {
     if (folder == true) {
+      final sourceKey = directoryPathKey(p.posix.normalize(source));
+      final destinationKey = directoryPathKey(p.posix.normalize(destination));
+      if (destinationKey == sourceKey ||
+          destinationKey.startsWith('$sourceKey/')) {
+        throw ArgumentError.value(destination);
+      }
       var targetPath = destination;
       if (FileSystemEntity.typeSync(_path(targetPath), followLinks: false) !=
           FileSystemEntityType.notFound) {
