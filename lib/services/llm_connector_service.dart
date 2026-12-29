@@ -74,6 +74,7 @@ import 'promptql_transport.dart';
 import 'promptql_chat.dart';
 import '../providers/huggingchat_stream.dart';
 import 'llm_connector_authentication.dart';
+import 'personal_sse.dart' show PersonalRateLimited;
 import 'llm_connector_cancellation.dart';
 import 'zenmux_studio_request.dart' show zenMuxStudioBase;
 import 'amazon_q_connector.dart';
@@ -1062,6 +1063,15 @@ abstract final class LlmConnectorRegistry {
       'cf' => 'cloudflare-ai',
       final value => value,
     };
+    if (normalized == 'google-ultra') {
+      return const LlmConnectorDefinition(
+        id: 'google-ultra',
+        displayName: 'Google AI Ultra',
+        protocol: LlmNativeProtocol.openAIChatCompletions,
+        authTypes: {'personal'},
+        canRefreshCredentials: true,
+      );
+    }
     for (final connector in all) {
       if (connector.id == normalized) return connector;
     }
@@ -1081,7 +1091,7 @@ abstract final class LlmConnectorRegistry {
 
   static String? chatAdapterEndpointType(String connectorType) =>
       switch (canonicalId(connectorType)) {
-        'codex' || 'codex-device' => 'openai',
+        'codex' || 'codex-device' || 'google-ultra' => 'openai',
         'codex-app-server' => 'openai',
         'agy-cli' || 'gemini-cli' || 'claude-cli' || 'zcode-cli' => 'openai',
         'clova-studio' => 'clova.studio.chat',
@@ -1373,7 +1383,7 @@ class LlmConnectorObservation {
 }
 
 const _personalPrefix = 'stroom.llm.personal.';
-const _personalProviders = {'claude', 'gemini', 'deepseek', 'moonshot'};
+const _personalProviders = {'claude', 'gemini', 'google-ultra', 'deepseek', 'moonshot'};
 
 /// Implementations must check the provider's personal inference entitlement
 /// and submit only against that same quota. No production grant is assumed.
@@ -1767,6 +1777,12 @@ class LlmAccountConnectorService {
       }
       if (denied) throw const LlmAccountConnectorException();
       return (access: access, credential: credential, adapter: adapter);
+    } on DioException catch (error) {
+      if (cancelToken?.isCancelled == true) throw const LlmConnectorRequestCancelled();
+      if (error.response?.statusCode == 429) throw const PersonalRateLimited();
+      if (error.response?.statusCode == 401) throw const LlmConnectorAuthenticationRequired();
+      // Do not forward request headers or OAuth response bodies to the UI.
+      throw StateError('Personal subscription service unavailable');
     } catch (_) {
       if (cancelToken?.isCancelled == true) throw const LlmConnectorRequestCancelled();
       throw const LlmAccountConnectorException();
