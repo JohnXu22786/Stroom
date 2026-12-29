@@ -6120,6 +6120,30 @@ abstract class AppLocalizations {
   /// **'Export'**
   String get fileManagerExport;
 
+  /// No description provided for @fileManagerImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import'**
+  String get fileManagerImport;
+
+  /// No description provided for @fileManagerImportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Import completed with 1 failure.} other{Import completed with {count} failures.}}'**
+  String fileManagerImportFailed(num count);
+
+  /// No description provided for @fileManagerImportError.
+  ///
+  /// In en, this message translates to:
+  /// **'Import failed: {error}'**
+  String fileManagerImportError(Object error);
+
+  /// No description provided for @fileManagerExportError.
+  ///
+  /// In en, this message translates to:
+  /// **'Export failed: {error}'**
+  String fileManagerExportError(Object error);
+
   /// No description provided for @fileManagerDelete.
   ///
   /// In en, this message translates to:

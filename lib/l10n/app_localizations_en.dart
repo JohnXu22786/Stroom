@@ -3622,6 +3622,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fileManagerExport => 'Export';
 
   @override
+  String get fileManagerImport => 'Import';
+
+  @override
+  String fileManagerImportFailed(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Import completed with $count failures.',
+      one: 'Import completed with 1 failure.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String fileManagerImportError(Object error) {
+    return 'Import failed: $error';
+  }
+
+  @override
+  String fileManagerExportError(Object error) {
+    return 'Export failed: $error';
+  }
+
+  @override
   String get fileManagerDelete => 'Delete';
 
   @override
@@ -15964,6 +15988,30 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get fileManagerExport => 'Export';
+
+  @override
+  String get fileManagerImport => 'Import';
+
+  @override
+  String fileManagerImportFailed(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Import completed with $count failures.',
+      one: 'Import completed with 1 failure.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String fileManagerImportError(Object error) {
+    return 'Import failed: $error';
+  }
+
+  @override
+  String fileManagerExportError(Object error) {
+    return 'Export failed: $error';
+  }
 
   @override
   String get fileManagerDelete => 'Delete';

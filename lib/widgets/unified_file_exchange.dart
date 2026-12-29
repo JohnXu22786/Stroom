@@ -11,6 +11,7 @@ import 'package:path/path.dart' as p;
 
 import '../services/directory_mode.dart';
 import '../utils/directory_store.dart';
+import '../utils/directory_file_kind.dart';
 import '../utils/file_picker_utils.dart';
 import 'unified_import_entry.dart';
 import 'unified_file_drop_target_stub.dart'
@@ -29,11 +30,13 @@ class UnifiedExportResult {
   const UnifiedExportResult({
     this.cancelled = false,
     this.exportedFiles = 0,
+    this.exportedFolders = 0,
     this.outputDirectory,
     this.error,
   });
   final bool cancelled;
   final int exportedFiles;
+  final int exportedFolders;
   final String? outputDirectory;
   final Object? error;
   bool get succeeded => !cancelled && error == null;
@@ -127,6 +130,100 @@ abstract final class UnifiedFileExchange {
     }
   }
 
+  /// Reads a browser selection while preserving its relative folder structure.
+  /// Selecting a folder includes its empty descendants and companion text files;
+  /// selecting an audio file includes its matching sidecar when present.
+  static Future<({Map<String, Uint8List> files, Set<String> folders})>
+  collectSelectionForExport({
+    required DirectoryStore store,
+    required DirectorySnapshot snapshot,
+    required Iterable<String> selectedPaths,
+    Iterable<String> audioPaths = const [],
+  }) async {
+    final selected = selectedPaths
+        .where(
+          (path) =>
+              snapshot.files.containsKey(path) ||
+              snapshot.folders.contains(path),
+        )
+        .toSet();
+    final audios = audioPaths.toSet();
+    for (final path in selected.toList()) {
+      if (!audios.contains(path)) continue;
+      for (final candidate in snapshot.files.keys) {
+        if (DirectoryFileKindClassifier.isAudioCompanion(candidate, {path})) {
+          selected.add(candidate);
+          break;
+        }
+      }
+    }
+    final roots = selected
+        .where(
+          (path) => !selected.any(
+            (folder) =>
+                folder != path &&
+                snapshot.folders.contains(folder) &&
+                path.startsWith('$folder/'),
+          ),
+        )
+        .toList();
+    final parents = roots.map((path) {
+      final parent = p.posix.dirname(path);
+      return parent == '.' ? '' : parent;
+    }).toList();
+    final commonSegments = <String>[];
+    if (parents.isNotEmpty) {
+      final first = parents.first.isEmpty
+          ? <String>[]
+          : parents.first.split('/');
+      for (var index = 0; index < first.length; index++) {
+        final segment = first[index];
+        if (parents.every((parent) {
+          final segments = parent.isEmpty ? <String>[] : parent.split('/');
+          return segments.length > index && segments[index] == segment;
+        })) {
+          commonSegments.add(segment);
+        } else {
+          break;
+        }
+      }
+    }
+    final commonParent = commonSegments.join('/');
+    String relativePath(String path) => commonParent.isEmpty
+        ? path
+        : path.startsWith('$commonParent/')
+        ? path.substring(commonParent.length + 1)
+        : path;
+
+    final files = <String, Uint8List>{};
+    final folders = <String>{};
+    final visited = <String>{};
+    Future<void> collectFolder(String folder, String relativeRoot) async {
+      if (!visited.add(folder)) return;
+      folders.add(relativeRoot);
+      for (final entry in await store.list(folder)) {
+        final relative = p.posix.join(
+          relativeRoot,
+          p.posix.basename(entry.path),
+        );
+        if (entry.isFolder) {
+          await collectFolder(entry.path, relative);
+        } else {
+          files[relative] = await store.read(entry.path);
+        }
+      }
+    }
+
+    for (final path in roots) {
+      if (snapshot.files.containsKey(path)) {
+        files[relativePath(path)] = await store.read(path);
+      } else if (snapshot.folders.contains(path)) {
+        await collectFolder(path, relativePath(path));
+      }
+    }
+    return (files: files, folders: folders);
+  }
+
   /// Exports a mixed file and folder selection. Web and mobile use one ZIP
   /// download/save flow; desktop writes a directory tree without clobbering.
   static Future<UnifiedExportResult> exportSelection({
@@ -149,13 +246,21 @@ abstract final class UnifiedFileExchange {
       final folderPaths = folders
           .map((path) => path.replaceAll('\\', '/'))
           .where((path) => path.isNotEmpty)
-          .toSet()
-          .toList();
+          .toSet();
+      for (final path in normalizedFiles.keys) {
+        final parent = p.posix.dirname(path);
+        if (parent == '.') continue;
+        final segments = parent.split('/');
+        for (var length = 1; length <= segments.length; length++) {
+          folderPaths.add(segments.take(length).join('/'));
+        }
+      }
+      final orderedFolderPaths = folderPaths.toList()..sort();
       validateUserVisibleExportPaths(
         files: normalizedFiles.keys,
-        folders: folderPaths,
+        folders: orderedFolderPaths,
       );
-      if (normalizedFiles.isEmpty && folderPaths.isEmpty) {
+      if (normalizedFiles.isEmpty && orderedFolderPaths.isEmpty) {
         return const UnifiedExportResult(cancelled: true);
       }
       final archive =
@@ -167,7 +272,7 @@ abstract final class UnifiedFileExchange {
           fileName: archiveFileName,
           bytes: encodeUserVisibleExportArchive(
             files: normalizedFiles,
-            folders: folderPaths,
+            folders: orderedFolderPaths,
           ),
           extensions: const ['zip'],
           dialogTitle: dialogTitle,
@@ -177,6 +282,7 @@ abstract final class UnifiedFileExchange {
         return UnifiedExportResult(
           cancelled: uri == null,
           exportedFiles: uri == null ? 0 : normalizedFiles.length,
+          exportedFolders: uri == null ? 0 : orderedFolderPaths.length,
         );
       }
       final destination =
@@ -229,6 +335,7 @@ abstract final class UnifiedFileExchange {
       return UnifiedExportResult(
         outputDirectory: destination,
         exportedFiles: normalizedFiles.length,
+        exportedFolders: actualFolders.length,
       );
     } catch (error) {
       return UnifiedExportResult(error: error);
@@ -518,6 +625,12 @@ abstract final class UnifiedFileExchange {
     final total = sortedFolders.length + files.length;
     var completed = 0;
     var cancelled = false;
+    if (total > 0) {
+      final firstPath = sortedFolders.isNotEmpty
+          ? sortedFolders.first
+          : files.first.path;
+      onProgress?.call(completed, total, firstPath);
+    }
 
     for (final path in sortedFolders) {
       if (shouldContinue != null && !shouldContinue()) {
@@ -818,11 +931,13 @@ class UnifiedFileDropTarget extends StatefulWidget {
   final Future<void> Function(
     List<UnifiedImportEntry> entries,
     bool Function() shouldContinue,
+    List<String> collectionFailures,
   )?
   onDropWithCancellation;
   final Future<void> Function(
     List<UnifiedImportEntry> entries,
     bool Function() shouldContinue,
+    List<String> collectionFailures,
   )
   Function()?
   captureDropHandlerWithCancellation;
@@ -882,6 +997,8 @@ class _UnifiedFileDropTargetState extends State<UnifiedFileDropTarget> {
     final dropEpoch = _dropEpoch;
     bool isActive() => mounted && widget.enabled && _dropEpoch == dropEpoch;
     final bookmarks = <Uint8List>[];
+    final deniedPaths = <String>{};
+    final accessFailures = <String>[];
     try {
       final cancellationHandler =
           widget.captureDropHandlerWithCancellation?.call() ??
@@ -893,36 +1010,48 @@ class _UnifiedFileDropTargetState extends State<UnifiedFileDropTarget> {
         if (!isActive()) return;
         final bookmark = item.extraAppleBookmark;
         if (bookmark != null) {
-          final accessed = await DesktopDrop.instance
-              .startAccessingSecurityScopedResource(bookmark: bookmark);
-          if (!accessed) {
-            throw FileSystemException(
-              'Unable to access dropped item',
-              item.path,
-            );
+          try {
+            final accessed = await DesktopDrop.instance
+                .startAccessingSecurityScopedResource(bookmark: bookmark);
+            if (!accessed) {
+              deniedPaths.add(item.path);
+              accessFailures.add('${item.path}: Unable to access dropped item');
+              continue;
+            }
+            bookmarks.add(bookmark);
+          } catch (error) {
+            deniedPaths.add(item.path);
+            accessFailures.add('${item.path}: $error');
           }
-          bookmarks.add(bookmark);
           if (!isActive()) return;
         }
       }
       final collected = await UnifiedFileExchange.collectNativeDropEntries(
-        dropped.map((item) => item.path),
+        dropped
+            .where((item) => !deniedPaths.contains(item.path))
+            .map((item) => item.path),
         shouldContinue: isActive,
       );
       final entries = collected.entries;
-      if (collected.failures.isNotEmpty && isActive()) {
-        _reportError(
-          StateError(
-            collected.failures.map((failure) => failure.message).join('\n'),
-          ),
-          shouldContinue: isActive,
-        );
-      }
       if (!isActive()) return;
+      final collectionFailures = [
+        ...accessFailures,
+        ...collected.failures.map(
+          (failure) => failure.path.isEmpty
+              ? failure.message
+              : '${failure.path}: ${failure.message}',
+        ),
+      ];
       if (cancellationHandler != null) {
-        await cancellationHandler(entries, isActive);
+        await cancellationHandler(entries, isActive, collectionFailures);
       } else {
-        await handler!(entries);
+        if (collectionFailures.isNotEmpty) {
+          _reportError(
+            StateError(collectionFailures.join('\n')),
+            shouldContinue: isActive,
+          );
+        }
+        if (isActive()) await handler!(entries);
       }
     } catch (error) {
       _reportError(error, shouldContinue: isActive);

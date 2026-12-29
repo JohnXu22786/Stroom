@@ -52,7 +52,7 @@ void main() {
             alignment: Alignment.topLeft,
             child: UnifiedFileDropTarget(
               onDrop: (_) async {},
-              onDropWithCancellation: (entries, _) async {
+              onDropWithCancellation: (entries, _, _) async {
                 receivedDrop = entries.isNotEmpty;
               },
               child: const Text('drop zone'),

@@ -65,6 +65,27 @@ void main() {
     },
   );
 
+  test(
+    'import progress starts before slow work and reports completion',
+    () async {
+      final progress = <(int, int, String)>[];
+      final result = await UnifiedFileExchange.importEntries(
+        destinationFolder: '',
+        entries: [
+          UnifiedImportEntry.file('progress.txt', Uint8List.fromList([1])),
+        ],
+        onProgress: (completed, total, path) {
+          progress.add((completed, total, path));
+        },
+      );
+
+      expect(result.succeeded, isTrue);
+      expect(progress.first, (0, 1, 'progress.txt'));
+      expect(progress.last, (1, 1, 'progress.txt'));
+      expect(await store.read('progress.txt'), [1]);
+    },
+  );
+
   test('exports mixed trees without replacing existing files', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
@@ -89,6 +110,7 @@ void main() {
 
     expect(result.succeeded, isTrue, reason: result.error?.toString());
     expect(result.exportedFiles, 3);
+    expect(result.exportedFolders, 2);
     expect(await File('${destination.path}/report.txt').readAsString(), 'keep');
     expect(await File('${destination.path}/report (1).txt').readAsBytes(), [
       1,
@@ -105,6 +127,87 @@ void main() {
     );
     expect(await Directory('${destination.path}/empty').exists(), isTrue);
   });
+
+  test(
+    'page export collection preserves nested names and audio companions',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final destination = await Directory.systemTemp.createTemp(
+        'file_exchange_nested_names_',
+      );
+      addTearDown(() => destination.delete(recursive: true));
+      await store.createFolder('source');
+      await store.createFolder('source/left');
+      await store.createFolder('source/right');
+      await store.createFolder('source/left/empty');
+      await store.createFolder('source/right/empty');
+      await store.write('source/left/report.txt', Uint8List.fromList([1, 2]));
+      await store.write('source/right/report.txt', Uint8List.fromList([3, 4]));
+      await store.write('source/left/voice.wav', Uint8List.fromList([5, 6]));
+      await store.write(
+        'source/left/voice.wav.txt',
+        Uint8List.fromList([7, 8]),
+      );
+      await store.createFolder('source/singles');
+      await store.write('source/singles/voice2.wav', Uint8List.fromList([9]));
+      await store.write(
+        'source/singles/voice2.wav.TXT',
+        Uint8List.fromList([10, 11]),
+      );
+      final snapshot = await store.scanSnapshot();
+      final selection = await UnifiedFileExchange.collectSelectionForExport(
+        store: store,
+        snapshot: snapshot,
+        selectedPaths: const [
+          'source/left',
+          'source/left/report.txt',
+          'source/right',
+          'source/left/voice.wav',
+          'source/singles/voice2.wav',
+        ],
+        audioPaths: const [
+          'source/left/voice.wav',
+          'source/singles/voice2.wav',
+        ],
+      );
+      expect(selection.files.keys.toSet(), {
+        'left/report.txt',
+        'right/report.txt',
+        'left/voice.wav',
+        'left/voice.wav.txt',
+        'singles/voice2.wav',
+        'singles/voice2.wav.TXT',
+      });
+      expect(selection.folders, containsAll(['left/empty', 'right/empty']));
+      final result = await UnifiedFileExchange.exportSelection(
+        destinationDirectory: destination.path,
+        archiveFileName: 'export.zip',
+        files: selection.files,
+        folders: selection.folders,
+      );
+
+      expect(result.succeeded, isTrue, reason: result.error?.toString());
+      expect(await File('${destination.path}/left/report.txt').readAsBytes(), [
+        1,
+        2,
+      ]);
+      expect(await File('${destination.path}/right/report.txt').readAsBytes(), [
+        3,
+        4,
+      ]);
+      expect(
+        await File('${destination.path}/left/voice.wav.txt').readAsBytes(),
+        [7, 8],
+      );
+      expect(
+        await File('${destination.path}/singles/voice2.wav.TXT').readAsBytes(),
+        [10, 11],
+      );
+      expect(result.exportedFolders, 5);
+      expect(Directory('${destination.path}/right/empty').existsSync(), isTrue);
+    },
+  );
 
   test(
     'desktop export suffixes remain within the component size limit',

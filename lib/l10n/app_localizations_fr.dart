@@ -3682,6 +3682,30 @@ class AppLocalizationsFr extends AppLocalizations {
   String get fileManagerExport => 'Exporter';
 
   @override
+  String get fileManagerImport => 'Importer';
+
+  @override
+  String fileManagerImportFailed(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Importation terminée avec $count erreurs.',
+      one: 'Importation terminée avec 1 erreur.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String fileManagerImportError(Object error) {
+    return 'Échec de l’importation : $error';
+  }
+
+  @override
+  String fileManagerExportError(Object error) {
+    return 'Échec de l’exportation : $error';
+  }
+
+  @override
   String get fileManagerDelete => 'Supprimer';
 
   @override
@@ -16260,6 +16284,30 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
 
   @override
   String get fileManagerExport => 'Exporter';
+
+  @override
+  String get fileManagerImport => 'Importer';
+
+  @override
+  String fileManagerImportFailed(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Importation terminée avec $count erreurs.',
+      one: 'Importation terminée avec 1 erreur.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String fileManagerImportError(Object error) {
+    return 'Échec de l’importation : $error';
+  }
+
+  @override
+  String fileManagerExportError(Object error) {
+    return 'Échec de l’exportation : $error';
+  }
 
   @override
   String get fileManagerDelete => 'Supprimer';

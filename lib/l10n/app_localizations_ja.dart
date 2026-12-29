@@ -3526,6 +3526,29 @@ class AppLocalizationsJa extends AppLocalizations {
   String get fileManagerExport => '輸出';
 
   @override
+  String get fileManagerImport => 'インポート';
+
+  @override
+  String fileManagerImportFailed(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'インポートが完了しました（エラー $count 件）。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String fileManagerImportError(Object error) {
+    return 'インポートに失敗しました: $error';
+  }
+
+  @override
+  String fileManagerExportError(Object error) {
+    return 'エクスポートに失敗しました: $error';
+  }
+
+  @override
   String get fileManagerDelete => '消去';
 
   @override
@@ -15541,6 +15564,29 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get fileManagerExport => '輸出';
+
+  @override
+  String get fileManagerImport => 'インポート';
+
+  @override
+  String fileManagerImportFailed(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'インポートが完了しました（エラー $count 件）。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String fileManagerImportError(Object error) {
+    return 'インポートに失敗しました: $error';
+  }
+
+  @override
+  String fileManagerExportError(Object error) {
+    return 'エクスポートに失敗しました: $error';
+  }
 
   @override
   String get fileManagerDelete => '消去';
