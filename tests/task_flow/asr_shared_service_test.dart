@@ -19,6 +19,7 @@ import 'package:stroom/providers/task_provider_shared.dart';
 import 'package:stroom/providers/tts_state_provider.dart';
 import 'package:stroom/services/asr_retry_storage.dart';
 import 'package:stroom/services/asr_service.dart';
+import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/services/manifest_database.dart';
 import 'package:stroom/task_flow/models/block_type_definition.dart';
 import 'package:stroom/task_flow/models/task_flow_definition.dart';
@@ -28,7 +29,6 @@ import 'package:stroom/task_flow/providers/task_flow_execution_provider.dart';
 import 'package:stroom/task_flow/services/block_executors/asr_executor.dart';
 import 'package:stroom/utils/audio_utils.dart';
 import 'package:stroom/utils/text_manifest.dart';
-import 'package:stroom/utils/web_file_store.dart';
 
 class _AsrAdapter implements HttpClientAdapter {
   _AsrAdapter({
@@ -596,7 +596,8 @@ void main() {
   test('task-flow reads web audio and detects its content format', () async {
     final audioBytes = pcmToWav(Uint8List.fromList([1, 2]));
     const input = 'tts_audio/9f4c2a.mp3';
-    await WebFileStore.write(input, audioBytes);
+    await (await DirectoryMode.store('tts_audio'))
+        .write('9f4c2a.mp3', audioBytes, exact: true);
 
     Uint8List? requestedBytes;
     String? requestedFormat;
@@ -739,6 +740,7 @@ void main() {
     'SRT response saves only the shared service plain transcript text',
     () async {
       const srt = '1\n00:00:00,000 --> 00:00:01,000\nHello world';
+      await TextManifest.addFolder('transcripts');
       final adapter = _AsrAdapter(
         responseBody: srt,
         responseContentType: 'text/plain; charset=utf-8',
