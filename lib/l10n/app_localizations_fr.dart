@@ -1481,7 +1481,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get conversationTemporaryExplanation =>
-      'Cette conversation sera supprimée après une heure. Chaque message redémarre le délai. Désactivez le mode temporaire pour la conserver.';
+      'Une capsule de minuterie apparaît dès l’activation du mode temporaire. Le compte à rebours commence en quittant la conversation, qui est supprimée à la fin de la durée choisie. Désactivez le mode temporaire pour la conserver.';
 
   @override
   String get conversationEnableTemporary => 'Activer le mode temporaire';
@@ -14741,7 +14741,7 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
 
   @override
   String get conversationTemporaryExplanation =>
-      'Cette conversation sera supprimée après une heure. Chaque message redémarre le délai. Désactivez le mode temporaire pour la conserver.';
+      'Une capsule de minuterie apparaît dès l’activation du mode temporaire. Le compte à rebours commence en quittant la conversation, qui est supprimée à la fin de la durée choisie. Désactivez le mode temporaire pour la conserver.';
 
   @override
   String get conversationEnableTemporary => 'Activer le mode temporaire';

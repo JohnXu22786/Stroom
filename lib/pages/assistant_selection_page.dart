@@ -27,7 +27,43 @@ part 'assistant_selection_page_edit_custom_param.dart';
 /// Carries whether the retained chat tab is currently visible to its routes.
 /// Offstage routes stay mounted, so loading animations must pause in the
 /// background to let the surrounding UI settle.
-final rootRouteObserver = RouteObserver<ModalRoute<dynamic>>();
+class ConversationRouteObserver extends RouteObserver<ModalRoute<dynamic>> {
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is PopupRoute) return;
+    super.didPush(route, previousRoute);
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is PopupRoute) return;
+    super.didPop(route, previousRoute);
+  }
+}
+
+final rootRouteObserver = ConversationRouteObserver();
+
+/// Provides the observer that owns the nearest conversation navigator.
+/// Standalone chat routes use the app's root navigator observer.
+class ConversationRouteObserverScope extends InheritedWidget {
+  const ConversationRouteObserverScope({
+    required this.observer,
+    required super.child,
+    super.key,
+  });
+
+  final ConversationRouteObserver observer;
+
+  static ConversationRouteObserver of(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<ConversationRouteObserverScope>()
+          ?.observer ??
+      rootRouteObserver;
+
+  @override
+  bool updateShouldNotify(ConversationRouteObserverScope oldWidget) =>
+      !identical(observer, oldWidget.observer);
+}
 
 /// Tracks whether the route containing the app shell is covered by a route in
 /// the root navigator. Nested navigators do not receive those route changes.

@@ -640,6 +640,7 @@ extension _ChatPageUiExt on _ChatPageState {
       required bool showAssistant,
       Assistant? assistant}) {
     final cs = Theme.of(context).colorScheme;
+    final temporaryDuration = ref.watch(temporaryConversationDurationProvider);
     final isTemporary = conversation?.isTemporary ?? false;
     final wasTemporary = conversation == null
         ? null
@@ -777,7 +778,11 @@ extension _ChatPageUiExt on _ChatPageState {
       if (conversation != null) {
         ref
             .read(conversationsProvider.notifier)
-            .toggleTemporary(conversation.id);
+            .toggleTemporary(
+              conversation.id,
+              conversationVisible: ChatTabVisibility.of(context) &&
+                  RootRouteVisibilityScope.of(context) && _appIsResumed,
+            );
       }
     }
     final temporaryIcon = SvgPicture.asset(
@@ -933,10 +938,13 @@ extension _ChatPageUiExt on _ChatPageState {
                             alignment: AlignmentDirectional.centerEnd,
                             child: right)),
                   ]),
-                if (temporaryExpiresAt != null)
+                if (isTemporary)
                   TemporaryCountdownCapsule(
                     key: ValueKey(conversation!.id),
                     expiresAt: temporaryExpiresAt,
+                    staticRemaining: temporaryExpiresAt == null
+                        ? temporaryDuration
+                        : null,
                     pausedRemainingMilliseconds: temporaryPausedRemaining,
                     animationKey: conversation.temporaryExpiryRevision,
                     animateOnMount: activatedTemporary,

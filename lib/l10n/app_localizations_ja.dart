@@ -1407,7 +1407,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get conversationTemporaryExplanation =>
-      'この会話は1時間後に削除されます。メッセージを送信するとタイマーがリセットされます。一時モードをオフにすると会話を保持できます。';
+      '一時モードを有効にすると、すぐにタイマーが表示されます。会話を離れるとカウントダウンが始まり、選択した時間が経過すると削除されます。一時モードをオフにすると会話を保持できます。';
 
   @override
   String get conversationEnableTemporary => '一時モードを有効にする';
@@ -14084,7 +14084,7 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get conversationTemporaryExplanation =>
-      'この会話は1時間後に削除されます。メッセージを送信するとタイマーがリセットされます。一時モードをオフにすると会話を保持できます。';
+      '一時モードを有効にすると、すぐにタイマーが表示されます。会話を離れるとカウントダウンが始まり、選択した時間が経過すると削除されます。一時モードをオフにすると会話を保持できます。';
 
   @override
   String get conversationEnableTemporary => '一時モードを有効にする';

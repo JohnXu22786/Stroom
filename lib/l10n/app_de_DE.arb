@@ -409,7 +409,7 @@
   "conversationKeep": "Gespräch behalten",
   "conversationTemporaryStatus": "Temporär",
   "conversationTemporaryWarning": "Läuft bald ab",
-  "conversationTemporaryExplanation": "Dieses Gespräch wird nach einer Stunde gelöscht. Jede Nachricht startet den Timer neu. Schalte den temporären Modus aus, um das Gespräch zu behalten.",
+  "conversationTemporaryExplanation": "Beim Aktivieren erscheint sofort eine Timer-Kapsel. Der Countdown beginnt erst, wenn du das Gespräch verlässt, und es wird nach Ablauf der gewählten Dauer gelöscht. Schalte den temporären Modus aus, um es zu behalten.",
   "conversationEnableTemporary": "Temporären Modus aktivieren",
   "chatLoadingConversation": "Gespräch wird geladen…",
   "chatEmptyConversation": "Sende eine Nachricht, um das Gespräch zu beginnen.",

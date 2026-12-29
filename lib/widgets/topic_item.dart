@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/app_localizations.dart';
 
 import '../providers/conversation_provider.dart';
+import '../providers/temporary_conversation_settings_provider.dart';
 import '../utils/conversation_utils.dart';
 import 'temporary_countdown_capsule.dart';
 import 'temporary_conversation_dialog.dart';
 
 import 'constrained_text.dart';
 
-class TopicItem extends StatelessWidget {
+class TopicItem extends ConsumerWidget {
   final Conversation topic;
   final bool selectionMode;
   final bool isSelected;
@@ -46,10 +48,13 @@ class TopicItem extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final cs = Theme.of(context).colorScheme;
     final brightness = Theme.of(context).brightness;
     final isDark = brightness == Brightness.dark;
+    final temporaryDuration = topic.isTemporary
+        ? ref.watch(temporaryConversationDurationProvider)
+        : null;
     final statusBaseColor = isFailed
         ? cs.error
         : isUnread
@@ -67,7 +72,7 @@ class TopicItem extends StatelessWidget {
     final countdownText = topic.temporaryPausedRemainingMilliseconds == null
         ? formatTemporaryCountdown(
             topic.temporaryExpiresAt?.difference(DateTime.now()) ??
-                Duration.zero,
+                temporaryDuration ?? Duration.zero,
           )
         : formatTemporaryCountdown(
             Duration(milliseconds: topic.temporaryPausedRemainingMilliseconds!),
@@ -98,7 +103,6 @@ class TopicItem extends StatelessWidget {
                   (selectionMode ? 108 : 52) -
                   (selectionMode ? 0 : 96);
               final stackCountdown = topic.isTemporary &&
-                  topic.temporaryExpiresAt != null &&
                   TemporaryCountdownCapsule.measuredWidth(
                             context,
                             countdownText,
@@ -161,10 +165,12 @@ class TopicItem extends StatelessWidget {
                                 ),
                               ),
                             if (topic.isTemporary &&
-                                topic.temporaryExpiresAt != null &&
                                 !stackCountdown)
                               TemporaryCountdownCapsule(
-                                expiresAt: topic.temporaryExpiresAt!,
+                                expiresAt: topic.temporaryExpiresAt,
+                                staticRemaining: topic.temporaryExpiresAt == null
+                                    ? temporaryDuration ?? Duration.zero
+                                    : null,
                                 pausedRemainingMilliseconds:
                                     topic.temporaryPausedRemainingMilliseconds,
                               ),
@@ -367,9 +373,12 @@ class TopicItem extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   row,
-                  if (topic.temporaryExpiresAt != null)
+                  if (topic.isTemporary)
                     TemporaryCountdownCapsule(
-                      expiresAt: topic.temporaryExpiresAt!,
+                      expiresAt: topic.temporaryExpiresAt,
+                      staticRemaining: topic.temporaryExpiresAt == null
+                          ? temporaryDuration ?? Duration.zero
+                          : null,
                       pausedRemainingMilliseconds:
                           topic.temporaryPausedRemainingMilliseconds,
                     ),

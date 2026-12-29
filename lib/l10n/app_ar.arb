@@ -411,7 +411,7 @@
   "conversationKeep": "الاحتفاظ بالمحادثة",
   "conversationTemporaryStatus": "مؤقتة",
   "conversationTemporaryWarning": "على وشك الانتهاء",
-  "conversationTemporaryExplanation": "سيتم حذف هذه المحادثة بعد ساعة واحدة. تؤدي كل رسالة إلى إعادة تشغيل المؤقت. أوقف الوضع المؤقت للاحتفاظ بها.",
+  "conversationTemporaryExplanation": "عند تفعيل محادثة مؤقتة، تظهر كبسولة المؤقت فورًا. يبدأ العد التنازلي عند مغادرة المحادثة فقط، وتُحذف عند انتهاء المدة المحددة. أوقف الوضع المؤقت للاحتفاظ بها.",
   "conversationEnableTemporary": "تفعيل الوضع المؤقت",
   "chatLoadingConversation": "جارٍ تحميل المحادثة…",
   "chatEmptyConversation": "أرسل رسالة لبدء المحادثة.",

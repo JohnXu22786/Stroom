@@ -1421,7 +1421,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get conversationTemporaryExplanation =>
-      '이 대화는 1시간 후 삭제됩니다. 메시지를 보내면 타이머가 다시 시작됩니다. 임시 모드를 끄면 대화가 보존됩니다.';
+      '임시 모드를 켜면 타이머 캡슐이 즉시 표시됩니다. 대화에서 나간 뒤에만 카운트다운이 시작되며, 선택한 시간이 지나면 삭제됩니다. 임시 모드를 끄면 대화가 보존됩니다.';
 
   @override
   String get conversationEnableTemporary => '임시 모드 사용';
@@ -14090,7 +14090,7 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get conversationTemporaryExplanation =>
-      '이 대화는 1시간 후 삭제됩니다. 메시지를 보내면 타이머가 다시 시작됩니다. 임시 모드를 끄면 대화가 보존됩니다.';
+      '임시 모드를 켜면 타이머 캡슐이 즉시 표시됩니다. 대화에서 나간 뒤에만 카운트다운이 시작되며, 선택한 시간이 지나면 삭제됩니다. 임시 모드를 끄면 대화가 보존됩니다.';
 
   @override
   String get conversationEnableTemporary => '임시 모드 사용';
