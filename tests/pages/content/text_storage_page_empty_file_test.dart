@@ -160,6 +160,18 @@ class _TextDirectory extends Fake implements DirectoryStore {
       );
 
   @override
+  Future<DirectorySnapshotPage> scanSnapshotPage({
+    DirectorySnapshotScanCursor? cursor,
+    int maxEntries = 256,
+  }) async {
+    if (fail) throw StateError('unavailable');
+    return DirectorySnapshotPage(
+      snapshot: await scanSnapshot(),
+      cursor: null,
+    );
+  }
+
+  @override
   Future<Uint8List> read(String path, {int? maxBytes}) async =>
       Uint8List.fromList([valid ? 65 : 255]);
 }
@@ -259,19 +271,45 @@ void main() {
       expect(find.text('Retry'), findsOneWidget);
     });
     testWidgets('invalid UTF-8 shows a load failure', (tester) async {
+      await TextManifest.library.save(
+        '',
+        'data',
+        'txt',
+        Uint8List.fromList([0xff]),
+      );
       await tester.pumpWidget(_buildApp(locale: const Locale('en', 'US')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('fm_file_data.txt')));
-      await tester.pumpAndSettle();
-      expect(find.text('Unable to load text content'), findsOneWidget);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      final failure =
+          AppLocalizations.of(tester.element(find.byType(TextStoragePage)))!
+              .textStorageLoadFailed;
+      expect(
+        find.text(failure),
+        findsOneWidget,
+        reason:
+            'Rendered text: ${tester.widgetList<Text>(find.byType(Text)).map((text) => text.data).toList()}',
+      );
     });
     testWidgets('automatic refresh offers retry after I/O failure',
         (tester) async {
-      store.fail = true;
+      store.valid = true;
+      await TextManifest.library.save(
+        '',
+        'data',
+        'txt',
+        Uint8List.fromList([65]),
+      );
       await tester.pumpWidget(_buildApp(
           locale: const Locale('en', 'US'), themeMode: ThemeMode.dark));
       await tester.pumpAndSettle();
-      expect(find.textContaining('unavailable'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('fm_file_data.txt')));
+      await tester.pumpAndSettle();
+      store.fail = true;
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Retry'), findsOneWidget);
       store.fail = false;
       await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
