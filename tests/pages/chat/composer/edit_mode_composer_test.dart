@@ -532,8 +532,72 @@ void main() {
       await tester.binding.setSurfaceSize(null);
     });
 
+    testWidgets(
+      'ultra-compact keyboard viewport keeps send visible while editor scrolls',
+      (tester) async {
+        await openFullscreenEditor(tester, editingMessageText: 'draft');
+        await tester.binding.setSurfaceSize(null);
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(320, 160);
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        tester.view.viewInsets = const FakeViewPadding(bottom: 80);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        final send = find.widgetWithIcon(
+          FilledButton,
+          Icons.arrow_upward_rounded,
+        );
+        final dialogRect = tester.getRect(find.byType(Dialog));
+        expect(send, findsOneWidget);
+        expect(send.hitTestable(), findsOneWidget);
+        expect(tester.getRect(send).top, greaterThanOrEqualTo(dialogRect.top));
+        expect(
+          tester.getRect(send).bottom,
+          lessThanOrEqualTo(dialogRect.bottom),
+        );
+        expect(tester.takeException(), isNull);
+
+        tester.view.viewInsets = FakeViewPadding.zero;
+      },
+    );
+
     String mainInputText(WidgetTester tester) =>
         tester.widget<TextField>(mainInputField()).controller?.text ?? '';
+
+    testWidgets('opening fullscreen editor preserves the draft cursor', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(1200, 2000));
+      await tester.pumpWidget(wrapComposerInApp());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      await tester.enterText(mainInputField(), 'alpha beta');
+      await tester.pump();
+      final mainInput = tester.widget<TextField>(mainInputField());
+      mainInput.controller!.value = const TextEditingValue(
+        text: 'alpha beta',
+        selection: TextSelection.collapsed(offset: 5),
+      );
+      await tester.pump();
+
+      final fullscreenButton = find.ancestor(
+        of: find.byIcon(Icons.fullscreen),
+        matching: find.byType(IconButton),
+      );
+      tester.widget<IconButton>(fullscreenButton).onPressed!();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final dialogInput = tester.widget<TextField>(dialogTextField());
+      expect(dialogInput.controller!.text, 'alpha beta');
+      expect(dialogInput.controller!.selection.baseOffset, 5);
+      expect(tester.takeException(), isNull);
+    });
 
     for (final (locale, title, close, hint, send) in [
       (

@@ -462,7 +462,7 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
     // topic. Preserve its text for copying without writing to a new topic.
     if (_fullscreenInvalidation != null) return;
     final invalidation = _fullscreenInvalidation = Completer<void>();
-    final initialText = _textController.text;
+    final initialValue = _textController.value;
     // No new image edits can start while this modal is open.
     final pending = _savingImages.isEmpty
         ? null
@@ -472,7 +472,7 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
       builder: (ctx) => _FullscreenComposerEditorDialog(
         pending: pending,
         invalidation: invalidation,
-        initialText: initialText,
+        initialValue: initialValue,
         onClose: (value) {
           if (!mounted) return;
           // Preserve content back to the main input field
@@ -516,13 +516,13 @@ class _FullscreenComposerEditorDialog extends StatefulWidget {
   const _FullscreenComposerEditorDialog({
     required this.invalidation,
     required this.pending,
-    required this.initialText,
+    required this.initialValue,
     required this.onClose,
     required this.onSend,
   });
 
   final Completer<void> invalidation;
-  final String initialText;
+  final TextEditingValue initialValue;
   final Future<List<void>>? pending;
 
   /// Called when the user closes the dialog (X button or back key).
@@ -539,9 +539,8 @@ class _FullscreenComposerEditorDialog extends StatefulWidget {
 
 class _FullscreenComposerEditorDialogState
     extends State<_FullscreenComposerEditorDialog> {
-  late final TextEditingController _editingController = TextEditingController(
-    text: widget.initialText,
-  );
+  late final TextEditingController _editingController =
+      TextEditingController.fromValue(widget.initialValue);
 
   /// Guards against double-invocation (e.g. X tapped while back key is
   /// pressed during the exit animation, or a rapid double-tap).
@@ -625,6 +624,123 @@ class _FullscreenComposerEditorDialogState
             final ultraCompactFieldHeight = (64 * textScale)
                 .clamp(64.0, 192.0)
                 .toDouble();
+            final header = Row(
+              children: [
+                Expanded(
+                  child: ConstrainedText(
+                    _unavailable
+                        ? l10n.chatDraftUnavailable
+                        : l10n.chatEditMessage,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: _closePreservingContent,
+                  tooltip: l10n.actionClose,
+                  style: compact
+                      ? IconButton.styleFrom(
+                          minimumSize: Size.square(ultraCompact ? 32 : 40),
+                          padding: EdgeInsets.zero,
+                          visualDensity: VisualDensity.compact,
+                        )
+                      : null,
+                ),
+              ],
+            );
+            final editor = ultraCompact
+                ? SizedBox(
+                    height: ultraCompactFieldHeight,
+                    child: editorField(expands: false, padding: 4),
+                  )
+                : Expanded(
+                    child: editorField(
+                      expands: true,
+                      padding: compact ? 8 : 12,
+                    ),
+                  );
+            final action = Align(
+              alignment: Alignment.centerRight,
+              child: _unavailable
+                  ? FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        minimumSize: Size(
+                          48,
+                          ultraCompact
+                              ? 28
+                              : compact
+                              ? 36
+                              : 40,
+                        ),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: compact ? 12 : 16,
+                          vertical: ultraCompact ? 0 : 8,
+                        ),
+                      ),
+                      icon: Icon(Icons.copy, size: ultraCompact ? 16 : 18),
+                      label: ConstrainedText(l10n.chatCopy, maxLines: 1),
+                      onPressed: () async {
+                        final messenger = ScaffoldMessenger.of(context);
+                        try {
+                          await Clipboard.setData(
+                            ClipboardData(text: _editingController.text),
+                          );
+                          if (mounted)
+                            messenger.showSnackBar(
+                              SnackBar(content: Text(l10n.chatCopied)),
+                            );
+                        } catch (error) {
+                          if (mounted)
+                            messenger.showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  l10n.codeCopyFailed(error.toString()),
+                                ),
+                              ),
+                            );
+                        }
+                      },
+                    )
+                  : FutureBuilder<List<void>>(
+                      future: widget.pending,
+                      builder: (_, snapshot) => FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          minimumSize: Size(
+                            48,
+                            ultraCompact
+                                ? 28
+                                : compact
+                                ? 36
+                                : 40,
+                          ),
+                          padding: EdgeInsets.symmetric(
+                            horizontal: compact ? 12 : 16,
+                            vertical: ultraCompact ? 0 : 8,
+                          ),
+                        ),
+                        icon: Icon(
+                          Icons.arrow_upward_rounded,
+                          size: ultraCompact ? 16 : 18,
+                        ),
+                        label: ConstrainedText(
+                          l10n.actionSend,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        onPressed:
+                            snapshot.connectionState == ConnectionState.waiting
+                            ? null
+                            : _send,
+                      ),
+                    ),
+            );
+            final verticalGap = ultraCompact
+                ? 2.0
+                : compact
+                ? 4.0
+                : 12.0;
             final content = Padding(
               padding: EdgeInsets.all(
                 ultraCompact
@@ -638,152 +754,49 @@ class _FullscreenComposerEditorDialogState
                     ? MainAxisSize.min
                     : MainAxisSize.max,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ConstrainedText(
-                          _unavailable
-                              ? l10n.chatDraftUnavailable
-                              : l10n.chatEditMessage,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
-                          ),
+                  header,
+                  SizedBox(height: verticalGap),
+                  editor,
+                  SizedBox(height: verticalGap),
+                  action,
+                ],
+              ),
+            );
+            if (!ultraCompact) {
+              return SizedBox(
+                width: constraints.maxWidth,
+                height: constraints.maxHeight,
+                child: content,
+              );
+            }
+            return SizedBox(
+              width: constraints.maxWidth,
+              height: constraints.maxHeight,
+              child: Column(
+                children: [
+                  Expanded(
+                    child: SingleChildScrollView(
+                      child: Padding(
+                        padding: const EdgeInsets.all(2),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            header,
+                            SizedBox(height: verticalGap),
+                            editor,
+                          ],
                         ),
                       ),
-                      IconButton(
-                        icon: const Icon(Icons.close),
-                        onPressed: _closePreservingContent,
-                        tooltip: l10n.actionClose,
-                        style: compact
-                            ? IconButton.styleFrom(
-                                minimumSize: Size.square(
-                                  ultraCompact ? 32 : 40,
-                                ),
-                                padding: EdgeInsets.zero,
-                                visualDensity: VisualDensity.compact,
-                              )
-                            : null,
-                      ),
-                    ],
-                  ),
-                  SizedBox(
-                    height: ultraCompact
-                        ? 2
-                        : compact
-                        ? 4
-                        : 12,
-                  ),
-                  if (ultraCompact)
-                    SizedBox(
-                      height: ultraCompactFieldHeight,
-                      child: editorField(expands: false, padding: 4),
-                    )
-                  else
-                    Expanded(
-                      child: editorField(
-                        expands: true,
-                        padding: compact ? 8 : 12,
-                      ),
                     ),
-                  SizedBox(
-                    height: ultraCompact
-                        ? 2
-                        : compact
-                        ? 4
-                        : 12,
                   ),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: _unavailable
-                        ? FilledButton.icon(
-                            style: FilledButton.styleFrom(
-                              minimumSize: Size(
-                                48,
-                                ultraCompact
-                                    ? 28
-                                    : compact
-                                    ? 36
-                                    : 40,
-                              ),
-                              padding: EdgeInsets.symmetric(
-                                horizontal: compact ? 12 : 16,
-                                vertical: ultraCompact ? 0 : 8,
-                              ),
-                            ),
-                            icon: Icon(
-                              Icons.copy,
-                              size: ultraCompact ? 16 : 18,
-                            ),
-                            label: ConstrainedText(l10n.chatCopy, maxLines: 1),
-                            onPressed: () async {
-                              final messenger = ScaffoldMessenger.of(context);
-                              try {
-                                await Clipboard.setData(
-                                  ClipboardData(text: _editingController.text),
-                                );
-                                if (mounted)
-                                  messenger.showSnackBar(
-                                    SnackBar(content: Text(l10n.chatCopied)),
-                                  );
-                              } catch (error) {
-                                if (mounted)
-                                  messenger.showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        l10n.codeCopyFailed(error.toString()),
-                                      ),
-                                    ),
-                                  );
-                              }
-                            },
-                          )
-                        : FutureBuilder<List<void>>(
-                            future: widget.pending,
-                            builder: (_, snapshot) => FilledButton.icon(
-                              style: FilledButton.styleFrom(
-                                minimumSize: Size(
-                                  48,
-                                  ultraCompact
-                                      ? 28
-                                      : compact
-                                      ? 36
-                                      : 40,
-                                ),
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: compact ? 12 : 16,
-                                  vertical: ultraCompact ? 0 : 8,
-                                ),
-                              ),
-                              icon: Icon(
-                                Icons.arrow_upward_rounded,
-                                size: ultraCompact ? 16 : 18,
-                              ),
-                              label: ConstrainedText(
-                                l10n.actionSend,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              onPressed:
-                                  snapshot.connectionState ==
-                                      ConnectionState.waiting
-                                  ? null
-                                  : _send,
-                            ),
-                          ),
+                  SizedBox(height: verticalGap),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(2, 0, 2, 2),
+                    child: action,
                   ),
                 ],
               ),
             );
-            return ultraCompact
-                ? SingleChildScrollView(child: content)
-                : SizedBox(
-                    width: constraints.maxWidth,
-                    height: constraints.maxHeight,
-                    child: content,
-                  );
           },
         ),
       ),
