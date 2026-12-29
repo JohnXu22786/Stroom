@@ -13,6 +13,7 @@ import 'package:stroom/services/manifest_database.dart';
 import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/utils/directory_store.dart';
 import 'package:stroom/widgets/file_manager_view.dart';
+import '../support/directory_fixtures.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:stroom/utils/image_manifest.dart';
 
@@ -47,6 +48,7 @@ class _VideoStore extends Fake implements DirectoryStore {
 }
 
 void main() {
+  useTestDirectories(widgets: true);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
@@ -129,15 +131,6 @@ void main() {
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             home: const GalleryPage())));
     await tester.pump();
-    final base = await tester.runAsync(() => Directory.systemTemp.createTemp());
-    DirectoryMode.enabled = true;
-    DirectoryMode.open =
-        (root) => DirectoryStore.native(root, documentsPath: base!.path);
-    addTearDown(() async {
-      DirectoryMode.enabled = false;
-      DirectoryMode.open = null;
-      await base!.delete(recursive: true);
-    });
     await tester.runAsync(() async {
       await ImageManifest.library.save('', 'a', 'jpg', Uint8List(1));
     });

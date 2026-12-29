@@ -13,6 +13,10 @@ import 'directory_store.dart';
 /// Shared by both the gallery and the chat pickers. Generated previews never
 /// create files in the user's video directory.
 abstract final class VideoPreview {
+  /// Optional deterministic preview loader for widget tests.
+  @visibleForTesting
+  static Future<Uint8List?> Function(VideoRecord)? testLoad;
+
   static final _durations = <String, Future<int>>{};
   static int _generation = 0;
 
@@ -42,6 +46,8 @@ abstract final class VideoPreview {
   );
   static final _pending = <String, Future<Uint8List?>>{};
   static Future<Uint8List?> load(VideoRecord record) {
+    final testLoader = testLoad;
+    if (testLoader != null) return testLoader(record);
     final generation = _generation;
     final key = '$generation\x00${record.id}\x00${record.fileVersion}';
     final hit = _cache.get(key);

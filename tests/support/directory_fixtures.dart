@@ -275,7 +275,24 @@ class _WidgetDirectory extends DirectoryStore {
     bool? folder,
     bool exact = false,
   }) async {
-    if (folder == true) throw UnsupportedError('folder copy');
+    if (folder == true) {
+      final target = Directory(_path(destination));
+      if (target.existsSync()) throw DirectoryConflict(destination);
+      void copyDirectory(Directory from, Directory to) {
+        to.createSync(recursive: true);
+        for (final entry in from.listSync(followLinks: false)) {
+          final name = entry.uri.pathSegments.last;
+          if (entry is Directory) {
+            copyDirectory(entry, Directory('${to.path}/$name'));
+          } else if (entry is File) {
+            entry.copySync('${to.path}/$name');
+          }
+        }
+      }
+
+      copyDirectory(Directory(_path(source)), target);
+      return destination;
+    }
     return write(destination, await read(source), exact: exact);
   }
 

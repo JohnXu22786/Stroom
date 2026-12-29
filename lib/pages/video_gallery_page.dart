@@ -849,7 +849,7 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
                     path == null ? 0 : await _probeVideoDuration(path),
               ),
         builder: (context, snapshot) =>
-            thumbnail(file.copyWith(duration: snapshot.data ?? 0)),
+            thumbnail(file.copyWith(duration: snapshot.data ?? file.duration)),
       );
     }
 
