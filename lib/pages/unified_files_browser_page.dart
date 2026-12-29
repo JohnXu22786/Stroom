@@ -1038,7 +1038,8 @@ class _UnifiedFilesBrowserPageState
       _reportExchangeAlreadyRunning();
       return;
     }
-    if (!widget.isVisible) return;
+    final route = ModalRoute.of(context);
+    if (!widget.isVisible || !(route?.isCurrent ?? true)) return;
     final target = destination ?? _folder;
     final generation = _navigationRevision;
     final strings = AppLocalizations.of(context)!;
@@ -1046,6 +1047,7 @@ class _UnifiedFilesBrowserPageState
     bool active() =>
         mounted &&
         widget.isVisible &&
+        (route?.isCurrent ?? true) &&
         generation == _navigationRevision &&
         _folder == target;
     try {
