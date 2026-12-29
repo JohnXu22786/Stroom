@@ -257,6 +257,20 @@ const llmAccountShortcutPresets = <String, LlmProviderPreset>{
   ),
 };
 
+// Legacy accounts retain their adapters and secure references.
+const legacyWebsiteConnectors = {
+  'copilot-web', 'chatplayground', 'venice-web', 'uc', 'adapta-web', 'promptql', 'syntx',
+};
+
+bool legacyWebsite(String connector, String auth, Object? base) {
+  if (legacyWebsiteConnectors.contains(connector)) return true;
+  if (auth != 'cookie' || base is! String) return false;
+  return const {
+    'gateway.meta.ai', 'platformapi.innerai.com', 't3.chat',
+    'huggingface.co', 'app.notion.com', 'hyperagent.com',
+  }.contains(Uri.tryParse(base.trim())?.host);
+}
+
 // OmniRoute d1ba822, src/shared/constants/providers/web-cookie*.ts.
 // Firefly has no LLM service. Catalog prefix mode can be alias or canonical.
 const omniRouteWebAliases = {

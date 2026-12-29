@@ -15,6 +15,7 @@ inline const std::map<std::string, std::set<std::string>>& SiteFields() {
       {"arena.ai", {"arena-auth-prod-v1"}},
       {"www.perplexity.ai", {"__Secure-next-auth.session-token"}},
       {"zenmux.ai", {"ctoken"}},
+      {"v0.dev", {"__vercel_session"}},
       {"conol.ai", {"__Secure-better-auth.session_token"}},
       {"yuanbao.tencent.com", {"hy_user", "hy_token"}},
       {"app.blackbox.ai", {"__Secure-next-auth.session-token", "next-auth.session-token"}},

@@ -67,6 +67,7 @@ import 'm365_web.dart';
 import 'm365_web_authorization.dart';
 import 'twinmind_authorization.dart';
 import 'website_grant.dart';
+import 'kimi_web_authorization.dart';
 import 'twinmind_catalog.dart';
 import 'chatplayground_http.dart';
 import 'promptql_transport.dart';
@@ -1457,7 +1458,7 @@ class LlmAccountConnectorService {
     if (rejectedAccess != null && cached != null && cached.access != rejectedAccess) return;
     if (ref != null && ref.startsWith(_websiteSessionBinding(account))) {
       if (rejectedAccess != null &&
-          const {'copilot-m365-web', 'twinmind'}.contains(account.connectorType)) {
+          const {'copilot-m365-web', 'twinmind', 'kimi-web'}.contains(account.connectorType)) {
         final until = _earlyWebRefresh[ref];
         // Duplicate failures may arrive while the next access is pending.
         if (cached == null && until != null) return;
@@ -2014,7 +2015,9 @@ class LlmAccountConnectorService {
   Future<String> _renewWebAccess(String site, String ref, String previous) async {
     final client = graphHttp();
     try {
-      final grant = site == 'twinmind'
+      final grant = site == 'kimi-web'
+          ? await renewKimiWeb(client, previous)
+          : site == 'twinmind'
           ? await twinAuthorization.renew(client, previous)
           : await webAuthorization.renew(client, previous);
       final lease = await LlmAccountMigrationService.acquireCredentialTransaction();
@@ -3213,15 +3216,16 @@ class LlmAccountConnectorService {
     await checkBinding();
     if (value == null) throw const LlmAccountConnectorException();
     final site = account.connectorType;
-    if (const {'twinmind', 'copilot-m365-web'}.contains(site) && value.startsWith('{')) {
+    if (const {'twinmind', 'copilot-m365-web', 'kimi-web'}.contains(site) && value.startsWith('{')) {
       final cached = _webAccess[ref];
       if (cached != null && cached.stored == value &&
           (maintenance == null || !websiteJwtExpired(cached.access, skew: 120)) &&
-          (site == 'twinmind' ? !websiteJwtExpired(cached.access, skew: 30)
+          (site != 'copilot-m365-web' ? !websiteJwtExpired(cached.access, skew: 30)
               : m365Route(cached.access) != null)) {
         return cached.access;
       }
-      if (site == 'twinmind' ? !twinAuthorization.configured : !webAuthorization.configured) {
+      if ((site == 'twinmind' && !twinAuthorization.configured) ||
+          (site == 'copilot-m365-web' && !webAuthorization.configured)) {
         throw const LlmAccountConnectorException();
       }
       try {
@@ -7432,18 +7436,21 @@ class LlmAccountConnectorService {
         }
       }
     }
-    if (account.connectorType == 'twinmind' && account.authType == 'session_token' &&
+    if (const {'kimi-web', 'twinmind'}.contains(account.connectorType) && account.authType == 'session_token' &&
         secret != null && secret.startsWith('{')) {
-      return _importTwinMind(account, secret);
+      return _importWebsiteGrant(account, secret);
     }
     return _saveAccount(account, secret: secret, traeCallbackIssued: traeCallbackIssued,
         cookieDeadlines: Map.unmodifiable(cookieDeadlines));
   }
 
-  Future<LlmAccount> _importTwinMind(LlmAccount account, String secret) async {
+  Future<LlmAccount> _importWebsiteGrant(LlmAccount account, String secret) async {
       final client = graphHttp();
       try {
-        final grant = await twinAuthorization.connect(client, secret);
+        _websiteSessionBinding(account);
+        final grant = account.connectorType == 'kimi-web'
+            ? await renewKimiWeb(client, secret, importing: true)
+            : await twinAuthorization.connect(client, secret);
         final saved = await _saveAccount(account, secret: grant.stored, webGrant: grant);
         _webAccess[saved.credentialRef!] = grant;
         return saved;
@@ -7544,16 +7551,18 @@ class LlmAccountConnectorService {
         (record) => record['id'] == account.id,
       );
       final previous = index < 0 ? null : currentRecords[index];
-      if (webGrant != null && account.connectorType == 'twinmind' &&
+      if (webGrant != null && const {'twinmind', 'kimi-web'}.contains(account.connectorType) &&
           (previous != null || account.credentialRef != null)) {
         final ref = account.credentialRef;
         if (previous == null || ref == null || previous['credentialRef'] != ref ||
-            previous['connectorType'] != 'twinmind' || previous['authType'] != 'session_token' ||
+            previous['connectorType'] != account.connectorType || previous['authType'] != 'session_token' ||
             !ref.startsWith(_websiteSessionBinding(account))) {
           throw const LlmAccountConnectorException();
         }
         final prior = await credentialStore.read(ref);
-        if (prior == null || !twinAuthorization.matchesPrevious(prior, webGrant)) {
+        if (prior == null || !(account.connectorType == 'kimi-web'
+            ? sameKimiUser(prior, webGrant)
+            : twinAuthorization.matchesPrevious(prior, webGrant))) {
           throw const LlmAccountConnectorException();
         }
       }
@@ -7739,7 +7748,7 @@ class LlmAccountConnectorService {
         }
         // Previously routed turns must never inherit a replacement Cookie.
         if (secret != null &&
-            (reconnectWeb || (webGrant != null && account.connectorType == 'twinmind' && previousReference != null) ||
+            (reconnectWeb || (webGrant != null && const {'twinmind', 'kimi-web'}.contains(account.connectorType) && previousReference != null) ||
               binding == null || !reference.startsWith(binding) ||
                 ((account.authType == 'cookie' || _websiteSessions.contains(account.connectorType)) && previousReference != null &&
                     await credentialStore.read(previousReference) != secret))) {

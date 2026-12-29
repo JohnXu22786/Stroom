@@ -37,6 +37,7 @@ String? siteLoginCookie(String host, Map<Object?, Object?>? fields) {
     'www.poe.com' => fields.length == 1 && fields.containsKey('p-b'),
     'www.perplexity.ai' => validPerplexityCookie(cookie),
     'zenmux.ai' => fields.length == 1 && fields.containsKey('ctoken'),
+    'v0.dev' => fields.length == 1 && fields.containsKey('__vercel_session'),
     'conol.ai' => fields.length == 1 && fields.containsKey('__Secure-better-auth.session_token'),
     'yuanbao.tencent.com' => fields.length == 2 &&
         fields.containsKey('hy_user') && fields.containsKey('hy_token'),
