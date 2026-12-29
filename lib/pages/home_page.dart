@@ -67,6 +67,7 @@ class HomePage extends ConsumerStatefulWidget {
 
 class _HomePageState extends ConsumerState<HomePage> {
   final _chatNavigatorKey = GlobalKey<NavigatorState>();
+  final _chatRouteObserver = ConversationRouteObserver();
   bool _chatOpened = false;
   final _openMediaSelectionDialogs = <String>{};
   final _dismissedMediaSelectionDialogs = <String>{};

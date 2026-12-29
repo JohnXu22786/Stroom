@@ -17,7 +17,7 @@ String formatTemporaryCountdown(Duration remaining) {
   return '$minuteText:$secondText';
 }
 
-/// 临时对话的黄色倒计时胶囊：显示剩余时间的 MM:SS（如 60:00、12:31）。
+/// 临时对话的琥珀色倒计时胶囊：总分钟与秒数（如 60:00、12:31）。
 ///
 /// 只有本胶囊监听 [temporaryCountdownTickProvider]（每秒递增），因此
 /// 倒计时刷新不会整秒重建对话列表/聊天页。颜色用低透明度的琥珀色，
@@ -25,7 +25,8 @@ String formatTemporaryCountdown(Duration remaining) {
 class TemporaryCountdownCapsule extends ConsumerStatefulWidget {
   const TemporaryCountdownCapsule({
     super.key,
-    required this.expiresAt,
+    this.expiresAt,
+    this.staticRemaining,
     this.pausedRemainingMilliseconds,
     this.animationKey = 0,
     this.animateOnMount = false,
@@ -33,7 +34,10 @@ class TemporaryCountdownCapsule extends ConsumerStatefulWidget {
   });
 
   /// 倒计时过期时间点（如 [kTemporaryConversationDuration] 之后）。
-  final DateTime expiresAt;
+  final DateTime? expiresAt;
+  /// Full configured duration shown while the conversation is visible.
+  /// Static capsules do not subscribe to the per-second ticker.
+  final Duration? staticRemaining;
   final int? pausedRemainingMilliseconds;
   final int animationKey;
   final bool animateOnMount;
@@ -127,16 +131,20 @@ class _TemporaryCountdownCapsuleState
   @override
   Widget build(BuildContext context) {
     final ref = this.ref;
-    ref.watch(temporaryCountdownTickProvider);
+    if (widget.staticRemaining == null) {
+      ref.watch(temporaryCountdownTickProvider);
+    }
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // 向上取整到秒：刚开启时显示完整的 60:00，归零后显示 00:00，
+    // 向上取整到秒：刚开启时显示完整的配置时长，归零后显示 00:00，
     // 随后由过期清理删除。
-    final remaining = widget.pausedRemainingMilliseconds == null
-        ? widget.expiresAt.difference(DateTime.now())
-        : Duration(milliseconds: widget.pausedRemainingMilliseconds!);
+    final remaining = widget.staticRemaining ??
+        (widget.pausedRemainingMilliseconds == null
+            ? widget.expiresAt?.difference(DateTime.now()) ?? Duration.zero
+            : Duration(milliseconds: widget.pausedRemainingMilliseconds!));
     final text = formatTemporaryCountdown(remaining);
-    final isNearExpiry = remaining <= const Duration(minutes: 5);
+    final isNearExpiry = widget.staticRemaining == null &&
+        remaining <= const Duration(minutes: 5);
     final accent =
         isNearExpiry ? Theme.of(context).colorScheme.error : Colors.amber;
 

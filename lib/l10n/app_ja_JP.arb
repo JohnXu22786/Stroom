@@ -399,7 +399,7 @@
   "conversationKeep": "会話を保持",
   "conversationTemporaryStatus": "一時",
   "conversationTemporaryWarning": "まもなく期限切れ",
-  "conversationTemporaryExplanation": "この会話は1時間後に削除されます。メッセージを送信するとタイマーがリセットされます。一時モードをオフにすると会話を保持できます。",
+  "conversationTemporaryExplanation": "一時モードを有効にすると、すぐにタイマーが表示されます。会話を離れるとカウントダウンが始まり、選択した時間が経過すると削除されます。一時モードをオフにすると会話を保持できます。",
   "conversationEnableTemporary": "一時モードを有効にする",
   "chatLoadingConversation": "会話を読み込み中…",
   "chatEmptyConversation": "メッセージを送信して会話を始めましょう。",

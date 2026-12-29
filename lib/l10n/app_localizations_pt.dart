@@ -1475,7 +1475,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get conversationTemporaryExplanation =>
-      'Esta conversa será excluída após uma hora. Cada mensagem reinicia o temporizador. Desative o modo temporário para mantê-la.';
+      'Ao ativar o modo temporário, uma cápsula do temporizador aparece imediatamente. A contagem começa ao sair da conversa, que é excluída ao fim do prazo escolhido. Desative o modo temporário para mantê-la.';
 
   @override
   String get conversationEnableTemporary => 'Ativar modo temporário';
@@ -14670,7 +14670,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get conversationTemporaryExplanation =>
-      'Esta conversa será excluída após uma hora. Cada mensagem reinicia o temporizador. Desative o modo temporário para mantê-la.';
+      'Ao ativar o modo temporário, uma cápsula do temporizador aparece imediatamente. A contagem começa ao sair da conversa, que é excluída ao fim do prazo escolhido. Desative o modo temporário para mantê-la.';
 
   @override
   String get conversationEnableTemporary => 'Ativar modo temporário';

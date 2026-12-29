@@ -201,6 +201,11 @@ extension _HomePageNavigationExt on _HomePageState {
   Widget _buildChatOrAssistantPage() {
     return Navigator(
       key: _chatNavigatorKey,
+      // ChatPage observes this retained navigator's routes so pushing a full
+      // page over it starts temporary retention. Popup routes are ignored by
+      // the observer and do not count as leaving the conversation. This must
+      // be distinct from rootRouteObserver, which belongs to MaterialApp.
+      observers: [_chatRouteObserver],
       initialRoute: '/chat',
       // Generate exactly one root, avoiding Flutter's implicit '/' ancestor.
       onGenerateInitialRoutes: (navigator, initialRoute) {
@@ -229,12 +234,18 @@ extension _HomePageNavigationExt on _HomePageState {
               // message, a heavy cost on every rebuild. (HomePage itself
               // no longer rebuilds per keyboard frame — see home_page.dart
               // _isPortrait.)
-              builder: (_) => const ChatPage(ensureTopic: true),
+              builder: (_) => ConversationRouteObserverScope(
+                observer: _chatRouteObserver,
+                child: const ChatPage(ensureTopic: true),
+              ),
               settings: settings,
             );
           default:
             return MaterialPageRoute(
-              builder: (_) => const ChatPage(ensureTopic: true),
+              builder: (_) => ConversationRouteObserverScope(
+                observer: _chatRouteObserver,
+                child: const ChatPage(ensureTopic: true),
+              ),
               settings: settings,
             );
         }

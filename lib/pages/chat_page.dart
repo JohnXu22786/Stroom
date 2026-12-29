@@ -52,6 +52,7 @@ import '../services/chat_adapter.dart';
 import '../services/skill_tool_service.dart';
 import '../services/skill_library.dart';
 import '../providers/conversation_provider.dart';
+import '../providers/temporary_conversation_settings_provider.dart';
 import '../providers/chat_stream_provider.dart';
 import '../providers/chat_manager_provider.dart';
 import '../services/chat_stream_manager.dart'
@@ -77,6 +78,8 @@ import 'message_search_page.dart';
 import 'assistant_selection_page.dart'
     show
         ChatTabVisibility,
+        ConversationRouteObserver,
+        ConversationRouteObserverScope,
         RootRouteVisibilityScope,
         showAssistantFullEditDialog,
         showCreateAssistantDialog,
@@ -190,7 +193,7 @@ List<ChatMessage> mergeStreamingHistory(
 }
 
 class _ChatPageState extends ConsumerState<ChatPage>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, RouteAware {
   // The keyed Chat child is replaced during the first history load. Keep its
   // web cache alive across those replacements. CrossCache starts an unawaited
   // IndexedDB open in its constructor, so it is shared for the app lifetime.
@@ -576,6 +579,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
   @override
   void initState() {
     super.initState();
+    _temporaryConversationNotifier = ref.read(conversationsProvider.notifier);
     WidgetsBinding.instance.addObserver(this);
     _currentUser = User(id: 'user1', name: 'You');
     _aiUser = User(id: 'ai1', name: 'Stroom');
@@ -611,6 +615,15 @@ class _ChatPageState extends ConsumerState<ChatPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    if (_visibilityRoute != null) {
+      _visibilityRouteObserver?.unsubscribe(this);
+    }
+    final departingConversationId = _trackedTemporaryConversationId;
+    if (departingConversationId != null &&
+        _trackedTemporaryConversationVisible == true) {
+      unawaited(_temporaryConversationNotifier
+          ?.setTemporaryConversationVisible(departingConversationId, false));
+    }
     // 使进行中的加载失效：卡在 0.5 秒最少显示延迟里的加载在延迟结束后
     // 不得再向已 dispose 的控制器插入消息。
     _loadMoreGeneration++;
@@ -685,10 +698,29 @@ class _ChatPageState extends ConsumerState<ChatPage>
   }
 
   bool _chatTabVisible = true;
+  bool _appIsResumed = true;
+  String? _trackedTemporaryConversationId;
+  bool? _trackedTemporaryConversationVisible;
+  ConversationsNotifier? _temporaryConversationNotifier;
+  ModalRoute<dynamic>? _visibilityRoute;
+  ConversationRouteObserver? _visibilityRouteObserver;
+  bool _routeIsVisible = true;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    final routeObserver = ConversationRouteObserverScope.of(context);
+    if (!identical(route, _visibilityRoute) ||
+        !identical(routeObserver, _visibilityRouteObserver)) {
+      if (_visibilityRoute != null) {
+        _visibilityRouteObserver?.unsubscribe(this);
+      }
+      _visibilityRoute = route;
+      _visibilityRouteObserver = routeObserver;
+      _routeIsVisible = route?.isCurrent ?? true;
+      if (route != null) routeObserver.subscribe(this, route);
+    }
     final visible = ChatTabVisibility.of(context);
     // Reordering in Settings only writes preferences. The retained Chat
     // route receives no provider update when just the order changes.
@@ -697,12 +729,68 @@ class _ChatPageState extends ConsumerState<ChatPage>
   }
 
   @override
-  Widget build(BuildContext context) {
-    final isChatVisible =
+  void didPushNext() => _setChatRouteVisibility(false);
+
+  @override
+  void didPopNext() => _setChatRouteVisibility(true);
+
+  void _setChatRouteVisibility(bool visible) {
+    if (_routeIsVisible == visible) return;
+    _routeIsVisible = visible;
+    final activeId = ref.read(activeConversationIdProvider);
+    if (activeId != null) {
+      unawaited(_temporaryConversationNotifier
+          ?.setTemporaryConversationVisible(activeId, visible && _appIsResumed &&
+              _chatTabVisible && RootRouteVisibilityScope.of(context)));
+    }
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive) return;
+    final resumed = state == AppLifecycleState.resumed;
+    if (_appIsResumed == resumed) return;
+    _appIsResumed = resumed;
+    final visible = resumed && _routeIsVisible &&
         ChatTabVisibility.of(context) && RootRouteVisibilityScope.of(context);
+    final activeId = ref.read(activeConversationIdProvider);
+    final previousId = _trackedTemporaryConversationId;
+    _trackedTemporaryConversationId = activeId;
+    _trackedTemporaryConversationVisible = visible;
+    final notifier = _temporaryConversationNotifier;
+    if (previousId != null && previousId != activeId) {
+      unawaited(notifier?.setTemporaryConversationVisible(previousId, false));
+    }
+    if (activeId != null) {
+      unawaited(notifier?.setTemporaryConversationVisible(activeId, visible));
+    }
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isChatVisible = _routeIsVisible && ChatTabVisibility.of(context) &&
+        RootRouteVisibilityScope.of(context) && _appIsResumed;
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final activeId = ref.watch(activeConversationIdProvider);
+    if (activeId != _trackedTemporaryConversationId ||
+        isChatVisible != _trackedTemporaryConversationVisible) {
+      final previousId = _trackedTemporaryConversationId;
+      _trackedTemporaryConversationId = activeId;
+      _trackedTemporaryConversationVisible = isChatVisible;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final notifier = ref.read(conversationsProvider.notifier);
+        if (previousId != null && previousId != activeId) {
+          unawaited(notifier.setTemporaryConversationVisible(previousId, false));
+        }
+        if (activeId != null) {
+          unawaited(notifier.setTemporaryConversationVisible(activeId, isChatVisible));
+        }
+      });
+    }
     final streamingConvs = ref.watch(streamingConversationsProvider);
     final isStreaming = activeId != null && streamingConvs.contains(activeId);
     final streamingMsgId =

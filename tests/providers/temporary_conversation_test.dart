@@ -1,6 +1,6 @@
 // Tests for the temporary conversation feature:
 //   - toggleTemporary enable/disable semantics
-//   - countdown pause while a response is in progress and reset on completion
+//   - retention transitions, streaming holds, and persisted expiry recovery
 //   - serialization round-trip
 //   - automatic deletion when the 1h window elapses
 //   - the per-second UI ticker lifecycle
@@ -15,6 +15,7 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/models/chat_message.dart';
 import 'package:stroom/providers/conversation_provider.dart';
+import 'package:stroom/providers/chat_stream_provider.dart';
 import 'package:stroom/services/storage_service.dart';
 import 'package:stroom/widgets/science/science_renderer.dart';
 import 'package:stroom/widgets/science/science_cache_native.dart';
@@ -93,9 +94,12 @@ void main() {
   });
 
   group('toggleTemporary', () {
-    test('enabling sets isTemporary and a ~1h expiry', () async {
+    test('enabling from a list starts the configured retention window', () async {
       final container = _createContainer(initialState: [_conv('c1')]);
       addTearDown(container.dispose);
+      SharedPreferences.setMockInitialValues({
+        'temporary_conversation_duration_minutes': 15,
+      });
       final notifier = container.read(conversationsProvider.notifier);
 
       await notifier.toggleTemporary('c1');
@@ -106,9 +110,97 @@ void main() {
       final remaining = conv.temporaryExpiresAt!.difference(DateTime.now());
       expect(
         remaining.inMinutes,
-        greaterThanOrEqualTo(kTemporaryConversationDuration.inMinutes - 1),
+        greaterThanOrEqualTo(14),
       );
-      expect(remaining.inHours, lessThanOrEqualTo(1));
+      expect(remaining.inMinutes, lessThanOrEqualTo(15));
+    });
+
+    test('enabling in the visible conversation arms without a deadline', () async {
+      final container = _createContainer(initialState: [_conv('visible')]);
+      addTearDown(container.dispose);
+      final notifier = container.read(conversationsProvider.notifier);
+
+      await notifier.toggleTemporary('visible', conversationVisible: true);
+
+      final conversation = container.read(conversationsProvider).single;
+      expect(conversation.isTemporary, isTrue);
+      expect(conversation.temporaryExpiresAt, isNull);
+    });
+
+    test('departure during enable preference load starts the deadline', () async {
+      final container = _createContainer(initialState: [_conv('visible')]);
+      addTearDown(container.dispose);
+      final notifier = container.read(conversationsProvider.notifier);
+
+      final enabling = notifier.toggleTemporary(
+        'visible',
+        conversationVisible: true,
+      );
+      final leaving = notifier.setTemporaryConversationVisible('visible', false);
+      await Future.wait([enabling, leaving]);
+
+      final conversation = container.read(conversationsProvider).single;
+      expect(conversation.isTemporary, isTrue);
+      expect(conversation.temporaryExpiresAt, isNotNull);
+    });
+
+    test('leaving starts one deadline and returning before expiry cancels it', () async {
+      final container = _createContainer(
+        initialState: [_conv('visible', isTemporary: true)],
+      );
+      addTearDown(container.dispose);
+      final notifier = container.read(conversationsProvider.notifier);
+
+      await notifier.setTemporaryConversationVisible('visible', false);
+      final deadline =
+          container.read(conversationsProvider).single.temporaryExpiresAt;
+      expect(deadline, isNotNull);
+      await notifier.setTemporaryConversationVisible('visible', false);
+      expect(container.read(conversationsProvider).single.temporaryExpiresAt, deadline);
+
+      await notifier.setTemporaryConversationVisible('visible', true);
+      expect(container.read(conversationsProvider).single.temporaryExpiresAt, isNull);
+    });
+
+    test('departure and return deadlines are persisted immediately', () async {
+      SharedPreferences.setMockInitialValues({
+        'conversations': jsonEncode([_conv('persisted').toMap()]),
+      });
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(conversationsProvider.notifier);
+      await notifier.ready;
+
+      await notifier.toggleTemporary('persisted', conversationVisible: true);
+      await notifier.setTemporaryConversationVisible('persisted', false);
+      var saved = jsonDecode(
+        (await SharedPreferences.getInstance()).getString('conversations')!,
+      ) as List;
+      expect(saved.single['temporaryExpiresAt'], isA<String>());
+
+      await notifier.setTemporaryConversationVisible('persisted', true);
+      saved = jsonDecode(
+        (await SharedPreferences.getInstance()).getString('conversations')!,
+      ) as List;
+      expect(saved.single, isNot(contains('temporaryExpiresAt')));
+    });
+
+    test('visibility changes do not update unrelated conversations', () async {
+      final container = _createContainer(initialState: [_conv('ordinary')]);
+      addTearDown(container.dispose);
+      var notifications = 0;
+      final subscription = container.listen(conversationsProvider, (_, _) {
+        notifications++;
+      });
+      addTearDown(subscription.close);
+      final original = container.read(conversationsProvider);
+
+      await container
+          .read(conversationsProvider.notifier)
+          .setTemporaryConversationVisible('ordinary', false);
+
+      expect(container.read(conversationsProvider), same(original));
+      expect(notifications, 0);
     });
 
     test('disabling clears isTemporary and the expiry', () async {
@@ -146,8 +238,8 @@ void main() {
     });
   });
 
-  group('countdown pause and completion', () {
-    test('pause persists remaining time and prevents expiry cleanup', () async {
+  group('streaming retention', () {
+    test('expired temporary conversation is retained only while streaming', () async {
       final container = _createContainer(
         initialState: [
           _conv(
@@ -159,23 +251,20 @@ void main() {
       );
       addTearDown(container.dispose);
       final notifier = container.read(conversationsProvider.notifier);
-      final priorUpdatedAt =
-          container.read(conversationsProvider).single.updatedAt;
+      container.read(streamingConversationsProvider.notifier).state = {'c1'};
 
       await notifier.pauseTemporaryCountdown('c1');
       final conv = container.read(conversationsProvider).single;
-      expect(conv.updatedAt.isAfter(priorUpdatedAt), isTrue);
-      expect(conv.temporaryPausedRemainingMilliseconds, 0);
-      expect(
-        Conversation.fromMap(conv.toMap()).temporaryPausedRemainingMilliseconds,
-        0,
-      );
+      expect(conv.temporaryPausedRemainingMilliseconds, isNull);
       await notifier.checkTemporaryExpiryNow();
       expect(container.read(conversationsProvider), hasLength(1));
+      container.read(streamingConversationsProvider.notifier).state = {};
+      await notifier.finishTemporaryCountdown('c1', successful: true);
+      expect(container.read(conversationsProvider), isEmpty);
     });
 
     test(
-      'success resets the timer while failure restores the remaining time',
+      'reply success and failure never extend the departure deadline',
       () async {
         final expiresAt = DateTime.now().add(const Duration(minutes: 17));
         final container = _createContainer(
@@ -186,19 +275,12 @@ void main() {
 
         await notifier.pauseTemporaryCountdown('c1');
         await notifier.finishTemporaryCountdown('c1', successful: false);
-        var conv = container.read(conversationsProvider).single;
-        final restoredRemaining = conv.temporaryExpiresAt!.difference(
-          DateTime.now(),
-        );
-        expect(restoredRemaining.inMinutes, greaterThanOrEqualTo(16));
-        expect(restoredRemaining.inMinutes, lessThanOrEqualTo(17));
-        expect(conv.temporaryPausedRemainingMilliseconds, isNull);
+        final conv = container.read(conversationsProvider).single;
+        expect(conv.temporaryExpiresAt, expiresAt);
 
         await notifier.pauseTemporaryCountdown('c1');
         await notifier.finishTemporaryCountdown('c1', successful: true);
-        conv = container.read(conversationsProvider).single;
-        final remaining = conv.temporaryExpiresAt!.difference(DateTime.now());
-        expect(remaining.inMinutes, greaterThanOrEqualTo(59));
+        expect(container.read(conversationsProvider).single.temporaryExpiresAt, expiresAt);
         expect(conv.temporaryPausedRemainingMilliseconds, isNull);
       },
     );
@@ -288,16 +370,15 @@ void main() {
       expect(restored.temporaryExpiresAt, isNull);
     });
 
-    test('isTemporary without a valid expiry normalizes to non-temporary', () {
-      // 数据损坏场景：isTemporary=true 但缺少/损坏 temporaryExpiresAt，
-      // 恢复成普通对话（否则会成为永不过期且让 1s tick 永不停止的记录）。
+    test('isTemporary without an expiry remains armed but not counting down', () {
+      // A visible temporary conversation has no deadline until it is left.
       final restored = Conversation.fromMap({
         'id': 'c1',
         'title': 't',
         'messages': <Map<String, dynamic>>[],
         'isTemporary': true,
       });
-      expect(restored.isTemporary, isFalse);
+      expect(restored.isTemporary, isTrue);
       expect(restored.temporaryExpiresAt, isNull);
     });
   });

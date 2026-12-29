@@ -1221,13 +1221,16 @@ extension _ConversationsNotifierPersistenceExt on ConversationsNotifier {
                     Map<String, dynamic>.from(item),
                   );
                   if (conversation.isTemporary &&
+                      conversation.temporaryExpiresAt != null &&
                       conversation.temporaryExpiryVersion <
                           kTemporaryConversationDurationVersion) {
                     // Version 0 records used a 24-hour window. Store the
                     // adjusted expiry and version in the same JSON write.
-                    conversation.temporaryExpiresAt = conversation
-                        .temporaryExpiresAt!
-                        .subtract(const Duration(hours: 23));
+                    if (conversation.temporaryExpiryVersion == 0) {
+                      conversation.temporaryExpiresAt = conversation
+                          .temporaryExpiresAt!
+                          .subtract(const Duration(hours: 23));
+                    }
                     conversation.temporaryExpiryVersion =
                         kTemporaryConversationDurationVersion;
                     item['temporaryExpiresAt'] =
@@ -1505,6 +1508,7 @@ extension _ConversationsNotifierPersistenceExt on ConversationsNotifier {
       // previous good save before _load completes.
       _loadHasRun = true;
       if (mounted) {
+        unawaited(_initializeRecoveredTemporaryDeadlines());
         // 启动临时对话 tick 并立即清理加载期间已到期的临时对话
         // （不等首轮 tick，避免过期对话在启动瞬间仍可见）。
         _syncTemporaryTimer();

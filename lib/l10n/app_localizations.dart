@@ -2518,7 +2518,7 @@ abstract class AppLocalizations {
   /// No description provided for @conversationTemporaryExplanation.
   ///
   /// In en, this message translates to:
-  /// **'This conversation will be deleted after one hour. Sending a message restarts the timer. Turn off temporary mode to keep it.'**
+  /// **'A timer capsule appears as soon as temporary mode is enabled. The countdown starts only after you leave the conversation, and it is deleted when the selected duration ends. Turn off temporary mode to keep it.'**
   String get conversationTemporaryExplanation;
 
   /// No description provided for @conversationEnableTemporary.

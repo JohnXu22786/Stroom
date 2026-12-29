@@ -5,6 +5,7 @@ import '../l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/conversation_provider.dart';
+import '../providers/temporary_conversation_settings_provider.dart';
 import '../services/attachment_storage.dart';
 import '../widgets/temporary_countdown_capsule.dart';
 import '../widgets/temporary_conversation_dialog.dart';
@@ -537,6 +538,7 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
     int index,
     String? activeId,
   ) {
+    final temporaryDuration = ref.watch(temporaryConversationDurationProvider);
     final leading = _selectionMode
         ? Checkbox(
             value: _selectedIds.contains(conv.id),
@@ -662,7 +664,7 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
     final countdownText = conv.temporaryPausedRemainingMilliseconds == null
         ? formatTemporaryCountdown(
             conv.temporaryExpiresAt?.difference(DateTime.now()) ??
-                Duration.zero,
+                temporaryDuration,
           )
         : formatTemporaryCountdown(
             Duration(milliseconds: conv.temporaryPausedRemainingMilliseconds!),
@@ -678,7 +680,6 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
             16 -
             (trailing == null ? 0 : trailingWidth + 16);
         final stackCountdown = conv.isTemporary &&
-            conv.temporaryExpiresAt != null &&
             TemporaryCountdownCapsule.measuredWidth(context, countdownText) +
                     48 >
                 inlineWidth;
@@ -691,10 +692,12 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
                     child: Icon(Icons.push_pin, size: 14, color: cs.primary),
                   ),
                 if (includeCountdown &&
-                    conv.isTemporary &&
-                    conv.temporaryExpiresAt != null)
+                    conv.isTemporary)
                   TemporaryCountdownCapsule(
-                    expiresAt: conv.temporaryExpiresAt!,
+                    expiresAt: conv.temporaryExpiresAt,
+                    staticRemaining: conv.temporaryExpiresAt == null
+                        ? temporaryDuration
+                        : null,
                     pausedRemainingMilliseconds:
                         conv.temporaryPausedRemainingMilliseconds,
                   ),
@@ -740,9 +743,12 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
                       ],
                     ),
                     const SizedBox(height: 4),
-                    if (conv.isTemporary && conv.temporaryExpiresAt != null)
+                    if (conv.isTemporary)
                       TemporaryCountdownCapsule(
-                        expiresAt: conv.temporaryExpiresAt!,
+                        expiresAt: conv.temporaryExpiresAt,
+                        staticRemaining: conv.temporaryExpiresAt == null
+                            ? temporaryDuration
+                            : null,
                         pausedRemainingMilliseconds:
                             conv.temporaryPausedRemainingMilliseconds,
                       ),

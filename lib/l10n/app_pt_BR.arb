@@ -411,7 +411,7 @@
   "conversationKeep": "Manter conversa",
   "conversationTemporaryStatus": "Temporária",
   "conversationTemporaryWarning": "Expira em breve",
-  "conversationTemporaryExplanation": "Esta conversa será excluída após uma hora. Cada mensagem reinicia o temporizador. Desative o modo temporário para mantê-la.",
+  "conversationTemporaryExplanation": "Ao ativar o modo temporário, uma cápsula do temporizador aparece imediatamente. A contagem começa ao sair da conversa, que é excluída ao fim do prazo escolhido. Desative o modo temporário para mantê-la.",
   "conversationEnableTemporary": "Ativar modo temporário",
   "chatLoadingConversation": "Carregando conversa…",
   "chatEmptyConversation": "Envie uma mensagem para iniciar a conversa.",

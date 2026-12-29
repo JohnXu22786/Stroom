@@ -1477,7 +1477,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get conversationTemporaryExplanation =>
-      'Dieses Gespräch wird nach einer Stunde gelöscht. Jede Nachricht startet den Timer neu. Schalte den temporären Modus aus, um das Gespräch zu behalten.';
+      'Beim Aktivieren erscheint sofort eine Timer-Kapsel. Der Countdown beginnt erst, wenn du das Gespräch verlässt, und es wird nach Ablauf der gewählten Dauer gelöscht. Schalte den temporären Modus aus, um es zu behalten.';
 
   @override
   String get conversationEnableTemporary => 'Temporären Modus aktivieren';
@@ -14675,7 +14675,7 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
 
   @override
   String get conversationTemporaryExplanation =>
-      'Dieses Gespräch wird nach einer Stunde gelöscht. Jede Nachricht startet den Timer neu. Schalte den temporären Modus aus, um das Gespräch zu behalten.';
+      'Beim Aktivieren erscheint sofort eine Timer-Kapsel. Der Countdown beginnt erst, wenn du das Gespräch verlässt, und es wird nach Ablauf der gewählten Dauer gelöscht. Schalte den temporären Modus aus, um es zu behalten.';
 
   @override
   String get conversationEnableTemporary => 'Temporären Modus aktivieren';

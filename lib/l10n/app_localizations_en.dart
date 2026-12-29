@@ -1460,7 +1460,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get conversationTemporaryExplanation =>
-      'This conversation will be deleted after one hour. Sending a message restarts the timer. Turn off temporary mode to keep it.';
+      'A timer capsule appears as soon as temporary mode is enabled. The countdown starts only after you leave the conversation, and it is deleted when the selected duration ends. Turn off temporary mode to keep it.';
 
   @override
   String get conversationEnableTemporary => 'Enable temporary mode';
@@ -14486,7 +14486,7 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get conversationTemporaryExplanation =>
-      'This conversation will be deleted after one hour. Sending a message restarts the timer. Turn off temporary mode to keep it.';
+      'A timer capsule appears as soon as temporary mode is enabled. The countdown starts only after you leave the conversation, and it is deleted when the selected duration ends. Turn off temporary mode to keep it.';
 
   @override
   String get conversationEnableTemporary => 'Enable temporary mode';

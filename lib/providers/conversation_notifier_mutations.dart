@@ -15,6 +15,40 @@ void _markTemporaryConversationUpdated(
 }
 
 extension ConversationsNotifierMutationsExt on ConversationsNotifier {
+  Future<void> _initializeRecoveredTemporaryDeadlines() async {
+    if (!mounted ||
+        !state.any((conversation) =>
+            conversation.isTemporary &&
+            !_visibleTemporaryConversationIds.contains(conversation.id) &&
+            conversation.temporaryExpiresAt == null &&
+            conversation.temporaryPausedRemainingMilliseconds == null)) {
+      return;
+    }
+    final duration = await _temporaryRetentionDuration();
+    if (!mounted) return;
+    final now = DateTime.now();
+    var changed = false;
+    final recovered = state.map((conversation) {
+      if (conversation.isTemporary &&
+          !_visibleTemporaryConversationIds.contains(conversation.id) &&
+          conversation.temporaryExpiresAt == null &&
+          conversation.temporaryPausedRemainingMilliseconds == null) {
+        conversation.resetTemporaryExpiry(now, duration);
+        _markTemporaryConversationUpdated(conversation, now);
+        changed = true;
+      }
+      return conversation;
+    }).toList();
+    if (changed) {
+      state = recovered;
+      _syncTemporaryTimer();
+      await _persistNow();
+    }
+  }
+
+  Future<Duration> _temporaryRetentionDuration() =>
+      loadTemporaryConversationDuration();
+
   DateTime _nextConversationCheckpointTime(Iterable<String> conversationIds) {
     var timestamp = DateTime.now();
     for (final id in conversationIds) {
@@ -529,67 +563,118 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
 
   /// 开启/关闭临时对话模式。
   ///
-  /// 开启：从当前时刻起倒计时 [kTemporaryConversationDuration]（1 小时），
-  /// 到期自动删除；关闭：清除倒计时，对话本身保留。重新开启会得到
-  /// 一个全新的 1 小时窗口（倒计时的重置方式之一）。
-  Future<void> toggleTemporary(String id) async {
+  /// Enables a visible conversation without starting its countdown. Enabling
+  /// from a list starts the configured retention window immediately.
+  Future<void> toggleTemporary(String id, {bool conversationVisible = false}) async {
+    // Record the caller's initial visibility before awaiting preferences. A
+    // route or app lifecycle transition can arrive while that read is pending.
+    if (conversationVisible) {
+      _visibleTemporaryConversationIds.add(id);
+    } else {
+      _visibleTemporaryConversationIds.remove(id);
+    }
+    final duration = await _temporaryRetentionDuration();
+    final now = DateTime.now();
     state = state.map((c) {
       if (c.id != id) return c;
       final turnOn = !c.isTemporary;
       c.isTemporary = turnOn;
       if (turnOn) {
-        c.resetTemporaryExpiry(DateTime.now());
+        final isVisible = _visibleTemporaryConversationIds.contains(id);
+        c.temporaryExpiresAt = isVisible ? null : now.add(duration);
+        c.temporaryPausedRemainingMilliseconds = null;
+        c.temporaryExpiryVersion = kTemporaryConversationDurationVersion;
+        c.temporaryExpiryRevision++;
       } else {
+        _visibleTemporaryConversationIds.remove(id);
         c.temporaryExpiresAt = null;
         c.temporaryPausedRemainingMilliseconds = null;
       }
-      _markTemporaryConversationUpdated(c, DateTime.now());
+      _markTemporaryConversationUpdated(c, now);
       return c;
     }).toList();
     _syncTemporaryTimer();
     await Future.wait([
-      _persist(),
+      _persistNow(),
       ScienceRenderer.shared.forget({id})
     ]);
   }
 
-  /// Freezes the current one-hour countdown while a reply is being generated.
-  Future<void> pauseTemporaryCountdown(String id) async {
+  /// Starts a fresh deadline on departure and cancels it when the user returns
+  /// before expiry. An expired conversation can never be revived.
+  Future<void> setTemporaryConversationVisible(String id, bool visible) async {
     if (!mounted) return;
+    final request = (_temporaryVisibilityRequestById[id] ?? 0) + 1;
+    _temporaryVisibilityRequestById[id] = request;
+    if (visible) {
+      _visibleTemporaryConversationIds.add(id);
+    } else {
+      _visibleTemporaryConversationIds.remove(id);
+    }
+    final current =
+        state.where((conversation) => conversation.id == id).firstOrNull;
+    if (current == null || !current.isTemporary) return;
+    final needsDeadline = !visible && current.temporaryExpiresAt == null;
+    final duration = needsDeadline ? await _temporaryRetentionDuration() : null;
+    if (!mounted || _temporaryVisibilityRequestById[id] != request) return;
     final now = DateTime.now();
-    state = state.map((conversation) {
-      if (conversation.id == id) {
-        final wasPaused = conversation.temporaryPausedRemainingMilliseconds;
-        conversation.pauseTemporaryExpiry(now);
-        if (wasPaused == null &&
-            conversation.temporaryPausedRemainingMilliseconds != null) {
-          _markTemporaryConversationUpdated(conversation, now);
+    var changed = false;
+    final updated = state.map((conversation) {
+      if (conversation.id != id || !conversation.isTemporary) {
+        return conversation;
+      }
+      var conversationChanged = false;
+      if (visible) {
+        final expiresAt = conversation.temporaryExpiresAt;
+        if (expiresAt != null && expiresAt.isAfter(now)) {
+          conversation.temporaryExpiresAt = null;
+          conversationChanged = true;
         }
+        if (conversation.temporaryPausedRemainingMilliseconds != null) {
+          conversation.temporaryPausedRemainingMilliseconds = null;
+          conversationChanged = true;
+        }
+      } else if (conversation.temporaryExpiresAt == null) {
+        conversation.resetTemporaryExpiry(now, duration!);
+        conversationChanged = true;
+      }
+      if (conversationChanged) {
+        _markTemporaryConversationUpdated(conversation, now);
+        changed = true;
       }
       return conversation;
     }).toList();
-    await _persistNow();
+    if (changed) {
+      state = updated;
+      _syncTemporaryTimer();
+      await _persistNow();
+    }
+    unawaited(_checkTemporaryExpiry());
   }
 
-  /// Restarts the hour after a successful reply, or restores the time left
-  /// before sending when generation is cancelled or fails.
+  /// Holds an overdue conversation until an admitted generation completes.
+  Future<void> pauseTemporaryCountdown(String id) async {
+    if (!mounted) return;
+    _temporaryGenerationHoldsById.update(
+      id,
+      (count) => count + 1,
+      ifAbsent: () => 1,
+    );
+  }
+
+  /// Completion never restarts or extends the departure deadline.
   Future<void> finishTemporaryCountdown(
     String id, {
     required bool successful,
   }) async {
     if (!mounted) return;
-    final now = DateTime.now();
-    state = state.map((conversation) {
-      if (conversation.id == id) {
-        final wasPaused = conversation.temporaryPausedRemainingMilliseconds;
-        conversation.resumeTemporaryExpiry(now, successful: successful);
-        if (wasPaused != null) {
-          _markTemporaryConversationUpdated(conversation, now);
-        }
-      }
-      return conversation;
-    }).toList();
-    await _persistNow();
+    final holds = _temporaryGenerationHoldsById[id] ?? 0;
+    if (holds <= 1) {
+      _temporaryGenerationHoldsById.remove(id);
+    } else {
+      _temporaryGenerationHoldsById[id] = holds - 1;
+    }
+    unawaited(_checkTemporaryExpiry());
   }
 
   /// A process restart ends any in-flight generation. Continue paused
@@ -607,7 +692,7 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     state = state.map((conversation) {
       if (conversation.isTemporary &&
           conversation.temporaryPausedRemainingMilliseconds != null) {
-        conversation.resumeTemporaryExpiry(resumedAt, successful: false);
+        conversation.resumeTemporaryExpiry(resumedAt);
         _markTemporaryConversationUpdated(conversation, resumedAt);
         changed = true;
       }

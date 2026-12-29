@@ -399,7 +399,7 @@
   "conversationKeep": "Conservar conversación",
   "conversationTemporaryStatus": "Temporal",
   "conversationTemporaryWarning": "Caduca pronto",
-  "conversationTemporaryExplanation": "Esta conversación se eliminará después de una hora. Cada mensaje reinicia el temporizador. Desactiva el modo temporal para conservarla.",
+  "conversationTemporaryExplanation": "Al activar el modo temporal aparece una cápsula con el temporizador. La cuenta atrás empieza al salir de la conversación y se elimina cuando termina el plazo elegido. Desactiva el modo temporal para conservarla.",
   "conversationEnableTemporary": "Activar modo temporal",
   "chatLoadingConversation": "Cargando conversación…",
   "chatEmptyConversation": "Envía un mensaje para iniciar la conversación.",

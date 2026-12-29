@@ -395,7 +395,7 @@ void main() {
       expect(expiresAt, persistedExpiry);
     });
 
-    test('a current temporary state takes precedence over a stale opt-out', () {
+    test('a current temporary state is restored without resetting its deadline', () {
       final conversationMap = <String, dynamic>{'id': 'c1'};
       final startedAt = DateTime.parse('2026-10-03T11:30:00.000');
 
@@ -406,15 +406,12 @@ void main() {
         startedAt: startedAt,
       );
 
-      final expiresAt = DateTime.parse(
-        conversationMap['temporaryExpiresAt'] as String,
-      );
       expect(conversationMap['isTemporary'], isTrue);
       expect(wasTemporary, isTrue);
-      expect(expiresAt, startedAt.add(kTemporaryConversationDuration));
+      expect(conversationMap, isNot(contains('temporaryExpiresAt')));
     });
 
-    test('a new temporary conversation uses its captured state', () {
+    test('a new temporary conversation is restored without a send-time timer', () {
       final conversationMap = <String, dynamic>{'id': 'c1'};
       final startedAt = DateTime.parse('2026-10-03T11:30:00.000');
 
@@ -425,12 +422,9 @@ void main() {
         startedAt: startedAt,
       );
 
-      final expiresAt = DateTime.parse(
-        conversationMap['temporaryExpiresAt'] as String,
-      );
       expect(conversationMap['isTemporary'], isTrue);
       expect(wasTemporary, isTrue);
-      expect(expiresAt, startedAt.add(kTemporaryConversationDuration));
+      expect(conversationMap, isNot(contains('temporaryExpiresAt')));
     });
   });
 }

@@ -10,6 +10,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/models/assistant.dart';
 import 'package:stroom/pages/chat_page.dart';
+import 'package:stroom/pages/assistant_selection_page.dart'
+    show rootRouteObserver;
 import 'package:stroom/pages/home_page.dart';
 import 'package:stroom/providers/assistant_provider.dart';
 import 'package:stroom/providers/conversation_provider.dart';
@@ -47,6 +49,7 @@ Widget _navigationFixture() {
       providerEntriesProvider.overrideWith((ref) => ProviderEntriesNotifier()),
     ],
     child: MaterialApp(
+      navigatorObservers: [rootRouteObserver],
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       home: const HomePage(),

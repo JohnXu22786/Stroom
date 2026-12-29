@@ -1484,7 +1484,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get conversationTemporaryExplanation =>
-      'Esta conversación se eliminará después de una hora. Cada mensaje reinicia el temporizador. Desactiva el modo temporal para conservarla.';
+      'Al activar el modo temporal aparece una cápsula con el temporizador. La cuenta atrás empieza al salir de la conversación y se elimina cuando termina el plazo elegido. Desactiva el modo temporal para conservarla.';
 
   @override
   String get conversationEnableTemporary => 'Activar modo temporal';
@@ -14711,7 +14711,7 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
 
   @override
   String get conversationTemporaryExplanation =>
-      'Esta conversación se eliminará después de una hora. Cada mensaje reinicia el temporizador. Desactiva el modo temporal para conservarla.';
+      'Al activar el modo temporal aparece una cápsula con el temporizador. La cuenta atrás empieza al salir de la conversación y se elimina cuando termina el plazo elegido. Desactiva el modo temporal para conservarla.';
 
   @override
   String get conversationEnableTemporary => 'Activar modo temporal';

@@ -11,6 +11,12 @@ import 'package:stroom/l10n/app_localizations.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/models/chat_message.dart';
+import 'package:stroom/pages/assistant_selection_page.dart'
+    show
+        ConversationRouteObserver,
+        ConversationRouteObserverScope,
+        RootRouteVisibility,
+        rootRouteObserver;
 import 'package:stroom/pages/chat_page.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
@@ -32,8 +38,14 @@ Widget _appFor({
   Locale locale = const Locale('zh', 'CN'),
   Brightness brightness = Brightness.light,
   List<ChatMessage> messages = const [],
+  bool nestedNavigator = false,
+  bool temporaryHasDeadline = true,
+  int? temporaryDurationMinutes,
 }) {
-  SharedPreferences.setMockInitialValues({});
+  SharedPreferences.setMockInitialValues(temporaryDurationMinutes == null
+      ? {}
+      : {'temporary_conversation_duration_minutes': temporaryDurationMinutes});
+  final nestedRouteObserver = ConversationRouteObserver();
   return ProviderScope(
     overrides: [
       conversationsProvider.overrideWith((ref) {
@@ -44,11 +56,11 @@ Widget _appFor({
             title: convTitle,
             messages: messages,
             isTemporary: temporary,
-            temporaryExpiresAt: temporary
+            temporaryExpiresAt: temporary && temporaryHasDeadline
                 ? DateTime.now().add(const Duration(minutes: 20))
                 : null,
             temporaryPausedRemainingMilliseconds:
-                temporary ? 20 * 60 * 1000 : null,
+                temporary && temporaryHasDeadline ? 20 * 60 * 1000 : null,
           ),
         ];
         return notifier;
@@ -87,6 +99,7 @@ Widget _appFor({
       chatStreamManagerProvider.overrideWith((ref) => ChatStreamManager(null)),
     ],
     child: MaterialApp(
+      navigatorObservers: [rootRouteObserver],
       locale: locale,
       theme: ThemeData(
         fontFamily: 'Roboto',
@@ -108,7 +121,19 @@ Widget _appFor({
       ),
       home: DefaultTextStyle.merge(
         style: const TextStyle(fontFamily: 'Roboto'),
-        child: ChatPage(),
+        child: RootRouteVisibility(
+          child: nestedNavigator
+              ? ConversationRouteObserverScope(
+                  observer: nestedRouteObserver,
+                  child: Navigator(
+                    observers: [nestedRouteObserver],
+                    onGenerateInitialRoutes: (_, _) => [
+                      MaterialPageRoute<void>(builder: (_) => ChatPage()),
+                    ],
+                  ),
+                )
+              : ChatPage(),
+        ),
       ),
     ),
   );
@@ -327,6 +352,70 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('standalone chat observes the root navigator', (tester) async {
+    await tester.pumpWidget(_appFor(
+      activeId: 'standalone-lifecycle-chat',
+      convTitle: 'Standalone lifecycle',
+      temporary: true,
+    ));
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ChatPage)),
+    );
+    final rootNavigator = Navigator.of(
+      tester.element(find.byType(ChatPage)),
+      rootNavigator: true,
+    );
+
+    final fullPage = rootNavigator.push<void>(MaterialPageRoute<void>(
+      builder: (_) => const Scaffold(body: Text('Root full page')),
+    ));
+    await tester.pumpAndSettle();
+    expect(container.read(conversationsProvider).single.temporaryExpiresAt,
+        isNotNull);
+    rootNavigator.pop();
+    await tester.pumpAndSettle();
+    await fullPage;
+    expect(container.read(conversationsProvider).single.temporaryExpiresAt,
+        isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('visible 24-hour temporary capsule fits at large text scale', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(_appFor(
+      activeId: 'visible-24-hour-chat',
+      convTitle: 'Temporary conversation',
+      temporary: true,
+      temporaryHasDeadline: false,
+      temporaryDurationMinutes: 1440,
+      textScale: 4,
+      locale: const Locale('fr'),
+    ));
+    await tester.pumpAndSettle();
+
+    final capsuleFinder = find.byType(TemporaryCountdownCapsule);
+    expect(capsuleFinder, findsOneWidget);
+    expect(
+      tester.widget<Text>(
+        find.descendant(of: capsuleFinder, matching: find.byType(Text)),
+      ).data,
+      '1440:00',
+    );
+    expect(
+      tester.getSemantics(capsuleFinder).label,
+      contains('1440:00'),
+    );
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets(
     'switching to an existing temporary conversation does not replay its glow',
     (tester) async {
@@ -392,9 +481,88 @@ void main() {
       expect((capsule.decoration as BoxDecoration).boxShadow, isNull);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
+      container.dispose();
       await tester.pump(const Duration(milliseconds: 600));
     },
   );
+
+  testWidgets('pause and resume without a frame never starts an away timer',
+      (tester) async {
+    await tester.pumpWidget(
+      _appFor(activeId: 'lifecycle-chat', convTitle: 'Lifecycle', temporary: true),
+    );
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ChatPage)),
+    );
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(
+      container.read(conversationsProvider).single.temporaryExpiresAt,
+      isNull,
+    );
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('nested full page starts retention and popup does not',
+      (tester) async {
+    await tester.pumpWidget(_appFor(
+      activeId: 'nested-lifecycle-chat',
+      convTitle: 'Nested lifecycle',
+      temporary: true,
+      nestedNavigator: true,
+    ));
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ChatPage)),
+    );
+    final navigator = Navigator.of(tester.element(find.byType(ChatPage)));
+
+    final dialog = showDialog<void>(
+      context: tester.element(find.byType(ChatPage)),
+      builder: (_) => const AlertDialog(content: Text('Popup')),
+    );
+    await tester.pumpAndSettle();
+    expect(container.read(conversationsProvider).single.temporaryExpiresAt,
+        isNull);
+    Navigator.of(tester.element(find.byType(ChatPage)), rootNavigator: true)
+        .pop();
+    await tester.pumpAndSettle();
+    await dialog;
+
+    final rootFullPage =
+        Navigator.of(tester.element(find.byType(ChatPage)), rootNavigator: true)
+            .push<void>(MaterialPageRoute<void>(
+      builder: (_) => const Scaffold(body: Text('Root full page')),
+    ));
+    await tester.pumpAndSettle();
+    expect(container.read(conversationsProvider).single.temporaryExpiresAt,
+        isNotNull);
+    Navigator.of(tester.element(find.text('Root full page'))).pop();
+    await tester.pumpAndSettle();
+    await rootFullPage;
+    expect(container.read(conversationsProvider).single.temporaryExpiresAt,
+        isNull);
+
+    final fullPage = navigator.push<void>(MaterialPageRoute<void>(
+      builder: (_) => const Scaffold(body: Text('Full page')),
+    ));
+    await tester.pumpAndSettle();
+    expect(container.read(conversationsProvider).single.temporaryExpiresAt,
+        isNotNull);
+    navigator.pop();
+    await tester.pumpAndSettle();
+    await fullPage;
+    expect(container.read(conversationsProvider).single.temporaryExpiresAt,
+        isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets(
       'top bar toggles temporary mode on the current conversation '

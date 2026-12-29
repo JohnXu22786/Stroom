@@ -58,16 +58,6 @@ void _sanitizeFallbackRawPayloads(Map<String, dynamic> conversation) {
   }).toList();
 }
 
-void _resetTemporaryExpiryOnMap(
-  Map<String, dynamic> conversationMap,
-  DateTime startedAt,
-) {
-  final conversation = Conversation.fromMap(conversationMap)
-    ..isTemporary = true;
-  conversation.resetTemporaryExpiry(startedAt);
-  conversationMap.addAll(conversation.toMap());
-}
-
 @visibleForTesting
 bool? applyTemporaryCountdownFallback(
   Map<String, dynamic> conversationMap, {
@@ -87,7 +77,7 @@ bool? applyTemporaryCountdownFallback(
   if (wasTemporary == true) {
     if (conversationMap['isTemporary'] == true) return true;
     if (!persistedStateIsAuthoritative) {
-      _resetTemporaryExpiryOnMap(conversationMap, startedAt);
+      conversationMap['isTemporary'] = true;
       return true;
     }
 

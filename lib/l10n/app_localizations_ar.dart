@@ -1489,7 +1489,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get conversationTemporaryExplanation =>
-      'سيتم حذف هذه المحادثة بعد ساعة واحدة. تؤدي كل رسالة إلى إعادة تشغيل المؤقت. أوقف الوضع المؤقت للاحتفاظ بها.';
+      'عند تفعيل محادثة مؤقتة، تظهر كبسولة المؤقت فورًا. يبدأ العد التنازلي عند مغادرة المحادثة فقط، وتُحذف عند انتهاء المدة المحددة. أوقف الوضع المؤقت للاحتفاظ بها.';
 
   @override
   String get conversationEnableTemporary => 'تفعيل الوضع المؤقت';
@@ -14601,7 +14601,7 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get conversationTemporaryExplanation =>
-      'سيتم حذف هذه المحادثة بعد ساعة واحدة. تؤدي كل رسالة إلى إعادة تشغيل المؤقت. أوقف الوضع المؤقت للاحتفاظ بها.';
+      'عند تفعيل محادثة مؤقتة، تظهر كبسولة المؤقت فورًا. يبدأ العد التنازلي عند مغادرة المحادثة فقط، وتُحذف عند انتهاء المدة المحددة. أوقف الوضع المؤقت للاحتفاظ بها.';
 
   @override
   String get conversationEnableTemporary => 'تفعيل الوضع المؤقت';

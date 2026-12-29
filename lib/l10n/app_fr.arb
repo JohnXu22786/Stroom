@@ -411,7 +411,7 @@
   "conversationKeep": "Conserver la conversation",
   "conversationTemporaryStatus": "Temporaire",
   "conversationTemporaryWarning": "Expiration proche",
-  "conversationTemporaryExplanation": "Cette conversation sera supprimée après une heure. Chaque message redémarre le délai. Désactivez le mode temporaire pour la conserver.",
+  "conversationTemporaryExplanation": "Une capsule de minuterie apparaît dès l’activation du mode temporaire. Le compte à rebours commence en quittant la conversation, qui est supprimée à la fin de la durée choisie. Désactivez le mode temporaire pour la conserver.",
   "conversationEnableTemporary": "Activer le mode temporaire",
   "chatLoadingConversation": "Chargement de la conversation…",
   "chatEmptyConversation": "Envoyez un message pour commencer la conversation.",

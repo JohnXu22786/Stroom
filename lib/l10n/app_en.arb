@@ -411,7 +411,7 @@
   "conversationKeep": "Keep conversation",
   "conversationTemporaryStatus": "Temporary",
   "conversationTemporaryWarning": "Expiring soon",
-  "conversationTemporaryExplanation": "This conversation will be deleted after one hour. Sending a message restarts the timer. Turn off temporary mode to keep it.",
+  "conversationTemporaryExplanation": "A timer capsule appears as soon as temporary mode is enabled. The countdown starts only after you leave the conversation, and it is deleted when the selected duration ends. Turn off temporary mode to keep it.",
   "conversationEnableTemporary": "Enable temporary mode",
   "chatLoadingConversation": "Loading conversation…",
   "chatEmptyConversation": "Start the conversation by sending a message.",

@@ -1372,7 +1372,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get conversationTemporaryExplanation =>
-      '此对话将在一小时后删除。发送消息会重新计时。关闭临时模式即可保留对话。';
+      '开启临时模式后立即显示时间胶囊。离开对话后才开始倒计时，到达所选时长后自动删除。关闭临时模式即可保留对话。';
 
   @override
   String get conversationEnableTemporary => '开启临时模式';
@@ -13721,7 +13721,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get conversationTemporaryExplanation =>
-      '此对话将在一小时后删除。发送消息会重新计时。关闭临时模式即可保留对话。';
+      '开启临时模式后立即显示时间胶囊。离开对话后才开始倒计时，到达所选时长后自动删除。关闭临时模式即可保留对话。';
 
   @override
   String get conversationEnableTemporary => '开启临时模式';
