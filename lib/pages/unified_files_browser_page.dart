@@ -956,6 +956,18 @@ class _UnifiedFilesBrowserPageState
     );
   }
 
+  List<String> _importFailureDetails(
+    UnifiedImportResult result,
+    Iterable<String> collectionFailures,
+  ) => [
+    ...result.failures.map(
+      (failure) => failure.path.isEmpty
+          ? failure.message
+          : '${failure.path}: ${failure.message}',
+    ),
+    ...collectionFailures,
+  ];
+
   String _importSummary(
     AppLocalizations strings,
     UnifiedImportResult result, {
@@ -966,20 +978,59 @@ class _UnifiedFilesBrowserPageState
       result.importedFiles,
       result.importedFolders,
     );
-    final failures = [
-      ...result.failures.map(
-        (failure) => failure.path.isEmpty
-            ? failure.message
-            : '${failure.path}: ${failure.message}',
-      ),
-      ...collectionFailures,
-    ];
+    final failures = _importFailureDetails(result, collectionFailures);
     final details = failures.isEmpty
         ? summary
-        : '$summary · ${strings.fileManagerImportFailed(failures.length)} · '
-              '${strings.fileManagerImportError(failures.join('; '))}';
+        : '$summary · ${strings.fileManagerImportFailed(failures.length)}';
     if (refreshError == null) return details;
     return '$details · ${strings.fileManagerRefreshFailed(refreshError)}';
+  }
+
+  void _showImportFailureDetails(
+    AppLocalizations strings,
+    UnifiedImportResult result, {
+    Iterable<String> collectionFailures = const <String>[],
+    Object? refreshError,
+  }) {
+    final failures = _importFailureDetails(result, collectionFailures);
+    if (!mounted || failures.isEmpty) return;
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(strings.fileManagerImportFailed(failures.length)),
+        content: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(dialogContext).height * 0.55,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  strings.fileManagerFolderAndFilesCount(
+                    result.importedFiles,
+                    result.importedFolders,
+                  ),
+                ),
+                if (refreshError != null) ...[
+                  const SizedBox(height: 8),
+                  Text(strings.fileManagerRefreshFailed(refreshError)),
+                ],
+                const SizedBox(height: 12),
+                SelectableText(failures.join('\n\n')),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(strings.actionClose),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _importFiles({String? destination}) async {
@@ -1029,13 +1080,17 @@ class _UnifiedFilesBrowserPageState
         return;
       }
       _finishExchangeProgress();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            _importSummary(strings, result, refreshError: refreshError),
+      if (result.failures.isNotEmpty) {
+        _showImportFailureDetails(strings, result, refreshError: refreshError);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _importSummary(strings, result, refreshError: refreshError),
+            ),
           ),
-        ),
-      );
+        );
+      }
     } catch (error) {
       _finishExchangeProgress();
       if (mounted && active()) {
@@ -1105,18 +1160,22 @@ class _UnifiedFilesBrowserPageState
         return;
       }
       _finishExchangeProgress();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            _importSummary(
-              strings,
-              result,
-              collectionFailures: collectionFailures,
-              refreshError: refreshError,
+      if (result.failures.isNotEmpty || collectionFailures.isNotEmpty) {
+        _showImportFailureDetails(
+          strings,
+          result,
+          collectionFailures: collectionFailures,
+          refreshError: refreshError,
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _importSummary(strings, result, refreshError: refreshError),
             ),
           ),
-        ),
-      );
+        );
+      }
     } finally {
       _finishExchangeProgress();
       if (mounted) setState(() => _exchangeRunning = false);
