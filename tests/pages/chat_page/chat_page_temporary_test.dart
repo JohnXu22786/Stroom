@@ -30,6 +30,7 @@ Widget _appFor({
   bool configuredProvider = false,
   double textScale = 1,
   Locale locale = const Locale('zh', 'CN'),
+  Brightness brightness = Brightness.light,
   List<ChatMessage> messages = const [],
 }) {
   SharedPreferences.setMockInitialValues({});
@@ -87,7 +88,11 @@ Widget _appFor({
     ],
     child: MaterialApp(
       locale: locale,
-      theme: ThemeData(fontFamily: 'Roboto', useMaterial3: true),
+      theme: ThemeData(
+        fontFamily: 'Roboto',
+        useMaterial3: true,
+        brightness: brightness,
+      ),
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: [
         AppLocalizations.delegate,
@@ -407,36 +412,38 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('管理话题'), findsOneWidget);
-    expect(find.byIcon(Icons.timer_outlined), findsOneWidget);
-    expect(find.byIcon(Icons.timer), findsNothing);
+    expect(find.text('搜索消息'), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-temporary-toggle')), findsOneWidget);
+    expect(find.text('设为临时对话'), findsNothing);
     expect(find.byType(TemporaryCountdownCapsule), findsNothing);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.timer_outlined));
+    await tester.tap(find.byKey(const ValueKey('chat-temporary-toggle')));
     await tester.pumpAndSettle();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.textContaining('一小时后删除'), findsNothing);
 
     // Active temporary mode is visible without opening the menu.
-    expect(find.byIcon(Icons.timer), findsOneWidget);
-    expect(find.widgetWithIcon(IconButton, Icons.timer_outlined), findsNothing);
+    expect(find.byKey(const ValueKey('chat-temporary-toggle')), findsOneWidget);
     expect(find.byType(TemporaryCountdownCapsule), findsOneWidget);
     expect(find.text('临时'), findsNothing);
     expect(find.text('60:00'), findsOneWidget);
 
     // 再点一次关闭。
-    await tester.tap(find.byKey(const ValueKey('chat-more')));
-    await tester.pumpAndSettle();
-    expect(find.text('保留对话'), findsOneWidget);
-    await tester.tap(find.text('保留对话'));
+    await tester.tap(find.byKey(const ValueKey('chat-temporary-toggle')));
     await tester.pumpAndSettle();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
+    expect(find.byType(TemporaryCountdownCapsule), findsNothing);
     await tester.tap(find.byKey(const ValueKey('chat-more')));
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.timer_outlined), findsOneWidget);
-    expect(find.byIcon(Icons.timer), findsNothing);
+    expect(find.text('搜索消息'), findsOneWidget);
+    expect(find.text('保留对话'), findsNothing);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
     expect(find.byType(TemporaryCountdownCapsule), findsNothing);
 
     // 卸载页面释放 notifier 的周期性临时对话计时器。
@@ -444,7 +451,7 @@ void main() {
   });
 
   testWidgets(
-    'top-bar temp toggle is disabled without an active conversation',
+    'temporary is disabled but More search works without a conversation',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -459,12 +466,58 @@ void main() {
       await tester.pumpAndSettle();
       final button = tester.widget<PopupMenuItem<String>>(
         find.ancestor(
-            of: find.byIcon(Icons.timer_outlined),
+            of: find.byIcon(Icons.search),
             matching: find.byType(PopupMenuItem<String>)),
       );
-      expect(button.enabled, isFalse);
-      expect(find.byIcon(Icons.timer), findsNothing);
+      expect(button.enabled, isTrue);
+      expect(find.byKey(const ValueKey('chat-temporary-toggle')), findsOneWidget);
       expect(find.byType(TemporaryCountdownCapsule), findsNothing);
+      await tester.tap(find.text('搜索消息'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('关闭搜索'), findsOneWidget);
+      await tester.tap(find.byTooltip('关闭搜索'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('关闭搜索'), findsNothing);
     },
   );
+
+  testWidgets('wide dark toolbar keeps temporary and search actions in scope',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(900, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_appFor(
+      activeId: 'wide-chat',
+      convTitle: '宽屏对话',
+      brightness: Brightness.dark,
+    ));
+    await tester.pumpAndSettle();
+
+    final temporaryButton = find.byKey(const ValueKey('chat-temporary-toggle'));
+    expect(temporaryButton, findsOneWidget);
+    expect(tester.widget<IconButton>(temporaryButton).isSelected, isFalse);
+    expect(find.byIcon(Icons.search), findsNothing);
+    expect(find.byIcon(Icons.more_horiz), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('chat-title')));
+    await tester.pumpAndSettle();
+    expect(find.text('当前对话'), findsNothing);
+    expect(find.text('宽屏对话'), findsWidgets);
+    await tester.tap(find.text('关闭'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('chat-more')));
+    await tester.pumpAndSettle();
+    expect(find.text('搜索消息'), findsOneWidget);
+    expect(find.text('设为临时对话'), findsNothing);
+    await tester.tap(find.text('搜索消息'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('关闭搜索'), findsOneWidget);
+    await tester.tap(find.byTooltip('关闭搜索'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('关闭搜索'), findsNothing);
+
+    await tester.tap(temporaryButton);
+    await tester.pumpAndSettle();
+    expect(tester.widget<IconButton>(temporaryButton).isSelected, isTrue);
+    await tester.pumpWidget(const SizedBox());
+  });
 }
