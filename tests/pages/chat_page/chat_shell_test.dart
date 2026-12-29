@@ -121,6 +121,24 @@ Widget shell(
     );
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  testWidgets('composer retains floating clearance in short viewports',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(387, 516));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(shell(initialMessages: [
+      ChatMessage(id: 'last', role: 'assistant', content: 'Last message'),
+    ]));
+    await tester.pumpAndSettle();
+
+    final surface = find.byKey(const ValueKey('chat-composer-surface'));
+    final margin =
+        tester.widget<Container>(surface).margin!.resolve(TextDirection.ltr);
+    expect(margin.left, greaterThanOrEqualTo(8));
+    expect(margin.right, greaterThanOrEqualTo(8));
+    expect(margin.bottom, greaterThanOrEqualTo(8));
+    expect(find.text('Last message'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets(
       'assistant switch restores last open topic, creating only for an empty assistant',
       (tester) async {
