@@ -25030,4 +25030,62 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get attachmentExportContinue => 'Continuar backup';
+
+  @override
+  String get filesInvalidFolderName =>
+      'Digite um nome de pasta válido, sem caminho.';
+
+  @override
+  String get filesFilterAll => 'Todos';
+
+  @override
+  String get filesNew => 'Novo';
+
+  @override
+  String get filesNoMatchingItems => 'Nenhum item correspondente';
+
+  @override
+  String get filesLoading => 'Carregando…';
+
+  @override
+  String get filesUnifiedBrowser => 'Navegador de arquivos unificado';
+
+  @override
+  String get fileManagerSearchTitle => 'Pesquisar arquivos e pastas';
+
+  @override
+  String get fileManagerSearchName => 'Nome';
+
+  @override
+  String get fileManagerSearchAll => 'Pesquisar todos os arquivos';
+
+  @override
+  String get fileManagerSearch => 'Pesquisar';
+
+  @override
+  String get fileManagerOther => 'Outros';
+
+  @override
+  String get fileManagerFolders => 'Pastas';
+
+  @override
+  String get fileManagerExpand => 'Expandir pasta';
+
+  @override
+  String get fileManagerCollapse => 'Recolher pasta';
+
+  @override
+  String get fileManagerCopyPath => 'Copiar caminho';
+
+  @override
+  String get fileManagerLocate => 'Localizar item';
+
+  @override
+  String get fileManagerUnsupportedOpen =>
+      'Nenhum aplicativo pode abrir este tipo de arquivo.';
+
+  @override
+  String fileManagerOpenFailed(Object error) {
+    return 'Não foi possível abrir o arquivo: $error';
+  }
 }

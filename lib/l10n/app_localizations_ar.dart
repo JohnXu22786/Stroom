@@ -24946,4 +24946,61 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get attachmentExportContinue => 'متابعة النسخ الاحتياطي';
+
+  @override
+  String get filesInvalidFolderName => 'أدخل اسم مجلد صالحًا بدون مسار.';
+
+  @override
+  String get filesFilterAll => 'الكل';
+
+  @override
+  String get filesNew => 'جديد';
+
+  @override
+  String get filesNoMatchingItems => 'لا توجد عناصر مطابقة';
+
+  @override
+  String get filesLoading => 'جارٍ التحميل…';
+
+  @override
+  String get filesUnifiedBrowser => 'مستعرض الملفات الموحد';
+
+  @override
+  String get fileManagerSearchTitle => 'البحث عن الملفات والمجلدات';
+
+  @override
+  String get fileManagerSearchName => 'الاسم';
+
+  @override
+  String get fileManagerSearchAll => 'البحث في جميع الملفات';
+
+  @override
+  String get fileManagerSearch => 'بحث';
+
+  @override
+  String get fileManagerOther => 'أخرى';
+
+  @override
+  String get fileManagerFolders => 'المجلدات';
+
+  @override
+  String get fileManagerExpand => 'توسيع المجلد';
+
+  @override
+  String get fileManagerCollapse => 'طي المجلد';
+
+  @override
+  String get fileManagerCopyPath => 'نسخ المسار';
+
+  @override
+  String get fileManagerLocate => 'تحديد موقع العنصر';
+
+  @override
+  String get fileManagerUnsupportedOpen =>
+      'لا يوجد تطبيق يمكنه فتح هذا النوع من الملفات.';
+
+  @override
+  String fileManagerOpenFailed(Object error) {
+    return 'تعذر فتح الملف: $error';
+  }
 }
