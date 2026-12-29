@@ -31,6 +31,7 @@ import '../../services/llm_connector_model_catalog.dart';
 import '../../services/llm_credential_store.dart';
 import '../../services/llm_oauth_flow.dart';
 import '../../services/llm_oauth_loopback.dart';
+import '../../services/amazon_q_connector.dart';
 import '../../services/amazon_q_device.dart';
 import '../../services/llm_oauth_token_client.dart';
 import '../../services/zed_hosted_connector.dart';
@@ -1955,16 +1956,11 @@ class _LlmKiloDeviceAuthorization implements AiGatewayOAuthDeviceAuthorization, 
           ? const ['mb-auto/free']
           : kPinnedKiloCodeModels;
       final models = amazon != null
-          ? [
-              for (final model in amazon.models)
-                AiGatewayUpstreamModel(
-                  id: '${_account.id}:amazon-q:${model.upstreamModelId}',
-                  upstreamModelId: model.upstreamModelId,
-                  displayName: model.displayName,
-                  capabilities: model.capabilities,
-                  config: model.config,
-                ),
-            ]
+          ? AmazonQConnector.authorizedModels(
+              _account.id,
+              amazon.models,
+              _account.models.map(_legacyModel),
+            ).map(_gatewayModel).toList()
           : _account.models.isNotEmpty && _account.connectorType == 'kilocode'
           ? _account.models
           : [
