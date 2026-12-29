@@ -538,7 +538,9 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
     int index,
     String? activeId,
   ) {
-    final temporaryDuration = ref.watch(temporaryConversationDurationProvider);
+    final temporaryDuration = conv.isTemporary
+        ? ref.watch(temporaryConversationDurationProvider)
+        : null;
     final leading = _selectionMode
         ? Checkbox(
             value: _selectedIds.contains(conv.id),
@@ -664,7 +666,7 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
     final countdownText = conv.temporaryPausedRemainingMilliseconds == null
         ? formatTemporaryCountdown(
             conv.temporaryExpiresAt?.difference(DateTime.now()) ??
-                temporaryDuration,
+                temporaryDuration ?? Duration.zero,
           )
         : formatTemporaryCountdown(
             Duration(milliseconds: conv.temporaryPausedRemainingMilliseconds!),
@@ -696,7 +698,7 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
                   TemporaryCountdownCapsule(
                     expiresAt: conv.temporaryExpiresAt,
                     staticRemaining: conv.temporaryExpiresAt == null
-                        ? temporaryDuration
+                        ? temporaryDuration ?? Duration.zero
                         : null,
                     pausedRemainingMilliseconds:
                         conv.temporaryPausedRemainingMilliseconds,
@@ -747,7 +749,7 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
                       TemporaryCountdownCapsule(
                         expiresAt: conv.temporaryExpiresAt,
                         staticRemaining: conv.temporaryExpiresAt == null
-                            ? temporaryDuration
+                            ? temporaryDuration ?? Duration.zero
                             : null,
                         pausedRemainingMilliseconds:
                             conv.temporaryPausedRemainingMilliseconds,

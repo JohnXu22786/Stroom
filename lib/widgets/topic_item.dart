@@ -52,7 +52,9 @@ class TopicItem extends ConsumerWidget {
     final cs = Theme.of(context).colorScheme;
     final brightness = Theme.of(context).brightness;
     final isDark = brightness == Brightness.dark;
-    final temporaryDuration = ref.watch(temporaryConversationDurationProvider);
+    final temporaryDuration = topic.isTemporary
+        ? ref.watch(temporaryConversationDurationProvider)
+        : null;
     final statusBaseColor = isFailed
         ? cs.error
         : isUnread
@@ -70,7 +72,7 @@ class TopicItem extends ConsumerWidget {
     final countdownText = topic.temporaryPausedRemainingMilliseconds == null
         ? formatTemporaryCountdown(
             topic.temporaryExpiresAt?.difference(DateTime.now()) ??
-                temporaryDuration,
+                temporaryDuration ?? Duration.zero,
           )
         : formatTemporaryCountdown(
             Duration(milliseconds: topic.temporaryPausedRemainingMilliseconds!),
@@ -167,7 +169,7 @@ class TopicItem extends ConsumerWidget {
                               TemporaryCountdownCapsule(
                                 expiresAt: topic.temporaryExpiresAt,
                                 staticRemaining: topic.temporaryExpiresAt == null
-                                    ? temporaryDuration
+                                    ? temporaryDuration ?? Duration.zero
                                     : null,
                                 pausedRemainingMilliseconds:
                                     topic.temporaryPausedRemainingMilliseconds,
@@ -375,7 +377,7 @@ class TopicItem extends ConsumerWidget {
                     TemporaryCountdownCapsule(
                       expiresAt: topic.temporaryExpiresAt,
                       staticRemaining: topic.temporaryExpiresAt == null
-                          ? temporaryDuration
+                          ? temporaryDuration ?? Duration.zero
                           : null,
                       pausedRemainingMilliseconds:
                           topic.temporaryPausedRemainingMilliseconds,
