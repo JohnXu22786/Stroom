@@ -644,8 +644,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.descendant(of: find.byType(Dialog), matching: label),
         findsOneWidget);
-    final caption = find.text('Current conversation');
-    expect(tester.getRect(caption).top, inInclusiveRange(52, 135));
+    expect(find.text('Current conversation'), findsNothing);
     expect(
         find.descendant(
             of: find.byType(Dialog), matching: find.textContaining('Research')),

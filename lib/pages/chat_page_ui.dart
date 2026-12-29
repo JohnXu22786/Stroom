@@ -705,13 +705,6 @@ extension _ChatPageUiExt on _ChatPageState {
                       14, top.clamp(0.0, overlay.size.height / 4), 14, 12),
                   contentPadding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
                   content: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Text(l.searchCurrentConversation,
-                        style: Theme.of(ctx)
-                            .textTheme
-                            .bodySmall
-                            ?.copyWith(color: cs.onSurfaceVariant),
-                        textAlign: TextAlign.center),
-                    const SizedBox(height: 10),
                     Text(title,
                         textAlign: TextAlign.center,
                         style: Theme.of(ctx)
@@ -787,6 +780,13 @@ extension _ChatPageUiExt on _ChatPageState {
             .toggleTemporary(conversation.id);
       }
     }
+    final temporaryIcon = SvgPicture.asset(
+      'assets/icons/phosphor/detective_${isTemporary ? 'fill' : 'regular'}.svg',
+      width: 24,
+      height: 24,
+      colorFilter: ColorFilter.mode(cs.primary, BlendMode.srcIn),
+      excludeFromSemantics: true,
+    );
 
     final left = pill(Row(mainAxisSize: MainAxisSize.min, children: [
       if (back)
@@ -815,22 +815,13 @@ extension _ChatPageUiExt on _ChatPageState {
     final status =
         conversation == null ? null : _buildContextStatusLine(conversation.id);
     final right = pill(Row(mainAxisSize: MainAxisSize.min, children: [
-      if (wide)
-        IconButton(
-          icon: Icon(isTemporary ? Icons.timer : Icons.timer_outlined),
-          tooltip: isTemporary ? l.conversationKeep : l.conversationTemporary,
-          onPressed: conversation == null ? null : toggleTemporary,
-        ),
       IconButton(
-          icon: Icon(_isSearching ? Icons.search_off : Icons.search),
-          tooltip: l.chatSearchMessages,
-          onPressed: () => setState(() {
-                _isSearching = !_isSearching;
-                if (!_isSearching) {
-                  _searchMode = SearchMode.current;
-                  _liveMarkdownSearchPreviews.clear();
-                }
-              })),
+        key: const ValueKey('chat-temporary-toggle'),
+        isSelected: isTemporary,
+        icon: temporaryIcon,
+        tooltip: isTemporary ? l.conversationKeep : l.conversationTemporary,
+        onPressed: conversation == null ? null : toggleTemporary,
+      ),
       if (wide) newTopic,
       divider,
       if (conversation == null)
@@ -838,14 +829,22 @@ extension _ChatPageUiExt on _ChatPageState {
           key: const ValueKey('chat-more'),
           tooltip: l.assistantMoreActions,
           iconColor: cs.primary,
-          icon: Icon(!wide && isTemporary ? Icons.timer : Icons.more_horiz),
+          icon: const Icon(Icons.more_horiz),
+          onSelected: (action) {
+            if (action == 'search') {
+              setState(() {
+                _isSearching = true;
+                _searchMode = SearchMode.current;
+              });
+            }
+          },
           itemBuilder: (_) => [
             PopupMenuItem<String>(
-              enabled: false,
+              value: 'search',
               child: Row(children: [
-                Icon(Icons.timer_outlined, size: 20),
+                const Icon(Icons.search, size: 20),
                 const SizedBox(width: 12),
-                Flexible(child: ConstrainedText(l.conversationTemporary,
+                Flexible(child: ConstrainedText(l.chatSearchMessages,
                     maxLines: 1)),
               ]),
             ),
@@ -855,8 +854,7 @@ extension _ChatPageUiExt on _ChatPageState {
         IconButton(
           key: const ValueKey('chat-more'),
           tooltip: l.assistantMoreActions,
-          icon: Icon(!wide && isTemporary ? Icons.timer : Icons.more_horiz,
-              size: 24, color: cs.primary),
+          icon: const Icon(Icons.more_horiz, size: 24),
           onPressed: () => showContextualActionMenu(
                   context: context,
                   title: l.chatManageTopics,
@@ -874,11 +872,6 @@ extension _ChatPageUiExt on _ChatPageState {
                       icon: Icons.edit_outlined,
                       label: l.chatEditConversationTitle,
                       onPressed: () => _showRenameConversationDialog(conversation),
-                    ),
-                    ContextualAction(
-                      icon: isTemporary ? Icons.timer : Icons.timer_outlined,
-                      label: isTemporary ? l.conversationKeep : l.conversationTemporary,
-                      onPressed: toggleTemporary,
                     ),
                     ContextualAction(
                       icon: conversation.isPinned
