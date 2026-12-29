@@ -14,7 +14,10 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
         itemCount: attachmentCount + _pendingAttachmentImports.length,
         onReorderItem: (oldIndex, newIndex) {
           if (oldIndex < attachmentCount) {
-            _onReorderPendingAttachment(oldIndex, newIndex.clamp(0, attachmentCount));
+            _onReorderPendingAttachment(
+              oldIndex,
+              newIndex.clamp(0, attachmentCount),
+            );
           }
         },
         itemBuilder: (ctx, i) {
@@ -30,51 +33,71 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                 color: cs.surfaceContainerHigh,
                 borderRadius: BorderRadius.circular(16),
               ),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                SizedBox.square(
-                  dimension: 24,
-                  child: pending.saving
-                      ? CircularProgressIndicator(
-                          strokeWidth: 2,
-                          semanticsLabel: l10n.chatLoadingConversation,
-                        )
-                      : Icon(Icons.insert_drive_file_outlined, color: cs.error),
-                ),
-                const SizedBox(width: 8),
-                SizedBox(
-                  width: 128,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      ConstrainedText(pending.fileName, maxLines: 1,
-                          overflow: TextOverflow.ellipsis),
-                      if (pending.error != null)
-                        Text(l10n.chatAttachmentImportFailed(l10n.chatCannotLoadFile),
-                            maxLines: 1, overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: cs.error, fontSize: 11)),
-                    ],
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox.square(
+                    dimension: 24,
+                    child: pending.saving
+                        ? CircularProgressIndicator(
+                            strokeWidth: 2,
+                            semanticsLabel: l10n.chatLoadingConversation,
+                          )
+                        : Icon(
+                            Icons.insert_drive_file_outlined,
+                            color: cs.error,
+                          ),
                   ),
-                ),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  tooltip: pending.error != null
-                      ? l10n.actionRetry
-                      : MaterialLocalizations.of(ctx).deleteButtonTooltip,
-                  onPressed: () => pending.error != null
-                      ? _retryPendingAttachmentImport(pending.id)
-                      : _removePendingAttachmentImport(pending.id),
-                  icon: Icon(pending.error != null ? Icons.refresh : Icons.close,
-                      color: pending.error != null ? cs.error : cs.onSurfaceVariant),
-                ),
-                if (pending.error != null)
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: 128,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ConstrainedText(
+                          pending.fileName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        if (pending.error != null)
+                          Text(
+                            l10n.chatAttachmentImportFailed(
+                              l10n.chatCannotLoadFile,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: cs.error, fontSize: 11),
+                          ),
+                      ],
+                    ),
+                  ),
                   IconButton(
                     visualDensity: VisualDensity.compact,
-                    tooltip: MaterialLocalizations.of(ctx).deleteButtonTooltip,
-                    onPressed: () => _removePendingAttachmentImport(pending.id),
-                    icon: Icon(Icons.close, color: cs.onSurfaceVariant),
+                    tooltip: pending.error != null
+                        ? l10n.actionRetry
+                        : MaterialLocalizations.of(ctx).deleteButtonTooltip,
+                    onPressed: () => pending.error != null
+                        ? _retryPendingAttachmentImport(pending.id)
+                        : _removePendingAttachmentImport(pending.id),
+                    icon: Icon(
+                      pending.error != null ? Icons.refresh : Icons.close,
+                      color: pending.error != null
+                          ? cs.error
+                          : cs.onSurfaceVariant,
+                    ),
                   ),
-              ]),
+                  if (pending.error != null)
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: MaterialLocalizations.of(ctx)
+                          .deleteButtonTooltip,
+                      onPressed: () =>
+                          _removePendingAttachmentImport(pending.id),
+                      icon: Icon(Icons.close, color: cs.onSurfaceVariant),
+                    ),
+                ],
+              ),
             );
           }
           final att = _pendingAttachments[i];
@@ -85,7 +108,8 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
               saving: _savingImages.containsKey(att.id),
               child: FilePreviewChip(
                 attachment: att,
-                imageBytes: _savingImages[att.id]?.bytes ?? _pendingImageBytes[att.id],
+                imageBytes:
+                    _savingImages[att.id]?.bytes ?? _pendingImageBytes[att.id],
                 onRemove: () => _removePendingAttachment(i),
                 onTap: () => _onTapPendingAttachment(i),
               ),
@@ -142,8 +166,9 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     );
     final bool noToolsEnabled = visibleEnabledTools.isEmpty;
     final Color toolColor = noToolsEnabled ? Colors.grey : toolAccentColor;
-    final int? toolBadgeCount =
-        noToolsEnabled ? null : visibleEnabledTools.length;
+    final int? toolBadgeCount = noToolsEnabled
+        ? null
+        : visibleEnabledTools.length;
 
     // ═══════════════════════════════════════════════════════════
     // Custom params chip reflects both configured CustomParam values and
@@ -155,21 +180,21 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     ) {
       final selected = customParamValues != null
           ? customParamValues.containsKey(param.paramName)
-              ? param.type == 'json'
-                  ? param.defaultValue
-                  : customParamValues[param.paramName] ?? ''
-              : ''
-          : param.type == 'json'
-              ? param.defaultValue
-              : param.options.isNotEmpty
-                  ? param.options.first
-                  : param.optionOrder.isEmpty &&
-                          param.defaultValue.trim().isNotEmpty
+                ? param.type == 'json'
                       ? param.defaultValue
-                      : param.type == 'boolean'
-                          ? 'true'
-                          : '';
-      final isSelectable = param.options.isNotEmpty ||
+                      : customParamValues[param.paramName] ?? ''
+                : ''
+          : param.type == 'json'
+          ? param.defaultValue
+          : param.options.isNotEmpty
+          ? param.options.first
+          : param.optionOrder.isEmpty && param.defaultValue.trim().isNotEmpty
+          ? param.defaultValue
+          : param.type == 'boolean'
+          ? 'true'
+          : '';
+      final isSelectable =
+          param.options.isNotEmpty ||
           param.optionOrder.isNotEmpty ||
           param.type == 'boolean' ||
           (param.optionOrder.isEmpty && param.defaultValue.trim().isNotEmpty);
@@ -190,7 +215,8 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     final hasActiveReasoningCustomParams = activeReasoningCustomParamsCount > 0;
     final hasActiveReasoningToggle =
         reasoningEnabled && hasUsableReasoningToggle;
-    final reasoningColor = (hasActiveReasoningToggle ||
+    final reasoningColor =
+        (hasActiveReasoningToggle ||
             hasActiveEffort ||
             hasActiveReasoningCustomParams)
         ? Colors.purple
@@ -198,10 +224,12 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     final activeCustomParamsCount =
         activeConfiguredCustomParamsCount + activeReasoningCustomParamsCount;
     final bool hasActiveCustomParams = activeCustomParamsCount > 0;
-    final Color customParamsColor =
-        hasActiveCustomParams ? toolAccentColor : Colors.grey;
-    final int? customParamsBadgeCountOrNull =
-        hasActiveCustomParams ? activeCustomParamsCount : null;
+    final Color customParamsColor = hasActiveCustomParams
+        ? toolAccentColor
+        : Colors.grey;
+    final int? customParamsBadgeCountOrNull = hasActiveCustomParams
+        ? activeCustomParamsCount
+        : null;
 
     final l = AppLocalizations.of(context)!;
     final index = widget.selectedModelIndex;
@@ -213,147 +241,168 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     // Rebuild the menu from the current provider values after Back so the
     // tools count and reasoning status reflect changes made in subpanels.
     _openAddMenu = () => _showAttachmentPicker((ctx) {
-          void open(VoidCallback panel) {
-            Navigator.pop(ctx);
-            panel();
-          }
+      void open(VoidCallback panel) {
+        Navigator.pop(ctx);
+        panel();
+      }
 
-          return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _SettingsChip(
-                    icon: Icons.psychology_outlined,
-                    label: l.chatReasoningSettings,
-                    status: hasActiveReasoningToggle
-                        ? l.providerEnabled
-                        : l.providerDisabled,
-                    color:
-                        hasActiveReasoningToggle ? Colors.purple : Colors.grey,
-                    onTap: () => open(
-                        () => _showReasoningPanel(back: () => _openAddMenu()))),
-                const SizedBox(height: 8),
-                _SettingsChip(
-                    icon: Icons.tune,
-                    label: l.chatCustomParameters,
-                    color: customParamsColor,
-                    onTap: () => open(() =>
-                        _showCustomParamsPanel(back: () => _openAddMenu())),
-                    badgeCount: customParamsBadgeCountOrNull),
-                const SizedBox(height: 8),
-                Row(children: [
-                  Expanded(
-                    child: _SettingsChip(
-                      icon: Icons.auto_awesome_outlined,
-                      label: l.chatSkills,
-                      color: _selectedSkillIds.isEmpty ? cs.outline : cs.primary,
-                      badgeCount: _selectedSkillIds.isEmpty ? null : _selectedSkillIds.length,
-                      status: _selectedSkillIds.isEmpty
-                          ? null
-                          : l.chatSkillsSizeEstimate(_selectedSkillSizeEstimate),
-                      enabled: widget.skillIds.isNotEmpty,
-                      onTap: () => open(() async {
-                        final selected = await SkillPicker.show(
-                          context,
-                          _selectedSkillIds,
-                          allowedIds: widget.skillIds.toSet(),
-                        );
-                        if (selected != null) {
-                          final selectedIds =
-                              selected.where(widget.skillIds.contains).toList();
-                          try {
-                            final skills = await SkillToolService.availableSkills();
-                            if (!mounted) return;
-                            final estimate = skills
-                                .where((skill) => selectedIds.contains(skill.id))
-                                .fold<int>(0, (size, skill) => size + SkillToolService.bodyFor(skill).length);
-                            _setSelectedSkillIds(
-                              selectedIds,
-                              sizeEstimate: estimate,
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _SettingsChip(
+            icon: Icons.psychology_outlined,
+            label: l.chatReasoningSettings,
+            status: hasActiveReasoningToggle
+                ? l.providerEnabled
+                : l.providerDisabled,
+            color: hasActiveReasoningToggle ? Colors.purple : Colors.grey,
+            onTap: () =>
+                open(() => _showReasoningPanel(back: () => _openAddMenu())),
+          ),
+          const SizedBox(height: 8),
+          _SettingsChip(
+            icon: Icons.tune,
+            label: l.chatCustomParameters,
+            color: customParamsColor,
+            onTap: () =>
+                open(() => _showCustomParamsPanel(back: () => _openAddMenu())),
+            badgeCount: customParamsBadgeCountOrNull,
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _SettingsChip(
+                  icon: Icons.auto_awesome_outlined,
+                  label: l.chatSkills,
+                  color: _selectedSkillIds.isEmpty ? cs.outline : cs.primary,
+                  badgeCount: _selectedSkillIds.isEmpty
+                      ? null
+                      : _selectedSkillIds.length,
+                  status: _selectedSkillIds.isEmpty
+                      ? null
+                      : l.chatSkillsSizeEstimate(_selectedSkillSizeEstimate),
+                  enabled: widget.skillIds.isNotEmpty,
+                  onTap: () => open(() async {
+                    final selected = await SkillPicker.show(
+                      context,
+                      _selectedSkillIds,
+                      allowedIds: widget.skillIds.toSet(),
+                    );
+                    if (selected != null) {
+                      final selectedIds = selected
+                          .where(widget.skillIds.contains)
+                          .toList();
+                      try {
+                        final skills = await SkillToolService.availableSkills();
+                        if (!mounted) return;
+                        final estimate = skills
+                            .where((skill) => selectedIds.contains(skill.id))
+                            .fold<int>(
+                              0,
+                              (size, skill) =>
+                                  size + SkillToolService.bodyFor(skill).length,
                             );
-                          } catch (_) {
-                            if (mounted) {
-                              _setSelectedSkillIds(selectedIds);
-                            }
-                          }
+                        _setSelectedSkillIds(
+                          selectedIds,
+                          sizeEstimate: estimate,
+                        );
+                      } catch (_) {
+                        if (mounted) {
+                          _setSelectedSkillIds(selectedIds);
                         }
-                      }),
-                    ),
-                  ),
-                  if (_selectedSkillIds.isNotEmpty)
-                    IconButton(
-                      tooltip: l.chatSkillsClear,
-                      onPressed: () {
-                        _dismissOwnedPanels();
-                        _clearSelectedSkillIds();
-                      },
-                      icon: const Icon(Icons.close),
-                    ),
-                ]),
-                const SizedBox(height: 8),
-                _SettingsChip(
-                    icon: Icons.build_outlined,
-                    label: l.chatTools,
-                    color: toolColor,
-                    onTap: () =>
-                        open(() => _showToolsPanel(back: () => _openAddMenu())),
-                    badgeCount: toolBadgeCount),
-              ]);
-        });
-    return Row(children: [
-      IconButton.filledTonal(
-        style: IconButton.styleFrom(
-            backgroundColor: cs.onSurface.withValues(alpha: .055),
-            foregroundColor: cs.primary),
-        key: const ValueKey('chat-add'),
-        tooltip: l.chatAddMenu,
-        icon: const Icon(Icons.add),
-        onPressed: _openAddMenu,
-      ),
-      Expanded(
-          child: Row(children: [
-        Flexible(
-            flex: 3,
-            child: ModelNameChip(
-                key: const ValueKey('chat-model'),
-                displayName: label,
-                color: cs.primary,
-                onTap: _showModelPanel)),
-        const SizedBox(width: 4),
-        Flexible(
-            flex: 2,
-            child: _SettingsChip(
-              icon: Icons.expand_more,
-              label: reasoningLabel,
-              color: reasoningColor,
-              dropdown: true,
-              onTap: hasActiveEffort &&
-                      effortParam != null &&
-                      effortParam.options.length > 1
-                  ? () => _showEffortSlider(effortParam, reasoningLabel)
-                  : _showReasoningPanel,
-            )),
-      ])),
-      if (isStreaming)
-        IconButton(
-          icon: Icon(Icons.stop_circle_outlined, color: Colors.red[400]),
-          tooltip: AppLocalizations.of(context)!.chatStopGeneration,
-          onPressed: widget.onStop,
-        )
-      else
-        IconButton.filled(
-          icon: const Icon(Icons.arrow_upward_rounded, size: 21),
+                      }
+                    }
+                  }),
+                ),
+              ),
+              if (_selectedSkillIds.isNotEmpty)
+                IconButton(
+                  tooltip: l.chatSkillsClear,
+                  onPressed: () {
+                    _dismissOwnedPanels();
+                    _clearSelectedSkillIds();
+                  },
+                  icon: const Icon(Icons.close),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          _SettingsChip(
+            icon: Icons.build_outlined,
+            label: l.chatTools,
+            color: toolColor,
+            onTap: () =>
+                open(() => _showToolsPanel(back: () => _openAddMenu())),
+            badgeCount: toolBadgeCount,
+          ),
+        ],
+      );
+    });
+    return Row(
+      children: [
+        IconButton.filledTonal(
+          focusNode: _addButtonFocusNode,
           style: IconButton.styleFrom(
-              disabledBackgroundColor: cs.primary.withValues(alpha: .58),
-              disabledForegroundColor: cs.onPrimary),
-          tooltip: AppLocalizations.of(context)!.actionSend,
-          onPressed: widget.canSubmit?.call() != false &&
-                  _savingImages.isEmpty &&
-                  _pendingAttachmentImports.isEmpty &&
-                  (hasText || hasAttachments)
-              ? () => _handleSubmitted(_textController.text)
-              : null,
+            backgroundColor: cs.onSurface.withValues(alpha: .055),
+            foregroundColor: cs.primary,
+          ),
+          key: const ValueKey('chat-add'),
+          tooltip: l.chatAddMenu,
+          icon: const Icon(Icons.add),
+          onPressed: _openAddMenu,
         ),
-    ]);
+        Expanded(
+          child: Row(
+            children: [
+              Flexible(
+                flex: 3,
+                child: ModelNameChip(
+                  key: const ValueKey('chat-model'),
+                  displayName: label,
+                  color: cs.primary,
+                  onTap: _showModelPanel,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Flexible(
+                flex: 2,
+                child: _SettingsChip(
+                  icon: Icons.expand_more,
+                  label: reasoningLabel,
+                  color: reasoningColor,
+                  dropdown: true,
+                  onTap:
+                      hasActiveEffort &&
+                          effortParam != null &&
+                          effortParam.options.length > 1
+                      ? () => _showEffortSlider(effortParam, reasoningLabel)
+                      : _showReasoningPanel,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (isStreaming)
+          _buildCompactSendStop(cs, true)
+        else
+          IconButton.filled(
+            icon: const Icon(Icons.arrow_upward_rounded, size: 21),
+            style: IconButton.styleFrom(
+              disabledBackgroundColor: cs.primary.withValues(alpha: .58),
+              disabledForegroundColor: cs.onPrimary,
+            ),
+            tooltip: AppLocalizations.of(context)!.actionSend,
+            onPressed:
+                widget.canSubmit?.call() != false &&
+                    _savingImages.isEmpty &&
+                    _pendingAttachmentImports.isEmpty &&
+                    (hasText || hasAttachments)
+                ? () => _handleSubmitted(_textController.text)
+                : null,
+          ),
+      ],
+    );
   }
 
   /// ── Edit mode row ──
@@ -364,56 +413,55 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
       child: LayoutBuilder(
         builder: (context, constraints) {
           return TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0, end: 1),
-                  duration: ChatComposerWidgetState._editWarningFadeOutDuration,
-                  builder: (context, value, child) =>
-                      Opacity(opacity: value, child: child),
-                  child: Container(
-                    key: const Key('editModeCapsule'),
-                    width: constraints.maxWidth,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.edit_outlined, size: 20, color: cs.primary),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: ConstrainedText(
-                                AppLocalizations.of(context)!.chatEditMessage,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w500,
-                                  color: cs.primary,
-                                ),
-                          ),
-                        ),
-                        TextButton(
-                          key: const Key('editModeCancelButton'),
-                          onPressed: widget.onEditCancel,
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size(48, 40),
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                          ),
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxWidth: (constraints.maxWidth * .35)
-                                  .clamp(48.0, 140.0),
-                            ),
-                            child: ConstrainedText(
-                              AppLocalizations.of(context)!.actionCancel,
-                              maxLines: 1,
-                              style: TextStyle(color: cs.primary),
-                            ),
-                          ),
-                        ),
-                      ],
+            tween: Tween(begin: 0, end: 1),
+            duration: ChatComposerWidgetState._editWarningFadeOutDuration,
+            builder: (context, value, child) =>
+                Opacity(opacity: value, child: child),
+            child: Container(
+              key: const Key('editModeCapsule'),
+              width: constraints.maxWidth,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              child: Row(
+                children: [
+                  Icon(Icons.edit_outlined, size: 20, color: cs.primary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ConstrainedText(
+                      AppLocalizations.of(context)!.chatEditMessage,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: cs.primary,
+                      ),
                     ),
                   ),
-                );
+                  TextButton(
+                    key: const Key('editModeCancelButton'),
+                    onPressed: widget.onEditCancel,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 40),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: (constraints.maxWidth * .35).clamp(
+                          48.0,
+                          140.0,
+                        ),
+                      ),
+                      child: ConstrainedText(
+                        AppLocalizations.of(context)!.actionCancel,
+                        maxLines: 1,
+                        style: TextStyle(color: cs.primary),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
         },
       ),
     );
@@ -434,22 +482,26 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     return LayoutBuilder(
       builder: (context, constraints) {
         if (maxTextHeight != null) {
-          final textPainter = TextPainter(
-            text: TextSpan(
-              text: AppLocalizations.of(context)!.chatEditWarning,
-              style: DefaultTextStyle.of(context).style.merge(
+          final textPainter =
+              TextPainter(
+                text: TextSpan(
+                  text: AppLocalizations.of(context)!.chatEditWarning,
+                  style: DefaultTextStyle.of(context).style.merge(
                     TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
                       color: cs.onSurface,
                     ),
                   ),
-            ),
-            textDirection: Directionality.of(context),
-            textScaler: MediaQuery.textScalerOf(context),
-          )..layout(
-              maxWidth:
-                  (constraints.maxWidth - 96).clamp(1.0, double.infinity));
+                ),
+                textDirection: Directionality.of(context),
+                textScaler: MediaQuery.textScalerOf(context),
+              )..layout(
+                maxWidth: (constraints.maxWidth - 96).clamp(
+                  1.0,
+                  double.infinity,
+                ),
+              );
           _updateEditWarningScrollableText(textPainter.height > maxTextHeight);
         }
         return Center(
@@ -475,9 +527,9 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                         ),
                         duration: fadingOut
                             ? ChatComposerWidgetState
-                                ._editWarningFadeOutDuration
+                                  ._editWarningFadeOutDuration
                             : ChatComposerWidgetState
-                                ._editWarningFadeInDuration,
+                                  ._editWarningFadeInDuration,
                         builder: (context, value, child) =>
                             Opacity(opacity: value, child: child),
                         child: Container(
@@ -533,8 +585,8 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                               ),
                               const SizedBox(width: 6),
                               Tooltip(
-                                message:
-                                    AppLocalizations.of(context)!.actionClose,
+                                message: AppLocalizations.of(context)!
+                                    .actionClose,
                                 child: GestureDetector(
                                   onTap: _dismissEditWarning,
                                   // Small padding around the close icon (see the
@@ -566,7 +618,54 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
   }
 
   /// ── Input row ──
-  Widget _buildInputRow({required ColorScheme cs}) {
+  Widget _buildInputRow({
+    required ColorScheme cs,
+    required bool compact,
+    required bool isStreaming,
+  }) {
+    if (compact) {
+      final inputHeight = MediaQuery.textScalerOf(context)
+          .scale(48)
+          .clamp(48.0, 96.0)
+          .toDouble();
+      return Row(
+        children: [
+          IconButton.filledTonal(
+            key: const ValueKey('chat-add'),
+            focusNode: _addButtonFocusNode,
+            tooltip: AppLocalizations.of(context)!.chatAddMenu,
+            onPressed: _openAddMenu,
+            icon: const Icon(Icons.add),
+          ),
+          Expanded(
+            child: SizedBox(
+              height: inputHeight,
+              child: TextField(
+                controller: _textController,
+                focusNode: _focusNode,
+                readOnly: _sendingSkillMessage,
+                groupId: chatComposerTapRegionGroupId,
+                textInputAction: _isMobile(context)
+                    ? TextInputAction.newline
+                    : TextInputAction.send,
+                textAlign: TextAlign.start,
+                textAlignVertical: TextAlignVertical.center,
+                onChanged: _onTextChanged,
+                minLines: 1,
+                maxLines: 1,
+                decoration: InputDecoration(
+                  isCollapsed: true,
+                  hintText: AppLocalizations.of(context)!.chatMessageHint,
+                  border: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+              ),
+            ),
+          ),
+          _buildCompactSendStop(cs, isStreaming),
+        ],
+      );
+    }
     return TextField(
       controller: _textController,
       focusNode: _focusNode,
@@ -576,8 +675,9 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
       // are treated as inside the input, so they do not blur the
       // composer while the user reads/scrolls the list.
       groupId: chatComposerTapRegionGroupId,
-      textInputAction:
-          _isMobile(context) ? TextInputAction.newline : TextInputAction.send,
+      textInputAction: _isMobile(context)
+          ? TextInputAction.newline
+          : TextInputAction.send,
       onSubmitted: null,
       onChanged: _onTextChanged,
       minLines: 1,
@@ -594,17 +694,77 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
           vertical: 10,
         ),
         suffixIcon: IconButton(
-          icon: Icon(
-            Icons.fullscreen,
-            size: 20,
-            color: cs.primary,
-          ),
+          icon: Icon(Icons.fullscreen, size: 20, color: cs.primary),
           tooltip: AppLocalizations.of(context)!.chatFullscreenEdit,
           onPressed: _showComposerFullscreenEditor,
         ),
-        suffixIconConstraints: const BoxConstraints(
-          minWidth: 36,
-          minHeight: 0,
+        suffixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 0),
+      ),
+    );
+  }
+
+  Widget _buildCompactSendStop(ColorScheme cs, bool isStreaming) {
+    final l10n = AppLocalizations.of(context)!;
+    final enabled =
+        widget.canSubmit?.call() != false &&
+        _savingImages.isEmpty &&
+        _pendingAttachmentImports.isEmpty &&
+        (_textController.text.trim().isNotEmpty ||
+            _pendingAttachments.isNotEmpty);
+    final label = isStreaming ? l10n.chatStopGeneration : l10n.actionSend;
+    const stopCircle = Color(0xFF99B4EF);
+    const stopSquare = Color(0xFF111E39);
+    return Semantics(
+      button: true,
+      enabled: isStreaming ? widget.onStop != null : enabled,
+      label: label,
+      child: Tooltip(
+        message: label,
+        child: SizedBox(
+          width: 48,
+          height: 48,
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              key: ValueKey(isStreaming ? 'chat-stop' : 'chat-send'),
+              customBorder: const CircleBorder(),
+              onTap: isStreaming
+                  ? widget.onStop
+                  : enabled
+                  ? () => _handleSubmitted(_textController.text)
+                  : null,
+              child: Center(
+                child: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: isStreaming
+                        ? stopCircle
+                        : enabled
+                        ? cs.primary
+                        : cs.surfaceContainerHighest,
+                  ),
+                  child: Center(
+                    child: isStreaming
+                        ? Container(
+                            width: 13,
+                            height: 13,
+                            decoration: BoxDecoration(
+                              color: stopSquare,
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                          )
+                        : Icon(
+                            Icons.arrow_upward_rounded,
+                            size: 21,
+                            color: enabled ? cs.onPrimary : cs.onSurfaceVariant,
+                          ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

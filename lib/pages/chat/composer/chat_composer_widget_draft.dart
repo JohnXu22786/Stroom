@@ -33,9 +33,7 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   /// 发送载荷（≤ 阈值）——未压缩完的原始大 base64 不携带（体积无谓
   /// 膨胀），恢复时重新读文件并触发预压缩。文件附件只存引用，
   /// 恢复时重新读取编码。总携带量受 [_kDraftB64BudgetBytes] 预算约束。
-  List<Attachment> _draftAttachmentSnapshot([
-    ChatComposerWidget? ownerWidget,
-  ]) {
+  List<Attachment> _draftAttachmentSnapshot([ChatComposerWidget? ownerWidget]) {
     final conversationId = (ownerWidget ?? widget).conversationId;
     var budget = _kDraftB64BudgetBytes;
     return _pendingAttachments.map((a) {
@@ -105,19 +103,20 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
         unawaited(
           _conversationsNotifier
               .saveDraftAndWait(
-            convId,
-            textToSave,
-            draftAttachments: draftAttachments,
-          )
+                convId,
+                textToSave,
+                draftAttachments: draftAttachments,
+              )
               .then((saved) {
-            if (!saved) {
-              debugPrint('[ChatComposer] draft save after dispose failed');
-            }
-          }).catchError((Object e) {
-            debugPrint(
-              '[ChatComposer] failed to save draft after dispose: $e',
-            );
-          }),
+                if (!saved) {
+                  debugPrint('[ChatComposer] draft save after dispose failed');
+                }
+              })
+              .catchError((Object e) {
+                debugPrint(
+                  '[ChatComposer] failed to save draft after dispose: $e',
+                );
+              }),
         );
       } catch (e) {
         debugPrint('[ChatComposer] failed to save draft after dispose: $e');
@@ -127,9 +126,7 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
 
   /// Persists the current draft snapshot and reports whether it reached
   /// storage. File cleanup must wait for this before deleting a referenced path.
-  Future<bool> _persistDraftSnapshotImmediately(
-    ChatComposerWidget w,
-  ) async {
+  Future<bool> _persistDraftSnapshotImmediately(ChatComposerWidget w) async {
     final convId = w.conversationId;
     if (w.editingMessageId != null) return false;
     // Attachments in a composer without a conversation cannot be referenced by
@@ -337,13 +334,16 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   void _handleSubmitted(String text) async {
     if (_sendingSkillMessage) return;
     if (widget.canSubmit?.call() == false) return;
-    if (_savingImages.isNotEmpty || _pendingAttachmentImports.isNotEmpty) return;
+    if (_savingImages.isNotEmpty || _pendingAttachmentImports.isNotEmpty)
+      return;
     if (text.trim().isEmpty && _pendingAttachments.isEmpty) return;
     if (_pendingAttachments.any((a) => a.missingOriginal)) {
       final s = AppLocalizations.of(context)!;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('${s.attachmentMissing} · ${s.attachmentHealth}'),
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${s.attachmentMissing} · ${s.attachmentHealth}'),
+        ),
+      );
       return;
     }
 
@@ -395,11 +395,9 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
       setState(() => _sendingSkillMessage = true);
       bool accepted = false;
       try {
-        accepted = await widget.onSendWithSkillIds!(
-          text.trim(),
-          [..._pendingAttachments],
-          List.unmodifiable(_selectedSkillIds),
-        );
+        accepted = await widget.onSendWithSkillIds!(text.trim(), [
+          ..._pendingAttachments,
+        ], List.unmodifiable(_selectedSkillIds));
       } catch (_) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -464,7 +462,7 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
     // topic. Preserve its text for copying without writing to a new topic.
     if (_fullscreenInvalidation != null) return;
     final invalidation = _fullscreenInvalidation = Completer<void>();
-    final initialText = _textController.text;
+    final initialValue = _textController.value;
     // No new image edits can start while this modal is open.
     final pending = _savingImages.isEmpty
         ? null
@@ -474,17 +472,17 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
       builder: (ctx) => _FullscreenComposerEditorDialog(
         pending: pending,
         invalidation: invalidation,
-        initialText: initialText,
-        onClose: (text) {
+        initialValue: initialValue,
+        onClose: (value) {
           if (!mounted) return;
           // Preserve content back to the main input field
           // instead of discarding it.
-          _textController.text = text;
+          _textController.value = value;
           // Trigger draft save since setting text programmatically
           // does not fire onChanged.
-          _onTextChanged(text);
+          _onTextChanged(value.text);
         },
-        onSend: (text) {
+        onSend: (value) {
           if (!mounted) return;
           // 流式守卫（_handleSubmitted 内）可能提前 return：
           // 先把对话框文本回写主输入框，守卫拦截时不丢输入
@@ -492,11 +490,11 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
           // 对话框前的旧文本）。程序化赋值不触发 onChanged，
           // 需显式调用 _onTextChanged（与关闭按钮路径一致）
           // 以调度防抖草稿保存。
-          if (_textController.text != text) {
-            _textController.text = text;
-            _onTextChanged(text);
+          if (_textController.value != value) {
+            _textController.value = value;
+            _onTextChanged(value.text);
           }
-          _handleSubmitted(text);
+          _handleSubmitted(value.text);
         },
       ),
     ).whenComplete(() {
@@ -518,21 +516,21 @@ class _FullscreenComposerEditorDialog extends StatefulWidget {
   const _FullscreenComposerEditorDialog({
     required this.invalidation,
     required this.pending,
-    required this.initialText,
+    required this.initialValue,
     required this.onClose,
     required this.onSend,
   });
 
   final Completer<void> invalidation;
-  final String initialText;
+  final TextEditingValue initialValue;
   final Future<List<void>>? pending;
 
   /// Called when the user closes the dialog (X button or back key).
   /// Receives the final edited text so the caller can preserve it.
-  final ValueChanged<String> onClose;
+  final ValueChanged<TextEditingValue> onClose;
 
   /// Called when the user sends. Receives the final edited text.
-  final ValueChanged<String> onSend;
+  final ValueChanged<TextEditingValue> onSend;
 
   @override
   State<_FullscreenComposerEditorDialog> createState() =>
@@ -541,9 +539,8 @@ class _FullscreenComposerEditorDialog extends StatefulWidget {
 
 class _FullscreenComposerEditorDialogState
     extends State<_FullscreenComposerEditorDialog> {
-  late final TextEditingController _editingController = TextEditingController(
-    text: widget.initialText,
-  );
+  late final TextEditingController _editingController =
+      TextEditingController.fromValue(widget.initialValue);
 
   /// Guards against double-invocation (e.g. X tapped while back key is
   /// pressed during the exit animation, or a rapid double-tap).
@@ -574,19 +571,40 @@ class _FullscreenComposerEditorDialogState
     if (_closed) return;
     _closed = true;
     Navigator.pop(context);
-    if (!_unavailable) widget.onClose(_editingController.text);
+    if (!_unavailable) widget.onClose(_editingController.value);
   }
 
   void _send() {
     if (_closed || _unavailable) return;
     _closed = true;
     Navigator.pop(context);
-    widget.onSend(_editingController.text);
+    widget.onSend(_editingController.value);
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final media = MediaQuery.of(context);
+    final availableHeight =
+        (media.size.height -
+                media.viewInsets.bottom -
+                media.padding.vertical -
+                16)
+            .clamp(0.0, 640.0);
+    Widget editorField({required bool expands, required double padding}) =>
+        TextField(
+          controller: _editingController,
+          minLines: expands ? null : 1,
+          maxLines: null,
+          expands: expands,
+          textAlignVertical: TextAlignVertical.top,
+          autofocus: true,
+          decoration: InputDecoration(
+            hintText: l10n.chatMessageHint,
+            border: OutlineInputBorder(),
+            contentPadding: EdgeInsets.all(padding),
+          ),
+        );
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -594,90 +612,192 @@ class _FullscreenComposerEditorDialogState
         _closePreservingContent();
       },
       child: Dialog(
-        insetPadding: const EdgeInsets.all(8),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            children: [
-              Row(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        constraints: BoxConstraints(maxWidth: 800, maxHeight: availableHeight),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final compact = constraints.maxHeight < 240;
+            final textScale = MediaQuery.textScalerOf(context).scale(18) / 18;
+            final ultraCompact =
+                constraints.maxHeight < 112 ||
+                (constraints.maxHeight < 320 && textScale > 1.3);
+            final ultraCompactFieldHeight = (64 * textScale)
+                .clamp(64.0, 192.0)
+                .toDouble();
+            final header = Row(
+              children: [
+                Expanded(
+                  child: ConstrainedText(
+                    _unavailable
+                        ? l10n.chatDraftUnavailable
+                        : l10n.chatEditMessage,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: _closePreservingContent,
+                  tooltip: l10n.actionClose,
+                  style: compact
+                      ? IconButton.styleFrom(
+                          minimumSize: Size.square(ultraCompact ? 32 : 40),
+                          padding: EdgeInsets.zero,
+                          visualDensity: VisualDensity.compact,
+                        )
+                      : null,
+                ),
+              ],
+            );
+            final editor = ultraCompact
+                ? SizedBox(
+                    height: ultraCompactFieldHeight,
+                    child: editorField(expands: false, padding: 4),
+                  )
+                : Expanded(
+                    child: editorField(
+                      expands: true,
+                      padding: compact ? 8 : 12,
+                    ),
+                  );
+            final action = Align(
+              alignment: Alignment.centerRight,
+              child: _unavailable
+                  ? FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        minimumSize: Size(
+                          48,
+                          ultraCompact
+                              ? 28
+                              : compact
+                              ? 36
+                              : 40,
+                        ),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: compact ? 12 : 16,
+                          vertical: ultraCompact ? 0 : 8,
+                        ),
+                      ),
+                      icon: Icon(Icons.copy, size: ultraCompact ? 16 : 18),
+                      label: ConstrainedText(l10n.chatCopy, maxLines: 1),
+                      onPressed: () async {
+                        final messenger = ScaffoldMessenger.of(context);
+                        try {
+                          await Clipboard.setData(
+                            ClipboardData(text: _editingController.text),
+                          );
+                          if (mounted)
+                            messenger.showSnackBar(
+                              SnackBar(content: Text(l10n.chatCopied)),
+                            );
+                        } catch (error) {
+                          if (mounted)
+                            messenger.showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  l10n.codeCopyFailed(error.toString()),
+                                ),
+                              ),
+                            );
+                        }
+                      },
+                    )
+                  : FutureBuilder<List<void>>(
+                      future: widget.pending,
+                      builder: (_, snapshot) => FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          minimumSize: Size(
+                            48,
+                            ultraCompact
+                                ? 28
+                                : compact
+                                ? 36
+                                : 40,
+                          ),
+                          padding: EdgeInsets.symmetric(
+                            horizontal: compact ? 12 : 16,
+                            vertical: ultraCompact ? 0 : 8,
+                          ),
+                        ),
+                        icon: Icon(
+                          Icons.arrow_upward_rounded,
+                          size: ultraCompact ? 16 : 18,
+                        ),
+                        label: ConstrainedText(
+                          l10n.actionSend,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        onPressed:
+                            snapshot.connectionState == ConnectionState.waiting
+                            ? null
+                            : _send,
+                      ),
+                    ),
+            );
+            final verticalGap = ultraCompact
+                ? 2.0
+                : compact
+                ? 4.0
+                : 12.0;
+            final content = Padding(
+              padding: EdgeInsets.all(
+                ultraCompact
+                    ? 2
+                    : compact
+                    ? 8
+                    : 16,
+              ),
+              child: Column(
+                mainAxisSize: ultraCompact
+                    ? MainAxisSize.min
+                    : MainAxisSize.max,
+                children: [
+                  header,
+                  SizedBox(height: verticalGap),
+                  editor,
+                  SizedBox(height: verticalGap),
+                  action,
+                ],
+              ),
+            );
+            if (!ultraCompact) {
+              return SizedBox(
+                width: constraints.maxWidth,
+                height: constraints.maxHeight,
+                child: content,
+              );
+            }
+            return SizedBox(
+              width: constraints.maxWidth,
+              height: constraints.maxHeight,
+              child: Column(
                 children: [
                   Expanded(
-                    child: ConstrainedText(
-                      _unavailable
-                          ? l10n.chatDraftUnavailable
-                          : l10n.chatEditMessage,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
+                    child: SingleChildScrollView(
+                      child: Padding(
+                        padding: const EdgeInsets.all(2),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            header,
+                            SizedBox(height: verticalGap),
+                            editor,
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: _closePreservingContent,
-                    tooltip: l10n.actionClose,
+                  SizedBox(height: verticalGap),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(2, 0, 2, 2),
+                    child: action,
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              Expanded(
-                child: TextField(
-                  controller: _editingController,
-                  maxLines: null,
-                  expands: true,
-                  textAlignVertical: TextAlignVertical.top,
-                  autofocus: true,
-                  decoration: InputDecoration(
-                    hintText: l10n.chatMessageHint,
-                    border: OutlineInputBorder(),
-                    contentPadding: EdgeInsets.all(12),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerRight,
-                child: _unavailable
-                    ? FilledButton.icon(
-                        icon: const Icon(Icons.copy, size: 18),
-                        label: ConstrainedText(l10n.chatCopy, maxLines: 1),
-                        onPressed: () async {
-                          final messenger = ScaffoldMessenger.of(context);
-                          try {
-                            await Clipboard.setData(
-                                ClipboardData(text: _editingController.text));
-                            if (mounted)
-                              messenger.showSnackBar(
-                                  SnackBar(content: Text(l10n.chatCopied)));
-                          } catch (error) {
-                            if (mounted)
-                              messenger.showSnackBar(SnackBar(
-                                  content: Text(
-                                      l10n.codeCopyFailed(error.toString()))));
-                          }
-                        },
-                      )
-                    : FutureBuilder<List<void>>(
-                        future: widget.pending,
-                        builder: (_, snapshot) => FilledButton.icon(
-                          icon:
-                              const Icon(Icons.arrow_upward_rounded, size: 18),
-                          label: ConstrainedText(
-                            l10n.actionSend,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          onPressed: snapshot.connectionState ==
-                                  ConnectionState.waiting
-                              ? null
-                              : _send,
-                        ),
-                      ),
-              ),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );
