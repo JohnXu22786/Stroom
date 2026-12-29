@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -8,6 +9,31 @@ import 'package:stroom/pages/chat/composer/chat_file_picker_dialog.dart';
 import 'package:stroom/pages/chat/composer/file_picker_shared.dart';
 import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/utils/directory_store.dart';
+
+Uint8List _minimalPdfFixture() {
+  const objects = [
+    '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
+    '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n',
+    '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 72 72] '
+        '/Contents 4 0 R >>\nendobj\n',
+    '4 0 obj\n<< /Length 0 >>\nstream\n\nendstream\nendobj\n',
+  ];
+  final pdf = StringBuffer('%PDF-1.4\n');
+  final offsets = <int>[0];
+  for (final object in objects) {
+    offsets.add(pdf.length);
+    pdf.write(object);
+  }
+  final xrefOffset = pdf.length;
+  pdf.write('xref\n0 5\n0000000000 65535 f \n');
+  for (final offset in offsets.skip(1)) {
+    pdf.write('${offset.toString().padLeft(10, '0')} 00000 n \n');
+  }
+  pdf.write(
+    'trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n$xrefOffset\n%%EOF\n',
+  );
+  return Uint8List.fromList(utf8.encode(pdf.toString()));
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -30,7 +56,9 @@ Future<void> main() async {
     DirectoryMode.open = (root) => kIsWeb
         ? DirectoryStore.web(root, databaseName: databaseName)
         : DirectoryStore.native(root, documentsPath: sandbox!.path);
-    final contents = Uint8List.fromList([1, 2, 3]);
+    final contents = format.toLowerCase() == 'pdf'
+        ? _minimalPdfFixture()
+        : Uint8List.fromList(utf8.encode('Stroom QA file picker fixture.\n'));
     await (await DirectoryMode.store('texts')).write('$name.$format', contents);
   }
   runApp(

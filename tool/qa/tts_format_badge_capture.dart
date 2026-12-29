@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -9,6 +10,27 @@ import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/tts_page.dart';
 import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/utils/directory_store.dart';
+
+// Stream metadata and one short audio frame from the checked-in FLAC fixture,
+// without its large padding block. Rebuild the padding below to retain the
+// capture's original 1 KB file-size display.
+const _ttsFlacCoreBase64 =
+    'ZkxhQwAAACICQAJAAAALAAAMAfQA8AAAAyBq0A9H2K1PEgBbIrLKpI94BAAALAwAAABMYXZmNjEuNy4xMDMBAAAAFAAAAGVuY29kZXI9TGF2ZjYxLjcuMTAz//gkCADKAAAAznb/+GQIAd/lAAAAzwo=';
+
+Uint8List _ttsFlacFixture() {
+  final core = base64Decode(_ttsFlacCoreBase64);
+  const metadataEnd = 90;
+  const paddingLength = 907;
+  return Uint8List.fromList([
+    ...core.take(metadataEnd),
+    0x81,
+    0x00,
+    0x03,
+    0x8b,
+    ...Uint8List(paddingLength),
+    ...core.skip(metadataEnd),
+  ]);
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -22,7 +44,7 @@ Future<void> main() async {
       : DirectoryStore.native(root, documentsPath: sandbox!.path);
   await (await DirectoryMode.store('tts_audio')).writeCreatedWithVersion(
     'TTS sample.flac',
-    Uint8List(1024),
+    _ttsFlacFixture(),
     DateTime.utc(2026, 1, 1),
   );
 
