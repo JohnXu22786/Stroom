@@ -85,6 +85,22 @@ import 'claude_cli_service.dart';
 import 'google_cli_service.dart';
 import 'zcode_cli_service.dart';
 
+String? _credentialBindingOrigin(String? raw) {
+  final uri = raw == null ? null : Uri.tryParse(raw.trim());
+  if (uri == null ||
+      !uri.hasAuthority ||
+      (uri.scheme != 'http' && uri.scheme != 'https') ||
+      uri.userInfo.isNotEmpty) {
+    return null;
+  }
+  final port = uri.hasPort &&
+          !((uri.scheme == 'https' && uri.port == 443) ||
+              (uri.scheme == 'http' && uri.port == 80))
+      ? ':${uri.port}'
+      : '';
+  return '${uri.scheme.toLowerCase()}://${uri.host.toLowerCase()}$port';
+}
+
 /// Frozen upstream implementation used to define this connector catalog.
 const String kLlmConnectorReferenceRevision =
     'd318bcc3afb9ea8782862f5e8cdb541afdc9dfa5';
@@ -7442,6 +7458,7 @@ class LlmAccountConnectorService {
   Future<LlmAccount> saveAccount(LlmAccount account, {
     Map<String, int> cookieDeadlines = const {},
     String? secret, bool traeCallbackIssued = false,
+    bool confirmSharedCredentialRotation = false,
   }) {
     if (account.authType == 'personal' &&
         (secret != null || account.credentialRef == null)) {
@@ -7452,7 +7469,128 @@ class LlmAccountConnectorService {
       return _importWebsiteGrant(account, secret);
     }
     return _saveAccount(account, secret: secret, traeCallbackIssued: traeCallbackIssued,
-        cookieDeadlines: Map.unmodifiable(cookieDeadlines));
+        cookieDeadlines: Map.unmodifiable(cookieDeadlines),
+        confirmSharedCredentialRotation: confirmSharedCredentialRotation);
+  }
+
+  Future<LlmAccount> linkCredentialReference(
+    String accountId,
+    String credentialReference, {
+    required bool allowDifferentOrigin,
+  }) async {
+    final account = (await _readAccounts())
+        .map(LlmAccount.fromMap)
+        .where((item) => item.id == accountId)
+        .firstOrNull;
+    if (account == null || account.authType != 'api_key' ||
+        credentialReference.isEmpty) {
+      throw const LlmAccountConnectorException();
+    }
+    final secret = await credentialStore.read(credentialReference);
+    if (secret == null || secret.isEmpty) {
+      throw const LlmAccountConnectorException();
+    }
+    final rawIndex = await preferences.getString('provider_credential_accounts');
+    final decodedIndex = rawIndex == null ? null : jsonDecode(rawIndex);
+    final metadata = decodedIndex is Map ? decodedIndex[credentialReference] : null;
+    final indexedConnector =
+        metadata is Map ? metadata['connectorType'] : null;
+    if (indexedConnector is! String ||
+        LlmConnectorRegistry.canonicalId(indexedConnector.trim().toLowerCase()) !=
+            LlmConnectorRegistry.canonicalId(
+              account.connectorType.trim().toLowerCase(),
+            )) {
+      throw const LlmAccountConnectorException();
+    }
+    final sourceOrigin = metadata['origin'];
+    final targetOrigin = _credentialBindingOrigin(
+      account.endpointConfig['baseUrl'] as String? ??
+          account.endpointConfig['url'] as String?,
+    );
+    if (sourceOrigin is! String || targetOrigin == null ||
+        (sourceOrigin != targetOrigin && !allowDifferentOrigin) ||
+        (account.credentialRef != null &&
+            account.credentialRef != credentialReference)) {
+      throw const LlmAccountConnectorException();
+    }
+    return _saveAccount(
+      LlmAccount(
+        id: account.id,
+        connectorType: account.connectorType,
+        authType: 'api_key',
+        displayName: account.displayName,
+        status: account.status,
+        credentialRef: credentialReference,
+        endpointConfig: account.endpointConfig,
+        models: account.models,
+        policy: account.policy,
+        usageByWindow: account.usageByWindow,
+        remainingQuota: account.remainingQuota,
+        quotaSignals: account.quotaSignals,
+      ),
+      allowCredentialLink: true,
+      allowDifferentCredentialOrigin: allowDifferentOrigin,
+    );
+  }
+
+  /// Creates a new API-key account linked to a previously registered service
+  /// credential. Validation and insertion happen under the same account
+  /// transaction; an existing ID or a second LLM owner is rejected.
+  Future<LlmAccount> createAccountWithCredentialReference(
+    LlmAccount account,
+    String credentialReference, {
+    required bool allowDifferentOrigin,
+  }) async {
+    if (account.id.trim().isEmpty ||
+        account.authType != 'api_key' ||
+        account.credentialRef != null ||
+        credentialReference.trim().isEmpty) {
+      throw const LlmAccountConnectorException();
+    }
+    final rawIndex = await preferences.getString('provider_credential_accounts');
+    final decodedIndex = rawIndex == null ? null : jsonDecode(rawIndex);
+    final metadata = decodedIndex is Map
+        ? decodedIndex[credentialReference]
+        : null;
+    if (metadata is! Map) throw const LlmAccountConnectorException();
+    final indexedConnector = metadata['connectorType'];
+    final sourceOrigin = metadata['origin'];
+    final targetOrigin = _credentialBindingOrigin(
+      account.endpointConfig['baseUrl'] as String? ??
+          account.endpointConfig['url'] as String?,
+    );
+    if (indexedConnector is! String ||
+        LlmConnectorRegistry.canonicalId(indexedConnector) !=
+            LlmConnectorRegistry.canonicalId(account.connectorType) ||
+        sourceOrigin is! String ||
+        _credentialBindingOrigin(sourceOrigin) != sourceOrigin ||
+        targetOrigin == null ||
+        (sourceOrigin != targetOrigin && !allowDifferentOrigin)) {
+      throw const LlmAccountConnectorException();
+    }
+    final secret = await credentialStore.read(credentialReference);
+    if (secret == null || secret.isEmpty) {
+      throw const LlmAccountConnectorException();
+    }
+    return _saveAccount(
+      LlmAccount(
+        id: account.id,
+        connectorType: account.connectorType,
+        authType: account.authType,
+        displayName: account.displayName,
+        status: account.status,
+        credentialRef: credentialReference,
+        endpointConfig: account.endpointConfig,
+        models: account.models,
+        policy: account.policy,
+        usageByWindow: account.usageByWindow,
+        remainingQuota: account.remainingQuota,
+        quotaSignals: account.quotaSignals,
+      ),
+      allowCredentialLink: true,
+      requireNewAccount: true,
+      allowDifferentCredentialOrigin: allowDifferentOrigin,
+    );
   }
 
   Future<LlmAccount> _importWebsiteGrant(LlmAccount account, String secret) async {
@@ -7481,6 +7619,10 @@ class LlmAccountConnectorService {
     bool Function()? grantCurrent,
     String? secret,
     bool traeCallbackIssued = false,
+    bool allowCredentialLink = false,
+    bool requireNewAccount = false,
+    bool allowDifferentCredentialOrigin = false,
+    bool confirmSharedCredentialRotation = false,
   }) async {
     final lease =
         await LlmAccountMigrationService.acquireCredentialTransaction();
@@ -7502,6 +7644,13 @@ class LlmAccountConnectorService {
         throw const LlmAccountConnectorException();
       }
       account = _canonicalAccount(account);
+      if (allowCredentialLink &&
+          account.credentialRef != null &&
+          LlmAccountMigrationService.hasPendingServiceCredentialOwner(
+            account.credentialRef!,
+          )) {
+        throw const LlmAccountConnectorException();
+      }
       if (secret != null && account.connectorType == 'trae') {
         final credential = TraeSoloCredential.fromPastedValue(secret);
         final normalized =
@@ -7562,6 +7711,9 @@ class LlmAccountConnectorService {
         (record) => record['id'] == account.id,
       );
       final previous = index < 0 ? null : currentRecords[index];
+      if (requireNewAccount && previous != null) {
+        throw const LlmAccountConnectorException();
+      }
       if (webGrant != null && account.connectorType == 'uc' && previous != null) {
         final ref = account.credentialRef;
         if (ref == null || previous['credentialRef'] != ref || previous['connectorType'] != 'uc' ||
@@ -7714,7 +7866,14 @@ class LlmAccountConnectorService {
         throw const LlmAccountConnectorException();
       }
       if (account.credentialRef != null && previousReference == null) {
-        throw const LlmAccountConnectorException();
+        if (!allowCredentialLink || account.authType != 'api_key') {
+          throw const LlmAccountConnectorException();
+        }
+        await _validateCredentialReferenceLink(
+          account,
+          account.credentialRef!,
+          allowDifferentOrigin: allowDifferentCredentialOrigin,
+        );
       }
       if (previousReference != null &&
           account.credentialRef != null &&
@@ -7805,6 +7964,12 @@ class LlmAccountConnectorService {
         }
         oldCredential = await credentialStore.read(reference);
         credentialValueChanged = oldCredential != secret;
+        if (credentialValueChanged &&
+            previousReference == reference &&
+            !confirmSharedCredentialRotation &&
+            await _hasServiceCredentialOwner(reference)) {
+          throw const LlmAccountConnectorException();
+        }
         credentialWasChanged = true;
         await credentialStore.write(reference, secret);
         if (await credentialStore.read(reference) != secret) {
@@ -8193,9 +8358,10 @@ class LlmAccountConnectorService {
       }
       final hasRemainingOwner =
           credentialReference != null &&
-          accounts.any(
-            (record) => record['credentialRef'] == credentialReference,
-          );
+          (accounts.any(
+                (record) => record['credentialRef'] == credentialReference,
+              ) ||
+              await _hasServiceCredentialOwner(credentialReference));
       if (credentialReference != null && !hasRemainingOwner) {
         await credentialStore.delete(credentialReference);
         _webAccess.remove(credentialReference);
@@ -8223,6 +8389,73 @@ class LlmAccountConnectorService {
       throw const LlmAccountConnectorException();
     } finally {
       lease.release();
+    }
+  }
+
+  /// Service provider configs may share an API-key reference with an LLM
+  /// account. Deleting that account must retain the secure value while any
+  /// OCR/ASR/TTS config still points at it. Malformed provider settings are
+  /// treated conservatively so a failed read cannot destroy a shared key.
+  Future<void> _validateCredentialReferenceLink(
+    LlmAccount account,
+    String reference, {
+    required bool allowDifferentOrigin,
+  }) async {
+    final rawIndex = await preferences.getString('provider_credential_accounts');
+    dynamic decodedIndex;
+    try {
+      decodedIndex = rawIndex == null ? null : jsonDecode(rawIndex);
+    } catch (_) {
+      throw const LlmAccountConnectorException();
+    }
+    final metadata = decodedIndex is Map ? decodedIndex[reference] : null;
+    final connector = metadata is Map ? metadata['connectorType'] : null;
+    final sourceOrigin = metadata is Map ? metadata['origin'] : null;
+    final rawEndpoint = account.endpointConfig['baseUrl'] ??
+        account.endpointConfig['url'];
+    final targetOrigin = rawEndpoint is String
+        ? _credentialBindingOrigin(rawEndpoint)
+        : null;
+    if (connector is! String ||
+        LlmConnectorRegistry.canonicalId(connector) !=
+            LlmConnectorRegistry.canonicalId(account.connectorType) ||
+        sourceOrigin is! String ||
+        _credentialBindingOrigin(sourceOrigin) != sourceOrigin ||
+        targetOrigin == null ||
+        (sourceOrigin != targetOrigin && !allowDifferentOrigin)) {
+      throw const LlmAccountConnectorException();
+    }
+  }
+
+  /// Service provider configs may share an API-key reference with an LLM
+  /// account. Deleting that account must retain the secure value while any
+  /// OCR/ASR/TTS config still points at it. Malformed provider settings are
+  /// treated conservatively so a failed read cannot destroy a shared key.
+  Future<bool> _hasServiceCredentialOwner(String reference) async {
+    if (LlmAccountMigrationService.hasPendingServiceCredentialOwner(
+      reference,
+    )) {
+      return true;
+    }
+    try {
+      final raw = await preferences.getString('provider_entries');
+      if (raw != null && raw.isNotEmpty) {
+        final decoded = jsonDecode(raw);
+        if (decoded is! List) return true;
+        for (final entry in decoded.whereType<Map>()) {
+          if (entry['type'] == 'llm') continue;
+          final configs = entry['configs'];
+          if (configs is! List) continue;
+          if (configs.whereType<Map>().any(
+                (config) => config['credentialRef'] == reference,
+              )) {
+            return true;
+          }
+        }
+      }
+      return false;
+    } catch (_) {
+      return true;
     }
   }
 

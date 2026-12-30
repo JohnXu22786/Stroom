@@ -100,7 +100,7 @@ class PersonalGoogleUltra extends PersonalOAuthExchange {
       });
     }
     final choice = body['tool_choice'];
-    final named = choice is Map ? choice['function']?['name'] : null;
+    final named = choice is Map ? (choice['function']?['name']) : null;
     if (choice != null && !const {'none', 'auto', 'required'}.contains(choice) &&
         !tools.any((fn) => fn['name'] == named)) throw const InvalidPersonalRequest();
     final system = <String>[];

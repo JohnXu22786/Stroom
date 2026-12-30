@@ -66,6 +66,7 @@ class LlmAccountMigrationService {
   // rollback cannot interleave across otherwise independent service queues.
   static bool _credentialTransactionActive = false;
   static final Queue<Completer<void>> _credentialTransactionWaiters = Queue();
+  static final Map<String, int> _pendingServiceCredentialOwners = {};
 
   final LlmAccountPreferences preferences;
   final LlmCredentialStore credentialStore;
@@ -123,6 +124,30 @@ class LlmAccountMigrationService {
     }
     return LlmCredentialTransactionLease(_releaseCredentialTransaction);
   }
+
+  /// Marks a service link as in flight while its provider settings are being
+  /// persisted. This is intentionally process-local: a crash must not leave a
+  /// durable reservation that blocks later account edits or credential removal.
+  static void reservePendingServiceCredentialOwner(String reference) {
+    if (reference.isEmpty) throw ArgumentError.value(reference, 'reference');
+    _pendingServiceCredentialOwners.update(
+      reference,
+      (count) => count + 1,
+      ifAbsent: () => 1,
+    );
+  }
+
+  static void releasePendingServiceCredentialOwner(String reference) {
+    final count = _pendingServiceCredentialOwners[reference];
+    if (count == null || count <= 1) {
+      _pendingServiceCredentialOwners.remove(reference);
+    } else {
+      _pendingServiceCredentialOwners[reference] = count - 1;
+    }
+  }
+
+  static bool hasPendingServiceCredentialOwner(String reference) =>
+      (_pendingServiceCredentialOwners[reference] ?? 0) > 0;
 
   /// Reads current secure values for imported configs that contain only a
   /// credential reference. Callers may compare this snapshot after waiting

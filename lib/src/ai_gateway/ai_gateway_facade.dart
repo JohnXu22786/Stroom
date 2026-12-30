@@ -2724,6 +2724,7 @@ class _LlmGatewayAccountManagement implements AiGatewayAccountManagement {
     Map<String, int> cookieDeadlines = const {},
     String? secret,
     bool traeCallbackIssued = false,
+    bool confirmSharedCredentialRotation = false,
   }) async {
     final existing = (await _accounts.listAccounts())
         .where((item) => item.id == account.id)
@@ -2748,9 +2749,34 @@ class _LlmGatewayAccountManagement implements AiGatewayAccountManagement {
       secret: secret,
       cookieDeadlines: cookieDeadlines,
       traeCallbackIssued: traeCallbackIssued,
+      confirmSharedCredentialRotation: confirmSharedCredentialRotation,
     );
     return _gatewayAccount(saved);
   }
+
+  @override
+  Future<AiGatewayAccount> linkCredentialReference({
+    required String accountId,
+    required String credentialRef,
+    required bool allowDifferentOrigin,
+  }) async =>
+      _gatewayAccount(await _accounts.linkCredentialReference(
+        accountId,
+        credentialRef,
+        allowDifferentOrigin: allowDifferentOrigin,
+      ));
+
+  @override
+  Future<AiGatewayAccount> createAccountWithCredentialReference({
+    required AiGatewayAccount account,
+    required String credentialRef,
+    required bool allowDifferentOrigin,
+  }) async =>
+      _gatewayAccount(await _accounts.createAccountWithCredentialReference(
+        _legacyAccount(account),
+        credentialRef,
+        allowDifferentOrigin: allowDifferentOrigin,
+      ));
 
   Future<AiGatewayAccount> saveAuthorizedOAuthAccount(
     AiGatewayAccount account, {
