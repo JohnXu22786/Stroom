@@ -5,6 +5,7 @@ import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/task_flow/models/task_flow_execution.dart';
 import 'package:stroom/task_flow/pages/task_flow_run_page.dart';
 import 'package:stroom/task_flow/providers/task_flow_execution_provider.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 class _RunPageExecutions extends TaskFlowExecutionNotifier {
   _RunPageExecutions(List<TaskFlowExecution> executions) {
@@ -15,6 +16,10 @@ class _RunPageExecutions extends TaskFlowExecutionNotifier {
 void main() {
   testWidgets('run page content stays centered at the desktop width limit',
       (tester) async {
+    final detector = VisibilityDetectorController.instance;
+    final updateInterval = detector.updateInterval;
+    detector.updateInterval = Duration.zero;
+    addTearDown(() => detector.updateInterval = updateInterval);
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1280, 800);
     final execution = TaskFlowExecution(

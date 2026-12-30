@@ -89,6 +89,10 @@ final catcatchStartupProvider = FutureProvider<void>((ref) async {
   await Future<void>.value();
   ref.read(taskFlowExecutionRestoreStatusProvider.notifier).state =
       FlowExecutionRestoreStatus.restoring;
+  // Resolve the legacy preference migration before restores can emit silent
+  // interruption notices into the in-app inbox.
+  await ref.read(notificationSettingsProvider.notifier).load();
+  await ref.read(inAppNotificationsEnabledProvider.notifier).load();
   await ref.read(catcatchTasksProvider.notifier).restoreUnfinishedTasks();
   await ref.read(taskListProvider.notifier).restoreFromPersistence();
   final backgroundNotifier = ref.read(backgroundTasksProvider.notifier);
@@ -127,9 +131,6 @@ final catcatchStartupProvider = FutureProvider<void>((ref) async {
   }
   final lastRead = await loadTaskListLastRead();
   ref.read(taskListLastReadProvider.notifier).state = lastRead;
-  // 加载通知设置
-  await ref.read(notificationSettingsProvider.notifier).load();
-  await ref.read(inAppNotificationsEnabledProvider.notifier).load();
   final flowTaskIds = ref
       .read(taskFlowExecutionsProvider)
       .expand((flow) => flow.subTasks)

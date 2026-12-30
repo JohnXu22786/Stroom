@@ -84,7 +84,6 @@ class _NotificationFlowOverlayState
   final _burst = Stopwatch();
   bool _paused = false;
   Timer? _dwellTimer;
-  Timer? _announcementTimer;
   DateTime? _dwellDeadline;
   Duration? _dwellRemaining;
   Duration _animationDuration = _flightDuration;
@@ -312,8 +311,6 @@ class _NotificationFlowOverlayState
 
   void _openBanner({bool fromBall = false}) {
     if (_mode == _OverlayMode.banner || _morphActive) return;
-    _announcementTimer?.cancel();
-    _announcementTimer = null;
     _pendingIsland = false;
     _surfaceMorph.stop();
     _surfaceMorph.duration = _animationDuration == Duration.zero
@@ -578,16 +575,12 @@ class _NotificationFlowOverlayState
   }
 
   void _queueIslandReminder() {
-    if (_announcementTimer != null) return;
-    _announcementTimer = Timer(_islandDwell, () {
-      _announcementTimer = null;
-      if (!mounted || _previewActive) return;
-      if (_paused || _draggingIsland || _flight.isAnimating) {
-        _pendingIsland = true;
-        return;
-      }
-      _openIsland();
-    });
+    if (_paused || _draggingIsland || _flight.isAnimating || _draggingBall) {
+      _pendingIsland = true;
+      return;
+    }
+    if (_mode == _OverlayMode.island) return;
+    _openIsland();
   }
 
   List<NotificationPayload> _orderedBannerItems(
@@ -826,8 +819,6 @@ class _NotificationFlowOverlayState
           (_mode != _OverlayMode.hidden || _morphActive)) {
         _cancelSurfaceMorph();
         _dwellTimer?.cancel();
-        _announcementTimer?.cancel();
-        _announcementTimer = null;
         _flight.reset();
         _cancelBallStatus();
         _pendingIsland = false;
@@ -1531,7 +1522,6 @@ class _NotificationFlowOverlayState
     _bannerScroll.dispose();
     WidgetsBinding.instance.removeObserver(this);
     _dwellTimer?.cancel();
-    _announcementTimer?.cancel();
     super.dispose();
   }
 }

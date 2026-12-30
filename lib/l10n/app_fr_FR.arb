@@ -7407,5 +7407,20 @@
   "notificationInboxNewItems": "Nouvelles notifications",
   "notificationSettingsInAppSection": "Notifications dans l’application",
   "notificationSettingsInAppTitle": "Afficher les mises à jour dans Stroom",
-  "notificationSettingsInAppDescription": "Afficher les mises à jour dans l’application sous forme d’îlot, de bulle et de liste non lue."
+  "notificationSettingsInAppDescription": "Afficher les mises à jour dans l’application sous forme d’îlot, de bulle et de liste non lue.",
+  "notificationGroupSummary": "{typeLabel} : {completedCount} terminées, {failedCount} en échec",
+  "@notificationGroupSummary": {
+    "placeholders": {
+      "typeLabel": {
+        "type": "String"
+      },
+      "completedCount": {
+        "type": "int"
+      },
+      "failedCount": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationTaskFlowInterrupted": "Ce flux a été interrompu et nécessite une récupération manuelle."
 }

@@ -7407,5 +7407,20 @@
   "notificationInboxNewItems": "Neue Benachrichtigungen",
   "notificationSettingsInAppSection": "App-interne Benachrichtigungen",
   "notificationSettingsInAppTitle": "Aufgabenupdates in Stroom anzeigen",
-  "notificationSettingsInAppDescription": "Aufgabenupdates als Insel, schwebende Kugel und ungelesene Liste in der App anzeigen."
+  "notificationSettingsInAppDescription": "Aufgabenupdates als Insel, schwebende Kugel und ungelesene Liste in der App anzeigen.",
+  "notificationGroupSummary": "{typeLabel}: {completedCount} abgeschlossen, {failedCount} fehlgeschlagen",
+  "@notificationGroupSummary": {
+    "placeholders": {
+      "typeLabel": {
+        "type": "String"
+      },
+      "completedCount": {
+        "type": "int"
+      },
+      "failedCount": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationTaskFlowInterrupted": "Dieser Ablauf wurde unterbrochen und muss manuell wiederhergestellt werden."
 }

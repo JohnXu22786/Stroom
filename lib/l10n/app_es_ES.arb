@@ -7407,5 +7407,20 @@
   "notificationInboxNewItems": "Nuevas notificaciones",
   "notificationSettingsInAppSection": "Notificaciones en la aplicación",
   "notificationSettingsInAppTitle": "Mostrar actualizaciones en Stroom",
-  "notificationSettingsInAppDescription": "Mostrar actualizaciones dentro de la aplicación como isla, burbuja y lista sin leer."
+  "notificationSettingsInAppDescription": "Mostrar actualizaciones dentro de la aplicación como isla, burbuja y lista sin leer.",
+  "notificationGroupSummary": "{typeLabel}: {completedCount} completadas, {failedCount} fallidas",
+  "@notificationGroupSummary": {
+    "placeholders": {
+      "typeLabel": {
+        "type": "String"
+      },
+      "completedCount": {
+        "type": "int"
+      },
+      "failedCount": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationTaskFlowInterrupted": "Este flujo se interrumpió y necesita recuperación manual."
 }
