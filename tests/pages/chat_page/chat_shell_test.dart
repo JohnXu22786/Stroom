@@ -2843,12 +2843,14 @@ void main() {
       ),
     );
     await tester.pumpWidget(markdown('```dart\nfinal answer = 4;'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
     final codeState = tester.state(find.byType(CodeBlockSourceView));
     await tester.pumpWidget(
       markdown('```dart\nfinal answer = 42;\nprint(answer);'),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(
       identical(codeState, tester.state(find.byType(CodeBlockSourceView))),
       isTrue,
@@ -2869,7 +2871,8 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
     final source = tester.widget<SourceAtom>(find.byType(SourceAtom));
     expect(source.isDisplayFormula, isTrue);
     expect(source.codeSource, 'x + 1');
