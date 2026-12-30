@@ -48,6 +48,7 @@ class DirectorySnapshotPage {
 }
 
 typedef DirectoryEntry = ({String path, bool isFolder});
+typedef DirectoryStoreInvalidation = ({String root, String path});
 
 const _folderOwnershipPrefix = '.stroom-tmp-unified-owner-';
 
@@ -73,6 +74,11 @@ class DirectoryConflict implements Exception {
 
 /// One library. Callers retain the actual path returned by each addition.
 class DirectoryStore {
+  static final _invalidations =
+      StreamController<DirectoryStoreInvalidation>.broadcast(sync: true);
+  static Stream<DirectoryStoreInvalidation> get invalidations =>
+      _invalidations.stream;
+
   DirectoryStore.native(this.root, {required String documentsPath})
       : _directory = p.join(documentsPath, root),
         _database = null {
@@ -780,6 +786,18 @@ class DirectoryStore {
   static Future<void>? _pending;
 
   Future<T> _run<T>(Future<T> Function(_Session) action, {bool write = false}) {
+    if (!write) return _runUntracked(action, write: false);
+    final invalidation = (root: root, path: '');
+    _invalidations.add(invalidation);
+    return _runUntracked(action, write: true).whenComplete(() {
+      _invalidations.add(invalidation);
+    });
+  }
+
+  Future<T> _runUntracked<T>(
+    Future<T> Function(_Session) action, {
+    required bool write,
+  }) {
     if (_database != null) return _transaction(action, write);
     final result = (_pending ?? Future<void>.value()).then((_) async {
       final dir = _directory!;
