@@ -1,11 +1,14 @@
 # Directory storage
 
-The five user file libraries (`pictures`, `videos`, `texts`, `tts_audio`, and
-`attachments`) use ordinary directories as their source of truth. A file's
-path, including its extension, is its identity. Listing scans the directory;
-there is no runtime manifest database, content hash address, deduplication, or
-persistent file index. Existing legacy records are read only by the startup
-cutover and backup import converters.
+After unified cutover, user files have two physical directory roots:
+`files` holds the picture, video, text, and TTS-audio libraries, and
+`attachments` holds chat attachments. `pictures`, `videos`, `texts`, and
+`tts_audio` are logical typed views over `files`; before cutover, those four
+names remain separate legacy physical roots for startup migration. A file's
+root-relative path, including its extension, is its identity. Listing scans
+the directory; there is no runtime manifest database, content-hash address,
+deduplication, or persistent file index. Legacy records are read only by the
+startup cutover and backup import converters.
 
 ## Contract
 
@@ -47,13 +50,21 @@ permission is required.
 
 The media and text library facades produce transient UI records from directory
 entries. In legacy directory mode, each facade reads its own root. After unified
-cutover, `pictures`, `videos`, `texts`, and `tts_audio` route to the shared
-`files` root; `attachments` stays a separate root. Records keep exact
+cutover, `pictures`, `videos`, `texts`, and `tts_audio` are logical aliases for
+the shared `files` root on both native and Web; Web keys use
+`files/<relative-path>`. `attachments` stays separate. Records keep exact
 root-relative IDs and storage paths. For new producers, call the facade's
 `library.save(folder, name, format, bytes)` and keep the returned record.
-Resolve its ID again for native playback or Web export. File renames, moves, and
-deletes publish path changes to task references; a null target means deletion.
-Match the whole path or a slash-delimited subtree.
+Resolve its ID again for native playback or Web export. Renames, moves, deletes,
+and text edits route through the canonical root and publish path changes to task
+references; a null target means deletion. Match the whole path or a
+slash-delimited subtree.
+
+The `.mov`, `.flv`, `.avi`, `.mpeg`, and `.mpg` extensions can hold audio or
+video, so they do not select a typed root from the suffix alone. Native open
+uses a bounded local content probe and falls back to the system opener when it
+cannot identify a supported media kind. Web open routes these ambiguous
+containers to the browser video viewer without a native file probe.
 
 For audio, optional source text for `lessons/one.wav` lives in
 `lessons/one.wav.txt` as UTF-8. The audio library reserves `.txt` for these
@@ -124,10 +135,12 @@ name and size. Web attachments use IndexedDB Blobs for bounded reads.
 Directory scans are the source of the list shown by each tab. Startup
 integrity validation scans each canonical library root once: unified mode scans
 `files` and `attachments`, while legacy mode scans `pictures`, `videos`,
-`texts`, `tts_audio`, and `attachments` independently. An external rename is
-discovered at refresh. If the old path no longer exists, reselect
-the file in the affected draft or task. A new selection records byte length
-and modification time. A replacement preserving both values cannot be
+`texts`, `tts_audio`, and `attachments` independently. If a root cannot be
+read, startup reports validation as unavailable and can be retried after access
+is restored; it does not treat the scan failure as proven corruption. An
+external rename is discovered at refresh. If the old path no longer exists,
+reselect the file in the affected draft or task. A new selection records byte
+length and modification time. A replacement preserving both values cannot be
 distinguished reliably. Image and video thumbnails live in bounded memory
 caches keyed by path and version. No thumbnail files are created on disk.
 The audio list reads up to 4 KiB of each WAV header to derive duration for

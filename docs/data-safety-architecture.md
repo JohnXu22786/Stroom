@@ -88,7 +88,7 @@ class BackupSelection {
 | 层 | 检查 | 实现 |
 |---|---|---|
 | 物理 | SQLite 结构 | `PRAGMA integrity_check`（Anki；ManifestDatabase 仅在旧式数据 cutover 前校验） |
-| 物理 | 目录内容可访问 | cutover 后按 canonical root 扫描目录；统一模式扫描 `files` 与独立的 `attachments`，旧式模式分别扫描五个根目录，失败即报告媒体存储不可用 |
+| 物理 | 目录内容可访问 | 按 canonical root 扫描；统一模式扫描 `files` 与独立的 `attachments`，旧式模式分别扫描五个根目录。目录读取失败会阻断启动并报告可重试的校验不可用，不会误判为已损坏 |
 | 物理 | JSON 可解析 | conversations/provider_entries/各 tasks.json/cookies 逐键 parse |
 | 物理 | 快照完好 | SHA-256 对照 |
 | 格式 | 版本兼容 | partVersions ≤ current（超前 → 哨兵）；schema 表结构 |

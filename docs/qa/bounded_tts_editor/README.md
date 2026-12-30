@@ -10,8 +10,9 @@ continues to use the native multiline `TextField` for editing.
 
 These captures show the actual `TTSCreatePage` fullscreen dialog, opened from
 the production text field. `tool/qa/bounded_tts_editor_capture.dart` provides a
-local TTS model fixture; it makes no provider requests and does not synthesize
-or save audio. The default fixture uses French, the light theme, normal text
+local TTS model fixture and uses its own `stroom_qa_bounded_tts_editor`
+IndexedDB database; it makes no provider requests and does not synthesize or
+save audio. The default fixture uses French, the light theme, normal text
 scale, a 320 × 640 viewport, and a 1× device scale factor. Add `?scale=2.0` to
 exercise the clipped title reveal. The widget test checks a fitting English
 title at 700 × 640 and checks that text entered in the fullscreen field remains

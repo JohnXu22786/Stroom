@@ -5,12 +5,18 @@ import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/tts_create_page.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/providers/task_provider.dart';
-import 'package:stroom/services/manifest_database.dart';
+import 'package:stroom/services/directory_mode.dart';
+import 'package:stroom/utils/directory_store.dart';
 
 void main() {
   final textScale =
       double.tryParse(Uri.base.queryParameters['scale'] ?? '') ?? 1.0;
-  ManifestDatabase.enableTestMode();
+  DirectoryMode.enabled = true;
+  DirectoryMode.unified = true;
+  DirectoryMode.open = (root) => DirectoryStore.web(
+        root,
+        databaseName: 'stroom_qa_bounded_tts_editor',
+      );
   final entry = ProviderEntry(
     id: 'qa_tts',
     type: 'tts',
