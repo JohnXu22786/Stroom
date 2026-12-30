@@ -260,7 +260,10 @@ class DirectoryMutation {
           verifySource: verifySource,
           audioPaths: knownAudioPaths,
         );
-      }, write: true);
+      },
+          write: true,
+          changedPath: (replace ? destination : keepBothPath) ?? source,
+          movedFrom: _copy ? null : source);
 }
 
 extension on _Session {

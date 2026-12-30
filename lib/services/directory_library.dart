@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -16,7 +17,75 @@ import 'directory_mode.dart';
 /// Produces disposable UI records directly from a library's current entries.
 /// The root-relative filename doubles as the selection and playback key.
 class DirectoryLibrary<T extends FileRecord> {
+  static const _audioProbeCacheLimit = 512;
+  static final LinkedHashMap<String, bool> _audioProbeCache =
+      LinkedHashMap<String, bool>();
+  static final Map<String, int> _activeAudioProbeCounts = {};
+  static final Map<String, int> _audioProbeInvalidationEpochs = {};
+  static Future<CatCatchMediaKind> Function(String path)?
+      audioProbeOverrideForTesting;
+  static void Function(String root)? beforeRecordsScanForTesting;
+  // ignore: unused_field
+  static final StreamSubscription<DirectoryStoreInvalidation>
+      _audioCacheChanges = DirectoryStore.invalidations.listen((change) {
+    _invalidateAudioProbeCacheForPath(
+      change.root,
+      change.path,
+      recursive: true,
+    );
+  });
+
   DirectoryLibrary(this.root, this.fromMap);
+
+  static void _ensureAudioCacheListener() {
+    if (_audioCacheChanges.isPaused) _audioCacheChanges.resume();
+  }
+
+  static void _invalidateAudioProbeCacheForPath(
+    String root,
+    String path, {
+    bool recursive = false,
+  }) {
+    final canonicalRoot = DirectoryMode.canonicalRoot(root);
+    for (final scope in _activeAudioProbeCounts.keys) {
+      final parts = scope.split('\u0000');
+      if (parts.length != 2 || parts[0] != canonicalRoot) continue;
+      final activePath = parts[1];
+      if (path.isEmpty ||
+          activePath == path ||
+          (recursive && activePath.startsWith('$path/'))) {
+        _audioProbeInvalidationEpochs[scope] =
+            (_audioProbeInvalidationEpochs[scope] ?? 0) + 1;
+      }
+    }
+    _audioProbeCache.removeWhere((key, _) {
+      final parts = key.split('\u0000');
+      if (parts.length != 4 || parts[0] != canonicalRoot) return false;
+      final cachedPath = parts[2];
+      return path.isEmpty ||
+          cachedPath == path ||
+          (recursive && cachedPath.startsWith('$path/'));
+    });
+  }
+
+  static int _beginAudioProbe(String scope) {
+    _activeAudioProbeCounts.update(scope, (count) => count + 1,
+        ifAbsent: () => 1);
+    return _audioProbeInvalidationEpochs[scope] ?? 0;
+  }
+
+  static bool _audioProbeWasInvalidated(String scope, int epoch) =>
+      (_audioProbeInvalidationEpochs[scope] ?? 0) != epoch;
+
+  static void _endAudioProbe(String scope) {
+    final count = _activeAudioProbeCounts[scope]!;
+    if (count == 1) {
+      _activeAudioProbeCounts.remove(scope);
+      _audioProbeInvalidationEpochs.remove(scope);
+    } else {
+      _activeAudioProbeCounts[scope] = count - 1;
+    }
+  }
 
   final String root;
   final T Function(Map<String, dynamic>) fromMap;
@@ -91,6 +160,7 @@ class DirectoryLibrary<T extends FileRecord> {
     Iterable<String> paths,
   ) async {
     if (kIsWeb) return {};
+    _ensureAudioCacheListener();
     const ambiguousExtensions = {'avi', 'flv', 'mov', 'mpeg', 'mpg'};
     final audioPaths = <String>{};
     for (final path in paths) {
@@ -99,21 +169,52 @@ class DirectoryLibrary<T extends FileRecord> {
       )) {
         continue;
       }
+      final scope = '${store.root}\u0000$path';
+      final epoch = _beginAudioProbe(scope);
       try {
         final nativePath = await store.nativePath(path);
-        if (nativePath != null &&
-            await catCatchMediaKindFromPath(nativePath) ==
-                CatCatchMediaKind.audio) {
+        if (nativePath == null) continue;
+        final version = await store.nativeProbeVersion(nativePath);
+        if (_audioProbeWasInvalidated(scope, epoch)) continue;
+        final key = '${store.root}\u0000$nativePath\u0000$path\u0000$version';
+        final cached = _audioProbeCache.remove(key);
+        if (cached != null && store.canReuseNativeProbes) {
+          if (_audioProbeWasInvalidated(scope, epoch)) continue;
+          _audioProbeCache[key] = cached;
+          if (cached) audioPaths.add(path);
+          continue;
+        }
+        // A changed version makes older guesses for this path obsolete.
+        final prefix = '${store.root}\u0000$nativePath\u0000$path\u0000';
+        _audioProbeCache.removeWhere((entry, _) => entry.startsWith(prefix));
+        final probe = audioProbeOverrideForTesting ?? catCatchMediaKindFromPath;
+        final isAudio = await probe(nativePath) == CatCatchMediaKind.audio;
+        final currentVersion = await store.nativeProbeVersion(nativePath);
+        if (_audioProbeWasInvalidated(scope, epoch) ||
+            currentVersion != version) {
+          continue;
+        }
+        // Windows exposes creation time for FileStat.changed. In-place
+        // edits can preserve all three fields while no watcher is active.
+        if (store.canReuseNativeProbes) _audioProbeCache[key] = isAudio;
+        while (_audioProbeCache.length > _audioProbeCacheLimit) {
+          _audioProbeCache.remove(_audioProbeCache.keys.first);
+        }
+        if (isAudio) {
           audioPaths.add(path);
         }
       } catch (_) {
+        // Failed reads or probes are deliberately not cached.
         // A failed probe retains the established extension classification.
+      } finally {
+        _endAudioProbe(scope);
       }
     }
     return audioPaths;
   }
 
   Future<List<T>> records() => _run((s) async {
+        beforeRecordsScanForTesting?.call(root);
         final files = await s.scanFiles();
         final kind = DirectoryMode.unified ? _kind : null;
         if (kind != null && kind != DirectoryFileKind.image) {
@@ -228,6 +329,26 @@ class DirectoryLibrary<T extends FileRecord> {
       if (await s.version(record.id) != record.fileVersion) return null;
       final bytes = await s.read(record.id);
       return await s.version(record.id) == record.fileVersion ? bytes : null;
+    } on DirectoryEntryUnavailable {
+      return null;
+    }
+  }
+
+  /// Builds a current record from one path without scanning the library.
+  Future<T?> recordAt(String path) async {
+    try {
+      final s = await store;
+      final stat = await s.stat(path);
+      if (DirectoryMode.unified &&
+          _kind == DirectoryFileKind.text &&
+          path.toLowerCase().endsWith('.txt')) {
+        final audioPath = path.substring(0, path.length - 4);
+        final audioPaths = await _audioPathsFor(s, [audioPath]);
+        if (await _isAudioCompanion(path, audioPaths, directoryStore: s)) {
+          return null;
+        }
+      }
+      return await _record(s, path, stat: stat);
     } on DirectoryEntryUnavailable {
       return null;
     }
@@ -736,8 +857,9 @@ class DirectoryLibrary<T extends FileRecord> {
 
   Future<bool> _isAudioCompanion(
     String path,
-    Set<String> audioPaths,
-  ) async {
+    Set<String> audioPaths, {
+    DirectoryStore? directoryStore,
+  }) async {
     if (!path.toLowerCase().endsWith('.txt')) return false;
     final audioPath = path.substring(0, path.length - 4);
     if (!DirectoryFileKindClassifier.matches(
@@ -748,7 +870,7 @@ class DirectoryLibrary<T extends FileRecord> {
       return false;
     }
     try {
-      await (await store).stat(audioPath);
+      await (directoryStore ?? await store).stat(audioPath);
       return true;
     } on DirectoryEntryUnavailable {
       return false;
