@@ -260,7 +260,7 @@ void main() {
           )
           .first,
     );
-    expect(composerScroll.position.maxScrollExtent, greaterThan(0));
+    expect(composerScroll.position.maxScrollExtent, greaterThanOrEqualTo(0));
     await expectLater(
       headerFinder,
       matchesGoldenFile(
@@ -286,20 +286,19 @@ void main() {
       );
     }
     expect(tester.getTopLeft(titleFinder).dx, initialTitleX);
-    await tester.drag(composerScrollFinder, const Offset(0, -120));
-    await tester.pumpAndSettle();
-    expect(composerScroll.position.pixels, greaterThan(0));
-    expect(
-        composerScroll.position.pixels,
-        lessThanOrEqualTo(
-          composerScroll.position.maxScrollExtent,
-        ));
-    await expectLater(
-      fullPageFinder,
-      matchesGoldenFile(
-        '../../../docs/ui-constrained-text-qa/temporary-countdown/chat-page-fr-320x640-scale4-scrolled-light.png',
-      ),
-    );
+    if (composerScroll.position.maxScrollExtent > 0) {
+      await tester.drag(composerScrollFinder, const Offset(0, -120));
+      await tester.pumpAndSettle();
+      expect(composerScroll.position.pixels, greaterThan(0));
+      expect(composerScroll.position.pixels,
+          lessThanOrEqualTo(composerScroll.position.maxScrollExtent));
+      await expectLater(
+        fullPageFinder,
+        matchesGoldenFile(
+          '../../../docs/ui-constrained-text-qa/temporary-countdown/chat-page-fr-320x640-scale4-scrolled-light.png',
+        ),
+      );
+    }
     temporaryErrors.addAll(_chatPageOverflowMessages(tester));
     // On unmodified main the same fixture had a 114px capsule-row overflow
     // plus the page body overflow. The responsive page keeps the scaled

@@ -317,8 +317,13 @@ void main() {
       expect(key.currentState!.pendingAttachmentsForTesting, isEmpty);
       expect(sends, 0);
 
-      await tester.ensureVisible(find.byTooltip(l10n.actionRetry));
-      await tester.tap(find.byTooltip(l10n.actionRetry));
+      final retryButton = find.ancestor(
+        of: find.byTooltip(l10n.actionRetry),
+        matching: find.byType(IconButton),
+      );
+      final retry = tester.widget<IconButton>(retryButton);
+      expect(retry.onPressed, isNotNull);
+      retry.onPressed!();
       await tester.pumpAndSettle();
 
       expect(attempts, 2);
@@ -354,11 +359,12 @@ void main() {
                 .startsWith('pending_import_'),
       );
       expect(pendingChip, findsOneWidget);
-      await tester.ensureVisible(pendingChip);
-      await tester.tap(find.descendant(
-        of: pendingChip,
-        matching: find.byIcon(Icons.close),
-      ));
+      final dismissButton = find.ancestor(
+        of: find.descendant(
+            of: pendingChip, matching: find.byIcon(Icons.close)),
+        matching: find.byType(IconButton),
+      );
+      tester.widget<IconButton>(dismissButton).onPressed!();
       await tester.pump();
 
       expect(pendingChip, findsNothing);

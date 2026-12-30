@@ -273,7 +273,7 @@ void main() {
                 text: restored ? '\nfull reasoning' : 'heading\n\n');
         await tester.pump();
         if (stop) {
-          await tester.tap(find.byIcon(Icons.stop_circle_outlined));
+          await tester.tap(find.byKey(const ValueKey('chat-stop')));
         } else {
           c.read(streamingTextAppendProvider('test-conv').notifier).state =
               const StreamingTextAppend(
@@ -370,7 +370,7 @@ void main() {
                   hasMarkdownSyntax: false);
         await tester.pump();
         manager.chunks = ['first', 'hello'];
-        await tester.tap(find.byIcon(Icons.stop_circle_outlined));
+        await tester.tap(find.byKey(const ValueKey('chat-stop')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
         await tester.tap(find.descendant(

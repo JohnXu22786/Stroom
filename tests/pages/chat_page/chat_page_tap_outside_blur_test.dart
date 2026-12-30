@@ -293,8 +293,14 @@ void main() {
         await pumpChat(tester);
 
         // Enter search mode via the top-bar toggle.
-        await tester.tap(find.byTooltip('搜索消息'));
-        await tester.pump();
+        await tester.tap(find.byKey(const ValueKey('chat-more')));
+        await tester.pumpAndSettle();
+        final searchLabel = AppLocalizations.of(
+          tester.element(find.byType(ChatPage)),
+        )!
+            .chatSearchMessages;
+        await tester.tap(find.text(searchLabel).last);
+        await tester.pumpAndSettle();
         // Precondition: search mode is actually active (the search field's
         // hint is visible). Without this, a missed tooltip tap would
         // silently fall through to the composer and pass for the wrong
