@@ -38,6 +38,7 @@ jobs:
         with:
           tag_name: ${{ github.ref_name }}
           draft: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
           generate_release_notes: true
 
   prepare-version:
@@ -479,3 +480,4 @@ jobs:
         with:
           tag_name: ${{ env.TAG }}
           draft: false
+          prerelease: ${{ contains(env.TAG, '-') }}

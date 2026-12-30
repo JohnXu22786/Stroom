@@ -302,7 +302,6 @@ Set<String> disabledMcpToolNames(ProviderEntriesState state) {
           false) {
     disabled.add('web_search');
   }
-  if (mcpEntry?.enabled != true) disabled.add('todowrite');
   disabled.addAll(state.disabledBuiltinToolNames);
   return disabled;
 }
