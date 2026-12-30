@@ -10314,6 +10314,24 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get notificationSystemTypeTask => 'Aufgabe';
+
+  @override
+  String get notificationSystemTypeSynthesis => 'Sprachausgabe';
+
+  @override
+  String get notificationSystemTypeDownload => 'Download';
+
+  @override
+  String get notificationSystemTypeFlow => 'Ablauf';
+
+  @override
+  String get notificationSystemTypeConversation => 'Unterhaltung';
+
+  @override
+  String get notificationSystemTypeUnknown => 'Aufgabe';
+
+  @override
   String get notificationTaskFlowInterrupted =>
       'Dieser Ablauf wurde unterbrochen und muss manuell wiederhergestellt werden.';
 
@@ -23291,6 +23309,24 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   ) {
     return '$typeLabel: $completedCount abgeschlossen, $failedCount fehlgeschlagen';
   }
+
+  @override
+  String get notificationSystemTypeTask => 'Aufgabe';
+
+  @override
+  String get notificationSystemTypeSynthesis => 'Sprachausgabe';
+
+  @override
+  String get notificationSystemTypeDownload => 'Download';
+
+  @override
+  String get notificationSystemTypeFlow => 'Ablauf';
+
+  @override
+  String get notificationSystemTypeConversation => 'Unterhaltung';
+
+  @override
+  String get notificationSystemTypeUnknown => 'Aufgabe';
 
   @override
   String get notificationTaskFlowInterrupted =>

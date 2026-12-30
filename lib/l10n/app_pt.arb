@@ -5758,6 +5758,12 @@
       "failedCount": { "type": "int" }
     }
   },
+  "notificationSystemTypeTask": "Tarefa",
+  "notificationSystemTypeSynthesis": "Síntese de voz",
+  "notificationSystemTypeDownload": "Download",
+  "notificationSystemTypeFlow": "Fluxo",
+  "notificationSystemTypeConversation": "Conversa",
+  "notificationSystemTypeUnknown": "Tarefa",
   "notificationTaskFlowInterrupted": "Este fluxo foi interrompido e precisa de recuperação manual.",
   "notificationUnknownError": "Erro desconhecido",
   "desktopTrayTooltip": "O Stroom está em execução em segundo plano",

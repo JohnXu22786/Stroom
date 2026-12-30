@@ -78,6 +78,7 @@ class CatCatchTaskCard extends ConsumerStatefulWidget {
   final bool isUnread;
   final bool isFlowManaged;
   final bool inlineFlowAction;
+  final bool showOpenFileAction;
   final double? taskListViewportHeight;
   final CatCatchTaskCardViewState? viewState;
   final DateTime Function()? now;
@@ -88,6 +89,7 @@ class CatCatchTaskCard extends ConsumerStatefulWidget {
     this.isUnread = false,
     this.isFlowManaged = false,
     this.inlineFlowAction = false,
+    this.showOpenFileAction = true,
     this.taskListViewportHeight,
     this.viewState,
     this.now,
@@ -126,13 +128,13 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
         task.status == catcatch.TaskStatus.failed;
     final visible =
         !widget.isFlowManaged && terminal && _expanded && _visibleFraction > 0;
-    setTaskResultVisibility(
+    final becameVisible = setTaskResultVisibility(
       _providerContainer,
       NotificationSource.catCatch,
       task.id,
       visible: visible,
     );
-    if (visible) {
+    if (becameVisible) {
       markTaskNotificationsRead(
         _providerContainer,
         NotificationSource.catCatch,
@@ -350,7 +352,8 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
         progress: progress ? task.progress / 100 : null,
         progressLabel: '${task.progress}%',
         error: task.status == catcatch.TaskStatus.failed ? failure : null,
-        quickAction: task.status == catcatch.TaskStatus.completed &&
+        quickAction: widget.showOpenFileAction &&
+                task.status == catcatch.TaskStatus.completed &&
                 task.downloadedFilePath != null
             ? IconButton(
                 tooltip: strings.unifiedTaskOpenFile,
@@ -359,6 +362,20 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
               )
             : null,
         children: [
+          if (widget.inlineFlowAction)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+              child: Semantics(
+                header: true,
+                child: Text(
+                  _taskDisplayTitle(task),
+                  key: ValueKey('catcatch_inline_action_title_${task.id}'),
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
+              ),
+            ),
           if (task.metadata[catcatch.CatCatchTask.webViewRecoveryRequiredKey] ==
               'true')
             Padding(
@@ -703,6 +720,15 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
     );
   }
 
+  String _taskDisplayTitle(catcatch.CatCatchTask task) {
+    final rawPageTitle = task.metadata['pageTitle'];
+    if (rawPageTitle is String && rawPageTitle.trim().isNotEmpty) {
+      return rawPageTitle.trim();
+    }
+    final title = task.title.trim();
+    return title.isNotEmpty ? title : task.url;
+  }
+
   ({
     List<MediaResource> mediaList,
     Map<String, List<MediaResource>> splitGroups,
@@ -801,10 +827,7 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
     if (mediaList.isEmpty) return const [];
 
     final selectedIdentities = _getSelectedIdentities(task.id);
-    final rawPageTitle = task.metadata['pageTitle'];
-    final pageTitle = rawPageTitle is String && rawPageTitle.trim().isNotEmpty
-        ? rawPageTitle.trim()
-        : task.title.trim();
+    final pageTitle = _taskDisplayTitle(task);
     final isSegment = (MediaResource media) => media.isPlaylistSegment;
     final selectableMedia = selection.selectableMedia;
     final segments = selectableMedia.where(isSegment).toList();
@@ -821,7 +844,7 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
             children: [
               if (!widget.inlineFlowAction) ...[
                 ConstrainedText(
-                  pageTitle.isNotEmpty ? pageTitle : task.url,
+                  pageTitle,
                   key: const Key('catcatch_selection_title'),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -976,10 +999,8 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
                     ? AppLocalizations.of(context)!
                         .catcatchDownloadSelected(selectedIdentities.length)
                     : AppLocalizations.of(context)!.catcatchSelectResources,
-            maxLines: 2,
             softWrap: true,
             textAlign: TextAlign.center,
-            overflow: TextOverflow.ellipsis,
           ),
           style: FilledButton.styleFrom(
             shape: RoundedRectangleBorder(
@@ -1705,7 +1726,8 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
                 ),
               ],
               if (task.status == catcatch.TaskStatus.completed) ...[
-                if (task.downloadedFilePath != null)
+                if (widget.showOpenFileAction &&
+                    task.downloadedFilePath != null)
                   _actionButton(
                     icon: Icons.folder_open,
                     label: AppLocalizations.of(context)!.unifiedTaskOpenFile,

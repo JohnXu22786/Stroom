@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
@@ -73,6 +74,7 @@ Future<_Downloads> _pump(
   bool darkTheme = false,
   bool disableAnimations = false,
   bool tickerEnabled = true,
+  Locale locale = const Locale('zh', 'CN'),
 }) async {
   late _Downloads downloads;
   final actions = _FlowActions(() => downloads);
@@ -87,7 +89,7 @@ Future<_Downloads> _pump(
         }),
       ],
       child: MaterialApp(
-          locale: const Locale('zh', 'CN'),
+          locale: locale,
           supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           theme: darkTheme
@@ -170,9 +172,10 @@ void main() {
   testWidgets('flow media selection keeps required controls inline', (
     tester,
   ) async {
+    final task = _task([one, two]).copyWith(title: 'Example media page');
     await _pump(
       tester,
-      _task([one, two]),
+      task,
       inlineFlowAction: true,
       viewState: CatCatchTaskCardViewState()..initialized = true,
     );
@@ -180,6 +183,7 @@ void main() {
         findsOneWidget);
     expect(find.byType(ListView), findsNothing);
     expect(find.byKey(const Key('catcatch_selection_title')), findsNothing);
+    expect(find.text('Example media page'), findsOneWidget);
     expect(find.text('one.mp4'), findsOneWidget);
     expect(
       find.text(
@@ -190,6 +194,51 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('flow format confirmation keeps its source title visible', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _task([], confirmation: true).copyWith(title: 'Archive stream'),
+      inlineFlowAction: true,
+    );
+
+    expect(find.text('Archive stream'), findsOneWidget);
+    expect(find.byType(SpecialFormatConfirmation), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('flow media action stays readable at narrow width and large text',
+      (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(280, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const locale = Locale('fr', 'FR');
+    final viewState = CatCatchTaskCardViewState()..initialized = true;
+    viewState.selectedMediaIdentities['download'] = {one.selectionIdentity};
+    await _pump(
+      tester,
+      _task([one, two]),
+      inlineFlowAction: true,
+      viewState: viewState,
+      textScale: 2.5,
+      locale: locale,
+    );
+
+    final label = lookupAppLocalizations(locale).catcatchDownloadSelected(1);
+    final labelFinder = find.text(label);
+    expect(labelFinder, findsOneWidget);
+    expect(
+      tester.renderObject<RenderParagraph>(labelFinder).didExceedMaxLines,
+      isFalse,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('100 percent progress label stays on one line at 3x scale',
       (tester) async {
     tester.view.physicalSize = const Size(960, 1920);

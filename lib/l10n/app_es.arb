@@ -6235,6 +6235,12 @@
       "failedCount": { "type": "int" }
     }
   },
+  "notificationSystemTypeTask": "Tarea",
+  "notificationSystemTypeSynthesis": "Síntesis de voz",
+  "notificationSystemTypeDownload": "Descarga",
+  "notificationSystemTypeFlow": "Flujo",
+  "notificationSystemTypeConversation": "Conversación",
+  "notificationSystemTypeUnknown": "Tarea",
   "notificationTaskFlowInterrupted": "Este flujo se interrumpió y necesita recuperación manual.",
   "@ttsErrorSynthesisFailed": {
     "placeholders": {

@@ -19,6 +19,9 @@ final cancelledIds = <int>[];
 final shownNotifications = <Map>[];
 Map? initializationSettings;
 bool failNextShow = false;
+bool failNextCancel = false;
+Completer<void>? cancelStartedForTest;
+Completer<void>? releaseCancelForTest;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -30,12 +33,16 @@ void main() {
       ..onNotificationTargetReplaced = null
       ..onNotificationEventDiscarded = null
       ..isTaskResultVisible = null
-      ..isConversationTargetValid = null;
+      ..isConversationTargetValid = null
+      ..isNotificationTargetValid = null;
     shownIds.clear();
     cancelledIds.clear();
     shownNotifications.clear();
     initializationSettings = null;
     failNextShow = false;
+    failNextCancel = false;
+    cancelStartedForTest = null;
+    releaseCancelForTest = null;
     NotificationService().updateLocaleOverride(null);
     SharedPreferences.setMockInitialValues({'notifications_enabled': true});
 
@@ -60,6 +67,13 @@ void main() {
           return null;
         }
         if (call.method == 'cancel') {
+          if (failNextCancel) {
+            failNextCancel = false;
+            final started = cancelStartedForTest;
+            if (started != null && !started.isCompleted) started.complete();
+            await releaseCancelForTest?.future;
+            throw StateError('mock notification cancellation failure');
+          }
           cancelledIds.add((call.arguments as Map)['id'] as int);
           return null;
         }
@@ -409,7 +423,7 @@ void main() {
   });
 
   test(
-    'system notifications localize generic text and serialize typed targets',
+    'system notifications localize trusted type and outcome only',
     () async {
       final service = NotificationService();
       await service.initialize();
@@ -431,15 +445,15 @@ void main() {
       );
 
       expect(shownNotifications, hasLength(2));
-      expect(shownNotifications[0]['title'], 'Task Completion Notifications');
-      expect(shownNotifications[0]['body'], 'New notifications');
+      expect(shownNotifications[0]['title'], 'Task completed');
+      expect(shownNotifications[0]['body'], 'Task: 1 completed, 0 failed');
       final englishTap = jsonDecode(shownNotifications[0]['payload'] as String);
       expect(englishTap['eventId'], isA<String>());
       expect(englishTap['taskId'], 'task-en');
       expect(englishTap['source'], 'backgroundTask');
       expect(englishTap['targetId'], 'task-en');
-      expect(shownNotifications[1]['title'], '任务完成通知');
-      expect(shownNotifications[1]['body'], '有新通知');
+      expect(shownNotifications[1]['title'], '任务失败');
+      expect(shownNotifications[1]['body'], '任务：完成 0 项，失败 1 项');
       final chineseTap = jsonDecode(shownNotifications[1]['payload'] as String);
       expect(chineseTap['eventId'], isA<String>());
       expect(chineseTap['taskId'], 'task-zh');
@@ -449,6 +463,49 @@ void main() {
       expect(shownNotifications[1]['body'], isNot(contains('provider error')));
     },
   );
+
+  test('conversation system alerts use reply outcomes without fake counts',
+      () async {
+    final service = NotificationService();
+    await service.initialize();
+
+    await service.showNotification(
+      source: NotificationSource.conversation,
+      targetId: 'chat-success',
+      eventId: 'reply-success',
+      title: 'Private chat title',
+      typeLabel: 'Private type label',
+      success: true,
+    );
+    await service.showNotification(
+      source: NotificationSource.conversation,
+      targetId: 'chat-failed',
+      eventId: 'reply-failed',
+      title: 'Another private chat title',
+      typeLabel: 'Another private label',
+      success: false,
+    );
+
+    expect(shownNotifications.map((item) => item['title']), [
+      'Assistant replied',
+      'Reply failed',
+    ]);
+    expect(shownNotifications.map((item) => item['body']), [
+      'Conversation',
+      'Conversation',
+    ]);
+    final restoredPayload = NotificationPayload.fromJson({
+      'eventId': 'legacy-reply',
+      'source': 'conversation',
+      'targetId': 'legacy-chat',
+      'type': 'taskCompleted',
+      'title': 'Private title',
+      'typeLabel': 'Private label',
+      'createdAt': DateTime.now().millisecondsSinceEpoch,
+    });
+    expect(restoredPayload.completedCount, 0);
+    expect(restoredPayload.failedCount, 0);
+  });
 
   test('typed producers keep same event IDs isolated by source', () async {
     final service = NotificationService();
@@ -484,6 +541,343 @@ void main() {
             !item['title'].toString().contains('Private') &&
             !item['body'].toString().contains('Private')),
         isTrue);
+  });
+
+  test('OS notification map eviction cancels evicted tray alerts', () async {
+    final service = NotificationService();
+    await service.initialize();
+
+    for (var i = 0; i < 101; i++) {
+      await service.showNotification(
+        source: NotificationSource.backgroundTask,
+        targetId: 'task-$i',
+        title: 'Private title $i',
+        typeLabel: 'Private type $i',
+        success: true,
+        eventId: 'event-$i',
+      );
+    }
+
+    expect(shownIds, hasLength(101));
+    expect(cancelledIds, [shownIds.first]);
+    final prefs = await SharedPreferences.getInstance();
+    final eventIds = jsonDecode(
+      prefs.getString('system_notification_event_ids_v1')!,
+    ) as Map;
+    expect(eventIds, hasLength(200));
+  });
+
+  test('failed eviction cancellation keeps the old tray alert mapped',
+      () async {
+    final service = NotificationService();
+    await service.initialize();
+
+    for (var i = 0; i < 100; i++) {
+      await service.showNotification(
+        source: NotificationSource.backgroundTask,
+        targetId: 'task-$i',
+        title: 'Private title $i',
+        typeLabel: 'Private type $i',
+        success: true,
+        eventId: 'event-$i',
+      );
+    }
+
+    failNextCancel = true;
+    await service.showNotification(
+      source: NotificationSource.backgroundTask,
+      targetId: 'task-100',
+      title: 'New private title',
+      typeLabel: 'New private type',
+      success: true,
+      eventId: 'event-100',
+    );
+
+    expect(shownIds, hasLength(100));
+    expect(cancelledIds, isEmpty);
+    final prefs = await SharedPreferences.getInstance();
+    final eventIds = jsonDecode(
+      prefs.getString('system_notification_event_ids_v1')!,
+    ) as Map;
+    expect(eventIds['backgroundTask:event-0'], shownIds.first);
+    expect(eventIds['@target:backgroundTask:task-0'], shownIds.first);
+    expect(eventIds.containsKey('backgroundTask:event-100'), isFalse);
+    expect(eventIds, hasLength(200));
+  });
+
+  test('concurrent target alerts wait for cancellation recovery', () async {
+    SharedPreferences.setMockInitialValues({
+      'notifications_enabled': true,
+      'in_app_notifications_enabled': false,
+    });
+    final service = NotificationService();
+    await service.initialize();
+    await service.showNotification(
+      source: NotificationSource.backgroundTask,
+      targetId: 'race-chat',
+      eventId: 'old-event',
+      title: 'Old private title',
+      typeLabel: 'Private type',
+      success: true,
+    );
+
+    final cancelStarted = Completer<void>();
+    final releaseCancel = Completer<void>();
+    cancelStartedForTest = cancelStarted;
+    releaseCancelForTest = releaseCancel;
+    failNextCancel = true;
+    final firstDelivery = service.showNotification(
+      source: NotificationSource.backgroundTask,
+      targetId: 'race-chat',
+      eventId: 'replacement-1',
+      title: 'Replacement one',
+      typeLabel: 'Private type',
+      success: true,
+    );
+    await cancelStarted.future;
+    final secondDelivery = service.showNotification(
+      source: NotificationSource.backgroundTask,
+      targetId: 'race-chat',
+      eventId: 'replacement-2',
+      title: 'Replacement two',
+      typeLabel: 'Private type',
+      success: true,
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    final prefs = await SharedPreferences.getInstance();
+    final eventIdsBeforeRelease = jsonDecode(
+      prefs.getString('system_notification_event_ids_v1')!,
+    ) as Map;
+    final firstClaimId = eventIdsBeforeRelease['backgroundTask:replacement-1'];
+    final targetClaimBeforeRelease =
+        eventIdsBeforeRelease['@target:backgroundTask:race-chat'];
+
+    releaseCancel.complete();
+    await Future.wait([firstDelivery, secondDelivery]);
+
+    expect(targetClaimBeforeRelease, firstClaimId);
+    expect(shownIds, hasLength(2));
+    expect(cancelledIds, contains(shownIds.first));
+  });
+
+  test('queued alert is discarded if its target becomes visible', () async {
+    TestWidgetsFlutterBinding.ensureInitialized()
+        .handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    SharedPreferences.setMockInitialValues({
+      'notifications_enabled': true,
+      'in_app_notifications_enabled': false,
+    });
+    final service = NotificationService();
+    await service.initialize();
+    var visible = false;
+    var visibilityChecks = 0;
+    final secondPassedInitialCheck = Completer<void>();
+    service.isTaskResultVisible = (_, _) {
+      visibilityChecks++;
+      if (visibilityChecks == 3 && !secondPassedInitialCheck.isCompleted) {
+        secondPassedInitialCheck.complete();
+      }
+      return visible;
+    };
+    await service.showNotification(
+      source: NotificationSource.backgroundTask,
+      targetId: 'visible-after-queue',
+      eventId: 'old-event',
+      title: 'Old private title',
+      typeLabel: 'Private type',
+      success: true,
+    );
+
+    final cancelStarted = Completer<void>();
+    final releaseCancel = Completer<void>();
+    cancelStartedForTest = cancelStarted;
+    releaseCancelForTest = releaseCancel;
+    failNextCancel = true;
+    final firstDelivery = service.showNotification(
+      source: NotificationSource.backgroundTask,
+      targetId: 'visible-after-queue',
+      eventId: 'replacement-1',
+      title: 'Replacement one',
+      typeLabel: 'Private type',
+      success: true,
+    );
+    await cancelStarted.future;
+    final queuedDelivery = service.showNotification(
+      source: NotificationSource.backgroundTask,
+      targetId: 'visible-after-queue',
+      eventId: 'replacement-2',
+      title: 'Replacement two',
+      typeLabel: 'Private type',
+      success: true,
+    );
+    await secondPassedInitialCheck.future;
+    visible = true;
+    releaseCancel.complete();
+    await Future.wait([firstDelivery, queuedDelivery]);
+
+    expect(shownIds, hasLength(1));
+    expect(cancelledIds, [shownIds.single]);
+  });
+
+  test('deleted task target cancels alerts queued during replacement',
+      () async {
+    SharedPreferences.setMockInitialValues({
+      'notifications_enabled': true,
+      'in_app_notifications_enabled': false,
+    });
+    final service = NotificationService();
+    await service.initialize();
+    var targetExists = true;
+    service.isNotificationTargetValid = (_, _) => targetExists;
+    await service.showNotification(
+      source: NotificationSource.backgroundTask,
+      targetId: 'deleted-after-queue',
+      eventId: 'old-event',
+      title: 'Old private title',
+      typeLabel: 'Private type',
+      success: true,
+    );
+
+    final cancelStarted = Completer<void>();
+    final releaseCancel = Completer<void>();
+    cancelStartedForTest = cancelStarted;
+    releaseCancelForTest = releaseCancel;
+    failNextCancel = true;
+    final firstDelivery = service.showNotification(
+      source: NotificationSource.backgroundTask,
+      targetId: 'deleted-after-queue',
+      eventId: 'replacement-1',
+      title: 'Replacement one',
+      typeLabel: 'Private type',
+      success: true,
+    );
+    await cancelStarted.future;
+    final queuedDelivery = service.showNotification(
+      source: NotificationSource.backgroundTask,
+      targetId: 'deleted-after-queue',
+      eventId: 'replacement-2',
+      title: 'Replacement two',
+      typeLabel: 'Private type',
+      success: true,
+    );
+    targetExists = false;
+    final pruning = service.retainSystemNotificationTargetsBySource({
+      NotificationSource.backgroundTask: <String>{},
+    });
+
+    releaseCancel.complete();
+    await Future.wait([firstDelivery, queuedDelivery, pruning]);
+
+    expect(shownIds, hasLength(1));
+    expect(cancelledIds, [shownIds.single]);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('system_notification_event_ids_v1'), isNull);
+  });
+
+  test('source target pruning cancels OS-only deleted target alerts', () async {
+    final service = NotificationService();
+    await service.initialize();
+    await service.showNotification(
+      source: NotificationSource.conversation,
+      targetId: 'deleted-chat',
+      title: 'Private conversation',
+      typeLabel: 'Private label',
+      success: false,
+      eventId: 'reply-1',
+    );
+    await service.retainSystemNotificationTargetsBySource({
+      NotificationSource.conversation: <String>{},
+    });
+
+    expect(cancelledIds, [shownIds.single]);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('system_notification_event_ids_v1'), isNull);
+  });
+
+  test('source pruning removes legacy event-only target mappings', () async {
+    SharedPreferences.setMockInitialValues({
+      'system_notification_event_ids_v1': jsonEncode({
+        'backgroundTask:backgroundTask:deleted-prefixed:failed': 701,
+        'deleted-unprefixed:completed:10': 702,
+        'synthesis:deleted-synthesis:failed:11': 703,
+        'catCatch:kept-cat:completed:12': 704,
+        'taskFlow:kept-flow:completed:13': 705,
+      }),
+    });
+    final service = NotificationService();
+    await service.initialize();
+
+    await service.retainSystemNotificationTargetsBySource({
+      NotificationSource.backgroundTask: <String>{},
+      NotificationSource.synthesis: <String>{},
+      NotificationSource.catCatch: {'kept-cat'},
+      NotificationSource.taskFlow: {'kept-flow'},
+    });
+
+    expect(cancelledIds, unorderedEquals([701, 702, 703]));
+    final prefs = await SharedPreferences.getInstance();
+    final eventIds = jsonDecode(
+      prefs.getString('system_notification_event_ids_v1')!,
+    ) as Map;
+    expect(eventIds, {
+      'catCatch:kept-cat:completed:12': 704,
+      'taskFlow:kept-flow:completed:13': 705,
+    });
+  });
+
+  test('failed source pruning cancellation keeps the tray alert mapped',
+      () async {
+    final service = NotificationService();
+    await service.initialize();
+    await service.showNotification(
+      source: NotificationSource.synthesis,
+      targetId: 'deleted-synthesis',
+      title: 'Private synthesis title',
+      typeLabel: 'Private type label',
+      success: true,
+      eventId: 'synthesis-1',
+    );
+
+    failNextCancel = true;
+    await service.retainSystemNotificationTargetsBySource({
+      NotificationSource.synthesis: <String>{},
+    });
+
+    expect(cancelledIds, isEmpty);
+    final prefs = await SharedPreferences.getInstance();
+    final eventIds = jsonDecode(
+      prefs.getString('system_notification_event_ids_v1')!,
+    ) as Map;
+    expect(eventIds['synthesis:synthesis-1'], shownIds.single);
+    expect(eventIds['@target:synthesis:deleted-synthesis'], shownIds.single);
+  });
+
+  test('failed viewed target cancellation keeps the tray alert mapped',
+      () async {
+    final service = NotificationService();
+    await service.initialize();
+    await service.showNotification(
+      source: NotificationSource.conversation,
+      targetId: 'viewed-chat',
+      title: 'Private conversation title',
+      typeLabel: 'Private type label',
+      success: true,
+      eventId: 'reply-1',
+    );
+
+    failNextCancel = true;
+    await service.cancelSystemNotificationsForTarget(
+      NotificationSource.conversation,
+      'viewed-chat',
+    );
+
+    expect(cancelledIds, isEmpty);
+    final prefs = await SharedPreferences.getInstance();
+    final eventIds = jsonDecode(
+      prefs.getString('system_notification_event_ids_v1')!,
+    ) as Map;
+    expect(eventIds['conversation:reply-1'], shownIds.single);
+    expect(eventIds['@target:conversation:viewed-chat'], shownIds.single);
   });
 
   test('conversation completion is suppressed only for the visible chat',
@@ -601,7 +995,11 @@ void main() {
 
     expect(announced, isEmpty);
     expect(shownNotifications, hasLength(1));
-    expect(shownNotifications.single['body'], 'New notifications');
+    expect(shownNotifications.single['title'], 'Assistant replied');
+    expect(
+      shownNotifications.single['body'],
+      'Conversation',
+    );
   });
 
   test('stale stream generation is discarded after inbox persistence',
@@ -710,7 +1108,7 @@ void main() {
     );
 
     expect(shownNotifications, hasLength(1));
-    expect(shownNotifications.single['body'], 'New notifications');
+    expect(shownNotifications.single['body'], 'Task: 1 completed, 0 failed');
   });
 
   test('background OS delivery works before the inbox callback is attached',

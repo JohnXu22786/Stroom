@@ -7436,5 +7436,11 @@
       }
     }
   },
+  "notificationSystemTypeTask": "Aufgabe",
+  "notificationSystemTypeSynthesis": "Sprachausgabe",
+  "notificationSystemTypeDownload": "Download",
+  "notificationSystemTypeFlow": "Ablauf",
+  "notificationSystemTypeConversation": "Unterhaltung",
+  "notificationSystemTypeUnknown": "Aufgabe",
   "notificationTaskFlowInterrupted": "Dieser Ablauf wurde unterbrochen und muss manuell wiederhergestellt werden."
 }

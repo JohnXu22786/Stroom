@@ -9908,6 +9908,24 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get notificationSystemTypeTask => 'タスク';
+
+  @override
+  String get notificationSystemTypeSynthesis => '音声合成';
+
+  @override
+  String get notificationSystemTypeDownload => 'ダウンロード';
+
+  @override
+  String get notificationSystemTypeFlow => 'フロー';
+
+  @override
+  String get notificationSystemTypeConversation => '会話';
+
+  @override
+  String get notificationSystemTypeUnknown => 'タスク';
+
+  @override
   String get notificationTaskFlowInterrupted => 'このフローは中断されました。手動で復旧してください。';
 
   @override
@@ -22394,6 +22412,24 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   ) {
     return '$typeLabel: 完了 $completedCount 件、失敗 $failedCount 件';
   }
+
+  @override
+  String get notificationSystemTypeTask => 'タスク';
+
+  @override
+  String get notificationSystemTypeSynthesis => '音声合成';
+
+  @override
+  String get notificationSystemTypeDownload => 'ダウンロード';
+
+  @override
+  String get notificationSystemTypeFlow => 'フロー';
+
+  @override
+  String get notificationSystemTypeConversation => '会話';
+
+  @override
+  String get notificationSystemTypeUnknown => 'タスク';
 
   @override
   String get notificationTaskFlowInterrupted => 'このフローは中断されました。手動で復旧してください。';

@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:io' show File;
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,6 +21,7 @@ import '../../task_flow/services/task_flow_execution_service.dart';
 import '../../task_flow/services/flow_temporary_artifact_storage.dart';
 import '../../task_flow/services/block_executors/shared_helpers.dart';
 import '../../task_flow/services/task_flow_validator.dart';
+import '../../utils/web_file_store.dart';
 import '../../task_flow/pages/task_flow_builder_page.dart';
 import '../../task_flow/pages/task_flow_run_page.dart';
 import '../../task_flow/providers/task_flow_provider.dart';
@@ -59,6 +64,65 @@ String flowReferenceDisplayName(String input, int index, {String? fallback}) {
     return fallback ?? '#${index + 1}';
   }
   return readableName;
+}
+
+bool _hasExistingNativeOpenFile(String path) =>
+    !shouldAbortFileOpenForMissingFile(
+      isWeb: false,
+      existsSync: () => File(path).existsSync(),
+    );
+
+Widget _withOpenFileAvailability(
+  String? path,
+  Widget Function(bool available) buildChild,
+) =>
+    path == null
+        ? buildChild(false)
+        : _OpenFileAvailability(path: path, buildChild: buildChild);
+
+class _OpenFileAvailability extends StatefulWidget {
+  const _OpenFileAvailability({
+    required this.path,
+    required this.buildChild,
+  });
+
+  final String path;
+  final Widget Function(bool available) buildChild;
+
+  @override
+  State<_OpenFileAvailability> createState() => _OpenFileAvailabilityState();
+}
+
+class _OpenFileAvailabilityState extends State<_OpenFileAvailability> {
+  late Future<bool> _availability;
+
+  Future<bool> _checkAvailability() async {
+    if (kIsWeb || WebFileStore.isTestMode) {
+      return WebFileStore.exists(widget.path);
+    }
+    return _hasExistingNativeOpenFile(widget.path);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _availability = _checkAvailability();
+  }
+
+  @override
+  void didUpdateWidget(covariant _OpenFileAvailability oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.path != widget.path) {
+      _availability = _checkAvailability();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<bool>(
+        future: _availability,
+        builder: (context, snapshot) =>
+            widget.buildChild(snapshot.data == true),
+      );
 }
 
 /// Card for a task flow execution in the unified task list.
@@ -125,13 +189,13 @@ class _TaskFlowCardState extends ConsumerState<TaskFlowCard> {
       FlowExecutionStatus.interrupted,
     }.contains(status);
     final visible = terminal && _expanded && _visibleFraction > 0;
-    setTaskResultVisibility(
+    final becameVisible = setTaskResultVisibility(
       _providerContainer,
       NotificationSource.taskFlow,
       widget.execution.id,
       visible: visible,
     );
-    if (visible) {
+    if (becameVisible) {
       markTaskNotificationsRead(
         _providerContainer,
         NotificationSource.taskFlow,
@@ -397,6 +461,18 @@ class _FlowCheckpointDetails extends ConsumerWidget {
     this.showTitle = true,
   });
 
+  FlowStepOutcome _displayChildOutcome(FlowChildOperation child) {
+    if (execution.status == FlowExecutionStatus.cancelled &&
+        const {
+          FlowStepOutcome.pending,
+          FlowStepOutcome.running,
+          FlowStepOutcome.paused,
+        }.contains(child.outcome)) {
+      return FlowStepOutcome.cancelled;
+    }
+    return child.outcome;
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = AppLocalizations.of(context)!;
@@ -409,21 +485,18 @@ class _FlowCheckpointDetails extends ConsumerWidget {
         .toList(growable: false);
     if (compact) {
       final last = completed.lastOrNull;
-      if (last == null) return const SizedBox.shrink();
+      final result = last?.result;
+      if (last == null || result == null || !_containsFilePayload(result)) {
+        return const SizedBox.shrink();
+      }
       return Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(48, 4, 12, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              strings.taskFlowCheckpointOutput,
-              style: Theme.of(context)
-                  .textTheme
-                  .labelMedium
-                  ?.copyWith(color: cs.onSurfaceVariant),
-            ),
-            _payloadPreview(context, ref, last, last.result!, null),
-          ],
+        child: _filePayloadPreview(
+          context,
+          ref,
+          last,
+          result,
+          null,
         ),
       );
     }
@@ -523,47 +596,6 @@ class _FlowCheckpointDetails extends ConsumerWidget {
     );
   }
 
-  Widget _payloadPreview(
-    BuildContext context,
-    WidgetRef ref,
-    FlowSubTask step,
-    FlowPayload payload,
-    FlowChildOperation? child,
-  ) {
-    final strings = AppLocalizations.of(context)!;
-    if (payload.items case final items?) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final (index, item) in items.take(2).indexed)
-            _payloadPreview(
-              context,
-              ref,
-              step,
-              item,
-              child ?? _childForOutput(step, index),
-            ),
-          if (items.length > 2)
-            Text(
-              strings.taskFlowCardCountLabel(
-                items.length - 2,
-                strings.taskFlowCheckpointOutput,
-              ),
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-        ],
-      );
-    }
-    if (payload.isFile) return _payloadRows(context, ref, step, payload, child);
-    final value = payload.text.trim();
-    if (value.isEmpty) return const SizedBox.shrink();
-    return Text(
-      _safeFlowError(value),
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-    );
-  }
-
   Widget _childRow(
     BuildContext context,
     WidgetRef ref,
@@ -578,6 +610,7 @@ class _FlowCheckpointDetails extends ConsumerWidget {
       child.sourceIndex,
       fallback: strings.taskFlowCheckpointUnknownFile,
     );
+    final outcome = _displayChildOutcome(child);
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Column(
@@ -586,7 +619,7 @@ class _FlowCheckpointDetails extends ConsumerWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _statusIcon(child.outcome, cs),
+              _statusIcon(outcome, cs),
               const SizedBox(width: 7),
               Expanded(
                 child: Text(
@@ -595,7 +628,7 @@ class _FlowCheckpointDetails extends ConsumerWidget {
                 ),
               ),
               Text(
-                _stepLabel(child.outcome, strings),
+                _stepLabel(outcome, strings),
                 style: TextStyle(color: cs.onSurfaceVariant, fontSize: 11),
               ),
             ],
@@ -616,6 +649,110 @@ class _FlowCheckpointDetails extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  bool _containsFilePayload(FlowPayload payload) =>
+      payload.isFile || payload.items?.any(_containsFilePayload) == true;
+
+  bool _hasReadableCompactSource(
+    FlowSubTask step,
+    int itemIndex,
+    FlowChildOperation? child,
+  ) {
+    final sourceChild = child ?? _childForOutput(step, itemIndex);
+    if (sourceChild == null || sourceChild.input.trim().isEmpty) return false;
+    return !_safeSource(sourceChild.input, sourceChild.sourceIndex)
+        .startsWith('#');
+  }
+
+  List<(FlowSubTask, FlowChildOperation)> _childStagesFor(
+    FlowSubTask step,
+    FlowChildOperation child,
+  ) {
+    final stepIndex = execution.subTasks.indexWhere(
+      (candidate) => candidate.id == step.id,
+    );
+    if (stepIndex < 0) return [(step, child)];
+
+    final stages = <(FlowSubTask, FlowChildOperation)>[(step, child)];
+    var input = child.input;
+    for (var index = stepIndex - 1; index >= 0 && input.isNotEmpty; index--) {
+      final priorStep = execution.subTasks[index];
+      final matches = priorStep.childOperations
+          .where((candidate) => candidate.result?.value == input)
+          .toList(growable: false);
+      if (matches.length != 1) break;
+      final priorChild = matches.single;
+      stages.insert(0, (priorStep, priorChild));
+      input = priorChild.input;
+    }
+
+    var output = child.result?.value;
+    for (var index = stepIndex + 1;
+        index < execution.subTasks.length && output?.isNotEmpty == true;
+        index++) {
+      final nextStep = execution.subTasks[index];
+      final matches = nextStep.childOperations
+          .where((candidate) => candidate.input == output)
+          .toList(growable: false);
+      if (matches.length != 1) break;
+      final nextChild = matches.single;
+      stages.add((nextStep, nextChild));
+      output = nextChild.result?.value;
+    }
+    return stages;
+  }
+
+  Widget _filePayloadPreview(
+    BuildContext context,
+    WidgetRef ref,
+    FlowSubTask step,
+    FlowPayload payload,
+    FlowChildOperation? child,
+  ) {
+    final items = payload.items;
+    if (items != null) {
+      final fileIndexes = [
+        for (var index = 0; index < items.length; index++)
+          if (_containsFilePayload(items[index])) index,
+      ];
+      final strings = AppLocalizations.of(context)!;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final index in fileIndexes.take(2)) ...[
+            if (_hasReadableCompactSource(step, index, child))
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  _collectionItemLabel(step, index, child, strings),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontSize: 11,
+                  ),
+                ),
+              ),
+            _filePayloadPreview(
+              context,
+              ref,
+              step,
+              items[index],
+              child ?? _childForOutput(step, index),
+            ),
+          ],
+          if (fileIndexes.length > 2)
+            Text(
+              strings.taskFlowCardCountLabel(
+                fileIndexes.length - 2,
+                strings.taskFlowCheckpointOutput,
+              ),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+        ],
+      );
+    }
+    if (!payload.isFile) return const SizedBox.shrink();
+    return _payloadRows(context, ref, step, payload, child);
   }
 
   Widget _payloadRows(
@@ -690,6 +827,7 @@ class _FlowCheckpointDetails extends ConsumerWidget {
       future: _isAvailable(ref, step, child, payload),
       builder: (context, snapshot) {
         final available = snapshot.data == true;
+        final checking = snapshot.connectionState != ConnectionState.done;
         return Padding(
           padding: const EdgeInsets.only(top: 4),
           child: Row(
@@ -702,15 +840,17 @@ class _FlowCheckpointDetails extends ConsumerWidget {
               const SizedBox(width: 6),
               Expanded(
                 child: InkWell(
-                  onTap: () => _showPayloadDetails(
-                    context,
-                    step,
-                    child,
-                    displayName,
-                    payload,
-                    typeLabel,
-                    available,
-                  ),
+                  onTap: checking
+                      ? null
+                      : () => _showPayloadDetails(
+                            context,
+                            step,
+                            child,
+                            displayName,
+                            payload,
+                            typeLabel,
+                            available,
+                          ),
                   borderRadius: BorderRadius.circular(6),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
@@ -724,13 +864,15 @@ class _FlowCheckpointDetails extends ConsumerWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                         Text(
-                          available
+                          available || checking
                               ? typeLabel
                               : strings.taskFlowCheckpointUnavailable(
                                   typeLabel,
                                 ),
                           style: TextStyle(
-                            color: available ? cs.onSurfaceVariant : cs.error,
+                            color: available || checking
+                                ? cs.onSurfaceVariant
+                                : cs.error,
                             fontSize: 10,
                           ),
                         ),
@@ -746,7 +888,7 @@ class _FlowCheckpointDetails extends ConsumerWidget {
                   icon: const Icon(Icons.open_in_new, size: 18),
                   onPressed: () => _open(context, ref, step, child, payload),
                 ),
-              if (snapshot.connectionState == ConnectionState.waiting)
+              if (checking)
                 const SizedBox(
                   width: 16,
                   height: 16,
@@ -781,17 +923,11 @@ class _FlowCheckpointDetails extends ConsumerWidget {
   ) {
     final strings = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
+    final displayOutcome =
+        child == null ? step.outcome : _displayChildOutcome(child);
     final stages = child == null
         ? <(FlowSubTask, FlowChildOperation)>[]
-        : [
-            for (final candidateStep in execution.subTasks)
-              for (final candidate in candidateStep.childOperations)
-                if (child.taskId != null
-                    ? candidate.taskId == child.taskId
-                    : candidate.sourceIndex == child.sourceIndex &&
-                        candidate.input == child.input)
-                  (candidateStep, candidate),
-          ];
+        : _childStagesFor(step, child);
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -837,7 +973,7 @@ class _FlowCheckpointDetails extends ConsumerWidget {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   Text(
-                    _stepLabel(child?.outcome ?? step.outcome, strings),
+                    _stepLabel(displayOutcome, strings),
                     style: Theme.of(context)
                         .textTheme
                         .bodyMedium
@@ -867,7 +1003,10 @@ class _FlowCheckpointDetails extends ConsumerWidget {
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _statusIcon(operation.outcome, cs),
+                          _statusIcon(
+                            _displayChildOutcome(operation),
+                            cs,
+                          ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Column(
@@ -875,13 +1014,17 @@ class _FlowCheckpointDetails extends ConsumerWidget {
                               children: [
                                 Text(stage.blockLabel),
                                 Text(
-                                  _stepLabel(operation.outcome, strings),
+                                  _stepLabel(
+                                    _displayChildOutcome(operation),
+                                    strings,
+                                  ),
                                   style: Theme.of(context)
                                       .textTheme
                                       .bodySmall
                                       ?.copyWith(
-                                        color: _stepState(operation.outcome)
-                                            .color(cs),
+                                        color: _stepState(
+                                          _displayChildOutcome(operation),
+                                        ).color(cs),
                                       ),
                                 ),
                                 if (operation.error?.trim().isNotEmpty == true)
@@ -964,9 +1107,11 @@ class _FlowCheckpointDetails extends ConsumerWidget {
         !_isOwnedTaskOutput(step, child, payload.fileReference!)) {
       return false;
     }
-    return ref
-        .read(taskFlowExecutionServiceProvider)
-        .checkpointArtifactIsReadable(execution.id, _blockId(step), payload);
+    return ref.read(taskFlowCheckpointAvailabilityCheckProvider)(
+      execution.id,
+      _blockId(step),
+      payload,
+    );
   }
 
   String _blockId(FlowSubTask step) {
@@ -1131,8 +1276,12 @@ class _ExpandedContent extends ConsumerWidget {
                 key: const ValueKey('task_flow_details_button'),
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (_) =>
-                        TaskFlowDetailsPage(executionId: executionId, now: now),
+                    builder: (_) => TaskFlowDetailsPage(
+                      executionId: executionId,
+                      now: now,
+                      initialTaskId: initialTaskId,
+                      initialTaskSource: initialTaskSource,
+                    ),
                   ),
                 ),
                 icon: const Icon(Icons.open_in_new, size: 18),
@@ -1730,7 +1879,7 @@ class _ExpandedContent extends ConsumerWidget {
       final children = <Widget>[];
       for (final id in childIds) {
         final child = tasks.where((task) => task.id == id).firstOrNull;
-        if (child == null) continue;
+        if (child == null || !_needsInlineCatCatchAction(child)) continue;
         final needsBrowserRecovery =
             child.metadata[catcatch.CatCatchTask.webViewRecoveryRequiredKey] ==
                 'true';
@@ -1745,7 +1894,7 @@ class _ExpandedContent extends ConsumerWidget {
               isUnread: false,
               isFlowManaged: true,
               now: now,
-              inlineFlowAction: _needsInlineCatCatchAction(child),
+              inlineFlowAction: true,
               taskListViewportHeight: taskListViewportHeight,
               viewState: catCatchCardViewStates.putIfAbsent(
                 child.id,
@@ -1859,15 +2008,97 @@ List<Widget> _flowChildCards(
   List<BackgroundTask> backgroundTasks,
   List<SynthesisTask> synthesisTasks,
   AppLocalizations strings,
-  DateTime Function()? now,
-) {
+  DateTime Function()? now, {
+  String? initialTaskId,
+  NotificationSource? initialTaskSource,
+  GlobalKey? initialTaskRevealKey,
+  required Map<String, CatCatchTaskCardViewState> catCatchViewStates,
+  required Map<String, BackgroundTaskCardViewState> backgroundViewStates,
+  required Map<String, SynthesisTaskCardViewState> synthesisViewStates,
+}) {
+  var targetSource = initialTaskSource;
+  if (targetSource == null && initialTaskId != null) {
+    final matchingSources = <NotificationSource>[
+      if (catcatchTasks.any((task) => task.id == initialTaskId))
+        NotificationSource.catCatch,
+      if (backgroundTasks.any((task) => task.id == initialTaskId))
+        NotificationSource.backgroundTask,
+      if (synthesisTasks.any((task) => task.id == initialTaskId))
+        NotificationSource.synthesis,
+    ];
+    if (matchingSources.length == 1) targetSource = matchingSources.single;
+  }
+  bool isInitialTask(String taskId, NotificationSource source) =>
+      initialTaskId == taskId && targetSource == source;
+  List<T> targetFirst<T>(List<T> items, String Function(T) taskId) {
+    if (initialTaskId == null) return items;
+    final index = items.indexWhere((item) => taskId(item) == initialTaskId);
+    if (index <= 0) return items;
+    final target = items.removeAt(index);
+    items.insert(0, target);
+    return items;
+  }
+
+  bool isTargetStep(FlowSubTask step) {
+    final targetId = initialTaskId;
+    if (targetId == null) return false;
+    final targetType = switch (targetSource) {
+      NotificationSource.catCatch => 'catcatch',
+      NotificationSource.backgroundTask => 'background',
+      NotificationSource.synthesis => 'synthesis',
+      _ => null,
+    };
+    if (targetType == null || !flowSubTaskMatchesType(step, targetType)) {
+      return false;
+    }
+    if (flowSubTaskTaskIds(step).contains(targetId)) return true;
+    return switch (targetSource) {
+      NotificationSource.catCatch => catcatchTasks.any(
+          (task) =>
+              task.id == targetId &&
+              task.metadata[flowTaskExecutionIdKey] == execution.id &&
+              flowHasSingleMatchingStep(
+                execution.subTasks,
+                'catcatch',
+                step.blockTypeKey,
+              ),
+        ),
+      NotificationSource.backgroundTask => backgroundTasks.any(
+          (task) =>
+              task.id == targetId &&
+              task.flowExecutionId == execution.id &&
+              flowHasSingleMatchingStep(
+                execution.subTasks,
+                'background',
+                task.type.name,
+              ),
+        ),
+      NotificationSource.synthesis => synthesisTasks.any(
+          (task) =>
+              task.id == targetId &&
+              task.customParams?[flowTaskExecutionIdKey] == execution.id &&
+              flowHasSingleMatchingStep(
+                execution.subTasks,
+                'synthesis',
+                'tts',
+              ),
+        ),
+      _ => false,
+    };
+  }
+
   final cards = <Widget>[];
   final seen = <String>{};
-  for (final step in execution.subTasks) {
+  final orderedSteps = [...execution.subTasks];
+  final targetStepIndex = orderedSteps.indexWhere(isTargetStep);
+  if (targetStepIndex > 0) {
+    orderedSteps.insert(0, orderedSteps.removeAt(targetStepIndex));
+  }
+  for (final step in orderedSteps) {
     final stepCards = <Widget>[];
     final directIds = flowSubTaskTaskIds(step);
     if (flowSubTaskMatchesType(step, 'catcatch')) {
-      for (final task in catcatchTasks) {
+      for (final task in targetFirst([...catcatchTasks], (task) => task.id)) {
         final ownedByStep = directIds.contains(task.id) ||
             (task.metadata[flowTaskExecutionIdKey] == execution.id &&
                 flowHasSingleMatchingStep(
@@ -1881,28 +2112,38 @@ List<Widget> _flowChildCards(
         final taskState = TaskStateStyle.forDownload(task);
         stepCards.add(
           Padding(
+            key: isInitialTask(task.id, NotificationSource.catCatch)
+                ? initialTaskRevealKey
+                : null,
             padding: const EdgeInsets.only(top: 8),
-            child: CatCatchTaskCard(
-              key: ValueKey('catcatch_${task.id}'),
-              task: task,
-              isUnread: false,
-              isFlowManaged: true,
-              now: now,
-              inlineFlowAction: taskState == TaskStateStyle.selecting ||
-                  taskState == TaskStateStyle.confirming ||
-                  task.metadata[
-                          catcatch.CatCatchTask.webViewRecoveryRequiredKey] ==
-                      'true',
-              viewState: CatCatchTaskCardViewState()
-                ..initialized = true
-                ..expanded = true,
+            child: _withOpenFileAvailability(
+              task.downloadedFilePath,
+              (available) => CatCatchTaskCard(
+                key: ValueKey('catcatch_${task.id}'),
+                task: task,
+                isUnread: false,
+                isFlowManaged: true,
+                showOpenFileAction: available,
+                now: now,
+                inlineFlowAction: taskState == TaskStateStyle.selecting ||
+                    taskState == TaskStateStyle.confirming ||
+                    task.metadata[
+                            catcatch.CatCatchTask.webViewRecoveryRequiredKey] ==
+                        'true',
+                viewState: catCatchViewStates.putIfAbsent(
+                  task.id,
+                  () => CatCatchTaskCardViewState()
+                    ..initialized = true
+                    ..expanded = true,
+                ),
+              ),
             ),
           ),
         );
       }
     }
     if (flowSubTaskMatchesType(step, 'background')) {
-      for (final task in backgroundTasks) {
+      for (final task in targetFirst([...backgroundTasks], (task) => task.id)) {
         final ownedByStep = directIds.contains(task.id) ||
             (task.flowExecutionId == execution.id &&
                 flowHasSingleMatchingStep(
@@ -1915,24 +2156,34 @@ List<Widget> _flowChildCards(
         }
         stepCards.add(
           Padding(
+            key: isInitialTask(task.id, NotificationSource.backgroundTask)
+                ? initialTaskRevealKey
+                : null,
             padding: const EdgeInsets.only(top: 8),
-            child: BackgroundTaskCard(
-              key: ValueKey('bg_${task.id}'),
-              task: task,
-              isUnread: false,
-              isFlowManaged: true,
-              flowBlockTypeKey: step.blockTypeKey,
-              now: now,
-              viewState: BackgroundTaskCardViewState()
-                ..initialized = true
-                ..expanded = true,
+            child: _withOpenFileAvailability(
+              task.downloadedFilePath,
+              (available) => BackgroundTaskCard(
+                key: ValueKey('bg_${task.id}'),
+                task: task,
+                isUnread: false,
+                isFlowManaged: true,
+                showOpenFileAction: available,
+                flowBlockTypeKey: step.blockTypeKey,
+                now: now,
+                viewState: backgroundViewStates.putIfAbsent(
+                  task.id,
+                  () => BackgroundTaskCardViewState()
+                    ..initialized = true
+                    ..expanded = true,
+                ),
+              ),
             ),
           ),
         );
       }
     }
     if (flowSubTaskMatchesType(step, 'synthesis')) {
-      for (final task in synthesisTasks) {
+      for (final task in targetFirst([...synthesisTasks], (task) => task.id)) {
         final ownedByStep = directIds.contains(task.id) ||
             (task.customParams?[flowTaskExecutionIdKey] == execution.id &&
                 flowHasSingleMatchingStep(
@@ -1945,16 +2196,26 @@ List<Widget> _flowChildCards(
         }
         stepCards.add(
           Padding(
+            key: isInitialTask(task.id, NotificationSource.synthesis)
+                ? initialTaskRevealKey
+                : null,
             padding: const EdgeInsets.only(top: 8),
-            child: SynthesisTaskCard(
-              key: ValueKey('tts_${task.id}'),
-              task: task,
-              isUnread: false,
-              isFlowManaged: true,
-              now: now,
-              viewState: SynthesisTaskCardViewState()
-                ..initialized = true
-                ..expanded = true,
+            child: _withOpenFileAvailability(
+              task.downloadedFilePath,
+              (available) => SynthesisTaskCard(
+                key: ValueKey('tts_${task.id}'),
+                task: task,
+                isUnread: false,
+                isFlowManaged: true,
+                showOpenFileAction: available,
+                now: now,
+                viewState: synthesisViewStates.putIfAbsent(
+                  task.id,
+                  () => SynthesisTaskCardViewState()
+                    ..initialized = true
+                    ..expanded = true,
+                ),
+              ),
             ),
           ),
         );
@@ -1976,18 +2237,74 @@ List<Widget> _flowChildCards(
   return cards;
 }
 
-class TaskFlowDetailsPage extends ConsumerWidget {
-  const TaskFlowDetailsPage({super.key, required this.executionId, this.now});
+class TaskFlowDetailsPage extends ConsumerStatefulWidget {
+  const TaskFlowDetailsPage({
+    super.key,
+    required this.executionId,
+    this.now,
+    this.initialTaskId,
+    this.initialTaskSource,
+  });
 
   final String executionId;
   final DateTime Function()? now;
+  final String? initialTaskId;
+  final NotificationSource? initialTaskSource;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TaskFlowDetailsPage> createState() =>
+      _TaskFlowDetailsPageState();
+}
+
+class _TaskFlowDetailsPageState extends ConsumerState<TaskFlowDetailsPage> {
+  final GlobalKey _initialTaskRevealKey = GlobalKey();
+  final Map<String, CatCatchTaskCardViewState> _catCatchViewStates = {};
+  final Map<String, BackgroundTaskCardViewState> _backgroundViewStates = {};
+  final Map<String, SynthesisTaskCardViewState> _synthesisViewStates = {};
+  bool _initialTaskRevealScheduled = false;
+  bool _initialTaskRevealComplete = false;
+
+  @override
+  void didUpdateWidget(covariant TaskFlowDetailsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialTaskId != widget.initialTaskId ||
+        oldWidget.initialTaskSource != widget.initialTaskSource) {
+      _initialTaskRevealScheduled = false;
+      _initialTaskRevealComplete = false;
+    }
+  }
+
+  void _scheduleInitialTaskReveal() {
+    if (widget.initialTaskId == null ||
+        _initialTaskRevealScheduled ||
+        _initialTaskRevealComplete) {
+      return;
+    }
+    _initialTaskRevealScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _initialTaskRevealScheduled = false;
+      if (!mounted) return;
+      final target = _initialTaskRevealKey.currentContext;
+      if (target != null && target.mounted) {
+        _initialTaskRevealComplete = true;
+        unawaited(
+          Scrollable.ensureVisible(
+            target,
+            alignment: .2,
+            duration: const Duration(milliseconds: 250),
+          ),
+        );
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context)!;
     final execution = ref.watch(
       taskFlowExecutionsProvider.select(
-        (items) => items.where((item) => item.id == executionId).firstOrNull,
+        (items) =>
+            items.where((item) => item.id == widget.executionId).firstOrNull,
       ),
     );
     final catcatchTasks = ref.watch(catcatchTasksProvider);
@@ -2006,8 +2323,21 @@ class TaskFlowDetailsPage extends ConsumerWidget {
       backgroundTasks,
       synthesisTasks,
       strings,
-      now,
+      widget.now,
+      initialTaskId: widget.initialTaskId,
+      initialTaskSource: widget.initialTaskSource,
+      initialTaskRevealKey: _initialTaskRevealKey,
+      catCatchViewStates: _catCatchViewStates,
+      backgroundViewStates: _backgroundViewStates,
+      synthesisViewStates: _synthesisViewStates,
     );
+    final prioritizeNotificationChild = widget.initialTaskId != null &&
+        const {
+          NotificationSource.catCatch,
+          NotificationSource.backgroundTask,
+          NotificationSource.synthesis,
+        }.contains(widget.initialTaskSource);
+    _scheduleInitialTaskReveal();
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
@@ -2045,6 +2375,10 @@ class TaskFlowDetailsPage extends ConsumerWidget {
                         ?.copyWith(color: cs.error),
                   ),
                 ),
+              if (prioritizeNotificationChild && childTaskCards.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                ...childTaskCards,
+              ],
               const SizedBox(height: 16),
               Text(
                 strings.taskFlowDetailsProgress,
@@ -2089,7 +2423,8 @@ class TaskFlowDetailsPage extends ConsumerWidget {
                   showTitle: false,
                 ),
               ],
-              if (childTaskCards.isNotEmpty) ...[
+              if (!prioritizeNotificationChild &&
+                  childTaskCards.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 ...childTaskCards,
               ],

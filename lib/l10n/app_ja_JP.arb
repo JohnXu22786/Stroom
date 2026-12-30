@@ -7436,5 +7436,11 @@
       }
     }
   },
+  "notificationSystemTypeTask": "タスク",
+  "notificationSystemTypeSynthesis": "音声合成",
+  "notificationSystemTypeDownload": "ダウンロード",
+  "notificationSystemTypeFlow": "フロー",
+  "notificationSystemTypeConversation": "会話",
+  "notificationSystemTypeUnknown": "タスク",
   "notificationTaskFlowInterrupted": "このフローは中断されました。手動で復旧してください。"
 }

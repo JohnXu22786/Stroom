@@ -88,9 +88,13 @@ void main() {
       completedId,
     ]);
     expect(events[0].success, isFalse);
+    expect(events[0].completedCount, 1);
+    expect(events[0].failedCount, 1);
     expect(events[0].title, contains('1 completed, 1 failed'));
     expect(events[1].title, contains('manual recovery'));
     expect(events[2].success, isTrue);
+    expect(events[2].completedCount, 0);
+    expect(events[2].failedCount, 0);
     expect(events.map((event) => event.title),
         everyElement(isNot(contains('Private'))));
 

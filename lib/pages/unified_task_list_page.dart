@@ -155,13 +155,13 @@ class _CatCatchTaskGroupCardState extends ConsumerState<CatCatchTaskGroupCard> {
     final terminal = task.status == catcatch.TaskStatus.completed ||
         task.status == catcatch.TaskStatus.failed;
     final visible = terminal && _expanded && _visibleFraction > 0;
-    setTaskResultVisibility(
+    final becameVisible = setTaskResultVisibility(
       _providerContainer,
       NotificationSource.catCatch,
       task.id,
       visible: visible,
     );
-    if (visible) {
+    if (becameVisible) {
       markTaskNotificationsRead(
         _providerContainer,
         NotificationSource.catCatch,

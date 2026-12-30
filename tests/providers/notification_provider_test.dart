@@ -58,6 +58,21 @@ class _DelayedInboxWriteStore extends InMemorySharedPreferencesStore {
   }
 }
 
+class _RejectInboxWriteStore extends InMemorySharedPreferencesStore {
+  _RejectInboxWriteStore.withData(Map<String, Object> data)
+      : super.withData(data);
+
+  bool rejectInboxWrites = false;
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    if (rejectInboxWrites && key == 'flutter.in_app_notification_events_v1') {
+      return false;
+    }
+    return super.setValue(valueType, key, value);
+  }
+}
+
 NotificationPayload _notification(String eventId, String taskId) =>
     NotificationPayload(
       eventId: eventId,
@@ -92,6 +107,49 @@ void main() {
     expect(
       container.read(visibleChatConversationIdsProvider),
       {'conversation-two'},
+    );
+  });
+
+  test('task visibility only signals the first frame of each visible period',
+      () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    expect(
+      setTaskResultVisibility(
+        container,
+        NotificationSource.backgroundTask,
+        'task-42',
+        visible: true,
+      ),
+      isTrue,
+    );
+    expect(
+      setTaskResultVisibility(
+        container,
+        NotificationSource.backgroundTask,
+        'task-42',
+        visible: true,
+      ),
+      isFalse,
+    );
+    expect(
+      setTaskResultVisibility(
+        container,
+        NotificationSource.backgroundTask,
+        'task-42',
+        visible: false,
+      ),
+      isFalse,
+    );
+    expect(
+      setTaskResultVisibility(
+        container,
+        NotificationSource.backgroundTask,
+        'task-42',
+        visible: true,
+      ),
+      isTrue,
     );
   });
 
@@ -537,7 +595,7 @@ void main() {
     expect(remaining.single.source, NotificationSource.backgroundTask);
   });
 
-  test('removing a visible target cancels its OS-only notification', () async {
+  test('viewing a task result cancels its OS-only notification', () async {
     SharedPreferences.setMockInitialValues({
       'system_notification_event_ids_v1': jsonEncode({
         '@target:conversation:conversation-42': 142,
@@ -546,9 +604,105 @@ void main() {
     final container = ProviderContainer();
     addTearDown(container.dispose);
 
+    markTaskNotificationsRead(
+      container,
+      NotificationSource.conversation,
+      'conversation-42',
+    );
+    await Future<void>.delayed(Duration.zero);
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('system_notification_event_ids_v1'), isNull);
+  });
+
+  test('viewing a task target clears its inbox rows and OS-only alert',
+      () async {
+    SharedPreferences.setMockInitialValues({
+      'system_notification_event_ids_v1': jsonEncode({
+        'conversation:os-only-reply': 142,
+        '@target:conversation:conversation-42': 142,
+      }),
+    });
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final inbox = container.read(notificationInboxProvider.notifier);
+    await inbox.add(const NotificationPayload(
+      eventId: 'inbox-reply',
+      source: NotificationSource.conversation,
+      targetId: 'conversation-42',
+      type: NotificationType.taskCompleted,
+      title: 'Assistant replied',
+      typeLabel: 'Conversation',
+    ));
+
+    markTaskNotificationsRead(
+      container,
+      NotificationSource.conversation,
+      'conversation-42',
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    expect(container.read(notificationInboxProvider), isEmpty);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('system_notification_event_ids_v1'), isNull);
+  });
+
+  test('pruning deleted targets cancels OS-only alerts without inbox rows',
+      () async {
+    SharedPreferences.setMockInitialValues({
+      'system_notification_event_ids_v1': jsonEncode({
+        '@target:synthesis:deleted-task': 143,
+      }),
+    });
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
     await container
         .read(notificationInboxProvider.notifier)
-        .removeTarget(NotificationSource.conversation, 'conversation-42');
+        .retainTargetsBySource({
+      NotificationSource.synthesis: <String>{},
+    });
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('system_notification_event_ids_v1'), isNull);
+  });
+
+  test('target pruning still cancels OS alerts if inbox persistence fails',
+      () async {
+    final stale = NotificationPayload(
+      eventId: 'stale-task-event',
+      source: NotificationSource.backgroundTask,
+      targetId: 'deleted-task',
+      type: NotificationType.taskCompleted,
+      title: 'Private task title',
+      typeLabel: 'Private type',
+    );
+    final inboxJson = jsonEncode([stale.toJson()]);
+    final systemIdsJson = jsonEncode({
+      'backgroundTask:stale-task-event': 144,
+      '@target:backgroundTask:deleted-task': 144,
+    });
+    SharedPreferences.setMockInitialValues({
+      'in_app_notification_events_v1': inboxJson,
+      'system_notification_event_ids_v1': systemIdsJson,
+    });
+    final store = _RejectInboxWriteStore.withData({
+      'flutter.in_app_notification_events_v1': inboxJson,
+      'flutter.system_notification_event_ids_v1': systemIdsJson,
+    });
+    SharedPreferencesStorePlatform.instance = store;
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final inbox = container.read(notificationInboxProvider.notifier);
+    await inbox.load();
+    store.rejectInboxWrites = true;
+
+    await expectLater(
+      inbox.retainTargetsBySource({
+        NotificationSource.backgroundTask: <String>{},
+      }),
+      throwsStateError,
+    );
 
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('system_notification_event_ids_v1'), isNull);

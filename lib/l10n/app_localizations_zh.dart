@@ -9650,6 +9650,24 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get notificationSystemTypeTask => '任务';
+
+  @override
+  String get notificationSystemTypeSynthesis => '语音合成';
+
+  @override
+  String get notificationSystemTypeDownload => '下载';
+
+  @override
+  String get notificationSystemTypeFlow => '工作流';
+
+  @override
+  String get notificationSystemTypeConversation => '对话';
+
+  @override
+  String get notificationSystemTypeUnknown => '任务';
+
+  @override
   String get notificationTaskFlowInterrupted => '此流程已中断，需要手动恢复。';
 
   @override
@@ -21776,6 +21794,24 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   ) {
     return '$typeLabel：完成 $completedCount 项，失败 $failedCount 项';
   }
+
+  @override
+  String get notificationSystemTypeTask => '任务';
+
+  @override
+  String get notificationSystemTypeSynthesis => '语音合成';
+
+  @override
+  String get notificationSystemTypeDownload => '下载';
+
+  @override
+  String get notificationSystemTypeFlow => '工作流';
+
+  @override
+  String get notificationSystemTypeConversation => '对话';
+
+  @override
+  String get notificationSystemTypeUnknown => '任务';
 
   @override
   String get notificationTaskFlowInterrupted => '此流程已中断，需要手动恢复。';

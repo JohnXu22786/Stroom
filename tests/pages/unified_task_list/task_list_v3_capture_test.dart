@@ -23,6 +23,7 @@ import 'package:stroom/task_flow/models/flow_payload.dart';
 import 'package:stroom/task_flow/models/io_type.dart';
 import 'package:stroom/task_flow/services/flow_temporary_artifact_storage.dart';
 import 'package:stroom/task_flow/providers/task_flow_execution_provider.dart';
+import 'package:stroom/task_flow/services/task_flow_execution_service.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 const _captureKey = ValueKey('task-list-v3-capture');
@@ -38,6 +39,17 @@ class _Preview {
 
   String titleFor(Locale locale) =>
       locale.languageCode == 'zh' ? zhTitle : title;
+}
+
+String _flowDetailsCapturePath(
+  String name,
+  Locale locale,
+  Brightness brightness,
+) {
+  if (locale.languageCode == 'en' && brightness == Brightness.light) {
+    return '../../../docs/qa/task_flow_media_selection/$name-en-280x640.png';
+  }
+  return '../../../docs/qa/task_flow_media_selection/$name-${locale.languageCode}-${brightness.name}-280x640.png';
 }
 
 const _previews = <_Preview>[
@@ -360,6 +372,7 @@ Widget _app(
   Brightness brightness, {
   Locale locale = const Locale('en', 'US'),
   double textScale = 1,
+  bool assumeFlowFilesAvailable = false,
 }) {
   final scheme = ColorScheme.fromSeed(
     seedColor: Colors.blue,
@@ -372,7 +385,9 @@ Widget _app(
           ? [
               catcatch.CatCatchTask(
                 id: 'selection-child',
-                title: preview.titleFor(locale),
+                title: locale.languageCode == 'zh'
+                    ? '讲座页面 · 来源 1'
+                    : 'Lecture page · source 1',
                 url: 'https://example.test/workshop',
                 expectedDurationSec: 0,
                 status: catcatch.TaskStatus.running,
@@ -415,6 +430,9 @@ Widget _app(
             : 'Workshop notes · 12 pages',
         status: TaskStatus.running,
         createdAt: _captureNow().subtract(const Duration(minutes: 2)),
+        downloadedFilePath: assumeFlowFilesAvailable
+            ? '/preview/Interview transcript.txt'
+            : null,
         steps: [
           BgTaskStep(
             label: locale.languageCode == 'zh' ? '连接服务' : 'Connect to service',
@@ -443,6 +461,10 @@ Widget _app(
       taskFlowExecutionRestoreStatusProvider.overrideWith(
         (ref) => FlowExecutionRestoreStatus.ready,
       ),
+      if (assumeFlowFilesAvailable)
+        taskFlowCheckpointAvailabilityCheckProvider.overrideWithValue(
+          (executionId, blockId, payload) async => true,
+        ),
     ],
     child: MaterialApp(
       locale: locale,
@@ -649,33 +671,48 @@ void main() {
     }
   }
 
-  testWidgets('flow detail page has a rendered reference capture', (
-    tester,
-  ) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(280, 640);
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    const preview = _Preview(
-      'task-flow',
-      'Record, transcribe and summarize',
-      '录音、转写并总结',
-    );
-    await tester.pumpWidget(_app(preview, Brightness.light, textScale: 1.6));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text(preview.title));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byKey(const ValueKey('task_flow_details_button')));
-    await tester.pumpAndSettle();
-    await expectLater(
-      find.byKey(_captureKey),
-      matchesGoldenFile(
-        '../../../docs/qa/task_flow_media_selection/flow-details-en-280x640.png',
-      ),
-    );
-  });
+  for (final locale in const [Locale('en', 'US'), Locale('zh', 'CN')]) {
+    for (final brightness in Brightness.values) {
+      testWidgets(
+        'flow detail page capture ${locale.languageCode} ${brightness.name}',
+        (tester) async {
+          tester.view.devicePixelRatio = 1;
+          tester.view.physicalSize = const Size(280, 640);
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+          const preview = _Preview(
+            'task-flow',
+            'Record, transcribe and summarize',
+            '录音、转写并总结',
+          );
+          await tester.pumpWidget(
+            _app(
+              preview,
+              brightness,
+              locale: locale,
+              textScale: 1.6,
+              assumeFlowFilesAvailable: true,
+            ),
+          );
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+          await tester.tap(find.text(preview.titleFor(locale)));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+          await tester
+              .tap(find.byKey(const ValueKey('task_flow_details_button')));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+          await expectLater(
+            find.byKey(_captureKey),
+            matchesGoldenFile(
+              _flowDetailsCapturePath('flow-details', locale, brightness),
+            ),
+          );
+        },
+      );
+    }
+  }
 
   testWidgets('flow media selection has a rendered reference capture', (
     tester,
@@ -706,40 +743,66 @@ void main() {
     );
   });
 
-  testWidgets('flow file detail has a rendered reference capture', (
-    tester,
-  ) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(280, 640);
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    const preview = _Preview(
-      'task-flow',
-      'Record, transcribe and summarize',
-      '录音、转写并总结',
-    );
-    await tester.pumpWidget(_app(preview, Brightness.light, textScale: 1.6));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text(preview.title));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byKey(const ValueKey('task_flow_details_button')));
-    await tester.pumpAndSettle();
-    await tester.dragFrom(const Offset(140, 550), const Offset(0, -420));
-    await tester.pump(const Duration(milliseconds: 400));
-    final file = find.textContaining('Interview transcript').first;
-    await tester.ensureVisible(file);
-    await tester.tap(file);
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.byType(BottomSheet), findsOneWidget);
-    await expectLater(
-      find.byKey(_captureKey),
-      matchesGoldenFile(
-        '../../../docs/qa/task_flow_media_selection/flow-file-details-en-280x640.png',
-      ),
-    );
-  });
+  for (final locale in const [Locale('en', 'US'), Locale('zh', 'CN')]) {
+    for (final brightness in Brightness.values) {
+      testWidgets(
+        'flow file details capture ${locale.languageCode} ${brightness.name}',
+        (tester) async {
+          tester.view.devicePixelRatio = 1;
+          tester.view.physicalSize = const Size(280, 640);
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+          const preview = _Preview(
+            'task-flow',
+            'Record, transcribe and summarize',
+            '录音、转写并总结',
+          );
+          await tester.pumpWidget(
+            _app(
+              preview,
+              brightness,
+              locale: locale,
+              textScale: 1.6,
+              assumeFlowFilesAvailable: true,
+            ),
+          );
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+          await tester.tap(find.text(preview.titleFor(locale)));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+          await tester
+              .tap(find.byKey(const ValueKey('task_flow_details_button')));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+          await tester.dragFrom(const Offset(140, 550), const Offset(0, -420));
+          await tester.pump(const Duration(milliseconds: 400));
+          final file = find
+              .text(
+                locale.languageCode == 'zh'
+                    ? '采访转写.txt'
+                    : 'Interview transcript.txt',
+              )
+              .first;
+          await tester.ensureVisible(file);
+          await tester.tap(file);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 800));
+          expect(find.byType(BottomSheet), findsOneWidget);
+          await expectLater(
+            find.byType(Overlay).last,
+            matchesGoldenFile(
+              _flowDetailsCapturePath(
+                'flow-file-details',
+                locale,
+                brightness,
+              ),
+            ),
+          );
+        },
+      );
+    }
+  }
 
   testWidgets('expanded group actions remain reachable in short landscape', (
     tester,

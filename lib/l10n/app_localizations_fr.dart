@@ -10367,6 +10367,24 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get notificationSystemTypeTask => 'Tâche';
+
+  @override
+  String get notificationSystemTypeSynthesis => 'Synthèse vocale';
+
+  @override
+  String get notificationSystemTypeDownload => 'Téléchargement';
+
+  @override
+  String get notificationSystemTypeFlow => 'Flux';
+
+  @override
+  String get notificationSystemTypeConversation => 'Conversation';
+
+  @override
+  String get notificationSystemTypeUnknown => 'Tâche';
+
+  @override
   String get notificationTaskFlowInterrupted =>
       'Ce flux a été interrompu et nécessite une récupération manuelle.';
 
@@ -23404,6 +23422,24 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   ) {
     return '$typeLabel : $completedCount terminées, $failedCount en échec';
   }
+
+  @override
+  String get notificationSystemTypeTask => 'Tâche';
+
+  @override
+  String get notificationSystemTypeSynthesis => 'Synthèse vocale';
+
+  @override
+  String get notificationSystemTypeDownload => 'Téléchargement';
+
+  @override
+  String get notificationSystemTypeFlow => 'Flux';
+
+  @override
+  String get notificationSystemTypeConversation => 'Conversation';
+
+  @override
+  String get notificationSystemTypeUnknown => 'Tâche';
 
   @override
   String get notificationTaskFlowInterrupted =>

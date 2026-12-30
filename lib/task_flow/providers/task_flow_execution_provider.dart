@@ -392,6 +392,8 @@ class TaskFlowExecutionNotifier extends StateNotifier<List<TaskFlowExecution>>
           ].join(' · '),
           typeLabel: strings.homeTaskFlowTitle,
           success: current.status == FlowExecutionStatus.completed,
+          completedCount: completedCount,
+          failedCount: failedCount,
           occurredAt: current.completedAt,
           silent: silent,
         )

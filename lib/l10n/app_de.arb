@@ -5756,6 +5756,12 @@
       "failedCount": { "type": "int" }
     }
   },
+  "notificationSystemTypeTask": "Aufgabe",
+  "notificationSystemTypeSynthesis": "Sprachausgabe",
+  "notificationSystemTypeDownload": "Download",
+  "notificationSystemTypeFlow": "Ablauf",
+  "notificationSystemTypeConversation": "Unterhaltung",
+  "notificationSystemTypeUnknown": "Aufgabe",
   "notificationTaskFlowInterrupted": "Dieser Ablauf wurde unterbrochen und muss manuell wiederhergestellt werden.",
   "notificationUnknownError": "Unbekannter Fehler",
   "desktopTrayTooltip": "Stroom wird im Hintergrund ausgeführt",

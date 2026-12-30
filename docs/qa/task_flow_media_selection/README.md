@@ -13,9 +13,15 @@ Capture state: English (`en_US`), Material 3 light theme. The image is rendered
 from the production widgets by `tests/pages/unified_task_list/task_list_v3_capture_test.dart`;
 the test loads Roboto, Material Icons, and a readable CJK font before capture.
 
-The full record view is captured at
-[`flow-details-en-280x640.png`](flow-details-en-280x640.png).
-The per-file inspection sheet, opened from the saved file row, is captured at
-[`flow-file-details-en-280x640.png`](flow-file-details-en-280x640.png).
-Both detail captures use a 1.6 text scale at a 280 px viewport to check
-wrapping and scrolling with larger text.
+The full record view and per-file inspection sheet use a 1.6 text scale at a
+280 px viewport. Each surface has English and Chinese captures in light and
+dark themes:
+
+- Flow details: [`English light`](flow-details-en-280x640.png),
+  [`English dark`](flow-details-en-dark-280x640.png),
+  [`中文浅色`](flow-details-zh-light-280x640.png),
+  [`中文深色`](flow-details-zh-dark-280x640.png).
+- File details: [`English light`](flow-file-details-en-280x640.png),
+  [`English dark`](flow-file-details-en-dark-280x640.png),
+  [`中文浅色`](flow-file-details-zh-light-280x640.png),
+  [`中文深色`](flow-file-details-zh-dark-280x640.png).
