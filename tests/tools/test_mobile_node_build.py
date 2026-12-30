@@ -3,7 +3,9 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import os
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -43,6 +45,15 @@ class NodeMobileBuildSwitchTest(unittest.TestCase):
 
 
 class VerifiedRuntimeCacheTest(unittest.TestCase):
+    def test_streaming_sha256_matches_large_file_content(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "large.bin"
+            contents = b"node mobile runtime" * 120_000
+            path.write_bytes(contents)
+            self.assertEqual(
+                stage_node_mobile.sha256_file(path), hashlib.sha256(contents).hexdigest()
+            )
+
     def test_matching_npm_bundle_cache_skips_reinstall_and_rebundle(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -163,6 +174,60 @@ class VerifiedRuntimeCacheTest(unittest.TestCase):
         workflow = (stage_node_mobile.ROOT / ".github/workflows/mobile-node-runtime-host.yml").read_text()
         self.assertIn('lipo "$binary" -verify_arch arm64', workflow)
         self.assertNotIn('lipo -verify_arch arm64 "$binary"', workflow)
+
+    def test_xcode_staging_uses_forwarded_node_path_and_allows_clean_opt_out(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            repository = Path(temp) / "repository"
+            helper = repository / "tools/mobile-runtime/stage_node_mobile_from_xcode.sh"
+            helper.parent.mkdir(parents=True)
+            helper.write_text((TOOLS / "stage_node_mobile_from_xcode.sh").read_text())
+            tool_bin = Path(temp) / "tool bin"
+            tool_bin.mkdir()
+            python = tool_bin / "python3"
+            python.write_text(
+                "#!/bin/sh\n"
+                "case \"$1\" in\n"
+                "  *node_mobile_build_config.py) printf '%s\\n' \"$XCODE_ENABLED\" ;;\n"
+                "  *stage_node_mobile.py) echo 'staging called' ;;\n"
+                "  *) exit 2 ;;\n"
+                "esac\n"
+            )
+            python.chmod(0o755)
+            for name in ("node", "npm"):
+                executable = tool_bin / name
+                executable.write_text("#!/bin/sh\nexit 0\n")
+                executable.chmod(0o755)
+            environment = {
+                **os.environ,
+                "PATH": "/usr/bin:/bin",
+                "FLUTTER_XCODE_PATH": str(tool_bin),
+                "HOME": temp,
+                "XCODE_ENABLED": "true",
+            }
+            enabled = subprocess.run(
+                ["/bin/sh", str(helper), "Release", "", "", "ios-device"],
+                env=environment,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(enabled.returncode, 0, enabled.stderr)
+            self.assertIn("staging called", enabled.stdout)
+
+            generated_bundle = repository / "assets/mobile-node/packages.bundle.cjs"
+            generated_bundle.parent.mkdir(parents=True)
+            generated_bundle.write_bytes(b"stale bundle")
+            disabled_environment = {**environment, "XCODE_ENABLED": "false"}
+            disabled = subprocess.run(
+                ["/bin/sh", str(helper), "Release", "", "", "ios-device"],
+                env=disabled_environment,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(disabled.returncode, 0, disabled.stderr)
+            self.assertIn("disabled", disabled.stdout)
+            self.assertFalse(generated_bundle.exists())
 
 
 if __name__ == "__main__":

@@ -18,6 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 VERSION = "26.15.1"
 SOURCE_COMMIT = "941629326e97614302fbb7094fc4881da338ca26"
+HASH_CHUNK_BYTES = 1024 * 1024
 ARTIFACTS = {
     "android": (
         "https://github.com/RockinChaos/nodejs-mobile/releases/download/v26.15.1/"
@@ -37,6 +38,14 @@ ARTIFACTS = {
 }
 
 
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as source:
+        while chunk := source.read(HASH_CHUNK_BYTES):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def download(url: str, path: Path) -> None:
     request = urllib.request.Request(url, headers={"User-Agent": "Stroom-mobile-runtime-stage"})
     last_error = None
@@ -53,8 +62,7 @@ def download(url: str, path: Path) -> None:
 
 
 def verify_archive(path: Path, expected_hash: str, platform: str) -> dict:
-    with path.open("rb") as archive_file:
-        digest = hashlib.file_digest(archive_file, "sha256").hexdigest()
+    digest = sha256_file(path)
     if digest != expected_hash:
         raise ValueError(f"SHA-256 mismatch: expected {expected_hash}, got {digest}")
     with zipfile.ZipFile(path) as archive:
@@ -78,18 +86,16 @@ def verify_archive(path: Path, expected_hash: str, platform: str) -> dict:
 def cached_archive(url: str, expected_hash: str, cache_path: Path) -> Path:
     """Return a checksum-verified cached archive, downloading it if needed."""
     if cache_path.is_file():
-        with cache_path.open("rb") as archive_file:
-            if hashlib.file_digest(archive_file, "sha256").hexdigest() == expected_hash:
-                print(f"Using checksum-verified Node Mobile cache: {cache_path.name}")
-                return cache_path
+        if sha256_file(cache_path) == expected_hash:
+            print(f"Using checksum-verified Node Mobile cache: {cache_path.name}")
+            return cache_path
         cache_path.unlink()
 
     cache_path.parent.mkdir(parents=True, exist_ok=True)
     download_path = cache_path.with_name(cache_path.name + ".download")
     try:
         download(url, download_path)
-        with download_path.open("rb") as archive_file:
-            digest = hashlib.file_digest(archive_file, "sha256").hexdigest()
+        digest = sha256_file(download_path)
         if digest != expected_hash:
             raise ValueError(
                 f"SHA-256 mismatch: expected {expected_hash}, got {digest}"
@@ -112,8 +118,7 @@ def ensure_package_bundle(tools: Path, cache_dir: Path) -> None:
     if bundle.is_file() and state_path.is_file():
         try:
             state = json.loads(state_path.read_text(encoding="utf-8"))
-            with bundle.open("rb") as bundle_file:
-                bundle_digest = hashlib.file_digest(bundle_file, "sha256").hexdigest()
+            bundle_digest = sha256_file(bundle)
             if state == {"inputs": inputs, "bundle": bundle_digest}:
                 print("Using verified generated npm installer bundle")
                 return
@@ -137,8 +142,7 @@ def ensure_package_bundle(tools: Path, cache_dir: Path) -> None:
             check=True,
         )
     subprocess.run(["node", "bundle.cjs"], cwd=tools, check=True)
-    with bundle.open("rb") as bundle_file:
-        bundle_digest = hashlib.file_digest(bundle_file, "sha256").hexdigest()
+    bundle_digest = sha256_file(bundle)
     state_path.parent.mkdir(parents=True, exist_ok=True)
     state_path.write_text(
         json.dumps({"inputs": inputs, "bundle": bundle_digest}) + "\n",
@@ -147,8 +151,8 @@ def ensure_package_bundle(tools: Path, cache_dir: Path) -> None:
 
 
 def main() -> int:
-    if sys.version_info < (3, 11):
-        raise SystemExit("Node Mobile staging requires Python 3.11 or newer")
+    if sys.version_info < (3, 9):
+        raise SystemExit("Node Mobile staging requires Python 3.9 or newer")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("platform", choices=ARTIFACTS)
     parser.add_argument(

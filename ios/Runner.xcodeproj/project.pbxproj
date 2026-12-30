@@ -276,7 +276,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -e\nenabled=$(python3 \"${PROJECT_DIR}/../tools/mobile-runtime/node_mobile_build_config.py\" --configuration \"${CONFIGURATION:-Debug}\" --dart-defines \"${DART_DEFINES:-}\" --environment \"${STROOM_NODE_MOBILE:-}\")\nif [ \"$enabled\" != \"true\" ]; then rm -f \"${PROJECT_DIR}/../assets/mobile-node/packages.bundle.cjs\"; echo 'Node Mobile is disabled for this build'; exit 0; fi\ncase \"${PLATFORM_NAME:-iphonesimulator}\" in iphoneos) platform=ios-device ;; *) platform=ios-simulator ;; esac\npython3 \"${PROJECT_DIR}/../tools/mobile-runtime/stage_node_mobile.py\" \"$platform\"";
+			shellScript = "set -e\ncase \"${PLATFORM_NAME:-iphonesimulator}\" in iphoneos) platform=ios-device ;; *) platform=ios-simulator ;; esac\n/bin/sh \"${PROJECT_DIR}/../tools/mobile-runtime/stage_node_mobile_from_xcode.sh\" \"${CONFIGURATION:-Debug}\" \"${DART_DEFINES:-}\" \"${STROOM_NODE_MOBILE:-}\" \"$platform\"";
 		};
 		81A6C3E1E1A9A00100000004 /* Stage Node Mobile runtime */ = {
 			isa = PBXShellScriptBuildPhase;

@@ -10,14 +10,18 @@ package-management request. Desktop continues to use system Node.
 
 Normal mobile builds stage the runtime automatically before native compilation
 and Flutter asset bundling. The local prerequisites for an enabled mobile build
-are Python 3.11 or newer, Node.js, and npm; no manual staging command is
+are Python 3.9 or newer, Node.js, and npm; no manual staging command is
 required. A verified archive cache lives under `.dart_tool/mobile-node-cache`.
 An explicit Dart define takes precedence over the older environment switch. A
-disabled build does not invoke staging or download runtime artifacts.
+disabled build runs only the local switch and cleanup hook; it does not invoke
+the Node artifact stager or download runtime artifacts.
+The iOS Xcode phase uses the supplied `FLUTTER_XCODE_PATH` when available and
+also searches common Homebrew, nvm, asdf, mise, and Volta locations for Node
+and npm. Python 3.9 works with the staging script's streaming SHA-256 checks.
 
 ## Reproducible setup
 
-Install Python 3.11 or newer, Node.js, and npm on the build host. The build
+Install Python 3.9 or newer, Node.js, and npm on the build host. The build
 hook runs npm ci with lifecycle scripts disabled and bundles the locked JavaScript installer into
 `assets/mobile-node/packages.bundle.cjs` before Flutter packages the app. It
 also downloads the pinned RockinChaos Node Mobile v26.15.1 release artifacts.

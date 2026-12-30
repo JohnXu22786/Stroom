@@ -194,17 +194,20 @@ jobs:
       - run: npm run bundle --prefix tools/mobile-runtime
       - run: node --test tests/mobile_node_packages.test.cjs
       - run: flutter pub get
+      - name: Pass build tools to Xcode phases
+        run: echo "FLUTTER_XCODE_PATH=$PATH" >> "$GITHUB_ENV"
       - name: Run embedded runtime probes on iOS simulator
         run: |
-          device=$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ && /Booted/ { print $2; exit }')
+          set -eo pipefail
+          device=$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ && /Booted/ && !device { device=$2 } END { print device }')
           if [ -z "$device" ]; then
-            device=$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ { print $2; exit }')
+            device=$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ && !device { device=$2 } END { print device }')
           fi
           test -n "$device"
           xcrun simctl boot "$device" 2>/dev/null || true
           xcrun simctl bootstatus "$device" -b
           log="$RUNNER_TEMP/mobile-node-ios-test.log"
-          flutter test -d "$device" integration_test/mobile/mobile_node_runtime_test.dart --dart-define=STROOM_NODE_MOBILE=true --reporter expanded | tee "$log"
+          flutter test -d "$device" integration_test/mobile/mobile_node_runtime_test.dart --dart-define=STROOM_NODE_MOBILE=true --reporter expanded 2>&1 | tee "$log"
           python3 tools/mobile-runtime/report_android_probe.py metrics "$log" --platform ios | tee -a "$GITHUB_STEP_SUMMARY"
           app=build/ios/iphonesimulator/Runner.app
           du -sh "$app" ios/.node-mobile/NodeMobile.framework/NodeMobile
@@ -283,6 +286,8 @@ jobs:
           cache: true
           pub-cache: true
       - run: flutter pub get
+      - name: Pass build tools to Xcode phases
+        run: echo "FLUTTER_XCODE_PATH=$PATH" >> "$GITHUB_ENV"
       - name: Build default arm64 release without signing
         run: flutter build ios --release --no-codesign
       - run: cp -R build/ios/iphoneos/Runner.app "$RUNNER_TEMP/ios-node-enabled.app"

@@ -266,5 +266,7 @@ jobs:
       - name: Configure CocoaPods
         run: |
           pod repo add trunk https://github.com/CocoaPods/Specs.git 2>/dev/null || true
+      - name: Pass build tools to Xcode phases
+        run: echo "FLUTTER_XCODE_PATH=$PATH" >> "$GITHUB_ENV"
       - name: Build unsigned iOS app
         run: flutter build ios --release --no-codesign
