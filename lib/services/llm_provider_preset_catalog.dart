@@ -259,7 +259,7 @@ const llmAccountShortcutPresets = <String, LlmProviderPreset>{
 
 // Picker IDs only. Keep manual session imports distinct from OAuth and API keys.
 const manualWebsiteImports = {
-  'copilot-web', 'chatplayground', 'venice-web', 'uc', 'adapta-web', 'promptql', 'syntx',
+  'copilot-web', 'chatplayground', 'venice-web', 'adapta-web', 'promptql', 'syntx', 'twinmind',
   'muse-spark-web', 'inner-ai', 't3-web', 'huggingchat', 'notion-web', 'hyperagent',
 };
 

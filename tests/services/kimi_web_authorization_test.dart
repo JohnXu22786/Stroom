@@ -34,7 +34,9 @@ void main() {
   });
   test('manual website imports exclude API and delegated accounts', () {
     expect(manualWebsiteImports, hasLength(13));
-    expect(manualWebsiteImports, containsAll(['copilot-web', 'uc', 'notion-web', 'inner-ai']));
+    expect(manualWebsiteImports, contains('twinmind'));
+    expect(manualWebsiteImports, isNot(contains('uc')));
+    expect(manualWebsiteImports, containsAll(['copilot-web', 'notion-web', 'inner-ai']));
     for (final id in ['copilot-m365-web', 'github', 'openai-compatibility', 'v0-web']) {
       expect(manualWebsiteImports, isNot(contains(id)));
     }

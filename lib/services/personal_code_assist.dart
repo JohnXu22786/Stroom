@@ -8,7 +8,11 @@ import 'llm_connector_service.dart';
 import 'personal_oauth_exchange.dart';
 import 'personal_sse.dart';
 
-class PersonalAntigravity extends PersonalCodeAssist {
+class PersonalAntigravity extends PersonalCodeAssist implements PersonalLoginInspection {
+  @override
+  Future<PersonalAccess> inspectLogin(String credential, bool Function() current) async =>
+      (await _load(credential, loginActive: current)).access;
+
   PersonalAntigravity(String id, Dio http, String secret)
       : super(id, http, desktopClientSecret: secret, personalTierIds: const {}, fallbackProject: '');
 
@@ -67,8 +71,9 @@ class PersonalCodeAssist extends PersonalOAuthExchange
   };
 
   Future<({PersonalAccess access, String project, String token})> _load(
-    String credential,
-  ) async {
+    String credential, {
+    bool Function()? loginActive,
+  }) async {
     final grant = jsonDecode(credential);
     if (grant is! Map ||
         grant['client_id'] != clientId ||
@@ -107,11 +112,38 @@ class PersonalCodeAssist extends PersonalOAuthExchange
     }
 
     if (_antigravity) {
-      final profile = await post('loadCodeAssist', {
-        'metadata': {'ideType': 'ANTIGRAVITY'},
-      });
-      final assigned = profile['cloudaicompanionProject'];
-      final project = assigned is Map ? assigned['id'] : assigned;
+      const metadata = {'ideType': 'ANTIGRAVITY'};
+      Future<Map> load() => post('loadCodeAssist', {'metadata': metadata});
+      Object? projectId(Map profile) {
+        final assigned = profile['cloudaicompanionProject'];
+        return assigned is Map ? assigned['id'] : assigned;
+      }
+      final profile = await load();
+      var project = projectId(profile);
+      if ((project == null || project == '') && loginActive != null) {
+        final allowed = profile['allowedTiers'];
+        final tiers = [
+          profile['paidTier'],
+          if (profile['ineligibleTiers'] == null ||
+              (profile['ineligibleTiers'] is List && profile['ineligibleTiers'].isEmpty))
+            profile['currentTier'],
+          if (allowed is List)
+            ...allowed.whereType<Map>().where((tier) => tier['isDefault'] == true),
+        ];
+        for (final tier in tiers.whereType<Map>()) {
+          final id = tier['id'];
+          if (id is! String || id.trim().isEmpty) continue;
+          for (var attempt = 0; attempt < 3; attempt++) {
+            if (attempt > 0) await Future<void>.delayed(const Duration(seconds: 3));
+            if (!loginActive()) throw const LlmAccountConnectorException();
+            final result = await post('onboardUser', {'tier_id': id, 'metadata': metadata});
+            if (result['done'] == true) break;
+          }
+          if (!loginActive()) throw const LlmAccountConnectorException();
+          project = projectId(await load());
+          break;
+        }
+      }
       if (project is! String || project.trim().isEmpty) {
         throw const PersonalProjectRequired();
       }

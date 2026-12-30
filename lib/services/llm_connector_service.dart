@@ -59,6 +59,7 @@ import 'grok_web_chat.dart';
 import 'perplexity_web_chat.dart';
 import 't3_endpoint.dart';
 import 'uc_session.dart';
+import 'uc_email_login.dart';
 import 'venice_web_chat.dart';
 import 'inner_ai_chat.dart';
 import 'syntx_chat.dart';
@@ -1399,6 +1400,10 @@ class PersonalProjectRequired extends LlmAccountConnectorException {
   const PersonalProjectRequired();
 }
 
+abstract interface class PersonalLoginInspection {
+  Future<PersonalAccess> inspectLogin(String credential, bool Function() current);
+}
+
 abstract interface class PersonalProjectGrant {
   String withProject(String credential, String project);
 }
@@ -1455,7 +1460,7 @@ class LlmAccountConnectorService {
     if (rejectedAccess != null && cached != null && cached.access != rejectedAccess) return;
     if (ref != null && ref.startsWith(_websiteSessionBinding(account))) {
       if (rejectedAccess != null &&
-          const {'copilot-m365-web', 'twinmind'}.contains(account.connectorType)) {
+          const {'uc', 'copilot-m365-web', 'twinmind'}.contains(account.connectorType)) {
         final until = _earlyWebRefresh[ref];
         // Duplicate failures may arrive while the next access is pending.
         if (cached == null && until != null) return;
@@ -1653,7 +1658,9 @@ class LlmAccountConnectorService {
         if (credential.trim().isEmpty) throw const LlmAccountConnectorException();
         if (!current()) return null;
         Future<PersonalAccess> inspect() =>
-            waitForLogin(adapter.inspect(credential)).timeout(_personalStepTimeout);
+            waitForLogin(adapter is PersonalLoginInspection
+                ? (adapter as PersonalLoginInspection).inspectLogin(credential, current)
+                : adapter.inspect(credential)).timeout(_personalStepTimeout);
         try {
           access = await inspect();
         } on PersonalProjectRequired {
@@ -2018,7 +2025,9 @@ class LlmAccountConnectorService {
   Future<String> _renewWebAccess(String site, String ref, String previous) async {
     final client = graphHttp();
     try {
-      final grant = site == 'twinmind'
+      final grant = site == 'uc'
+          ? await UcEmailLogin(_dio).renew(previous)
+          : site == 'twinmind'
           ? await twinAuthorization.renew(client, previous)
           : await webAuthorization.renew(client, previous);
       final lease = await LlmAccountMigrationService.acquireCredentialTransaction();
@@ -3176,6 +3185,8 @@ class LlmAccountConnectorService {
         final cached = _webAccess[ref];
         if (cached != null && !websiteJwtExpired(cached.access, skew: 120)) continue;
         try {
+          // UC mints its one-minute socket token on demand.
+          if (account.connectorType == 'uc' && (await credentialStore.read(ref))?.startsWith('{') == true) continue;
           final access = cookie
               ? _cookieAccess(account, await readCookieCredential(account)) ?? ''
               : await readWebsiteSession(account, maintenance: active);
@@ -3217,10 +3228,10 @@ class LlmAccountConnectorService {
     await checkBinding();
     if (value == null) throw const LlmAccountConnectorException();
     final site = account.connectorType;
-    if (const {'twinmind', 'copilot-m365-web'}.contains(site) && value.startsWith('{')) {
+    if (const {'uc', 'twinmind', 'copilot-m365-web'}.contains(site) && value.startsWith('{')) {
       final cached = _webAccess[ref];
       if (cached != null && cached.stored == value &&
-          (maintenance == null || !websiteJwtExpired(cached.access, skew: 120)) &&
+          (site == 'uc' || maintenance == null || !websiteJwtExpired(cached.access, skew: 120)) &&
           (site != 'copilot-m365-web' ? !websiteJwtExpired(cached.access, skew: 30)
               : m365Route(cached.access) != null)) {
         return cached.access;
@@ -5892,16 +5903,18 @@ class LlmAccountConnectorService {
       }
       final credential = TraeSoloCredential.fromPastedValue(rawCredential);
       if (!credential.expiresAt.isAfter(DateTime.now().toUtc())) {
-        throw const LlmAccountConnectorException();
+        throw const LlmConnectorAuthenticationRequired();
       }
       final response = await _dio.getUri<Object?>(
         TraeSoloConnector.modelsUri,
         options: Options(
+          followRedirects: false,
           responseType: ResponseType.json,
           headers: TraeSoloConnector.headers(credential),
           validateStatus: (status) => status != null,
         ),
       );
+      if (response.statusCode == 401) throw const LlmConnectorAuthenticationRequired();
       if ((response.statusCode ?? 0) < 200 ||
           (response.statusCode ?? 0) >= 300) {
         throw const LlmAccountConnectorException();
@@ -7434,7 +7447,7 @@ class LlmAccountConnectorService {
         (secret != null || account.credentialRef == null)) {
       throw const LlmAccountConnectorException();
     }
-    if (account.connectorType == 'twinmind' && account.authType == 'session_token' &&
+    if (const {'twinmind', 'uc'}.contains(account.connectorType) && account.authType == 'session_token' &&
         secret != null && secret.startsWith('{')) {
       return _importWebsiteGrant(account, secret);
     }
@@ -7446,7 +7459,9 @@ class LlmAccountConnectorService {
       final client = graphHttp();
       try {
         _websiteSessionBinding(account);
-        final grant = await twinAuthorization.connect(client, secret);
+        final grant = account.connectorType == 'uc'
+          ? await UcEmailLogin(_dio).renew(secret)
+          : await twinAuthorization.connect(client, secret);
         final saved = await _saveAccount(account, secret: grant.stored, webGrant: grant);
         _webAccess[saved.credentialRef!] = grant;
         return saved;
@@ -7547,6 +7562,15 @@ class LlmAccountConnectorService {
         (record) => record['id'] == account.id,
       );
       final previous = index < 0 ? null : currentRecords[index];
+      if (webGrant != null && account.connectorType == 'uc' && previous != null) {
+        final ref = account.credentialRef;
+        if (ref == null || previous['credentialRef'] != ref || previous['connectorType'] != 'uc' ||
+            !ref.startsWith(_websiteSessionBinding(account))) throw const LlmAccountConnectorException();
+        final prior = await credentialStore.read(ref);
+        final uid = prior == null ? null : prior.startsWith('{')
+            ? jsonDecode(prior)['uid'] : websiteJwtClaims(prior)?['uid'];
+        if (uid != ucSessionUid(webGrant.access)) throw const LlmAccountConnectorException();
+      }
       if (webGrant != null && account.connectorType == 'twinmind' &&
           (previous != null || account.credentialRef != null)) {
         final ref = account.credentialRef;
@@ -7742,7 +7766,7 @@ class LlmAccountConnectorService {
         }
         // Previously routed turns must never inherit a replacement Cookie.
         if (secret != null &&
-            (reconnectWeb || (webGrant != null && account.connectorType == 'twinmind' && previousReference != null) ||
+            (reconnectWeb || (webGrant != null && const {'uc', 'twinmind'}.contains(account.connectorType) && previousReference != null) ||
               binding == null || !reference.startsWith(binding) ||
                 ((account.authType == 'cookie' || _websiteSessions.contains(account.connectorType)) && previousReference != null &&
                     await credentialStore.read(previousReference) != secret))) {
