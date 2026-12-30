@@ -1022,7 +1022,11 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
       context: context,
       barrierDismissible: false,
       builder: (_) => _DeviceAuthorizationDialog(
-        providerName: _deviceAuthorizationProviderName(account.connectorType),
+        providerName: switch ((account.connectorType, account.endpointConfig['kiroSocialProvider'])) {
+          ('amazon-q', 'google') => 'Kiro · Google',
+          ('amazon-q', 'github') => 'Kiro · GitHub',
+          _ => _deviceAuthorizationProviderName(account.connectorType),
+        },
         onRetry: beginAuthorization,
       ),
     );
@@ -5282,6 +5286,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
   String? _error;
   String? _credentialInputError;
   String? _amazonQRegionError;
+  late String _kiroMethod = widget.account?.endpointConfig['kiroSocialProvider']?.toString() ?? 'builder';
   late final _idcStart = TextEditingController(
     text: widget.account?.endpointConfig['idcStartUrl']?.toString() ?? '',
   );
@@ -8033,6 +8038,23 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
               ],
               if (_connectorType == 'amazon-q' && _authType == 'oauth') ...[
                 const SizedBox(height: 8),
+                if (builderLogin)
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final method in const {
+                        'builder': 'AWS Builder ID', 'google': 'Kiro · Google', 'github': 'Kiro · GitHub',
+                      }.entries)
+                        ChoiceChip(
+                          label: Text(method.value),
+                          selected: _kiroMethod == method.key,
+                          onSelected: (_) => setState(() {
+                            _kiroMethod = method.key;
+                            _draftChanged = true;
+                          }),
+                        ),
+                    ],
+                  ),
                 if (!kIsWeb && _details) ...[
                   TextField(
                     controller: _idcStart,
@@ -8056,9 +8078,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 ],
                 if (!kIsWeb && _details && _idcStart.text.trim().isNotEmpty)
                   Text(l10n?.llmSignInProvider('AWS IAM Identity Center') ?? '登录 AWS IAM Identity Center')
-                else if (builderLogin)
-                  Text(l10n?.llmSignInProvider('AWS Builder ID') ?? '登录 AWS Builder ID')
-                else Text(
+                else if (!builderLogin) Text(
                   AppLocalizations.of(context)?.llmAmazonQOAuthPrerequisites ?? '导入 AWS Builder ID OAuth 凭据 JSON，必须包含 refresh_token；也可提供 access_token、clientId 和 clientSecret。缺少客户端凭据时，Stroom 会通过 AWS OIDC 注册客户端后刷新令牌。令牌直接写入安全存储；Stroom 不读取浏览器 Cookie。仅支持 us-east-1 与 eu-central-1。',
                 ),
                 TextField(
@@ -9984,7 +10004,12 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
           (widget.account == null && (!_details || secret.isEmpty)));
     if (useBuilderLogin) {
       secret = '';
-      if (_details && _idcStart.text.trim().isNotEmpty) {
+      if (widget.account == null && !_details && _kiroMethod != 'builder') {
+        endpointConfig['kiroSocialProvider'] = _kiroMethod;
+        endpointConfig.remove('idcStartUrl');
+        endpointConfig.remove('idcRegion');
+      } else if (_details && _idcStart.text.trim().isNotEmpty) {
+        endpointConfig.remove('kiroSocialProvider');
         endpointConfig['idcStartUrl'] = _idcStart.text.trim();
         endpointConfig['idcRegion'] = _idcRegion.text.trim();
       } else if (_details || widget.account == null) {
@@ -11262,7 +11287,7 @@ String _pickerAuthLabel(String id, String type, AppLocalizations? l10n) {
     'oauth' when id == 'gemini' || id == 'aistudio' => '$signIn · API OAuth',
     'oauth' when id == 'amazon-q' => kIsWeb
         ? '$importLabel · OAuth JSON'
-        : '$signIn · AWS Builder ID · $importLabel JSON',
+        : '$signIn · AWS Builder ID / Kiro · $importLabel JSON',
     'oauth' when id == 'codex' => '$signIn · ${l10n?.llmPersonalSubscription ?? '个人订阅'}',
     'oauth' => '$signIn · OAuth',
     'session_token' when id == 'trae' => '$signIn · $importLabel · $label',
@@ -11310,7 +11335,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
 
   static const _searchAliases = <String, String>{
     'codex': 'chatgpt subscription plan gpt sub',
-    'amazon-q': 'aws builder id device code kiro iam identity center idc',
+    'amazon-q': 'aws builder id device code kiro google github iam identity center idc',
     'codex-device': 'chatgpt device code',
     'minimax-code': 'minimax code global international',
     'codex-app-server': 'chatgpt subscription plan local app server',

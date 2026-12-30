@@ -1233,6 +1233,7 @@ class _LlmGatewayOAuthAuthorization
           account.endpointConfig['region'],
           startUrl: account.endpointConfig['idcStartUrl'],
           oidcRegion: account.endpointConfig['idcRegion'],
+          socialProvider: account.endpointConfig['kiroSocialProvider'],
         ),
           tokenClient: _tokenClient,
           accountManagement: _accountManagement,
