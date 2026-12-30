@@ -13730,6 +13730,96 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get llmAccountGuideAmazonQJson =>
       '导入包含 refresh_token 的 AWS Builder ID OAuth JSON。请勿粘贴浏览器 Cookie 或 AWS 账号密码。';
+
+  @override
+  String get providerSurfacesBack => '返回';
+
+  @override
+  String get providerSurfacesAdd => '添加';
+
+  @override
+  String get providerSurfacesProviders => '供应商';
+
+  @override
+  String get providerSurfacesModels => '模型';
+
+  @override
+  String get providerSurfacesClear => '清除搜索';
+
+  @override
+  String get providerSurfacesSearchProviders => '搜索供应商';
+
+  @override
+  String get providerSurfacesSearchModels => '搜索模型';
+
+  @override
+  String get providerSurfacesNoResults => '没有结果';
+
+  @override
+  String providerSurfacesAccountCount(int count) {
+    return '账号数：$count';
+  }
+
+  @override
+  String providerSurfacesModelCount(int count) {
+    return '模型数：$count';
+  }
+
+  @override
+  String get providerSurfacesAccountActions => '账号操作';
+
+  @override
+  String get providerSurfacesManageGroups => '管理模型分组';
+
+  @override
+  String get providerSurfacesReuseAccount => '复用已有账号';
+
+  @override
+  String providerSurfacesAvailableAccounts(int count) {
+    return '可用账号数：$count';
+  }
+
+  @override
+  String get providerSurfacesChooseAccount => '选择账号';
+
+  @override
+  String get providerSurfacesClose => '关闭';
+
+  @override
+  String get providerSurfacesSearchAccounts => '搜索账号名称';
+
+  @override
+  String get providerSurfacesNoAccountsFound => '没有匹配的账号';
+
+  @override
+  String get providerSurfacesAccountName => '账号名称';
+
+  @override
+  String get providerSurfacesApiKey => 'API 密钥';
+
+  @override
+  String get providerSurfacesServiceUrl => '服务地址';
+
+  @override
+  String get providerSurfacesProtocol => '接口协议';
+
+  @override
+  String get providerSurfacesHideKey => '隐藏 API 密钥';
+
+  @override
+  String get providerSurfacesShowKey => '显示 API 密钥';
+
+  @override
+  String get providerSurfacesAccountNameHint => '例如：我的账号';
+
+  @override
+  String get providerSurfacesApiKeyHint => '粘贴 API 密钥';
+
+  @override
+  String get providerSurfacesServiceUrlHint => 'https://api.example.com/v1';
+
+  @override
+  String get providerSurfacesRevealUnavailable => '无法显示 API 密钥';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -27240,4 +27330,94 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String llmDeviceAuthorizationLinuxBrowserFailed(String provider) {
     return '无法打开 $provider。请先设置默认系统浏览器，然后重试或复制验证码。';
   }
+
+  @override
+  String get providerSurfacesBack => '返回';
+
+  @override
+  String get providerSurfacesAdd => '添加';
+
+  @override
+  String get providerSurfacesProviders => '供应商';
+
+  @override
+  String get providerSurfacesModels => '模型';
+
+  @override
+  String get providerSurfacesClear => '清除搜索';
+
+  @override
+  String get providerSurfacesSearchProviders => '搜索供应商';
+
+  @override
+  String get providerSurfacesSearchModels => '搜索模型';
+
+  @override
+  String get providerSurfacesNoResults => '没有结果';
+
+  @override
+  String providerSurfacesAccountCount(int count) {
+    return '账号数：$count';
+  }
+
+  @override
+  String providerSurfacesModelCount(int count) {
+    return '模型数：$count';
+  }
+
+  @override
+  String get providerSurfacesAccountActions => '账号操作';
+
+  @override
+  String get providerSurfacesManageGroups => '管理模型分组';
+
+  @override
+  String get providerSurfacesReuseAccount => '复用已有账号';
+
+  @override
+  String providerSurfacesAvailableAccounts(int count) {
+    return '可用账号数：$count';
+  }
+
+  @override
+  String get providerSurfacesChooseAccount => '选择账号';
+
+  @override
+  String get providerSurfacesClose => '关闭';
+
+  @override
+  String get providerSurfacesSearchAccounts => '搜索账号名称';
+
+  @override
+  String get providerSurfacesNoAccountsFound => '没有匹配的账号';
+
+  @override
+  String get providerSurfacesAccountName => '账号名称';
+
+  @override
+  String get providerSurfacesApiKey => 'API 密钥';
+
+  @override
+  String get providerSurfacesServiceUrl => '服务地址';
+
+  @override
+  String get providerSurfacesProtocol => '接口协议';
+
+  @override
+  String get providerSurfacesHideKey => '隐藏 API 密钥';
+
+  @override
+  String get providerSurfacesShowKey => '显示 API 密钥';
+
+  @override
+  String get providerSurfacesAccountNameHint => '例如：我的账号';
+
+  @override
+  String get providerSurfacesApiKeyHint => '粘贴 API 密钥';
+
+  @override
+  String get providerSurfacesServiceUrlHint => 'https://api.example.com/v1';
+
+  @override
+  String get providerSurfacesRevealUnavailable => '无法显示 API 密钥';
 }

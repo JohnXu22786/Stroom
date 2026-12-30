@@ -23977,6 +23977,174 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.'**
   String get llmAccountGuideAmazonQJson;
+
+  /// No description provided for @providerSurfacesBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get providerSurfacesBack;
+
+  /// No description provided for @providerSurfacesAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get providerSurfacesAdd;
+
+  /// No description provided for @providerSurfacesProviders.
+  ///
+  /// In en, this message translates to:
+  /// **'Providers'**
+  String get providerSurfacesProviders;
+
+  /// No description provided for @providerSurfacesModels.
+  ///
+  /// In en, this message translates to:
+  /// **'Models'**
+  String get providerSurfacesModels;
+
+  /// No description provided for @providerSurfacesClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get providerSurfacesClear;
+
+  /// No description provided for @providerSurfacesSearchProviders.
+  ///
+  /// In en, this message translates to:
+  /// **'Search providers'**
+  String get providerSurfacesSearchProviders;
+
+  /// No description provided for @providerSurfacesSearchModels.
+  ///
+  /// In en, this message translates to:
+  /// **'Search models'**
+  String get providerSurfacesSearchModels;
+
+  /// No description provided for @providerSurfacesNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No results found'**
+  String get providerSurfacesNoResults;
+
+  /// No description provided for @providerSurfacesAccountCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No accounts} =1{1 account} other{{count} accounts}}'**
+  String providerSurfacesAccountCount(int count);
+
+  /// No description provided for @providerSurfacesModelCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No models} =1{1 model} other{{count} models}}'**
+  String providerSurfacesModelCount(int count);
+
+  /// No description provided for @providerSurfacesAccountActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Account actions'**
+  String get providerSurfacesAccountActions;
+
+  /// No description provided for @providerSurfacesManageGroups.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage model groups'**
+  String get providerSurfacesManageGroups;
+
+  /// No description provided for @providerSurfacesReuseAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Reuse an existing account'**
+  String get providerSurfacesReuseAccount;
+
+  /// No description provided for @providerSurfacesAvailableAccounts.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 available account} other{{count} available accounts}}'**
+  String providerSurfacesAvailableAccounts(int count);
+
+  /// No description provided for @providerSurfacesChooseAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an account'**
+  String get providerSurfacesChooseAccount;
+
+  /// No description provided for @providerSurfacesClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get providerSurfacesClose;
+
+  /// No description provided for @providerSurfacesSearchAccounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Search account names'**
+  String get providerSurfacesSearchAccounts;
+
+  /// No description provided for @providerSurfacesNoAccountsFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching accounts found'**
+  String get providerSurfacesNoAccountsFound;
+
+  /// No description provided for @providerSurfacesAccountName.
+  ///
+  /// In en, this message translates to:
+  /// **'Account name'**
+  String get providerSurfacesAccountName;
+
+  /// No description provided for @providerSurfacesApiKey.
+  ///
+  /// In en, this message translates to:
+  /// **'API key'**
+  String get providerSurfacesApiKey;
+
+  /// No description provided for @providerSurfacesServiceUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Service URL'**
+  String get providerSurfacesServiceUrl;
+
+  /// No description provided for @providerSurfacesProtocol.
+  ///
+  /// In en, this message translates to:
+  /// **'Protocol'**
+  String get providerSurfacesProtocol;
+
+  /// No description provided for @providerSurfacesHideKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide API key'**
+  String get providerSurfacesHideKey;
+
+  /// No description provided for @providerSurfacesShowKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Show API key'**
+  String get providerSurfacesShowKey;
+
+  /// No description provided for @providerSurfacesAccountNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. My account'**
+  String get providerSurfacesAccountNameHint;
+
+  /// No description provided for @providerSurfacesApiKeyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste an API key'**
+  String get providerSurfacesApiKeyHint;
+
+  /// No description provided for @providerSurfacesServiceUrlHint.
+  ///
+  /// In en, this message translates to:
+  /// **'https://api.example.com/v1'**
+  String get providerSurfacesServiceUrlHint;
+
+  /// No description provided for @providerSurfacesRevealUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'API key cannot be revealed'**
+  String get providerSurfacesRevealUnavailable;
 }
 
 class _AppLocalizationsDelegate

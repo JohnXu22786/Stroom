@@ -14685,6 +14685,97 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get llmAccountGuideAmazonQJson =>
       'Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.';
+
+  @override
+  String get providerSurfacesBack => 'رجوع';
+
+  @override
+  String get providerSurfacesAdd => 'إضافة';
+
+  @override
+  String get providerSurfacesProviders => 'المزوّدون';
+
+  @override
+  String get providerSurfacesModels => 'النماذج';
+
+  @override
+  String get providerSurfacesClear => 'مسح البحث';
+
+  @override
+  String get providerSurfacesSearchProviders => 'البحث عن المزوّدين';
+
+  @override
+  String get providerSurfacesSearchModels => 'البحث عن النماذج';
+
+  @override
+  String get providerSurfacesNoResults => 'لا توجد نتائج';
+
+  @override
+  String providerSurfacesAccountCount(int count) {
+    return 'عدد الحسابات: $count';
+  }
+
+  @override
+  String providerSurfacesModelCount(int count) {
+    return 'عدد النماذج: $count';
+  }
+
+  @override
+  String get providerSurfacesAccountActions => 'إجراءات الحساب';
+
+  @override
+  String get providerSurfacesManageGroups => 'إدارة مجموعات النماذج';
+
+  @override
+  String get providerSurfacesReuseAccount => 'استخدام حساب موجود';
+
+  @override
+  String providerSurfacesAvailableAccounts(int count) {
+    return 'الحسابات المتاحة: $count';
+  }
+
+  @override
+  String get providerSurfacesChooseAccount => 'اختيار حساب';
+
+  @override
+  String get providerSurfacesClose => 'إغلاق';
+
+  @override
+  String get providerSurfacesSearchAccounts => 'البحث عن أسماء الحسابات';
+
+  @override
+  String get providerSurfacesNoAccountsFound =>
+      'لم يتم العثور على حسابات مطابقة';
+
+  @override
+  String get providerSurfacesAccountName => 'اسم الحساب';
+
+  @override
+  String get providerSurfacesApiKey => 'مفتاح API';
+
+  @override
+  String get providerSurfacesServiceUrl => 'عنوان الخدمة';
+
+  @override
+  String get providerSurfacesProtocol => 'البروتوكول';
+
+  @override
+  String get providerSurfacesHideKey => 'إخفاء مفتاح API';
+
+  @override
+  String get providerSurfacesShowKey => 'إظهار مفتاح API';
+
+  @override
+  String get providerSurfacesAccountNameHint => 'مثال: حسابي';
+
+  @override
+  String get providerSurfacesApiKeyHint => 'ألصق مفتاح API';
+
+  @override
+  String get providerSurfacesServiceUrlHint => 'https://api.example.com/v1';
+
+  @override
+  String get providerSurfacesRevealUnavailable => 'لا يمكن عرض مفتاح API';
 }
 
 /// The translations for Arabic, as used in Saudi Arabia (`ar_SA`).
@@ -28901,4 +28992,95 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   @override
   String get llmAccountUiLocalCliDevinRecovery =>
       'Check the executable path and trust setting below, then save again; for an existing account, enable reconnect first.';
+
+  @override
+  String get providerSurfacesBack => 'رجوع';
+
+  @override
+  String get providerSurfacesAdd => 'إضافة';
+
+  @override
+  String get providerSurfacesProviders => 'المزوّدون';
+
+  @override
+  String get providerSurfacesModels => 'النماذج';
+
+  @override
+  String get providerSurfacesClear => 'مسح البحث';
+
+  @override
+  String get providerSurfacesSearchProviders => 'البحث عن المزوّدين';
+
+  @override
+  String get providerSurfacesSearchModels => 'البحث عن النماذج';
+
+  @override
+  String get providerSurfacesNoResults => 'لا توجد نتائج';
+
+  @override
+  String providerSurfacesAccountCount(int count) {
+    return 'عدد الحسابات: $count';
+  }
+
+  @override
+  String providerSurfacesModelCount(int count) {
+    return 'عدد النماذج: $count';
+  }
+
+  @override
+  String get providerSurfacesAccountActions => 'إجراءات الحساب';
+
+  @override
+  String get providerSurfacesManageGroups => 'إدارة مجموعات النماذج';
+
+  @override
+  String get providerSurfacesReuseAccount => 'استخدام حساب موجود';
+
+  @override
+  String providerSurfacesAvailableAccounts(int count) {
+    return 'الحسابات المتاحة: $count';
+  }
+
+  @override
+  String get providerSurfacesChooseAccount => 'اختيار حساب';
+
+  @override
+  String get providerSurfacesClose => 'إغلاق';
+
+  @override
+  String get providerSurfacesSearchAccounts => 'البحث عن أسماء الحسابات';
+
+  @override
+  String get providerSurfacesNoAccountsFound =>
+      'لم يتم العثور على حسابات مطابقة';
+
+  @override
+  String get providerSurfacesAccountName => 'اسم الحساب';
+
+  @override
+  String get providerSurfacesApiKey => 'مفتاح API';
+
+  @override
+  String get providerSurfacesServiceUrl => 'عنوان الخدمة';
+
+  @override
+  String get providerSurfacesProtocol => 'البروتوكول';
+
+  @override
+  String get providerSurfacesHideKey => 'إخفاء مفتاح API';
+
+  @override
+  String get providerSurfacesShowKey => 'إظهار مفتاح API';
+
+  @override
+  String get providerSurfacesAccountNameHint => 'مثال: حسابي';
+
+  @override
+  String get providerSurfacesApiKeyHint => 'ألصق مفتاح API';
+
+  @override
+  String get providerSurfacesServiceUrlHint => 'https://api.example.com/v1';
+
+  @override
+  String get providerSurfacesRevealUnavailable => 'لا يمكن عرض مفتاح API';
 }

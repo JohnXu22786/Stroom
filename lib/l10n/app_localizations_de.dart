@@ -14770,6 +14770,99 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get llmAccountGuideAmazonQJson =>
       'Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.';
+
+  @override
+  String get providerSurfacesBack => 'Zurück';
+
+  @override
+  String get providerSurfacesAdd => 'Hinzufügen';
+
+  @override
+  String get providerSurfacesProviders => 'Anbieter';
+
+  @override
+  String get providerSurfacesModels => 'Modelle';
+
+  @override
+  String get providerSurfacesClear => 'Suche löschen';
+
+  @override
+  String get providerSurfacesSearchProviders => 'Anbieter suchen';
+
+  @override
+  String get providerSurfacesSearchModels => 'Modelle suchen';
+
+  @override
+  String get providerSurfacesNoResults => 'Keine Ergebnisse';
+
+  @override
+  String providerSurfacesAccountCount(int count) {
+    return 'Konten: $count';
+  }
+
+  @override
+  String providerSurfacesModelCount(int count) {
+    return 'Modelle: $count';
+  }
+
+  @override
+  String get providerSurfacesAccountActions => 'Kontenaktionen';
+
+  @override
+  String get providerSurfacesManageGroups => 'Modellgruppen verwalten';
+
+  @override
+  String get providerSurfacesReuseAccount =>
+      'Vorhandenes Konto wiederverwenden';
+
+  @override
+  String providerSurfacesAvailableAccounts(int count) {
+    return 'Verfügbare Konten: $count';
+  }
+
+  @override
+  String get providerSurfacesChooseAccount => 'Konto auswählen';
+
+  @override
+  String get providerSurfacesClose => 'Schließen';
+
+  @override
+  String get providerSurfacesSearchAccounts => 'Kontonamen suchen';
+
+  @override
+  String get providerSurfacesNoAccountsFound =>
+      'Keine passenden Konten gefunden';
+
+  @override
+  String get providerSurfacesAccountName => 'Kontoname';
+
+  @override
+  String get providerSurfacesApiKey => 'API-Schlüssel';
+
+  @override
+  String get providerSurfacesServiceUrl => 'Dienst-URL';
+
+  @override
+  String get providerSurfacesProtocol => 'Protokoll';
+
+  @override
+  String get providerSurfacesHideKey => 'API-Schlüssel ausblenden';
+
+  @override
+  String get providerSurfacesShowKey => 'API-Schlüssel anzeigen';
+
+  @override
+  String get providerSurfacesAccountNameHint => 'z. B. Mein Konto';
+
+  @override
+  String get providerSurfacesApiKeyHint => 'API-Schlüssel einfügen';
+
+  @override
+  String get providerSurfacesServiceUrlHint => 'https://api.example.com/v1';
+
+  @override
+  String get providerSurfacesRevealUnavailable =>
+      'API-Schlüssel kann nicht angezeigt werden';
 }
 
 /// The translations for German, as used in Germany (`de_DE`).
@@ -29071,4 +29164,97 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   @override
   String get llmAccountUiLocalCliDevinRecovery =>
       'Check the executable path and trust setting below, then save again; for an existing account, enable reconnect first.';
+
+  @override
+  String get providerSurfacesBack => 'Zurück';
+
+  @override
+  String get providerSurfacesAdd => 'Hinzufügen';
+
+  @override
+  String get providerSurfacesProviders => 'Anbieter';
+
+  @override
+  String get providerSurfacesModels => 'Modelle';
+
+  @override
+  String get providerSurfacesClear => 'Suche löschen';
+
+  @override
+  String get providerSurfacesSearchProviders => 'Anbieter suchen';
+
+  @override
+  String get providerSurfacesSearchModels => 'Modelle suchen';
+
+  @override
+  String get providerSurfacesNoResults => 'Keine Ergebnisse';
+
+  @override
+  String providerSurfacesAccountCount(int count) {
+    return 'Konten: $count';
+  }
+
+  @override
+  String providerSurfacesModelCount(int count) {
+    return 'Modelle: $count';
+  }
+
+  @override
+  String get providerSurfacesAccountActions => 'Kontenaktionen';
+
+  @override
+  String get providerSurfacesManageGroups => 'Modellgruppen verwalten';
+
+  @override
+  String get providerSurfacesReuseAccount =>
+      'Vorhandenes Konto wiederverwenden';
+
+  @override
+  String providerSurfacesAvailableAccounts(int count) {
+    return 'Verfügbare Konten: $count';
+  }
+
+  @override
+  String get providerSurfacesChooseAccount => 'Konto auswählen';
+
+  @override
+  String get providerSurfacesClose => 'Schließen';
+
+  @override
+  String get providerSurfacesSearchAccounts => 'Kontonamen suchen';
+
+  @override
+  String get providerSurfacesNoAccountsFound =>
+      'Keine passenden Konten gefunden';
+
+  @override
+  String get providerSurfacesAccountName => 'Kontoname';
+
+  @override
+  String get providerSurfacesApiKey => 'API-Schlüssel';
+
+  @override
+  String get providerSurfacesServiceUrl => 'Dienst-URL';
+
+  @override
+  String get providerSurfacesProtocol => 'Protokoll';
+
+  @override
+  String get providerSurfacesHideKey => 'API-Schlüssel ausblenden';
+
+  @override
+  String get providerSurfacesShowKey => 'API-Schlüssel anzeigen';
+
+  @override
+  String get providerSurfacesAccountNameHint => 'z. B. Mein Konto';
+
+  @override
+  String get providerSurfacesApiKeyHint => 'API-Schlüssel einfügen';
+
+  @override
+  String get providerSurfacesServiceUrlHint => 'https://api.example.com/v1';
+
+  @override
+  String get providerSurfacesRevealUnavailable =>
+      'API-Schlüssel kann nicht angezeigt werden';
 }

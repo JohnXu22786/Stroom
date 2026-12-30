@@ -14153,6 +14153,96 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get llmAccountGuideAmazonQJson =>
       'Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.';
+
+  @override
+  String get providerSurfacesBack => '뒤로';
+
+  @override
+  String get providerSurfacesAdd => '추가';
+
+  @override
+  String get providerSurfacesProviders => '공급자';
+
+  @override
+  String get providerSurfacesModels => '모델';
+
+  @override
+  String get providerSurfacesClear => '검색 지우기';
+
+  @override
+  String get providerSurfacesSearchProviders => '공급자 검색';
+
+  @override
+  String get providerSurfacesSearchModels => '모델 검색';
+
+  @override
+  String get providerSurfacesNoResults => '검색 결과 없음';
+
+  @override
+  String providerSurfacesAccountCount(int count) {
+    return '계정 수: $count';
+  }
+
+  @override
+  String providerSurfacesModelCount(int count) {
+    return '모델 수: $count';
+  }
+
+  @override
+  String get providerSurfacesAccountActions => '계정 작업';
+
+  @override
+  String get providerSurfacesManageGroups => '모델 그룹 관리';
+
+  @override
+  String get providerSurfacesReuseAccount => '기존 계정 재사용';
+
+  @override
+  String providerSurfacesAvailableAccounts(int count) {
+    return '사용 가능한 계정 수: $count';
+  }
+
+  @override
+  String get providerSurfacesChooseAccount => '계정 선택';
+
+  @override
+  String get providerSurfacesClose => '닫기';
+
+  @override
+  String get providerSurfacesSearchAccounts => '계정 이름 검색';
+
+  @override
+  String get providerSurfacesNoAccountsFound => '일치하는 계정이 없습니다';
+
+  @override
+  String get providerSurfacesAccountName => '계정 이름';
+
+  @override
+  String get providerSurfacesApiKey => 'API 키';
+
+  @override
+  String get providerSurfacesServiceUrl => '서비스 URL';
+
+  @override
+  String get providerSurfacesProtocol => '프로토콜';
+
+  @override
+  String get providerSurfacesHideKey => 'API 키 숨기기';
+
+  @override
+  String get providerSurfacesShowKey => 'API 키 표시';
+
+  @override
+  String get providerSurfacesAccountNameHint => '예: 내 계정';
+
+  @override
+  String get providerSurfacesApiKeyHint => 'API 키를 붙여넣으세요';
+
+  @override
+  String get providerSurfacesServiceUrlHint => 'https://api.example.com/v1';
+
+  @override
+  String get providerSurfacesRevealUnavailable => 'API 키를 표시할 수 없습니다';
 }
 
 /// The translations for Korean, as used in Republic of Korea (`ko_KR`).
@@ -27838,4 +27928,94 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   @override
   String get llmAccountUiLocalCliDevinRecovery =>
       'Check the executable path and trust setting below, then save again; for an existing account, enable reconnect first.';
+
+  @override
+  String get providerSurfacesBack => '뒤로';
+
+  @override
+  String get providerSurfacesAdd => '추가';
+
+  @override
+  String get providerSurfacesProviders => '공급자';
+
+  @override
+  String get providerSurfacesModels => '모델';
+
+  @override
+  String get providerSurfacesClear => '검색 지우기';
+
+  @override
+  String get providerSurfacesSearchProviders => '공급자 검색';
+
+  @override
+  String get providerSurfacesSearchModels => '모델 검색';
+
+  @override
+  String get providerSurfacesNoResults => '검색 결과 없음';
+
+  @override
+  String providerSurfacesAccountCount(int count) {
+    return '계정 수: $count';
+  }
+
+  @override
+  String providerSurfacesModelCount(int count) {
+    return '모델 수: $count';
+  }
+
+  @override
+  String get providerSurfacesAccountActions => '계정 작업';
+
+  @override
+  String get providerSurfacesManageGroups => '모델 그룹 관리';
+
+  @override
+  String get providerSurfacesReuseAccount => '기존 계정 재사용';
+
+  @override
+  String providerSurfacesAvailableAccounts(int count) {
+    return '사용 가능한 계정 수: $count';
+  }
+
+  @override
+  String get providerSurfacesChooseAccount => '계정 선택';
+
+  @override
+  String get providerSurfacesClose => '닫기';
+
+  @override
+  String get providerSurfacesSearchAccounts => '계정 이름 검색';
+
+  @override
+  String get providerSurfacesNoAccountsFound => '일치하는 계정이 없습니다';
+
+  @override
+  String get providerSurfacesAccountName => '계정 이름';
+
+  @override
+  String get providerSurfacesApiKey => 'API 키';
+
+  @override
+  String get providerSurfacesServiceUrl => '서비스 URL';
+
+  @override
+  String get providerSurfacesProtocol => '프로토콜';
+
+  @override
+  String get providerSurfacesHideKey => 'API 키 숨기기';
+
+  @override
+  String get providerSurfacesShowKey => 'API 키 표시';
+
+  @override
+  String get providerSurfacesAccountNameHint => '예: 내 계정';
+
+  @override
+  String get providerSurfacesApiKeyHint => 'API 키를 붙여넣으세요';
+
+  @override
+  String get providerSurfacesServiceUrlHint => 'https://api.example.com/v1';
+
+  @override
+  String get providerSurfacesRevealUnavailable => 'API 키를 표시할 수 없습니다';
 }

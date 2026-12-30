@@ -14565,6 +14565,116 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get llmAccountGuideAmazonQJson =>
       'Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.';
+
+  @override
+  String get providerSurfacesBack => 'Back';
+
+  @override
+  String get providerSurfacesAdd => 'Add';
+
+  @override
+  String get providerSurfacesProviders => 'Providers';
+
+  @override
+  String get providerSurfacesModels => 'Models';
+
+  @override
+  String get providerSurfacesClear => 'Clear search';
+
+  @override
+  String get providerSurfacesSearchProviders => 'Search providers';
+
+  @override
+  String get providerSurfacesSearchModels => 'Search models';
+
+  @override
+  String get providerSurfacesNoResults => 'No results found';
+
+  @override
+  String providerSurfacesAccountCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count accounts',
+      one: '1 account',
+      zero: 'No accounts',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String providerSurfacesModelCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count models',
+      one: '1 model',
+      zero: 'No models',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get providerSurfacesAccountActions => 'Account actions';
+
+  @override
+  String get providerSurfacesManageGroups => 'Manage model groups';
+
+  @override
+  String get providerSurfacesReuseAccount => 'Reuse an existing account';
+
+  @override
+  String providerSurfacesAvailableAccounts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count available accounts',
+      one: '1 available account',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get providerSurfacesChooseAccount => 'Choose an account';
+
+  @override
+  String get providerSurfacesClose => 'Close';
+
+  @override
+  String get providerSurfacesSearchAccounts => 'Search account names';
+
+  @override
+  String get providerSurfacesNoAccountsFound => 'No matching accounts found';
+
+  @override
+  String get providerSurfacesAccountName => 'Account name';
+
+  @override
+  String get providerSurfacesApiKey => 'API key';
+
+  @override
+  String get providerSurfacesServiceUrl => 'Service URL';
+
+  @override
+  String get providerSurfacesProtocol => 'Protocol';
+
+  @override
+  String get providerSurfacesHideKey => 'Hide API key';
+
+  @override
+  String get providerSurfacesShowKey => 'Show API key';
+
+  @override
+  String get providerSurfacesAccountNameHint => 'e.g. My account';
+
+  @override
+  String get providerSurfacesApiKeyHint => 'Paste an API key';
+
+  @override
+  String get providerSurfacesServiceUrlHint => 'https://api.example.com/v1';
+
+  @override
+  String get providerSurfacesRevealUnavailable => 'API key cannot be revealed';
 }
 
 /// The translations for English, as used in the United States (`en_US`).
@@ -28716,4 +28826,114 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   @override
   String get llmAccountUiLocalCliDevinRecovery =>
       'Check the executable path and trust setting below, then save again; for an existing account, enable reconnect first.';
+
+  @override
+  String get providerSurfacesBack => 'Back';
+
+  @override
+  String get providerSurfacesAdd => 'Add';
+
+  @override
+  String get providerSurfacesProviders => 'Providers';
+
+  @override
+  String get providerSurfacesModels => 'Models';
+
+  @override
+  String get providerSurfacesClear => 'Clear search';
+
+  @override
+  String get providerSurfacesSearchProviders => 'Search providers';
+
+  @override
+  String get providerSurfacesSearchModels => 'Search models';
+
+  @override
+  String get providerSurfacesNoResults => 'No results found';
+
+  @override
+  String providerSurfacesAccountCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count accounts',
+      one: '1 account',
+      zero: 'No accounts',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String providerSurfacesModelCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count models',
+      one: '1 model',
+      zero: 'No models',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get providerSurfacesAccountActions => 'Account actions';
+
+  @override
+  String get providerSurfacesManageGroups => 'Manage model groups';
+
+  @override
+  String get providerSurfacesReuseAccount => 'Reuse an existing account';
+
+  @override
+  String providerSurfacesAvailableAccounts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count available accounts',
+      one: '1 available account',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get providerSurfacesChooseAccount => 'Choose an account';
+
+  @override
+  String get providerSurfacesClose => 'Close';
+
+  @override
+  String get providerSurfacesSearchAccounts => 'Search account names';
+
+  @override
+  String get providerSurfacesNoAccountsFound => 'No matching accounts found';
+
+  @override
+  String get providerSurfacesAccountName => 'Account name';
+
+  @override
+  String get providerSurfacesApiKey => 'API key';
+
+  @override
+  String get providerSurfacesServiceUrl => 'Service URL';
+
+  @override
+  String get providerSurfacesProtocol => 'Protocol';
+
+  @override
+  String get providerSurfacesHideKey => 'Hide API key';
+
+  @override
+  String get providerSurfacesShowKey => 'Show API key';
+
+  @override
+  String get providerSurfacesAccountNameHint => 'e.g. My account';
+
+  @override
+  String get providerSurfacesApiKeyHint => 'Paste an API key';
+
+  @override
+  String get providerSurfacesServiceUrlHint => 'https://api.example.com/v1';
+
+  @override
+  String get providerSurfacesRevealUnavailable => 'API key cannot be revealed';
 }
