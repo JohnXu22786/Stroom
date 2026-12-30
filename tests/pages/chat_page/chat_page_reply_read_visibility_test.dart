@@ -280,7 +280,7 @@ Future<void> _startReply(
     await tester.pump(const Duration(milliseconds: 50));
   }
   await tester.enterText(find.byType(TextField), 'Question');
-  await tester.pump();
+  await tester.pumpAndSettle();
   final compactSend = find.byKey(const ValueKey('chat-send'));
   final sendButton = compactSend.evaluate().isNotEmpty
       ? compactSend

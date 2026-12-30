@@ -20,7 +20,11 @@ Widget createChatTestApp({
   return ProviderScope(
     overrides: [
       conversationsProvider.overrideWith((ref) {
-        return ConversationsNotifier(ref);
+        final notifier = ConversationsNotifier(ref);
+        notifier.state = [
+          Conversation(id: conversationId, title: 'Test conversation'),
+        ];
+        return notifier;
       }),
       activeConversationIdProvider.overrideWith((ref) => conversationId),
       providerEntriesProvider.overrideWith(
@@ -93,7 +97,7 @@ void main() {
       expect(textField, findsOneWidget);
 
       await tester.enterText(textField, 'hello');
-      await tester.pump();
+      await tester.pumpAndSettle();
       tester.takeException(); // Swallow any cleanup errors
 
       // Send button should now be enabled
@@ -112,13 +116,13 @@ void main() {
 
       // Type → should be enabled
       await tester.enterText(textField, 'hello');
-      await tester.pump();
+      await tester.pumpAndSettle();
       tester.takeException();
       expect(isSendButtonEnabled(tester), isTrue);
 
       // Clear → should be disabled
       await tester.enterText(textField, '');
-      await tester.pump();
+      await tester.pumpAndSettle();
       tester.takeException();
       expect(isSendButtonEnabled(tester), isFalse);
     });
@@ -159,7 +163,7 @@ void main() {
       tester.takeException();
 
       // During streaming, stop button should be visible, send button hidden
-      expect(find.byIcon(Icons.stop_circle_outlined), findsOneWidget);
+      expect(find.byKey(const ValueKey('chat-stop')), findsOneWidget);
       expect(find.byIcon(Icons.arrow_upward_rounded), findsNothing);
     });
 
@@ -177,7 +181,7 @@ void main() {
         textField,
         'This is a long message that tests rapid input does not crash during composition typing',
       );
-      await tester.pump();
+      await tester.pumpAndSettle();
       tester.takeException();
 
       // Send button should be enabled
@@ -220,7 +224,7 @@ void main() {
       tester.takeException();
 
       await tester.enterText(find.byType(TextField), 'draft before navigation');
-      await tester.pump();
+      await tester.pumpAndSettle();
       // ChatPage's async conversation load can mount a fresh empty list after
       // the conversation was created. Drain that list's upstream 50 ms timer
       // after the final mount, before tearing the page down.
@@ -253,7 +257,7 @@ void main() {
 
       // Type something to trigger the debounced draft save timer
       await tester.enterText(textField, 'draft test message');
-      await tester.pump();
+      await tester.pumpAndSettle();
       // Swallow cleanup errors from widget tree disposal
       tester.takeException();
 

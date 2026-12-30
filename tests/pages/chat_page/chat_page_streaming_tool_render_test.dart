@@ -130,7 +130,7 @@ Widget _buildTestApp(
 /// Enters text into the composer and taps the (enabled) send button.
 Future<void> _sendMessage(WidgetTester tester, String text) async {
   await tester.enterText(find.byType(TextField), text);
-  await tester.pump();
+  await tester.pumpAndSettle();
   final compactSend = find.byKey(const ValueKey('chat-send'));
   final sendButton = compactSend.evaluate().isNotEmpty
       ? compactSend
