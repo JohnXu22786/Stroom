@@ -7425,5 +7425,11 @@
       }
     }
   },
+  "notificationSystemTypeTask": "Task",
+  "notificationSystemTypeSynthesis": "Synthesis",
+  "notificationSystemTypeDownload": "Download",
+  "notificationSystemTypeFlow": "Flow",
+  "notificationSystemTypeConversation": "Conversation",
+  "notificationSystemTypeUnknown": "Task",
   "notificationTaskFlowInterrupted": "This flow was interrupted and needs manual recovery."
 }

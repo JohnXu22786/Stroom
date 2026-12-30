@@ -22930,6 +22930,24 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   }
 
   @override
+  String get notificationSystemTypeTask => 'Task';
+
+  @override
+  String get notificationSystemTypeSynthesis => 'Synthesis';
+
+  @override
+  String get notificationSystemTypeDownload => 'Download';
+
+  @override
+  String get notificationSystemTypeFlow => 'Flow';
+
+  @override
+  String get notificationSystemTypeConversation => 'Conversation';
+
+  @override
+  String get notificationSystemTypeUnknown => 'Task';
+
+  @override
   String get notificationTaskFlowInterrupted =>
       'This flow was interrupted and needs manual recovery.';
 

@@ -7425,5 +7425,11 @@
       }
     }
   },
+  "notificationSystemTypeTask": "任务",
+  "notificationSystemTypeSynthesis": "语音合成",
+  "notificationSystemTypeDownload": "下载",
+  "notificationSystemTypeFlow": "工作流",
+  "notificationSystemTypeConversation": "对话",
+  "notificationSystemTypeUnknown": "任务",
   "notificationTaskFlowInterrupted": "此流程已中断，需要手动恢复。"
 }

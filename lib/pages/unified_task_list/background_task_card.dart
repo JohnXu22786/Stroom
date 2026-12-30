@@ -117,13 +117,13 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
         task.status == TaskStatus.completed || task.status == TaskStatus.failed;
     final visible =
         !widget.isFlowManaged && terminal && _expanded && _visibleFraction > 0;
-    setTaskResultVisibility(
+    final becameVisible = setTaskResultVisibility(
       _providerContainer,
       NotificationSource.backgroundTask,
       task.id,
       visible: visible,
     );
-    if (visible) {
+    if (becameVisible) {
       markTaskNotificationsRead(
         _providerContainer,
         NotificationSource.backgroundTask,

@@ -23304,6 +23304,24 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   }
 
   @override
+  String get notificationSystemTypeTask => 'Tarea';
+
+  @override
+  String get notificationSystemTypeSynthesis => 'Síntesis de voz';
+
+  @override
+  String get notificationSystemTypeDownload => 'Descarga';
+
+  @override
+  String get notificationSystemTypeFlow => 'Flujo';
+
+  @override
+  String get notificationSystemTypeConversation => 'Conversación';
+
+  @override
+  String get notificationSystemTypeUnknown => 'Tarea';
+
+  @override
   String get notificationTaskFlowInterrupted =>
       'Este flujo se interrumpió y necesita recuperación manual.';
 

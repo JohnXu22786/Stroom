@@ -7419,5 +7419,11 @@
       "completedCount": { "type": "int" },
       "failedCount": { "type": "int" }
     }
-  }
+  },
+  "notificationSystemTypeTask": "Tarefa",
+  "notificationSystemTypeSynthesis": "Síntese",
+  "notificationSystemTypeDownload": "Download",
+  "notificationSystemTypeFlow": "Fluxo",
+  "notificationSystemTypeConversation": "Conversa",
+  "notificationSystemTypeUnknown": "Tarefa"
 }

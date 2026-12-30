@@ -23233,6 +23233,24 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
+  String get notificationSystemTypeTask => 'Tarefa';
+
+  @override
+  String get notificationSystemTypeSynthesis => 'Síntese';
+
+  @override
+  String get notificationSystemTypeDownload => 'Download';
+
+  @override
+  String get notificationSystemTypeFlow => 'Fluxo';
+
+  @override
+  String get notificationSystemTypeConversation => 'Conversa';
+
+  @override
+  String get notificationSystemTypeUnknown => 'Tarefa';
+
+  @override
   String get notificationTaskFlowInterrupted =>
       'Este fluxo foi interrompido e precisa de recuperação manual.';
 

@@ -72,6 +72,7 @@ class NotificationService {
   Future<void> _notificationSettingQueue = Future.value();
   Future<void> _inAppNotificationSettingQueue = Future.value();
   Future<void> _systemNotificationEventMapQueue = Future<void>.value();
+  Future<void> _systemNotificationDeliveryQueue = Future<void>.value();
 
   /// The pre-redesign setting controlled both delivery channels. Preserve its
   /// value for users who already chose a preference, while keeping new
@@ -193,6 +194,10 @@ class NotificationService {
 
   /// Validates a conversation target again after asynchronous notification work.
   bool Function(String conversationId)? isConversationTargetValid;
+
+  /// Validates task targets after startup has restored the available results.
+  bool Function(NotificationSource source, String targetId)?
+      isNotificationTargetValid;
 
   set onNotificationTap(
     NotificationNavigationResolver? handler,
@@ -331,6 +336,7 @@ class NotificationService {
   @visibleForTesting
   void resetNotificationSettingQueueForTesting() {
     _systemNotificationEventMapQueue = Future<void>.value();
+    _systemNotificationDeliveryQueue = Future<void>.value();
     _notificationIdReservationQueue = Future<void>.value();
     _notificationSettingQueue = Future<void>.value();
     _inAppNotificationSettingQueue = Future<void>.value();
@@ -497,8 +503,16 @@ class NotificationService {
       typeLabel: typeLabel,
       error: error,
       createdAt: eventTime,
-      completedCount: math.max(0, completedCount ?? (success ? 1 : 0)),
-      failedCount: math.max(0, failedCount ?? (success ? 0 : 1)),
+      completedCount: math.max(
+        0,
+        completedCount ??
+            (source == NotificationSource.conversation || !success ? 0 : 1),
+      ),
+      failedCount: math.max(
+        0,
+        failedCount ??
+            (source == NotificationSource.conversation || success ? 0 : 1),
+      ),
     );
 
     if (silent) {
@@ -515,17 +529,7 @@ class NotificationService {
 
     var foreground =
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
-    if (foreground && isTaskResultVisible?.call(source, targetId) == true) {
-      try {
-        await onNotificationTargetReplaced?.call(source, targetId);
-      } catch (error) {
-        debugPrint(
-          '[NotificationService] Could not clear visible target notification: $error',
-        );
-      }
-      await cancelSystemNotificationsForTarget(source, targetId);
-      return;
-    }
+    if (await _clearVisibleNotificationTarget(source, targetId)) return;
     if (inAppEnabled) {
       final result =
           await _notificationEventHandler?.call(payload, foreground) ??
@@ -593,9 +597,12 @@ class NotificationService {
   bool _isNotificationTargetCurrent(
     NotificationSource source,
     String targetId,
-  ) =>
-      source != NotificationSource.conversation ||
-      isConversationTargetValid?.call(targetId) != false;
+  ) {
+    if (source == NotificationSource.conversation) {
+      return isConversationTargetValid?.call(targetId) != false;
+    }
+    return isNotificationTargetValid?.call(source, targetId) != false;
+  }
 
   bool _isNotificationEventCurrent(
     NotificationSource source,
@@ -605,7 +612,53 @@ class NotificationService {
       _isNotificationTargetCurrent(source, targetId) &&
       isEventCurrent?.call() != false;
 
+  Future<bool> _clearVisibleNotificationTarget(
+    NotificationSource source,
+    String targetId,
+  ) async {
+    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
+        isTaskResultVisible?.call(source, targetId) != true) {
+      return false;
+    }
+    try {
+      await onNotificationTargetReplaced?.call(source, targetId);
+    } catch (error) {
+      debugPrint(
+        '[NotificationService] Could not clear visible target notification: '
+        '$error',
+      );
+    }
+    await _cancelSystemNotificationsForTarget(source, targetId);
+    return true;
+  }
+
   Future<void> _showSystemNotification(
+    NotificationPayload payload, {
+    bool Function()? isEventCurrent,
+  }) =>
+      _enqueueSystemNotificationDelivery(() async {
+        await _deliverSystemNotification(
+          payload,
+          isEventCurrent: isEventCurrent,
+        );
+      });
+
+  Future<T> _enqueueSystemNotificationDelivery<T>(
+    Future<T> Function() action,
+  ) {
+    final delivery = _systemNotificationDeliveryQueue.then((_) => action());
+    _systemNotificationDeliveryQueue = delivery.then<void>(
+      (_) {},
+      onError: (Object error, StackTrace stackTrace) {
+        debugPrint(
+          '[NotificationService] System notification delivery failed: $error',
+        );
+      },
+    );
+    return delivery;
+  }
+
+  Future<void> _deliverSystemNotification(
     NotificationPayload payload, {
     bool Function()? isEventCurrent,
   }) async {
@@ -616,6 +669,12 @@ class NotificationService {
           payload.targetId,
           isEventCurrent,
         )) {
+      return;
+    }
+    if (await _clearVisibleNotificationTarget(
+      payload.source,
+      payload.targetId,
+    )) {
       return;
     }
 
@@ -647,15 +706,22 @@ class NotificationService {
         windows: const WindowsNotificationDetails(),
       );
 
-      final title = payload.success
-          ? strings.notificationBannerTaskCompletedHeading
-          : strings.notificationBannerTaskFailedHeading;
+      final isConversation = payload.source == NotificationSource.conversation;
+      final title = isConversation
+          ? payload.success
+              ? strings.notificationConversationReplySuccess
+              : strings.notificationConversationReplyFailed
+          : payload.success
+              ? strings.notificationBannerTaskCompletedHeading
+              : strings.notificationBannerTaskFailedHeading;
       // Only source enums and numeric outcome totals may reach the lock screen.
-      final body = strings.notificationGroupSummary(
-        _localizedSystemType(strings, payload.source),
-        payload.completedCount,
-        payload.failedCount,
-      );
+      final body = isConversation
+          ? strings.notificationSystemTypeConversation
+          : strings.notificationGroupSummary(
+              _localizedSystemType(strings, payload.source),
+              payload.completedCount,
+              payload.failedCount,
+            );
 
       // Persist each ID before showing it so a quick process restart cannot
       // reuse an ID that is still present in the system notification tray.
@@ -663,6 +729,7 @@ class NotificationService {
       reservedNotificationId = notificationId;
       final replacedNotificationIds = <int>{};
       final evictedNotificationIds = <int>{};
+      final removedNotificationEntries = <int, Map<String, int>>{};
       final claimed = await _updateSystemNotificationEventMap<bool>(
         (eventIds) {
           if (eventIds.containsKey(payload.identityKey) ||
@@ -672,7 +739,10 @@ class NotificationService {
           }
           final targetKey = _systemNotificationTargetKey(payload);
           final previousId = eventIds.remove(targetKey);
-          if (previousId != null) replacedNotificationIds.add(previousId);
+          if (previousId != null) {
+            replacedNotificationIds.add(previousId);
+            removedNotificationEntries[previousId] = {targetKey: previousId};
+          }
           final legacyPrefix = '${payload.source.name}:${payload.targetId}:';
           final legacyIds = eventIds.entries
               .where((entry) => entry.key.startsWith(legacyPrefix))
@@ -687,6 +757,12 @@ class NotificationService {
                 .map((entry) => entry.value));
           }
           replacedNotificationIds.addAll(legacyIds);
+          for (final entry in eventIds.entries) {
+            if (replacedNotificationIds.contains(entry.value)) {
+              removedNotificationEntries.putIfAbsent(
+                  entry.value, () => <String, int>{})[entry.key] = entry.value;
+            }
+          }
           eventIds.removeWhere(
             (key, id) => replacedNotificationIds.contains(id),
           );
@@ -697,31 +773,69 @@ class NotificationService {
                   100) {
             final oldestEventKey =
                 eventIds.keys.firstWhere((key) => !key.startsWith('@target:'));
-            final oldId = eventIds.remove(oldestEventKey);
-            if (oldId != null) evictedNotificationIds.add(oldId);
+            final oldId = eventIds[oldestEventKey];
+            if (oldId != null) {
+              evictedNotificationIds.add(oldId);
+              removedNotificationEntries[oldId] = {
+                for (final entry in eventIds.entries)
+                  if (entry.value == oldId) entry.key: entry.value,
+              };
+            }
             eventIds.removeWhere(
-              (key, id) => key.startsWith('@target:') && id == oldId,
+              (_, id) => id == oldId,
             );
           }
           return true;
         },
       );
       if (!claimed) return;
-      for (final oldId in replacedNotificationIds) {
-        await _plugin!.cancel(id: oldId);
-      }
-      for (final oldId in evictedNotificationIds) {
-        await _plugin!.cancel(id: oldId);
+      final cancelledOldIds = <int>{};
+      for (final oldId in {
+        ...replacedNotificationIds,
+        ...evictedNotificationIds,
+      }) {
+        try {
+          await _plugin!.cancel(id: oldId);
+          cancelledOldIds.add(oldId);
+        } catch (error) {
+          final stillTrackedEntries = <String, int>{
+            for (final entry in removedNotificationEntries.entries)
+              if (!cancelledOldIds.contains(entry.key)) ...entry.value,
+          };
+          try {
+            await _restoreSystemNotificationClaimAfterCancelFailure(
+              payload: payload,
+              claimedNotificationId: notificationId,
+              entriesToRestore: stillTrackedEntries,
+            );
+          } catch (restoreError) {
+            debugPrint(
+              '[NotificationService] Failed to restore tray map after '
+              'cancellation error: $restoreError',
+            );
+          }
+          debugPrint(
+            '[NotificationService] Failed to cancel system notification: '
+            '$error',
+          );
+          return;
+        }
       }
       if (!_isNotificationEventCurrent(
         payload.source,
         payload.targetId,
         isEventCurrent,
       )) {
-        await cancelSystemNotificationForIdentity(
+        await _cancelSystemNotificationForIdentity(
           payload.source,
           payload.eventId,
         );
+        return;
+      }
+      if (await _clearVisibleNotificationTarget(
+        payload.source,
+        payload.targetId,
+      )) {
         return;
       }
       await _plugin!.show(
@@ -822,16 +936,90 @@ class NotificationService {
   Future<void> cancelSystemNotificationForIdentity(
     NotificationSource source,
     String eventId,
+  ) =>
+      _enqueueSystemNotificationDelivery(
+        () => _cancelSystemNotificationForIdentity(source, eventId),
+      );
+
+  Future<void> _cancelSystemNotificationForIdentity(
+    NotificationSource source,
+    String eventId,
   ) async {
     final notificationId = await _updateSystemNotificationEventMap<int?>(
       (eventIds) =>
-          _removeSystemNotificationIdentity(eventIds, source, eventId),
+          eventIds['${source.name}:$eventId'] ??
+          (source == NotificationSource.backgroundTask
+              ? eventIds[eventId]
+              : null),
     );
-    if (notificationId == null || _plugin == null || !_initialized) return;
-    await _plugin!.cancel(id: notificationId);
+    if (notificationId == null) return;
+    await _cancelTrackedSystemNotificationIds({notificationId});
   }
 
+  Future<void> _cancelTrackedSystemNotificationIds(
+    Set<int> notificationIds,
+  ) async {
+    if (notificationIds.isEmpty) return;
+    final plugin = _plugin;
+    if (plugin == null || !_initialized) {
+      await _updateSystemNotificationEventMap<void>(
+        (eventIds) => eventIds.removeWhere(
+          (_, id) => notificationIds.contains(id),
+        ),
+      );
+      return;
+    }
+
+    final cancelledIds = <int>{};
+    for (final id in notificationIds) {
+      try {
+        await plugin.cancel(id: id);
+        cancelledIds.add(id);
+      } catch (error) {
+        debugPrint(
+          '[NotificationService] Failed to cancel system notification $id: '
+          '$error',
+        );
+      }
+    }
+    if (cancelledIds.isEmpty) return;
+    await _updateSystemNotificationEventMap<void>(
+      (eventIds) => eventIds.removeWhere(
+        (_, id) => cancelledIds.contains(id),
+      ),
+    );
+  }
+
+  Future<void> _restoreSystemNotificationClaimAfterCancelFailure({
+    required NotificationPayload payload,
+    required int claimedNotificationId,
+    required Map<String, int> entriesToRestore,
+  }) =>
+      _updateSystemNotificationEventMap<void>((eventIds) {
+        final targetKey = _systemNotificationTargetKey(payload);
+        if (eventIds[payload.identityKey] != claimedNotificationId ||
+            eventIds[targetKey] != claimedNotificationId) {
+          return;
+        }
+        _removeSystemNotificationIdentity(
+          eventIds,
+          payload.source,
+          payload.eventId,
+        );
+        for (final entry in entriesToRestore.entries) {
+          eventIds.putIfAbsent(entry.key, () => entry.value);
+        }
+      });
+
   Future<void> cancelSystemNotificationsForTarget(
+    NotificationSource source,
+    String targetId,
+  ) =>
+      _enqueueSystemNotificationDelivery(
+        () => _cancelSystemNotificationsForTarget(source, targetId),
+      );
+
+  Future<void> _cancelSystemNotificationsForTarget(
     NotificationSource source,
     String targetId,
   ) async {
@@ -847,49 +1035,92 @@ class NotificationService {
                 key.startsWith('backgroundTask:backgroundTask:$targetId:') ||
                 key.startsWith('$targetId:')),
         };
-        final ids = keys.map(eventIds.remove).whereType<int>().toSet();
-        eventIds.removeWhere((_, id) => ids.contains(id));
-        return ids;
+        return keys.map((key) => eventIds[key]).whereType<int>().toSet();
       },
     );
-    if (_plugin == null || !_initialized) return;
-    for (final id in notificationIds) {
-      await _plugin!.cancel(id: id);
-    }
+    await _cancelTrackedSystemNotificationIds(notificationIds);
   }
 
   /// Removes system alerts for targets that no longer exist, including alerts
   /// created while in-app notifications were disabled.
   Future<void> retainSystemNotificationTargetsBySource(
     Map<NotificationSource, Set<String>> validTargets,
+  ) =>
+      _enqueueSystemNotificationDelivery(
+        () => _retainSystemNotificationTargetsBySource(validTargets),
+      );
+
+  Future<void> _retainSystemNotificationTargetsBySource(
+    Map<NotificationSource, Set<String>> validTargets,
   ) async {
     final notificationIds = await _updateSystemNotificationEventMap<Set<int>>(
       (eventIds) {
         final removedIds = <int>{};
         for (final entry in eventIds.entries.toList(growable: false)) {
-          if (!entry.key.startsWith('@target:')) continue;
-          final target = entry.key.substring('@target:'.length);
-          final separator = target.indexOf(':');
-          if (separator < 0) continue;
-          final source = NotificationSource.values.where(
-            (value) => value.name == target.substring(0, separator),
-          );
-          if (source.isEmpty) continue;
-          final validIds = validTargets[source.single];
-          if (validIds == null ||
-              validIds.contains(target.substring(separator + 1))) {
+          if (entry.key.startsWith('@target:')) {
+            final target = entry.key.substring('@target:'.length);
+            final separator = target.indexOf(':');
+            if (separator < 0) continue;
+            final source = NotificationSource.values.where(
+              (value) => value.name == target.substring(0, separator),
+            );
+            if (source.isEmpty) continue;
+            final validIds = validTargets[source.single];
+            if (validIds == null ||
+                validIds.contains(target.substring(separator + 1))) {
+              continue;
+            }
+            removedIds.add(entry.value);
             continue;
           }
-          removedIds.add(entry.value);
+          for (final source in NotificationSource.values) {
+            final targetId = _legacySystemNotificationTargetId(
+              entry.key,
+              source,
+            );
+            if (targetId == null) continue;
+            final validIds = validTargets[source];
+            if (validIds == null || !validIds.contains(targetId)) {
+              removedIds.add(entry.value);
+            }
+            break;
+          }
         }
-        eventIds.removeWhere((_, id) => removedIds.contains(id));
         return removedIds;
       },
     );
-    if (_plugin == null || !_initialized) return;
-    for (final id in notificationIds) {
-      await _plugin!.cancel(id: id);
+    await _cancelTrackedSystemNotificationIds(notificationIds);
+  }
+
+  String? _legacySystemNotificationTargetId(
+    String key,
+    NotificationSource source,
+  ) {
+    const terminalStatuses = {'completed', 'failed', 'interrupted'};
+    final parts = key.split(':');
+    if (source == NotificationSource.backgroundTask) {
+      if (parts.length >= 4 &&
+          parts[0] == source.name &&
+          parts[1] == source.name &&
+          terminalStatuses.contains(parts[3])) {
+        return parts[2];
+      }
+      if (parts.length >= 3 &&
+          parts[0] == source.name &&
+          terminalStatuses.contains(parts[2])) {
+        return parts[1];
+      }
+      if (parts.length >= 2 && terminalStatuses.contains(parts[1])) {
+        return parts[0];
+      }
+      return null;
     }
+    if (parts.length >= 3 &&
+        parts[0] == source.name &&
+        terminalStatuses.contains(parts[2])) {
+      return parts[1];
+    }
+    return null;
   }
 
   int? _removeSystemNotificationIdentity(
@@ -1142,11 +1373,20 @@ class NotificationPayload {
       completedCount: math.max(
         0,
         completedCount as int? ??
-            (type == NotificationType.taskCompleted ? 1 : 0),
+            (source == NotificationSource.conversation
+                ? 0
+                : type == NotificationType.taskCompleted
+                    ? 1
+                    : 0),
       ),
       failedCount: math.max(
         0,
-        failedCount as int? ?? (type == NotificationType.taskFailed ? 1 : 0),
+        failedCount as int? ??
+            (source == NotificationSource.conversation
+                ? 0
+                : type == NotificationType.taskFailed
+                    ? 1
+                    : 0),
       ),
       createdAt: DateTime.fromMillisecondsSinceEpoch(createdAt),
     );

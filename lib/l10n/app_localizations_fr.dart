@@ -23362,6 +23362,24 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   }
 
   @override
+  String get notificationSystemTypeTask => 'Tâche';
+
+  @override
+  String get notificationSystemTypeSynthesis => 'Synthèse vocale';
+
+  @override
+  String get notificationSystemTypeDownload => 'Téléchargement';
+
+  @override
+  String get notificationSystemTypeFlow => 'Flux';
+
+  @override
+  String get notificationSystemTypeConversation => 'Conversation';
+
+  @override
+  String get notificationSystemTypeUnknown => 'Tâche';
+
+  @override
   String get notificationTaskFlowInterrupted =>
       'Ce flux a été interrompu et nécessite une récupération manuelle.';
 

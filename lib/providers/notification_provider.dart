@@ -78,7 +78,7 @@ String notificationTargetVisibilityKey(
 ) =>
     '${source.name}:$targetId';
 
-void setTaskResultVisibility(
+bool setTaskResultVisibility(
   ProviderContainer container,
   NotificationSource source,
   String targetId, {
@@ -86,6 +86,7 @@ void setTaskResultVisibility(
 }) {
   final key = notificationTargetVisibilityKey(source, targetId);
   final current = container.read(visibleTaskResultTargetsProvider);
+  final becameVisible = visible && !current.contains(key);
   final next = Set<String>.of(current);
   if (visible) {
     next.add(key);
@@ -95,6 +96,7 @@ void setTaskResultVisibility(
   if (next.length != current.length || !next.containsAll(current)) {
     container.read(visibleTaskResultTargetsProvider.notifier).state = next;
   }
+  return becameVisible;
 }
 
 void markTaskNotificationsRead(
@@ -102,9 +104,16 @@ void markTaskNotificationsRead(
   NotificationSource source,
   String targetId,
 ) {
-  unawaited(container
-      .read(notificationInboxProvider.notifier)
-      .removeTarget(source, targetId)
+  final inbox = container.read(notificationInboxProvider.notifier);
+  for (final event in container.read(notificationInboxProvider)) {
+    if (event.source == source && event.targetId == targetId) {
+      unawaited(inbox
+          .markRead(event.eventId, source: source)
+          .catchError((Object _) {}));
+    }
+  }
+  unawaited(NotificationService()
+      .cancelSystemNotificationsForTarget(source, targetId)
       .catchError((Object _) {}));
 }
 
@@ -179,28 +188,33 @@ class NotificationInboxNotifier
     Map<NotificationSource, Set<String>> validTargets,
   ) =>
       _enqueue(() async {
-        final removed = state.where((item) {
-          final ids = validTargets[item.source];
-          return ids != null && !ids.contains(item.targetId);
-        }).toList(growable: false);
-        if (removed.isNotEmpty) {
-          final removedKeys = removed.map((item) => item.identityKey).toSet();
-          final next = state
-              .where((item) => !removedKeys.contains(item.identityKey))
-              .toList(growable: false);
-          await _persist(next);
-          state = List.unmodifiable(next);
-          await _cancelSystemNotifications(removed);
+        try {
+          final removed = state.where((item) {
+            final ids = validTargets[item.source];
+            return ids != null && !ids.contains(item.targetId);
+          }).toList(growable: false);
+          if (removed.isNotEmpty) {
+            final removedKeys = removed.map((item) => item.identityKey).toSet();
+            final next = state
+                .where((item) => !removedKeys.contains(item.identityKey))
+                .toList(growable: false);
+            await _persist(next);
+            state = List.unmodifiable(next);
+            await _cancelSystemNotifications(removed);
+          }
+        } finally {
+          // OS-only notices must still be pruned if inbox persistence fails.
+          await NotificationService().retainSystemNotificationTargetsBySource(
+            validTargets,
+          );
         }
-        await NotificationService().retainSystemNotificationTargetsBySource(
-          validTargets,
-        );
       });
 
   Future<void> removeTarget(
     NotificationSource source,
-    String targetId,
-  ) =>
+    String targetId, {
+    bool cancelSystemNotifications = true,
+  }) =>
       _enqueue(() async {
         final removed = state
             .where((item) => item.source == source && item.targetId == targetId)
@@ -213,10 +227,14 @@ class NotificationInboxNotifier
                 .toList(growable: false);
             await _persist(next);
             state = List.unmodifiable(next);
-            await _cancelSystemNotifications(removed);
+            if (cancelSystemNotifications) {
+              await _cancelSystemNotifications(removed);
+            }
           }
         } finally {
-          await _cancelSystemNotificationsForTarget(source, targetId);
+          if (cancelSystemNotifications) {
+            await _cancelSystemNotificationsForTarget(source, targetId);
+          }
         }
       });
 

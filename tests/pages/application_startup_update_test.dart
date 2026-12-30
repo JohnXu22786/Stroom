@@ -211,6 +211,14 @@ void main() {
         contains('tap-chat'),
       );
 
+      final notificationPrefs = await SharedPreferences.getInstance();
+      await notificationPrefs.setString(
+        'system_notification_event_ids_v1',
+        jsonEncode({
+          'conversation:os-only-reply': 9042,
+          '@target:conversation:tap-chat': 9042,
+        }),
+      );
       await container.read(notificationInboxProvider.notifier).add(
             const NotificationPayload(
               source: NotificationSource.conversation,
@@ -231,6 +239,10 @@ void main() {
       await tester.pump();
       expect(await repeat, isTrue);
       expect(container.read(notificationInboxProvider), isEmpty);
+      expect(
+        notificationPrefs.getString('system_notification_event_ids_v1'),
+        isNull,
+      );
       expect(find.byType(ChatPage), findsOneWidget);
 
       container.read(activeConversationIdProvider.notifier).state = 'next-chat';

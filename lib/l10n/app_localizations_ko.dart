@@ -22332,6 +22332,24 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   }
 
   @override
+  String get notificationSystemTypeTask => '작업';
+
+  @override
+  String get notificationSystemTypeSynthesis => '음성 합성';
+
+  @override
+  String get notificationSystemTypeDownload => '다운로드';
+
+  @override
+  String get notificationSystemTypeFlow => '흐름';
+
+  @override
+  String get notificationSystemTypeConversation => '대화';
+
+  @override
+  String get notificationSystemTypeUnknown => '작업';
+
+  @override
   String get notificationTaskFlowInterrupted => '이 흐름이 중단되어 수동 복구가 필요합니다.';
 
   @override
