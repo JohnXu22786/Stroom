@@ -806,6 +806,15 @@ void main() {
             temporaryFileReferenceSubTaskIds: const ['audio-one-first'],
             subTaskType: 'background',
             status: TaskStatus.completed,
+            childOperations: const [
+              FlowChildOperation(
+                sourceIndex: 2,
+                input: 'https://example.com/audio-one-child',
+                durationSec: 0,
+                taskId: 'audio-one-child',
+                outcome: FlowStepOutcome.succeeded,
+              ),
+            ],
           ),
           FlowSubTask(
             id: 'audio-step-two',
@@ -815,6 +824,15 @@ void main() {
             temporaryFileReferenceSubTaskIds: const ['audio-two-first'],
             subTaskType: 'background',
             status: TaskStatus.completed,
+            childOperations: const [
+              FlowChildOperation(
+                sourceIndex: 2,
+                input: 'https://example.com/audio-two-child',
+                durationSec: 0,
+                taskId: 'audio-two-child',
+                outcome: FlowStepOutcome.succeeded,
+              ),
+            ],
           ),
         ],
       ),
@@ -825,9 +843,11 @@ void main() {
         for (final id in [
           'audio-one-first',
           'audio-one-last',
+          'audio-one-child',
           'audio-one-unmatched',
           'audio-two-first',
           'audio-two-last',
+          'audio-two-child',
           'audio-two-unmatched',
         ])
           BackgroundTask(
@@ -852,7 +872,7 @@ void main() {
 
     final firstStep = find.byKey(const ValueKey('flow_step_audio-step-one'));
     final secondStep = find.byKey(const ValueKey('flow_step_audio-step-two'));
-    for (final id in ['audio-one-first', 'audio-one-last']) {
+    for (final id in ['audio-one-first', 'audio-one-last', 'audio-one-child']) {
       expect(
         find.descendant(
           of: firstStep,
@@ -868,7 +888,7 @@ void main() {
         findsNothing,
       );
     }
-    for (final id in ['audio-two-first', 'audio-two-last']) {
+    for (final id in ['audio-two-first', 'audio-two-last', 'audio-two-child']) {
       expect(
         find.descendant(
           of: secondStep,

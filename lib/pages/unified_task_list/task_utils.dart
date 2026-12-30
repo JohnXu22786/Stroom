@@ -27,11 +27,10 @@ bool flowSubTaskMatchesType(FlowSubTask step, String taskType) =>
 Set<String> flowSubTaskTaskIds(FlowSubTask step) => {
       if (step.subTaskId.isNotEmpty) step.subTaskId,
       ...step.temporaryFileReferenceSubTaskIds.where((id) => id.isNotEmpty),
-      if (step.subTaskType == 'catcatch')
-        ...step.childOperations
-            .map((operation) => operation.taskId)
-            .whereType<String>()
-            .where((id) => id.isNotEmpty),
+      ...step.childOperations
+          .map((operation) => operation.taskId)
+          .whereType<String>()
+          .where((id) => id.isNotEmpty),
     };
 
 bool flowHasSingleMatchingStep(
@@ -47,8 +46,7 @@ bool flowHasSingleMatchingStep(
     1;
 
 /// IDs currently owned by task flows for one user-visible task category.
-/// Child operation IDs are CatCatch downloads and must not claim IDs from
-/// unrelated background or synthesis tasks.
+/// IDs are scoped to the step's category before metadata links are considered.
 Set<String> flowOwnedTaskIds(
   Iterable<TaskFlowExecution> executions,
   String taskType, {
