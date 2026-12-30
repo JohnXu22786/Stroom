@@ -268,6 +268,8 @@ class NotificationService {
   /// Detaches the next test from a previous test's async zone.
   @visibleForTesting
   void resetNotificationSettingQueueForTesting() {
+    _systemNotificationEventMapQueue = Future<void>.value();
+    _notificationIdReservationQueue = Future<void>.value();
     _notificationSettingQueue = Future<void>.value();
     _inAppNotificationSettingQueue = Future<void>.value();
   }

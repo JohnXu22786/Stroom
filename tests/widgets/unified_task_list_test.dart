@@ -6,6 +6,7 @@
 //   - unified_task_list_open_delete_retry_test.dart
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1094,6 +1095,11 @@ void main() {
 
   testWidgets('group child confirmation actions stay scoped to that child',
       (tester) async {
+    const permissions =
+        MethodChannel('flutter.baseflow.com/permissions/methods');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(permissions, (call) async => 1);
+    addTearDown(() => messenger.setMockMethodCallHandler(permissions, null));
     tester.view.physicalSize = const Size(800, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);

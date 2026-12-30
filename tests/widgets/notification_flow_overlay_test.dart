@@ -48,6 +48,7 @@ Future<ProviderContainer> _pumpOverlay(
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
   }
+  NotificationService().resetNotificationSettingQueueForTesting();
   SharedPreferences.setMockInitialValues({});
   final container = providerContainer ?? ProviderContainer();
   final navigatorKey = GlobalKey<NavigatorState>();
