@@ -7,7 +7,7 @@ import 'package:stroom/pages/provider_config_page.dart';
 import 'package:stroom/providers/provider_config.dart';
 
 void main() {
-  testWidgets('LLM settings keeps the gateway accessible on phones', (tester) async {
+  testWidgets('LLM settings offers Claude without a gateway preset on phones', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final entry = ProviderEntry(
       id: 'llm',
@@ -41,16 +41,7 @@ void main() {
       'Claude',
     );
     await tester.pumpAndSettle();
-    final option = find.byKey(
-      const ValueKey('llm_service_preset_claude-gateway'),
-    );
-    expect(
-      find.byType(ListTile).hitTestable().first.evaluate().single.widget.key,
-      const ValueKey('llm_connector_choice_claude'),
-    );
-    await tester.ensureVisible(option);
-    await tester.tap(option);
-    await tester.pumpAndSettle();
-    expect(find.textContaining('只填网关密钥'), findsOneWidget);
+    expect(find.byKey(const ValueKey('llm_connector_choice_claude')), findsOneWidget);
+    expect(find.byKey(const ValueKey('llm_service_preset_claude-gateway')), findsNothing);
   });
 }

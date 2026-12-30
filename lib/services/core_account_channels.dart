@@ -21,7 +21,7 @@ bool offersNewAuth(String id, String auth) => switch (auth) {
   // Only these four adapters implement the personal grant envelope.
   'personal' => const {'claude', 'gemini', 'antigravity-personal', 'google-ultra'}.contains(id),
   'oauth' => coreAccountFamilies.containsKey(id) &&
-      id != 'antigravity-personal' && id != 'google-ultra',
+      id != 'claude' && id != 'antigravity-personal' && id != 'google-ultra',
   'session_token' => id == 'devin',
   _ => false,
 };
