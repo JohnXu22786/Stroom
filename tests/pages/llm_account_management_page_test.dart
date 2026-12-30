@@ -1687,7 +1687,7 @@ void main() {
     }
   }
 
-  for (final provider in ['claude', 'gemini']) {
+  for (final provider in ['claude', 'gemini', 'antigravity-personal', 'google-ultra']) {
     testWidgets('closing picker cancels pending $provider login', (tester) async {
       final original = UrlLauncherPlatform.instance;
       addTearDown(() => UrlLauncherPlatform.instance = original);
@@ -1709,8 +1709,13 @@ void main() {
       await tester.tap(find.byTooltip('添加账号'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first,
-          provider == 'moonshot' ? 'kimi' : provider);
+          switch (provider) {
+            'antigravity-personal' => 'Antigravity',
+            'google-ultra' => 'Google AI Ultra',
+            _ => provider,
+          });
       await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('llm_connector_choice_antigravity')), findsNothing);
       await tester.tap(find.byKey(ValueKey('llm_personal_$provider')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('System browser'));
