@@ -9,13 +9,109 @@ import '../../providers/chat_manager_provider.dart';
 import '../../providers/task_provider.dart';
 import '../../providers/background_task_provider.dart';
 import '../../task_flow/models/task_flow_execution.dart';
+import '../../task_flow/services/flow_temporary_artifact_storage.dart';
 import '../../l10n/app_localizations.dart';
+import '../../services/notification_service.dart';
 import '../../task_flow/services/task_flow_execution_service.dart';
 import '../../widgets/constrained_text.dart';
 
 // =============================================================================
 // 工具函数
 // =============================================================================
+
+bool flowSubTaskMatchesType(FlowSubTask step, String taskType) =>
+    taskType == 'background'
+        ? step.subTaskType == 'background' || step.subTaskType == 'chat'
+        : step.subTaskType == taskType;
+
+/// IDs currently owned by task flows for one user-visible task category.
+/// Child operation IDs are CatCatch downloads and must not claim IDs from
+/// unrelated background or synthesis tasks.
+Set<String> flowOwnedTaskIds(
+  Iterable<TaskFlowExecution> executions,
+  String taskType, {
+  Iterable<BackgroundTask> backgroundTasks = const [],
+  Iterable<SynthesisTask> synthesisTasks = const [],
+  Iterable<catcatch.CatCatchTask> catCatchTasks = const [],
+}) {
+  final executionById = {
+    for (final execution in executions) execution.id: execution,
+  };
+  bool parentOwnsTaskType(String? parentId, String type, String blockTypeKey) {
+    final execution = executionById[parentId];
+    return execution != null &&
+        execution.subTasks.any((step) =>
+            flowSubTaskMatchesType(step, type) &&
+            step.blockTypeKey == blockTypeKey);
+  }
+  return {
+      for (final execution in executions)
+        for (final step in execution.subTasks)
+          if (flowSubTaskMatchesType(step, taskType) && step.subTaskId.isNotEmpty)
+            step.subTaskId,
+      if (taskType == 'catcatch')
+        for (final execution in executions)
+          for (final step in execution.subTasks)
+            if (step.subTaskType == 'catcatch')
+              ...step.childOperations
+                  .map((operation) => operation.taskId)
+                  .whereType<String>()
+                  .where((id) => id.isNotEmpty),
+      if (taskType == 'background')
+        for (final task in backgroundTasks)
+          if (task.flowExecutionId != null &&
+              parentOwnsTaskType(
+                task.flowExecutionId,
+                'background',
+                task.type.name,
+              ))
+            task.id,
+      if (taskType == 'synthesis')
+        for (final task in synthesisTasks)
+          if (parentOwnsTaskType(
+            task.customParams?[flowTaskExecutionIdKey],
+            'synthesis',
+            'tts',
+          ))
+            task.id,
+      if (taskType == 'catcatch')
+        for (final task in catCatchTasks)
+          if (parentOwnsTaskType(
+            task.metadata[flowTaskExecutionIdKey],
+            'catcatch',
+            'catcatch',
+          ))
+            task.id,
+    };
+}
+
+Map<NotificationSource, Set<String>> validTaskNotificationTargets({
+  required Iterable<TaskFlowExecution> flowExecutions,
+  required Iterable<BackgroundTask> backgroundTasks,
+  required Iterable<SynthesisTask> synthesisTasks,
+  required Iterable<catcatch.CatCatchTask> catCatchTasks,
+}) {
+  final flowCatCatchIds = flowOwnedTaskIds(
+    flowExecutions,
+    'catcatch',
+    catCatchTasks: catCatchTasks,
+  );
+  return {
+    NotificationSource.backgroundTask: backgroundTasks
+        .where((task) => task.type != BackgroundTaskType.chat)
+        .map((task) => task.id)
+        .toSet(),
+    NotificationSource.synthesis: synthesisTasks
+        .map((task) => task.id)
+        .toSet(),
+    NotificationSource.catCatch: catCatchTasks
+        .where((task) =>
+            !task.isGroupTask &&
+            (task.groupParentId == null || flowCatCatchIds.contains(task.id)))
+        .map((task) => task.id)
+        .toSet(),
+  };
+}
 
 /// Status accents stay local to task surfaces. Pausing is neutral, while
 /// waiting (including a request for user input) uses a golden yellow.
@@ -344,6 +440,21 @@ void removeFlowSubTaskTasks(WidgetRef ref, TaskFlowExecution execution) {
           }
         : null,
   );
+  for (final task in ref.read(backgroundTasksProvider)) {
+    if (task.flowExecutionId == execution.id) {
+      ref.read(backgroundTasksProvider.notifier).removeTask(task.id);
+    }
+  }
+  for (final task in ref.read(taskListProvider)) {
+    if (task.customParams?[flowTaskExecutionIdKey] == execution.id) {
+      ref.read(taskListProvider.notifier).removeTask(task.id);
+    }
+  }
+  for (final task in ref.read(catcatchTasksProvider)) {
+    if (task.metadata[flowTaskExecutionIdKey] == execution.id) {
+      ref.read(catcatchTasksProvider.notifier).removeTask(task.id);
+    }
+  }
 }
 
 /// Save child task removals before a parent execution can be removed. A
@@ -388,6 +499,27 @@ Future<void> removeFlowChildTasksPersisted(
       }
     }
   }
+  final executionIds = executions.map((execution) => execution.id).toSet();
+  backgroundToRemove.addAll(
+    ref
+        .read(backgroundTasksProvider)
+        .where((task) => executionIds.contains(task.flowExecutionId))
+        .map((task) => task.id),
+  );
+  synthesisToRemove.addAll(
+    ref
+        .read(taskListProvider)
+        .where((task) =>
+            executionIds.contains(task.customParams?[flowTaskExecutionIdKey]))
+        .map((task) => task.id),
+  );
+  catcatchToRemove.addAll(
+    ref
+        .read(catcatchTasksProvider)
+        .where((task) =>
+            executionIds.contains(task.metadata[flowTaskExecutionIdKey]))
+        .map((task) => task.id),
+  );
 
   if (catcatchToRemove.isNotEmpty &&
       !await catcatchNotifier.removeTasksPersisted(catcatchToRemove)) {

@@ -11,6 +11,7 @@ import '../../task_flow/models/task_flow_execution.dart';
 import '../../task_flow/models/flow_payload.dart';
 import '../../task_flow/providers/task_flow_execution_provider.dart';
 import '../../task_flow/services/task_flow_execution_service.dart';
+import '../../task_flow/services/flow_temporary_artifact_storage.dart';
 import '../../task_flow/services/block_executors/shared_helpers.dart';
 import '../../task_flow/services/task_flow_validator.dart';
 import '../../task_flow/pages/task_flow_builder_page.dart';
@@ -59,10 +60,13 @@ String flowReferenceDisplayName(String input, int index, {String? fallback}) {
 class TaskFlowCardViewState {
   bool expanded = false;
   bool initialized = false;
+  final Map<String, CatCatchTaskCardViewState> catCatchCardViewStates = {};
 }
 
 class TaskFlowCard extends ConsumerStatefulWidget {
   final TaskFlowExecution execution;
+  final String? initialTaskId;
+  final GlobalKey? initialTaskRevealKey;
   final bool isUnread;
   final double? taskListViewportHeight;
   final TaskFlowCardViewState? viewState;
@@ -71,6 +75,8 @@ class TaskFlowCard extends ConsumerStatefulWidget {
   const TaskFlowCard({
     super.key,
     required this.execution,
+    this.initialTaskId,
+    this.initialTaskRevealKey,
     this.isUnread = false,
     this.taskListViewportHeight,
     this.viewState,
@@ -85,7 +91,8 @@ class _TaskFlowCardState extends ConsumerState<TaskFlowCard> {
   late TaskFlowCardViewState _viewState;
   bool get _expanded => _viewState.expanded;
   set _expanded(bool value) => _viewState.expanded = value;
-  final Map<String, CatCatchTaskCardViewState> _catCatchCardViewStates = {};
+  Map<String, CatCatchTaskCardViewState> get _catCatchCardViewStates =>
+      _viewState.catCatchCardViewStates;
 
   @override
   void initState() {
@@ -148,11 +155,22 @@ class _TaskFlowCardState extends ConsumerState<TaskFlowCard> {
     if (execution == null) return const SizedBox.shrink();
 
     final subTasks = execution.subTasks;
+    final catcatchTasks = ref.watch(catcatchTasksProvider);
+    final childIds = flowOwnedTaskIds(
+      [execution],
+      'catcatch',
+      catCatchTasks: catcatchTasks,
+    );
+    final inputTaskState = catcatchTasks
+        .where((task) => childIds.contains(task.id))
+        .map(TaskStateStyle.forDownload)
+        .where((state) => state == TaskStateStyle.selecting || state == TaskStateStyle.confirming)
+        .firstOrNull;
     final canRetry = _canRetry(execution.status) &&
         ref.watch(taskFlowExecutionRestoreStatusProvider) ==
             FlowExecutionRestoreStatus.ready;
 
-    final state = switch (execution.status) {
+    final state = inputTaskState ?? switch (execution.status) {
       FlowExecutionStatus.running ||
       FlowExecutionStatus.waiting when execution.queued =>
         TaskStateStyle.queued,
@@ -172,9 +190,13 @@ class _TaskFlowCardState extends ConsumerState<TaskFlowCard> {
       category: strings.taskFlowCardTag,
       categoryIcon: Icons.account_tree,
       state: state,
-      status: state == TaskStateStyle.queued
-          ? strings.taskFlowCardQueued
-          : _executionLabel(execution.status, strings),
+      status: switch (inputTaskState) {
+        TaskStateStyle.selecting => strings.catcatchStepUserSelecting,
+        TaskStateStyle.confirming => strings.unifiedTaskWaitingConfirmation,
+        _ => state == TaskStateStyle.queued
+            ? strings.taskFlowCardQueued
+            : _executionLabel(execution.status, strings),
+      },
       createdAt: execution.createdAt,
       now: widget.now,
       expanded: _expanded,
@@ -200,6 +222,8 @@ class _TaskFlowCardState extends ConsumerState<TaskFlowCard> {
             subTasks: subTasks,
             executionId: execution.id,
             executionStatus: execution.status,
+            initialTaskId: widget.initialTaskId,
+            initialTaskRevealKey: widget.initialTaskRevealKey,
             taskListViewportHeight: widget.taskListViewportHeight,
             catCatchCardViewStates: _catCatchCardViewStates,
             now: widget.now,
@@ -646,6 +670,8 @@ class _ExpandedContent extends ConsumerWidget {
   final List<FlowSubTask> subTasks;
   final String executionId;
   final FlowExecutionStatus executionStatus;
+  final String? initialTaskId;
+  final GlobalKey? initialTaskRevealKey;
   final double? taskListViewportHeight;
   final Map<String, CatCatchTaskCardViewState> catCatchCardViewStates;
   final DateTime Function()? now;
@@ -654,6 +680,8 @@ class _ExpandedContent extends ConsumerWidget {
     required this.subTasks,
     required this.executionId,
     required this.executionStatus,
+    this.initialTaskId,
+    this.initialTaskRevealKey,
     required this.taskListViewportHeight,
     required this.catCatchCardViewStates,
     this.now,
@@ -1140,20 +1168,24 @@ class _ExpandedContent extends ConsumerWidget {
     if ([
       FlowStepOutcome.skipped,
       FlowStepOutcome.cancelled,
-      FlowStepOutcome.interrupted,
     ].contains(subTask.outcome)) {
       return _buildFallbackCard(subTask, cs, strings);
     }
-    switch (subTask.subTaskType) {
-      case 'catcatch':
-        return _buildCatCatchCard(subTask, catcatchTasks, cs, strings);
-      case 'background':
-        return _buildBackgroundCard(subTask, backgroundTasks, cs, strings);
-      case 'synthesis':
-        return _buildSynthesisCard(subTask, synthesisTasks, cs, strings);
-      default:
-        return _buildFallbackCard(subTask, cs, strings);
+    final Widget card = switch (subTask.subTaskType) {
+      'catcatch' => _buildCatCatchCard(subTask, catcatchTasks, cs, strings),
+      'background' => _buildBackgroundCard(subTask, backgroundTasks, cs, strings),
+      'synthesis' => _buildSynthesisCard(subTask, synthesisTasks, cs, strings),
+      _ => _buildFallbackCard(subTask, cs, strings),
+    };
+    if (subTask.subTaskType != 'catcatch' &&
+        subTask.subTaskId == initialTaskId) {
+      if (subTask.subTaskType == 'background' ||
+          subTask.subTaskType == 'synthesis') {
+        return card;
+      }
+      return KeyedSubtree(key: initialTaskRevealKey, child: card);
     }
+    return card;
   }
 
   Widget _buildCatCatchCard(
@@ -1162,27 +1194,54 @@ class _ExpandedContent extends ConsumerWidget {
     ColorScheme cs,
     AppLocalizations strings,
   ) {
-    final childIds = subTask.childOperations
-        .map((child) => child.taskId)
-        .whereType<String>()
-        .toList(growable: false);
+    final firstCatCatchStepId = subTasks
+        .where((step) => step.subTaskType == 'catcatch')
+        .firstOrNull
+        ?.id;
+    final otherStepTaskIds = subTasks
+        .where((step) => step.id != subTask.id)
+        .expand((step) => [
+              step.subTaskId,
+              ...step.childOperations
+                  .map((operation) => operation.taskId)
+                  .whereType<String>(),
+            ])
+        .where((id) => id.isNotEmpty)
+        .toSet();
+    final childIds = <String>{
+      if (subTask.subTaskId.isNotEmpty) subTask.subTaskId,
+      ...subTask.childOperations
+          .map((child) => child.taskId)
+          .whereType<String>(),
+      if (subTask.id == firstCatCatchStepId)
+        ...tasks
+            .where((task) =>
+                task.metadata[flowTaskExecutionIdKey] == executionId &&
+                !otherStepTaskIds.contains(task.id))
+            .map((task) => task.id),
+    }.toList(growable: false);
     if (childIds.isNotEmpty) {
       final children = <Widget>[];
       for (final id in childIds) {
         final child = tasks.where((task) => task.id == id).firstOrNull;
         if (child == null) continue;
         children.add(
-          CatCatchTaskCard(
-            key: ValueKey('catcatch_${child.id}'),
-            task: child,
-            isUnread: false,
-            isFlowManaged: true,
-            taskListViewportHeight: taskListViewportHeight,
-            viewState: catCatchCardViewStates.putIfAbsent(
-              child.id,
-              CatCatchTaskCardViewState.new,
+          KeyedSubtree(
+            key: child.id == initialTaskId ? initialTaskRevealKey : null,
+            child: CatCatchTaskCard(
+              key: ValueKey('catcatch_${child.id}'),
+              task: child,
+              isUnread: false,
+              isFlowManaged: true,
+              taskListViewportHeight: taskListViewportHeight,
+              viewState: catCatchCardViewStates.putIfAbsent(
+                child.id,
+                () => CatCatchTaskCardViewState()
+                  ..initialized = child.id == initialTaskId || child.status == catcatch.TaskStatus.running
+                  ..expanded = child.id == initialTaskId || child.status == catcatch.TaskStatus.running,
+              ),
+              now: now,
             ),
-            now: now,
           ),
         );
       }
@@ -1197,17 +1256,22 @@ class _ExpandedContent extends ConsumerWidget {
     }
     final task = tasks.where((t) => t.id == subTask.subTaskId).firstOrNull;
     if (task != null) {
-      return CatCatchTaskCard(
-        key: ValueKey('catcatch_${task.id}'),
-        task: task,
-        isUnread: false,
-        isFlowManaged: true,
-        taskListViewportHeight: taskListViewportHeight,
-        viewState: catCatchCardViewStates.putIfAbsent(
-          task.id,
-          CatCatchTaskCardViewState.new,
+      return KeyedSubtree(
+        key: task.id == initialTaskId ? initialTaskRevealKey : null,
+        child: CatCatchTaskCard(
+          key: ValueKey('catcatch_${task.id}'),
+          task: task,
+          isUnread: false,
+          isFlowManaged: true,
+          taskListViewportHeight: taskListViewportHeight,
+          viewState: catCatchCardViewStates.putIfAbsent(
+            task.id,
+            () => CatCatchTaskCardViewState()
+              ..initialized = task.id == initialTaskId || task.status == catcatch.TaskStatus.running
+              ..expanded = task.id == initialTaskId || task.status == catcatch.TaskStatus.running,
+          ),
+          now: now,
         ),
-        now: now,
       );
     }
     return _buildFallbackCard(subTask, cs, strings);
@@ -1219,18 +1283,42 @@ class _ExpandedContent extends ConsumerWidget {
     ColorScheme cs,
     AppLocalizations strings,
   ) {
-    final task = tasks.where((t) => t.id == subTask.subTaskId).firstOrNull;
-    if (task != null) {
-      return BackgroundTaskCard(
-        key: ValueKey('bg_${task.id}'),
-        task: task,
-        isUnread: false,
-        isFlowManaged: true,
-        flowBlockTypeKey: subTask.blockTypeKey,
-        now: now,
-      );
-    }
-    return _buildFallbackCard(subTask, cs, strings);
+    final firstBackgroundStepId = subTasks
+        .where((step) =>
+            flowSubTaskMatchesType(step, 'background') &&
+            step.blockTypeKey == subTask.blockTypeKey)
+        .firstOrNull
+        ?.id;
+    final otherStepTaskIds = subTasks
+        .where((step) => step.id != subTask.id)
+        .map((step) => step.subTaskId)
+        .where((id) => id.isNotEmpty)
+        .toSet();
+    final linkedTasks = tasks
+        .where((task) =>
+            task.id == subTask.subTaskId ||
+            (subTask.id == firstBackgroundStepId &&
+                task.flowExecutionId == executionId &&
+                task.type.name == subTask.blockTypeKey &&
+                !otherStepTaskIds.contains(task.id)))
+        .toList(growable: false);
+    if (linkedTasks.isEmpty) return _buildFallbackCard(subTask, cs, strings);
+    return Column(
+      children: [
+        for (final task in linkedTasks)
+          KeyedSubtree(
+            key: task.id == initialTaskId ? initialTaskRevealKey : null,
+            child: BackgroundTaskCard(
+              key: ValueKey('bg_${task.id}'),
+              task: task,
+              isUnread: false,
+              isFlowManaged: true,
+              flowBlockTypeKey: subTask.blockTypeKey,
+              now: now,
+            ),
+          ),
+      ],
+    );
   }
 
   Widget _buildSynthesisCard(
@@ -1239,17 +1327,40 @@ class _ExpandedContent extends ConsumerWidget {
     ColorScheme cs,
     AppLocalizations strings,
   ) {
-    final task = tasks.where((t) => t.id == subTask.subTaskId).firstOrNull;
-    if (task != null) {
-      return SynthesisTaskCard(
-        key: ValueKey('synth_${task.id}'),
-        task: task,
-        isUnread: false,
-        isFlowManaged: true,
-        now: now,
-      );
-    }
-    return _buildFallbackCard(subTask, cs, strings);
+    final firstSynthesisStepId = subTasks
+        .where((step) =>
+            flowSubTaskMatchesType(step, 'synthesis') &&
+            step.blockTypeKey == subTask.blockTypeKey)
+        .firstOrNull
+        ?.id;
+    final otherStepTaskIds = subTasks
+        .where((step) => step.id != subTask.id)
+        .map((step) => step.subTaskId)
+        .where((id) => id.isNotEmpty)
+        .toSet();
+    final linkedTasks = tasks
+        .where((task) =>
+            task.id == subTask.subTaskId ||
+            (subTask.id == firstSynthesisStepId &&
+                task.customParams?[flowTaskExecutionIdKey] == executionId &&
+                !otherStepTaskIds.contains(task.id)))
+        .toList(growable: false);
+    if (linkedTasks.isEmpty) return _buildFallbackCard(subTask, cs, strings);
+    return Column(
+      children: [
+        for (final task in linkedTasks)
+          KeyedSubtree(
+            key: task.id == initialTaskId ? initialTaskRevealKey : null,
+            child: SynthesisTaskCard(
+              key: ValueKey('synth_${task.id}'),
+              task: task,
+              isUnread: false,
+              isFlowManaged: true,
+              now: now,
+            ),
+          ),
+      ],
+    );
   }
 
   Widget _buildFallbackCard(
