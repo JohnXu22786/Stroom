@@ -897,12 +897,22 @@ Future<CatCatchMediaKind> _probeAviKind(
         }
       }
     }
+    // All stream declarations have been checked. Bound the probe once
+    // repeated samples prove the strongest declared kind. Audio samples
+    // can never terminate the search for a declared video stream.
+    var remaining = 64;
+    bool enoughSamples(String? stream) {
+      if (stream != null && hasVideo == (stream != 'auds')) remaining--;
+      return remaining <= 0;
+    }
+
     final sampledStreams = <int>{};
     for (final movie in movies) {
-      final samples = await _aviSampleStreams(
-          reader, movie.contentStart + 4, movie.end, streamTypes, budget);
+      final samples = await _aviSampleStreams(reader, movie.contentStart + 4,
+          movie.end, streamTypes, budget, enoughSamples);
       if (samples == null) return CatCatchMediaKind.other;
       sampledStreams.addAll(samples);
+      if (remaining <= 0) break;
     }
     if (hasVideo) {
       return sampledStreams.any((index) =>
@@ -925,8 +935,13 @@ Future<CatCatchMediaKind> _probeAviKind(
 
 /// Sample IDs identify their declared stream; JUNK, empty chunks and record
 /// lists alone do not establish media. Walk records without reading payloads.
-Future<Set<int>?> _aviSampleStreams(RandomAccessFile reader, int start, int end,
-    List<String> streams, _MediaProbeBudget budget,
+Future<Set<int>?> _aviSampleStreams(
+    RandomAccessFile reader,
+    int start,
+    int end,
+    List<String> streams,
+    _MediaProbeBudget budget,
+    bool Function(String?) enoughSamples,
     {int depth = 0}) async {
   if (depth > 32) return null;
   final samples = <int>{};
@@ -940,14 +955,15 @@ Future<Set<int>?> _aviSampleStreams(RandomAccessFile reader, int start, int end,
     if (paddedSize > end - offset - 8) return null;
     final type = String.fromCharCodes(header.take(4));
     var mediaEvidence = false;
+    String? matchedStream;
     var bytesRead = header.length;
     if (type == 'LIST') {
       if (size < 4) return null;
       final listType = String.fromCharCodes(await reader.read(4));
       bytesRead += 4;
       if (listType == 'rec ') {
-        final nested = await _aviSampleStreams(
-            reader, offset + 12, offset + 8 + size, streams, budget,
+        final nested = await _aviSampleStreams(reader, offset + 12,
+            offset + 8 + size, streams, budget, enoughSamples,
             depth: depth + 1);
         if (nested == null) return null;
         samples.addAll(nested);
@@ -965,6 +981,7 @@ Future<Set<int>?> _aviSampleStreams(RandomAccessFile reader, int start, int end,
         if ((stream == 'auds' && suffix == 'wb') ||
             ((stream == 'vids' || stream == 'iavs') &&
                 (suffix == 'dc' || suffix == 'db'))) {
+          matchedStream = stream;
           samples.add(index);
           mediaEvidence = true;
         }
@@ -973,6 +990,7 @@ Future<Set<int>?> _aviSampleStreams(RandomAccessFile reader, int start, int end,
     if (!budget.take(mediaEvidence: mediaEvidence, bytesRead: bytesRead)) {
       return null;
     }
+    if (enoughSamples(matchedStream)) return samples;
     offset += 8 + paddedSize;
   }
   return offset == end ? samples : null;

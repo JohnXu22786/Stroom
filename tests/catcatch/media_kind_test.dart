@@ -502,7 +502,7 @@ void main() {
     ));
 
     expect(await catCatchMediaKindFromPath(path), CatCatchMediaKind.video);
-  }, timeout: const Timeout(Duration(minutes: 1)));
+  });
 
   test('MPEG pack headers do not consume the filler scan budget', () async {
     final fixture = await File(
