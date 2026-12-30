@@ -26,6 +26,8 @@ import 'package:stroom/providers/provider_config.dart';
 Future<void> pumpExpandedComposer(WidgetTester tester, Widget app) async {
   await tester.pumpWidget(app);
   await tester.pump();
+  await tester.tap(find.byType(TextField).first);
+  await tester.pumpAndSettle();
   await tester.enterText(find.byType(TextField).first, 'test message');
   await tester.pumpAndSettle();
 }
@@ -719,6 +721,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
 
+      await tester.tap(find.byType(TextField).first);
+      await tester.pumpAndSettle();
       // When no param has isEffortParam=true, show "推理"
       expect(find.text('推理'), findsOneWidget);
       expect(find.text('medium'), findsNothing);
@@ -782,6 +786,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
 
+      await tester.tap(find.byType(TextField).first);
+      await tester.pumpAndSettle();
       // 有已选值即视为运行时激活：chip 显示该值
       expect(find.text('medium'), findsOneWidget);
       expect(find.text('推理'), findsNothing);
@@ -856,6 +862,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
 
+      await tester.tap(find.byType(TextField).first);
+      await tester.pumpAndSettle();
       // Pre-flag semantics: the first non-toggle param IS the effort param,
       // so its selected value shows on the chip.
       expect(find.text('high'), findsOneWidget);
@@ -920,6 +928,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
 
+      await tester.tap(find.byType(TextField).first);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'test message');
+      await tester.pumpAndSettle();
       // 无选项值 → 不可用：显示「推理」（灰色），不显示残留的 'high'
       expect(find.text('推理'), findsOneWidget);
       expect(find.text('high'), findsNothing);
@@ -988,6 +1000,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
 
+      await tester.tap(find.byType(TextField).first);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'test message');
+      await tester.pumpAndSettle();
       expect(find.text('推理'), findsOneWidget);
       final chip = find.byWidgetPredicate(
         (w) => w is SettingsChip && w.label == '推理',

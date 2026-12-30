@@ -14,6 +14,7 @@ import 'package:stroom/pages/chat_page.dart';
 Widget createChatTestApp({
   String? activeConversationId,
   Widget? home,
+  bool seedConversation = true,
 }) {
   SharedPreferences.setMockInitialValues({});
   final conversationId = activeConversationId ?? 'test-conv-id';
@@ -21,9 +22,9 @@ Widget createChatTestApp({
     overrides: [
       conversationsProvider.overrideWith((ref) {
         final notifier = ConversationsNotifier(ref);
-        notifier.state = [
-          Conversation(id: conversationId, title: 'Test conversation'),
-        ];
+        notifier.state = seedConversation
+            ? [Conversation(id: conversationId, title: 'Test conversation')]
+            : [];
         return notifier;
       }),
       activeConversationIdProvider.overrideWith((ref) => conversationId),
@@ -46,9 +47,11 @@ Widget createChatTestApp({
 
 /// Finds an IconButton by its icon data and returns the widget.
 Finder findSendButton(WidgetTester tester) {
+  final expanded = find.widgetWithIcon(IconButton, Icons.arrow_upward_rounded);
+  if (expanded.evaluate().isNotEmpty) return expanded;
   final compact = find.byKey(const ValueKey('chat-send'));
   if (compact.evaluate().isNotEmpty) return compact;
-  return find.widgetWithIcon(IconButton, Icons.arrow_upward_rounded);
+  return expanded;
 }
 
 bool isSendButtonEnabled(WidgetTester tester) {
@@ -58,6 +61,14 @@ bool isSendButtonEnabled(WidgetTester tester) {
     IconButton() => button.onPressed != null,
     _ => throw StateError('Unexpected send control: ${button.runtimeType}'),
   };
+}
+
+Future<void> enterComposerText(WidgetTester tester, String text) async {
+  final field = find.byType(TextField).first;
+  await tester.tap(field);
+  await tester.pumpAndSettle();
+  await tester.enterText(find.byType(TextField).first, text);
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -96,8 +107,7 @@ void main() {
       final textField = find.byType(TextField);
       expect(textField, findsOneWidget);
 
-      await tester.enterText(textField, 'hello');
-      await tester.pumpAndSettle();
+      await enterComposerText(tester, 'hello');
       tester.takeException(); // Swallow any cleanup errors
 
       // Send button should now be enabled
@@ -115,14 +125,12 @@ void main() {
       final textField = find.byType(TextField);
 
       // Type → should be enabled
-      await tester.enterText(textField, 'hello');
-      await tester.pumpAndSettle();
+      await enterComposerText(tester, 'hello');
       tester.takeException();
       expect(isSendButtonEnabled(tester), isTrue);
 
       // Clear → should be disabled
-      await tester.enterText(textField, '');
-      await tester.pumpAndSettle();
+      await enterComposerText(tester, '');
       tester.takeException();
       expect(isSendButtonEnabled(tester), isFalse);
     });
@@ -177,11 +185,10 @@ void main() {
       final textField = find.byType(TextField);
 
       // Simulate rapid typing with a long string
-      await tester.enterText(
-        textField,
+      await enterComposerText(
+        tester,
         'This is a long message that tests rapid input does not crash during composition typing',
       );
-      await tester.pumpAndSettle();
       tester.takeException();
 
       // Send button should be enabled
@@ -195,6 +202,7 @@ void main() {
       final pageVisible = ValueNotifier(true);
       await tester.pumpWidget(
         createChatTestApp(
+          seedConversation: false,
           home: ValueListenableBuilder<bool>(
             valueListenable: pageVisible,
             builder: (context, visible, child) =>
@@ -223,8 +231,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
 
-      await tester.enterText(find.byType(TextField), 'draft before navigation');
-      await tester.pumpAndSettle();
+      await enterComposerText(tester, 'draft before navigation');
       // ChatPage's async conversation load can mount a fresh empty list after
       // the conversation was created. Drain that list's upstream 50 ms timer
       // after the final mount, before tearing the page down.
@@ -256,8 +263,7 @@ void main() {
       final textField = find.byType(TextField);
 
       // Type something to trigger the debounced draft save timer
-      await tester.enterText(textField, 'draft test message');
-      await tester.pumpAndSettle();
+      await enterComposerText(tester, 'draft test message');
       // Swallow cleanup errors from widget tree disposal
       tester.takeException();
 

@@ -317,6 +317,7 @@ void main() {
       expect(key.currentState!.pendingAttachmentsForTesting, isEmpty);
       expect(sends, 0);
 
+      await tester.ensureVisible(find.byTooltip(l10n.actionRetry));
       await tester.tap(find.byTooltip(l10n.actionRetry));
       await tester.pumpAndSettle();
 
@@ -353,6 +354,7 @@ void main() {
                 .startsWith('pending_import_'),
       );
       expect(pendingChip, findsOneWidget);
+      await tester.ensureVisible(pendingChip);
       await tester.tap(find.descendant(
         of: pendingChip,
         matching: find.byIcon(Icons.close),

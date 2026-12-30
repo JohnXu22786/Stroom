@@ -333,16 +333,19 @@ void main() {
         .read(conversationsProvider.notifier)
         .toggleTemporary('test-conv');
     await _pumpLoaded(tester);
+    await tester.tap(find.byType(TextField).last);
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'pending request');
     await tester.pump();
     final send = tester.widget<IconButton>(find.ancestor(
         of: find.byIcon(Icons.arrow_upward_rounded),
         matching: find.byType(IconButton)));
-    final create = tester.widget<IconButton>(find.ancestor(
-        of: find.byIcon(CupertinoIcons.square_pencil),
-        matching: find.byType(IconButton)));
     send.onPressed!();
-    create.onPressed!();
+    await tester.tap(find.byKey(const ValueKey('chat-more')));
+    await tester.pumpAndSettle();
+    final l10n = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.text(l10n.topicSelectionNewTopic));
+    await tester.pump();
     expect(scope.read(activeConversationIdProvider), 'test-conv');
     await _pumpLoaded(tester);
     expect(manager.started, ['test-conv']);
@@ -380,6 +383,8 @@ void main() {
     ];
     await notifier.toggleTemporary('test-conv');
     await _pumpLoaded(tester);
+    await tester.tap(find.byType(TextField).last);
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'pending request');
     await tester.pump();
     final send = tester.widget<IconButton>(find.ancestor(
@@ -425,6 +430,8 @@ void main() {
             of: find.byType(ChatAnimatedList),
             matching: find.text('existing history', findRichText: true)),
         findsOneWidget);
+    await tester.tap(find.byType(TextField).last);
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'destination draft');
     await tester.pump();
     final send = find.byIcon(Icons.arrow_upward_rounded);
@@ -446,6 +453,8 @@ void main() {
     await tester.tap(find.text('所有对话'));
     await tester.pumpAndSettle();
     expect(find.byType(MessageSearchPage), findsOneWidget);
+    await tester.tap(find.byType(TextField).last);
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'existing');
     await tester.pumpAndSettle();
     await tester.tap(find.text('existing history').last);
@@ -610,7 +619,9 @@ void main() {
     await _pumpLoaded(tester);
 
     // Send a message → the live stream starts (blocks on the manager).
-    await tester.enterText(find.byType(TextField), '查一下天气');
+    await tester.tap(find.byType(TextField).last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '查一下天气');
     await tester.pump();
     final sendButtons = tester
         .widgetList<IconButton>(
@@ -995,7 +1006,9 @@ void main() {
     await _pumpLoaded(tester);
 
     // Send a message → live stream starts.
-    await tester.enterText(find.byType(TextField), '查一下天气');
+    await tester.tap(find.byType(TextField).last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '查一下天气');
     await tester.pump();
     final sendButtons = tester
         .widgetList<IconButton>(
@@ -1035,7 +1048,7 @@ void main() {
     // tool call was still hanging when the user stopped — cancellation not
     // honored — so the partial is never persisted and never enters
     // _history; it lives only in the controller + segment cache).
-    await tester.tap(find.byIcon(Icons.stop_circle_outlined));
+    await tester.tap(find.byKey(const ValueKey('chat-stop')));
     await tester.pump();
     for (int i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 20));
@@ -1196,7 +1209,9 @@ void main() {
     expect(_toolLabel('搜索'), findsOneWidget, reason: '前置：a1 的折叠工具卡片应可见');
 
     // Send u2 → live stream → tool card + partial text → STOP.
-    await tester.enterText(find.byType(TextField), '继续查');
+    await tester.tap(find.byType(TextField).last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '继续查');
     await tester.pump();
     final sendButtons = tester
         .widgetList<IconButton>(
@@ -1231,7 +1246,7 @@ void main() {
     expect(find.byType(ToolCallCard), findsNWidgets(2),
         reason: '停止前 a1 与流式回复各有一张工具卡片');
 
-    await tester.tap(find.byIcon(Icons.stop_circle_outlined));
+    await tester.tap(find.byKey(const ValueKey('chat-stop')));
     await tester.pump();
     for (int i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 20));
@@ -1381,7 +1396,9 @@ void main() {
     await _pumpLoaded(tester);
 
     // Send → stream → tool card + partial text → STOP.
-    await tester.enterText(find.byType(TextField), '查一下天气');
+    await tester.tap(find.byType(TextField).last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '查一下天气');
     await tester.pump();
     final sendButtons = tester
         .widgetList<IconButton>(
@@ -1413,7 +1430,7 @@ void main() {
         '部分回答';
     manager.partialReply = '部分回答';
     await tester.pump();
-    await tester.tap(find.byIcon(Icons.stop_circle_outlined));
+    await tester.tap(find.byKey(const ValueKey('chat-stop')));
     await tester.pump();
     for (int i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 20));

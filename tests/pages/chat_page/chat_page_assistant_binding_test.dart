@@ -176,7 +176,9 @@ Future<ProviderContainer> _pumpChat(
 
 /// Enters text into the composer and taps the (enabled) send button.
 Future<void> _sendMessage(WidgetTester tester, String text) async {
-  await tester.enterText(find.byType(TextField), text);
+  await tester.tap(find.byType(TextField).first);
+  await tester.pumpAndSettle();
+  await tester.enterText(find.byType(TextField).first, text);
   await tester.pump();
   final sendButtons = tester
       .widgetList<IconButton>(

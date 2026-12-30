@@ -62,6 +62,8 @@ Future<void> pumpComposer(WidgetTester tester, Widget app) async {
   await tester.pumpWidget(app);
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 50));
+  await tester.tap(find.byType(TextField).first);
+  await tester.pumpAndSettle();
   tester.takeException();
 }
 
