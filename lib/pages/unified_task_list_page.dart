@@ -470,6 +470,10 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
   }
 
   TaskStateStyle? _catCatchInputMode(catcatch.CatCatchTask task) {
+    if (task.metadata[catcatch.CatCatchTask.webViewRecoveryRequiredKey] ==
+        'true') {
+      return TaskStateStyle.waiting;
+    }
     final state = TaskStateStyle.forDownload(task);
     return state == TaskStateStyle.selecting ||
             state == TaskStateStyle.confirming

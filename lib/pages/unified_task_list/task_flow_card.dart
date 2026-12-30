@@ -161,6 +161,10 @@ class _TaskFlowCardState extends ConsumerState<TaskFlowCard> {
       'catcatch',
       catCatchTasks: catcatchTasks,
     );
+    final hasBrowserRecovery = catcatchTasks.any((task) =>
+        childIds.contains(task.id) &&
+        task.metadata[catcatch.CatCatchTask.webViewRecoveryRequiredKey] ==
+            'true');
     final inputTaskState = catcatchTasks
         .where((task) => childIds.contains(task.id))
         .map(TaskStateStyle.forDownload)
@@ -173,6 +177,7 @@ class _TaskFlowCardState extends ConsumerState<TaskFlowCard> {
             FlowExecutionRestoreStatus.ready;
 
     final state = inputTaskState ??
+        (hasBrowserRecovery ? TaskStateStyle.waiting : null) ??
         switch (execution.status) {
           FlowExecutionStatus.running ||
           FlowExecutionStatus.waiting when execution.queued =>
@@ -196,6 +201,8 @@ class _TaskFlowCardState extends ConsumerState<TaskFlowCard> {
       status: switch (inputTaskState) {
         TaskStateStyle.selecting => strings.catcatchStepUserSelecting,
         TaskStateStyle.confirming => strings.unifiedTaskWaitingConfirmation,
+        TaskStateStyle.waiting when hasBrowserRecovery =>
+          strings.browserRecoveryOpenPage,
         _ => state == TaskStateStyle.queued
             ? strings.taskFlowCardQueued
             : _executionLabel(execution.status, strings),

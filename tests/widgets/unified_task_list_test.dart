@@ -1249,6 +1249,84 @@ void main() {
     );
   });
 
+  testWidgets('browser recovery request opens its owning flow controls',
+      (tester) async {
+    final flowNotifier = _InMemoryTaskFlowExecutionNotifier();
+    flowNotifier.state = [
+      TaskFlowExecution(
+        id: 'browser-recovery-flow',
+        flowId: 'test-flow',
+        flowName: 'Recover media page',
+        status: FlowExecutionStatus.waiting,
+        createdAt: DateTime(2025, 6, 1),
+        subTasks: [
+          FlowSubTask(
+            blockTypeKey: 'catcatch',
+            blockLabel: 'Download',
+            subTaskId: 'download-step',
+            subTaskType: 'catcatch',
+            childOperations: const [
+              FlowChildOperation(
+                sourceIndex: 0,
+                input: 'https://example.com/video',
+                durationSec: 0,
+                taskId: 'recover-media',
+              ),
+            ],
+          ),
+        ],
+      ),
+    ];
+    final initial = _createRunningTask(id: 'recover-media').copyWith(
+      metadata: const {'_flowTaskExecutionId': 'browser-recovery-flow'},
+    );
+    late CatCatchNotifier catCatchNotifier;
+    await pumpPage(
+      tester,
+      [initial],
+      flowNotifier: flowNotifier,
+      locale: const Locale('en', 'US'),
+      onCatCatchNotifier: (value) => catCatchNotifier = value,
+    );
+    final flowCard = tester.widget<TaskFlowCard>(
+      find.byKey(const ValueKey('browser-recovery-flow')),
+    );
+    expect(flowCard.viewState!.expanded, isFalse);
+
+    catCatchNotifier.state = [
+      initial.copyWith(
+        metadata: const {
+          '_flowTaskExecutionId': 'browser-recovery-flow',
+          catcatch.CatCatchTask.webViewRecoveryRequiredKey: 'true',
+        },
+      ),
+    ];
+    await tester.pumpAndSettle();
+
+    expect(
+      tester
+          .widget<TaskFlowCard>(
+            find.byKey(const ValueKey('browser-recovery-flow')),
+          )
+          .viewState!
+          .expanded,
+      isTrue,
+    );
+    expect(
+      tester
+          .widget<CatCatchTaskCard>(
+            find.byKey(const ValueKey('catcatch_recover-media')),
+          )
+          .viewState!
+          .expanded,
+      isTrue,
+    );
+    expect(
+      find.widgetWithText(TextButton, 'Open recovery page'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('source-scoped notification deep links survive colliding IDs',
       (tester) async {
     await pumpPageWithBackground(
