@@ -2,7 +2,7 @@ name: CI Checks
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, next-filesys-rebuild]
     types: [opened, synchronize, reopened]
   workflow_dispatch:
 
@@ -173,6 +173,12 @@ jobs:
                 ;;
               lib/widgets/version_info_dialog.dart)
                 test_f="tests/pages/settings/settings_page_test.dart"
+                ;;
+              lib/widgets/unified_file_drop_target_stub.dart)
+                test_f="tests/widgets/unified_file_exchange_test.dart"
+                ;;
+              lib/widgets/unified_import_entry.dart)
+                test_f="tests/web/unified_file_exchange_web_test.dart"
                 ;;
               lib/pages/chat/dialogs/mermaid_preview_web_controls.dart|\
               lib/pages/chat/dialogs/mermaid_preview_web_controls_stub.dart|\
@@ -373,9 +379,9 @@ jobs:
         run: node --test tests/web/manifest_locale_test.cjs
       - uses: browser-actions/setup-chrome@v1
         id: setup-chrome
-        if: matrix.suite == 'application-shared' || matrix.suite == 'chat-ai-ui' || matrix.suite == 'built-in-components' || matrix.suite == 'chat-taskflow-core' || matrix.suite == 'component-integrations'
+        if: matrix.suite == 'application-shared' || matrix.suite == 'chat-ai-ui' || matrix.suite == 'built-in-components' || matrix.suite == 'chat-taskflow-core' || matrix.suite == 'component-integrations' || matrix.suite == 'files-data'
       - name: Expose test fixtures to Flutter Web's test server
-        if: matrix.suite == 'application-shared' || matrix.suite == 'chat-ai-ui' || matrix.suite == 'built-in-components' || matrix.suite == 'chat-taskflow-core' || matrix.suite == 'component-integrations'
+        if: matrix.suite == 'application-shared' || matrix.suite == 'chat-ai-ui' || matrix.suite == 'built-in-components' || matrix.suite == 'chat-taskflow-core' || matrix.suite == 'component-integrations' || matrix.suite == 'files-data'
         run: ln -s tests test
       - name: Run ${{ matrix.label }} tests
         if: matrix.suite != 'chat-taskflow-core'
@@ -444,6 +450,21 @@ jobs:
       - name: Run Mermaid preview web controls regression
         if: matrix.suite == 'chat-ai-ui'
         run: flutter test --reporter expanded --platform chrome --plain-name 'renders clickable HTML controls above the fullscreen web preview' test/pages/chat/dialogs/mermaid_preview_dialog_zoom_test.dart
+        env:
+          CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
+      - name: Run directory mode backup regressions in Chrome
+        if: matrix.suite == 'files-data'
+        run: flutter test --reporter expanded --platform chrome test/services/directory_mode_backup_web_test.dart
+        env:
+          CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
+      - name: Run unified directory cutover regressions in Chrome
+        if: matrix.suite == 'files-data'
+        run: flutter test --reporter expanded --platform chrome test/services/unified_directory_cutover_web_test.dart
+        env:
+          CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
+      - name: Run browser context menu regressions in Chrome
+        if: matrix.suite == 'files-data'
+        run: flutter test --reporter expanded --platform chrome test/widgets/browser_context_menu_guard_web_test.dart
         env:
           CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
       - name: Run Web video playback regression in Chrome
