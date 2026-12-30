@@ -12812,7 +12812,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get chatJumpMessages => 'メッセージ';
 
   @override
-  String get chatJumpParagraphs => '段落';
+  String get chatJumpParagraphs => '見出し';
+
+  @override
+  String get chatJumpNoHeadings => 'このメッセージに見出しはありません';
 
   @override
   String get chatJumpAll => 'すべて';
@@ -25679,7 +25682,10 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get chatJumpMessages => 'メッセージ';
 
   @override
-  String get chatJumpParagraphs => '段落';
+  String get chatJumpParagraphs => '見出し';
+
+  @override
+  String get chatJumpNoHeadings => 'このメッセージに見出しはありません';
 
   @override
   String get chatJumpAll => 'すべて';

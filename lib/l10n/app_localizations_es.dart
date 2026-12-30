@@ -13370,7 +13370,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get chatJumpMessages => 'Mensajes';
 
   @override
-  String get chatJumpParagraphs => 'Párrafos';
+  String get chatJumpParagraphs => 'Encabezados';
+
+  @override
+  String get chatJumpNoHeadings => 'Este mensaje no tiene encabezados';
 
   @override
   String get chatJumpAll => 'Todos';
@@ -26801,7 +26804,10 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   String get chatJumpMessages => 'Mensajes';
 
   @override
-  String get chatJumpParagraphs => 'Párrafos';
+  String get chatJumpParagraphs => 'Encabezados';
+
+  @override
+  String get chatJumpNoHeadings => 'Este mensaje no tiene encabezados';
 
   @override
   String get chatJumpAll => 'Todos';

@@ -13342,7 +13342,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get chatJumpMessages => 'Nachrichten';
 
   @override
-  String get chatJumpParagraphs => 'Absätze';
+  String get chatJumpParagraphs => 'Überschriften';
+
+  @override
+  String get chatJumpNoHeadings =>
+      'Diese Nachricht enthält keine Überschriften';
 
   @override
   String get chatJumpAll => 'Alle';
@@ -26743,7 +26747,11 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   String get chatJumpMessages => 'Nachrichten';
 
   @override
-  String get chatJumpParagraphs => 'Absätze';
+  String get chatJumpParagraphs => 'Überschriften';
+
+  @override
+  String get chatJumpNoHeadings =>
+      'Diese Nachricht enthält keine Überschriften';
 
   @override
   String get chatJumpAll => 'Alle';

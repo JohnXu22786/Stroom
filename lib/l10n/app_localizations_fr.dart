@@ -13404,7 +13404,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get chatJumpMessages => 'Messages';
 
   @override
-  String get chatJumpParagraphs => 'Paragraphes';
+  String get chatJumpParagraphs => 'Titres';
+
+  @override
+  String get chatJumpNoHeadings => 'Ce message ne contient aucun titre';
 
   @override
   String get chatJumpAll => 'Tous';
@@ -26867,7 +26870,10 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   String get chatJumpMessages => 'Messages';
 
   @override
-  String get chatJumpParagraphs => 'Paragraphes';
+  String get chatJumpParagraphs => 'Titres';
+
+  @override
+  String get chatJumpNoHeadings => 'Ce message ne contient aucun titre';
 
   @override
   String get chatJumpAll => 'Tous';

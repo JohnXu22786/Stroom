@@ -12804,7 +12804,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get chatJumpMessages => '메시지';
 
   @override
-  String get chatJumpParagraphs => '단락';
+  String get chatJumpParagraphs => '제목';
+
+  @override
+  String get chatJumpNoHeadings => '이 메시지에는 제목이 없습니다';
 
   @override
   String get chatJumpAll => '전체';
@@ -25663,7 +25666,10 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get chatJumpMessages => '메시지';
 
   @override
-  String get chatJumpParagraphs => '단락';
+  String get chatJumpParagraphs => '제목';
+
+  @override
+  String get chatJumpNoHeadings => '이 메시지에는 제목이 없습니다';
 
   @override
   String get chatJumpAll => '전체';

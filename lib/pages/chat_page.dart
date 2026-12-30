@@ -14,11 +14,27 @@ import 'package:flutter/material.dart';
 import 'package:gpt_markdown/gpt_markdown.dart'
     show
         MdBlockQuote,
+        MdBold,
         MdCheckbox,
-        MdCodeBlock,
+        MdFootnoteReference,
+        MdHeading,
+        MdHighlight,
+        MdImage,
+        MdInlineCode,
+        MdInlineLatex,
+        MdItalic,
+        MdLineBreak,
+        MdLink,
         MdNode,
         MdOrderedList,
+        MdParagraph,
         MdRadio,
+        MdSourceTag,
+        MdStrike,
+        MdSubscript,
+        MdSuperscript,
+        MdText,
+        MdUnderline,
         MdUnorderedList,
         Plusparse;
 import 'package:flutter_svg/flutter_svg.dart';
@@ -520,6 +536,9 @@ class _ChatPageState extends ConsumerState<ChatPage>
   final Map<String, GlobalKey> _messageKeys = {};
   final Map<String, Map<int, GlobalKey>> _jumpMarkdownKeys = {};
   String? _jumpTargetMessageId;
+  String? _jumpPanelSelectedConversationId;
+  String? _jumpPanelSelectedMessageId;
+  String? _jumpPanelSelectedHeadingKey;
   Rect? _jumpTargetBlockRect;
   final GlobalKey _chatContentStackKey = GlobalKey();
   Timer? _jumpBlockClearTimer;
@@ -1106,6 +1125,9 @@ class _ChatPageState extends ConsumerState<ChatPage>
                             ),
                             if (_jumpTargetBlockRect case final rect?)
                               Positioned.fromRect(
+                                key: const ValueKey(
+                                  'chat-jump-target-highlight',
+                                ),
                                 rect: rect,
                                 child: IgnorePointer(
                                   child: DecoratedBox(

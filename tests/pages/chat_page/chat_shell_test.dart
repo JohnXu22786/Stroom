@@ -4,6 +4,7 @@ import 'package:stroom/pages/chat/widgets/message_action_row.dart'
 
 import 'dart:async';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
@@ -2871,7 +2872,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('paragraph index lists Markdown block structures', (
+  testWidgets('outline jumps to a heading in the selected message', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(390, 760));
@@ -2880,55 +2881,10 @@ void main() {
       shell(
         initialMessages: [
           ChatMessage(
-            id: 'a1',
+            id: 'outline-navigation',
             role: 'assistant',
             content:
-                '''
-# A **bold** H1 heading
-## H2 heading ##
-### H3 heading
-#### H4 heading
-##### H5 heading
-###### H6 heading
-> ## Quoted H2 heading ##
-
-Setext heading
---
-
-> - Natural paragraph with inline math \$x + 1\$ and a [balanced link](https://example.com/a_(b)).
-
-```dart
-final answer = 42;
-```
-
-```dart
-foo
-```
-
-```dart
-foobar
-```
-
-```dart
-foo
-```
-
-| Name | Value |
-| --- | --- |
-| Item | 1 |
-
-${List.generate(12, (i) => 'Filler paragraph $i adds enough text to put the formula below the phone viewport.').join('\n\n')}
-
-\$\$a + b\$\$
-\$\$c + d\$\$
-\\begin{aligned}x &= y\\end{aligned} formula remainder.
-
-Immediately after display math.
-\n> ```dart\n> const quotedCode = 42;\n> ```
-\n> \$\$x + 1\$\$ quoted formula has a prose suffix.
-\n- first consecutive list item.
-- second consecutive list item.
-''',
+                'Opening prose\n\nTarget heading\n\n${List.generate(10, (i) => "Filler paragraph $i keeps the heading far from its duplicate.").join("\n\n")}\n\n# First heading\n\n## Target heading\n\nTarget section body',
           ),
         ],
       ),
@@ -2936,139 +2892,37 @@ Immediately after display math.
     await tester.pumpAndSettle();
     await tester.drag(find.byType(Scrollable).first, const Offset(0, 5000));
     await tester.pumpAndSettle();
-    final formulaAnchor = find.byKey(const ValueKey('a + b'));
-    expect(formulaAnchor, findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('chat-jump')));
     await tester.pumpAndSettle();
     final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
     await tester.tap(find.text(strings.chatJumpParagraphs));
-    await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
-    expect(
-      find.byKey(const ValueKey('chat-jump-sheet-handle')),
-      findsOneWidget,
-    );
-    expect(find.textContaining('H1  A bold H1 heading'), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('chat-jump-panel')),
-        matching: find.textContaining('Quoted H2 heading'),
-      ),
-      findsOneWidget,
-    );
-    final blockList = find
-        .descendant(
-          of: find.byKey(const ValueKey('chat-jump-panel')),
-          matching: find.byType(Scrollable),
-        )
-        .last;
-    for (final index in [26, 27, 32, 34, 35]) {
-      final row = find.byKey(ValueKey('chat-jump-block-$index'));
-      await tester.scrollUntilVisible(row, 40, scrollable: blockList);
-      expect(row, findsOneWidget);
-    }
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('chat-jump-panel')),
-        matching: find.textContaining('Immediately after display math.'),
-      ),
-      findsWidgets,
-    );
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('chat-jump-panel')),
-        matching: find.textContaining('formula remainder.'),
-      ),
-      findsWidgets,
-    );
-    expect(find.textContaining('Code:'), findsNothing);
-    expect(find.textContaining('Formula:'), findsNothing);
-    await tester.tap(find.byIcon(Icons.close).last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('chat-jump')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(strings.chatJumpParagraphs));
-    await tester.pump(const Duration(milliseconds: 250));
-    final quotedHeading = find.text('Quoted H2 heading').first;
-    final quotedHeadingTopBefore = tester.getTopLeft(quotedHeading).dy;
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('chat-jump-block-6')),
-      160,
-      scrollable: find
-          .descendant(
-            of: find.byKey(const ValueKey('chat-jump-panel')),
-            matching: find.byType(Scrollable),
-          )
-          .last,
-    );
-    await tester.tap(find.byKey(const ValueKey('chat-jump-block-6')));
+
+    final target = find.byKey(const ValueKey('chat-jump-block-1'));
+    expect(target, findsOneWidget);
+    await tester.tap(target);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('chat-jump-panel')), findsNothing);
-    expect(
-      tester.getTopLeft(find.text('Quoted H2 heading').first).dy,
-      greaterThan(quotedHeadingTopBefore + 100),
+    final targetHeading = tester.getRect(find.text('Target heading').last);
+    final jumpHighlight = tester.getRect(
+      find.byKey(const ValueKey('chat-jump-target-highlight')),
     );
+    expect(jumpHighlight.overlaps(targetHeading), isTrue);
     await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.byKey(const ValueKey('chat-jump')));
     await tester.pumpAndSettle();
     await tester.tap(find.text(strings.chatJumpParagraphs));
     await tester.pump(const Duration(milliseconds: 250));
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('chat-jump-block-12')),
-      160,
-      scrollable: find
-          .descendant(
-            of: find.byKey(const ValueKey('chat-jump-panel')),
-            matching: find.byType(Scrollable),
-          )
-          .last,
-    );
-    await tester.tap(find.byKey(const ValueKey('chat-jump-block-12')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('chat-jump-panel')), findsNothing);
-    await tester.pump(const Duration(seconds: 1));
-    await tester.tap(find.byKey(const ValueKey('chat-jump')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(strings.chatJumpParagraphs));
-    await tester.pump(const Duration(milliseconds: 250));
-    final inlineMathTarget = find.byKey(const ValueKey('chat-jump-block-8'));
-    await tester.scrollUntilVisible(
-      inlineMathTarget,
-      160,
-      scrollable: find
-          .descendant(
-            of: find.byKey(const ValueKey('chat-jump-panel')),
-            matching: find.byType(Scrollable),
-          )
-          .last,
-    );
-    expect(inlineMathTarget, findsOneWidget);
     expect(
-      find.descendant(
-        of: inlineMathTarget,
-        matching: find.textContaining('Natural paragraph with inline math'),
-      ),
-      findsOneWidget,
+      tester
+          .getSemantics(find.byKey(const ValueKey('chat-jump-block-1')))
+          .hasFlag(ui.SemanticsFlag.isSelected),
+      isTrue,
     );
-    final quotedCode = find.byKey(const ValueKey('chat-jump-block-31'));
-    await tester.scrollUntilVisible(
-      quotedCode,
-      160,
-      scrollable: find
-          .descendant(
-            of: find.byKey(const ValueKey('chat-jump-panel')),
-            matching: find.byType(Scrollable),
-          )
-          .last,
-    );
-    expect(
-      find.descendant(of: quotedCode, matching: find.byIcon(Icons.code)),
-      findsOneWidget,
-    );
-    await tester.pump(const Duration(seconds: 1));
+    expect(tester.takeException(), isNull);
   });
 
-  testWidgets('list item entries navigate to individual rendered items', (
+  testWidgets('outline highlights the heading at the reading position', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(390, 760));
@@ -3077,9 +2931,46 @@ Immediately after display math.
       shell(
         initialMessages: [
           ChatMessage(
-            id: 'list-reply',
+            id: 'reading-position-reply',
             role: 'assistant',
-            content: 'Filler paragraph before the list.\n\n- first consecutive list item\n- second consecutive list item',
+            content:
+                '# First reading section\n\n${List.filled(24, 'Earlier paragraph text.').join('\n\n')}\n\n| Reading section heading | Value |\n| --- | --- |\n| Reading section heading | 1 |\n\n## Reading section heading\n\n${List.filled(24, 'Later paragraph text.').join('\n\n')}\n\n### Final reading section',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Reading section heading').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    final selectedHeading = tester.widgetList<Semantics>(
+      find.ancestor(
+        of: find.text('Reading section heading'),
+        matching: find.byType(Semantics),
+      ),
+    );
+    expect(
+      selectedHeading.any((semantics) => semantics.properties.selected == true),
+      isTrue,
+    );
+  });
+
+  testWidgets('message row jump derives a heading selection on reopen', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'message-row-jump-reply',
+            role: 'assistant',
+            content: '# First heading\n\n## Second heading',
           ),
         ],
       ),
@@ -3088,16 +2979,21 @@ Immediately after display math.
     await tester.tap(find.byKey(const ValueKey('chat-jump')));
     await tester.pumpAndSettle();
     final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.byTooltip(strings.chatJumpFirst));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(strings.chatJumpParagraphs));
-    await tester.pumpAndSettle();
-    final panel = find.byKey(const ValueKey('chat-jump-panel'));
-    final secondListItem = find.byKey(const ValueKey('chat-jump-block-2'));
-    expect(secondListItem, findsOneWidget);
-    await tester.tap(secondListItem);
-    await tester.pumpAndSettle();
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.byKey(const ValueKey('chat-jump-panel')), findsNothing);
-    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(milliseconds: 250));
+    final selected = tester
+        .widgetList<Semantics>(
+          find.descendant(
+            of: find.byKey(const ValueKey('chat-jump-panel')),
+            matching: find.byType(Semantics),
+          ),
+        )
+        .any((semantics) => semantics.properties.selected == true);
+    expect(selected, isTrue);
   });
 
   testWidgets('short jump sheet keeps all message controls reachable', (
@@ -3143,236 +3039,7 @@ Immediately after display math.
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('jump code blocks follow rendered fence boundaries', (
-    tester,
-  ) async {
-    await tester.binding.setSurfaceSize(const Size(390, 760));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(
-      shell(
-        initialMessages: [
-          ChatMessage(
-            id: 'code-reply',
-            role: 'assistant',
-            content: '````dart\nfirst line\n\nsecond line\n```notclose\nlast line\n````',
-          ),
-        ],
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('chat-jump')));
-    await tester.pumpAndSettle();
-    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
-    await tester.tap(find.text(strings.chatJumpParagraphs));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('chat-jump-block-0')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('chat-jump-block-0')));
-    await tester.pumpAndSettle();
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.byKey(const ValueKey('chat-jump-panel')), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('paragraph navigation skips matching table cells', (
-    tester,
-  ) async {
-    await tester.binding.setSurfaceSize(const Size(390, 760));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(
-      shell(
-        initialMessages: [
-          ChatMessage(
-            id: 'table-paragraph-reply',
-            role: 'assistant',
-            content:
-                '| Label |\n| - |\n| Same phrase |\n\n[Same phrase](https://host/a_(b))\n\n${List.generate(15, (i) => 'Filler $i keeps the target paragraph below the initial viewport.').join('\n\n')}\n\nSame phrase',
-          ),
-        ],
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, 5000));
-    await tester.pumpAndSettle();
-    final matchingParagraph = find.text('Same phrase').last;
-    final before = tester.getTopLeft(matchingParagraph).dy;
-    await tester.tap(find.byKey(const ValueKey('chat-jump')));
-    await tester.pumpAndSettle();
-    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
-    await tester.tap(find.text(strings.chatJumpParagraphs));
-    await tester.pumpAndSettle();
-    const targetBlock = ValueKey('chat-jump-block-17');
-    await tester.scrollUntilVisible(
-      find.byKey(targetBlock),
-      160,
-      scrollable: find
-          .descendant(
-            of: find.byKey(const ValueKey('chat-jump-panel')),
-            matching: find.byType(Scrollable),
-          )
-          .last,
-    );
-    await tester.tap(find.byKey(targetBlock));
-    await tester.pumpAndSettle();
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.byKey(const ValueKey('chat-jump-panel')), findsNothing);
-    expect(tester.getTopLeft(matchingParagraph).dy, lessThan(before - 100));
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('formula navigation skips matching inline math', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(390, 760));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(
-      shell(
-        initialMessages: [
-          ChatMessage(
-            id: 'matching-formula-reply',
-            role: 'assistant',
-            content:
-                'Inline math \$x + 1\$ appears first.\n\n${List.generate(12, (i) => 'Filler $i moves the display formula well below the initial viewport.').join('\n\n')}\n\n\$\$x + 1\$\$\n\nAfter formula.',
-          ),
-        ],
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, 5000));
-    await tester.pumpAndSettle();
-    final formula = find.byKey(const ValueKey('x + 1')).last;
-    final before = tester.getTopLeft(formula).dy;
-    await tester.tap(find.byKey(const ValueKey('chat-jump')));
-    await tester.pumpAndSettle();
-    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
-    await tester.tap(find.text(strings.chatJumpParagraphs));
-    await tester.pump(const Duration(milliseconds: 250));
-    final formulaEntry = find.byKey(const ValueKey('chat-jump-block-13'));
-    await tester.scrollUntilVisible(
-      formulaEntry,
-      120,
-      scrollable: find
-          .descendant(
-            of: find.byKey(const ValueKey('chat-jump-panel')),
-            matching: find.byType(Scrollable),
-          )
-          .last,
-    );
-    await tester.tap(formulaEntry);
-    await tester.pumpAndSettle();
-    await tester.pump(const Duration(seconds: 1));
-    expect(tester.getTopLeft(formula).dy, lessThan(before - 100));
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('nested TeX environments stay one formula anchor', (
-    tester,
-  ) async {
-    await tester.binding.setSurfaceSize(const Size(390, 760));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(
-      shell(
-        initialMessages: [
-          ChatMessage(
-            id: 'nested-formula-reply',
-            role: 'assistant',
-            content: r'\begin{aligned} x &= \begin{cases} 1 & x > 0 \\ 0 & x \le 0 \end{cases} \end{aligned}',
-          ),
-        ],
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('chat-jump')));
-    await tester.pumpAndSettle();
-    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
-    await tester.tap(find.text(strings.chatJumpParagraphs));
-    await tester.pump(const Duration(milliseconds: 250));
-    expect(find.byKey(const ValueKey('chat-jump-block-0')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('chat-jump-block-0')));
-    await tester.pumpAndSettle();
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.byKey(const ValueKey('chat-jump-panel')), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('list-indented code keeps later code source aligned', (
-    tester,
-  ) async {
-    await tester.binding.setSurfaceSize(const Size(390, 760));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(
-      shell(
-        initialMessages: [
-          ChatMessage(
-            id: 'list-code-reply',
-            role: 'assistant',
-            content: '-     const nestedCode = 1;\n\n````dart\nconst laterCode = 2;\n````',
-          ),
-        ],
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('chat-jump')));
-    await tester.pumpAndSettle();
-    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
-    await tester.tap(find.text(strings.chatJumpParagraphs));
-    await tester.pump(const Duration(milliseconds: 250));
-    final laterCodeEntry = find.byKey(const ValueKey('chat-jump-block-1'));
-    await tester.scrollUntilVisible(
-      laterCodeEntry,
-      120,
-      scrollable: find
-          .descendant(
-            of: find.byKey(const ValueKey('chat-jump-panel')),
-            matching: find.byType(Scrollable),
-          )
-          .last,
-    );
-    await tester.tap(laterCodeEntry);
-    await tester.pumpAndSettle();
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.byKey(const ValueKey('chat-jump-panel')), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('quoted indented code keeps later code source aligned', (
-    tester,
-  ) async {
-    await tester.binding.setSurfaceSize(const Size(390, 760));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(
-      shell(
-        initialMessages: [
-          ChatMessage(
-            id: 'quoted-code-reply',
-            role: 'assistant',
-            content: '>     const quotedCode = 1;\n\n````dart\nconst laterCode = 2;\n````',
-          ),
-        ],
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('chat-jump')));
-    await tester.pumpAndSettle();
-    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
-    await tester.tap(find.text(strings.chatJumpParagraphs));
-    await tester.pump(const Duration(milliseconds: 250));
-    final laterCodeEntry = find.byKey(const ValueKey('chat-jump-block-1'));
-    await tester.scrollUntilVisible(
-      laterCodeEntry,
-      120,
-      scrollable: find
-          .descendant(
-            of: find.byKey(const ValueKey('chat-jump-panel')),
-            matching: find.byType(Scrollable),
-          )
-          .last,
-    );
-    await tester.tap(laterCodeEntry);
-    await tester.pumpAndSettle();
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.byKey(const ValueKey('chat-jump-panel')), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('setext heading index preserves underline indentation', (
+  testWidgets('indented setext candidate is not listed as a heading', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(390, 760));
@@ -3394,15 +3061,104 @@ Immediately after display math.
     final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
     await tester.tap(find.text(strings.chatJumpParagraphs));
     await tester.pump(const Duration(milliseconds: 250));
-    final firstEntry = find.byKey(const ValueKey('chat-jump-block-0'));
+    final panel = find.byKey(const ValueKey('chat-jump-panel'));
+    expect(find.byKey(const ValueKey('chat-jump-block-0')), findsNothing);
     expect(
-      find.descendant(of: firstEntry, matching: find.byIcon(Icons.short_text)),
+      find.descendant(
+        of: panel,
+        matching: find.text(strings.chatJumpNoHeadings),
+      ),
       findsOneWidget,
     );
-    expect(find.byKey(const ValueKey('chat-jump-block-1')), findsNothing);
   });
 
-  testWidgets('paragraph navigation labels a pending assistant reply', (
+  testWidgets('table delimiters do not become setext headings', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'table-only-reply',
+            role: 'assistant',
+            content: 'Name | Value\n--- | ---\nItem | 1\n---',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+
+    final panel = find.byKey(const ValueKey('chat-jump-panel'));
+    expect(find.byKey(const ValueKey('chat-jump-block-0')), findsNothing);
+    expect(
+      find.descendant(
+        of: panel,
+        matching: find.text(strings.chatJumpNoHeadings),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('setext scan does not cross a list boundary', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'list-setext-reply',
+            role: 'assistant',
+            content: 'Title\n- list item\n===',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('Title'), findsNothing);
+    expect(find.byKey(const ValueKey('chat-jump-block-0')), findsNothing);
+    expect(find.text(strings.chatJumpNoHeadings), findsOneWidget);
+  });
+
+  testWidgets('list item setext headings keep their container', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'nested-setext-reply',
+            role: 'assistant',
+            content: '- Nested section\n  ---',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('chat-jump-panel')),
+        matching: find.text('Nested section'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('blockquote list setext headings keep their indentation', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(390, 760));
@@ -3410,7 +3166,1026 @@ Immediately after display math.
     await tester.pumpWidget(
       shell(
         initialMessages: [
-          ChatMessage(id: 'pending-user', role: 'user', content: 'Question'),
+          ChatMessage(
+            id: 'blockquote-list-setext-reply',
+            role: 'assistant',
+            content: '> - Nested section\n>   ---',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('chat-jump-panel')),
+        matching: find.text('Nested section'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('nested list headings are not treated as indented code', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'nested-list-atx-reply',
+            role: 'assistant',
+            content: '- Parent\n  - Child\n    ## Child heading',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('chat-jump-panel')),
+        matching: find.text('Child heading'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('nested list setext headings are not treated as indented code', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'nested-list-setext-reply',
+            role: 'assistant',
+            content: '- Parent\n  - Child\n    ---',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('chat-jump-panel')),
+        matching: find.text('Child'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('thematic break before Setext heading is not heading text', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'thematic-before-setext-reply',
+            role: 'assistant',
+            content: '---\nReal heading\n===',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    final panel = find.byKey(const ValueKey('chat-jump-panel'));
+    expect(
+      find.descendant(of: panel, matching: find.text('Real heading')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: panel, matching: find.text('--- Real heading')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('setext scan does not cross blockquote boundaries', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'blockquote-setext-reply',
+            role: 'assistant',
+            content: 'Intro\n> quoted text\n---',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.byKey(const ValueKey('chat-jump-block-0')), findsNothing);
+    expect(find.text(strings.chatJumpNoHeadings), findsOneWidget);
+  });
+
+  testWidgets('setext scan stops at thematic breaks', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'thematic-setext-reply',
+            role: 'assistant',
+            content: 'Intro\n* * *\nReal heading\n===',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    final panel = find.byKey(const ValueKey('chat-jump-panel'));
+    expect(
+      find.descendant(of: panel, matching: find.text('Real heading')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: panel, matching: find.text('Intro')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('outline lists only headings from the selected message', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'selected-assistant',
+            role: 'assistant',
+            content: 'Question body\n\n# Top heading\n## H2 heading\n### H3 heading\n#### H4 heading\n##### H5 heading\n###### H6 heading\n\nSetext title\n=========\n\nLong Setext title\ncontinued line\n===\n\nHidden user prose\n\n```md\n# Fake code heading\n    ```\n## Fake still fenced heading\n\t```\n```\n\n## After code blocks',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+
+    final panel = find.byKey(const ValueKey('chat-jump-panel'));
+    expect(
+      find.descendant(of: panel, matching: find.text('Top heading')),
+      findsOneWidget,
+    );
+    final firstHeading = find.descendant(
+      of: panel,
+      matching: find.text('Top heading'),
+    );
+    final secondHeading = find.descendant(
+      of: panel,
+      matching: find.text('H2 heading'),
+    );
+    expect(
+      tester.getTopLeft(secondHeading).dx - tester.getTopLeft(firstHeading).dx,
+      closeTo(16, 0.5),
+    );
+    final headingList = find
+        .descendant(of: panel, matching: find.byType(Scrollable))
+        .last;
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('chat-jump-block-8')),
+      80,
+      scrollable: headingList,
+    );
+    for (final heading in [
+      'H2 heading',
+      'H3 heading',
+      'H4 heading',
+      'H5 heading',
+      'H6 heading',
+      'Setext title',
+      'Long Setext title continued line',
+      'After code blocks',
+    ]) {
+      expect(
+        find.descendant(of: panel, matching: find.text(heading)),
+        findsOneWidget,
+      );
+    }
+    for (final codeHeading in [
+      'Fake code heading',
+      'Fake still fenced heading',
+    ]) {
+      expect(
+        find.descendant(of: panel, matching: find.text(codeHeading)),
+        findsNothing,
+      );
+    }
+    expect(
+      find.descendant(
+        of: panel,
+        matching: find.textContaining('Question body'),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: panel,
+        matching: find.textContaining('Hidden user prose'),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: panel, matching: find.byIcon(Icons.code)),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: panel, matching: find.byType(DropdownButton<String>)),
+      findsNothing,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('plain user text shows no heading state', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'user-markdown-looking-text',
+            role: 'user',
+            content: 'Question body\n\n# Section\n## Subsection',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text(strings.chatJumpNoHeadings), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-jump-block-0')), findsNothing);
+  });
+
+  testWidgets('root indented code is absent from outline', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'root-indented-code-heading-reply',
+            role: 'assistant',
+            content: '    ## Fake\n\n## Real',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    final panel = find.byKey(const ValueKey('chat-jump-panel'));
+    expect(
+      find.descendant(of: panel, matching: find.text('Real')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: panel, matching: find.text('Fake')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('nested list heading remains in outline', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'nested-list-heading-reply',
+            role: 'assistant',
+            content: '- Parent\n  - Child\n    - ## Nested heading',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    final panel = find.byKey(const ValueKey('chat-jump-panel'));
+    expect(
+      find.descendant(of: panel, matching: find.text('Nested heading')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('heading with footnote can be jumped to', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'footnote-heading-reply',
+            role: 'assistant',
+            content: '# Result[^note]\n\n[^note]: Footnote text',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.tap(find.byKey(const ValueKey('chat-jump-block-0')));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const ValueKey('chat-jump-panel')), findsNothing);
+  });
+
+  testWidgets('outline skips indented code and keeps following headings', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'indented-code-outline-reply',
+            role: 'assistant',
+            content: '# Visible heading\n\n    # Fake indented heading\n\n## Following heading',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    final panel = find.byKey(const ValueKey('chat-jump-panel'));
+    expect(
+      find.descendant(of: panel, matching: find.text('Visible heading')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: panel, matching: find.text('Following heading')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: panel, matching: find.text('Fake indented heading')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('indented code duplicate does not mask a real heading', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'duplicate-indented-code-reply',
+            role: 'assistant',
+            content: '# Repeated\n\n    ## Repeated',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.byKey(const ValueKey('chat-jump-block-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-jump-block-1')), findsNothing);
+  });
+
+  testWidgets('indented code duplicate does not mask a Setext heading', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'setext-code-duplicate-reply',
+            role: 'assistant',
+            content: 'Child\n---\n\n    ## Child',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.byKey(const ValueKey('chat-jump-block-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-jump-block-1')), findsNothing);
+  });
+
+  testWidgets('nested Setext heading is not replaced by indented code', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'nested-setext-code-duplicate-reply',
+            role: 'assistant',
+            content: '- Parent\n  - Child\n    ---\n\n        ## Child',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    final childHeading = find.byKey(const ValueKey('chat-jump-block-0'));
+    expect(childHeading, findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-jump-block-1')), findsNothing);
+    await tester.tap(childHeading);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const ValueKey('chat-jump-panel')), findsNothing);
+  });
+
+  testWidgets('inline heading punctuation remains in outline label', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'punctuation-heading-reply',
+            role: 'assistant',
+            content: '# `snake_case`',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('snake_case'), findsOneWidget);
+  });
+
+  testWidgets('list text consumes duplicate heading occurrences', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'list-heading-duplicate-reply',
+            role: 'assistant',
+            content: '- Repeated\n\n## Repeated',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    final headingRow = find.byKey(const ValueKey('chat-jump-block-0'));
+    expect(headingRow, findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-jump-block-1')), findsNothing);
+  });
+
+  testWidgets('top-level indented code duplicate does not hide heading', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'top-level-code-heading-duplicate-reply',
+            role: 'assistant',
+            content: '    # Repeated\n\n# Repeated',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    final headingRow = find.byKey(const ValueKey('chat-jump-block-0'));
+    expect(headingRow, findsOneWidget);
+    await tester.tap(headingRow);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const ValueKey('chat-jump-panel')), findsNothing);
+  });
+
+  testWidgets('quoted nested indented code heading is excluded', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'quoted-list-indented-code-reply',
+            role: 'assistant',
+            content: '> - Parent\n>   - Child\n>\n>         ## Fake indented code\n\n## Real heading',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.byKey(const ValueKey('chat-jump-block-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-jump-block-1')), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('chat-jump-panel')),
+        matching: find.text('Fake indented code'),
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('quoted fenced code duplicate does not hide real heading', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'quoted-fenced-code-duplicate-reply',
+            role: 'assistant',
+            content: '> ```\n>\n>     ## Repeated\n> ```\n> ## Repeated',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.byKey(const ValueKey('chat-jump-block-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-jump-block-1')), findsNothing);
+  });
+
+  testWidgets('code text does not shift heading target occurrences', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final spacer = List.generate(
+      14,
+      (index) => 'Spacer paragraph $index',
+    ).join('\n\n');
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'code-heading-duplicate-reply',
+            role: 'assistant',
+            content:
+                '```text\nRepeated\n```\n\n$spacer\n\n# Repeated\n\n$spacer\n\n## Repeated',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    final firstHeading = find.byKey(const ValueKey('chat-jump-block-0'));
+    await tester.tap(firstHeading);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const ValueKey('chat-jump-panel')), findsNothing);
+    final repeatedText = find.text('Repeated');
+    expect(repeatedText, findsNWidgets(3));
+    expect(
+      tester.getTopLeft(repeatedText.at(0)).dy,
+      lessThan(tester.getTopLeft(repeatedText.at(1)).dy - 100),
+    );
+    expect(
+      tester.getTopLeft(repeatedText.at(1)).dy,
+      inInclusiveRange(-100, 80),
+    );
+    expect(tester.getTopLeft(repeatedText.at(2)).dy, greaterThan(100));
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(
+      tester
+          .getSemantics(find.byKey(const ValueKey('chat-jump-block-0')))
+          .hasFlag(ui.SemanticsFlag.isSelected),
+      isTrue,
+    );
+  });
+
+  testWidgets('code-only duplicate does not block heading jump', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'code-only-heading-duplicate-reply',
+            role: 'assistant',
+            content: '```text\nRepeated\n```\n\n# Repeated',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.tap(find.byKey(const ValueKey('chat-jump-block-0')));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const ValueKey('chat-jump-panel')), findsNothing);
+  });
+
+  testWidgets('inline math heading can be jumped to', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'inline-math-heading-reply',
+            role: 'assistant',
+            content: r'# Value $x$',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.tap(find.text('Value x'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('chat-jump-panel')), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(
+      tester
+          .getSemantics(find.byKey(const ValueKey('chat-jump-block-0')))
+          .hasFlag(ui.SemanticsFlag.isSelected),
+      isTrue,
+    );
+  });
+
+  testWidgets('inline image heading can be jumped to', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'inline-image-heading-reply',
+            role: 'assistant',
+            content: r'# Before ![cat](https://example.invalid/cat.png) after',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.tap(find.text('Before cat after'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('chat-jump-panel')), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(
+      tester
+          .getSemantics(find.byKey(const ValueKey('chat-jump-block-0')))
+          .hasFlag(ui.SemanticsFlag.isSelected),
+      isTrue,
+    );
+  });
+
+  testWidgets('quoted Setext duplicate keeps code and heading occurrences', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'quoted-setext-duplicate-reply',
+            role: 'assistant',
+            content: '> Same\n> ---\n\n    ## Same\n\n## Same',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.byKey(const ValueKey('chat-jump-block-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-jump-block-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-jump-block-2')), findsNothing);
+  });
+
+  testWidgets('quoted ATX duplicate keeps code heading occurrences', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'quoted-atx-duplicate-reply',
+            role: 'assistant',
+            content: '> ## Same\n\n    ## Same\n\n## Same',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.byKey(const ValueKey('chat-jump-block-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-jump-block-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-jump-block-2')), findsNothing);
+  });
+
+  testWidgets('thematic break does not shift Setext code occurrences', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'thematic-setext-code-reply',
+            role: 'assistant',
+            content: 'Intro\n* * *\nReal heading\n===\n\n    # Real heading',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    final panel = find.byKey(const ValueKey('chat-jump-panel'));
+    expect(
+      find.descendant(of: panel, matching: find.text('Real heading')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: panel, matching: find.text('Intro')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('heading after list paragraph keeps list container context', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'list-paragraph-heading-reply',
+            role: 'assistant',
+            content: '- Parent\n  Child paragraph\n  ## Nested heading',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('chat-jump-panel')),
+        matching: find.text('Nested heading'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('list heading after blank line keeps nested heading context', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'list-blank-heading-reply',
+            role: 'assistant',
+            content: '- Parent\n\n    ## Nested heading',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('chat-jump-panel')),
+        matching: find.text('Nested heading'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('quoted indented code heading is excluded', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'quoted-indented-code-heading-reply',
+            role: 'assistant',
+            content: '> Quote\n\n>     ## Fake quoted code\n\n## Real heading',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    final panel = find.byKey(const ValueKey('chat-jump-panel'));
+    expect(
+      find.descendant(of: panel, matching: find.text('Fake quoted code')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: panel, matching: find.text('Real heading')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('indented heading continuation does not mask a later heading', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'paragraph-indented-heading-reply',
+            role: 'assistant',
+            content: '# Parent\n\nParagraph\n    ## Repeated\n\n## Repeated',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.byKey(const ValueKey('chat-jump-block-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-jump-block-2')), findsNothing);
+  });
+
+  testWidgets('outline selection belongs only to its message', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'first-outline-message',
+            role: 'assistant',
+            content: '# Shared heading\n\nFirst message body',
+          ),
+          ChatMessage(
+            id: 'second-outline-message',
+            role: 'assistant',
+            content: '# Shared heading\n\nSecond message body',
+          ),
         ],
       ),
     );
@@ -3418,9 +4193,93 @@ Immediately after display math.
     final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
     await tester.tap(find.byKey(const ValueKey('chat-jump')));
     await tester.pumpAndSettle();
+    final panel = find.byKey(const ValueKey('chat-jump-panel'));
+    final messageRows = find.descendant(
+      of: panel,
+      matching: find.byType(ListTile),
+    );
+    await tester.tap(messageRows.first);
+    await tester.pumpAndSettle();
     await tester.tap(find.text(strings.chatJumpParagraphs));
     await tester.pump(const Duration(milliseconds: 250));
-    expect(find.text(strings.chatNoTextMessage), findsOneWidget);
-    expect(find.text(strings.chatEmptyConversation), findsNothing);
+    var headingRow = find.byKey(const ValueKey('chat-jump-block-0'));
+    await tester.tap(headingRow);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+      tester.getSemantics(headingRow).hasFlag(ui.SemanticsFlag.isSelected),
+      isTrue,
+    );
+
+    await tester.tap(find.text(strings.chatJumpMessages));
+    await tester.pumpAndSettle();
+    final updatedMessageRows = find.descendant(
+      of: panel,
+      matching: find.byType(ListTile),
+    );
+    await tester.tap(updatedMessageRows.last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    headingRow = find.byKey(const ValueKey('chat-jump-block-0'));
+    expect(
+      tester.getSemantics(headingRow).hasFlag(ui.SemanticsFlag.isSelected),
+      isTrue,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('reopened outline keeps an explicitly selected short message', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(375, 812));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'long-earlier-reply',
+            role: 'assistant',
+            content:
+                '# Earlier Kyoto heading\n\n${List.generate(12, (i) => "Long reply paragraph $i with enough content to occupy the viewport.").join("\n\n")}',
+          ),
+          ChatMessage(
+            id: 'short-last-reply',
+            role: 'assistant',
+            content: '好的，明天见。',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final panel = find.byKey(const ValueKey('chat-jump-panel'));
+    final messages = find.descendant(
+      of: panel,
+      matching: find.byType(ListTile),
+    );
+    await tester.tap(messages.last);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+    expect(panel, findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(
+      find.descendant(
+        of: panel,
+        matching: find.text(strings.chatJumpNoHeadings),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: panel, matching: find.text('Earlier Kyoto heading')),
+      findsNothing,
+    );
+    expect(tester.takeException(), isNull);
   });
 }

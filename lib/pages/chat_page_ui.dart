@@ -16,12 +16,25 @@ typedef _MarkdownJumpEntry = ({
 // ignore_for_file: invalid_use_of_protected_member
 
 extension _ChatPageUiExt on _ChatPageState {
+  void _clearJumpPanelSelection() {
+    _jumpPanelSelectedConversationId = null;
+    _jumpPanelSelectedMessageId = null;
+    _jumpPanelSelectedHeadingKey = null;
+  }
+
   Future<void> _showChatJumpPanel({required bool wide}) async {
     var section = 0;
     var roleFilter = 0;
-    var selectedMessageId = _currentlyVisibleMessageId();
-    var selectedReplyId =
-        _currentlyVisibleMessageId(assistantOnly: true) ?? _streamingMsgId;
+    final activeId = ref.read(activeConversationIdProvider);
+    final retainedMessageId =
+        _jumpPanelSelectedConversationId == activeId &&
+            (_history.any(
+                  (message) => message.id == _jumpPanelSelectedMessageId,
+                ) ||
+                _streamingMsgId == _jumpPanelSelectedMessageId)
+        ? _jumpPanelSelectedMessageId
+        : null;
+    var selectedMessageId = retainedMessageId ?? _currentlyVisibleMessageId();
     final l = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final viewport = MediaQuery.sizeOf(context);
@@ -35,8 +48,6 @@ extension _ChatPageUiExt on _ChatPageState {
     final maxPanelHeight = (availableViewportHeight * panelHeightFraction)
         .clamp(0.0, 640.0);
     final compactPanel = maxPanelHeight < 280;
-    final constrainedSheetWidth = (viewport.width - 48).clamp(0.0, 640.0);
-    final activeId = ref.read(activeConversationIdProvider);
     final activeConversation = ref
         .read(conversationsProvider)
         .where((item) => item.id == activeId)
@@ -106,8 +117,41 @@ extension _ChatPageUiExt on _ChatPageState {
       return result;
     }
 
+    var selectedHeadingKey =
+        _jumpPanelSelectedHeadingKey ??
+        _headingKeyAtReadingPosition(
+          selectedMessageId,
+          message: jumpMessages()
+              .where((message) => message.id == selectedMessageId)
+              .firstOrNull,
+        );
+
     Widget contents(BuildContext panelContext, StateSetter update) {
+      final panelViewportWidth = MediaQuery.sizeOf(panelContext).width;
+      final constrainedSheetWidth = (panelViewportWidth - 48).clamp(0.0, 640.0);
       final availableMessages = jumpMessages();
+      final selectedOutlineMessage = availableMessages
+          .where((message) => message.id == selectedMessageId)
+          .firstOrNull;
+      if (selectedHeadingKey != null && selectedOutlineMessage != null) {
+        final entries = _markdownJumpEntries(
+          _messageTextForJump(selectedOutlineMessage),
+        );
+        final retainedKeyExists = entries.any(
+          (entry) =>
+              '$selectedMessageId\u0000${entry.needle}\u0000${entry.occurrence}' ==
+              selectedHeadingKey,
+        );
+        if (!retainedKeyExists) {
+          selectedHeadingKey = _headingKeyAtReadingPosition(
+            selectedMessageId,
+            message: selectedOutlineMessage,
+          );
+          if (_jumpPanelSelectedMessageId == selectedMessageId) {
+            _jumpPanelSelectedHeadingKey = selectedHeadingKey;
+          }
+        }
+      }
       List<ChatMessage> filteredMessages(int filter) => availableMessages
           .where(
             (message) =>
@@ -128,8 +172,17 @@ extension _ChatPageUiExt on _ChatPageState {
           _showJumpRetry(message.id, panelRoute: panelRoute);
           return;
         }
+        _jumpPanelSelectedConversationId = activeId;
+        _jumpPanelSelectedMessageId = message.id;
+        _jumpPanelSelectedHeadingKey = null;
         if (panelContext.mounted) {
-          update(() => selectedMessageId = message.id);
+          update(() {
+            selectedMessageId = message.id;
+            selectedHeadingKey = _headingKeyAtReadingPosition(
+              message.id,
+              message: message,
+            );
+          });
         }
         if (!wide && panelContext.mounted && panelRoute?.isCurrent == true) {
           Navigator.of(panelContext).pop();
@@ -161,6 +214,10 @@ extension _ChatPageUiExt on _ChatPageState {
           if (candidates.isNotEmpty &&
               !candidates.any((message) => message.id == selectedMessageId)) {
             selectedMessageId = nearest.first.message.id;
+            selectedHeadingKey = _headingKeyAtReadingPosition(
+              nearest.first.message.id,
+              message: nearest.first.message,
+            );
           }
         });
       }
@@ -173,7 +230,7 @@ extension _ChatPageUiExt on _ChatPageState {
             child: SizedBox(
               width: wide
                   ? 420
-                  : viewport.width >= 600
+                  : panelViewportWidth >= 600
                   ? constrainedSheetWidth
                   : null,
               child: Padding(
@@ -450,8 +507,13 @@ extension _ChatPageUiExt on _ChatPageState {
                                   ))
                           : _buildJumpParagraphs(
                               availableMessages,
-                              selectedReplyId,
-                              (id) => update(() => selectedReplyId = id),
+                              selectedMessageId,
+                              selectedHeadingKey,
+                              wide
+                                  ? 420
+                                  : panelViewportWidth >= 600
+                                  ? (panelViewportWidth - 48).clamp(0.0, 640.0)
+                                  : panelViewportWidth,
                               (id, entry) async {
                                 final panelRoute = ModalRoute.of(panelContext);
                                 if (!await _jumpToChatMessage(id)) {
@@ -459,6 +521,9 @@ extension _ChatPageUiExt on _ChatPageState {
                                     id,
                                     entry: entry,
                                     panelRoute: panelRoute,
+                                    selectionContext: panelContext,
+                                    onSelectionChanged: (key) =>
+                                        update(() => selectedHeadingKey = key),
                                   );
                                   return;
                                 }
@@ -471,9 +536,20 @@ extension _ChatPageUiExt on _ChatPageState {
                                     id,
                                     entry: entry,
                                     panelRoute: panelRoute,
+                                    selectionContext: panelContext,
+                                    onSelectionChanged: (key) =>
+                                        update(() => selectedHeadingKey = key),
                                   );
                                   return;
                                 }
+                                _jumpPanelSelectedConversationId = activeId;
+                                _jumpPanelSelectedMessageId = id;
+                                _jumpPanelSelectedHeadingKey =
+                                    '${id}\u0000${entry.needle}\u0000${entry.occurrence}';
+                                update(() {
+                                  selectedHeadingKey =
+                                      _jumpPanelSelectedHeadingKey;
+                                });
                                 if (!wide &&
                                     panelContext.mounted &&
                                     panelRoute?.isCurrent == true) {
@@ -513,9 +589,7 @@ extension _ChatPageUiExt on _ChatPageState {
         isScrollControlled: true,
         useSafeArea: true,
         backgroundColor: cs.surfaceContainerHigh,
-        constraints: viewport.width >= 600
-            ? BoxConstraints(maxWidth: constrainedSheetWidth)
-            : null,
+        constraints: const BoxConstraints(maxWidth: 640),
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
@@ -528,6 +602,8 @@ extension _ChatPageUiExt on _ChatPageState {
     String messageId, {
     _MarkdownJumpEntry? entry,
     Route<dynamic>? panelRoute,
+    BuildContext? selectionContext,
+    ValueChanged<String?>? onSelectionChanged,
   }) {
     final l = AppLocalizations.of(context)!;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -544,6 +620,18 @@ extension _ChatPageUiExt on _ChatPageState {
                   messageAlreadyPositioned: true,
                 )) {
               return;
+            }
+            _jumpPanelSelectedConversationId = ref.read(
+              activeConversationIdProvider,
+            );
+            _jumpPanelSelectedMessageId = messageId;
+            _jumpPanelSelectedHeadingKey = entry == null
+                ? null
+                : '$messageId\u0000${entry.needle}\u0000${entry.occurrence}';
+            if (panelRoute?.isCurrent == true &&
+                selectionContext?.mounted == true &&
+                mounted) {
+              onSelectionChanged?.call(_jumpPanelSelectedHeadingKey);
             }
             if (panelRoute?.isCurrent == true && mounted) {
               Navigator.of(context).pop();
@@ -595,7 +683,9 @@ extension _ChatPageUiExt on _ChatPageState {
       return liveMessageId ?? _history.lastOrNull?.id;
     final top = viewport.localToGlobal(Offset.zero).dy;
     final bottom = top + viewport.size.height;
+    final center = (top + bottom) / 2;
     String? closest;
+    String? containingCenter;
     var distance = double.infinity;
     final candidates = List<ChatMessage>.of(_history);
     if (liveMessageId != null &&
@@ -612,13 +702,17 @@ extension _ChatPageUiExt on _ChatPageState {
       if (box == null || !box.attached) continue;
       final rect = box.localToGlobal(Offset.zero) & box.size;
       if (rect.bottom <= top || rect.top >= bottom) continue;
-      final nextDistance = (rect.center.dy - (top + bottom) / 2).abs();
+      if (rect.top <= center && rect.bottom >= center) {
+        containingCenter ??= message.id;
+      }
+      final nextDistance = (rect.center.dy - center).abs();
       if (nextDistance < distance) {
         closest = message.id;
         distance = nextDistance;
       }
     }
-    return closest ??
+    return containingCenter ??
+        closest ??
         liveMessageId ??
         _history.reversed
             .where((message) => !assistantOnly || message.role != 'user')
@@ -626,414 +720,543 @@ extension _ChatPageUiExt on _ChatPageState {
             ?.id;
   }
 
+  String? _headingKeyAtReadingPosition(
+    String? messageId, {
+    ChatMessage? message,
+  }) {
+    if (messageId == null || !_chatScrollController.hasClients) return null;
+    final viewport =
+        _chatScrollController.position.context.notificationContext
+                ?.findRenderObject()
+            as RenderBox?;
+    final messageContext = _messageKeys[messageId]?.currentContext;
+    final messageRender = messageContext?.findRenderObject();
+    if (viewport == null ||
+        !viewport.attached ||
+        messageRender == null ||
+        !messageRender.attached) {
+      return null;
+    }
+
+    final markdown = _jumpMarkdownKeys[messageId];
+    if (markdown == null || markdown.isEmpty) return null;
+    final paragraphs = <RenderParagraph>[];
+    void visit(RenderObject object) {
+      if (object is RenderParagraph) paragraphs.add(object);
+      object.visitChildren(visit);
+    }
+
+    for (final key in markdown.values) {
+      final object = key.currentContext?.findRenderObject();
+      if (object != null) visit(object);
+    }
+    if (paragraphs.isEmpty) return null;
+    bool isInsideNonHeadingBlock(RenderObject object) {
+      RenderObject? current = object.parent;
+      while (current != null && !identical(current, messageRender)) {
+        if (current is RenderTable || current is RenderSourceAtom) return true;
+        current = current.parent;
+      }
+      return false;
+    }
+
+    final headingParagraphs = paragraphs
+        .where((paragraph) => !isInsideNonHeadingBlock(paragraph))
+        .toList();
+
+    final targetMessage =
+        message ?? _history.where((item) => item.id == messageId).firstOrNull;
+    if (targetMessage == null) return null;
+    final entries = _markdownJumpEntries(_messageTextForJump(targetMessage))
+        .where((entry) => entry.kind.startsWith('H'))
+        .toList();
+    final viewportTop = viewport.localToGlobal(Offset.zero).dy;
+    final viewportCenter = viewportTop + viewport.size.height / 2;
+    _MarkdownJumpEntry? closestEntry;
+    var distance = double.infinity;
+    for (final entry in entries) {
+      final needle = _normalizeJumpText(SourceProjection(entry.needle).plain);
+      final matches = headingParagraphs
+          .where(
+            (paragraph) =>
+                _normalizeJumpText(paragraph.text.toPlainText()) == needle,
+          )
+          .toList();
+      if (entry.occurrence >= matches.length) continue;
+      final paragraph = matches[entry.occurrence];
+      final top = paragraph.localToGlobal(Offset.zero).dy;
+      final candidateDistance = (top - viewportCenter).abs();
+      if (candidateDistance < distance) {
+        closestEntry = entry;
+        distance = candidateDistance;
+      }
+    }
+    if (closestEntry == null) return null;
+    return '$messageId\u0000${closestEntry.needle}\u0000${closestEntry.occurrence}';
+  }
+
   Widget _buildJumpParagraphs(
     List<ChatMessage> messages,
-    String? selectedReplyId,
-    ValueChanged<String> onReplySelected,
+    String? selectedMessageId,
+    String? selectedHeadingKey,
+    double availableWidth,
     Future<void> Function(String messageId, _MarkdownJumpEntry entry) onJump,
   ) {
-    final replies = messages
-        .where((message) => message.role != 'user')
-        .toList();
-    final reply =
-        replies.where((message) => message.id == selectedReplyId).firstOrNull ??
-        replies.lastOrNull;
-    final replyText = reply == null ? '' : _messageTextForJump(reply);
-    if (reply == null) {
+    final message = messages
+        .where((item) => item.id == selectedMessageId)
+        .firstOrNull;
+    final messageText = message == null ? '' : _messageTextForJump(message);
+    if (message == null) {
       return Center(
         child: Text(
           messages.isEmpty
               ? AppLocalizations.of(context)!.chatEmptyConversation
-              : AppLocalizations.of(context)!.chatNoTextMessage,
+              : AppLocalizations.of(context)!.chatJumpNoHeadings,
         ),
       );
     }
-    if (replyText.trim().isEmpty) {
+    if (message.role == 'user') {
       return Center(
-        child: Text(AppLocalizations.of(context)!.chatNoTextMessage),
+        child: Text(AppLocalizations.of(context)!.chatJumpNoHeadings),
       );
     }
-    final entries = _markdownJumpEntries(replyText);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        DropdownButton<String>(
-          isExpanded: true,
-          value: reply.id,
-          dropdownColor: StroomMenuStyle.surface(context),
-          borderRadius: StroomMenuStyle.borderRadius,
-          items: [
-            for (final item in replies)
-              DropdownMenuItem(
-                value: item.id,
-                child: ConstrainedText(
-                  _jumpReplyLabel(item),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+    final entries = _markdownJumpEntries(messageText);
+    if (entries.isEmpty) {
+      return Center(
+        child: Text(AppLocalizations.of(context)!.chatJumpNoHeadings),
+      );
+    }
+    final indent = availableWidth < 360 ? 12.0 : 16.0;
+    return LayoutBuilder(
+      builder: (context, constraints) => ListView.builder(
+        itemCount: entries.length,
+        itemBuilder: (context, index) {
+          final entry = entries[index];
+          final key =
+              '${message.id}\u0000${entry.needle}\u0000${entry.occurrence}';
+          final selected = key == selectedHeadingKey;
+          final size = (18 - entry.depth).clamp(13, 18).toDouble();
+          final weight = switch (entry.depth) {
+            0 || 1 => FontWeight.w600,
+            2 || 3 => FontWeight.w500,
+            _ => FontWeight.w400,
+          };
+          return Semantics(
+            key: ValueKey('chat-jump-block-$index'),
+            selected: selected,
+            child: Material(
+              color: selected
+                  ? Theme.of(context).colorScheme.primaryContainer
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(10),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () {
+                  onJump(message.id, entry);
+                },
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: Padding(
+                    padding: EdgeInsetsDirectional.only(
+                      start: entry.depth * indent,
+                    ),
+                    child: Row(
+                      children: [
+                        if (selected)
+                          Container(
+                            width: 3,
+                            height: 20,
+                            margin: const EdgeInsetsDirectional.only(end: 9),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.primary,
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                          )
+                        else
+                          const SizedBox(width: 12),
+                        Expanded(
+                          child: ChatJumpSummary(
+                            entry.label,
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontSize: size,
+                              fontWeight: weight,
+                              color: Theme.of(context).colorScheme.onSurface,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-          ],
-          onChanged: (value) {
-            if (value != null) onReplySelected(value);
-          },
-        ),
-        Expanded(
-          child: ListView.builder(
-            itemCount: entries.length,
-            itemBuilder: (context, index) {
-              final entry = entries[index];
-              return ListTile(
-                key: ValueKey('chat-jump-block-$index'),
-                dense: true,
-                leading: Icon(_jumpKindIcon(entry.kind)),
-                title: ChatJumpSummary(
-                  '${entry.kind.startsWith('H') ? '${entry.kind}  ' : ''}${'  ' * entry.depth}${entry.label}',
-                  maxLines: 1,
-                ),
-                onTap: () => onJump(reply.id, entry),
-              );
-            },
-          ),
-        ),
-      ],
+            ),
+          );
+        },
+      ),
     );
   }
 
   List<_MarkdownJumpEntry> _markdownJumpEntries(String markdown) {
-    final codeSources = _markdownCodeSources(markdown);
-    var codeSourceIndex = 0;
-    final lines = markdown.replaceAll('\r\n', '\n').split('\n');
-    String? matchingRenderedCodeSource(String fallback) {
-      final parsed = codeSources.elementAtOrNull(codeSourceIndex);
-      if (parsed != null &&
-          _plainJumpText(parsed) == _plainJumpText(fallback)) {
-        codeSourceIndex++;
-        return parsed;
-      }
-      return null;
-    }
-
-    bool hasRenderedIndentedCodeAt(int start) {
-      final code = <String>[];
-      var cursor = start;
-      while (cursor < lines.length) {
-        final candidate = _stripMarkdownContainerPrefixes(lines[cursor]);
-        if (candidate.startsWith('    ') || candidate.startsWith('\t')) {
-          code.add(candidate.replaceFirst(RegExp(r'^(?:    |\t)'), ''));
-          cursor++;
-          continue;
-        }
-        if (candidate.trim().isEmpty && code.isNotEmpty) {
-          var next = cursor + 1;
-          while (next < lines.length &&
-              _stripMarkdownContainerPrefixes(lines[next]).trim().isEmpty) {
-            next++;
-          }
-          if (next < lines.length) {
-            final nextLine = _stripMarkdownContainerPrefixes(lines[next]);
-            if (nextLine.startsWith('    ') || nextLine.startsWith('\t')) {
-              code.add('');
-              cursor++;
-              continue;
-            }
-          }
-        }
-        break;
-      }
-      final parsed = codeSources.elementAtOrNull(codeSourceIndex);
-      return parsed != null &&
-          _plainJumpText(parsed) == _plainJumpText(code.join('\n'));
-    }
-
+    final document = Plusparse.parse(ChatMarkdown.prepareSource(markdown));
     final entries = <_MarkdownJumpEntry>[];
     final occurrences = <String, int>{};
-    var tableOrdinal = 0;
-    var headingDepth = 0;
-    var i = 0;
-    while (i < lines.length) {
-      var raw = lines[i];
-      var containerRaw = _stripMarkdownContainerPrefixes(raw);
-      final mathPrefix = _singleLineMathPrefix(containerRaw);
-      final trimmedContainer = containerRaw.trim();
-      if (mathPrefix != null && mathPrefix.length < trimmedContainer.length) {
-        final prefixIndex = raw.indexOf(containerRaw);
-        final containerPrefix = prefixIndex < 0
-            ? ''
-            : raw.substring(0, prefixIndex);
-        lines[i] = '$containerPrefix$mathPrefix';
-        lines.insert(
-          i + 1,
-          '$containerPrefix${trimmedContainer.substring(mathPrefix.length).trim()}',
-        );
-        raw = lines[i];
-        containerRaw = _stripMarkdownContainerPrefixes(raw);
+
+    String inlineText(
+      List<MdNode> nodes, {
+      bool renderInlineObjectsAsText = false,
+    }) => nodes.map((node) {
+      return switch (node) {
+        MdText(:final text) => text,
+        MdInlineCode(:final text) => text,
+        MdInlineLatex(:final tex) => renderInlineObjectsAsText ? tex : '\uFFFC',
+        MdImage(:final alt) => renderInlineObjectsAsText ? alt : '\uFFFC',
+        MdSourceTag(:final id) => id,
+        MdFootnoteReference(:final number) =>
+          renderInlineObjectsAsText ? '$number' : '\uFFFC',
+        MdLineBreak() => ' ',
+        MdBold(:final children) ||
+        MdItalic(:final children) ||
+        MdStrike(:final children) ||
+        MdUnderline(:final children) ||
+        MdSuperscript(:final children) ||
+        MdSubscript(:final children) ||
+        MdHighlight(:final children) ||
+        MdLink(:final children) => inlineText(
+          children,
+          renderInlineObjectsAsText: renderInlineObjectsAsText,
+        ),
+        _ => '',
+      };
+    }).join();
+
+    String normalized(String text) =>
+        _normalizeJumpText(SourceProjection(text).plain);
+
+    int quoteDepth(String source) {
+      var candidate = source.trimLeft();
+      var depth = 0;
+      while (candidate.startsWith('>')) {
+        depth++;
+        candidate = candidate.substring(1).trimLeft();
       }
-      final line = containerRaw.trim();
-      if (line.isEmpty) {
-        i++;
+      return depth;
+    }
+
+    String stripQuotePrefixes(String source) {
+      var result = source;
+      while (result.trimLeft().startsWith('>')) {
+        final leading = result.length - result.trimLeft().length;
+        final quote = result.trimLeft();
+        result =
+            result.substring(0, leading) +
+            quote.replaceFirst(RegExp(r'^>[ \t]?'), '');
+      }
+      return result;
+    }
+
+    bool isSpacedThematicBreak(String source) {
+      final compact = source.replaceAll(RegExp(r'\s'), '');
+      return RegExp(r'^\*{3,}$').hasMatch(compact) ||
+          RegExp(r'^_{3,}$').hasMatch(compact) ||
+          (source.contains(RegExp(r'\s')) &&
+              RegExp(r'^-{3,}$').hasMatch(compact));
+    }
+
+    final indentedCodeHeadingCandidates = <String, List<int>>{};
+    final sourceHeadingOccurrences = <String, int>{};
+    final realSourceHeadingCounts = <String, int>{};
+    final listContentColumns = <int>[];
+    final sourceLines = markdown.replaceAll('\r\n', '\n').split('\n');
+    String? codeFenceCharacter;
+    var codeFenceLength = 0;
+    var blankBeforeLine = false;
+    for (var sourceIndex = 0; sourceIndex < sourceLines.length; sourceIndex++) {
+      final sourceLine = sourceLines[sourceIndex];
+      final leadingSpaces = sourceLine.length - sourceLine.trimLeft().length;
+      final trimmed = sourceLine.trimLeft();
+      final listSourceLine = stripQuotePrefixes(sourceLine);
+      final listSourceTrimmed = listSourceLine.trimLeft();
+      final listSourceIndent = listSourceLine.length - listSourceTrimmed.length;
+      final containerText = _stripMarkdownContainerPrefixes(sourceLine);
+      final containerTrimmed = containerText.trimLeft();
+      final containerIndent =
+          containerText.length - containerText.trimLeft().length;
+      if (containerText.trim().isEmpty) {
+        blankBeforeLine = true;
         continue;
       }
-      final depth = headingDepth <= 1 ? 0 : headingDepth - 1;
-      var entryDepth = depth;
-      String kind;
-      String needle;
-      String? display;
-      int? tableIndex;
-      final containerLine = line;
-      if (RegExp(r'^#{1,6}\s+').hasMatch(containerLine)) {
-        final level = RegExp(r'^#+')
-            .firstMatch(containerLine)!
+      if (codeFenceCharacter case final fence?) {
+        final run = RegExp('^${RegExp.escape(fence)}+')
+            .firstMatch(listSourceTrimmed);
+        if (listSourceIndent <= 3 &&
+            run != null &&
+            run.group(0)!.length >= codeFenceLength &&
+            listSourceTrimmed.substring(run.group(0)!.length).trim().isEmpty) {
+          codeFenceCharacter = null;
+        }
+        continue;
+      }
+      if (isSpacedThematicBreak(trimmed)) {
+        blankBeforeLine = false;
+        continue;
+      }
+      final opening = RegExp(r'^(`{3,}|~{3,})').firstMatch(listSourceTrimmed);
+      if (listSourceIndent <= 3 && opening != null) {
+        codeFenceCharacter = opening.group(0)![0];
+        codeFenceLength = opening.group(0)!.length;
+        blankBeforeLine = false;
+        continue;
+      }
+
+      while (listContentColumns.isNotEmpty &&
+          listSourceIndent < listContentColumns.last) {
+        listContentColumns.removeLast();
+      }
+      final parentListContentColumn = listContentColumns.lastOrNull;
+      final listMarker = RegExp(r'^(?:[-+*]|\d{1,9}[.)])([ \t]+)')
+          .firstMatch(listSourceTrimmed);
+      if (listMarker != null) {
+        listContentColumns.add(
+          listSourceIndent +
+              listSourceTrimmed.substring(0, listMarker.end).length,
+        );
+      }
+
+      var headingText = _stripMarkdownContainerPrefixes(sourceLine).trimLeft();
+      var heading = RegExp(r'^#{1,6}\s+(.+?)\s*#*\s*$').firstMatch(headingText);
+      if (heading == null && listMarker != null) {
+        final listHeadingText = listSourceTrimmed
+            .replaceFirst(RegExp(r'^(?:[-+*]|\d{1,9}[.)])([ \t]+)'), '')
+            .trimLeft();
+        final listHeading = RegExp(r'^#{1,6}\s+(.+?)\s*#*\s*$')
+            .firstMatch(listHeadingText);
+        if (listHeading != null) {
+          headingText = listHeadingText;
+          heading = listHeading;
+        }
+      }
+      if ((containerIndent >= 4 || containerText.startsWith('\t')) &&
+          heading != null) {
+        final listContentColumn = listContentColumns.lastOrNull;
+        final nestedInList =
+            parentListContentColumn != null &&
+            containerIndent >= parentListContentColumn &&
+            !(blankBeforeLine &&
+                containerIndent >= parentListContentColumn + 4);
+        final keyText = normalized(heading.group(1)!);
+        final headingLevel = RegExp(r'^#+')
+            .firstMatch(headingText)!
             .group(0)!
             .length;
-        kind = 'H$level';
-        headingDepth = level;
-        entryDepth = level - 1;
-        needle = containerLine
-            .replaceFirst(RegExp(r'^#{1,6}\s+'), '')
-            .replaceFirst(RegExp(r'\s+#+\s*$'), '')
-            .trim();
-        i++;
-      } else if (i + 1 < lines.length &&
-          RegExp(r'^ {0,3}(?:=+|-+)\s*$')
-              .hasMatch(_stripMarkdownContainerPrefixes(lines[i + 1]))) {
-        kind =
-            _stripMarkdownContainerPrefixes(lines[i + 1].trim()).startsWith('=')
-            ? 'H1'
-            : 'H2';
-        headingDepth = kind == 'H1' ? 1 : 2;
-        entryDepth = headingDepth - 1;
-        needle = containerLine;
-        i += 2;
-      } else if ((containerRaw.startsWith('    ') ||
-              containerRaw.startsWith('\t')) &&
-          hasRenderedIndentedCodeAt(i)) {
-        final code = <String>[];
-        while (i < lines.length) {
-          final codeLine = _stripMarkdownContainerPrefixes(lines[i]);
-          if (codeLine.startsWith('    ') || codeLine.startsWith('\t')) {
-            code.add(codeLine.replaceFirst(RegExp(r'^(?:    |\t)'), ''));
-            i++;
-            continue;
-          }
-          if (codeLine.trim().isEmpty) {
-            var next = i + 1;
-            while (next < lines.length &&
-                _stripMarkdownContainerPrefixes(lines[next]).trim().isEmpty) {
-              next++;
-            }
-            if (next < lines.length) {
-              final nextLine = _stripMarkdownContainerPrefixes(lines[next]);
-              if (nextLine.startsWith('    ') || nextLine.startsWith('\t')) {
-                code.add('');
-                i++;
-                continue;
-              }
-            }
-          }
-          break;
+        final sourceKey = '$keyText|H$headingLevel';
+        final occurrence = sourceHeadingOccurrences[sourceKey] ?? 0;
+        if (!nestedInList &&
+            (blankBeforeLine ||
+                sourceIndex == 0 ||
+                listContentColumn != null)) {
+          indentedCodeHeadingCandidates
+              .putIfAbsent(sourceKey, () => <int>[])
+              .add(occurrence);
         }
-        final fallbackCode = code.join('\n');
-        final parsedCode = matchingRenderedCodeSource(fallbackCode);
-        kind = parsedCode == null ? 'Paragraph' : 'Code';
-        needle = parsedCode ?? fallbackCode;
-        display = parsedCode == null
-            ? null
-            : fallbackCode.split('\n').firstOrNull;
-      } else if (containerLine.startsWith('```') ||
-          containerLine.startsWith('~~~')) {
-        final opening = RegExp(r'^(`{3,}|~{3,})').firstMatch(containerLine);
-        final fence = opening?.group(0) ?? containerLine.substring(0, 3);
-        final code = <String>[];
-        bool isClosingFence(String sourceLine) {
-          final candidate = _stripMarkdownContainerPrefixes(sourceLine)
-              .trimLeft();
-          var runLength = 0;
-          while (runLength < candidate.length &&
-              candidate[runLength] == fence[0]) {
-            runLength++;
-          }
-          return runLength >= fence.length &&
-              candidate.substring(runLength).trim().isEmpty;
-        }
-
-        i++;
-        while (i < lines.length && !isClosingFence(lines[i])) {
-          code.add(_stripMarkdownContainerPrefixes(lines[i]));
-          i++;
-        }
-        final fallbackCode = code.join('\n');
-        final parsedCode = matchingRenderedCodeSource(fallbackCode);
-        kind = parsedCode == null ? 'Paragraph' : 'Code';
-        needle = parsedCode ?? fallbackCode;
-        display = parsedCode == null
-            ? null
-            : fallbackCode.split('\n').firstOrNull;
-        if (i < lines.length) i++;
-      } else if (containerLine.startsWith(r'$$') ||
-          containerLine.startsWith(r'\[')) {
-        final close = containerLine.startsWith(r'$$') ? r'$$' : r'\]';
-        final formula = <String>[];
-        final closedOnOpeningLine = containerLine.indexOf(close, 2) >= 2;
-        final remainder = containerLine
-            .substring(2)
-            .replaceAll(close, '')
-            .trim();
-        if (remainder.isNotEmpty) formula.add(remainder);
-        i++;
-        if (!closedOnOpeningLine) {
-          while (i < lines.length &&
-              !_stripMarkdownContainerPrefixes(lines[i])
-                  .trim()
-                  .contains(close)) {
-            final formulaLine = _stripMarkdownContainerPrefixes(lines[i])
-                .trim();
-            if (formulaLine.isNotEmpty) formula.add(formulaLine);
-            i++;
-          }
-          if (i < lines.length) {
-            final end = _stripMarkdownContainerPrefixes(lines[i])
-                .trim()
-                .replaceAll(close, '')
-                .trim();
-            if (end.isNotEmpty) formula.add(end);
-            i++;
-          }
-        }
-        kind = 'Formula';
-        needle = formula.join(' ');
-      } else if (containerLine.startsWith(r'\begin{')) {
-        final formula = <String>[];
-        var source = '';
-        while (i < lines.length) {
-          final sourceLine = _stripMarkdownContainerPrefixes(lines[i]);
-          final combined = source.isEmpty ? sourceLine : '$source\n$sourceLine';
-          final closeEnd = _matchingEnvironmentClose(combined);
-          if (closeEnd != null) {
-            final lineStart = source.isEmpty ? 0 : source.length + 1;
-            final lineEnd = (closeEnd - lineStart)
-                .clamp(0, sourceLine.length)
-                .toInt();
-            formula.add(sourceLine.substring(0, lineEnd).trim());
-            final suffix = sourceLine.substring(lineEnd).trim();
-            if (suffix.isNotEmpty) lines.insert(i + 1, suffix);
-            i++;
+        sourceHeadingOccurrences[sourceKey] = occurrence + 1;
+      } else if (heading != null) {
+        final keyText = normalized(heading.group(1)!);
+        final headingLevel = RegExp(r'^#+')
+            .firstMatch(headingText)!
+            .group(0)!
+            .length;
+        final sourceKey = '$keyText|H$headingLevel';
+        sourceHeadingOccurrences[sourceKey] =
+            (sourceHeadingOccurrences[sourceKey] ?? 0) + 1;
+        realSourceHeadingCounts[sourceKey] =
+            (realSourceHeadingCounts[sourceKey] ?? 0) + 1;
+      } else if ((containerIndent < 4 ||
+              (listContentColumns.isNotEmpty &&
+                  listSourceIndent >= listContentColumns.last)) &&
+          !containerTrimmed.startsWith('#')) {
+        final setextLines = <String>[
+          _stripMarkdownContainerPrefixes(sourceLine).trim(),
+        ];
+        final startQuoteDepth = quoteDepth(sourceLine);
+        for (
+          var cursor = sourceIndex + 1;
+          cursor < sourceLines.length;
+          cursor++
+        ) {
+          final candidate = sourceLines[cursor];
+          final candidateListSource = stripQuotePrefixes(candidate);
+          final candidateListTrimmed = candidateListSource.trimLeft();
+          final candidateListIndent =
+              candidateListSource.length - candidateListTrimmed.length;
+          final candidateContainer = _stripMarkdownContainerPrefixes(candidate);
+          final candidateContainerIndent =
+              candidateContainer.length - candidateContainer.trimLeft().length;
+          final candidateContinuesList =
+              listContentColumns.isNotEmpty &&
+              candidateListIndent >= listContentColumns.last;
+          if (candidateContainer.trim().isEmpty ||
+              (candidateContainerIndent >= 4 && !candidateContinuesList) ||
+              quoteDepth(candidate) != startQuoteDepth ||
+              isSpacedThematicBreak(candidate.trim())) {
             break;
           }
-          formula.add(sourceLine.trim());
-          source = combined;
-          i++;
-        }
-        kind = 'Formula';
-        needle = formula.join(' ');
-      } else if (RegExp(r'^(?:[-+*]|\d+[.)])\s+').hasMatch(containerLine)) {
-        kind = 'Paragraph';
-        needle = containerLine
-            .replaceFirst(RegExp(r'^(?:[-+*]|\d+[.)])\s+'), '')
-            .replaceFirst(RegExp(r'^(?:\[[xX ]\]|\([xX ]\))\s+'), '');
-        i++;
-      } else if (containerLine.contains('|') &&
-          i + 1 < lines.length &&
-          _stripMarkdownContainerPrefixes(lines[i + 1]).contains('|') &&
-          RegExp(r'^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$')
-              .hasMatch(_stripMarkdownContainerPrefixes(lines[i + 1]))) {
-        final cells = containerLine
-            .split('|')
-            .map((cell) => cell.trim())
-            .where(
-              (cell) => cell.isNotEmpty && !RegExp(r'^:?-+:?$').hasMatch(cell),
-            )
-            .toList();
-        kind = 'Table';
-        tableIndex = tableOrdinal++;
-        needle = cells.firstOrNull ?? '';
-        display = cells.join(' · ');
-        i++;
-        while (i < lines.length &&
-            _stripMarkdownContainerPrefixes(lines[i]).contains('|')) {
-          i++;
-        }
-      } else {
-        final block = <String>[];
-        while (i < lines.length && lines[i].trim().isNotEmpty) {
-          final candidate = lines[i].trim();
-          final candidateContent = _stripMarkdownContainerPrefixes(candidate);
-          final candidateAfterQuote = candidate.replaceFirst(
-            RegExp(r'^(?:>\s*)+'),
-            '',
-          );
-          if (block.isNotEmpty &&
-              (RegExp(r'^#{1,6}\s+').hasMatch(candidateContent) ||
-                  candidateContent.startsWith('```') ||
-                  candidateContent.startsWith('|') ||
-                  candidateContent.startsWith(r'\begin{') ||
-                  hasRenderedIndentedCodeAt(i) ||
-                  candidateContent.startsWith(r'$$') ||
-                  candidateContent.startsWith(r'\[') ||
-                  RegExp(r'^(?:[-+*]|\d+[.)])\s+')
-                      .hasMatch(candidateAfterQuote)))
+          final clean = candidateContainer.trim();
+          if (RegExp(r'^=+\s*$').hasMatch(clean) ||
+              RegExp(r'^-+\s*$').hasMatch(clean)) {
+            final level = clean.startsWith('=') ? 1 : 2;
+            final sourceKey = '${normalized(setextLines.join(' '))}|H$level';
+            sourceHeadingOccurrences[sourceKey] =
+                (sourceHeadingOccurrences[sourceKey] ?? 0) + 1;
+            realSourceHeadingCounts[sourceKey] =
+                (realSourceHeadingCounts[sourceKey] ?? 0) + 1;
+            sourceIndex = cursor;
             break;
-          block.add(
-            _stripMarkdownContainerPrefixes(candidate)
-                .replaceFirst(RegExp(r'^(?:\[[xX ]\]|\([xX ]\))\s+'), ''),
-          );
-          i++;
+          }
+          if (RegExp(r'^(?:#{1,6}\s+|[-+*]\s+|\d+[.)]\s+|```|~~~|\|)')
+              .hasMatch(clean)) {
+            break;
+          }
+          setextLines.add(clean);
         }
-        kind = 'Paragraph';
-        needle = block.join(' ');
       }
-      if (needle.isNotEmpty) {
-        final matchGroup =
-            kind == 'Table' || kind == 'Formula' || kind == 'Code'
-            ? kind
-            : 'Text';
-        final normalizedText = matchGroup == 'Text'
-            ? _normalizeJumpText(SourceProjection(needle).plain)
-            : _plainJumpText(needle);
-        final normalized = '$matchGroup:$normalizedText';
-        final occurrence = occurrences[normalized] ?? 0;
-        occurrences[normalized] = occurrence + 1;
-        entries.add((
-          label: display ?? _plainJumpText(needle),
-          needle: needle,
-          kind: kind,
-          depth: entryDepth,
-          occurrence: occurrence,
-          tableIndex: tableIndex,
-        ));
-      }
+      blankBeforeLine = false;
     }
-    return entries;
-  }
+    final headingOccurrences = <String, int>{};
+    final astHeadingCounts = <String, int>{};
 
-  List<String> _markdownCodeSources(String markdown) {
-    final code = <String>[];
-    void visit(List<MdNode> nodes) {
+    void countHeadings(List<MdNode> nodes) {
       for (final node in nodes) {
         switch (node) {
-          case MdCodeBlock(code: final source):
-            code.add(source);
+          case MdHeading(:final level, :final children):
+            final key = '${normalized(inlineText(children).trim())}|H$level';
+            astHeadingCounts[key] = (astHeadingCounts[key] ?? 0) + 1;
           case MdBlockQuote(:final children):
-            visit(children);
-          case MdUnorderedList(:final items):
+            countHeadings(children);
+          case MdUnorderedList(:final items) || MdOrderedList(:final items):
             for (final item in items) {
-              visit(item.children);
+              countHeadings(item.children);
             }
-          case MdOrderedList(:final items):
-            for (final item in items) {
-              visit(item.children);
-            }
-          case MdCheckbox(:final children):
-            visit(children);
-          case MdRadio(:final children):
-            visit(children);
           default:
             break;
         }
       }
     }
 
-    visit(Plusparse.parse(ChatMarkdown.prepareSource(markdown)).children);
-    return code;
+    countHeadings(document.children);
+    final indentedCodeHeadingOccurrences = <String, Set<int>>{};
+    for (final candidateEntry in indentedCodeHeadingCandidates.entries) {
+      final extraHeadingCount =
+          (astHeadingCounts[candidateEntry.key] ?? 0) -
+          (realSourceHeadingCounts[candidateEntry.key] ?? 0);
+      if (extraHeadingCount <= 0) continue;
+      indentedCodeHeadingOccurrences[candidateEntry.key] = candidateEntry.value
+          .take(extraHeadingCount)
+          .toSet();
+    }
+
+    void countText(String text) {
+      final keyText = normalized(text);
+      if (keyText.isEmpty) return;
+      final key = 'Text:$keyText';
+      occurrences[key] = (occurrences[key] ?? 0) + 1;
+    }
+
+    bool isInlineNode(MdNode node) => switch (node) {
+      MdText() ||
+      MdInlineCode() ||
+      MdInlineLatex() ||
+      MdImage() ||
+      MdSourceTag() ||
+      MdFootnoteReference() ||
+      MdLineBreak() ||
+      MdBold() ||
+      MdItalic() ||
+      MdStrike() ||
+      MdUnderline() ||
+      MdSuperscript() ||
+      MdSubscript() ||
+      MdHighlight() ||
+      MdLink() => true,
+      _ => false,
+    };
+
+    void visit(List<MdNode> nodes) {
+      for (final node in nodes) {
+        switch (node) {
+          case MdHeading(:final level, :final children):
+            final needle = inlineText(children).trim();
+            final keyText = normalized(needle);
+            if (keyText.isNotEmpty) {
+              final sourceKey = '$keyText|H$level';
+              final headingOccurrence = headingOccurrences[sourceKey] ?? 0;
+              headingOccurrences[sourceKey] = headingOccurrence + 1;
+              if (indentedCodeHeadingOccurrences[sourceKey]?.contains(
+                    headingOccurrence,
+                  ) ==
+                  true) {
+                final occurrenceKey = 'Text:$keyText';
+                occurrences[occurrenceKey] =
+                    (occurrences[occurrenceKey] ?? 0) + 1;
+                break;
+              }
+              final key = 'Text:$keyText';
+              final occurrence = occurrences[key] ?? 0;
+              occurrences[key] = occurrence + 1;
+              entries.add((
+                label: _normalizeJumpText(
+                  inlineText(children, renderInlineObjectsAsText: true).trim(),
+                ),
+                needle: inlineText(children).trim(),
+                kind: 'H$level',
+                depth: level,
+                occurrence: occurrence,
+                tableIndex: null,
+              ));
+            }
+          case MdParagraph(:final children):
+            countText(inlineText(children));
+          case MdBlockQuote(:final children):
+            visit(children);
+          case MdUnorderedList(:final items) || MdOrderedList(:final items):
+            for (final item in items) {
+              final inlineChildren = item.children
+                  .where(isInlineNode)
+                  .toList(growable: false);
+              if (inlineChildren.isNotEmpty) {
+                countText(inlineText(inlineChildren));
+              }
+              visit(
+                item.children.where((node) => !isInlineNode(node)).toList(),
+              );
+            }
+          case MdCheckbox(:final children) || MdRadio(:final children):
+            countText(inlineText(children));
+          default:
+            // Tables, code blocks and other non-text blocks do not provide
+            // heading targets or consume paragraph occurrences.
+            break;
+        }
+      }
+    }
+
+    visit(document.children);
+    if (entries.isEmpty) return entries;
+    final firstDepth = entries
+        .map((entry) => entry.depth)
+        .reduce((a, b) => a < b ? a : b);
+    return entries
+        .map(
+          (entry) => (
+            label: entry.label,
+            needle: entry.needle,
+            kind: entry.kind,
+            depth: entry.depth - firstDepth,
+            occurrence: entry.occurrence,
+            tableIndex: entry.tableIndex,
+          ),
+        )
+        .toList(growable: false);
   }
 
   String _stripMarkdownContainerPrefixes(String line) {
@@ -1053,45 +1276,6 @@ extension _ChatPageUiExt on _ChatPageState {
       if (result == previous) return result;
     }
   }
-
-  String? _singleLineMathPrefix(String raw) {
-    final line = raw.trim();
-    int? end;
-    if (line.startsWith(r'$$')) {
-      final close = line.indexOf(r'$$', 2);
-      if (close >= 2) end = close + 2;
-    } else if (line.startsWith(r'\[')) {
-      final close = line.indexOf(r'\]', 2);
-      if (close >= 2) end = close + 2;
-    } else if (line.startsWith(r'\begin{')) {
-      end = _matchingEnvironmentClose(line);
-    }
-    if (end == null || line.substring(end).trim().isEmpty) return null;
-    return line.substring(0, end).trimRight();
-  }
-
-  int? _matchingEnvironmentClose(String source) {
-    final tokens = RegExp(r'\\(begin|end)\{([^}]+)\}').allMatches(source);
-    final stack = <String>[];
-    for (final token in tokens) {
-      final environment = token.group(2)!;
-      if (token.group(1) == 'begin') {
-        stack.add(environment);
-      } else if (stack.isNotEmpty && stack.last == environment) {
-        stack.removeLast();
-        if (stack.isEmpty) return token.end;
-      }
-    }
-    return null;
-  }
-
-  IconData _jumpKindIcon(String kind) => switch (kind) {
-    'Code' => Icons.code,
-    'Table' => Icons.table_chart_outlined,
-    'Formula' => Icons.functions,
-    'Paragraph' => Icons.short_text,
-    _ => Icons.title,
-  };
 
   String _normalizeJumpText(String value) =>
       value.replaceAll(RegExp(r'\s+'), ' ').trim();
@@ -1234,6 +1418,9 @@ extension _ChatPageUiExt on _ChatPageState {
       clearFailedMessageHighlight();
       return false;
     }
+    final selectedParagraph = entry.occurrence < matches.length
+        ? matches[entry.occurrence]
+        : null;
     final RenderBox? targetRender = entry.kind == 'Table'
         ? table
         : entry.kind == 'Formula'
@@ -1244,9 +1431,7 @@ extension _ChatPageUiExt on _ChatPageState {
         ? (entry.occurrence < codeMatches.length
               ? codeMatches[entry.occurrence]
               : null)
-        : (entry.occurrence < matches.length
-              ? matches[entry.occurrence]
-              : null);
+        : selectedParagraph;
     if (targetRender == null) {
       clearFailedMessageHighlight();
       return false;
@@ -1473,6 +1658,7 @@ extension _ChatPageUiExt on _ChatPageState {
     if (notification is ScrollStartNotification) {
       if (notification.dragDetails != null) {
         _userIsDragging = true;
+        if (notification.depth == 0) _clearJumpPanelSelection();
         // A drag takes control away from a content-growth follow that was
         // waiting for a programmatic animation to settle.
         _pendingContentGrowthFollow = false;
@@ -1487,7 +1673,9 @@ extension _ChatPageUiExt on _ChatPageState {
           _streamingMsgId != null) {
         _keptOpenTurnId = _streamingMsgId;
       }
-      if (notification.direction != ScrollDirection.idle) {
+      if (notification.depth == 0 &&
+          notification.direction != ScrollDirection.idle) {
+        _clearJumpPanelSelection();
         // Wheel and other user scrolls do not carry dragDetails on the
         // ScrollStartNotification. They still take control from a pending
         // follow, which was retained across a programmatic animation.
@@ -3110,10 +3298,11 @@ class _RenameConversationDialogState extends State<_RenameConversationDialog> {
 
 /// A compact jump-list summary that fades the clipped edge of its final line.
 class ChatJumpSummary extends StatelessWidget {
-  const ChatJumpSummary(this.text, {super.key, this.maxLines = 2});
+  const ChatJumpSummary(this.text, {super.key, this.maxLines = 2, this.style});
 
   final String text;
   final int maxLines;
+  final TextStyle? style;
 
   @override
   Widget build(BuildContext context) {
@@ -3122,6 +3311,7 @@ class ChatJumpSummary extends StatelessWidget {
         if (!constraints.hasBoundedWidth || constraints.maxWidth <= 0) {
           return Text(
             text,
+            style: style,
             maxLines: maxLines,
             softWrap: true,
             overflow: TextOverflow.clip,
@@ -3129,7 +3319,7 @@ class ChatJumpSummary extends StatelessWidget {
         }
         final direction = Directionality.of(context);
         final defaultStyle = DefaultTextStyle.of(context);
-        var textStyle = defaultStyle.style;
+        var textStyle = defaultStyle.style.merge(style);
         if (MediaQuery.boldTextOf(context)) {
           textStyle = textStyle.merge(
             const TextStyle(fontWeight: FontWeight.bold),
