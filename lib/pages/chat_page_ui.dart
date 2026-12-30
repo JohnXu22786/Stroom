@@ -438,13 +438,17 @@ extension _ChatPageUiExt on _ChatPageState {
                                                     .textTheme
                                                     .titleMedium,
                                               ),
-                                        title: ConstrainedText(
+                                        title: _JumpSummary(
                                           summary.replaceAll(
                                             RegExp(r'\s+'),
                                             ' ',
                                           ),
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
+                                          fadeColor:
+                                              message.id == selectedMessageId ||
+                                                  message.id ==
+                                                      _jumpTargetMessageId
+                                              ? cs.secondaryContainer
+                                              : cs.surfaceContainerHigh,
                                         ),
                                         onTap: () => navigateToIndex(index),
                                       );
@@ -688,10 +692,10 @@ extension _ChatPageUiExt on _ChatPageState {
                 key: ValueKey('chat-jump-block-$index'),
                 dense: true,
                 leading: Icon(_jumpKindIcon(entry.kind)),
-                title: ConstrainedText(
+                title: _JumpSummary(
                   '${entry.kind.startsWith('H') ? '${entry.kind}  ' : ''}${'  ' * entry.depth}${entry.label}',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
+                  fadeColor: StroomMenuStyle.surface(context),
                 ),
                 onTap: () => onJump(reply.id, entry),
               );
@@ -3107,6 +3111,81 @@ class _RenameConversationDialogState extends State<_RenameConversationDialog> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// A two-line message preview that fades only the clipped reading edge.
+/// The text is measured before adding the fade, so short summaries remain
+/// visually unchanged and the first line is never masked.
+class _JumpSummary extends StatelessWidget {
+  const _JumpSummary(this.text, {required this.fadeColor, this.maxLines = 2});
+
+  final String text;
+  final Color fadeColor;
+  final int maxLines;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (!constraints.hasBoundedWidth || constraints.maxWidth <= 0) {
+          return Text(
+            text,
+            maxLines: maxLines,
+            softWrap: true,
+            overflow: TextOverflow.clip,
+          );
+        }
+        final direction = Directionality.of(context);
+        final style = DefaultTextStyle.of(context).style;
+        final painter = TextPainter(
+          text: TextSpan(text: text, style: style),
+          textDirection: direction,
+          textScaler: MediaQuery.textScalerOf(context),
+          locale: Localizations.maybeLocaleOf(context),
+          maxLines: maxLines,
+        )..layout(maxWidth: constraints.maxWidth);
+        final lineMetrics = painter.computeLineMetrics();
+        final overflows =
+            painter.didExceedMaxLines ||
+            lineMetrics.any((line) => line.width > constraints.maxWidth + 0.5);
+        final lineHeight = lineMetrics.isEmpty
+            ? painter.preferredLineHeight
+            : lineMetrics.last.height;
+        painter.dispose();
+
+        final label = Text(
+          text,
+          maxLines: maxLines,
+          softWrap: true,
+          overflow: TextOverflow.clip,
+        );
+        if (!overflows) return label;
+
+        return Stack(
+          children: [
+            label,
+            PositionedDirectional(
+              end: 0,
+              bottom: 0,
+              width: 30,
+              height: lineHeight,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: AlignmentDirectional.centerStart,
+                      end: AlignmentDirectional.centerEnd,
+                      colors: [fadeColor.withValues(alpha: 0), fadeColor],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
