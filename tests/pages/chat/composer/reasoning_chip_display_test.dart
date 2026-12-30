@@ -60,30 +60,30 @@ Widget createComposerTestApp({
         body: Align(
           alignment: Alignment.bottomCenter,
           child: ChatComposerWidget(
-          onSend: (text, attachments) {},
-          onStop: () {},
-          modelNames: ['test-model'],
-          selectedModelIndex: 0,
-          initialDraftText: 'draft',
-          onModelSelected: (idx) {},
-          onEnabledToolsChanged: (tools) {},
-          enabledTools: enabledTools,
-          mcpTools: mcpTools,
-          reasoningParams: [
-            if (includeReasoningToggle)
+            onSend: (text, attachments) {},
+            onStop: () {},
+            modelNames: ['test-model'],
+            selectedModelIndex: 0,
+            initialDraftText: 'draft',
+            onModelSelected: (idx) {},
+            onEnabledToolsChanged: (tools) {},
+            enabledTools: enabledTools,
+            mcpTools: mcpTools,
+            reasoningParams: [
+              if (includeReasoningToggle)
+                ReasoningParam(
+                  paramName: 'thinking.enabled',
+                  isReasoningToggle: true,
+                  onValue: 'enabled',
+                  offValue: 'disabled',
+                ),
               ReasoningParam(
-                paramName: 'thinking.enabled',
-                isReasoningToggle: true,
-                onValue: 'enabled',
-                offValue: 'disabled',
+                paramName: 'reasoning_effort',
+                isEffortParam: true,
+                options: effortOptions,
               ),
-            ReasoningParam(
-              paramName: 'reasoning_effort',
-              isEffortParam: true,
-              options: effortOptions,
-            ),
-            ...extraReasoningParams,
-          ],
+              ...extraReasoningParams,
+            ],
             customParams: customParams,
           ),
         ),
@@ -490,42 +490,54 @@ void main() {
     // MCP reference picker and selected-reference badge tests
     // ═══════════════════════════════════════════════════════════
 
-    testWidgets('legacy tool preferences do not hide permitted MCP references', (
-      tester,
-    ) async {
-      await tester.binding.setSurfaceSize(const Size(1200, 2000));
-      await tester.pumpWidget(
-        createComposerTestApp(
-          reasoningEnabled: false,
-          reasoningEffortEnabled: false,
-          enabledTools: {'legacy_hidden_tool'},
-          mcpTools: const [
-            ToolDefinition(name: 'read_file', description: '', parameters: {}),
-            ToolDefinition(name: 'search_files', description: '', parameters: {}),
-          ],
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('chat-add')));
-      await tester.pumpAndSettle();
+    testWidgets(
+      'legacy tool preferences do not hide permitted MCP references',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1200, 2000));
+        await tester.pumpWidget(
+          createComposerTestApp(
+            reasoningEnabled: false,
+            reasoningEffortEnabled: false,
+            enabledTools: {'legacy_hidden_tool'},
+            mcpTools: const [
+              ToolDefinition(
+                name: 'read_file',
+                description: '',
+                parameters: {},
+              ),
+              ToolDefinition(
+                name: 'search_files',
+                description: '',
+                parameters: {},
+              ),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('chat-add')));
+        await tester.pumpAndSettle();
 
-      final toolChip = find.byWidgetPredicate(
-        (w) => w is SettingsChip && w.label == '工具',
-      );
-      expect(tester.widget<SettingsChip>(toolChip).badgeCount, isNull);
-      await tester.tapAt(const Offset(10, 10));
-      await tester.pumpAndSettle();
+        final toolChip = find.byWidgetPredicate(
+          (w) => w is SettingsChip && w.label == '工具',
+        );
+        expect(tester.widget<SettingsChip>(toolChip).badgeCount, isNull);
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
 
-      final input = find.byType(TextField).first;
-      await tester.tap(input);
-      await tester.enterText(input, '@read');
-      await tester.pump();
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('chat-reference-panel')), findsOneWidget);
-      expect(find.text('read_file'), findsOneWidget);
-      expect(find.text('search_files'), findsNothing);
-      expect(find.text('MCP'), findsOneWidget);
-    });
+        final input = find.byType(TextField).first;
+        await tester.tap(input);
+        await tester.enterText(input, '@read');
+        await tester.pump();
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('chat-reference-panel')),
+          findsOneWidget,
+        );
+        expect(find.text('read_file'), findsOneWidget);
+        expect(find.text('search_files'), findsNothing);
+        expect(find.text('MCP'), findsOneWidget);
+      },
+    );
 
     testWidgets('MCP reference chips drive the tool badge count', (
       tester,
@@ -538,7 +550,11 @@ void main() {
           enabledTools: {'legacy_tool'},
           mcpTools: const [
             ToolDefinition(name: 'read_file', description: '', parameters: {}),
-            ToolDefinition(name: 'search_files', description: '', parameters: {}),
+            ToolDefinition(
+              name: 'search_files',
+              description: '',
+              parameters: {},
+            ),
           ],
         ),
       );
@@ -561,8 +577,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const ValueKey('tool-reference-read_file')), findsOneWidget);
-      expect(find.byKey(const ValueKey('tool-reference-search_files')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('tool-reference-read_file')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('tool-reference-search_files')),
+        findsOneWidget,
+      );
       expect(tester.widget<TextField>(input).controller!.text, 'draft ');
 
       await tester.tap(find.byKey(const ValueKey('chat-add')));
