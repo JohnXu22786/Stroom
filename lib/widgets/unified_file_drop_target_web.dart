@@ -51,14 +51,27 @@ Future<({List<UnifiedImportEntry> entries, List<String> failures})>
   final entries = <UnifiedImportEntry>[];
   final failures = <String>[];
   final rootNames = <String>{};
+  var rootIndex = 0;
   for (final root in roots) {
+    final currentIndex = rootIndex++;
+    final topLevelFile =
+        root.file != null || (root.entry != null && !root.entry!.isDirectory);
+    final familyGroup =
+        topLevelFile ? 'web-root-file-$currentIndex' : 'web-root-$currentIndex';
     if (!shouldContinue()) break;
     try {
       if (root.entry case final entry?) {
         final name = entry.isDirectory
             ? uniqueRootName(entry.name, rootNames)
             : entry.name;
-        await _appendWebEntry(entries, entry, '', name, shouldContinue);
+        await _appendWebEntry(
+          entries,
+          entry,
+          '',
+          name,
+          shouldContinue,
+          familyGroup: familyGroup,
+        );
         continue;
       }
       final file = root.file;
@@ -73,7 +86,7 @@ Future<({List<UnifiedImportEntry> entries, List<String> failures})>
               throw StateError('Drop target is no longer active');
             }
             return bytes;
-          }),
+          }, familyGroup: familyGroup),
         );
       }
     } catch (error) {
@@ -113,8 +126,9 @@ Future<void> _appendWebEntry(
   web.FileSystemEntry entry,
   String parent,
   String rootName,
-  bool Function() shouldContinue,
-) async {
+  bool Function() shouldContinue, {
+  required String familyGroup,
+}) async {
   if (!shouldContinue()) return;
   final name = parent.isEmpty ? rootName : entry.name;
   final path = parent.isEmpty ? name : p.posix.join(parent, name);
@@ -127,7 +141,14 @@ Future<void> _appendWebEntry(
       if (!shouldContinue() || batch.isEmpty) break;
       for (final child in batch) {
         if (!shouldContinue()) break;
-        await _appendWebEntry(entries, child, path, child.name, shouldContinue);
+        await _appendWebEntry(
+          entries,
+          child,
+          path,
+          child.name,
+          shouldContinue,
+          familyGroup: familyGroup,
+        );
       }
     }
     return;
@@ -148,7 +169,7 @@ Future<void> _appendWebEntry(
         throw StateError('Drop target is no longer active');
       }
       return bytes;
-    }),
+    }, familyGroup: familyGroup),
   );
 }
 

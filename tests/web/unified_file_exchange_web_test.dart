@@ -488,6 +488,112 @@ void main() {
     expect(directoryResult.failures, ['broken: Bad state: reader failed']);
   });
 
+  test('browser import keeps audio source text as one family', () async {
+    if (!kIsWeb) return;
+    const databaseName = 'stroom_directory_audio_family';
+    await idbFactoryBrowser.deleteDatabase(databaseName);
+    WebFileStore.enableTestMode();
+    DirectoryMode.enabled = true;
+    DirectoryMode.unified = true;
+    final store = DirectoryStore.web('files', databaseName: databaseName);
+    DirectoryMode.open = (_) => store;
+    addTearDown(() async {
+      DirectoryMode.enabled = false;
+      DirectoryMode.unified = false;
+      DirectoryMode.open = null;
+      WebFileStore.disableTestMode();
+      await idbFactoryBrowser.deleteDatabase(databaseName);
+    });
+    await store.write('lesson.wav', Uint8List.fromList([9]), exact: true);
+    await store.write('lesson.wav.txt', Uint8List.fromList([8]), exact: true);
+
+    final result = await UnifiedFileExchange.importEntries(
+      destinationFolder: '',
+      entries: [
+        UnifiedImportEntry.file('lesson.wav.txt', Uint8List.fromList([2]),
+            familyGroup: 'browser-source'),
+        UnifiedImportEntry.file('lesson.wav', Uint8List.fromList([1]),
+            familyGroup: 'browser-source'),
+      ],
+    );
+
+    expect(result.importedFiles, 2);
+    expect(result.failures, isEmpty);
+    expect(await store.read('lesson.wav'), [9]);
+    expect(await store.read('lesson.wav.txt'), [8]);
+    expect(await store.read('lesson (1).wav'), [1]);
+    expect(await store.read('lesson (1).wav.txt'), [2]);
+  });
+
+  test('browser root files with unknown source paths remain independent',
+      () async {
+    if (!kIsWeb) return;
+    const databaseName = 'stroom_directory_web_root_family';
+    await idbFactoryBrowser.deleteDatabase(databaseName);
+    WebFileStore.enableTestMode();
+    DirectoryMode.enabled = true;
+    DirectoryMode.unified = true;
+    final store = DirectoryStore.web('files', databaseName: databaseName);
+    DirectoryMode.open = (_) => store;
+    addTearDown(() async {
+      DirectoryMode.enabled = false;
+      DirectoryMode.unified = false;
+      DirectoryMode.open = null;
+      WebFileStore.disableTestMode();
+      await idbFactoryBrowser.deleteDatabase(databaseName);
+    });
+
+    final collected = await collectUnifiedWebDropRootsForTesting([
+      _browserFileEntry('lesson.wav', 1),
+      _browserFileEntry('lesson.wav.txt', 2),
+    ], uniqueRootName: UnifiedFileDropTarget.uniqueDropRootName);
+    final result = await UnifiedFileExchange.importEntries(
+      destinationFolder: '',
+      entries: collected.entries,
+    );
+
+    expect(result.importedFiles, 2);
+    expect(result.failures, isEmpty);
+    expect(await store.read('lesson (1).wav'), [1, 255]);
+    expect(await store.read('lesson.wav.txt'), [2, 255]);
+  });
+
+  test('browser folder drop pairs audio and text from the same root', () async {
+    if (!kIsWeb) return;
+    const databaseName = 'stroom_directory_web_folder_family';
+    await idbFactoryBrowser.deleteDatabase(databaseName);
+    WebFileStore.enableTestMode();
+    DirectoryMode.enabled = true;
+    DirectoryMode.unified = true;
+    final store = DirectoryStore.web('files', databaseName: databaseName);
+    DirectoryMode.open = (_) => store;
+    addTearDown(() async {
+      DirectoryMode.enabled = false;
+      DirectoryMode.unified = false;
+      DirectoryMode.open = null;
+      WebFileStore.disableTestMode();
+      await idbFactoryBrowser.deleteDatabase(databaseName);
+    });
+
+    final collected = await collectUnifiedWebDropRootsForTesting([
+      _browserDirectoryEntry('lesson', [
+        [
+          _browserFileEntry('lesson.wav', 1),
+          _browserFileEntry('lesson.wav.txt', 2),
+        ],
+      ]),
+    ], uniqueRootName: UnifiedFileDropTarget.uniqueDropRootName);
+    final result = await UnifiedFileExchange.importEntries(
+      destinationFolder: '',
+      entries: collected.entries,
+    );
+
+    expect(result.importedFiles, 2);
+    expect(result.failures, isEmpty);
+    expect(await store.read('lesson/lesson.wav'), [1, 255]);
+    expect(await store.read('lesson/lesson.wav.txt'), [2, 255]);
+  });
+
   test('browser import cancellation keeps only completed entries', () async {
     if (!kIsWeb) return;
     const databaseName = 'stroom_directory_drop_cancel';
