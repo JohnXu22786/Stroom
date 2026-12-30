@@ -205,7 +205,7 @@ jobs:
           xcrun simctl bootstatus "$device" -b
           log="$RUNNER_TEMP/mobile-node-ios-test.log"
           flutter test -d "$device" integration_test/mobile/mobile_node_runtime_test.dart --dart-define=STROOM_NODE_MOBILE=true --reporter expanded | tee "$log"
-          python3 tools/mobile-runtime/report_android_probe.py metrics "$log" | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 tools/mobile-runtime/report_android_probe.py metrics "$log" --platform ios | tee -a "$GITHUB_STEP_SUMMARY"
           app=build/ios/iphonesimulator/Runner.app
           du -sh "$app" ios/.node-mobile/NodeMobile.framework/NodeMobile
 
@@ -295,9 +295,18 @@ jobs:
           enabled="$RUNNER_TEMP/ios-node-enabled.app"
           disabled=build/ios/iphoneos/Runner.app
           binary="$enabled/Frameworks/NodeMobile.framework/NodeMobile"
-          lipo -verify_arch arm64 "$binary"
+          lipo "$binary" -verify_arch arm64
+          vtool -show-build "$binary" | tee "$RUNNER_TEMP/node-mobile-build-version.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+          grep -Eq 'platform IOS([[:space:]]|$)' "$RUNNER_TEMP/node-mobile-build-version.txt"
           python3 tools/mobile-runtime/verify_release_artifacts.py ios "$enabled" "$disabled" | tee -a "$GITHUB_STEP_SUMMARY"
-          enabled_size=$(du -sk "$enabled" | awk '{print $1 * 1024}')
-          disabled_size=$(du -sk "$disabled" | awk '{print $1 * 1024}')
-          printf '\niOS app size: enabled=%s bytes disabled=%s bytes delta=%s bytes\n' \
-            "$enabled_size" "$disabled_size" "$((enabled_size - disabled_size))" | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 - "$enabled" "$disabled" <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          from pathlib import Path
+          import sys
+
+          def bytes_in(path):
+              return sum(p.stat().st_size for p in Path(path).rglob('*') if p.is_file())
+
+          enabled_size = bytes_in(sys.argv[1])
+          disabled_size = bytes_in(sys.argv[2])
+          print(f'\niOS app size: enabled={enabled_size} bytes disabled={disabled_size} bytes delta={enabled_size - disabled_size} bytes')
+          PY

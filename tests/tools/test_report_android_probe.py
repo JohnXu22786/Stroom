@@ -9,7 +9,14 @@ sys.path.insert(
     str(Path(__file__).resolve().parents[2] / "tools" / "mobile-runtime"),
 )
 
-from report_android_probe import ERROR_LINE, METRIC, failure_details, is_http_429, sanitize
+from report_android_probe import (
+    ERROR_LINE,
+    METRIC,
+    failure_details,
+    is_http_429,
+    metric_line,
+    sanitize,
+)
 
 
 class AndroidProbeDiagnosticSanitizationTest(unittest.TestCase):
@@ -25,6 +32,17 @@ class AndroidProbeDiagnosticSanitizationTest(unittest.TestCase):
                 match = METRIC.search(line)
                 self.assertIsNotNone(match)
                 self.assertEqual(match.group(0), line)
+                expected = "ios" if platform.endswith("iOS") else "android"
+                self.assertEqual(metric_line([line], expected), line)
+
+    def test_runtime_metric_platform_filter_rejects_the_other_simulator(self) -> None:
+        line = (
+            "MOBILE_NODE_RUNTIME_METRICS platform=TargetPlatform.android "
+            "first_start_to_probe_ms=1234 warm_echo_p95_ms=12 "
+            "resident_before_bytes=100 resident_after_bytes=200 "
+            "resident_delta_bytes=100"
+        )
+        self.assertIsNone(metric_line([line], "ios"))
 
     def test_preserves_probe_details_across_verbose_gradle_noise(self) -> None:
         noise = "D8: exception " + "dex " * 4000

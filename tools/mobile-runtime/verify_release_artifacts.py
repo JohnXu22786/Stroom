@@ -27,6 +27,8 @@ IOS_BUNDLE = "Frameworks/App.framework/flutter_assets/assets/mobile-node/package
 
 
 def zip_equivalent_size(files: list[tuple[str, bytes]]) -> tuple[int, int]:
+    if not files:
+        return 0, 0
     unpacked = sum(len(contents) for _, contents in files)
     output = io.BytesIO()
     with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as archive:

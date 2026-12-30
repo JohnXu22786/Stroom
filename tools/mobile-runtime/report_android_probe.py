@@ -113,27 +113,43 @@ def failure_details(lines: list[str]) -> str:
     return "\n".join(details)
 
 
+def metric_line(lines: list[str], expected_platform: str | None = None) -> str | None:
+    platform_names = {
+        "android": "TargetPlatform.android",
+        "ios": "TargetPlatform.iOS",
+    }
+    if expected_platform is not None and expected_platform not in platform_names:
+        raise ValueError(f"unsupported metric platform: {expected_platform}")
+    expected = platform_names.get(expected_platform)
+    for line in lines:
+        match = METRIC.search(line)
+        if match and (expected is None or match.group(1) == expected):
+            return match.group(0)
+    return None
+
+
 def main() -> int:
-    if len(sys.argv) != 3 or sys.argv[1] not in {
+    if len(sys.argv) not in {3, 5} or sys.argv[1] not in {
         "failure",
         "metrics",
         "retryable-429",
-    }:
+    } or (len(sys.argv) == 5 and (sys.argv[1] != "metrics" or sys.argv[3] != "--platform")):
         print(
-            "usage: report_android_probe.py failure|metrics|retryable-429 LOG",
+            "usage: report_android_probe.py failure|metrics|retryable-429 LOG "
+            "[--platform android|ios]",
             file=sys.stderr,
         )
         return 2
 
     lines = Path(sys.argv[2]).read_text(errors="replace").splitlines()
+    expected_platform = sys.argv[4] if len(sys.argv) == 5 else None
     if sys.argv[1] == "retryable-429":
         return 0 if is_http_429("\n".join(lines)) else 1
     if sys.argv[1] == "metrics":
-        for line in lines:
-            match = METRIC.search(line)
-            if match:
-                print(match.group(0))
-                return 0
+        match = metric_line(lines, expected_platform)
+        if match:
+            print(match)
+            return 0
         print(
             "::error title=Mobile runtime metrics missing::"
             "The integration test passed without its expected startup metric."

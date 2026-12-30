@@ -156,6 +156,14 @@ class VerifiedRuntimeCacheTest(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     verify_release_artifacts.main()
 
+    def test_empty_ios_runtime_has_zero_size(self) -> None:
+        self.assertEqual(verify_release_artifacts.zip_equivalent_size([]), (0, 0))
+
+    def test_ios_workflow_passes_binary_before_lipo_architecture_option(self) -> None:
+        workflow = (stage_node_mobile.ROOT / ".github/workflows/mobile-node-runtime-host.yml").read_text()
+        self.assertIn('lipo "$binary" -verify_arch arm64', workflow)
+        self.assertNotIn('lipo -verify_arch arm64 "$binary"', workflow)
+
 
 if __name__ == "__main__":
     unittest.main()
