@@ -13,6 +13,10 @@ void main() {
     expect(offersNewAuth('cursor', 'api_key'), isTrue);
     expect(offersNewAuth('openai-compatibility', 'cookie'), isFalse);
     expect(offersNewAuth('claude-cli', 'none'), isFalse);
+    for (final id in ['aihorde', 'kilocode', 'ollama', 'uncloseai', 'openai-compatibility']) {
+      expect(offersNewAuth(id, 'none'), isTrue);
+    }
+    expect(offersNewAuth('kilocode', 'oauth'), isFalse);
     expect(offersNewAuth('codex-device', 'oauth'), isTrue);
     expect(offersNewAuth('github', 'oauth'), isTrue);
   });

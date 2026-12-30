@@ -11462,7 +11462,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
               (provider.id == 'qoder' &&
                   provider.supportedAuthTypes.contains('pat'))));
       final visibleAuthTypes = provider.supportedAuthTypes
-          .where((type) => offersNewAuth(provider.id, type))
+          .where((type) => widget.allowUnavailableAuth || offersNewAuth(provider.id, type))
           .where(
             (type) =>
                 widget.allowUnavailableAuth ||
@@ -12034,7 +12034,7 @@ class _ConnectorChoiceCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final visibleAuthTypes =
         provider.supportedAuthTypes
-            .where((type) => offersNewAuth(provider.id, type))
+            .where((type) => allowUnavailableAuth || offersNewAuth(provider.id, type))
             .where(
               (type) =>
                   allowUnavailableAuth ||
