@@ -129,6 +129,43 @@ void main() {
         .getBool('home_tools_list_view'), isFalse);
   });
 
+  testWidgets('localized tools heading stays above scrollable phone views',
+      (tester) async {
+    const size = Size(320, 640);
+    const locale = Locale('en');
+    await _home(tester, size, locale);
+    await tester.pumpAndSettle();
+    final strings = await AppLocalizations.delegate.load(locale);
+    final heading = find.text(strings.homeAllTools);
+    expect(heading, findsOneWidget);
+
+    final firstGridTool = find.byIcon(Icons.text_snippet).last;
+    expect(tester.getRect(heading).bottom,
+        lessThan(tester.getRect(firstGridTool).top));
+    await tester.ensureVisible(find.byIcon(Icons.auto_stories).last);
+    await tester.pumpAndSettle();
+    final navigation = tester.getRect(
+        find.byKey(const ValueKey('home-bottom-navigation')));
+    expect(tester.getRect(find.byIcon(Icons.auto_stories).last).bottom,
+        lessThanOrEqualTo(navigation.top));
+
+    final listToggle = find.byKey(const ValueKey('home-tools-list-view'));
+    await tester.ensureVisible(listToggle);
+    await tester.tap(listToggle);
+    await tester.pumpAndSettle();
+    expect(heading, findsOneWidget);
+    expect(tester.getRect(heading).bottom,
+        lessThan(tester.getRect(find.text(strings.homeOcrTitle).last).top));
+
+    final lastDescription = find.text(strings.homeAnkiDescription);
+    await tester.ensureVisible(lastDescription);
+    await tester.pumpAndSettle();
+    final navTop = tester.getRect(
+        find.byKey(const ValueKey('home-bottom-navigation'))).top;
+    expect(tester.getRect(lastDescription).bottom, lessThanOrEqualTo(navTop));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('list keeps all tools readable and opens the same destination',
       (tester) async {
     SharedPreferences.setMockInitialValues({'home_tools_list_view': true});

@@ -170,13 +170,11 @@ extension _HomePageHomeContentExt on _HomePageState {
                   );
                 }),
                 SizedBox(height: gap),
-                if (wide && !compact) ...[
-                  ConstrainedText(AppLocalizations.of(context)!.homeAllTools,
-                      maxLines: 2,
-                      style: theme.textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 16),
-                ],
+                ConstrainedText(AppLocalizations.of(context)!.homeAllTools,
+                    maxLines: 2,
+                    style: theme.textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 16),
                 LayoutBuilder(builder: (context, constraints) {
                   return _buildTools(columns,
                       wide: wide,
