@@ -443,8 +443,10 @@ void showToolsPanel({
                                       alpha: 0.3,
                                     ),
                               borderRadius: BorderRadius.circular(8),
-                              clipBehavior: Clip.antiAlias,
                               child: SwitchListTile(
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
                                 dense: true,
                                 // M3 ListTile 默认 contentPadding 为
                                 // start 16 / end 24，导致开关比文字更远离
