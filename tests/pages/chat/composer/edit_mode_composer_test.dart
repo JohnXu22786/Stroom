@@ -57,11 +57,13 @@ Widget wrapComposerInApp({
     Map<String, String>,
     List<String>,
     Map<String, String>,
+    List<InlineMessageReference>,
   )?
   onEditSendWithReferences,
   List<String> editingReferencedSkillIds = const [],
   Map<String, String> editingReferencedSkillNames = const {},
   List<String> editingReferencedToolNames = const [],
+  List<InlineMessageReference> editingInlineReferences = const [],
   Map<String, String> editingManualSkillContentSnapshots = const {},
   VoidCallback? onEditCancel,
   void Function(String text, List<Attachment> attachments)? onSend,
@@ -117,6 +119,7 @@ Widget wrapComposerInApp({
             editingReferencedSkillIds: editingReferencedSkillIds,
             editingReferencedSkillNames: editingReferencedSkillNames,
             editingReferencedToolNames: editingReferencedToolNames,
+            editingInlineReferences: editingInlineReferences,
             editingManualSkillContentSnapshots:
                 editingManualSkillContentSnapshots,
             onEditSend: onEditSend,
@@ -317,22 +320,40 @@ void main() {
     ) async {
       List<String>? skills;
       List<String>? tools;
+      List<InlineMessageReference>? references;
       await tester.binding.setSurfaceSize(const Size(1200, 2000));
       await tester.pumpWidget(
         wrapComposerInApp(
           editingMessageId: 'msg-ref',
-          editingMessageText: 'edit text',
+          editingMessageText: 'Translate @Translate and use @read_file',
           editingReferencedSkillIds: const ['translate'],
           editingReferencedSkillNames: const {'translate': 'Translate'},
           editingReferencedToolNames: const ['read_file'],
+          editingInlineReferences: const [
+            InlineMessageReference(
+              id: 'translate',
+              name: 'Translate',
+              skill: true,
+              start: 10,
+              end: 20,
+            ),
+            InlineMessageReference(
+              id: 'read_file',
+              name: 'read_file',
+              skill: false,
+              start: 29,
+              end: 39,
+            ),
+          ],
           editingManualSkillContentSnapshots: const {
             'translate':
                 '<skill_content id="translate">original</skill_content>',
           },
           onEditSendWithReferences:
-              (id, text, atts, skillIds, names, toolNames, snapshots) {
+              (id, text, atts, skillIds, names, toolNames, snapshots, refs) {
                 skills = skillIds;
                 tools = toolNames;
+                references = refs;
                 expect(
                   snapshots['translate'],
                   '<skill_content id="translate">original</skill_content>',
@@ -346,6 +367,9 @@ void main() {
       await tester.pump();
       expect(skills, ['translate']);
       expect(tools, ['read_file']);
+      expect(references, hasLength(2));
+      expect(references!.first.id, 'translate');
+      expect(references!.last.id, 'read_file');
     });
 
     testWidgets('pre-populated attachments show in pending area in edit mode', (
@@ -502,6 +526,8 @@ void main() {
       String? conversationId,
       Set<String> streamingConversations = const {},
       void Function(String text, List<Attachment> attachments)? onSend,
+      List<InlineMessageReference> editingInlineReferences = const [],
+      TextSelection? initialSelection,
       Locale locale = const Locale('zh', 'CN'),
     }) async {
       await tester.binding.setSurfaceSize(const Size(1200, 2000));
@@ -509,6 +535,7 @@ void main() {
         wrapComposerInApp(
           editingMessageId: editingMessageId,
           editingMessageText: editingMessageText,
+          editingInlineReferences: editingInlineReferences,
           conversationId: conversationId,
           streamingConversations: streamingConversations,
           onSend: onSend,
@@ -520,6 +547,17 @@ void main() {
       // Consume the pre-existing benign framework exceptions the other
       // tests in this file tolerate; fail loudly if anything else is thrown.
       expect(tester.takeException(), isNull);
+      if (initialSelection != null) {
+        final mainInput = find
+            .descendant(
+              of: find.byType(ChatComposerWidget),
+              matching: find.byType(TextField),
+            )
+            .first;
+        tester.widget<TextField>(mainInput).controller!.selection =
+            initialSelection;
+        await tester.pump();
+      }
       if (find.byIcon(Icons.fullscreen).evaluate().isEmpty) {
         final input = find
             .descendant(
@@ -680,6 +718,47 @@ void main() {
       expect(dialogInput.controller!.selection.baseOffset, 5);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      'fullscreen editor maps both selection ends across inline references',
+      (tester) async {
+        const messageText = 'alpha @Writing Polish omega';
+        await openFullscreenEditor(
+          tester,
+          editingMessageId: 'message-with-reference',
+          editingMessageText: messageText,
+          editingInlineReferences: const [
+            InlineMessageReference(
+              id: 'skill-polish',
+              name: 'Writing Polish',
+              skill: true,
+              start: 6,
+              end: 21,
+            ),
+          ],
+          initialSelection: const TextSelection(baseOffset: 2, extentOffset: 8),
+        );
+
+        final dialogField = tester.widget<TextField>(dialogTextField());
+        expect(dialogField.controller!.text, messageText);
+        expect(dialogField.controller!.selection.baseOffset, 2);
+        expect(dialogField.controller!.selection.extentOffset, 22);
+
+        await tester.tap(
+          find.descendant(
+            of: find.byType(Dialog),
+            matching: find.byIcon(Icons.close),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        final mainField = tester.widget<TextField>(mainInputField());
+        expect(mainField.controller!.text, 'alpha \uFFFC omega');
+        expect(mainField.controller!.selection.baseOffset, 2);
+        expect(mainField.controller!.selection.extentOffset, 8);
+      },
+    );
 
     for (final (locale, title, close, hint, send) in [
       (

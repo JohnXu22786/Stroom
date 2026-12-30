@@ -1400,6 +1400,7 @@ extension _ChatPageBubblesExt on _ChatPageState {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (chatMsg != null &&
+            chatMsg.inlineReferences.isEmpty &&
             (chatMsg.referencedSkillIds.isNotEmpty ||
                 chatMsg.referencedToolNames.isNotEmpty))
           ConstrainedBox(
@@ -1457,7 +1458,20 @@ extension _ChatPageBubblesExt on _ChatPageState {
                           timestamp: menu.timestamp,
                         );
                     },
-                    child: hasSearchMatch
+                    child: chatMsg?.inlineReferences.isNotEmpty == true
+                        ? Container(
+                            padding: inset,
+                            decoration: BoxDecoration(
+                              color: background,
+                              borderRadius: radius,
+                            ),
+                            child: _buildInlineReferenceBubbleText(
+                              message.text,
+                              chatMsg!.inlineReferences,
+                              messageId: message.id,
+                            ),
+                          )
+                        : hasSearchMatch
                         ? Container(
                             padding: inset,
                             decoration: BoxDecoration(
@@ -1486,6 +1500,117 @@ extension _ChatPageBubblesExt on _ChatPageState {
             ),
           ),
       ],
+    );
+  }
+
+  Widget _buildInlineReferenceBubbleText(
+    String text,
+    List<InlineMessageReference> references, {
+    required String messageId,
+  }) {
+    final valid =
+        references
+            .where(
+              (reference) =>
+                  reference.start >= 0 &&
+                  reference.end <= text.length &&
+                  reference.end > reference.start &&
+                  text.substring(reference.start, reference.end) ==
+                      reference.displayText,
+            )
+            .toList()
+          ..sort((a, b) => a.start.compareTo(b.start));
+    final matches = _searchMatches
+        .where((match) => match.messageId == messageId)
+        .toList();
+    final spans = <InlineSpan>[];
+    void addPlainText(int start, int end) {
+      var cursor = start;
+      for (final match in matches) {
+        if (match.matchStart < cursor || match.matchEnd > end) continue;
+        if (match.matchStart > cursor)
+          spans.add(TextSpan(text: text.substring(cursor, match.matchStart)));
+        final current = _searchMatches.indexOf(match) == _currentMatchIndex;
+        spans.add(
+          TextSpan(
+            text: text.substring(match.matchStart, match.matchEnd),
+            style: TextStyle(
+              backgroundColor: current ? Colors.orangeAccent : Colors.yellow,
+              color: Colors.black87,
+              fontWeight: current ? FontWeight.bold : FontWeight.normal,
+            ),
+          ),
+        );
+        cursor = match.matchEnd;
+      }
+      if (cursor < end) spans.add(TextSpan(text: text.substring(cursor, end)));
+    }
+
+    var cursor = 0;
+    for (final reference in valid) {
+      if (reference.start < cursor) continue;
+      if (reference.start > cursor) addPlainText(cursor, reference.start);
+      final color = reference.skill
+          ? Theme.of(context).colorScheme.primary
+          : const Color(0xFF16A893);
+      final matching = matches
+          .where(
+            (match) =>
+                match.matchStart < reference.end &&
+                match.matchEnd > reference.start,
+          )
+          .toList();
+      final highlighted = matching.isNotEmpty;
+      final currentMatch = matching.any(
+        (match) => _searchMatches.indexOf(match) == _currentMatchIndex,
+      );
+      spans.add(
+        WidgetSpan(
+          alignment: PlaceholderAlignment.middle,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+            decoration: BoxDecoration(
+              color: highlighted
+                  ? (currentMatch ? Colors.orangeAccent : Colors.yellow)
+                  : color.withValues(alpha: .12),
+              borderRadius: BorderRadius.circular(7),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  reference.skill ? Icons.auto_awesome : Icons.build_outlined,
+                  size: 14,
+                  color: highlighted ? Colors.black87 : color,
+                ),
+                const SizedBox(width: 3),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 180),
+                  child: Text(
+                    reference.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: highlighted ? Colors.black87 : color,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      cursor = reference.end;
+    }
+    if (cursor < text.length) addPlainText(cursor, text.length);
+    return Text.rich(
+      TextSpan(
+        style: Theme.of(context).textTheme.bodyLarge
+            ?.copyWith(color: Theme.of(context).colorScheme.onSurface),
+        children: spans,
+      ),
     );
   }
 

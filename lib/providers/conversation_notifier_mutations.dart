@@ -1105,8 +1105,9 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     String conversationId,
     String draftText, {
     List<Attachment>? draftAttachments,
+    List<InlineMessageReference>? draftInlineReferences,
   }) {
-    _updateDraft(conversationId, draftText, draftAttachments);
+    _updateDraft(conversationId, draftText, draftAttachments, draftInlineReferences);
     _persist();
   }
 
@@ -1119,8 +1120,9 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     String conversationId,
     String draftText, {
     List<Attachment>? draftAttachments,
+    List<InlineMessageReference>? draftInlineReferences,
   }) {
-    _updateDraft(conversationId, draftText, draftAttachments);
+    _updateDraft(conversationId, draftText, draftAttachments, draftInlineReferences);
   }
 
   /// Saves a draft and waits for the updated conversation snapshot to reach
@@ -1129,8 +1131,9 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     String conversationId,
     String draftText, {
     List<Attachment>? draftAttachments,
+    List<InlineMessageReference>? draftInlineReferences,
   }) {
-    _updateDraft(conversationId, draftText, draftAttachments);
+    _updateDraft(conversationId, draftText, draftAttachments, draftInlineReferences);
     return _persistNowChecked();
   }
 
@@ -1142,10 +1145,13 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     String conversationId,
     String draftText,
     List<Attachment>? draftAttachments,
+    List<InlineMessageReference>? draftInlineReferences,
   ) {
     state = state.map((c) {
       if (c.id != conversationId) return c;
       c.draftText = draftText;
+      c.draftInlineReferences = draftInlineReferences ??
+          (draftText.isEmpty ? const [] : c.draftInlineReferences);
       if (draftAttachments != null) {
         // composer 传入的是快照副本（toMap/fromMap 深拷贝），与
         // pending 列表无引用共享——后续预压缩/编辑不会污染草稿。

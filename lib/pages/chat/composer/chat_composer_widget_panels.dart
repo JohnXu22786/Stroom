@@ -166,13 +166,14 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
   }
 
   void _selectReferenceItem(_ReferenceItem item) {
+    final undoSnapshot = _captureInlineEditorSnapshot();
     if (item.skill) {
       _skillNames[item.id] = item.name;
       _setSelectedSkillIds([..._selectedSkillIds, item.id]);
     } else {
       _setSelectedToolNames([..._selectedToolNames, item.name]);
     }
-    _finishMentionSelection();
+    _finishMentionSelection(item, undoSnapshot: undoSnapshot);
     _dismissReferenceChooser();
     _focusNode.requestFocus();
   }

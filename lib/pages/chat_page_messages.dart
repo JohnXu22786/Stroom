@@ -595,6 +595,7 @@ extension _ChatPageMessagesExt on _ChatPageState {
       _editingMessageText = null;
       _editingMessageAttachments = null;
       _editingReferencedSkillIds = const [];
+      _editingInlineReferences = const [];
       _editingReferencedSkillNames = const {};
       _editingManualSkillContentSnapshots = const {};
       _editingReferencedToolNames = const [];

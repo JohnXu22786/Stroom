@@ -2190,6 +2190,7 @@ extension _ConversationsNotifierPersistenceExt on ConversationsNotifier {
               assistantId: c.assistantId,
               draftText: c.draftText,
               draftAttachments: c.draftAttachments,
+              draftInlineReferences: c.draftInlineReferences,
               enabledMcpToolNames: c.enabledMcpToolNames,
               hasExplicitEnabledMcpTools: c.hasExplicitEnabledMcpTools,
               contextSummary: c.contextSummary,

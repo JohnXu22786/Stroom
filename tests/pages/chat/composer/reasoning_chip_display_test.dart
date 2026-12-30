@@ -539,7 +539,7 @@ void main() {
       },
     );
 
-    testWidgets('MCP reference chips drive the tool badge count', (
+    testWidgets('inline MCP references drive the tool badge count', (
       tester,
     ) async {
       await tester.binding.setSurfaceSize(const Size(1200, 2000));
@@ -569,7 +569,8 @@ void main() {
         find.byKey(const ValueKey('chat-reference-option-tool-read_file')),
       );
       await tester.pumpAndSettle();
-      await tester.enterText(input, 'draft @search');
+      final controller = tester.widget<TextField>(input).controller!;
+      await tester.enterText(input, '${controller.text} @search');
       await tester.pump();
       await tester.pumpAndSettle();
       await tester.tap(
@@ -577,15 +578,19 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      expect(controller.text, 'draft \uFFFC \uFFFC');
+      final field = tester.widget<TextField>(input);
       expect(
-        find.byKey(const ValueKey('tool-reference-read_file')),
-        findsOneWidget,
+        controller
+            .buildTextSpan(
+              context: tester.element(input),
+              style: field.style,
+              withComposing: true,
+            )
+            .children!
+            .whereType<WidgetSpan>(),
+        hasLength(2),
       );
-      expect(
-        find.byKey(const ValueKey('tool-reference-search_files')),
-        findsOneWidget,
-      );
-      expect(tester.widget<TextField>(input).controller!.text, 'draft ');
 
       await tester.tap(find.byKey(const ValueKey('chat-add')));
       await tester.pumpAndSettle();
