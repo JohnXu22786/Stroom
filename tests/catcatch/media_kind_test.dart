@@ -315,7 +315,7 @@ void main() {
     await avi.writeAsBytes(await aviWithMovieChunks(
       'audio_only.avi',
       [
-        for (var i = 0; i < containerBudget; i++)
+        for (var i = 0; i <= containerBudget; i++)
           ...riffFixtureChunk('JUNK', const []),
         ...aviSample,
       ],
@@ -330,7 +330,7 @@ void main() {
     final emptyScriptTag = [18, ...List<int>.filled(10, 0), 0, 0, 0, 11];
     await flv.writeAsBytes([
       ...flvBytes.sublist(0, 13),
-      for (var i = 0; i < containerBudget; i++) ...emptyScriptTag,
+      for (var i = 0; i <= containerBudget; i++) ...emptyScriptTag,
       ...flvBytes.sublist(13),
     ]);
     expect(await catCatchMediaKindFromPath(flv.path), CatCatchMediaKind.other,
@@ -338,7 +338,7 @@ void main() {
 
     final mpeg = File(p.join(directory.path, 'many_packets.mpg'));
     await mpeg.writeAsBytes(await mpegProgramWithPackets([
-      for (var i = 0; i < containerBudget; i++) mpegFixturePes(0xbf, [0]),
+      for (var i = 0; i <= containerBudget; i++) mpegFixturePes(0xbf, [0]),
       mpegFixturePes(0xc0, [0x0f, 0x55]),
     ]));
     expect(await catCatchMediaKindFromPath(mpeg.path), CatCatchMediaKind.other,
@@ -355,6 +355,171 @@ void main() {
     ]);
     expect(await catCatchMediaKindFromPath(mov.path), CatCatchMediaKind.other,
         reason: 'QuickTime box scans share a total budget');
+  });
+
+  test('AVI samples and record wrappers survive more than 4096 chunks',
+      () async {
+    const sampleCount = 4097;
+
+    for (final fixture in [
+      (name: 'audio_only.avi', kind: CatCatchMediaKind.audio),
+      (name: 'video_only.avi', kind: CatCatchMediaKind.video),
+    ]) {
+      final sample = await aviFirstSampleChunk(fixture.name);
+      final path = p.join(directory.path, 'many_${fixture.name}');
+      await File(path).writeAsBytes(await aviWithMovieChunks(
+        fixture.name,
+        [for (var i = 0; i < sampleCount; i++) ...sample],
+      ));
+      expect(await catCatchMediaKindFromPath(path), fixture.kind,
+          reason: fixture.name);
+    }
+
+    final recordSample = await aviFirstSampleChunk('video_only.avi');
+    final recordAvi = p.join(directory.path, 'many-video-records.avi');
+    await File(recordAvi).writeAsBytes(await aviWithMovieChunks(
+      'video_only.avi',
+      [
+        for (var i = 0; i < sampleCount; i++)
+          ...riffFixtureChunk('LIST', [...'rec '.codeUnits, ...recordSample]),
+      ],
+    ));
+    expect(await catCatchMediaKindFromPath(recordAvi), CatCatchMediaKind.video,
+        reason: 'record wrappers around samples do not consume filler budget');
+  });
+
+  test('MPEG samples survive more than 4096 packets and find late video',
+      () async {
+    const sampleCount = 4097;
+    for (final fixture in [
+      (name: 'audio', kind: CatCatchMediaKind.audio),
+      (name: 'video', kind: CatCatchMediaKind.video),
+    ]) {
+      final packets = fixture.kind == CatCatchMediaKind.audio
+          ? [
+              mpegFixturePes(0xc0, [0x0f, 0x55])
+            ]
+          : [await mpegVideoSamplePacket()];
+      final path = p.join(directory.path, 'many_${fixture.name}.mpg');
+      await File(path).writeAsBytes(await mpegProgramWithPackets([
+        for (var i = 0; i < sampleCount; i++) ...packets,
+      ]));
+      expect(await catCatchMediaKindFromPath(path), fixture.kind,
+          reason: fixture.name);
+    }
+
+    final mixedProgram = File(p.join(directory.path, 'many-audio-first.mpg'));
+    await mixedProgram.writeAsBytes(await mpegProgramWithPackets([
+      for (var i = 0; i < sampleCount; i++) mpegFixturePes(0xc0, [0x0f, 0x55]),
+      await mpegVideoSamplePacket(),
+    ]));
+    expect(await catCatchMediaKindFromPath(mixedProgram.path),
+        CatCatchMediaKind.video,
+        reason: 'audio packets before later video do not become audio-only');
+  });
+
+  test('FLV samples survive more than 4096 tags and find late video', () async {
+    const sampleCount = 4097;
+    for (final fixture in [
+      (tagType: 8, flags: 4, kind: CatCatchMediaKind.audio),
+      (tagType: 9, flags: 1, kind: CatCatchMediaKind.video),
+    ]) {
+      const payload = [0x12, 0, 0x55];
+      final previousTagSize = 11 + payload.length;
+      final tag = [
+        fixture.tagType,
+        0,
+        0,
+        payload.length,
+        ...List<int>.filled(7, 0),
+        ...payload,
+        0,
+        0,
+        0,
+        previousTagSize,
+      ];
+      final path = p.join(directory.path, 'many_${fixture.kind.name}.flv');
+      await File(path).writeAsBytes([
+        ...'FLV'.codeUnits,
+        1,
+        fixture.flags,
+        0,
+        0,
+        0,
+        9,
+        0,
+        0,
+        0,
+        0,
+        for (var i = 0; i < sampleCount; i++) ...tag,
+      ]);
+      expect(await catCatchMediaKindFromPath(path), fixture.kind,
+          reason: fixture.kind.name);
+    }
+
+    const audioPayload = [0x12, 0, 0x55];
+    const videoPayload = [0x12, 0, 0x55];
+    List<int> flvTag(int type, List<int> payload) => [
+          type,
+          0,
+          0,
+          payload.length,
+          ...List<int>.filled(7, 0),
+          ...payload,
+          0,
+          0,
+          0,
+          11 + payload.length,
+        ];
+    final mixedFlv = File(p.join(directory.path, 'many-audio-first.flv'));
+    await mixedFlv.writeAsBytes([
+      ...'FLV'.codeUnits,
+      1,
+      5,
+      0,
+      0,
+      0,
+      9,
+      0,
+      0,
+      0,
+      0,
+      for (var i = 0; i < sampleCount; i++) ...flvTag(8, audioPayload),
+      ...flvTag(9, videoPayload),
+    ]);
+    expect(
+        await catCatchMediaKindFromPath(mixedFlv.path), CatCatchMediaKind.video,
+        reason: 'audio tags before later video do not become audio-only');
+  });
+
+  test('AVI classification survives more than 65536 valid samples', () async {
+    const sampleCount = 65537;
+    final sample = await aviFirstSampleChunk('video_only.avi');
+    final path = p.join(directory.path, 'many-video-samples.avi');
+    await File(path).writeAsBytes(await aviWithMovieChunks(
+      'video_only.avi',
+      [for (var i = 0; i < sampleCount; i++) ...sample],
+    ));
+
+    expect(await catCatchMediaKindFromPath(path), CatCatchMediaKind.video);
+  }, timeout: const Timeout(Duration(minutes: 1)));
+
+  test('MPEG pack headers do not consume the filler scan budget', () async {
+    final fixture = await File(
+      p.join('tests', 'fixtures', 'catcatch', 'video_program.mpg'),
+    ).readAsBytes();
+    final packHeader = fixture.sublist(0, 12);
+    final path = p.join(directory.path, 'many-packs.mpg');
+    await File(path).writeAsBytes([
+      for (var i = 0; i < 4097; i++) ...packHeader,
+      ...mpegFixturePes(0xc0, [0x0f, 0x55]),
+      0,
+      0,
+      1,
+      0xb9,
+    ]);
+
+    expect(await catCatchMediaKindFromPath(path), CatCatchMediaKind.audio);
   });
 
   for (final boundary in [
