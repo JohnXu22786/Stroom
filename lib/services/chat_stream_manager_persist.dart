@@ -50,7 +50,7 @@ extension _ChatStreamManagerPersistExt on ChatStreamManager {
     }
   }
 
-  Future<void> _saveMessages({
+  Future<bool> _saveMessages({
     required String convId,
     required List<ChatMessage> history,
   }) async {
@@ -58,22 +58,31 @@ extension _ChatStreamManagerPersistExt on ChatStreamManager {
     if (ref == null) {
       await AppLogService.warning(
           'ChatStreamManager', '保存消息失败: _ref is null, convId=$convId');
-      return;
+      return false;
+    }
+    if (!ref
+        .read(conversationsProvider.notifier)
+        .currentConversations
+        .any((conversation) => conversation.id == convId)) {
+      return false;
     }
     try {
-      await ref
+      final saved = await ref
           .read(conversationsProvider.notifier)
           .updateMessages(convId, List<ChatMessage>.from(history));
+      if (!saved) return false;
       final lastMsg = history.isNotEmpty ? history.last : null;
       await AppLogService.info(
           'ChatStreamManager',
           '保存消息成功, convId=$convId, historyLen=${history.length}, '
               'hasToolCalls=${lastMsg?.toolCalls?.isNotEmpty ?? false}, '
               'hasReasoning=${lastMsg?.reasoningSections?.isNotEmpty ?? false}');
+      return true;
     } catch (e, s) {
       try {
         await AppLogService.error('ChatStreamManager', '保存消息失败', e, s);
       } catch (_) {}
+      return false;
     }
   }
 }

@@ -43,6 +43,8 @@ import '../services/app_log_service.dart';
 import '../services/chat_adapter.dart';
 import '../providers/conversation_provider.dart';
 import '../providers/chat_stream_provider.dart';
+import '../providers/notification_provider.dart';
+import '../services/notification_service.dart' show NotificationSource;
 import '../providers/chat_manager_provider.dart';
 import '../services/chat_stream_manager.dart'
     show ChatStreamManager, StreamResult;
@@ -64,6 +66,7 @@ import 'chat/dialogs/message_save_destination_dialog.dart'
 import 'message_search_page.dart';
 import 'assistant_selection_page.dart'
     show ChatTabVisibility, RootRouteVisibilityScope;
+import 'home_page.dart' show AppPage, selectedPageProvider;
 import 'provider_config_page.dart';
 
 import 'chat/chat_types.dart';
@@ -166,6 +169,68 @@ List<ChatMessage> mergeStreamingHistory(
 class _ChatPageState extends ConsumerState<ChatPage>
     with WidgetsBindingObserver {
   ({String conversationId, String messageId})? _pendingReplyRead;
+  final Object _visibleConversationOwner = Object();
+  late final VisibleChatConversationOwnersNotifier _visibleConversationOwners;
+  String? _registeredVisibleConversationId;
+  bool _visibleConversationSyncScheduled = false;
+  bool _chatTabVisible = true;
+  bool _rootRouteVisible = true;
+  bool _routeCurrent = true;
+
+  void _setVisibleConversation(String? conversationId) {
+    if (_registeredVisibleConversationId == conversationId) return;
+    _registeredVisibleConversationId = conversationId;
+    _visibleConversationOwners.set(_visibleConversationOwner, conversationId);
+  }
+
+  void _syncVisibleConversationRegistration() {
+    final isVisible = !_isDeactivated &&
+        _chatTabVisible &&
+        _rootRouteVisible &&
+        _routeCurrent &&
+        ref.read(selectedPageProvider) == AppPage.chat &&
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    final activeId = isVisible ? ref.read(activeConversationIdProvider) : null;
+    final conversationId = activeId != null &&
+            ref
+                .read(conversationsProvider)
+                .any((conversation) => conversation.id == activeId)
+        ? activeId
+        : null;
+    final becameVisible = conversationId != null &&
+        conversationId != _registeredVisibleConversationId;
+    _setVisibleConversation(conversationId);
+    if (becameVisible) {
+      unawaited(ref
+          .read(notificationInboxProvider.notifier)
+          .removeTarget(NotificationSource.conversation, conversationId));
+    }
+  }
+
+  void _scheduleVisibleConversationSync() {
+    if (_visibleConversationSyncScheduled) return;
+    _visibleConversationSyncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _visibleConversationSyncScheduled = false;
+      if (!mounted || _isDeactivated) {
+        _registeredVisibleConversationId = null;
+        if (_visibleConversationOwners.mounted) {
+          _visibleConversationOwners.set(_visibleConversationOwner, null);
+        }
+        return;
+      }
+      _syncVisibleConversationRegistration();
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _chatTabVisible = ChatTabVisibility.of(context);
+    _rootRouteVisible = RootRouteVisibilityScope.of(context);
+    _routeCurrent = ModalRoute.isCurrentOf(context) == true;
+    _scheduleVisibleConversationSync();
+  }
 
   bool _replyAvailableInChat(
       Conversation conversation, String id, FinishingReply? finishing) {
@@ -491,6 +556,8 @@ class _ChatPageState extends ConsumerState<ChatPage>
   @override
   void initState() {
     super.initState();
+    _visibleConversationOwners =
+        ref.read(visibleChatConversationOwnersProvider.notifier);
     WidgetsBinding.instance.addObserver(this);
     _currentUser = User(id: 'user1', name: 'You');
     _aiUser = User(id: 'ai1', name: 'Stroom');
@@ -514,6 +581,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
   @override
   void deactivate() {
     _isDeactivated = true;
+    _scheduleVisibleConversationSync();
     super.deactivate();
   }
 
@@ -521,6 +589,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
   void activate() {
     super.activate();
     _isDeactivated = false;
+    _scheduleVisibleConversationSync();
   }
 
   @override
@@ -542,6 +611,16 @@ class _ChatPageState extends ConsumerState<ChatPage>
     _streamingBubbleRevision.dispose();
     _detachStreamPage(clearIfCompleted: true);
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) {
+      _setVisibleConversation(null);
+    } else {
+      _scheduleVisibleConversationSync();
+    }
+    if (mounted) setState(() {});
   }
 
   @override
@@ -601,11 +680,28 @@ class _ChatPageState extends ConsumerState<ChatPage>
 
   @override
   Widget build(BuildContext context) {
-    final isChatVisible =
-        ChatTabVisibility.of(context) && RootRouteVisibilityScope.of(context);
+    final activeId = ref.watch(activeConversationIdProvider);
+    final conversations = ref.watch(conversationsProvider);
+    _chatTabVisible = ChatTabVisibility.of(context);
+    _rootRouteVisible = RootRouteVisibilityScope.of(context);
+    _routeCurrent = ModalRoute.isCurrentOf(context) == true;
+    final isChatVisible = _chatTabVisible &&
+        _rootRouteVisible &&
+        _routeCurrent &&
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    _scheduleVisibleConversationSync();
+    ref.listen(activeConversationIdProvider, (previous, next) {
+      _syncVisibleConversationRegistration();
+    });
+    ref.listen(selectedPageProvider, (previous, next) {
+      if (next != AppPage.chat) {
+        _setVisibleConversation(null);
+      } else {
+        _scheduleVisibleConversationSync();
+      }
+    });
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final activeId = ref.watch(activeConversationIdProvider);
     final streamingConvs = ref.watch(streamingConversationsProvider);
     final isStreaming = activeId != null && streamingConvs.contains(activeId);
     final streamingMsgId =
@@ -641,7 +737,6 @@ class _ChatPageState extends ConsumerState<ChatPage>
     final controller = _controller;
 
     // Get conversation title
-    final conversations = ref.watch(conversationsProvider);
     String title = AppLocalizations.of(context)!.conversationNew;
     String currentDraftText = '';
     List<Attachment> currentDraftAttachments = const [];

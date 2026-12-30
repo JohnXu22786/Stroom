@@ -12752,6 +12752,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notificationInboxOpenTask => 'Open task';
 
   @override
+  String get notificationConversationReplySuccess => 'Assistant replied';
+
+  @override
+  String get notificationConversationReplyFailed => 'Reply failed';
+
+  @override
+  String get notificationInboxOpenConversation => 'Open conversation';
+
+  @override
   String get notificationInboxOpenResult => 'Open result';
 
   @override
@@ -25503,6 +25512,15 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get notificationInboxOpenTask => 'Open task';
+
+  @override
+  String get notificationConversationReplySuccess => 'Assistant replied';
+
+  @override
+  String get notificationConversationReplyFailed => 'Reply failed';
+
+  @override
+  String get notificationInboxOpenConversation => 'Open conversation';
 
   @override
   String get notificationInboxOpenResult => 'Open result';

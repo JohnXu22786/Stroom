@@ -21166,6 +21166,24 @@ abstract class AppLocalizations {
   /// **'Open task'**
   String get notificationInboxOpenTask;
 
+  /// No description provided for @notificationConversationReplySuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistant replied'**
+  String get notificationConversationReplySuccess;
+
+  /// No description provided for @notificationConversationReplyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply failed'**
+  String get notificationConversationReplyFailed;
+
+  /// No description provided for @notificationInboxOpenConversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Open conversation'**
+  String get notificationInboxOpenConversation;
+
   /// No description provided for @notificationInboxOpenResult.
   ///
   /// In en, this message translates to:

@@ -58,6 +58,7 @@ class _HangingStreamManager extends ChatStreamManager {
     Assistant? assistant,
     Map<String, String>? customParamValues,
     ProviderEntriesState? entriesStateOverride,
+    bool userInitiated = false,
   }) {
     final completer = Completer<StreamResult>();
     pending.add(completer);

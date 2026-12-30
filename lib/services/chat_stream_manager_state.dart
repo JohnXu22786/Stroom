@@ -77,8 +77,10 @@ class StreamResult {
 
 class _ConversationStreamState {
   final String convId;
+  final Object generationToken;
   Map<String, dynamic>? requestBodySnapshot;
   bool cancelledByUser = false;
+  bool userInitiated = false;
   bool toolCallStarted = false;
   final Completer<void> cancellationSignal = Completer<void>();
 
@@ -898,5 +900,6 @@ class _ConversationStreamState {
   /// calls on the same conversation.
   Completer<StreamResult>? resultCompleter;
 
-  _ConversationStreamState({required this.convId});
+  _ConversationStreamState(
+      {required this.convId, required this.generationToken});
 }

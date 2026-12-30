@@ -49,6 +49,7 @@ class _FakeChatStreamManager extends ChatStreamManager {
     Assistant? assistant,
     Map<String, String>? customParamValues,
     ProviderEntriesState? entriesStateOverride,
+    bool userInitiated = false,
   }) {
     captureHistory = history;
     return onStart();

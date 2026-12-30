@@ -281,13 +281,14 @@ extension _ChatStreamManagerFinalizeExt on ChatStreamManager {
     // Identity guard：Stop→re-Send 时旧流的 finalize 可能晚于新流的
     // 保存执行——若 _streams[convId] 已指向新 state，旧历史（不含
     // 新用户消息）不得覆盖新流已持久化的数据。
+    var persisted = false;
     try {
       if (state.history.isNotEmpty && _streams[convId] == state) {
         await AppLogService.info(
           'ChatStreamManager',
           '[STREAM-MGR] startStreaming: persisting historyLen=${state.history.length}',
         );
-        await _saveMessages(convId: convId, history: state.history);
+        persisted = await _saveMessages(convId: convId, history: state.history);
         // 保存 await 期间新流可能已注册（Stop→re-Send）：此时本次
         // 保存已把旧历史写入（updateMessages 全量替换），若新流已
         // 持久化过数据，重新保存最新 _streams[convId] 的历史覆盖回来。
@@ -319,6 +320,34 @@ extension _ChatStreamManagerFinalizeExt on ChatStreamManager {
               messageId: assistantMessage.id,
             );
       }
+    }
+
+    if (_streams[convId] == state &&
+        state.userInitiated &&
+        persisted &&
+        !wasCancelled &&
+        (hadStreamError ||
+            (assistantMessage != null &&
+                !assistantMessage.isError &&
+                (hasTextContent || assistantMessage.attachments.isNotEmpty)))) {
+      unawaited(NotificationService().showNotification(
+        source: NotificationSource.conversation,
+        targetId: convId,
+        eventId:
+            'reply:${assistantMessage?.id ?? state.streamingMsgId ?? convId}',
+        isEventCurrent: () => identical(
+          _latestStreamGeneration[convId],
+          state.generationToken,
+        ),
+        title: hadStreamError
+            ? appLocalizationsForLocale(_ref?.read(localeProvider))
+                .notificationConversationReplyFailed
+            : appLocalizationsForLocale(_ref?.read(localeProvider))
+                .notificationConversationReplySuccess,
+        typeLabel: appLocalizationsForLocale(_ref?.read(localeProvider))
+            .conversationsTitle,
+        success: !hadStreamError,
+      ));
     }
 
     final streamStatus = wasCancelled

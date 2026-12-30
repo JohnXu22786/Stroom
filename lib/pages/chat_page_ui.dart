@@ -641,10 +641,10 @@ extension _ChatPageUiExt on _ChatPageState {
           )
         : formatTemporaryCountdown(
             Duration(milliseconds: temporaryPausedRemaining));
-    final topBarInlineWidth = MediaQuery.sizeOf(context).width -
-        24 -
-        (Navigator.of(context).canPop() ? 48 : 0) -
-        96;
+    // A dialog above chat makes the navigator poppable, not the chat route.
+    final canPopChat = ModalRoute.of(context)?.canPop ?? false;
+    final topBarInlineWidth =
+        MediaQuery.sizeOf(context).width - 24 - (canPopChat ? 48 : 0) - 96;
     final stackCountdown = temporaryExpiresAt != null &&
         TemporaryCountdownCapsule.measuredWidth(context, countdownText) + 64 >
             topBarInlineWidth;
@@ -705,7 +705,7 @@ extension _ChatPageUiExt on _ChatPageState {
       child: Row(
         children: [
           // Back button when inside nested navigator and not first route
-          if (Navigator.of(context).canPop())
+          if (canPopChat)
             IconButton(
               icon: const Icon(Icons.arrow_back),
               tooltip: AppLocalizations.of(context)!.actionBack,

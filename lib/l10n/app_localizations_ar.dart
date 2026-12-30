@@ -12861,6 +12861,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get notificationInboxOpenTask => 'فتح المهمة';
 
   @override
+  String get notificationConversationReplySuccess => 'ردّ المساعد';
+
+  @override
+  String get notificationConversationReplyFailed => 'فشل الرد';
+
+  @override
+  String get notificationInboxOpenConversation => 'فتح المحادثة';
+
+  @override
   String get notificationInboxOpenResult => 'فتح النتيجة';
 
   @override
@@ -25721,6 +25730,15 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get notificationInboxOpenTask => 'فتح المهمة';
+
+  @override
+  String get notificationConversationReplySuccess => 'ردّ المساعد';
+
+  @override
+  String get notificationConversationReplyFailed => 'فشل الرد';
+
+  @override
+  String get notificationInboxOpenConversation => 'فتح المحادثة';
 
   @override
   String get notificationInboxOpenResult => 'فتح النتيجة';

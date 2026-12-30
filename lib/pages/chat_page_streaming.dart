@@ -466,6 +466,7 @@ extension _ChatPageStreamingExt on _ChatPageState {
         reasoningParamValues: reasoningParamValues,
         customParamValues: customParamValues,
         streamingMsgId: aiMsgId,
+        userInitiated: true,
       );
       _attachStreamPage(manager, effectiveConvId, aiMsgId);
       result = await streamFuture;

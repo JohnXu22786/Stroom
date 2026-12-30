@@ -298,7 +298,8 @@ class _Manager extends ChatStreamManager {
       String? streamingMsgId,
       Assistant? assistant,
       Map<String, String>? customParamValues,
-      ProviderEntriesState? entriesStateOverride}) async {
+      ProviderEntriesState? entriesStateOverride,
+      bool userInitiated = false}) async {
     assistants.add(assistant);
     entries.add(entriesStateOverride);
     final reply = ChatMessage(role: 'assistant', content: 'done');

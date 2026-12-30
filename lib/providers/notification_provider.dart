@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderContainer;
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show Provider, ProviderContainer;
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -37,6 +38,39 @@ final taskNotificationTargetsReadyProvider =
 /// Task results that are expanded and actually intersecting the visible list.
 final visibleTaskResultTargetsProvider =
     StateProvider<Set<String>>((ref) => const <String>{});
+
+/// Each retained chat page owns its registration so one route cannot clear
+/// another route's visibility when it is covered or disposed.
+final visibleChatConversationOwnersProvider = StateNotifierProvider<
+    VisibleChatConversationOwnersNotifier, Map<Object, String>>(
+  (ref) => VisibleChatConversationOwnersNotifier(),
+);
+
+/// Conversation IDs whose owning chat page is currently visible.
+final visibleChatConversationIdsProvider = Provider<Set<String>>((ref) =>
+    Set<String>.unmodifiable(
+        ref.watch(visibleChatConversationOwnersProvider).values));
+
+class VisibleChatConversationOwnersNotifier
+    extends StateNotifier<Map<Object, String>> {
+  VisibleChatConversationOwnersNotifier() : super(const {});
+
+  void set(Object owner, String? conversationId) {
+    final previous = state[owner];
+    if (previous == conversationId &&
+        (conversationId != null || !state.containsKey(owner))) {
+      return;
+    }
+
+    final next = Map<Object, String>.of(state);
+    if (conversationId == null) {
+      next.remove(owner);
+    } else {
+      next[owner] = conversationId;
+    }
+    state = Map<Object, String>.unmodifiable(next);
+  }
+}
 
 String notificationTargetVisibilityKey(
   NotificationSource source,
@@ -171,6 +205,29 @@ class NotificationInboxNotifier
         final removed = state
             .where((item) => item.source == source && item.targetId == targetId)
             .toList(growable: false);
+        try {
+          if (removed.isNotEmpty) {
+            final removedKeys = removed.map((item) => item.identityKey).toSet();
+            final next = state
+                .where((item) => !removedKeys.contains(item.identityKey))
+                .toList(growable: false);
+            await _persist(next);
+            state = List.unmodifiable(next);
+            await _cancelSystemNotifications(removed);
+          }
+        } finally {
+          await _cancelSystemNotificationsForTarget(source, targetId);
+        }
+      });
+
+  Future<void> removeEvent(
+    NotificationSource source,
+    String eventId,
+  ) =>
+      _enqueue(() async {
+        final removed = state
+            .where((item) => item.source == source && item.eventId == eventId)
+            .toList(growable: false);
         if (removed.isEmpty) return;
         final removedKeys = removed.map((item) => item.identityKey).toSet();
         final next = state
@@ -267,6 +324,20 @@ class NotificationInboxNotifier
       } catch (_) {
         // The inbox read state is authoritative even when an OS cancel fails.
       }
+    }
+  }
+
+  Future<void> _cancelSystemNotificationsForTarget(
+    NotificationSource source,
+    String targetId,
+  ) async {
+    try {
+      await NotificationService().cancelSystemNotificationsForTarget(
+        source,
+        targetId,
+      );
+    } catch (_) {
+      // The inbox read state is authoritative even when an OS cancel fails.
     }
   }
 

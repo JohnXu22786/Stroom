@@ -16,6 +16,7 @@ import 'catcatch/providers/catcatch_provider.dart';
 import 'providers/task_provider.dart';
 import 'providers/background_task_provider.dart';
 import 'providers/notification_provider.dart';
+import 'providers/conversation_provider.dart';
 import 'pages/unified_task_list/task_session_tracker.dart';
 import 'pages/unified_task_list/task_utils.dart'
     show validTaskNotificationTargets;
@@ -132,19 +133,22 @@ final catcatchStartupProvider = FutureProvider<void>((ref) async {
   }
   final lastRead = await loadTaskListLastRead();
   ref.read(taskListLastReadProvider.notifier).state = lastRead;
-  // 加载通知设置
-  await ref.read(notificationSettingsProvider.notifier).load();
-  await ref.read(inAppNotificationsEnabledProvider.notifier).load();
+  // Restore conversations before validating persisted notification targets.
+  await ref.read(conversationsInitialLoadProvider.future);
   await ref.read(notificationInboxProvider.notifier).load(
-        validTaskIds:
-            ref.read(backgroundTasksProvider).map((task) => task.id).toSet(),
-        validTargetsBySource: validTaskNotificationTargets(
-          flowExecutions: ref.read(taskFlowExecutionsProvider),
-          backgroundTasks: ref.read(backgroundTasksProvider),
-          synthesisTasks: ref.read(taskListProvider),
-          catCatchTasks: ref.read(catcatchTasksProvider),
-        ),
-      );
+    validTargetsBySource: {
+      ...validTaskNotificationTargets(
+        flowExecutions: ref.read(taskFlowExecutionsProvider),
+        backgroundTasks: ref.read(backgroundTasksProvider),
+        synthesisTasks: ref.read(taskListProvider),
+        catCatchTasks: ref.read(catcatchTasksProvider),
+      ),
+      NotificationSource.conversation: ref
+          .read(conversationsProvider)
+          .map((conversation) => conversation.id)
+          .toSet(),
+    },
+  );
   ref.read(taskNotificationTargetsReadyProvider.notifier).state = true;
   // 记录冷启动（仅完全退出后重新启动算一次）
   final launchTimestamps = await recordAppLaunch();

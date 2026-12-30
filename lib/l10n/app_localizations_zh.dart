@@ -12106,6 +12106,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get notificationInboxOpenTask => '打开任务';
 
   @override
+  String get notificationConversationReplySuccess => '助手已回复';
+
+  @override
+  String get notificationConversationReplyFailed => '回复失败';
+
+  @override
+  String get notificationInboxOpenConversation => '打开对话';
+
+  @override
   String get notificationInboxOpenResult => '打开结果';
 
   @override
@@ -24211,6 +24220,15 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get notificationInboxOpenTask => '打开任务';
+
+  @override
+  String get notificationConversationReplySuccess => '助手已回复';
+
+  @override
+  String get notificationConversationReplyFailed => '回复失败';
+
+  @override
+  String get notificationInboxOpenConversation => '打开对话';
 
   @override
   String get notificationInboxOpenResult => '打开结果';

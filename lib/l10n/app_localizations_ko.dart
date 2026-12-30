@@ -12425,6 +12425,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get notificationInboxOpenTask => '작업 열기';
 
   @override
+  String get notificationConversationReplySuccess => '어시스턴트가 답변했습니다';
+
+  @override
+  String get notificationConversationReplyFailed => '답변 실패';
+
+  @override
+  String get notificationInboxOpenConversation => '대화 열기';
+
+  @override
   String get notificationInboxOpenResult => '결과 열기';
 
   @override
@@ -24850,6 +24859,15 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get notificationInboxOpenTask => '작업 열기';
+
+  @override
+  String get notificationConversationReplySuccess => '어시스턴트가 답변했습니다';
+
+  @override
+  String get notificationConversationReplyFailed => '답변 실패';
+
+  @override
+  String get notificationInboxOpenConversation => '대화 열기';
 
   @override
   String get notificationInboxOpenResult => '결과 열기';
