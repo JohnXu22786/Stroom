@@ -207,8 +207,8 @@ _PreviewCard _productionCard(
       final status = preview.id == 'chat'
           ? TaskStatus.completed
           : preview.id == 'audio-separation'
-          ? TaskStatus.paused
-          : TaskStatus.waiting;
+              ? TaskStatus.paused
+              : TaskStatus.waiting;
       return _PreviewCard(
         BackgroundTaskCard(
           task: BackgroundTask(
@@ -260,8 +260,8 @@ _PreviewCard _productionCard(
         createdAt: createdAt,
         error: interrupted
             ? (zh
-                  ? '转写文本保存前，任务流已中断。'
-                  : 'The flow stopped before the transcript was saved.')
+                ? '转写文本保存前，任务流已中断。'
+                : 'The flow stopped before the transcript was saved.')
             : null,
         initialInputs: interrupted
             ? [
@@ -334,7 +334,7 @@ _PreviewCard _productionCard(
             createdAt: createdAt,
             subTasks: [
               FlowSubTask(
-                blockTypeKey: 'download',
+                blockTypeKey: 'catcatch',
                 blockLabel: zh ? '下载视频' : 'Download video',
                 subTaskId: 'metadata-linked-child',
                 subTaskType: 'catcatch',
@@ -365,37 +365,37 @@ Widget _app(
     seedColor: Colors.blue,
     brightness: brightness,
   );
-  final catTasks =
-      preview.id == 'group-download' || preview.id == 'catcatch-group'
+  final catTasks = preview.id == 'group-download' ||
+          preview.id == 'catcatch-group'
       ? _groupTasksFor(preview, locale)
       : preview.id == 'flow-selection'
-      ? [
-          catcatch.CatCatchTask(
-            id: 'selection-child',
-            title: preview.titleFor(locale),
-            url: 'https://example.test/workshop',
-            expectedDurationSec: 0,
-            status: catcatch.TaskStatus.running,
-            createdAt: _captureNow(),
-            metadata: {flowTaskExecutionIdKey: 'selection-flow'},
-            steps: [
-              catcatch.StepStatus.running(catcatch.StepType.userSelecting),
-            ],
-            detectedMedia: const [
-              MediaResource(
-                url: 'https://example.test/lecture.mp4',
-                name: 'Lecture HD.mp4',
-                ext: 'mp4',
+          ? [
+              catcatch.CatCatchTask(
+                id: 'selection-child',
+                title: preview.titleFor(locale),
+                url: 'https://example.test/workshop',
+                expectedDurationSec: 0,
+                status: catcatch.TaskStatus.running,
+                createdAt: _captureNow(),
+                metadata: {flowTaskExecutionIdKey: 'selection-flow'},
+                steps: [
+                  catcatch.StepStatus.running(catcatch.StepType.userSelecting),
+                ],
+                detectedMedia: const [
+                  MediaResource(
+                    url: 'https://example.test/lecture.mp4',
+                    name: 'Lecture HD.mp4',
+                    ext: 'mp4',
+                  ),
+                  MediaResource(
+                    url: 'https://example.test/lecture-audio.m4a',
+                    name: 'Lecture audio.m4a',
+                    ext: 'm4a',
+                  ),
+                ],
               ),
-              MediaResource(
-                url: 'https://example.test/lecture-audio.m4a',
-                name: 'Lecture audio.m4a',
-                ext: 'm4a',
-              ),
-            ],
-          ),
-        ]
-      : <catcatch.CatCatchTask>[];
+            ]
+          : <catcatch.CatCatchTask>[];
   final card = _productionCard(preview, locale: locale, groupTasks: catTasks);
   final backgroundTasks = <BackgroundTask>[];
   final executions = <TaskFlowExecution>[];
@@ -541,13 +541,13 @@ void main() {
         'tests/assets/fonts/NotoSansCJKSC-CaptureSubset.otf',
       ),
     ]) {
-      final fontPath = fileName.startsWith('tests/')
-          ? fileName
-          : '$fontDirectory/$fileName';
+      final fontPath =
+          fileName.startsWith('tests/') ? fileName : '$fontDirectory/$fileName';
       final bytes = File(fontPath).readAsBytesSync();
       await (FontLoader(
         family,
-      )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+      )..addFont(Future.value(ByteData.sublistView(bytes))))
+          .load();
     }
   });
 
@@ -695,6 +695,8 @@ void main() {
     await tester.tap(find.text(preview.title));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Waiting for selection'), findsOneWidget);
+    expect(find.text('0 / 1'), findsNothing);
     expect(find.byKey(_selectionRevealKey), findsOneWidget);
     await expectLater(
       find.byKey(_captureKey),
@@ -725,11 +727,12 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('task_flow_details_button')));
     await tester.pumpAndSettle();
     await tester.dragFrom(const Offset(140, 550), const Offset(0, -420));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
     final file = find.textContaining('Interview transcript').first;
     await tester.ensureVisible(file);
     await tester.tap(file);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(BottomSheet), findsOneWidget);
     await expectLater(
       find.byKey(_captureKey),
       matchesGoldenFile(

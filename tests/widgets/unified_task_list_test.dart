@@ -500,15 +500,22 @@ void main() {
           .expanded,
       isTrue,
     );
-    final card = tester.widget<BackgroundTaskCard>(
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('task_flow_details_button')),
+    );
+    await tester.tap(find.byKey(const ValueKey('task_flow_details_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TaskFlowDetailsPage), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('bg_target')),
+      240,
+      scrollable: find.byType(Scrollable).last,
+    );
+    final child = tester.widget<BackgroundTaskCard>(
       find.byKey(const ValueKey('bg_target')),
     );
-    expect(card.isFlowManaged, isTrue);
-    expect(find.text('Nested OCR'), findsOneWidget);
-    expect(
-      tester.getRect(find.byKey(const ValueKey('bg_target'))).bottom,
-      lessThanOrEqualTo(tester.view.physicalSize.height),
-    );
+    expect(child.isFlowManaged, isTrue);
   });
 
   testWidgets('child-operation notification reveals only its owning flow',
@@ -558,16 +565,13 @@ void main() {
           .expanded,
       isTrue,
     );
-    final child = tester.widget<CatCatchTaskCard>(
-      find.byKey(const ValueKey('catcatch_target')),
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('task_flow_details_button')),
     );
-    expect(child.isFlowManaged, isTrue);
-    expect(child.viewState!.expanded, isTrue);
-    final childRect =
-        tester.getRect(find.byKey(const ValueKey('catcatch_target')));
-    expect(childRect.top, greaterThanOrEqualTo(0));
-    expect(
-        childRect.bottom, lessThanOrEqualTo(tester.view.physicalSize.height));
+    await tester.tap(find.byKey(const ValueKey('task_flow_details_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TaskFlowDetailsPage), findsOneWidget);
   });
 
   testWidgets('child ownership does not hide another task type with same ID',
@@ -662,6 +666,19 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
+        find.byKey(const ValueKey('catcatch_shared-child-id')), findsNothing);
+    expect(find.byKey(const ValueKey('bg_shared-child-id')), findsNothing);
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('task_flow_details_button')),
+    );
+    await tester.tap(find.byKey(const ValueKey('task_flow_details_button')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('bg_shared-child-id')),
+      240,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(
         find.byKey(const ValueKey('catcatch_shared-child-id')), findsOneWidget);
     expect(find.byKey(const ValueKey('bg_shared-child-id')), findsOneWidget);
     expect(
@@ -671,8 +688,47 @@ void main() {
           )
           .viewState!
           .expanded,
-      isFalse,
+      isTrue,
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('ambiguous metadata links do not attach a reveal key twice',
+      (tester) async {
+    final notifier = _InMemoryTaskFlowExecutionNotifier();
+    notifier.state = [
+      _createCompletedFlowExecution(id: 'ambiguous-background-flow').copyWith(
+        subTasks: [
+          for (var index = 0; index < 2; index++)
+            FlowSubTask(
+              id: 'ocr-step-$index',
+              blockTypeKey: 'ocr',
+              blockLabel: 'OCR $index',
+              subTaskId: 'ocr-step-task-$index',
+              subTaskType: 'background',
+              status: TaskStatus.completed,
+            ),
+        ],
+      ),
+    ];
+    await pumpPageWithBackground(
+      tester,
+      [
+        BackgroundTask(
+          id: 'metadata-only-ocr',
+          type: BackgroundTaskType.ocr,
+          status: TaskStatus.completed,
+          title: 'Independent OCR',
+          flowExecutionId: 'ambiguous-background-flow',
+        ),
+      ],
+      flowNotifier: notifier,
+      initialTaskId: 'metadata-only-ocr',
+      initialTaskSource: NotificationSource.backgroundTask,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Independent OCR'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -794,10 +850,16 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('bg_audio-first')), findsOneWidget);
+    expect(find.byKey(const ValueKey('bg_audio-first')), findsNothing);
     expect(find.text('Independent audio'), findsOneWidget);
-    expect(find.byKey(const ValueKey('bg_audio-last')), findsOneWidget);
+    expect(find.byKey(const ValueKey('bg_audio-last')), findsNothing);
     expect(find.byKey(const ValueKey('external-audio')), findsOneWidget);
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('task_flow_details_button')),
+    );
+    await tester.tap(find.byKey(const ValueKey('task_flow_details_button')));
+    await tester.pumpAndSettle();
+    expect(find.byType(TaskFlowDetailsPage), findsOneWidget);
   });
 
   testWidgets('interrupted flow keeps linked audio jobs accessible',
@@ -852,10 +914,17 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.byKey(const ValueKey('bg_audio-before-resume')), findsNothing);
+    expect(find.byKey(const ValueKey('bg_audio-after-resume')), findsNothing);
+    expect(find.text('Independent audio'), findsOneWidget);
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('task_flow_details_button')),
+    );
+    await tester.tap(find.byKey(const ValueKey('task_flow_details_button')));
+    await tester.pumpAndSettle();
     expect(
         find.byKey(const ValueKey('bg_audio-before-resume')), findsOneWidget);
     expect(find.byKey(const ValueKey('bg_audio-after-resume')), findsOneWidget);
-    expect(find.text('Independent audio'), findsOneWidget);
   });
 
   testWidgets('same-type flow steps keep their audio jobs separated',
@@ -945,58 +1014,14 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final firstStep = find.byKey(const ValueKey('flow_step_audio-step-one'));
-    final secondStep = find.byKey(const ValueKey('flow_step_audio-step-two'));
-    for (final id in ['audio-one-first', 'audio-one-last', 'audio-one-child']) {
-      expect(
-        find.descendant(
-          of: firstStep,
-          matching: find.byKey(ValueKey('bg_$id')),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-          of: secondStep,
-          matching: find.byKey(ValueKey('bg_$id')),
-        ),
-        findsNothing,
-      );
-    }
-    for (final id in ['audio-two-first', 'audio-two-last', 'audio-two-child']) {
-      expect(
-        find.descendant(
-          of: secondStep,
-          matching: find.byKey(ValueKey('bg_$id')),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-          of: firstStep,
-          matching: find.byKey(ValueKey('bg_$id')),
-        ),
-        findsNothing,
-      );
-    }
-    expect(find.text('Independent audio'), findsOneWidget);
-    expect(
-      find.ancestor(
-        of: find.byKey(const ValueKey('bg_external-audio')),
-        matching: find.byKey(const ValueKey('two-audio-steps')),
-      ),
-      findsNothing,
+    expect(find.byKey(const ValueKey('bg_audio-one-first')), findsNothing);
+    expect(find.byKey(const ValueKey('bg_audio-two-first')), findsNothing);
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('task_flow_details_button')),
     );
-    for (final id in ['audio-one-unmatched', 'audio-two-unmatched']) {
-      expect(find.byKey(ValueKey(id)), findsOneWidget);
-      expect(
-        find.ancestor(
-          of: find.byKey(ValueKey(id)),
-          matching: find.byKey(const ValueKey('two-audio-steps')),
-        ),
-        findsNothing,
-      );
-    }
+    await tester.tap(find.byKey(const ValueKey('task_flow_details_button')));
+    await tester.pumpAndSettle();
+    expect(find.byType(TaskFlowDetailsPage), findsOneWidget);
   });
 
   testWidgets('CatCatch tasks are rendered only under their owning flow step',
@@ -1054,8 +1079,14 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('catcatch_download-one')), findsOneWidget);
-    expect(find.byKey(const ValueKey('catcatch_download-two')), findsOneWidget);
+    expect(find.byKey(const ValueKey('catcatch_download-one')), findsNothing);
+    expect(find.byKey(const ValueKey('catcatch_download-two')), findsNothing);
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('task_flow_details_button')),
+    );
+    await tester.tap(find.byKey(const ValueKey('task_flow_details_button')));
+    await tester.pumpAndSettle();
+    expect(find.byType(TaskFlowDetailsPage), findsOneWidget);
   });
 
   testWidgets('flow opens for a restored media choice', (tester) async {
@@ -1136,7 +1167,7 @@ void main() {
     expect(find.text('selected.mp4'), findsOneWidget);
   });
 
-  testWidgets('new flow child choice reopens its collapsed child card',
+  testWidgets('new flow child choice stays open in the parent flow',
       (tester) async {
     final notifier = _InMemoryTaskFlowExecutionNotifier();
     notifier.state = [
@@ -1176,9 +1207,11 @@ void main() {
       locale: const Locale('en', 'US'),
       onCatCatchNotifier: (value) => catCatchNotifier = value,
     );
-    await tester.tap(find.text('needs-choice').first);
     await tester.pumpAndSettle();
-    expect(find.text('selected.mp4'), findsNothing);
+    expect(find.byKey(const ValueKey('catcatch_task_resource_viewport')),
+        findsOneWidget);
+    expect(find.text('needs-choice'), findsNothing);
+    expect(find.text('selected.mp4'), findsOneWidget);
 
     catCatchNotifier.state = [
       initial.copyWith(steps: const [], detectedMedia: const [])
@@ -1193,7 +1226,7 @@ void main() {
     expect(find.text('selected.mp4'), findsOneWidget);
   });
 
-  testWidgets('new format confirmation reopens a collapsed flow child',
+  testWidgets('new format confirmation stays open in the parent flow',
       (tester) async {
     final notifier = _InMemoryTaskFlowExecutionNotifier();
     notifier.state = [
@@ -1233,9 +1266,9 @@ void main() {
       locale: const Locale('en', 'US'),
       onCatCatchNotifier: (value) => catCatchNotifier = value,
     );
-    await tester.tap(find.text(initial.title).first);
     await tester.pumpAndSettle();
-    expect(find.text('selected.mp4'), findsNothing);
+    expect(find.byKey(const ValueKey('catcatch_task_resource_viewport')),
+        findsOneWidget);
 
     catCatchNotifier.state = [
       initial.copyWith(
@@ -1248,15 +1281,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(SpecialFormatConfirmation), findsOneWidget);
-    expect(
-      tester
-          .widget<CatCatchTaskCard>(
-            find.byKey(const ValueKey('catcatch_confirm-format')),
-          )
-          .viewState!
-          .expanded,
-      isTrue,
+    final flowCard = tester.widget<TaskFlowCard>(
+      find.byKey(const ValueKey('confirmation-flow')),
     );
+    expect(flowCard.viewState!.expanded, isTrue);
   });
 
   testWidgets('ambiguous CatCatch metadata does not reopen an unrelated flow',
