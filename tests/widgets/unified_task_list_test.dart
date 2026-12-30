@@ -224,7 +224,7 @@ Future<void> pumpPageWithBackground(
   List<BackgroundTask> backgroundTasks, {
   List<SynthesisTask> synthesisTasks = const [],
   TaskFlowExecutionNotifier? flowNotifier,
-    int initialTab = 0,
+  int initialTab = 0,
   String? initialTaskId,
   NotificationSource? initialTaskSource,
 }) async {
@@ -492,8 +492,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('target')), findsNothing);
     expect(
-      tester.widget<TaskFlowCard>(find.byKey(const ValueKey('parent')))
-          .viewState!.expanded,
+      tester
+          .widget<TaskFlowCard>(find.byKey(const ValueKey('parent')))
+          .viewState!
+          .expanded,
       isTrue,
     );
     final card = tester.widget<BackgroundTaskCard>(
@@ -548,8 +550,10 @@ void main() {
 
     expect(find.byKey(const ValueKey('target')), findsNothing);
     expect(
-      tester.widget<TaskFlowCard>(find.byKey(const ValueKey('parent')))
-          .viewState!.expanded,
+      tester
+          .widget<TaskFlowCard>(find.byKey(const ValueKey('parent')))
+          .viewState!
+          .expanded,
       isTrue,
     );
     final child = tester.widget<CatCatchTaskCard>(
@@ -557,9 +561,11 @@ void main() {
     );
     expect(child.isFlowManaged, isTrue);
     expect(child.viewState!.expanded, isTrue);
-    final childRect = tester.getRect(find.byKey(const ValueKey('catcatch_target')));
+    final childRect =
+        tester.getRect(find.byKey(const ValueKey('catcatch_target')));
     expect(childRect.top, greaterThanOrEqualTo(0));
-    expect(childRect.bottom, lessThanOrEqualTo(tester.view.physicalSize.height));
+    expect(
+        childRect.bottom, lessThanOrEqualTo(tester.view.physicalSize.height));
   });
 
   testWidgets('child ownership does not hide another task type with same ID',
@@ -633,8 +639,10 @@ void main() {
     );
 
     expect(flowOwnedTaskIds([execution], 'catcatch'), contains('flow-child'));
-    expect(flowOwnedTaskIds([execution], 'background'), contains('legacy-chat'));
-    expect(flowOwnedTaskIds([execution], 'background'), isNot(contains('flow-child')));
+    expect(
+        flowOwnedTaskIds([execution], 'background'), contains('legacy-chat'));
+    expect(flowOwnedTaskIds([execution], 'background'),
+        isNot(contains('flow-child')));
     final targets = validTaskNotificationTargets(
       flowExecutions: [execution],
       backgroundTasks: [
@@ -769,7 +777,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('bg_audio-before-resume')), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('bg_audio-before-resume')), findsOneWidget);
     expect(find.byKey(const ValueKey('bg_audio-after-resume')), findsOneWidget);
     expect(find.text('Independent audio'), findsOneWidget);
   });
@@ -955,7 +964,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('selected.mp4'), findsNothing);
 
-    catCatchNotifier.state = [initial.copyWith(steps: const [], detectedMedia: const [])];
+    catCatchNotifier.state = [
+      initial.copyWith(steps: const [], detectedMedia: const [])
+    ];
     await tester.pumpAndSettle();
     catCatchNotifier.state = [
       initial.copyWith(

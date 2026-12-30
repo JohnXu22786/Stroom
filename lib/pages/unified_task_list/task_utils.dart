@@ -44,45 +44,46 @@ Set<String> flowOwnedTaskIds(
             flowSubTaskMatchesType(step, type) &&
             step.blockTypeKey == blockTypeKey);
   }
+
   return {
+    for (final execution in executions)
+      for (final step in execution.subTasks)
+        if (flowSubTaskMatchesType(step, taskType) && step.subTaskId.isNotEmpty)
+          step.subTaskId,
+    if (taskType == 'catcatch')
       for (final execution in executions)
         for (final step in execution.subTasks)
-          if (flowSubTaskMatchesType(step, taskType) && step.subTaskId.isNotEmpty)
-            step.subTaskId,
-      if (taskType == 'catcatch')
-        for (final execution in executions)
-          for (final step in execution.subTasks)
-            if (step.subTaskType == 'catcatch')
-              ...step.childOperations
-                  .map((operation) => operation.taskId)
-                  .whereType<String>()
-                  .where((id) => id.isNotEmpty),
-      if (taskType == 'background')
-        for (final task in backgroundTasks)
-          if (task.flowExecutionId != null &&
-              parentOwnsTaskType(
-                task.flowExecutionId,
-                'background',
-                task.type.name,
-              ))
-            task.id,
-      if (taskType == 'synthesis')
-        for (final task in synthesisTasks)
-          if (parentOwnsTaskType(
-            task.customParams?[flowTaskExecutionIdKey],
-            'synthesis',
-            'tts',
-          ))
-            task.id,
-      if (taskType == 'catcatch')
-        for (final task in catCatchTasks)
-          if (parentOwnsTaskType(
-            task.metadata[flowTaskExecutionIdKey],
-            'catcatch',
-            'catcatch',
-          ))
-            task.id,
-    };
+          if (step.subTaskType == 'catcatch')
+            ...step.childOperations
+                .map((operation) => operation.taskId)
+                .whereType<String>()
+                .where((id) => id.isNotEmpty),
+    if (taskType == 'background')
+      for (final task in backgroundTasks)
+        if (task.flowExecutionId != null &&
+            parentOwnsTaskType(
+              task.flowExecutionId,
+              'background',
+              task.type.name,
+            ))
+          task.id,
+    if (taskType == 'synthesis')
+      for (final task in synthesisTasks)
+        if (parentOwnsTaskType(
+          task.customParams?[flowTaskExecutionIdKey],
+          'synthesis',
+          'tts',
+        ))
+          task.id,
+    if (taskType == 'catcatch')
+      for (final task in catCatchTasks)
+        if (parentOwnsTaskType(
+          task.metadata[flowTaskExecutionIdKey],
+          'catcatch',
+          'catcatch',
+        ))
+          task.id,
+  };
 }
 
 Map<NotificationSource, Set<String>> validTaskNotificationTargets({
@@ -101,9 +102,7 @@ Map<NotificationSource, Set<String>> validTaskNotificationTargets({
         .where((task) => task.type != BackgroundTaskType.chat)
         .map((task) => task.id)
         .toSet(),
-    NotificationSource.synthesis: synthesisTasks
-        .map((task) => task.id)
-        .toSet(),
+    NotificationSource.synthesis: synthesisTasks.map((task) => task.id).toSet(),
     NotificationSource.catCatch: catCatchTasks
         .where((task) =>
             !task.isGroupTask &&

@@ -164,24 +164,27 @@ class _TaskFlowCardState extends ConsumerState<TaskFlowCard> {
     final inputTaskState = catcatchTasks
         .where((task) => childIds.contains(task.id))
         .map(TaskStateStyle.forDownload)
-        .where((state) => state == TaskStateStyle.selecting || state == TaskStateStyle.confirming)
+        .where((state) =>
+            state == TaskStateStyle.selecting ||
+            state == TaskStateStyle.confirming)
         .firstOrNull;
     final canRetry = _canRetry(execution.status) &&
         ref.watch(taskFlowExecutionRestoreStatusProvider) ==
             FlowExecutionRestoreStatus.ready;
 
-    final state = inputTaskState ?? switch (execution.status) {
-      FlowExecutionStatus.running ||
-      FlowExecutionStatus.waiting when execution.queued =>
-        TaskStateStyle.queued,
-      FlowExecutionStatus.running => TaskStateStyle.running,
-      FlowExecutionStatus.waiting => TaskStateStyle.waiting,
-      FlowExecutionStatus.failed => TaskStateStyle.failed,
-      FlowExecutionStatus.paused => TaskStateStyle.paused,
-      FlowExecutionStatus.completed => TaskStateStyle.completed,
-      FlowExecutionStatus.interrupted => TaskStateStyle.interrupted,
-      FlowExecutionStatus.cancelled => TaskStateStyle.cancelled,
-    };
+    final state = inputTaskState ??
+        switch (execution.status) {
+          FlowExecutionStatus.running ||
+          FlowExecutionStatus.waiting when execution.queued =>
+            TaskStateStyle.queued,
+          FlowExecutionStatus.running => TaskStateStyle.running,
+          FlowExecutionStatus.waiting => TaskStateStyle.waiting,
+          FlowExecutionStatus.failed => TaskStateStyle.failed,
+          FlowExecutionStatus.paused => TaskStateStyle.paused,
+          FlowExecutionStatus.completed => TaskStateStyle.completed,
+          FlowExecutionStatus.interrupted => TaskStateStyle.interrupted,
+          FlowExecutionStatus.cancelled => TaskStateStyle.cancelled,
+        };
     final done = subTasks
         .where((step) => step.outcome == FlowStepOutcome.succeeded)
         .length;
@@ -1173,7 +1176,8 @@ class _ExpandedContent extends ConsumerWidget {
     }
     final Widget card = switch (subTask.subTaskType) {
       'catcatch' => _buildCatCatchCard(subTask, catcatchTasks, cs, strings),
-      'background' => _buildBackgroundCard(subTask, backgroundTasks, cs, strings),
+      'background' =>
+        _buildBackgroundCard(subTask, backgroundTasks, cs, strings),
       'synthesis' => _buildSynthesisCard(subTask, synthesisTasks, cs, strings),
       _ => _buildFallbackCard(subTask, cs, strings),
     };
@@ -1237,8 +1241,10 @@ class _ExpandedContent extends ConsumerWidget {
               viewState: catCatchCardViewStates.putIfAbsent(
                 child.id,
                 () => CatCatchTaskCardViewState()
-                  ..initialized = child.id == initialTaskId || child.status == catcatch.TaskStatus.running
-                  ..expanded = child.id == initialTaskId || child.status == catcatch.TaskStatus.running,
+                  ..initialized = child.id == initialTaskId ||
+                      child.status == catcatch.TaskStatus.running
+                  ..expanded = child.id == initialTaskId ||
+                      child.status == catcatch.TaskStatus.running,
               ),
               now: now,
             ),
@@ -1267,8 +1273,10 @@ class _ExpandedContent extends ConsumerWidget {
           viewState: catCatchCardViewStates.putIfAbsent(
             task.id,
             () => CatCatchTaskCardViewState()
-              ..initialized = task.id == initialTaskId || task.status == catcatch.TaskStatus.running
-              ..expanded = task.id == initialTaskId || task.status == catcatch.TaskStatus.running,
+              ..initialized = task.id == initialTaskId ||
+                  task.status == catcatch.TaskStatus.running
+              ..expanded = task.id == initialTaskId ||
+                  task.status == catcatch.TaskStatus.running,
           ),
           now: now,
         ),
