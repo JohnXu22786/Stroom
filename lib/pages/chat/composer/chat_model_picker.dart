@@ -241,6 +241,8 @@ class _ModelPickerState extends State<_ModelPicker> {
                     ListTile(
                         title: ConstrainedText(entry.value, maxLines: 1),
                         selected: entry.key == provider,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12)),
                         trailing: Icon(entry.key == provider
                             ? Icons.check
                             : Icons.chevron_right),

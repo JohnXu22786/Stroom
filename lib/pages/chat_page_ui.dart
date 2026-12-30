@@ -423,6 +423,11 @@ extension _ChatPageUiExt on _ChatPageState {
                                           : l.chatNoTextMessage;
                                       return ListTile(
                                         dense: true,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
+                                        ),
                                         selected:
                                             message.id == selectedMessageId ||
                                             message.id == _jumpTargetMessageId,
@@ -686,6 +691,9 @@ extension _ChatPageUiExt on _ChatPageState {
               return ListTile(
                 key: ValueKey('chat-jump-block-$index'),
                 dense: true,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
                 leading: Icon(_jumpKindIcon(entry.kind)),
                 title: ChatJumpSummary(
                   '${entry.kind.startsWith('H') ? '${entry.kind}  ' : ''}${'  ' * entry.depth}${entry.label}',
@@ -2213,6 +2221,7 @@ extension _ChatPageUiExt on _ChatPageState {
       child: Builder(
         builder: (anchor) => InkWell(
           key: const ValueKey('chat-title'),
+          borderRadius: BorderRadius.circular(12),
           onTap: () => revealTitle(anchor),
           onLongPress: () => setState(() => _developerMode = !_developerMode),
           child: ConstrainedBox(
