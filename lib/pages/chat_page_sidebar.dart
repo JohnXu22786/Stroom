@@ -325,6 +325,9 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
   }
 
   bool names = false;
+  // Reset the departing buttons' ink on their next visit, without remounting
+  // the list or interrupting a reversal before the panel has settled.
+  final _headerKeys = <bool, Key>{};
   LocalHistoryEntry? _namesHistoryEntry;
   final _namesDismissController = OverlayPortalController();
   bool _disposing = false;
@@ -873,6 +876,7 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                     cs.onSurface.withValues(alpha: .045), cs.surface),
                 child: Column(children: [
                   Semantics(
+                      key: _headerKeys[false],
                       expanded: showNames,
                       child: IconButton(
                           icon: const Icon(CupertinoIcons.sidebar_left),
@@ -897,7 +901,7 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                 child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     child: Column(children: [
-                      Row(children: [
+                      Row(key: _headerKeys[showNames], children: [
                         if (!widget.rail && !showNames)
                           Semantics(
                               expanded: false,
@@ -960,6 +964,7 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                     ])))
         ]));
     final panel = _SidebarPanelMotion(
+        onParked: (names) => _headerKeys[names] = UniqueKey(),
         names: showNames,
         animate: widget.topics && !MediaQuery.disableAnimationsOf(context),
         background: Color.alphaBlend(cs.onSurface.withValues(alpha: .025), cs.surface),
@@ -1016,11 +1021,13 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
 /// unrelated lines of text never overlap. Zero is topics, one is assistants.
 class _SidebarPanelMotion extends StatefulWidget {
   const _SidebarPanelMotion({
+    required this.onParked,
     required this.names,
     required this.animate,
     required this.background,
     required this.child,
   });
+  final ValueChanged<bool> onParked;
   final bool names;
   final bool animate;
   final Color background;
@@ -1037,11 +1044,35 @@ class _SidebarPanelMotionState extends State<_SidebarPanelMotion>
     duration: const Duration(milliseconds: 200),
     value: widget.names ? 1 : 0,
   )..addStatusListener(_settled);
+  // Drive both translations and the topic dimming from the same progress.
+  // Only SlideTransition rebuilds on ticks. FadeTransition updates the layer.
+  late final _progress = _controller.drive(CurveTween(curve: Curves.fastOutSlowIn));
+  late final _namesPosition = _progress.drive(
+    Tween<Offset>(begin: const Offset(1, 0), end: Offset.zero),
+  );
+  late final _topicsPosition = _progress.drive(
+    Tween<Offset>(begin: Offset.zero, end: const Offset(-.18, 0)),
+  );
+  late final _topicsOpacity = _progress.drive(Tween<double>(begin: 1, end: .75));
+
   Widget? _outgoing;
+  Timer? _release;
+  bool _parked = false;
 
   void _settled(AnimationStatus status) {
     if (!status.isAnimating && _outgoing != null) {
-      setState(() => _outgoing = null);
+      // A quick round trip should not tear down and remount both lists.
+      // Retain just the last panel for a short idle window. On re-entry its
+      // existing elements receive the freshly built widget, never stale data.
+      widget.onParked(!widget.names);
+      setState(() => _parked = true);
+      _release?.cancel();
+      _release = Timer(const Duration(seconds: 4), () {
+        setState(() {
+          _outgoing = null;
+          _parked = false;
+        });
+      });
     }
   }
 
@@ -1050,9 +1081,13 @@ class _SidebarPanelMotionState extends State<_SidebarPanelMotion>
     super.didUpdateWidget(oldWidget);
     // A standalone rail cannot lay out a full panel in its 64px slot.
     if (!widget.animate || !oldWidget.animate) {
+      _release?.cancel();
+      _parked = false;
       _outgoing = null;
       _controller.value = widget.names ? 1 : 0;
     } else if (oldWidget.names != widget.names) {
+      _release?.cancel();
+      _parked = false;
       _outgoing = oldWidget.child;
       if (widget.names) {
         _controller.forward();
@@ -1064,50 +1099,51 @@ class _SidebarPanelMotionState extends State<_SidebarPanelMotion>
 
   @override
   void dispose() {
+    _release?.cancel();
     _controller.dispose();
     super.dispose();
   }
 
+  Widget _layer(bool names) {
+    final active = names == widget.names;
+    final hidden = !active && _parked;
+    // Absorb only the translated outgoing bounds so taps cannot fall through.
+    final content = AbsorbPointer(
+      absorbing: !active,
+      child: RepaintBoundary(child: active ? widget.child : _outgoing),
+    );
+    return Offstage(
+      key: ValueKey(names ? 'sidebar-names-layer' : 'sidebar-topics-layer'),
+      offstage: hidden,
+      child: TickerMode(
+        enabled: !hidden,
+        child: ExcludeFocus(
+          excluding: !active,
+          child: ExcludeSemantics(
+            excluding: !active,
+            child: SlideTransition(
+              position: names ? _namesPosition : _topicsPosition,
+              textDirection: Directionality.of(context),
+              child: names
+                  ? content
+                  : FadeTransition(opacity: _topicsOpacity, child: content),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final direction = Directionality.of(context) == TextDirection.ltr ? 1 : -1;
     return ColoredBox(
       color: widget.background,
       child: ClipRect(
         child: Stack(
           fit: StackFit.expand,
           children: [
-            for (final names in [false, true])
-              if (names == widget.names || _outgoing != null)
-                KeyedSubtree(
-                  key: ValueKey(names ? 'sidebar-names-layer' : 'sidebar-topics-layer'),
-                  child: ExcludeFocus(
-                    excluding: names != widget.names,
-                    child: ExcludeSemantics(
-                      excluding: names != widget.names,
-                      child: AnimatedBuilder(
-                        animation: _controller,
-                        // Absorb only the translated outgoing bounds. A tap on a
-                        // departing assistant must not open a topic behind it.
-                        child: AbsorbPointer(
-                          absorbing: names != widget.names,
-                          child: RepaintBoundary(
-                            child: names == widget.names
-                                ? widget.child
-                                : _outgoing,
-                          ),
-                        ),
-                        builder: (context, child) {
-                          final t = Curves.fastOutSlowIn.transform(_controller.value);
-                          return FractionalTranslation(
-                            translation: Offset(direction * (names ? 1 - t : -.18 * t), 0),
-                            child: names ? child : Opacity(opacity: 1 - .25 * t, child: child),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-                ),
+            if (!widget.names || _outgoing != null) _layer(false),
+            if (widget.names || _outgoing != null) _layer(true),
           ],
         ),
       ),

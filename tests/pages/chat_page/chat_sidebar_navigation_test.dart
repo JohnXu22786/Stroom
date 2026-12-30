@@ -79,6 +79,31 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('quick returns reuse the list and idle panels are released', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(chat_shell.shell());
+    await tester.pumpAndSettle();
+    const topics = PageStorageKey<String>('chat-sidebar-topics');
+    final original = tester.element(find.byKey(topics));
+    await tester.tap(find.byIcon(CupertinoIcons.sidebar_left).first);
+    await tester.pumpAndSettle();
+    expect(find.byKey(topics), findsNothing);
+    expect(original.mounted, isTrue);
+    await tester.tap(find.byIcon(Icons.expand_less));
+    await tester.pumpAndSettle();
+    expect(tester.element(find.byKey(topics)), same(original));
+    await tester.tap(find.byIcon(CupertinoIcons.sidebar_left).first);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5));
+    expect(original.mounted, isFalse);
+    await tester.tap(find.byIcon(Icons.expand_less));
+    await tester.pumpAndSettle();
+    expect(find.text('Old notes'), findsOneWidget);
+  });
+
   testWidgets('new topic action is shown below search at touch size', (
     tester,
   ) async {
