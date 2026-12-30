@@ -23,6 +23,13 @@ import 'package:stroom/providers/provider_config.dart';
 ///
 /// [mcpTools] is the composer's selectable tool list; the tool chip badge
 /// only counts enabled tools that appear in it (hidden tools don't count).
+Future<void> pumpExpandedComposer(WidgetTester tester, Widget app) async {
+  await tester.pumpWidget(app);
+  await tester.pump();
+  await tester.enterText(find.byType(TextField).first, 'test message');
+  await tester.pumpAndSettle();
+}
+
 Widget createComposerTestApp({
   required bool reasoningEnabled,
   required bool reasoningEffortEnabled,
@@ -81,10 +88,12 @@ Widget createComposerTestApp({
 void main() {
   testWidgets('effort slider commits the raw choice independently of reasoning',
       (tester) async {
-    await tester.pumpWidget(createComposerTestApp(
-        reasoningEnabled: false,
-        reasoningEffortEnabled: true,
-        reasoningParamValues: {'reasoning_effort': 'medium'}));
+    await pumpExpandedComposer(
+        tester,
+        createComposerTestApp(
+            reasoningEnabled: false,
+            reasoningEffortEnabled: true,
+            reasoningParamValues: {'reasoning_effort': 'medium'}));
     await tester.pumpAndSettle();
     final scope = ProviderScope.containerOf(
         tester.element(find.byType(ChatComposerWidget)));
@@ -102,10 +111,12 @@ void main() {
   testWidgets(
       'reasoning settings show only the current effort and reopen the floating slider',
       (tester) async {
-    await tester.pumpWidget(createComposerTestApp(
-        reasoningEnabled: false,
-        reasoningEffortEnabled: true,
-        reasoningParamValues: {'reasoning_effort': 'medium'}));
+    await pumpExpandedComposer(
+        tester,
+        createComposerTestApp(
+            reasoningEnabled: false,
+            reasoningEffortEnabled: true,
+            reasoningParamValues: {'reasoning_effort': 'medium'}));
     await tester.pumpAndSettle();
     await tester.tap(find.text('medium'));
     await tester.pumpAndSettle();
@@ -130,11 +141,13 @@ void main() {
           'reasoning_effort_custom_option_value_that_exceeds_phone_width';
       await tester.binding.setSurfaceSize(const Size(320, 640));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.pumpWidget(createComposerTestApp(
-        reasoningEnabled: true,
-        reasoningEffortEnabled: true,
-        reasoningParamValues: {'reasoning_effort': longValue},
-      ));
+      await pumpExpandedComposer(
+          tester,
+          createComposerTestApp(
+            reasoningEnabled: true,
+            reasoningEffortEnabled: true,
+            reasoningParamValues: {'reasoning_effort': longValue},
+          ));
       await tester.pump();
 
       final label = find.text(longValue);
@@ -150,11 +163,13 @@ void main() {
     testWidgets('shows effort value when reasoning ON + effort ON + value set',
         (tester) async {
       await tester.binding.setSurfaceSize(const Size(1200, 2000));
-      await tester.pumpWidget(createComposerTestApp(
-        reasoningEnabled: true,
-        reasoningEffortEnabled: true,
-        reasoningParamValues: {'reasoning_effort': 'medium'},
-      ));
+      await pumpExpandedComposer(
+          tester,
+          createComposerTestApp(
+            reasoningEnabled: true,
+            reasoningEffortEnabled: true,
+            reasoningParamValues: {'reasoning_effort': 'medium'},
+          ));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
@@ -166,11 +181,13 @@ void main() {
 
     testWidgets('shows 推理 when effort toggle is OFF', (tester) async {
       await tester.binding.setSurfaceSize(const Size(1200, 2000));
-      await tester.pumpWidget(createComposerTestApp(
-        reasoningEnabled: true,
-        reasoningEffortEnabled: false,
-        reasoningParamValues: {'reasoning_effort': 'medium'},
-      ));
+      await pumpExpandedComposer(
+          tester,
+          createComposerTestApp(
+            reasoningEnabled: true,
+            reasoningEffortEnabled: false,
+            reasoningParamValues: {'reasoning_effort': 'medium'},
+          ));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
@@ -183,11 +200,13 @@ void main() {
     testWidgets('shows 推理 when reasoning enabled but no param values set',
         (tester) async {
       await tester.binding.setSurfaceSize(const Size(1200, 2000));
-      await tester.pumpWidget(createComposerTestApp(
-        reasoningEnabled: true,
-        reasoningEffortEnabled: true,
-        reasoningParamValues: {},
-      ));
+      await pumpExpandedComposer(
+          tester,
+          createComposerTestApp(
+            reasoningEnabled: true,
+            reasoningEffortEnabled: true,
+            reasoningParamValues: {},
+          ));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
@@ -198,11 +217,13 @@ void main() {
 
     testWidgets('shows 推理 in gray when reasoning disabled', (tester) async {
       await tester.binding.setSurfaceSize(const Size(1200, 2000));
-      await tester.pumpWidget(createComposerTestApp(
-        reasoningEnabled: false,
-        reasoningEffortEnabled: false,
-        reasoningParamValues: {'reasoning_effort': 'medium'},
-      ));
+      await pumpExpandedComposer(
+          tester,
+          createComposerTestApp(
+            reasoningEnabled: false,
+            reasoningEffortEnabled: false,
+            reasoningParamValues: {'reasoning_effort': 'medium'},
+          ));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
@@ -214,11 +235,13 @@ void main() {
         'chip color is purple when reasoning enabled with params and effort',
         (tester) async {
       await tester.binding.setSurfaceSize(const Size(1200, 2000));
-      await tester.pumpWidget(createComposerTestApp(
-        reasoningEnabled: true,
-        reasoningEffortEnabled: true,
-        reasoningParamValues: {'reasoning_effort': 'medium'},
-      ));
+      await pumpExpandedComposer(
+          tester,
+          createComposerTestApp(
+            reasoningEnabled: true,
+            reasoningEffortEnabled: true,
+            reasoningParamValues: {'reasoning_effort': 'medium'},
+          ));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
@@ -239,11 +262,13 @@ void main() {
     testWidgets('chip is grey when reasoning is on without a configured toggle',
         (tester) async {
       await tester.binding.setSurfaceSize(const Size(1200, 2000));
-      await tester.pumpWidget(createComposerTestApp(
-        reasoningEnabled: true,
-        reasoningEffortEnabled: false,
-        reasoningParamValues: {},
-      ));
+      await pumpExpandedComposer(
+          tester,
+          createComposerTestApp(
+            reasoningEnabled: true,
+            reasoningEffortEnabled: false,
+            reasoningParamValues: {},
+          ));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
@@ -259,11 +284,13 @@ void main() {
 
     testWidgets('chip color is grey when reasoning disabled', (tester) async {
       await tester.binding.setSurfaceSize(const Size(1200, 2000));
-      await tester.pumpWidget(createComposerTestApp(
-        reasoningEnabled: false,
-        reasoningEffortEnabled: false,
-        reasoningParamValues: {'reasoning_effort': 'medium'},
-      ));
+      await pumpExpandedComposer(
+          tester,
+          createComposerTestApp(
+            reasoningEnabled: false,
+            reasoningEffortEnabled: false,
+            reasoningParamValues: {'reasoning_effort': 'medium'},
+          ));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
@@ -279,11 +306,13 @@ void main() {
     testWidgets('shows non-default effort value (high) when enabled',
         (tester) async {
       await tester.binding.setSurfaceSize(const Size(1200, 2000));
-      await tester.pumpWidget(createComposerTestApp(
-        reasoningEnabled: true,
-        reasoningEffortEnabled: true,
-        reasoningParamValues: {'reasoning_effort': 'high'},
-      ));
+      await pumpExpandedComposer(
+          tester,
+          createComposerTestApp(
+            reasoningEnabled: true,
+            reasoningEffortEnabled: true,
+            reasoningParamValues: {'reasoning_effort': 'high'},
+          ));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
@@ -296,11 +325,13 @@ void main() {
 
     testWidgets('shows low effort value when set', (tester) async {
       await tester.binding.setSurfaceSize(const Size(1200, 2000));
-      await tester.pumpWidget(createComposerTestApp(
-        reasoningEnabled: true,
-        reasoningEffortEnabled: true,
-        reasoningParamValues: {'reasoning_effort': 'low'},
-      ));
+      await pumpExpandedComposer(
+          tester,
+          createComposerTestApp(
+            reasoningEnabled: true,
+            reasoningEffortEnabled: true,
+            reasoningParamValues: {'reasoning_effort': 'low'},
+          ));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
@@ -312,14 +343,16 @@ void main() {
     testWidgets('shows reasoning_effort value specifically, not other params',
         (tester) async {
       await tester.binding.setSurfaceSize(const Size(1200, 2000));
-      await tester.pumpWidget(createComposerTestApp(
-        reasoningEnabled: true,
-        reasoningEffortEnabled: true,
-        reasoningParamValues: {
-          'thinking.type': 'enabled',
-          'reasoning_effort': 'high',
-        },
-      ));
+      await pumpExpandedComposer(
+          tester,
+          createComposerTestApp(
+            reasoningEnabled: true,
+            reasoningEffortEnabled: true,
+            reasoningParamValues: {
+              'thinking.type': 'enabled',
+              'reasoning_effort': 'high',
+            },
+          ));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
@@ -334,11 +367,13 @@ void main() {
         'shows 推理 when reasoning enabled but reasoning_effort not in map',
         (tester) async {
       await tester.binding.setSurfaceSize(const Size(1200, 2000));
-      await tester.pumpWidget(createComposerTestApp(
-        reasoningEnabled: true,
-        reasoningEffortEnabled: true,
-        reasoningParamValues: {'thinking.type': 'enabled'},
-      ));
+      await pumpExpandedComposer(
+          tester,
+          createComposerTestApp(
+            reasoningEnabled: true,
+            reasoningEffortEnabled: true,
+            reasoningParamValues: {'thinking.type': 'enabled'},
+          ));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
@@ -355,18 +390,20 @@ void main() {
     testWidgets('tool chip uses accent color when tools are enabled',
         (tester) async {
       await tester.binding.setSurfaceSize(const Size(1200, 2000));
-      await tester.pumpWidget(createComposerTestApp(
-        reasoningEnabled: false,
-        reasoningEffortEnabled: false,
-        enabledTools: {'some_tool'},
-        mcpTools: const [
-          ToolDefinition(
-            name: 'some_tool',
-            description: '',
-            parameters: {},
-          ),
-        ],
-      ));
+      await pumpExpandedComposer(
+          tester,
+          createComposerTestApp(
+            reasoningEnabled: false,
+            reasoningEffortEnabled: false,
+            enabledTools: {'some_tool'},
+            mcpTools: const [
+              ToolDefinition(
+                name: 'some_tool',
+                description: '',
+                parameters: {},
+              ),
+            ],
+          ));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
@@ -386,23 +423,25 @@ void main() {
     testWidgets('tool chip shows badge count for multiple enabled tools',
         (tester) async {
       await tester.binding.setSurfaceSize(const Size(1200, 2000));
-      await tester.pumpWidget(createComposerTestApp(
-        reasoningEnabled: false,
-        reasoningEffortEnabled: false,
-        enabledTools: {'brave_web_search', 'bocha_web_search'},
-        mcpTools: const [
-          ToolDefinition(
-            name: 'brave_web_search',
-            description: '',
-            parameters: {},
-          ),
-          ToolDefinition(
-            name: 'bocha_web_search',
-            description: '',
-            parameters: {},
-          ),
-        ],
-      ));
+      await pumpExpandedComposer(
+          tester,
+          createComposerTestApp(
+            reasoningEnabled: false,
+            reasoningEffortEnabled: false,
+            enabledTools: {'brave_web_search', 'bocha_web_search'},
+            mcpTools: const [
+              ToolDefinition(
+                name: 'brave_web_search',
+                description: '',
+                parameters: {},
+              ),
+              ToolDefinition(
+                name: 'bocha_web_search',
+                description: '',
+                parameters: {},
+              ),
+            ],
+          ));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
@@ -422,10 +461,12 @@ void main() {
         'tool chip turns grey and hides badge when no tools are enabled',
         (tester) async {
       await tester.binding.setSurfaceSize(const Size(1200, 2000));
-      await tester.pumpWidget(createComposerTestApp(
-        reasoningEnabled: false,
-        reasoningEffortEnabled: false,
-      ));
+      await pumpExpandedComposer(
+          tester,
+          createComposerTestApp(
+            reasoningEnabled: false,
+            reasoningEffortEnabled: false,
+          ));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
@@ -446,20 +487,22 @@ void main() {
         'tool chip ignores enabled tools that are not in the selectable list '
         '(hidden MCP tools)', (tester) async {
       await tester.binding.setSurfaceSize(const Size(1200, 2000));
-      await tester.pumpWidget(createComposerTestApp(
-        reasoningEnabled: false,
-        reasoningEffortEnabled: false,
-        // 已启用但不在可选择列表中的工具（被显示开关/总开关隐藏的 MCP
-        // 工具）不计入徽标，chip 保持灰色。
-        enabledTools: {'hidden_mcp'},
-        mcpTools: const [
-          ToolDefinition(
-            name: 'visible_tool',
-            description: '',
-            parameters: {},
-          ),
-        ],
-      ));
+      await pumpExpandedComposer(
+          tester,
+          createComposerTestApp(
+            reasoningEnabled: false,
+            reasoningEffortEnabled: false,
+            // 已启用但不在可选择列表中的工具（被显示开关/总开关隐藏的 MCP
+            // 工具）不计入徽标，chip 保持灰色。
+            enabledTools: {'hidden_mcp'},
+            mcpTools: const [
+              ToolDefinition(
+                name: 'visible_tool',
+                description: '',
+                parameters: {},
+              ),
+            ],
+          ));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
@@ -483,22 +526,24 @@ void main() {
         'custom params chip uses accent color and shows badge when a custom '
         'param is enabled with a selected value', (tester) async {
       await tester.binding.setSurfaceSize(const Size(1200, 2000));
-      await tester.pumpWidget(createComposerTestApp(
-        reasoningEnabled: true,
-        reasoningEffortEnabled: true,
-        enabledTools: {}, // no tools enabled — custom params are independent
-        extraReasoningParams: [
-          ReasoningParam(
-            paramName: 'budget_tokens',
-            enabled: true,
-            options: ['5000', '10000'],
-          ),
-        ],
-        reasoningParamValues: {
-          'reasoning_effort': 'medium',
-          'budget_tokens': '5000',
-        },
-      ));
+      await pumpExpandedComposer(
+          tester,
+          createComposerTestApp(
+            reasoningEnabled: true,
+            reasoningEffortEnabled: true,
+            enabledTools: {}, // no tools enabled — custom params are independent
+            extraReasoningParams: [
+              ReasoningParam(
+                paramName: 'budget_tokens',
+                enabled: true,
+                options: ['5000', '10000'],
+              ),
+            ],
+            reasoningParamValues: {
+              'reasoning_effort': 'medium',
+              'budget_tokens': '5000',
+            },
+          ));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
@@ -518,21 +563,23 @@ void main() {
         'custom params chip shows no badge when no custom param is active '
         'even with tools enabled', (tester) async {
       await tester.binding.setSurfaceSize(const Size(1200, 2000));
-      await tester.pumpWidget(createComposerTestApp(
-        reasoningEnabled: true,
-        reasoningEffortEnabled: true,
-        enabledTools: {'some_tool'},
-        extraReasoningParams: [
-          ReasoningParam(
-            paramName: 'budget_tokens',
-            enabled: true,
-            options: ['5000', '10000'],
-          ),
-        ],
-        reasoningParamValues: {
-          'reasoning_effort': 'medium',
-        },
-      ));
+      await pumpExpandedComposer(
+          tester,
+          createComposerTestApp(
+            reasoningEnabled: true,
+            reasoningEffortEnabled: true,
+            enabledTools: {'some_tool'},
+            extraReasoningParams: [
+              ReasoningParam(
+                paramName: 'budget_tokens',
+                enabled: true,
+                options: ['5000', '10000'],
+              ),
+            ],
+            reasoningParamValues: {
+              'reasoning_effort': 'medium',
+            },
+          ));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
@@ -552,16 +599,18 @@ void main() {
         'custom params chip turns grey when no custom params are active',
         (tester) async {
       await tester.binding.setSurfaceSize(const Size(1200, 2000));
-      await tester.pumpWidget(createComposerTestApp(
-        reasoningEnabled: true,
-        reasoningEffortEnabled: true,
-        enabledTools: {
-          'some_tool'
-        }, // tools enabled but still grey (no active custom params)
-        reasoningParamValues: {
-          'reasoning_effort': 'medium',
-        },
-      ));
+      await pumpExpandedComposer(
+          tester,
+          createComposerTestApp(
+            reasoningEnabled: true,
+            reasoningEffortEnabled: true,
+            enabledTools: {
+              'some_tool'
+            }, // tools enabled but still grey (no active custom params)
+            reasoningParamValues: {
+              'reasoning_effort': 'medium',
+            },
+          ));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
@@ -584,21 +633,23 @@ void main() {
       // 已选值即运行时开关状态（面板切换通过写入/移除参数值生效），
       // 配置里的 enabled 只是新建参数的默认状态。
       await tester.binding.setSurfaceSize(const Size(1200, 2000));
-      await tester.pumpWidget(createComposerTestApp(
-        reasoningEnabled: true,
-        reasoningEffortEnabled: true,
-        extraReasoningParams: [
-          ReasoningParam(
-            paramName: 'budget_tokens',
-            enabled: false, // created disabled — runtime state is the value
-            options: ['5000', '10000'],
-          ),
-        ],
-        reasoningParamValues: {
-          'reasoning_effort': 'medium',
-          'budget_tokens': '5000',
-        },
-      ));
+      await pumpExpandedComposer(
+          tester,
+          createComposerTestApp(
+            reasoningEnabled: true,
+            reasoningEffortEnabled: true,
+            extraReasoningParams: [
+              ReasoningParam(
+                paramName: 'budget_tokens',
+                enabled: false, // created disabled — runtime state is the value
+                options: ['5000', '10000'],
+              ),
+            ],
+            reasoningParamValues: {
+              'reasoning_effort': 'medium',
+              'budget_tokens': '5000',
+            },
+          ));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
