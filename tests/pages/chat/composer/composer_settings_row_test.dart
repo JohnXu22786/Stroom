@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
@@ -11,7 +12,7 @@ import 'package:stroom/pages/chat_page.dart';
 
 /// Helper that creates a MaterialApp wrapped in ProviderScope with
 /// all providers needed to render ChatPage.
-Widget createChatTestApp({String? activeConversationId}) {
+Widget createChatTestApp({String? activeConversationId, ThemeData? theme}) {
   SharedPreferences.setMockInitialValues({});
   return ProviderScope(
     overrides: [
@@ -26,6 +27,7 @@ Widget createChatTestApp({String? activeConversationId}) {
       }),
     ],
     child: MaterialApp(
+      theme: theme,
       locale: const Locale('zh', 'CN'),
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: const [
@@ -49,6 +51,93 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(1200, 2000));
     }
 
+    testWidgets('compact input hint is centered with the action icons', (
+      tester,
+    ) async {
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      Future<void> expectCentered({
+        required Size viewport,
+        required ThemeData theme,
+        required double textScale,
+      }) async {
+        await tester.binding.setSurfaceSize(viewport);
+        tester.platformDispatcher.textScaleFactorTestValue = textScale;
+        await tester.pumpWidget(createChatTestApp(theme: theme));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+
+        final field = find.byType(TextField).first;
+        final hintText = tester.widget<TextField>(field).decoration!.hintText!;
+        final hint = find.text(hintText);
+        final hintParagraph = tester.renderObject<RenderParagraph>(hint);
+        final hintCenter = tester.getCenter(hint);
+        final addCenter = tester.getCenter(
+          find.descendant(
+            of: find.byKey(const ValueKey('chat-add')),
+            matching: find.byIcon(Icons.add),
+          ),
+        );
+        final sendCenter = tester.getCenter(
+          find.byKey(const ValueKey('chat-send')),
+        );
+        final hitTarget = find.byKey(const ValueKey('chat-input-hit-target'));
+        final minimumTargetHeight = 48 * textScale;
+
+        expect(hintParagraph.size.height, greaterThan(0));
+        expect((hintCenter.dy - addCenter.dy).abs(), lessThanOrEqualTo(1));
+        expect((hintCenter.dy - sendCenter.dy).abs(), lessThanOrEqualTo(1));
+        expect(
+          tester.getSize(hitTarget).height,
+          greaterThanOrEqualTo(minimumTargetHeight),
+        );
+        expect(tester.takeException(), isNull);
+      }
+
+      const phone = Size(390, 844);
+      const wide = Size(1200, 2000);
+      final cases = <({Size viewport, ThemeData theme, double textScale})>[
+        (
+          viewport: phone,
+          theme: ThemeData.light(useMaterial3: true),
+          textScale: 1,
+        ),
+        (
+          viewport: phone,
+          theme: ThemeData.dark(useMaterial3: true),
+          textScale: 1,
+        ),
+        (
+          viewport: wide,
+          theme: ThemeData.light(useMaterial3: true),
+          textScale: 1,
+        ),
+        (
+          viewport: wide,
+          theme: ThemeData.dark(useMaterial3: true),
+          textScale: 1,
+        ),
+        (
+          viewport: phone,
+          theme: ThemeData.light(useMaterial3: true),
+          textScale: 2,
+        ),
+        (
+          viewport: wide,
+          theme: ThemeData.dark(useMaterial3: true),
+          textScale: 2,
+        ),
+      ];
+      for (final testCase in cases) {
+        await expectCentered(
+          viewport: testCase.viewport,
+          theme: testCase.theme,
+          textScale: testCase.textScale,
+        );
+      }
+    });
+
     testWidgets('toolbar expands on focus and hides after an empty blur', (
       tester,
     ) async {
@@ -64,12 +153,24 @@ void main() {
         tester.widget<TextField>(find.byType(TextField).first).textAlign,
         TextAlign.start,
       );
-      expect(
-        tester.getSize(find.byType(TextField).first).height,
-        greaterThanOrEqualTo(48),
+      final hitTarget = find.byKey(const ValueKey('chat-input-hit-target'));
+      final hitTargetRect = tester.getRect(hitTarget);
+      final fieldRect = tester.getRect(find.byType(TextField).first);
+      final blankTargetTap = Offset(
+        hitTargetRect.center.dx,
+        hitTargetRect.top + 1,
       );
-      await tester.tap(find.byType(TextField).first);
+      expect(hitTargetRect.height, greaterThanOrEqualTo(48));
+      expect(fieldRect.contains(blankTargetTap), isFalse);
+      await tester.tapAt(blankTargetTap);
       await tester.pump(const Duration(milliseconds: 250));
+      expect(
+        tester
+            .widget<TextField>(find.byType(TextField).first)
+            .focusNode!
+            .hasFocus,
+        isTrue,
+      );
       expect(find.byIcon(Icons.fullscreen), findsOneWidget);
 
       // Focus exposes the complete toolbar and its existing controls.
@@ -95,7 +196,7 @@ void main() {
       expect(find.text('自定义参数'), findsOneWidget);
     });
 
-    testWidgets('compact hint field grows with accessibility text scale', (
+    testWidgets('compact input tap target scales with accessibility text', (
       tester,
     ) async {
       await setupSurface(tester);
@@ -107,7 +208,8 @@ void main() {
 
       final field = find.byType(TextField).first;
       expect(tester.widget<TextField>(field).decoration?.hintText, isNotEmpty);
-      expect(tester.getSize(field).height, greaterThan(48));
+      final hitTarget = find.byKey(const ValueKey('chat-input-hit-target'));
+      expect(tester.getSize(hitTarget).height, greaterThanOrEqualTo(96));
       expect(tester.takeException(), isNull);
     });
 
