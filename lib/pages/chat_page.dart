@@ -9,9 +9,12 @@ import 'package:flutter/material.dart';
 import 'package:gpt_markdown/gpt_markdown.dart'
     show
         HtmlTagSyntax,
+        HtmlElementData,
         MdBlockQuote,
         MdBold,
         MdCheckbox,
+        MdCustomBlock,
+        MdFootnoteDefinitions,
         MdFootnoteReference,
         MdHeading,
         MdHighlight,
@@ -33,6 +36,7 @@ import 'package:gpt_markdown/gpt_markdown.dart'
         MdUnderline,
         MdUnorderedList,
         MarkdownHtml,
+        htmlElementType,
         Plusparse;
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -69,7 +73,6 @@ import '../widgets/constrained_text.dart';
 import '../widgets/contextual_action_menu.dart';
 import '../widgets/message_attachment_preview.dart';
 import '../widgets/temporary_countdown_capsule.dart';
-import '../widgets/stroom_menu_style.dart';
 import '../widgets/science/scientific_diagram.dart';
 import '../widgets/chat_conversation_state.dart';
 import '../widgets/transform_stretch_overscroll.dart';

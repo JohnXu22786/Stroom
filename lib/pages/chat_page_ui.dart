@@ -11,7 +11,7 @@ typedef _MarkdownJumpEntry = ({
 
 final _outlineParseHtml = MarkdownHtml.defaults.extend({
   for (var level = 1; level <= 6; level++)
-    'h$level': HtmlTagSyntax.blockContent,
+    'h$level': HtmlTagSyntax.blockElement,
 });
 
 // Extension methods on the State class cannot use @protected members
@@ -80,25 +80,7 @@ extension _ChatPageUiExt on _ChatPageState {
           flushAdjacentText();
           continue;
         }
-        final value = () {
-          if (segment.liveTextFragments != null) {
-            return segment.liveTextFragments!.join();
-          }
-          if (segment.liveMarkdownAppend != null) {
-            final published =
-                conversationId != null && segment.chunkIndex != null
-                ? ref
-                      .read(chatStreamManagerProvider)
-                      .publishedTextChunkFor(
-                        conversationId,
-                        segment.chunkIndex!,
-                      )
-                : null;
-            return published ??
-                '${segment.liveMarkdownSeed ?? ''}${segment.liveMarkdownAppend}';
-          }
-          return segment.text;
-        }();
+        final value = _streamTextSegmentForJump(segment, conversationId);
         if (segment.liveMarkdownAppend != null ||
             segment.liveTextFragments != null) {
           flushAdjacentText();
@@ -108,14 +90,17 @@ extension _ChatPageUiExt on _ChatPageState {
         }
       }
       flushAdjacentText();
-      final text = textRuns.join('\n\n');
+      final text = textRuns.isEmpty
+          ? _legacyReplyForJump(id, conversationId)
+          : textRuns.join('\n\n');
       final existing = result.indexWhere((message) => message.id == id);
-      if (text.trim().isNotEmpty) {
-        if (existing >= 0) {
-          result[existing] = result[existing].copyWith(content: text);
-        } else {
-          result.add(ChatMessage(id: id, role: 'assistant', content: text));
-        }
+      if (existing >= 0) {
+        result[existing] = result[existing].copyWith(
+          content: text,
+          blocks: text.trim().isNotEmpty ? [TextBlock(text: text)] : const [],
+        );
+      } else if (text.trim().isNotEmpty) {
+        result.add(ChatMessage(id: id, role: 'assistant', content: text));
       } else if (existing < 0) {
         result.add(ChatMessage(id: id, role: 'assistant', content: ''));
       }
@@ -139,9 +124,7 @@ extension _ChatPageUiExt on _ChatPageState {
           .where((message) => message.id == selectedMessageId)
           .firstOrNull;
       if (selectedHeadingKey != null && selectedOutlineMessage != null) {
-        final entries = _markdownJumpEntries(
-          _messageTextForJump(selectedOutlineMessage),
-        );
+        final entries = _markdownJumpEntriesForMessage(selectedOutlineMessage);
         final retainedKeyExists = entries.any(
           (entry) =>
               '$selectedMessageId\u0000${entry.needle}\u0000${entry.occurrence}' ==
@@ -677,6 +660,74 @@ extension _ChatPageUiExt on _ChatPageState {
     return message.content;
   }
 
+  String _streamTextSegmentForJump(
+    TextSegment segment,
+    String? conversationId,
+  ) {
+    if (segment.liveTextFragments != null) {
+      return segment.liveTextFragments!.join();
+    }
+    if (segment.liveMarkdownAppend != null) {
+      final published = conversationId != null && segment.chunkIndex != null
+          ? ref
+                .read(chatStreamManagerProvider)
+                .publishedTextChunkFor(conversationId, segment.chunkIndex!)
+          : null;
+      return published ??
+          '${segment.liveMarkdownSeed ?? ''}${segment.liveMarkdownAppend}';
+    }
+    return segment.text;
+  }
+
+  // Match _buildTextStreamMessage: only direct legacy writers with no
+  // segments and no incremental snapshot render the full reply verbatim.
+  String _legacyReplyForJump(String id, String? conversationId) {
+    if (conversationId == null ||
+        _chatSegments[id]?.isNotEmpty == true ||
+        _legacyFullReplySnapshots.containsKey('$conversationId:$id')) {
+      return '';
+    }
+    return ref.read(streamingFullReplyProvider(conversationId));
+  }
+
+  List<String> _markdownSectionsForJump(ChatMessage message) {
+    final segments = _chatSegments[message.id];
+    final conversationId = ref.read(activeConversationIdProvider);
+    List<String> sectionsFromSegments(List<MessageSegment> source) => [
+      for (final segment in mergeConsecutiveTextSegments(source))
+        if (segment is TextSegment)
+          _streamTextSegmentForJump(segment, conversationId),
+    ].where((section) => section.trim().isNotEmpty).toList(growable: false);
+
+    if (message.id == _streamingMsgId) {
+      if (segments == null || segments.isEmpty) {
+        final reply = _legacyReplyForJump(message.id, conversationId);
+        return reply.trim().isEmpty ? const [] : [reply];
+      }
+      return sectionsFromSegments(segments);
+    }
+    final blocks = message.blocks;
+    if (blocks != null && blocks.isNotEmpty) {
+      final sections = sectionsFromSegments(blocksToSegments(blocks));
+      if (sections.isNotEmpty) return sections;
+    }
+
+    if (segments != null && segments.isNotEmpty) {
+      final sections = sectionsFromSegments(segments);
+      if (sections.isNotEmpty) return sections;
+    }
+
+    final textSections = message.textSections
+        ?.where((section) => section.trim().isNotEmpty)
+        .toList(growable: false);
+    if (textSections?.isNotEmpty == true) return textSections!;
+    return [message.content];
+  }
+
+  List<_MarkdownJumpEntry> _markdownJumpEntriesForMessage(
+    ChatMessage message,
+  ) => _markdownJumpEntriesForSections(_markdownSectionsForJump(message));
+
   String _jumpReplyLabel(ChatMessage message) => _plainJumpText(
     _messageTextForJump(message)
         .split('\n')
@@ -782,7 +833,7 @@ extension _ChatPageUiExt on _ChatPageState {
     final targetMessage =
         message ?? _history.where((item) => item.id == messageId).firstOrNull;
     if (targetMessage == null) return null;
-    final entries = _markdownJumpEntries(_messageTextForJump(targetMessage))
+    final entries = _markdownJumpEntriesForMessage(targetMessage)
         .where((entry) => entry.kind.startsWith('H'))
         .toList();
     final viewportTop = viewport.localToGlobal(Offset.zero).dy;
@@ -790,11 +841,12 @@ extension _ChatPageUiExt on _ChatPageState {
     _MarkdownJumpEntry? closestEntry;
     var distance = double.infinity;
     for (final entry in entries) {
-      final needle = _normalizeJumpText(SourceProjection(entry.needle).plain);
+      final needle = _normalizedOutlineText(entry.needle);
       final matches = headingParagraphs
           .where(
             (paragraph) =>
-                _normalizeJumpText(paragraph.text.toPlainText()) == needle,
+                _normalizeJumpText(ChatMarkdown.outlineText(paragraph)) ==
+                needle,
           )
           .toList();
       if (entry.occurrence >= matches.length) continue;
@@ -820,7 +872,6 @@ extension _ChatPageUiExt on _ChatPageState {
     final message = messages
         .where((item) => item.id == selectedMessageId)
         .firstOrNull;
-    final messageText = message == null ? '' : _messageTextForJump(message);
     if (message == null) {
       return Center(
         child: Text(
@@ -835,7 +886,7 @@ extension _ChatPageUiExt on _ChatPageState {
         child: Text(AppLocalizations.of(context)!.chatJumpNoHeadings),
       );
     }
-    final entries = _markdownJumpEntries(messageText);
+    final entries = _markdownJumpEntriesForMessage(message);
     if (entries.isEmpty) {
       return Center(
         child: Text(AppLocalizations.of(context)!.chatJumpNoHeadings),
@@ -912,13 +963,45 @@ extension _ChatPageUiExt on _ChatPageState {
     );
   }
 
-  List<_MarkdownJumpEntry> _markdownJumpEntries(String markdown) {
+  List<_MarkdownJumpEntry> _markdownJumpEntriesForSections(
+    List<String> markdownSections,
+  ) {
+    final entries = <_MarkdownJumpEntry>[];
+    final renderedTextOccurrences = <String, int>{};
+    for (final markdown in markdownSections) {
+      if (markdown.trim().isEmpty) continue;
+      entries.addAll(
+        _markdownJumpEntriesForSection(markdown, renderedTextOccurrences),
+      );
+    }
+    if (entries.isEmpty) return entries;
+    final firstDepth = entries
+        .map((entry) => entry.depth)
+        .reduce((a, b) => a < b ? a : b);
+    return entries
+        .map(
+          (entry) => (
+            label: entry.label,
+            needle: entry.needle,
+            kind: entry.kind,
+            depth: entry.depth - firstDepth,
+            occurrence: entry.occurrence,
+            tableIndex: entry.tableIndex,
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  List<_MarkdownJumpEntry> _markdownJumpEntriesForSection(
+    String markdown,
+    Map<String, int> renderedTextOccurrences,
+  ) {
     final document = Plusparse.parse(
       ChatMarkdown.prepareSource(markdown),
       html: _outlineParseHtml,
     );
     final entries = <_MarkdownJumpEntry>[];
-    final occurrences = <String, int>{};
+    final occurrences = Map<String, int>.of(renderedTextOccurrences);
 
     String inlineText(
       List<MdNode> nodes, {
@@ -929,10 +1012,21 @@ extension _ChatPageUiExt on _ChatPageState {
         MdInlineCode(:final text) => text,
         MdInlineLatex(:final tex) => renderInlineObjectsAsText ? tex : '\uFFFC',
         MdImage(:final alt) => renderInlineObjectsAsText ? alt : '\uFFFC',
-        MdSourceTag(:final id) => id,
+        MdSourceTag(:final id) => renderInlineObjectsAsText ? id : '\uFFFC',
         MdFootnoteReference(:final number) =>
           renderInlineObjectsAsText ? '$number' : '\uFFFC',
         MdLineBreak() => ' ',
+        // Inline HTML headings render as part of the surrounding paragraph.
+        // Include their text in duplicate matching without adding an entry.
+        MdCustomBlock(
+          type: htmlElementType,
+          data: HtmlElementData(:final name, :final children, block: false),
+        )
+            when RegExp(r'^h[1-6]$').hasMatch(name) =>
+          inlineText(
+            children,
+            renderInlineObjectsAsText: renderInlineObjectsAsText,
+          ),
         MdBold(:final children) ||
         MdItalic(:final children) ||
         MdStrike(:final children) ||
@@ -948,8 +1042,17 @@ extension _ChatPageUiExt on _ChatPageState {
       };
     }).join();
 
-    String normalized(String text) =>
-        _normalizeJumpText(SourceProjection(text).plain);
+    String normalized(String text) => _normalizeJumpText(text);
+
+    String normalizedSourceHeading(String source) {
+      final parsed = Plusparse.parse('# $source');
+      final heading = parsed.children.whereType<MdHeading>().firstOrNull;
+      return normalized(
+        heading == null
+            ? SourceProjection(source).plain
+            : inlineText(heading.children),
+      );
+    }
 
     int quoteDepth(String source) {
       var candidate = source.trimLeft();
@@ -959,6 +1062,37 @@ extension _ChatPageUiExt on _ChatPageState {
         candidate = candidate.substring(1).trimLeft();
       }
       return depth;
+    }
+
+    int indentationColumns(String source) {
+      var columns = 0;
+      for (final codeUnit in source.codeUnits) {
+        if (codeUnit == 0x20) {
+          columns++;
+        } else if (codeUnit == 0x09) {
+          columns += 4 - columns % 4;
+        } else {
+          break;
+        }
+      }
+      return columns;
+    }
+
+    int listContentColumn(String source, int indent, Match marker) {
+      final whitespace = marker.group(1)!;
+      final markerColumn = indent + marker.end - whitespace.length;
+      if (marker.end == source.length) return markerColumn + 1;
+      var whitespaceColumns = 0;
+      for (final codeUnit in whitespace.codeUnits) {
+        if (codeUnit == 0x20) {
+          whitespaceColumns++;
+        } else if (codeUnit == 0x09) {
+          whitespaceColumns += 4 - (markerColumn + whitespaceColumns) % 4;
+        }
+      }
+      return whitespaceColumns > 4
+          ? markerColumn + 1
+          : markerColumn + whitespaceColumns;
     }
 
     String stripQuotePrefixes(String source) {
@@ -992,8 +1126,9 @@ extension _ChatPageUiExt on _ChatPageState {
     String? codeFenceCharacter;
     var codeFenceLength = 0;
     var blankBeforeLine = false;
-    var insideTopLevelIndentedCode = false;
+    var insideIndentedCode = false;
     var pendingQuotedThematicBreakDepth = 0;
+    String? rawHtmlHeadingTag;
     final unrenderedQuotedSetextOccurrences = <String, Set<int>>{};
 
     void flushIndentedCodeParagraph() {
@@ -1015,24 +1150,32 @@ extension _ChatPageUiExt on _ChatPageState {
 
     for (var sourceIndex = 0; sourceIndex < sourceLines.length; sourceIndex++) {
       final sourceLine = sourceLines[sourceIndex];
-      final leadingSpaces = sourceLine.length - sourceLine.trimLeft().length;
-      final trimmed = sourceLine.trimLeft();
       final listSourceLine = stripQuotePrefixes(sourceLine);
       final listSourceTrimmed = listSourceLine.trimLeft();
-      final listSourceIndent = listSourceLine.length - listSourceTrimmed.length;
+      final listSourceIndent = indentationColumns(listSourceLine);
       final containerText = _stripMarkdownContainerPrefixes(sourceLine);
       final containerTrimmed = containerText.trimLeft();
-      final containerIndent =
-          containerText.length - containerText.trimLeft().length;
+      final containerIndent = indentationColumns(containerText);
       if (containerText.trim().isEmpty) {
         flushIndentedCodeParagraph();
         pendingQuotedThematicBreakDepth = 0;
         blankBeforeLine = true;
         continue;
       }
+      if (rawHtmlHeadingTag case final tag?) {
+        if (RegExp(
+          '</${RegExp.escape(tag)}\\s*>',
+          caseSensitive: false,
+        ).hasMatch(containerText)) {
+          rawHtmlHeadingTag = null;
+        }
+        pendingQuotedThematicBreakDepth = 0;
+        blankBeforeLine = false;
+        continue;
+      }
       if (codeFenceCharacter case final fence?) {
         flushIndentedCodeParagraph();
-        insideTopLevelIndentedCode = false;
+        insideIndentedCode = false;
         pendingQuotedThematicBreakDepth = 0;
         final run = RegExp('^${RegExp.escape(fence)}+')
             .firstMatch(listSourceTrimmed);
@@ -1049,7 +1192,7 @@ extension _ChatPageUiExt on _ChatPageState {
         atBlockBoundary: sourceIndex == 0 || blankBeforeLine,
       )) {
         flushIndentedCodeParagraph();
-        insideTopLevelIndentedCode = false;
+        insideIndentedCode = false;
         pendingQuotedThematicBreakDepth = quoteDepth(sourceLine);
         blankBeforeLine = false;
         continue;
@@ -1057,7 +1200,7 @@ extension _ChatPageUiExt on _ChatPageState {
       final opening = RegExp(r'^(`{3,}|~{3,})').firstMatch(listSourceTrimmed);
       if (listSourceIndent <= 3 && opening != null) {
         flushIndentedCodeParagraph();
-        insideTopLevelIndentedCode = false;
+        insideIndentedCode = false;
         pendingQuotedThematicBreakDepth = 0;
         codeFenceCharacter = opening.group(0)![0];
         codeFenceLength = opening.group(0)!.length;
@@ -1074,33 +1217,57 @@ extension _ChatPageUiExt on _ChatPageState {
           .firstMatch(listSourceTrimmed);
       if (listMarker != null) {
         listContentColumns.add(
-          listSourceIndent +
-              listSourceTrimmed.substring(0, listMarker.end).length,
+          listContentColumn(listSourceTrimmed, listSourceIndent, listMarker),
         );
       }
 
-      final topLevelIndentedCode =
-          listContentColumns.isEmpty &&
-          containerIndent >= 4 &&
-          (insideTopLevelIndentedCode || blankBeforeLine || sourceIndex == 0);
-      if (topLevelIndentedCode) {
-        insideTopLevelIndentedCode = true;
+      final indentedCodeStartColumn = listContentColumns.isEmpty
+          ? 4
+          : listContentColumns.last + 4;
+      final indentedCode =
+          containerIndent >= indentedCodeStartColumn &&
+          (insideIndentedCode || blankBeforeLine || sourceIndex == 0);
+      if (indentedCode) {
+        insideIndentedCode = true;
         final codeLine = containerText.trimLeft();
         if (!RegExp(r'^#{1,6}\s+.+$').hasMatch(codeLine)) {
           indentedCodeParagraphLines.add(codeLine);
         }
       } else {
         flushIndentedCodeParagraph();
-        insideTopLevelIndentedCode = false;
+        insideIndentedCode = false;
+      }
+
+      if (!indentedCode) {
+        final rawHeading = RegExp(
+          r'^<(h[1-6])\b[^>]*>',
+          caseSensitive: false,
+        ).firstMatch(containerTrimmed);
+        if (rawHeading != null) {
+          final tag = rawHeading.group(1)!.toLowerCase();
+          final closingTag = RegExp(
+            '</${RegExp.escape(tag)}\\s*>',
+            caseSensitive: false,
+          );
+          if (!closingTag.hasMatch(
+            containerTrimmed.substring(rawHeading.end),
+          )) {
+            rawHtmlHeadingTag = tag;
+          }
+          pendingQuotedThematicBreakDepth = 0;
+          blankBeforeLine = false;
+          continue;
+        }
       }
 
       var headingText = _stripMarkdownContainerPrefixes(sourceLine).trimLeft();
-      var heading = RegExp(r'^#{1,6}\s+(.+?)\s*#*\s*$').firstMatch(headingText);
+      var heading = RegExp(r'^#{1,6}\s+(.+?)(?:[ \t]+#+)?[ \t]*$')
+          .firstMatch(headingText);
       if (heading == null && listMarker != null) {
         final listHeadingText = listSourceTrimmed
             .replaceFirst(RegExp(r'^(?:[-+*]|\d{1,9}[.)])([ \t]+)'), '')
             .trimLeft();
-        final listHeading = RegExp(r'^#{1,6}\s+(.+?)\s*#*\s*$')
+        final listHeading = RegExp(r'^#{1,6}\s+(.+?)(?:[ \t]+#+)?[ \t]*$')
             .firstMatch(listHeadingText);
         if (listHeading != null) {
           headingText = listHeadingText;
@@ -1115,7 +1282,7 @@ extension _ChatPageUiExt on _ChatPageState {
             containerIndent >= parentListContentColumn &&
             !(blankBeforeLine &&
                 containerIndent >= parentListContentColumn + 4);
-        final keyText = normalized(heading.group(1)!);
+        final keyText = normalizedSourceHeading(heading.group(1)!);
         final headingLevel = RegExp(r'^#+')
             .firstMatch(headingText)!
             .group(0)!
@@ -1134,7 +1301,7 @@ extension _ChatPageUiExt on _ChatPageState {
         }
         recordSourceHeading(sourceKey, keyText);
       } else if (heading != null) {
-        final keyText = normalized(heading.group(1)!);
+        final keyText = normalizedSourceHeading(heading.group(1)!);
         final headingLevel = RegExp(r'^#+')
             .firstMatch(headingText)!
             .group(0)!
@@ -1159,12 +1326,11 @@ extension _ChatPageUiExt on _ChatPageState {
         for (; cursor < sourceLines.length; cursor++) {
           final candidate = sourceLines[cursor];
           final candidateListSource = stripQuotePrefixes(candidate);
-          final candidateListTrimmed = candidateListSource.trimLeft();
-          final candidateListIndent =
-              candidateListSource.length - candidateListTrimmed.length;
+          final candidateListIndent = indentationColumns(candidateListSource);
           final candidateContainer = _stripMarkdownContainerPrefixes(candidate);
-          final candidateContainerIndent =
-              candidateContainer.length - candidateContainer.trimLeft().length;
+          final candidateContainerIndent = indentationColumns(
+            candidateContainer,
+          );
           final candidateContinuesList =
               listContentColumns.isNotEmpty &&
               candidateListIndent >= listContentColumns.last;
@@ -1178,7 +1344,7 @@ extension _ChatPageUiExt on _ChatPageState {
           if (RegExp(r'^=+\s*$').hasMatch(clean) ||
               RegExp(r'^-+\s*$').hasMatch(clean)) {
             final level = clean.startsWith('=') ? 1 : 2;
-            final keyText = normalized(setextLines.join(' '));
+            final keyText = normalizedSourceHeading(setextLines.join(' '));
             final sourceKey = '$keyText|H$level';
             if (followsQuotedThematicBreak) {
               (unrenderedQuotedSetextOccurrences[sourceKey] ??= <int>{}).add(
@@ -1223,6 +1389,10 @@ extension _ChatPageUiExt on _ChatPageState {
             for (final item in items) {
               countHeadings(item.children);
             }
+          case MdFootnoteDefinitions(:final footnotes):
+            for (final footnote in footnotes) {
+              countHeadings(footnote.children);
+            }
           default:
             break;
         }
@@ -1243,6 +1413,17 @@ extension _ChatPageUiExt on _ChatPageState {
 
     void countText(String text) {
       final keyText = normalized(text);
+      if (keyText.isEmpty) return;
+      final key = 'Text:$keyText';
+      occurrences[key] = (occurrences[key] ?? 0) + 1;
+    }
+
+    void countRenderedHtmlHeadingText(String name, String source) {
+      final document = Plusparse.parse('<$name>$source</$name>');
+      final heading = document.children.whereType<MdHeading>().firstOrNull;
+      final keyText = normalized(
+        heading == null ? source : inlineText(heading.children),
+      );
       if (keyText.isEmpty) return;
       final key = 'Text:$keyText';
       occurrences[key] = (occurrences[key] ?? 0) + 1;
@@ -1329,8 +1510,21 @@ extension _ChatPageUiExt on _ChatPageState {
                 item.children.where((node) => !isInlineNode(node)).toList(),
               );
             }
+          case MdFootnoteDefinitions(:final footnotes):
+            for (final footnote in footnotes) {
+              visit(footnote.children);
+            }
           case MdCheckbox(:final children) || MdRadio(:final children):
             countText(inlineText(children));
+          case MdCustomBlock(
+                type: htmlElementType,
+                data: HtmlElementData(:final name, :final source),
+              )
+              when RegExp(r'^h[1-6]$').hasMatch(name):
+            // Raw HTML headings are not outline entries. Their visible text
+            // still precedes later same-text Markdown targets in the rendered
+            // message, so keep paragraph target occurrences aligned.
+            countRenderedHtmlHeadingText(name, source);
           default:
             // Tables, code blocks and other non-text blocks do not provide
             // heading targets or consume paragraph occurrences.
@@ -1340,22 +1534,19 @@ extension _ChatPageUiExt on _ChatPageState {
     }
 
     visit(document.children);
-    if (entries.isEmpty) return entries;
-    final firstDepth = entries
-        .map((entry) => entry.depth)
-        .reduce((a, b) => a < b ? a : b);
-    return entries
-        .map(
-          (entry) => (
-            label: entry.label,
-            needle: entry.needle,
-            kind: entry.kind,
-            depth: entry.depth - firstDepth,
-            occurrence: entry.occurrence,
-            tableIndex: entry.tableIndex,
-          ),
-        )
-        .toList(growable: false);
+    final occurrenceKeys = <String>{
+      ...occurrences.keys,
+      for (final keyText in indentedCodeTextCounts.keys) 'Text:$keyText',
+    };
+    for (final key in occurrenceKeys) {
+      final previous = renderedTextOccurrences[key] ?? 0;
+      final parsed = occurrences[key] ?? previous;
+      final codeText = key.substring('Text:'.length);
+      final codeCount = indentedCodeTextCounts[codeText] ?? 0;
+      final rendered = parsed - codeCount;
+      renderedTextOccurrences[key] = rendered > previous ? rendered : previous;
+    }
+    return entries;
   }
 
   String _stripMarkdownContainerPrefixes(String line) {
@@ -1378,6 +1569,8 @@ extension _ChatPageUiExt on _ChatPageState {
 
   String _normalizeJumpText(String value) =>
       value.replaceAll(RegExp(r'\s+'), ' ').trim();
+
+  String _normalizedOutlineText(String value) => _normalizeJumpText(value);
 
   String _plainJumpText(String value) => _normalizeJumpText(
     value
@@ -1487,13 +1680,13 @@ extension _ChatPageUiExt on _ChatPageState {
             (paragraph) =>
                 !insideAnyTable(paragraph) && !insideSourceAtom(paragraph),
           );
-    final paragraphNeedle = _normalizeJumpText(
-      SourceProjection(entry.needle).plain,
-    );
+    // The parser already removed Markdown syntax from heading content. Keep a
+    // literal leading hash in the heading's visible text intact.
+    final paragraphNeedle = _normalizedOutlineText(entry.needle);
     final matches = paragraphCandidates
         .where(
           (paragraph) =>
-              _normalizeJumpText(paragraph.text.toPlainText()) ==
+              _normalizeJumpText(ChatMarkdown.outlineText(paragraph)) ==
               paragraphNeedle,
         )
         .toList();
@@ -1748,11 +1941,11 @@ extension _ChatPageUiExt on _ChatPageState {
 
   /// Tracks user drags on the chat list via scroll notifications. Only the
   /// drag-initiating [ScrollStartNotification] carries [dragDetails]; a
-  /// fling's ballistic phase and every programmatic scroll (animateTo /
-  /// jumpTo — the chat library's own keyboard handling, this page's
-  /// keyboard-follow scroll) carry null and are ignored. [_userIsDragging]
-  /// (instant, for the content-growth follow) stays true until the scroll
-  /// ends.
+  /// fling's ballistic phase and programmatic scrolls carry null. A
+  /// top-level programmatic scroll also invalidates the sticky outline
+  /// selection, since the visible message may have changed outside the
+  /// outline. Outline actions set their selection after the scroll completes.
+  /// [_userIsDragging] stays true until the scroll ends.
   bool _onChatScrollNotification(ScrollNotification notification) {
     if (notification is ScrollStartNotification) {
       if (notification.dragDetails != null) {
@@ -1763,6 +1956,7 @@ extension _ChatPageUiExt on _ChatPageState {
         _pendingContentGrowthFollow = false;
       } else {
         _userIsDragging = false;
+        if (notification.depth == 0) _clearJumpPanelSelection();
       }
     } else if (notification is ScrollEndNotification) {
       _userIsDragging = false;
