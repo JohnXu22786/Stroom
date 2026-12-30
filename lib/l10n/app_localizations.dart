@@ -21288,6 +21288,18 @@ abstract class AppLocalizations {
   /// **'Search skills'**
   String get skillPickerSearch;
 
+  /// No description provided for @chatReferenceSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search skills or tools'**
+  String get chatReferenceSearch;
+
+  /// No description provided for @chatReferenceNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching skills or tools.'**
+  String get chatReferenceNoMatches;
+
   /// No description provided for @skillPickerSelected.
   ///
   /// In en, this message translates to:

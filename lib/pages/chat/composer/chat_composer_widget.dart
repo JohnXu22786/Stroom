@@ -14,6 +14,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:mime/mime.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/models/chat_message.dart';
+import 'package:stroom/models/local_skill.dart';
 import 'package:stroom/providers/provider_config.dart'
     show CustomParam, ReasoningParam, findEffortParam, providerEntriesProvider;
 import 'package:stroom/providers/chat_stream_provider.dart';
@@ -29,7 +30,6 @@ import 'package:stroom/widgets/inline_camera_capture.dart';
 import 'package:stroom/models/tool_call.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/services/chat_protocol.dart';
-import 'package:stroom/pages/assistant/skill_picker.dart';
 import 'package:stroom/services/skill_tool_service.dart';
 
 import 'package:stroom/services/chat_adapter.dart' show AvailableModel;
@@ -57,6 +57,18 @@ part 'chat_composer_widget_build_sections.dart';
 /// key or the page's keyboard-dismiss button.
 const chatComposerTapRegionGroupId = ValueKey('chat-composer-tap-region');
 
+({String query, int start, int end})? composerMentionAt(
+  String text,
+  int caret,
+) {
+  if (caret < 0 || caret > text.length) return null;
+  final beforeCaret = text.substring(0, caret);
+  final match = RegExp(r'(?:^|\s)@([\w.-]*)$').firstMatch(beforeCaret);
+  if (match == null) return null;
+  final query = match.group(1) ?? '';
+  return (query: query, start: caret - query.length - 1, end: caret);
+}
+
 class ChatComposerWidget extends ConsumerStatefulWidget {
   final void Function(String text, List<Attachment> attachments) onSend;
   final Future<bool> Function(
@@ -65,6 +77,13 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
     List<String> skillIds,
   )?
   onSendWithSkillIds;
+  final Future<bool> Function(
+    String text,
+    List<Attachment> attachments,
+    List<String> skillIds,
+    List<String> toolNames,
+  )?
+  onSendWithReferences;
 
   /// Check the live topic and history lock before clearing a submitted draft.
   final bool Function()? canSubmit;
@@ -106,6 +125,10 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
   /// The original attachments of the message being edited, pre-populated
   /// in the pending area so the user can see, add, or remove them.
   final List<Attachment>? editingMessageAttachments;
+  final List<String> editingReferencedSkillIds;
+  final Map<String, String> editingReferencedSkillNames;
+  final List<String> editingReferencedToolNames;
+  final Map<String, String> editingManualSkillContentSnapshots;
 
   /// Called when user taps send in edit mode.
   /// Passes the message id, edited text, and all pending attachments
@@ -116,6 +139,16 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
     List<Attachment> attachments,
   )?
   onEditSend;
+  final void Function(
+    String messageId,
+    String text,
+    List<Attachment> attachments,
+    List<String> skillIds,
+    Map<String, String> skillNames,
+    List<String> toolNames,
+    Map<String, String> skillContentSnapshots,
+  )?
+  onEditSendWithReferences;
 
   /// Called when user taps X on the edit capsule to cancel editing.
   final VoidCallback? onEditCancel;
@@ -138,6 +171,7 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
     super.key,
     required this.onSend,
     this.onSendWithSkillIds,
+    this.onSendWithReferences,
     required this.onStop,
     this.canSubmit,
     this.onPreviewAttachment,
@@ -164,7 +198,12 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
     this.editingMessageId,
     this.editingMessageText,
     this.editingMessageAttachments,
+    this.editingReferencedSkillIds = const [],
+    this.editingReferencedSkillNames = const {},
+    this.editingReferencedToolNames = const [],
+    this.editingManualSkillContentSnapshots = const {},
     this.onEditSend,
+    this.onEditSendWithReferences,
     this.onEditCancel,
     this.showEditWarningOnEntry = false,
     this.editWarningArmCount = 0,
@@ -196,6 +235,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   final _savingImages = <String, ({Completer<void> token, Uint8List bytes})>{};
   final _textController = TextEditingController();
   final _inputTextFieldKey = GlobalKey();
+  final _composerSurfaceKey = GlobalKey(debugLabel: 'chat composer surface');
   final _focusNode = FocusNode();
   final _composerFocusScopeNode = FocusScopeNode(debugLabel: 'chat composer');
   final _addButtonFocusNode = FocusNode(debugLabel: 'chat composer add');
@@ -220,8 +260,23 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
 
   final List<Attachment> _pendingAttachments = [];
   List<String> _selectedSkillIds = const [];
+  final Map<String, String> _skillNames = {};
+  final Map<String, String> _selectedSkillContentSnapshots = {};
+  List<String> _selectedToolNames = const [];
   bool _sendingSkillMessage = false;
-  int _selectedSkillSizeEstimate = 0;
+  String? _mentionQuery;
+  String _mentionCategory = 'all';
+  bool _mentionPanelOpen = false;
+  int? _mentionStartOffset;
+  int? _mentionEndOffset;
+  OverlayEntry? _mentionOverlayEntry;
+  List<LocalSkillDescriptor> _mentionSkillCatalog = const [];
+  bool _mentionCatalogLoaded = false;
+  bool _mentionCatalogLoading = false;
+  bool _mentionCatalogFailed = false;
+  int _mentionCatalogRequestId = 0;
+  int _mentionHighlightedIndex = 0;
+  final ScrollController _mentionListScrollController = ScrollController();
   final List<_PendingAttachmentImport> _pendingAttachmentImports = [];
   final Map<String, Uint8List> _pendingImageBytes = {};
   late VoidCallback _openAddMenu;
@@ -248,19 +303,84 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     });
   }
 
-  void _setSelectedSkillIds(List<String> ids, {int sizeEstimate = 0}) {
+  void _setSelectedSkillIds(List<String> ids) {
     if (!mounted) return;
+    final selected = ids.toSet().toList();
     setState(() {
-      _selectedSkillIds = ids;
-      _selectedSkillSizeEstimate = sizeEstimate;
+      _selectedSkillIds = selected;
+      _selectedSkillContentSnapshots.removeWhere(
+        (id, _) => !selected.contains(id),
+      );
     });
   }
 
-  void _clearSelectedSkillIds() {
-    setState(() {
-      _selectedSkillIds = const [];
-      _selectedSkillSizeEstimate = 0;
-    });
+  void _setSelectedToolNames(List<String> names) {
+    if (!mounted) return;
+    setState(() => _selectedToolNames = names.toSet().toList());
+  }
+
+  void _finishMentionSelection() {
+    final value = _textController.value;
+    final start = _mentionStartOffset;
+    final end = _mentionEndOffset;
+    if (start != null && end != null && end <= value.text.length) {
+      final text = value.text.replaceRange(start, end, '');
+      _textController.value = TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: start),
+      );
+      _onTextChanged(text);
+    }
+    _mentionQuery = null;
+    _mentionStartOffset = null;
+    _mentionEndOffset = null;
+  }
+
+  void _syncMentionPanelFromController() {
+    if (!mounted ||
+        (_textController.value.composing.isValid &&
+            !_textController.value.composing.isCollapsed)) {
+      return;
+    }
+    final selection = _textController.selection;
+    final caret = selection.isValid
+        ? selection.extentOffset
+        : _textController.text.length;
+    final mention = composerMentionAt(
+      _textController.text,
+      caret.clamp(0, _textController.text.length),
+    );
+    if (mention == null) {
+      if (_mentionPanelOpen &&
+          (_mentionCategory == 'all' || _mentionStartOffset != null)) {
+        _dismissReferenceChooser();
+      } else if (!_mentionPanelOpen) {
+        _mentionQuery = null;
+        _mentionStartOffset = null;
+        _mentionEndOffset = null;
+      }
+      return;
+    }
+    _mentionQuery = mention.query;
+    if (_mentionPanelOpen &&
+        _mentionCategory != 'all' &&
+        _mentionStartOffset == null) {
+      _mentionCategory = 'all';
+    }
+    _mentionStartOffset = mention.start;
+    _mentionEndOffset = mention.end;
+    if (_composerSurfaceKey.currentContext == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _syncMentionPanelFromController();
+      });
+      return;
+    }
+    if (_mentionPanelOpen) {
+      _mentionHighlightedIndex = 0;
+      _mentionOverlayEntry?.markNeedsBuild();
+    } else {
+      _showReferenceChooser('all', query: mention.query);
+    }
   }
 
   int _pendingAttachmentDraftGeneration = 0;
@@ -411,6 +531,10 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     _conversationsNotifier = ref.read(conversationsProvider.notifier);
     _focusNode.addListener(_onComposerFocusChanged);
     _composerFocusScopeNode.addListener(_onComposerFocusChanged);
+    _textController.addListener(_syncMentionPanelFromController);
+    if (widget.skillIds.isNotEmpty) {
+      unawaited(_loadMentionSkillCatalog());
+    }
 
     if (widget.editingMessageId != null) {
       _editSessionConversationId =
@@ -441,6 +565,12 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     // If entering edit mode, pre-fill with the message text
     // and pre-populate pending attachments with the original attachments.
     if (widget.editingMessageId != null && widget.editingMessageText != null) {
+      _selectedSkillIds = widget.editingReferencedSkillIds;
+      _selectedToolNames = widget.editingReferencedToolNames;
+      _skillNames.addAll(widget.editingReferencedSkillNames);
+      _selectedSkillContentSnapshots.addAll(
+        widget.editingManualSkillContentSnapshots,
+      );
       _textController.text = widget.editingMessageText!;
       _lastSavedDraft = widget.editingMessageText!;
       _lastHadText = widget.editingMessageText!.trim().isNotEmpty;
@@ -453,6 +583,45 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     }
 
     _focusNode.onKeyEvent = (node, event) {
+      if (_mentionPanelOpen && event is KeyDownEvent) {
+        if (event.logicalKey == LogicalKeyboardKey.escape) {
+          _dismissReferenceChooser();
+          return KeyEventResult.handled;
+        }
+        if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+          _moveMentionHighlight(1);
+          return KeyEventResult.handled;
+        }
+        if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
+          _moveMentionHighlight(-1);
+          return KeyEventResult.handled;
+        }
+        if (event.logicalKey == LogicalKeyboardKey.enter ||
+            event.logicalKey == LogicalKeyboardKey.numpadEnter) {
+          if (_mentionVisibleItemCount > 0) {
+            _selectHighlightedMention();
+            return KeyEventResult.handled;
+          }
+        }
+      }
+      if (event is KeyDownEvent &&
+          event.logicalKey == LogicalKeyboardKey.backspace &&
+          _textController.selection.isValid &&
+          _textController.selection.isCollapsed &&
+          _textController.selection.extentOffset == 0) {
+        if (_selectedToolNames.isNotEmpty) {
+          _setSelectedToolNames(
+            _selectedToolNames.take(_selectedToolNames.length - 1).toList(),
+          );
+          return KeyEventResult.handled;
+        }
+        if (_selectedSkillIds.isNotEmpty) {
+          _setSelectedSkillIds(
+            _selectedSkillIds.take(_selectedSkillIds.length - 1).toList(),
+          );
+          return KeyEventResult.handled;
+        }
+      }
       // Only intercept Enter key for desktop platforms.
       // On mobile, soft keyboard events don't trigger
       // onKeyEvent, so TextInputAction.newline applies.
@@ -492,11 +661,18 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     if (oldWidget.conversationId != widget.conversationId ||
         oldWidget.assistantId != widget.assistantId) {
       _selectedSkillIds = const [];
-      _selectedSkillSizeEstimate = 0;
+      _selectedToolNames = const [];
+      _skillNames.clear();
+      _selectedSkillContentSnapshots.clear();
+      _dismissReferenceChooser();
     } else if (!listEquals(oldWidget.skillIds, widget.skillIds)) {
       _selectedSkillIds = _selectedSkillIds
           .where(widget.skillIds.contains)
           .toList();
+      _selectedSkillContentSnapshots.removeWhere(
+        (id, _) => !widget.skillIds.contains(id),
+      );
+      _mentionOverlayEntry?.markNeedsBuild();
     }
     if (oldWidget.conversationId != widget.conversationId ||
         oldWidget.editingMessageId != widget.editingMessageId) {
@@ -538,6 +714,14 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
             (widget.editingMessageAttachments?.isNotEmpty == true
                 ? widget.editingMessageAttachments!.first.conversationId
                 : null);
+        _selectedSkillIds = widget.editingReferencedSkillIds;
+        _selectedToolNames = widget.editingReferencedToolNames;
+        _skillNames
+          ..clear()
+          ..addAll(widget.editingReferencedSkillNames);
+        _selectedSkillContentSnapshots
+          ..clear()
+          ..addAll(widget.editingManualSkillContentSnapshots);
         _textController.text = widget.editingMessageText!;
         _lastSavedDraft = widget.editingMessageText!;
         _lastHadText = widget.editingMessageText!.trim().isNotEmpty;
@@ -558,6 +742,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
         // the switch branch skipped the restore, this branch does it).
         _draftTimer?.cancel();
         _textController.clear();
+        _selectedSkillContentSnapshots.clear();
         _lastSavedDraft = '';
         _lastSavedDraftAttSignature = const [];
         _lastHadText = false;
@@ -740,6 +925,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   void dispose() {
     _invalidateFullscreenEditor();
     _dismissOwnedPanels();
+    _dismissReferenceChooser();
     WidgetsBinding.instance.removeObserver(this);
     _draftTimer?.cancel();
     _pendingAttachmentImports.clear();
@@ -765,10 +951,12 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     _focusNode.onKeyEvent = null;
     _focusNode.removeListener(_onComposerFocusChanged);
     _composerFocusScopeNode.removeListener(_onComposerFocusChanged);
+    _textController.removeListener(_syncMentionPanelFromController);
     _textController.dispose();
     _focusNode.dispose();
     _composerFocusScopeNode.dispose();
     _addButtonFocusNode.dispose();
+    _mentionListScrollController.dispose();
     super.dispose();
   }
 
@@ -844,6 +1032,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
         _pendingAttachmentImports.isNotEmpty ||
         _cameraCapturePreview != null ||
         _selectedSkillIds.isNotEmpty ||
+        _selectedToolNames.isNotEmpty ||
         widget.editingMessageId != null;
     final cs = Theme.of(context).colorScheme;
 
@@ -891,6 +1080,28 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
                 _buildEditWarningPill(cs: cs, fadingOut: _editWarningFadingOut),
               if (widget.editingMessageId != null)
                 _buildEditModeCapsule(cs: cs),
+              if (_selectedSkillIds.isNotEmpty || _selectedToolNames.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      for (final id in _selectedSkillIds)
+                        _messageReferenceChip(
+                          id: id,
+                          label: _skillNames[id] ?? id,
+                          skill: true,
+                        ),
+                      for (final name in _selectedToolNames)
+                        _messageReferenceChip(
+                          id: name,
+                          label: name,
+                          skill: false,
+                        ),
+                    ],
+                  ),
+                ),
               // ── Input row ──
               _buildInputRow(
                 cs: cs,
@@ -927,53 +1138,56 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
                   groupId: chatComposerTapRegionGroupId,
                   child: KeyedSubtree(
                     key: _cameraOriginKey,
-                    child: Container(
+                    child: KeyedSubtree(
                       key: const ValueKey('chat-composer-surface'),
-                      margin: EdgeInsets.fromLTRB(
-                        constraints.maxWidth < 360 ? 8 : 12,
-                        expanded ? (shortHeightViewport ? 4 : 6) : 2,
-                        constraints.maxWidth < 360 ? 8 : 12,
-                        8,
-                      ),
-                      padding: expanded
-                          ? EdgeInsets.all(shortHeightViewport ? 4 : 6)
-                          : const EdgeInsets.symmetric(
-                              horizontal: 4,
-                              vertical: 2,
-                            ),
-                      decoration: BoxDecoration(
-                        color: cs.brightness == Brightness.light
-                            ? cs.surfaceContainerLowest
-                            : cs.surfaceContainerHigh,
-                        borderRadius: BorderRadius.circular(28),
-                        border: Border.all(
-                          color: cs.outlineVariant.withValues(alpha: .36),
-                          width: .5,
+                      child: Container(
+                        key: _composerSurfaceKey,
+                        margin: EdgeInsets.fromLTRB(
+                          constraints.maxWidth < 360 ? 8 : 12,
+                          expanded ? (shortHeightViewport ? 4 : 6) : 2,
+                          constraints.maxWidth < 360 ? 8 : 12,
+                          8,
                         ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: cs.shadow.withValues(alpha: .09),
-                            blurRadius: 12,
-                            offset: const Offset(0, 3),
+                        padding: expanded
+                            ? EdgeInsets.all(shortHeightViewport ? 4 : 6)
+                            : const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 2,
+                              ),
+                        decoration: BoxDecoration(
+                          color: cs.brightness == Brightness.light
+                              ? cs.surfaceContainerLowest
+                              : cs.surfaceContainerHigh,
+                          borderRadius: BorderRadius.circular(28),
+                          border: Border.all(
+                            color: cs.outlineVariant.withValues(alpha: .36),
+                            width: .5,
                           ),
-                        ],
+                          boxShadow: [
+                            BoxShadow(
+                              color: cs.shadow.withValues(alpha: .09),
+                              blurRadius: 12,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: pinEditWarning
+                            ? Column(
+                                mainAxisSize: MainAxisSize.max,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  // Keep the decision-critical text in the visible area
+                                  // while keyboard focus scrolls the editable controls.
+                                  _buildEditWarningPill(
+                                    cs: cs,
+                                    fadingOut: _editWarningFadingOut,
+                                    maxTextHeight: warningTextMaxHeight,
+                                  ),
+                                  Expanded(child: composerContentViewport),
+                                ],
+                              )
+                            : composerContentViewport,
                       ),
-                      child: pinEditWarning
-                          ? Column(
-                              mainAxisSize: MainAxisSize.max,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                // Keep the decision-critical text in the visible area
-                                // while keyboard focus scrolls the editable controls.
-                                _buildEditWarningPill(
-                                  cs: cs,
-                                  fadingOut: _editWarningFadingOut,
-                                  maxTextHeight: warningTextMaxHeight,
-                                ),
-                                Expanded(child: composerContentViewport),
-                              ],
-                            )
-                          : composerContentViewport,
                     ),
                   ),
                 ),
@@ -987,6 +1201,14 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     // Its overlay does not receive a new viewport constraint in that case.
     return NotificationListener<SizeChangedLayoutNotification>(
       onNotification: (_) {
+        final entry = _mentionOverlayEntry;
+        if (entry != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && identical(entry, _mentionOverlayEntry)) {
+              entry.markNeedsBuild();
+            }
+          });
+        }
         if (_panelRoutes.isNotEmpty) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             for (final route in _panelRoutes) {
@@ -997,6 +1219,39 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
         return false;
       },
       child: SizeChangedLayoutNotifier(child: composer),
+    );
+  }
+
+  Widget _messageReferenceChip({
+    required String id,
+    required String label,
+    required bool skill,
+  }) {
+    final cs = Theme.of(context).colorScheme;
+    final color = skill ? cs.primary : const Color(0xFF16A893);
+    return InputChip(
+      key: ValueKey('${skill ? 'skill' : 'tool'}-reference-$id'),
+      avatar: Icon(
+        skill ? Icons.auto_awesome : Icons.build_outlined,
+        size: 16,
+        color: color,
+      ),
+      label: Text(label),
+      labelStyle: TextStyle(color: color),
+      backgroundColor: color.withValues(alpha: .12),
+      side: BorderSide.none,
+      deleteIcon: const Icon(Icons.close, size: 16),
+      onDeleted: () {
+        if (skill) {
+          _setSelectedSkillIds(
+            _selectedSkillIds.where((value) => value != id).toList(),
+          );
+        } else {
+          _setSelectedToolNames(
+            _selectedToolNames.where((value) => value != id).toList(),
+          );
+        }
+      },
     );
   }
 }

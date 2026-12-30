@@ -12176,6 +12176,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get skillPickerSearch => '搜索技能';
 
   @override
+  String get chatReferenceSearch => '搜索技能或工具';
+
+  @override
+  String get chatReferenceNoMatches => '没有匹配的技能或工具。';
+
+  @override
   String skillPickerSelected(int count) {
     return '已选 $count 项';
   }

@@ -57,6 +57,73 @@ class SkillLibrary {
     return skills;
   }
 
+  /// Reads only the fields needed to discover skills in pickers and tool
+  /// definitions. Call [list] or [SkillToolService.bodyFor] after selection.
+  Future<List<LocalSkillDescriptor>> catalog() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_storageKey);
+    if (raw == null || raw.isEmpty) return const [];
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map<String, dynamic> ||
+        decoded['version'] != 1 ||
+        decoded['skills'] is! List) {
+      throw const FormatException('Unsupported local skill library data.');
+    }
+    final descriptors = <LocalSkillDescriptor>[];
+    final ids = <String>{};
+    final names = <String>{};
+    for (final rawSkill in decoded['skills'] as List) {
+      if (rawSkill is! Map) {
+        throw const FormatException('Invalid local skill library entry.');
+      }
+      final skill = Map<String, Object?>.from(rawSkill);
+      final id = skill['id'];
+      final name = skill['name'];
+      final description = skill['description'];
+      if (id is! String ||
+          !RegExp(r'^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$').hasMatch(id) ||
+          name is! String ||
+          name.trim().isEmpty ||
+          name.trim().length > 120 ||
+          name.contains('/') ||
+          name.contains('\\') ||
+          description is! String ||
+          description.length > 500 ||
+          !ids.add(id) ||
+          !names.add(name.toLowerCase())) {
+        throw const FormatException('Invalid local skill catalog entry.');
+      }
+      descriptors.add(
+        LocalSkillDescriptor(
+          id: id,
+          name: name.trim(),
+          description: description.trim(),
+        ),
+      );
+    }
+    return descriptors;
+  }
+
+  /// Reads the complete body only after a specific skill has been selected.
+  Future<LocalSkill?> getById(String id) async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_storageKey);
+    if (raw == null || raw.isEmpty) return null;
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map<String, dynamic> ||
+        decoded['version'] != 1 ||
+        decoded['skills'] is! List) {
+      throw const FormatException('Unsupported local skill library data.');
+    }
+    for (final row in decoded['skills'] as List) {
+      if (row is! Map || row['id'] != id) continue;
+      final skill = LocalSkill.fromMap(Map<String, Object?>.from(row));
+      _validate(skill.name, skill.description, skill.body);
+      return skill;
+    }
+    return null;
+  }
+
   Future<LocalSkill> create({
     required String name,
     String description = '',

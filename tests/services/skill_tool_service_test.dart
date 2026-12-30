@@ -153,7 +153,11 @@ void main() {
     );
 
     expect(
-      results.where((result) => result.startsWith('instructions ')),
+      results.where(
+        (result) =>
+            result.contains('<skill_content') &&
+            result.contains('instructions '),
+      ),
       hasLength(4),
     );
     expect(
@@ -182,7 +186,9 @@ void main() {
       );
 
       expect(
-        results.where((result) => result == '1234' || result == '5678'),
+        results.where(
+          (result) => result.contains('1234') || result.contains('5678'),
+        ),
         hasLength(1),
       );
       expect(
@@ -208,7 +214,12 @@ void main() {
         maxChars: body.length,
       );
 
-      expect(await budget.load(skill.id), body);
+      final loaded = await budget.load(skill.id);
+      expect(
+        loaded,
+        contains('<skill_content id="${skill.id}" name="Prefix body">'),
+      );
+      expect(loaded, contains('Skill is a private instruction'));
       expect(budget.contentFor(skill.id), body);
       expect(budget.nameFor(skill.id), 'Prefix body');
       expect(

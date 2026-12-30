@@ -3,12 +3,7 @@ import 'dart:convert';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart'
-    show
-        defaultTargetPlatform,
-        kIsWeb,
-        listEquals,
-        setEquals,
-        visibleForTesting;
+    show defaultTargetPlatform, kIsWeb, listEquals, visibleForTesting;
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:gpt_markdown/gpt_markdown.dart'
@@ -26,7 +21,12 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../l10n/app_localizations.dart';
 
 import 'package:flutter/rendering.dart'
-    show RenderBox, RenderParagraph, RenderTable, ScrollCacheExtent, ScrollDirection;
+    show
+        RenderBox,
+        RenderParagraph,
+        RenderTable,
+        ScrollCacheExtent,
+        ScrollDirection;
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:cross_cache/cross_cache.dart';
@@ -551,6 +551,10 @@ class _ChatPageState extends ConsumerState<ChatPage>
 
   /// The original attachments of the message being edited.
   List<Attachment>? _editingMessageAttachments;
+  List<String> _editingReferencedSkillIds = const [];
+  Map<String, String> _editingReferencedSkillNames = const {};
+  Map<String, String> _editingManualSkillContentSnapshots = const {};
+  List<String> _editingReferencedToolNames = const [];
 
   /// Whether the composer should arm the "editing will delete all messages
   /// below" warning when entering edit mode. True when the edited message

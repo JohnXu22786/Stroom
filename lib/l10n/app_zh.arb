@@ -7406,6 +7406,8 @@
   "chatSkillsClear": "清除已选技能",
   "skillPickerTitle": "选择技能",
   "skillPickerSearch": "搜索技能",
+  "chatReferenceSearch": "搜索技能或工具",
+  "chatReferenceNoMatches": "没有匹配的技能或工具。",
   "skillPickerSelected": "已选 {count} 项",
   "skillPickerNew": "新建技能",
   "skillPickerManage": "管理技能",

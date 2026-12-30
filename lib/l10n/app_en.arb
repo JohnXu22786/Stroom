@@ -7406,6 +7406,8 @@
   "chatSkillsClear": "Clear selected skills",
   "skillPickerTitle": "Choose skills",
   "skillPickerSearch": "Search skills",
+  "chatReferenceSearch": "Search skills or tools",
+  "chatReferenceNoMatches": "No matching skills or tools.",
   "skillPickerSelected": "{count} selected",
   "@skillPickerSelected": {
     "placeholders": {

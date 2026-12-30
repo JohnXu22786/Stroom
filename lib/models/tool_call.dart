@@ -7,6 +7,11 @@ class ToolCallData {
   final ToolCallStatus status;
   final String? result;
 
+  /// Immutable wire result for a successfully loaded skill. Kept separate from
+  /// [result] so chat history and diagnostic previews can stay redacted while
+  /// later requests replay the exact skill instructions.
+  final String? skillContentSnapshot;
+
   /// Skill identifier when this tool call successfully activated a skill.
   final String? _loadedSkillId;
   final String? loadedSkillName;
@@ -25,6 +30,7 @@ class ToolCallData {
     required this.arguments,
     this.status = ToolCallStatus.pending,
     this.result,
+    this.skillContentSnapshot,
     String? loadedSkillId,
     this.loadedSkillName,
     this.presentationOnly = false,
@@ -38,24 +44,31 @@ class ToolCallData {
     String? loadedSkillId,
     String? loadedSkillName,
     bool? presentationOnly,
+    String? skillContentSnapshot,
+    bool clearSkillContentSnapshot = false,
   }) => ToolCallData(
     id: id,
     name: name,
     arguments: arguments,
     status: status ?? this.status,
     result: result ?? this.result,
+    skillContentSnapshot: clearSkillContentSnapshot
+        ? null
+        : skillContentSnapshot ?? this.skillContentSnapshot,
     loadedSkillId: loadedSkillId ?? _loadedSkillId,
     loadedSkillName: loadedSkillName ?? this.loadedSkillName,
     presentationOnly: presentationOnly ?? this.presentationOnly,
     compactedAt: compactedAt ?? this.compactedAt,
   );
 
-  Map<String, dynamic> toMap() => {
+  Map<String, dynamic> toMap({bool includeSkillContentSnapshot = false}) => {
     'id': id,
     'name': name,
     'arguments': arguments,
     'status': status.name,
     if (result != null) 'result': result,
+    if (includeSkillContentSnapshot && skillContentSnapshot != null)
+      'skillContentSnapshot': skillContentSnapshot,
     if (_loadedSkillId != null) 'loadedSkillId': _loadedSkillId,
     if (loadedSkillName != null) 'loadedSkillName': loadedSkillName,
     if (presentationOnly) 'presentationOnly': true,
@@ -100,6 +113,7 @@ class ToolCallData {
       arguments: parsedArgs,
       status: status,
       result: map['result'] as String?,
+      skillContentSnapshot: map['skillContentSnapshot'] as String?,
       loadedSkillId: map['loadedSkillId'] as String?,
       loadedSkillName: map['loadedSkillName'] as String?,
       presentationOnly: map['presentationOnly'] == true,
@@ -136,6 +150,9 @@ extension SkillReceipts on List<ToolCallData> {
   List<int>? requestRoundStarts(List<int>? starts) {
     final offset = receiptCount;
     if (offset == 0 || starts == null) return starts;
-    return [for (final i in starts) if (i >= offset) i - offset];
+    return [
+      for (final i in starts)
+        if (i >= offset) i - offset,
+    ];
   }
 }

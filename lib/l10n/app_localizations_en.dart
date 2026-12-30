@@ -12847,6 +12847,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get skillPickerSearch => 'Search skills';
 
   @override
+  String get chatReferenceSearch => 'Search skills or tools';
+
+  @override
+  String get chatReferenceNoMatches => 'No matching skills or tools.';
+
+  @override
   String skillPickerSelected(int count) {
     return '$count selected';
   }
