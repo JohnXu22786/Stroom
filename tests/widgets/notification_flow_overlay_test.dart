@@ -477,6 +477,7 @@ void main() {
       final titleText = multi ? 'Second continuity title' : 'Continuity title';
       final sourceTitle = find.text(titleText).first;
       final sourceTitleLeft = tester.getRect(sourceTitle).left;
+      final sourceTitleY = tester.getCenter(sourceTitle).dy;
       final sourceAction = find.byKey(
         ValueKey('notification-read-collapse-anchor:${multi ? 2 : 1}'),
       );
@@ -495,6 +496,7 @@ void main() {
       final title = find.text(titleText).last;
       expect(find.text(titleText), findsAtLeastNWidgets(1));
       expect((tester.getRect(title).left - sourceTitleLeft).abs(), lessThan(1));
+      expect(tester.getCenter(title).dy, closeTo(sourceTitleY, 2));
       if (multi) {
         expect(
           (tester.getCenter(sourceAction).dy - sourceActionY).abs(),
@@ -557,6 +559,28 @@ void main() {
     }
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+  });
+
+  testWidgets('grouped collapse keeps the inbox heading anchored',
+      (tester) async {
+    final container = await _pumpOverlay(tester);
+    for (var i = 0; i < 3; i++) {
+      await _announce(tester, container, _payload('group:$i', 'Item $i'));
+    }
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
+    await tester.pumpAndSettle();
+    final heading = find.textContaining('Unread notifications');
+    final before = tester.getRect(heading);
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
+    await tester.pump();
+    final after = tester.getRect(find.descendant(
+        of: find.byKey(const ValueKey('notification-collapse-target')),
+        matching: heading));
+    expect(after.left, closeTo(before.left, 2));
+    expect(after.center.dy, closeTo(before.center.dy, 2));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a second arrival never overflows a narrow island',
