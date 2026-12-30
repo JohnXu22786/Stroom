@@ -53,6 +53,10 @@ void main() {
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);
+    expect(
+      tester.widget<BottomSheet>(find.byType(BottomSheet)).clipBehavior,
+      Clip.antiAlias,
+    );
     expect(find.text('Rename'), findsOneWidget);
     await tester.tap(find.text('Rename'));
     await tester.pumpAndSettle();

@@ -72,9 +72,7 @@ Future<void> showContextualActionMenu({
                 ? BorderRadius.circular(28)
                 : const BorderRadius.vertical(top: Radius.circular(28)),
           ),
-          clipBehavior: mobileHorizontalInset > 0
-              ? Clip.antiAlias
-              : Clip.none,
+          clipBehavior: Clip.antiAlias,
           builder: (sheetContext) => mobileHorizontalInset > 0
               ? Padding(
                   padding: const EdgeInsets.only(bottom: 16),
