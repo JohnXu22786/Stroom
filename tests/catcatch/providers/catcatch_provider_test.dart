@@ -446,6 +446,50 @@ void main() {
       }
     });
 
+    test('group notification reports every child outcome', () async {
+      SharedPreferences.setMockInitialValues({
+        'notifications_enabled': true,
+        'in_app_notifications_enabled': true,
+      });
+      final service = NotificationService();
+      final groupEvent = Completer<NotificationPayload>();
+      service.onNotificationEvent = (payload, _) {
+        if (payload.source == NotificationSource.catCatch &&
+            !groupEvent.isCompleted) {
+          groupEvent.complete(payload);
+        }
+        return NotificationEventResult.stored;
+      };
+
+      try {
+        notifier.completeTaskExecutions = true;
+        notifier.failAtExecutorStart = 2;
+        final groupId = await notifier.addTaskGroup(
+          List.generate(
+            30,
+            (index) => (
+              url: 'https://example.com/group-child-$index.mp4',
+              expectedDurationSec: 30,
+            ),
+          ),
+        );
+
+        final payload = await groupEvent.future.timeout(
+          const Duration(seconds: 5),
+        );
+
+        expect(payload.success, isFalse);
+        expect(payload.targetId, groupId);
+        expect(payload.completedCount, 29);
+        expect(payload.failedCount, 1);
+      } finally {
+        // The summary arrives before the last group snapshots reach disk.
+        await notifier.waitForTaskSnapshotWritesForTesting();
+        service.onNotificationEvent = null;
+        SharedPreferences.setMockInitialValues({});
+      }
+    });
+
     test('batch media children inherit the latest selected parent snapshot',
         () async {
       const firstMedia = MediaResource(

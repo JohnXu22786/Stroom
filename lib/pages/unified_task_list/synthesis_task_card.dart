@@ -62,13 +62,13 @@ class _SynthesisTaskCardState extends ConsumerState<SynthesisTaskCard> {
         task.status == TaskStatus.completed || task.status == TaskStatus.failed;
     final visible =
         !widget.isFlowManaged && terminal && _expanded && _visibleFraction > 0;
-    setTaskResultVisibility(
+    final becameVisible = setTaskResultVisibility(
       _providerContainer,
       NotificationSource.synthesis,
       task.id,
       visible: visible,
     );
-    if (visible) {
+    if (becameVisible) {
       markTaskNotificationsRead(
         _providerContainer,
         NotificationSource.synthesis,

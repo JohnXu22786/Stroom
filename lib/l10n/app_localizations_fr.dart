@@ -10336,6 +10336,24 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get notificationSystemTypeTask => 'Tâche';
+
+  @override
+  String get notificationSystemTypeSynthesis => 'Synthèse vocale';
+
+  @override
+  String get notificationSystemTypeDownload => 'Téléchargement';
+
+  @override
+  String get notificationSystemTypeFlow => 'Flux';
+
+  @override
+  String get notificationSystemTypeConversation => 'Conversation';
+
+  @override
+  String get notificationSystemTypeUnknown => 'Tâche';
+
+  @override
   String get notificationTaskFlowInterrupted =>
       'Ce flux a été interrompu et nécessite une récupération manuelle.';
 
@@ -23333,6 +23351,37 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   String notificationTaskFailedBody(String title, String error) {
     return 'Échec de $title : $error';
   }
+
+  @override
+  String notificationGroupSummary(
+    String typeLabel,
+    int completedCount,
+    int failedCount,
+  ) {
+    return '$typeLabel : $completedCount terminées, $failedCount en échec';
+  }
+
+  @override
+  String get notificationSystemTypeTask => 'Tâche';
+
+  @override
+  String get notificationSystemTypeSynthesis => 'Synthèse vocale';
+
+  @override
+  String get notificationSystemTypeDownload => 'Téléchargement';
+
+  @override
+  String get notificationSystemTypeFlow => 'Flux';
+
+  @override
+  String get notificationSystemTypeConversation => 'Conversation';
+
+  @override
+  String get notificationSystemTypeUnknown => 'Tâche';
+
+  @override
+  String get notificationTaskFlowInterrupted =>
+      'Ce flux a été interrompu et nécessite une récupération manuelle.';
 
   @override
   String get notificationUnknownError => 'Erreur inconnue';

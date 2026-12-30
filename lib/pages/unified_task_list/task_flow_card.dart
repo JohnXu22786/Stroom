@@ -119,13 +119,13 @@ class _TaskFlowCardState extends ConsumerState<TaskFlowCard> {
       FlowExecutionStatus.interrupted,
     }.contains(status);
     final visible = terminal && _expanded && _visibleFraction > 0;
-    setTaskResultVisibility(
+    final becameVisible = setTaskResultVisibility(
       _providerContainer,
       NotificationSource.taskFlow,
       widget.execution.id,
       visible: visible,
     );
-    if (visible) {
+    if (becameVisible) {
       markTaskNotificationsRead(
         _providerContainer,
         NotificationSource.taskFlow,

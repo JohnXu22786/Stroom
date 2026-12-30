@@ -10137,6 +10137,24 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get notificationSystemTypeTask => 'Task';
+
+  @override
+  String get notificationSystemTypeSynthesis => 'Synthesis';
+
+  @override
+  String get notificationSystemTypeDownload => 'Download';
+
+  @override
+  String get notificationSystemTypeFlow => 'Flow';
+
+  @override
+  String get notificationSystemTypeConversation => 'Conversation';
+
+  @override
+  String get notificationSystemTypeUnknown => 'Task';
+
+  @override
   String get notificationTaskFlowInterrupted =>
       'This flow was interrupted and needs manual recovery.';
 
@@ -22901,6 +22919,37 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String notificationTaskFailedBody(String title, String error) {
     return '$title failed: $error';
   }
+
+  @override
+  String notificationGroupSummary(
+    String typeLabel,
+    int completedCount,
+    int failedCount,
+  ) {
+    return '$typeLabel: $completedCount completed, $failedCount failed';
+  }
+
+  @override
+  String get notificationSystemTypeTask => 'Task';
+
+  @override
+  String get notificationSystemTypeSynthesis => 'Synthesis';
+
+  @override
+  String get notificationSystemTypeDownload => 'Download';
+
+  @override
+  String get notificationSystemTypeFlow => 'Flow';
+
+  @override
+  String get notificationSystemTypeConversation => 'Conversation';
+
+  @override
+  String get notificationSystemTypeUnknown => 'Task';
+
+  @override
+  String get notificationTaskFlowInterrupted =>
+      'This flow was interrupted and needs manual recovery.';
 
   @override
   String get notificationUnknownError => 'Unknown error';

@@ -7425,5 +7425,11 @@
       }
     }
   },
+  "notificationSystemTypeTask": "작업",
+  "notificationSystemTypeSynthesis": "음성 합성",
+  "notificationSystemTypeDownload": "다운로드",
+  "notificationSystemTypeFlow": "흐름",
+  "notificationSystemTypeConversation": "대화",
+  "notificationSystemTypeUnknown": "작업",
   "notificationTaskFlowInterrupted": "이 흐름이 중단되어 수동 복구가 필요합니다."
 }

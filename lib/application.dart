@@ -148,17 +148,30 @@ class _ApplicationState extends ConsumerState<Application>
     notifications.isConversationTargetValid = (conversationId) => ref
         .read(conversationsProvider)
         .any((conversation) => conversation.id == conversationId);
+    notifications.isNotificationTargetValid = (source, targetId) =>
+        !ref.read(taskNotificationTargetsReadyProvider) ||
+        (_notificationTargets()[source]?.contains(targetId) ?? false);
     notifications.isTaskResultVisible = (source, targetId) =>
         source == NotificationSource.conversation
             ? _isConversationVisible(targetId)
             : ref
                 .read(visibleTaskResultTargetsProvider)
                 .contains(notificationTargetVisibilityKey(source, targetId));
-    notifications.onNotificationTargetReplaced = (source, targetId) =>
-        ref.read(notificationInboxProvider.notifier).removeTarget(
+    notifications.onNotificationTargetReplaced = (source, targetId) async {
+      unawaited(
+        ref
+            .read(notificationInboxProvider.notifier)
+            .removeTarget(
               source,
               targetId,
-            );
+              cancelSystemNotifications: false,
+            )
+            .catchError((Object error) {
+          debugPrint(
+              '[Application] Could not clear replaced notification: $error');
+        }),
+      );
+    };
     notifications.onNotificationEventDiscarded =
         (payload) => ref.read(notificationInboxProvider.notifier).removeEvent(
               payload.source,
@@ -237,16 +250,12 @@ class _ApplicationState extends ConsumerState<Application>
     });
     WidgetsBinding.instance.ensureVisualUpdate();
     final opened = await accepted.future;
-    // A system tap may target an already visible conversation. No route
-    // change will fire the usual on-visible acknowledgement in that case.
-    final eventId = target.eventId;
-    if (opened &&
-        mounted &&
-        target.source == NotificationSource.conversation &&
-        eventId != null) {
+    // A system tap may target an already visible conversation. Clear the
+    // conversation target even when the OS-only alert has no inbox row.
+    if (opened && mounted && target.source == NotificationSource.conversation) {
       await ref
           .read(notificationInboxProvider.notifier)
-          .markRead(eventId, source: target.source);
+          .removeTarget(target.source, target.targetId);
     }
     return opened;
   }
@@ -346,7 +355,8 @@ class _ApplicationState extends ConsumerState<Application>
       ..onNotificationTap = null
       ..onInAppNotification = null
       ..isTaskResultVisible = null
-      ..isConversationTargetValid = null;
+      ..isConversationTargetValid = null
+      ..isNotificationTargetValid = null;
     _macOSMenuService?.dispose();
     WidgetsBinding.instance.removeObserver(this);
     startupReadyNotifier.removeListener(_onStartupReady);
@@ -632,7 +642,9 @@ class _ApplicationState extends ConsumerState<Application>
           .expand((flow) => flow.subTasks)
           .map((step) => step.subTaskId)
           .toSet();
-      if (previousTaskIds == null || !setEquals(previousTaskIds, taskIds)) {
+      if (!_sameTaskIds(previous, flows, (flow) => flow.id) ||
+          previousTaskIds == null ||
+          !setEquals(previousTaskIds, taskIds)) {
         _retainNotificationTargets();
       }
     });

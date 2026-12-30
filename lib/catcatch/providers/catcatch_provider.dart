@@ -574,6 +574,8 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
             ),
             typeLabel: strings.taskFlowBlockCatCatch,
             success: failedCount == 0,
+            completedCount: completedCount,
+            failedCount: failedCount,
             occurredAt: state[index].completedAt,
           )
           .catchError((Object _) {}));

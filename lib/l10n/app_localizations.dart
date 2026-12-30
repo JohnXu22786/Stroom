@@ -16890,6 +16890,42 @@ abstract class AppLocalizations {
     int failedCount,
   );
 
+  /// No description provided for @notificationSystemTypeTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Task'**
+  String get notificationSystemTypeTask;
+
+  /// No description provided for @notificationSystemTypeSynthesis.
+  ///
+  /// In en, this message translates to:
+  /// **'Synthesis'**
+  String get notificationSystemTypeSynthesis;
+
+  /// No description provided for @notificationSystemTypeDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get notificationSystemTypeDownload;
+
+  /// No description provided for @notificationSystemTypeFlow.
+  ///
+  /// In en, this message translates to:
+  /// **'Flow'**
+  String get notificationSystemTypeFlow;
+
+  /// No description provided for @notificationSystemTypeConversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation'**
+  String get notificationSystemTypeConversation;
+
+  /// No description provided for @notificationSystemTypeUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Task'**
+  String get notificationSystemTypeUnknown;
+
   /// No description provided for @notificationTaskFlowInterrupted.
   ///
   /// In en, this message translates to:

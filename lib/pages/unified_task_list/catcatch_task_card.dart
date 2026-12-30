@@ -116,13 +116,13 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
         task.status == catcatch.TaskStatus.failed;
     final visible =
         !widget.isFlowManaged && terminal && _expanded && _visibleFraction > 0;
-    setTaskResultVisibility(
+    final becameVisible = setTaskResultVisibility(
       _providerContainer,
       NotificationSource.catCatch,
       task.id,
       visible: visible,
     );
-    if (visible) {
+    if (becameVisible) {
       markTaskNotificationsRead(
         _providerContainer,
         NotificationSource.catCatch,

@@ -10274,6 +10274,24 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get notificationSystemTypeTask => 'Tarefa';
+
+  @override
+  String get notificationSystemTypeSynthesis => 'Síntese de voz';
+
+  @override
+  String get notificationSystemTypeDownload => 'Download';
+
+  @override
+  String get notificationSystemTypeFlow => 'Fluxo';
+
+  @override
+  String get notificationSystemTypeConversation => 'Conversa';
+
+  @override
+  String get notificationSystemTypeUnknown => 'Tarefa';
+
+  @override
   String get notificationTaskFlowInterrupted =>
       'Este fluxo foi interrompido e precisa de recuperação manual.';
 
@@ -23204,6 +23222,37 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String notificationTaskFailedBody(String title, String error) {
     return 'Falha em $title: $error';
   }
+
+  @override
+  String notificationGroupSummary(
+    String typeLabel,
+    int completedCount,
+    int failedCount,
+  ) {
+    return '$typeLabel: $completedCount concluídas, $failedCount com falha';
+  }
+
+  @override
+  String get notificationSystemTypeTask => 'Tarefa';
+
+  @override
+  String get notificationSystemTypeSynthesis => 'Síntese';
+
+  @override
+  String get notificationSystemTypeDownload => 'Download';
+
+  @override
+  String get notificationSystemTypeFlow => 'Fluxo';
+
+  @override
+  String get notificationSystemTypeConversation => 'Conversa';
+
+  @override
+  String get notificationSystemTypeUnknown => 'Tarefa';
+
+  @override
+  String get notificationTaskFlowInterrupted =>
+      'Este fluxo foi interrompido e precisa de recuperação manual.';
 
   @override
   String get notificationUnknownError => 'Erro desconhecido';

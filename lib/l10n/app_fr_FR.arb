@@ -7425,5 +7425,11 @@
       }
     }
   },
+  "notificationSystemTypeTask": "Tâche",
+  "notificationSystemTypeSynthesis": "Synthèse vocale",
+  "notificationSystemTypeDownload": "Téléchargement",
+  "notificationSystemTypeFlow": "Flux",
+  "notificationSystemTypeConversation": "Conversation",
+  "notificationSystemTypeUnknown": "Tâche",
   "notificationTaskFlowInterrupted": "Ce flux a été interrompu et nécessite une récupération manuelle."
 }

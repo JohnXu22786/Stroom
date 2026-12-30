@@ -10283,6 +10283,24 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get notificationSystemTypeTask => 'Aufgabe';
+
+  @override
+  String get notificationSystemTypeSynthesis => 'Sprachausgabe';
+
+  @override
+  String get notificationSystemTypeDownload => 'Download';
+
+  @override
+  String get notificationSystemTypeFlow => 'Ablauf';
+
+  @override
+  String get notificationSystemTypeConversation => 'Unterhaltung';
+
+  @override
+  String get notificationSystemTypeUnknown => 'Aufgabe';
+
+  @override
   String get notificationTaskFlowInterrupted =>
       'Dieser Ablauf wurde unterbrochen und muss manuell wiederhergestellt werden.';
 
@@ -23220,6 +23238,37 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   String notificationTaskFailedBody(String title, String error) {
     return '$title fehlgeschlagen: $error';
   }
+
+  @override
+  String notificationGroupSummary(
+    String typeLabel,
+    int completedCount,
+    int failedCount,
+  ) {
+    return '$typeLabel: $completedCount abgeschlossen, $failedCount fehlgeschlagen';
+  }
+
+  @override
+  String get notificationSystemTypeTask => 'Aufgabe';
+
+  @override
+  String get notificationSystemTypeSynthesis => 'Sprachausgabe';
+
+  @override
+  String get notificationSystemTypeDownload => 'Download';
+
+  @override
+  String get notificationSystemTypeFlow => 'Ablauf';
+
+  @override
+  String get notificationSystemTypeConversation => 'Unterhaltung';
+
+  @override
+  String get notificationSystemTypeUnknown => 'Aufgabe';
+
+  @override
+  String get notificationTaskFlowInterrupted =>
+      'Dieser Ablauf wurde unterbrochen und muss manuell wiederhergestellt werden.';
 
   @override
   String get notificationUnknownError => 'Unbekannter Fehler';
