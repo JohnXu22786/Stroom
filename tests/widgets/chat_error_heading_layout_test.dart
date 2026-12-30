@@ -45,9 +45,8 @@ void main() {
         ChatMessage(
           id: 'error',
           role: 'assistant',
-          content: 'Example error details',
+          content: '',
           isError: true,
-          rawResponse: const {'statusCode': 500},
         ).toMap(),
       ],
       'isPinned': false,

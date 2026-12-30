@@ -7610,5 +7610,7 @@
   "chatJumpNext": "下一条消息",
   "chatJumpLast": "最后一条消息",
   "chatJumpLoadFailed": "无法加载消息记录，请重试。",
-  "chatNoTextMessage": "无文本"
+  "chatNoTextMessage": "无文本",
+  "@skillLoadedLabel": {"placeholders": {"name": {"type": "String"}}},
+  "@skillFailedLabel": {"placeholders": {"name": {"type": "String"}}}
 }

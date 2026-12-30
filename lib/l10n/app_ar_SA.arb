@@ -7593,5 +7593,14 @@
   "chatJumpNext": "التالي",
   "chatJumpLast": "الأخير",
   "chatJumpLoadFailed": "تعذر تحميل سجل الرسائل. حاول مرة أخرى.",
-  "chatNoTextMessage": "لا يوجد نص"
+  "chatNoTextMessage": "لا يوجد نص",
+  "@providerSearchServicesAndTools": {"placeholders": {}},
+  "@providerClearSearch": {"placeholders": {}},
+  "@providerManageGroups": {"placeholders": {}},
+  "@providerSearchGroupSummary": {"placeholders": {"count": {"type": "int"}}},
+  "@providerMcpGroupSummary": {"placeholders": {"count": {"type": "int"}}},
+  "@providerTodoToolTitle": {"placeholders": {}},
+  "@capabilitiesAssistantUsage": {"placeholders": {"count": {"type": "int"}}},
+  "@skillLoadedLabel": {"placeholders": {"name": {"type": "String"}}},
+  "@skillFailedLabel": {"placeholders": {"name": {"type": "String"}}}
 }

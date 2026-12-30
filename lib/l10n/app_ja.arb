@@ -7593,5 +7593,14 @@
   "chatJumpNext": "次のメッセージ",
   "chatJumpLast": "最後のメッセージ",
   "chatJumpLoadFailed": "メッセージ履歴を読み込めませんでした。もう一度お試しください。",
-  "chatNoTextMessage": "テキストなし"
+  "chatNoTextMessage": "テキストなし",
+  "@providerSearchServicesAndTools": {"placeholders": {}},
+  "@providerClearSearch": {"placeholders": {}},
+  "@providerManageGroups": {"placeholders": {}},
+  "@providerSearchGroupSummary": {"placeholders": {"count": {"type": "int"}}},
+  "@providerMcpGroupSummary": {"placeholders": {"count": {"type": "int"}}},
+  "@providerTodoToolTitle": {"placeholders": {}},
+  "@capabilitiesAssistantUsage": {"placeholders": {"count": {"type": "int"}}},
+  "@skillLoadedLabel": {"placeholders": {"name": {"type": "String"}}},
+  "@skillFailedLabel": {"placeholders": {"name": {"type": "String"}}}
 }

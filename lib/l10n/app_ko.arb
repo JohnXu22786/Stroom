@@ -7593,5 +7593,14 @@
   "chatJumpNext": "다음 메시지",
   "chatJumpLast": "마지막 메시지",
   "chatJumpLoadFailed": "메시지 기록을 불러오지 못했습니다. 다시 시도하세요.",
-  "chatNoTextMessage": "텍스트 없음"
+  "chatNoTextMessage": "텍스트 없음",
+  "@providerSearchServicesAndTools": {"placeholders": {}},
+  "@providerClearSearch": {"placeholders": {}},
+  "@providerManageGroups": {"placeholders": {}},
+  "@providerSearchGroupSummary": {"placeholders": {"count": {"type": "int"}}},
+  "@providerMcpGroupSummary": {"placeholders": {"count": {"type": "int"}}},
+  "@providerTodoToolTitle": {"placeholders": {}},
+  "@capabilitiesAssistantUsage": {"placeholders": {"count": {"type": "int"}}},
+  "@skillLoadedLabel": {"placeholders": {"name": {"type": "String"}}},
+  "@skillFailedLabel": {"placeholders": {"name": {"type": "String"}}}
 }

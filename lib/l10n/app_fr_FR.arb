@@ -7593,5 +7593,14 @@
   "chatJumpNext": "Message suivant",
   "chatJumpLast": "Dernier message",
   "chatJumpLoadFailed": "Impossible de charger l’historique des messages. Réessayez.",
-  "chatNoTextMessage": "Aucun texte"
+  "chatNoTextMessage": "Aucun texte",
+  "@providerSearchServicesAndTools": {"placeholders": {}},
+  "@providerClearSearch": {"placeholders": {}},
+  "@providerManageGroups": {"placeholders": {}},
+  "@providerSearchGroupSummary": {"placeholders": {"count": {"type": "int"}}},
+  "@providerMcpGroupSummary": {"placeholders": {"count": {"type": "int"}}},
+  "@providerTodoToolTitle": {"placeholders": {}},
+  "@capabilitiesAssistantUsage": {"placeholders": {"count": {"type": "int"}}},
+  "@skillLoadedLabel": {"placeholders": {"name": {"type": "String"}}},
+  "@skillFailedLabel": {"placeholders": {"name": {"type": "String"}}}
 }
