@@ -253,34 +253,12 @@ abstract class AppLocalizations {
   /// **'Sign in with browser'**
   String get llmCliLogin;
 
-  /// No description provided for @llmWebsiteImportGuide.
-  ///
-  /// In en, this message translates to:
-  /// **'Sign in with the built-in browser and check the account. If Import is available, use it and save here. You can also enter credentials manually.'**
   String get llmWebsiteImportGuide;
 
-  /// No description provided for @llmWebsiteImported.
-  ///
-  /// In en, this message translates to:
-  /// **'Sign-in details imported. Check the account and save.'**
   String get llmWebsiteImported;
 
-  /// No description provided for @llmWebsiteManualReturn.
-  ///
-  /// In en, this message translates to:
-  /// **'After signing in, return here to enter your credentials manually and save.'**
   String get llmWebsiteManualReturn;
-
-  /// No description provided for @llmGeminiCookieScope.
-  ///
-  /// In en, this message translates to:
-  /// **'These cookies may also grant access to other Google services. Stroom sends them only to gemini.google.com.'**
   String get llmGeminiCookieScope;
-
-  /// No description provided for @llmTwinMindRecovery.
-  ///
-  /// In en, this message translates to:
-  /// **'Use a refresh token for the same Firebase project and user. If the old credential cannot identify the user, add a new account.'**
   String get llmTwinMindRecovery;
 
   /// No description provided for @llmCliWaiting.
@@ -24143,6 +24121,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show API key'**
   String get providerSurfacesShowKey;
+
+  /// No description provided for @providerSurfacesAccountNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. My account'**
+  String get providerSurfacesAccountNameHint;
+
+  /// No description provided for @providerSurfacesApiKeyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste an API key'**
+  String get providerSurfacesApiKeyHint;
+
+  /// No description provided for @providerSurfacesServiceUrlHint.
+  ///
+  /// In en, this message translates to:
+  /// **'https://api.example.com/v1'**
+  String get providerSurfacesServiceUrlHint;
+
+  /// No description provided for @providerSurfacesRevealUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'API key cannot be revealed'**
+  String get providerSurfacesRevealUnavailable;
 }
 
 class _AppLocalizationsDelegate

@@ -89,27 +89,22 @@ class AppLocalizationsAr extends AppLocalizations {
       'Code Assist requires interactive Google sign-in in a desktop terminal. Text only.';
 
   @override
+  String get llmWebsiteImportGuide => 'سجّل الدخول في المتصفح المدمج وتحقق من الحساب. إذا توفر الاستيراد، استورد البيانات واحفظها هنا. يمكنك أيضًا إدخالها يدويًا.';
+
+  @override
+  String get llmWebsiteImported => 'تم استيراد بيانات الدخول. تحقق من الحساب واحفظه.';
+
+  @override
+  String get llmWebsiteManualReturn => 'بعد تسجيل الدخول، عُد إلى هنا وأدخل بيانات الاعتماد يدويًا ثم احفظها.';
+
+  @override
+  String get llmGeminiCookieScope => 'قد تتيح ملفات تعريف الارتباط هذه الوصول إلى خدمات Google أخرى. يرسلها Stroom إلى gemini.google.com فقط.';
+
+  @override
+  String get llmTwinMindRecovery => 'استخدم رمز تحديث لنفس مشروع Firebase والمستخدم نفسه. إذا تعذّر تحديد المستخدم من بيانات الاعتماد السابقة، فأضف حسابًا جديدًا.';
+
+  @override
   String get llmCliLogin => 'تسجيل الدخول عبر المتصفح';
-
-  @override
-  String get llmWebsiteImportGuide =>
-      'سجّل الدخول في المتصفح المدمج وتحقق من الحساب. إذا توفر الاستيراد، استورد البيانات واحفظها هنا. يمكنك أيضًا إدخالها يدويًا.';
-
-  @override
-  String get llmWebsiteImported =>
-      'تم استيراد بيانات الدخول. تحقق من الحساب واحفظه.';
-
-  @override
-  String get llmWebsiteManualReturn =>
-      'بعد تسجيل الدخول، عُد إلى هنا وأدخل بيانات الاعتماد يدويًا ثم احفظها.';
-
-  @override
-  String get llmGeminiCookieScope =>
-      'قد تتيح ملفات تعريف الارتباط هذه الوصول إلى خدمات Google أخرى. يرسلها Stroom إلى gemini.google.com فقط.';
-
-  @override
-  String get llmTwinMindRecovery =>
-      'استخدم رمز تحديث لنفس مشروع Firebase والمستخدم نفسه. إذا تعذّر تحديد المستخدم من بيانات الاعتماد السابقة، فأضف حسابًا جديدًا.';
 
   @override
   String get llmCliWaiting => 'Complete sign-in in your browser…';
@@ -14769,6 +14764,18 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get providerSurfacesShowKey => 'إظهار مفتاح API';
+
+  @override
+  String get providerSurfacesAccountNameHint => 'مثال: حسابي';
+
+  @override
+  String get providerSurfacesApiKeyHint => 'ألصق مفتاح API';
+
+  @override
+  String get providerSurfacesServiceUrlHint => 'https://api.example.com/v1';
+
+  @override
+  String get providerSurfacesRevealUnavailable => 'لا يمكن عرض مفتاح API';
 }
 
 /// The translations for Arabic, as used in Saudi Arabia (`ar_SA`).
@@ -14808,27 +14815,22 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
       'يستخدم هذا المفتاح حصة واجهة API وقد تترتب عليه رسوم. لا يتيح تسجيل الدخول إلى حساب الدردشة الشخصي.';
 
   @override
+  String get llmWebsiteImportGuide => 'سجّل الدخول في المتصفح المدمج وتحقق من الحساب. إذا توفر الاستيراد، استورد البيانات واحفظها هنا. يمكنك أيضًا إدخالها يدويًا.';
+
+  @override
+  String get llmWebsiteImported => 'تم استيراد بيانات الدخول. تحقق من الحساب واحفظه.';
+
+  @override
+  String get llmWebsiteManualReturn => 'بعد تسجيل الدخول، عُد إلى هنا وأدخل بيانات الاعتماد يدويًا ثم احفظها.';
+
+  @override
+  String get llmGeminiCookieScope => 'قد تتيح ملفات تعريف الارتباط هذه الوصول إلى خدمات Google أخرى. يرسلها Stroom إلى gemini.google.com فقط.';
+
+  @override
+  String get llmTwinMindRecovery => 'استخدم رمز تحديث لنفس مشروع Firebase والمستخدم نفسه. إذا تعذّر تحديد المستخدم من بيانات الاعتماد السابقة، فأضف حسابًا جديدًا.';
+
+  @override
   String get llmCliLogin => 'تسجيل الدخول عبر المتصفح';
-
-  @override
-  String get llmWebsiteImportGuide =>
-      'سجّل الدخول في المتصفح المدمج وتحقق من الحساب. إذا توفر الاستيراد، استورد البيانات واحفظها هنا. يمكنك أيضًا إدخالها يدويًا.';
-
-  @override
-  String get llmWebsiteImported =>
-      'تم استيراد بيانات الدخول. تحقق من الحساب واحفظه.';
-
-  @override
-  String get llmWebsiteManualReturn =>
-      'بعد تسجيل الدخول، عُد إلى هنا وأدخل بيانات الاعتماد يدويًا ثم احفظها.';
-
-  @override
-  String get llmGeminiCookieScope =>
-      'قد تتيح ملفات تعريف الارتباط هذه الوصول إلى خدمات Google أخرى. يرسلها Stroom إلى gemini.google.com فقط.';
-
-  @override
-  String get llmTwinMindRecovery =>
-      'استخدم رمز تحديث لنفس مشروع Firebase والمستخدم نفسه. إذا تعذّر تحديد المستخدم من بيانات الاعتماد السابقة، فأضف حسابًا جديدًا.';
 
   @override
   String get galleryPermissionTitle => 'يلزم السماح بالوصول إلى مكتبة الصور';
@@ -29069,4 +29071,16 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get providerSurfacesShowKey => 'إظهار مفتاح API';
+
+  @override
+  String get providerSurfacesAccountNameHint => 'مثال: حسابي';
+
+  @override
+  String get providerSurfacesApiKeyHint => 'ألصق مفتاح API';
+
+  @override
+  String get providerSurfacesServiceUrlHint => 'https://api.example.com/v1';
+
+  @override
+  String get providerSurfacesRevealUnavailable => 'لا يمكن عرض مفتاح API';
 }

@@ -8919,6 +8919,10 @@
   "providerSurfacesProtocol": "プロトコル",
   "providerSurfacesHideKey": "APIキーを隠す",
   "providerSurfacesShowKey": "APIキーを表示",
+  "providerSurfacesAccountNameHint": "例: マイアカウント",
+  "providerSurfacesApiKeyHint": "APIキーを貼り付け",
+  "providerSurfacesServiceUrlHint": "https://api.example.com/v1",
+  "providerSurfacesRevealUnavailable": "APIキーを表示できません",
   "@providerSurfacesAccountCount": {"placeholders": {"count": {"type": "int"}}},
   "@providerSurfacesModelCount": {"placeholders": {"count": {"type": "int"}}},
   "@providerSurfacesAvailableAccounts": {"placeholders": {"count": {"type": "int"}}}

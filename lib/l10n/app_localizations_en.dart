@@ -89,27 +89,22 @@ class AppLocalizationsEn extends AppLocalizations {
       'Code Assist requires interactive Google sign-in in a desktop terminal. Text only.';
 
   @override
+  String get llmWebsiteImportGuide => 'Sign in with the built-in browser and check the account. If Import is available, use it and save here. You can also enter credentials manually.';
+
+  @override
+  String get llmWebsiteImported => 'Sign-in details imported. Check the account and save.';
+
+  @override
+  String get llmWebsiteManualReturn => 'After signing in, return here to enter your credentials manually and save.';
+
+  @override
+  String get llmGeminiCookieScope => 'These cookies may also grant access to other Google services. Stroom sends them only to gemini.google.com.';
+
+  @override
+  String get llmTwinMindRecovery => 'Use a refresh token for the same Firebase project and user. If the old credential cannot identify the user, add a new account.';
+
+  @override
   String get llmCliLogin => 'Sign in with browser';
-
-  @override
-  String get llmWebsiteImportGuide =>
-      'Sign in with the built-in browser and check the account. If Import is available, use it and save here. You can also enter credentials manually.';
-
-  @override
-  String get llmWebsiteImported =>
-      'Sign-in details imported. Check the account and save.';
-
-  @override
-  String get llmWebsiteManualReturn =>
-      'After signing in, return here to enter your credentials manually and save.';
-
-  @override
-  String get llmGeminiCookieScope =>
-      'These cookies may also grant access to other Google services. Stroom sends them only to gemini.google.com.';
-
-  @override
-  String get llmTwinMindRecovery =>
-      'Use a refresh token for the same Firebase project and user. If the old credential cannot identify the user, add a new account.';
 
   @override
   String get llmCliWaiting => 'Complete sign-in in your browser…';
@@ -14668,6 +14663,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get providerSurfacesShowKey => 'Show API key';
+
+  @override
+  String get providerSurfacesAccountNameHint => 'e.g. My account';
+
+  @override
+  String get providerSurfacesApiKeyHint => 'Paste an API key';
+
+  @override
+  String get providerSurfacesServiceUrlHint => 'https://api.example.com/v1';
+
+  @override
+  String get providerSurfacesRevealUnavailable => 'API key cannot be revealed';
 }
 
 /// The translations for English, as used in the United States (`en_US`).
@@ -14719,27 +14726,22 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
       'Code Assist requires interactive Google sign-in in a desktop terminal. Text only.';
 
   @override
+  String get llmWebsiteImportGuide => 'Sign in with the built-in browser and check the account. If Import is available, use it and save here. You can also enter credentials manually.';
+
+  @override
+  String get llmWebsiteImported => 'Sign-in details imported. Check the account and save.';
+
+  @override
+  String get llmWebsiteManualReturn => 'After signing in, return here to enter your credentials manually and save.';
+
+  @override
+  String get llmGeminiCookieScope => 'These cookies may also grant access to other Google services. Stroom sends them only to gemini.google.com.';
+
+  @override
+  String get llmTwinMindRecovery => 'Use a refresh token for the same Firebase project and user. If the old credential cannot identify the user, add a new account.';
+
+  @override
   String get llmCliLogin => 'Sign in with browser';
-
-  @override
-  String get llmWebsiteImportGuide =>
-      'Sign in with the built-in browser and check the account. If Import is available, use it and save here. You can also enter credentials manually.';
-
-  @override
-  String get llmWebsiteImported =>
-      'Sign-in details imported. Check the account and save.';
-
-  @override
-  String get llmWebsiteManualReturn =>
-      'After signing in, return here to enter your credentials manually and save.';
-
-  @override
-  String get llmGeminiCookieScope =>
-      'These cookies may also grant access to other Google services. Stroom sends them only to gemini.google.com.';
-
-  @override
-  String get llmTwinMindRecovery =>
-      'Use a refresh token for the same Firebase project and user. If the old credential cannot identify the user, add a new account.';
 
   @override
   String get llmCliWaiting => 'Complete sign-in in your browser…';
@@ -28922,4 +28924,16 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get providerSurfacesShowKey => 'Show API key';
+
+  @override
+  String get providerSurfacesAccountNameHint => 'e.g. My account';
+
+  @override
+  String get providerSurfacesApiKeyHint => 'Paste an API key';
+
+  @override
+  String get providerSurfacesServiceUrlHint => 'https://api.example.com/v1';
+
+  @override
+  String get providerSurfacesRevealUnavailable => 'API key cannot be revealed';
 }

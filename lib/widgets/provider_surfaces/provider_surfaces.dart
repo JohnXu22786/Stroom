@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/widgets/constrained_text.dart';
 
@@ -27,6 +28,7 @@ class ProviderSurfacesShell extends StatefulWidget {
     required this.modelsBuilder,
     this.onBack,
     this.onAdd,
+    this.onAddModel,
     this.initialTab = 0,
   });
 
@@ -34,7 +36,12 @@ class ProviderSurfacesShell extends StatefulWidget {
   final WidgetBuilder providersBuilder;
   final WidgetBuilder modelsBuilder;
   final VoidCallback? onBack;
+
+  /// Adds a provider from the Providers tab.
   final VoidCallback? onAdd;
+
+  /// Adds a model group from the Models tab.
+  final VoidCallback? onAddModel;
   final int initialTab;
 
   @override
@@ -50,7 +57,16 @@ class _ProviderSurfacesShellState extends State<ProviderSurfacesShell>
   );
 
   @override
+  void initState() {
+    super.initState();
+    _tabs.addListener(_handleTabChange);
+  }
+
+  void _handleTabChange() => setState(() {});
+
+  @override
   void dispose() {
+    _tabs.removeListener(_handleTabChange);
     _tabs.dispose();
     super.dispose();
   }
@@ -77,7 +93,7 @@ class _ProviderSurfacesShellState extends State<ProviderSurfacesShell>
             ),
             IconButton(
               tooltip: l10n.providerSurfacesAdd,
-              onPressed: widget.onAdd,
+              onPressed: _tabs.index == 0 ? widget.onAdd : widget.onAddModel,
               icon: const Icon(Icons.add),
             ),
           ],
@@ -509,12 +525,22 @@ class ProviderReusableAccount {
 Future<ProviderReusableAccount?> showProviderAccountPicker({
   required BuildContext context,
   required List<ProviderReusableAccount> accounts,
-}) => showModalBottomSheet<ProviderReusableAccount>(
-  context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
-  builder: (_) => _ProviderAccountPicker(accounts: accounts),
-);
+}) {
+  final size = MediaQuery.sizeOf(context);
+  return showModalBottomSheet<ProviderReusableAccount>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    isDismissible: true,
+    enableDrag: true,
+    backgroundColor: Colors.transparent,
+    constraints: BoxConstraints(
+      maxWidth: size.width >= 600 ? math.min(640, size.width - 48) : size.width,
+      maxHeight: math.min(size.height * .8, 640),
+    ),
+    builder: (_) => _ProviderAccountPicker(accounts: accounts),
+  );
+}
 
 class _ProviderAccountPicker extends StatefulWidget {
   const _ProviderAccountPicker({required this.accounts});
@@ -539,74 +565,71 @@ class _ProviderAccountPickerState extends State<_ProviderAccountPicker> {
       final query = _search.text.trim().toLowerCase();
       return query.isEmpty || account.name.toLowerCase().contains(query);
     }).toList();
-    final width = MediaQuery.sizeOf(context).width;
-    final height = MediaQuery.sizeOf(context).height;
-    final panel = SizedBox(
-      width: width >= 600 ? math.min(640, width - 48) : width,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: math.min(height * .8, 640)),
-        child: Material(
-          color: Theme.of(context).colorScheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(28),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: _providerLabel(
-                        l10n.providerSurfacesChooseAccount,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
+    return Material(
+      color: Theme.of(context).colorScheme.surfaceContainerHigh,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: _providerLabel(
+                      l10n.providerSurfacesChooseAccount,
+                      style: Theme.of(context).textTheme.titleMedium,
                     ),
-                    IconButton(
-                      tooltip: l10n.providerSurfacesClose,
-                      onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.close),
-                    ),
-                  ],
-                ),
-                ProviderSurfaceSearchField(
-                  controller: _search,
-                  hintText: l10n.providerSurfacesSearchAccounts,
-                  onChanged: (_) => setState(() {}),
-                ),
+                  ),
+                  IconButton(
+                    tooltip: l10n.providerSurfacesClose,
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+              ProviderSurfaceSearchField(
+                controller: _search,
+                hintText: l10n.providerSurfacesSearchAccounts,
+                onChanged: (_) => setState(() {}),
+              ),
+              if (filtered.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 24),
+                  child: Text(
+                    l10n.providerSurfacesNoAccountsFound,
+                    textAlign: TextAlign.center,
+                  ),
+                )
+              else
                 Flexible(
-                  child: filtered.isEmpty
-                      ? Center(
-                          child: Text(l10n.providerSurfacesNoAccountsFound),
-                        )
-                      : ListView.builder(
-                          shrinkWrap: true,
-                          itemCount: filtered.length,
-                          itemBuilder: (context, index) {
-                            final account = filtered[index];
-                            return ListTile(
-                              leading: const Icon(Icons.person_outline),
-                              title: _providerLabel(account.name),
-                              subtitle: _providerLabel(
-                                account.authSummary,
-                                maxLines: 2,
-                              ),
-                              trailing: const Icon(Icons.chevron_right),
-                              onTap: () => Navigator.pop(context, account),
-                            );
-                          },
+                  child: ListView.builder(
+                    primary: false,
+                    shrinkWrap: true,
+                    itemCount: filtered.length,
+                    itemBuilder: (context, index) {
+                      final account = filtered[index];
+                      return ListTile(
+                        leading: const Icon(Icons.person_outline),
+                        title: _providerLabel(account.name),
+                        subtitle: _providerLabel(
+                          account.authSummary,
+                          maxLines: 2,
                         ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.pop(context, account),
+                      );
+                    },
+                  ),
                 ),
-              ],
-            ),
+            ],
           ),
         ),
-      ),
-    );
-    return Align(
-      alignment: Alignment.bottomCenter,
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: width >= 600 ? 24 : 0),
-        child: panel,
       ),
     );
   }
@@ -614,9 +637,8 @@ class _ProviderAccountPickerState extends State<_ProviderAccountPicker> {
 
 /// A's compact four-row form surface. Controllers and protocol values belong to
 /// the caller, so existing validation and specialized options can be preserved.
-/// In a read-only credential state, provide only a masked presentation value in
-/// [apiKeyController]; the actual secret must stay in its secure credential
-/// owner and must never be fetched to render this widget.
+/// Read-only credentials are never read from [apiKeyController]. That
+/// controller is used only for editable drafts. Reveals stay private here.
 class ProviderFormSurface extends StatelessWidget {
   const ProviderFormSurface({
     super.key,
@@ -627,16 +649,24 @@ class ProviderFormSurface extends StatelessWidget {
     required this.protocols,
     required this.credentialIdentity,
     required this.onProtocolChanged,
+    this.protocolLabels = const {},
     this.credentialReadOnly = false,
     this.nameReadOnly = false,
+    this.credentialMaskSuffix,
+    this.onRevealCredential,
     this.advanced,
     this.errorText,
   });
   final TextEditingController nameController;
   final TextEditingController apiKeyController;
   final TextEditingController urlController;
+
+  /// Stable storage code for the selected protocol.
   final String protocol;
   final List<String> protocols;
+
+  /// Optional localized display names keyed by the stable [protocol] code.
+  final Map<String, String> protocolLabels;
 
   /// Stable identity for the displayed account or draft. Changing it clears
   /// any revealed-secret state before the next credential is rendered.
@@ -644,6 +674,15 @@ class ProviderFormSurface extends StatelessWidget {
   final ValueChanged<String?> onProtocolChanged;
   final bool credentialReadOnly;
   final bool nameReadOnly;
+
+  /// A safe suffix such as `94b8` for a protected credential, never the secret.
+  final String? credentialMaskSuffix;
+
+  /// Called only after the user presses the reveal control for a read-only key.
+  /// The result is displayed in this widget's private state and never copied to
+  /// [apiKeyController]. Return null when the credential cannot be revealed.
+  final Future<String?> Function()? onRevealCredential;
+
   final Widget? advanced;
   final String? errorText;
 
@@ -654,10 +693,13 @@ class ProviderFormSurface extends StatelessWidget {
     urlController: urlController,
     protocol: protocol,
     protocols: protocols,
+    protocolLabels: protocolLabels,
     credentialIdentity: credentialIdentity,
     onProtocolChanged: onProtocolChanged,
     credentialReadOnly: credentialReadOnly,
     nameReadOnly: nameReadOnly,
+    credentialMaskSuffix: credentialMaskSuffix,
+    onRevealCredential: onRevealCredential,
     advanced: advanced,
     errorText: errorText,
   );
@@ -670,10 +712,13 @@ class _ProviderFormSurfaceStateful extends StatefulWidget {
     required this.urlController,
     required this.protocol,
     required this.protocols,
+    required this.protocolLabels,
     required this.credentialIdentity,
     required this.onProtocolChanged,
     required this.credentialReadOnly,
     required this.nameReadOnly,
+    required this.credentialMaskSuffix,
+    required this.onRevealCredential,
     required this.advanced,
     required this.errorText,
   });
@@ -682,10 +727,13 @@ class _ProviderFormSurfaceStateful extends StatefulWidget {
   final TextEditingController urlController;
   final String protocol;
   final List<String> protocols;
+  final Map<String, String> protocolLabels;
   final Object? credentialIdentity;
   final ValueChanged<String?> onProtocolChanged;
   final bool credentialReadOnly;
   final bool nameReadOnly;
+  final String? credentialMaskSuffix;
+  final Future<String?> Function()? onRevealCredential;
   final Widget? advanced;
   final String? errorText;
 
@@ -695,22 +743,162 @@ class _ProviderFormSurfaceStateful extends StatefulWidget {
 }
 
 class _ProviderFormSurfaceStatefulState
-    extends State<_ProviderFormSurfaceStateful> {
+    extends State<_ProviderFormSurfaceStateful>
+    with WidgetsBindingObserver {
+  late final TextEditingController _readOnlyKeyController;
   bool _showKey = false;
+  bool _revealPending = false;
+  int _revealGeneration = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _readOnlyKeyController = TextEditingController(
+      text: widget.credentialReadOnly ? _maskedKeyText() : '',
+    );
+    widget.apiKeyController.addListener(_handleCredentialSourceChanged);
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncMaskedKey();
+  }
 
   @override
   void didUpdateWidget(covariant _ProviderFormSurfaceStateful oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.credentialIdentity != widget.credentialIdentity) {
-      _showKey = false;
+    if (oldWidget.apiKeyController != widget.apiKeyController) {
+      oldWidget.apiKeyController.removeListener(_handleCredentialSourceChanged);
+      widget.apiKeyController.addListener(_handleCredentialSourceChanged);
+    }
+    final credentialSourceChanged =
+        oldWidget.credentialIdentity != widget.credentialIdentity ||
+        oldWidget.credentialReadOnly != widget.credentialReadOnly ||
+        oldWidget.credentialMaskSuffix != widget.credentialMaskSuffix ||
+        oldWidget.onRevealCredential != widget.onRevealCredential ||
+        oldWidget.apiKeyController != widget.apiKeyController;
+    if (credentialSourceChanged) {
+      _resetCredentialVisibility();
+    } else if (widget.credentialReadOnly && !_showKey) {
+      _syncMaskedKey();
     }
   }
 
-  Widget _row({required IconData icon, required Widget field}) => Padding(
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed && (_showKey || _revealPending)) {
+      setState(_resetCredentialVisibility);
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    widget.apiKeyController.removeListener(_handleCredentialSourceChanged);
+    _revealGeneration++;
+    _readOnlyKeyController.clear();
+    _readOnlyKeyController.dispose();
+    super.dispose();
+  }
+
+  String _maskedKeyText() {
+    final suffix = widget.credentialMaskSuffix;
+    if (suffix == null || suffix.isEmpty) return '••••••••';
+    return '••••  $suffix';
+  }
+
+  void _syncMaskedKey() {
+    if (!widget.credentialReadOnly || _showKey) return;
+    final maskedKey = _maskedKeyText();
+    if (_readOnlyKeyController.text != maskedKey) {
+      _readOnlyKeyController.value = TextEditingValue(
+        text: maskedKey,
+        selection: TextSelection.collapsed(offset: maskedKey.length),
+      );
+    }
+  }
+
+  void _resetCredentialVisibility() {
+    _revealGeneration++;
+    _showKey = false;
+    _revealPending = false;
+    _readOnlyKeyController.value = TextEditingValue(
+      text: _maskedKeyText(),
+      selection: TextSelection.collapsed(offset: _maskedKeyText().length),
+    );
+  }
+
+  void _handleCredentialSourceChanged() {
+    if (!mounted || !widget.credentialReadOnly) return;
+    setState(_resetCredentialVisibility);
+  }
+
+  Future<void> _toggleKeyVisibility() async {
+    if (!widget.credentialReadOnly) {
+      setState(() => _showKey = !_showKey);
+      return;
+    }
+    if (_showKey) {
+      setState(_resetCredentialVisibility);
+      return;
+    }
+
+    final revealCredential = widget.onRevealCredential;
+    if (revealCredential == null || _revealPending) return;
+    final identity = widget.credentialIdentity;
+    final generation = ++_revealGeneration;
+    setState(() => _revealPending = true);
+    try {
+      final credential = await revealCredential();
+      if (!mounted ||
+          generation != _revealGeneration ||
+          widget.credentialIdentity != identity ||
+          widget.onRevealCredential != revealCredential) {
+        return;
+      }
+      if (credential == null || credential.isEmpty) {
+        setState(_resetCredentialVisibility);
+        return;
+      }
+      setState(() {
+        _revealPending = false;
+        _showKey = true;
+        _readOnlyKeyController.value = TextEditingValue(
+          text: credential,
+          selection: TextSelection.collapsed(offset: credential.length),
+        );
+      });
+    } catch (_) {
+      if (!mounted || generation != _revealGeneration) return;
+      setState(_resetCredentialVisibility);
+    }
+  }
+
+  Color _fieldAccent(int fieldIndex, ColorScheme scheme) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return switch (fieldIndex) {
+      0 => dark ? const Color(0xFF57D9C8) : const Color(0xFF00695C),
+      1 => dark ? const Color(0xFFF5C76A) : const Color(0xFF805500),
+      2 => dark ? const Color(0xFFFFB66D) : const Color(0xFF8A4C00),
+      _ => scheme.primary,
+    };
+  }
+
+  Widget _fieldLabel(String text) =>
+      ConstrainedText(text, maxLines: 1, overflow: TextOverflow.ellipsis);
+
+  Widget _row({
+    required IconData icon,
+    required Color iconColor,
+    required Widget field,
+  }) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
     child: Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Icon(icon, color: Theme.of(context).colorScheme.primary),
+        Icon(icon, color: iconColor),
         const SizedBox(width: 12),
         Expanded(child: field),
       ],
@@ -721,6 +909,18 @@ class _ProviderFormSurfaceStatefulState
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final scheme = Theme.of(context).colorScheme;
+    final nameColor = _fieldAccent(0, scheme);
+    final keyColor = _fieldAccent(1, scheme);
+    final urlColor = _fieldAccent(2, scheme);
+    final protocolColor = _fieldAccent(3, scheme);
+    final readOnlyKey = widget.credentialReadOnly;
+    final canRevealReadOnlyKey = widget.onRevealCredential != null;
+    final keyTooltip = readOnlyKey && !canRevealReadOnlyKey
+        ? l10n.providerSurfacesRevealUnavailable
+        : _showKey
+        ? l10n.providerSurfacesHideKey
+        : l10n.providerSurfacesShowKey;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -735,15 +935,14 @@ class _ProviderFormSurfaceStatefulState
             children: [
               _row(
                 icon: Icons.label_outline,
+                iconColor: nameColor,
                 field: TextField(
                   controller: widget.nameController,
                   readOnly: widget.nameReadOnly,
                   decoration: InputDecoration(
-                    label: ConstrainedText(
-                      l10n.providerSurfacesAccountName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    label: _fieldLabel(l10n.providerSurfacesAccountName),
+                    floatingLabelBehavior: FloatingLabelBehavior.always,
+                    hintText: l10n.providerSurfacesAccountNameHint,
                     border: InputBorder.none,
                   ),
                 ),
@@ -756,25 +955,39 @@ class _ProviderFormSurfaceStatefulState
               ),
               _row(
                 icon: Icons.key_outlined,
+                iconColor: keyColor,
                 field: TextField(
-                  controller: widget.apiKeyController,
-                  readOnly: widget.credentialReadOnly,
-                  obscureText: !_showKey,
+                  controller: readOnlyKey
+                      ? _readOnlyKeyController
+                      : widget.apiKeyController,
+                  readOnly: readOnlyKey,
+                  enableInteractiveSelection: !readOnlyKey,
+                  obscureText: !readOnlyKey && !_showKey,
                   decoration: InputDecoration(
-                    label: ConstrainedText(
-                      l10n.providerSurfacesApiKey,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    label: _fieldLabel(l10n.providerSurfacesApiKey),
+                    floatingLabelBehavior: FloatingLabelBehavior.always,
+                    hintText: readOnlyKey
+                        ? null
+                        : l10n.providerSurfacesApiKeyHint,
                     border: InputBorder.none,
                     suffixIcon: IconButton(
-                      tooltip: _showKey
-                          ? l10n.providerSurfacesHideKey
-                          : l10n.providerSurfacesShowKey,
-                      onPressed: () => setState(() => _showKey = !_showKey),
-                      icon: Icon(
-                        _showKey ? Icons.visibility_off : Icons.visibility,
-                      ),
+                      tooltip: keyTooltip,
+                      onPressed: readOnlyKey && !canRevealReadOnlyKey
+                          ? null
+                          : _revealPending
+                          ? null
+                          : _toggleKeyVisibility,
+                      icon: _revealPending
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Icon(
+                              _showKey
+                                  ? Icons.visibility_off
+                                  : Icons.visibility,
+                            ),
                     ),
                   ),
                 ),
@@ -787,15 +1000,20 @@ class _ProviderFormSurfaceStatefulState
               ),
               _row(
                 icon: Icons.link,
+                iconColor: urlColor,
                 field: TextField(
                   controller: widget.urlController,
                   keyboardType: TextInputType.url,
+                  textInputAction: TextInputAction.done,
+                  minLines: 1,
+                  maxLines: 2,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.deny(RegExp(r'[\r\n]')),
+                  ],
                   decoration: InputDecoration(
-                    label: ConstrainedText(
-                      l10n.providerSurfacesServiceUrl,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    label: _fieldLabel(l10n.providerSurfacesServiceUrl),
+                    floatingLabelBehavior: FloatingLabelBehavior.always,
+                    hintText: l10n.providerSurfacesServiceUrlHint,
                     border: InputBorder.none,
                   ),
                 ),
@@ -808,6 +1026,7 @@ class _ProviderFormSurfaceStatefulState
               ),
               _row(
                 icon: Icons.dns_outlined,
+                iconColor: protocolColor,
                 field: DropdownButtonFormField<String>(
                   key: ValueKey(widget.protocol),
                   initialValue: widget.protocols.contains(widget.protocol)
@@ -817,16 +1036,15 @@ class _ProviderFormSurfaceStatefulState
                     for (final value in widget.protocols)
                       DropdownMenuItem(
                         value: value,
-                        child: _providerLabel(value),
+                        child: _providerLabel(
+                          widget.protocolLabels[value] ?? value,
+                        ),
                       ),
                   ],
                   onChanged: widget.onProtocolChanged,
                   decoration: InputDecoration(
-                    label: ConstrainedText(
-                      l10n.providerSurfacesProtocol,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    label: _fieldLabel(l10n.providerSurfacesProtocol),
+                    floatingLabelBehavior: FloatingLabelBehavior.always,
                     border: InputBorder.none,
                   ),
                 ),

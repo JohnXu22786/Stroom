@@ -89,26 +89,22 @@ class AppLocalizationsPt extends AppLocalizations {
       'Code Assist requires interactive Google sign-in in a desktop terminal. Text only.';
 
   @override
-  String get llmCliLogin => 'Entrar pelo navegador';
-
-  @override
-  String get llmWebsiteImportGuide =>
-      'Entre pelo navegador integrado e confira a conta. Se disponível, importe os dados e salve aqui. Você também pode inserir os dados manualmente.';
+  String get llmWebsiteImportGuide => 'Entre pelo navegador integrado e confira a conta. Se disponível, importe os dados e salve aqui. Você também pode inserir os dados manualmente.';
 
   @override
   String get llmWebsiteImported => 'Dados importados. Confira a conta e salve.';
 
   @override
-  String get llmWebsiteManualReturn =>
-      'Após entrar, volte aqui, insira as credenciais manualmente e salve.';
+  String get llmWebsiteManualReturn => 'Após entrar, volte aqui, insira as credenciais manualmente e salve.';
 
   @override
-  String get llmGeminiCookieScope =>
-      'Esses cookies também podem dar acesso a outros serviços do Google. O Stroom só os envia para gemini.google.com.';
+  String get llmGeminiCookieScope => 'Esses cookies também podem dar acesso a outros serviços do Google. O Stroom só os envia para gemini.google.com.';
 
   @override
-  String get llmTwinMindRecovery =>
-      'Use um token de atualização do mesmo projeto e usuário do Firebase. Se a credencial antiga não identificar o usuário, adicione uma nova conta.';
+  String get llmTwinMindRecovery => 'Use um token de atualização do mesmo projeto e usuário do Firebase. Se a credencial antiga não identificar o usuário, adicione uma nova conta.';
+
+  @override
+  String get llmCliLogin => 'Entrar pelo navegador';
 
   @override
   String get llmCliWaiting => 'Complete sign-in in your browser…';
@@ -14837,6 +14833,19 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get providerSurfacesShowKey => 'Mostrar chave de API';
+
+  @override
+  String get providerSurfacesAccountNameHint => 'por exemplo, Minha conta';
+
+  @override
+  String get providerSurfacesApiKeyHint => 'Cole uma chave de API';
+
+  @override
+  String get providerSurfacesServiceUrlHint => 'https://api.example.com/v1';
+
+  @override
+  String get providerSurfacesRevealUnavailable =>
+      'Não é possível mostrar a chave de API';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -14876,26 +14885,22 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Esta chave usa a cota da API e pode gerar cobranças. Ela não conecta você à sua conta pessoal de chat.';
 
   @override
-  String get llmCliLogin => 'Entrar pelo navegador';
-
-  @override
-  String get llmWebsiteImportGuide =>
-      'Entre pelo navegador integrado e confira a conta. Se disponível, importe os dados e salve aqui. Você também pode inserir os dados manualmente.';
+  String get llmWebsiteImportGuide => 'Entre pelo navegador integrado e confira a conta. Se disponível, importe os dados e salve aqui. Você também pode inserir os dados manualmente.';
 
   @override
   String get llmWebsiteImported => 'Dados importados. Confira a conta e salve.';
 
   @override
-  String get llmWebsiteManualReturn =>
-      'Após entrar, volte aqui, insira as credenciais manualmente e salve.';
+  String get llmWebsiteManualReturn => 'Após entrar, volte aqui, insira as credenciais manualmente e salve.';
 
   @override
-  String get llmGeminiCookieScope =>
-      'Esses cookies também podem dar acesso a outros serviços do Google. O Stroom só os envia para gemini.google.com.';
+  String get llmGeminiCookieScope => 'Esses cookies também podem dar acesso a outros serviços do Google. O Stroom só os envia para gemini.google.com.';
 
   @override
-  String get llmTwinMindRecovery =>
-      'Use um token de atualização do mesmo projeto e usuário do Firebase. Se a credencial antiga não identificar o usuário, adicione uma nova conta.';
+  String get llmTwinMindRecovery => 'Use um token de atualização do mesmo projeto e usuário do Firebase. Se a credencial antiga não identificar o usuário, adicione uma nova conta.';
+
+  @override
+  String get llmCliLogin => 'Entrar pelo navegador';
 
   @override
   String get galleryPermissionTitle =>
@@ -29206,4 +29211,17 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get providerSurfacesShowKey => 'Mostrar chave de API';
+
+  @override
+  String get providerSurfacesAccountNameHint => 'por exemplo, Minha conta';
+
+  @override
+  String get providerSurfacesApiKeyHint => 'Cole uma chave de API';
+
+  @override
+  String get providerSurfacesServiceUrlHint => 'https://api.example.com/v1';
+
+  @override
+  String get providerSurfacesRevealUnavailable =>
+      'Não é possível mostrar a chave de API';
 }

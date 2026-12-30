@@ -89,27 +89,22 @@ class AppLocalizationsDe extends AppLocalizations {
       'Code Assist requires interactive Google sign-in in a desktop terminal. Text only.';
 
   @override
+  String get llmWebsiteImportGuide => 'Melde dich im integrierten Browser an und prüfe das Konto. Falls verfügbar, importiere die Daten und speichere hier. Du kannst sie auch manuell eingeben.';
+
+  @override
+  String get llmWebsiteImported => 'Anmeldedaten importiert. Prüfe das Konto und speichere es.';
+
+  @override
+  String get llmWebsiteManualReturn => 'Kehre nach der Anmeldung hierher zurück, gib die Zugangsdaten manuell ein und speichere sie.';
+
+  @override
+  String get llmGeminiCookieScope => 'Diese Cookies können auch Zugriff auf andere Google-Dienste gewähren. Stroom sendet sie nur an gemini.google.com.';
+
+  @override
+  String get llmTwinMindRecovery => 'Verwende ein Aktualisierungstoken für dasselbe Firebase-Projekt und denselben Benutzer. Wenn die alten Anmeldedaten den Benutzer nicht identifizieren, füge ein neues Konto hinzu.';
+
+  @override
   String get llmCliLogin => 'Im Browser anmelden';
-
-  @override
-  String get llmWebsiteImportGuide =>
-      'Melde dich im integrierten Browser an und prüfe das Konto. Falls verfügbar, importiere die Daten und speichere hier. Du kannst sie auch manuell eingeben.';
-
-  @override
-  String get llmWebsiteImported =>
-      'Anmeldedaten importiert. Prüfe das Konto und speichere es.';
-
-  @override
-  String get llmWebsiteManualReturn =>
-      'Kehre nach der Anmeldung hierher zurück, gib die Zugangsdaten manuell ein und speichere sie.';
-
-  @override
-  String get llmGeminiCookieScope =>
-      'Diese Cookies können auch Zugriff auf andere Google-Dienste gewähren. Stroom sendet sie nur an gemini.google.com.';
-
-  @override
-  String get llmTwinMindRecovery =>
-      'Verwende ein Aktualisierungstoken für dasselbe Firebase-Projekt und denselben Benutzer. Wenn die alten Anmeldedaten den Benutzer nicht identifizieren, füge ein neues Konto hinzu.';
 
   @override
   String get llmCliWaiting => 'Complete sign-in in your browser…';
@@ -14855,6 +14850,19 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get providerSurfacesShowKey => 'API-Schlüssel anzeigen';
+
+  @override
+  String get providerSurfacesAccountNameHint => 'z. B. Mein Konto';
+
+  @override
+  String get providerSurfacesApiKeyHint => 'API-Schlüssel einfügen';
+
+  @override
+  String get providerSurfacesServiceUrlHint => 'https://api.example.com/v1';
+
+  @override
+  String get providerSurfacesRevealUnavailable =>
+      'API-Schlüssel kann nicht angezeigt werden';
 }
 
 /// The translations for German, as used in Germany (`de_DE`).
@@ -14894,27 +14902,22 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
       'Dieser Schlüssel nutzt das API-Kontingent und kann Kosten verursachen. Er meldet dich nicht bei deinem persönlichen Chatkonto an.';
 
   @override
+  String get llmWebsiteImportGuide => 'Melde dich im integrierten Browser an und prüfe das Konto. Falls verfügbar, importiere die Daten und speichere hier. Du kannst sie auch manuell eingeben.';
+
+  @override
+  String get llmWebsiteImported => 'Anmeldedaten importiert. Prüfe das Konto und speichere es.';
+
+  @override
+  String get llmWebsiteManualReturn => 'Kehre nach der Anmeldung hierher zurück, gib die Zugangsdaten manuell ein und speichere sie.';
+
+  @override
+  String get llmGeminiCookieScope => 'Diese Cookies können auch Zugriff auf andere Google-Dienste gewähren. Stroom sendet sie nur an gemini.google.com.';
+
+  @override
+  String get llmTwinMindRecovery => 'Verwende ein Aktualisierungstoken für dasselbe Firebase-Projekt und denselben Benutzer. Wenn die alten Anmeldedaten den Benutzer nicht identifizieren, füge ein neues Konto hinzu.';
+
+  @override
   String get llmCliLogin => 'Im Browser anmelden';
-
-  @override
-  String get llmWebsiteImportGuide =>
-      'Melde dich im integrierten Browser an und prüfe das Konto. Falls verfügbar, importiere die Daten und speichere hier. Du kannst sie auch manuell eingeben.';
-
-  @override
-  String get llmWebsiteImported =>
-      'Anmeldedaten importiert. Prüfe das Konto und speichere es.';
-
-  @override
-  String get llmWebsiteManualReturn =>
-      'Kehre nach der Anmeldung hierher zurück, gib die Zugangsdaten manuell ein und speichere sie.';
-
-  @override
-  String get llmGeminiCookieScope =>
-      'Diese Cookies können auch Zugriff auf andere Google-Dienste gewähren. Stroom sendet sie nur an gemini.google.com.';
-
-  @override
-  String get llmTwinMindRecovery =>
-      'Verwende ein Aktualisierungstoken für dasselbe Firebase-Projekt und denselben Benutzer. Wenn die alten Anmeldedaten den Benutzer nicht identifizieren, füge ein neues Konto hinzu.';
 
   @override
   String get galleryPermissionTitle =>
@@ -29241,4 +29244,17 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
 
   @override
   String get providerSurfacesShowKey => 'API-Schlüssel anzeigen';
+
+  @override
+  String get providerSurfacesAccountNameHint => 'z. B. Mein Konto';
+
+  @override
+  String get providerSurfacesApiKeyHint => 'API-Schlüssel einfügen';
+
+  @override
+  String get providerSurfacesServiceUrlHint => 'https://api.example.com/v1';
+
+  @override
+  String get providerSurfacesRevealUnavailable =>
+      'API-Schlüssel kann nicht angezeigt werden';
 }

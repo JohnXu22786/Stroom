@@ -8929,6 +8929,10 @@
   "providerSurfacesProtocol": "Protokoll",
   "providerSurfacesHideKey": "API-Schlüssel ausblenden",
   "providerSurfacesShowKey": "API-Schlüssel anzeigen",
+  "providerSurfacesAccountNameHint": "z. B. Mein Konto",
+  "providerSurfacesApiKeyHint": "API-Schlüssel einfügen",
+  "providerSurfacesServiceUrlHint": "https://api.example.com/v1",
+  "providerSurfacesRevealUnavailable": "API-Schlüssel kann nicht angezeigt werden",
   "@providerSurfacesAccountCount": {"placeholders": {"count": {"type": "int"}}},
   "@providerSurfacesModelCount": {"placeholders": {"count": {"type": "int"}}},
   "@providerSurfacesAvailableAccounts": {"placeholders": {"count": {"type": "int"}}}

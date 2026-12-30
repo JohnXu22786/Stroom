@@ -9097,6 +9097,10 @@
   "providerSurfacesProtocol": "Protocol",
   "providerSurfacesHideKey": "Hide API key",
   "providerSurfacesShowKey": "Show API key",
+  "providerSurfacesAccountNameHint": "e.g. My account",
+  "providerSurfacesApiKeyHint": "Paste an API key",
+  "providerSurfacesServiceUrlHint": "https://api.example.com/v1",
+  "providerSurfacesRevealUnavailable": "API key cannot be revealed",
   "@providerSurfacesAccountCount": {"placeholders": {"count": {"type": "int"}}},
   "@providerSurfacesModelCount": {"placeholders": {"count": {"type": "int"}}},
   "@providerSurfacesAvailableAccounts": {"placeholders": {"count": {"type": "int"}}}

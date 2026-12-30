@@ -88,11 +88,7 @@ class AppLocalizationsJa extends AppLocalizations {
       'Code Assist requires interactive Google sign-in in a desktop terminal. Text only.';
 
   @override
-  String get llmCliLogin => 'ブラウザでログイン';
-
-  @override
-  String get llmWebsiteImportGuide =>
-      '内蔵ブラウザでログインし、アカウントを確認してください。インポートできる場合は取り込んでここで保存します。手入力も可能です。';
+  String get llmWebsiteImportGuide => '内蔵ブラウザでログインし、アカウントを確認してください。インポートできる場合は取り込んでここで保存します。手入力も可能です。';
 
   @override
   String get llmWebsiteImported => 'ログイン情報を取り込みました。アカウントを確認して保存してください。';
@@ -101,12 +97,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get llmWebsiteManualReturn => 'ログイン後にここに戻り、認証情報を手動で入力して保存してください。';
 
   @override
-  String get llmGeminiCookieScope =>
-      'これらの Cookie で他の Google サービスにもアクセスできる場合があります。Stroom は gemini.google.com にのみ送信します。';
+  String get llmGeminiCookieScope => 'これらの Cookie で他の Google サービスにもアクセスできる場合があります。Stroom は gemini.google.com にのみ送信します。';
 
   @override
-  String get llmTwinMindRecovery =>
-      '同じ Firebase プロジェクトとユーザーの更新トークンを使用してください。以前の認証情報でユーザーを特定できない場合は、新しいアカウントを追加してください。';
+  String get llmTwinMindRecovery => '同じ Firebase プロジェクトとユーザーの更新トークンを使用してください。以前の認証情報でユーザーを特定できない場合は、新しいアカウントを追加してください。';
+
+  @override
+  String get llmCliLogin => 'ブラウザでログイン';
 
   @override
   String get llmCliWaiting => 'Complete sign-in in your browser…';
@@ -14259,6 +14256,18 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get providerSurfacesShowKey => 'APIキーを表示';
+
+  @override
+  String get providerSurfacesAccountNameHint => '例: マイアカウント';
+
+  @override
+  String get providerSurfacesApiKeyHint => 'APIキーを貼り付け';
+
+  @override
+  String get providerSurfacesServiceUrlHint => 'https://api.example.com/v1';
+
+  @override
+  String get providerSurfacesRevealUnavailable => 'APIキーを表示できません';
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -14297,11 +14306,7 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
       'このキーは API の利用枠を使用し、料金が発生する場合があります。個人のチャットアカウントにはログインできません。';
 
   @override
-  String get llmCliLogin => 'ブラウザでログイン';
-
-  @override
-  String get llmWebsiteImportGuide =>
-      '内蔵ブラウザでログインし、アカウントを確認してください。インポートできる場合は取り込んでここで保存します。手入力も可能です。';
+  String get llmWebsiteImportGuide => '内蔵ブラウザでログインし、アカウントを確認してください。インポートできる場合は取り込んでここで保存します。手入力も可能です。';
 
   @override
   String get llmWebsiteImported => 'ログイン情報を取り込みました。アカウントを確認して保存してください。';
@@ -14310,12 +14315,13 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get llmWebsiteManualReturn => 'ログイン後にここに戻り、認証情報を手動で入力して保存してください。';
 
   @override
-  String get llmGeminiCookieScope =>
-      'これらの Cookie で他の Google サービスにもアクセスできる場合があります。Stroom は gemini.google.com にのみ送信します。';
+  String get llmGeminiCookieScope => 'これらの Cookie で他の Google サービスにもアクセスできる場合があります。Stroom は gemini.google.com にのみ送信します。';
 
   @override
-  String get llmTwinMindRecovery =>
-      '同じ Firebase プロジェクトとユーザーの更新トークンを使用してください。以前の認証情報でユーザーを特定できない場合は、新しいアカウントを追加してください。';
+  String get llmTwinMindRecovery => '同じ Firebase プロジェクトとユーザーの更新トークンを使用してください。以前の認証情報でユーザーを特定できない場合は、新しいアカウントを追加してください。';
+
+  @override
+  String get llmCliLogin => 'ブラウザでログイン';
 
   @override
   String get galleryPermissionTitle => '写真ライブラリへのアクセスが必要です';
@@ -28050,4 +28056,16 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get providerSurfacesShowKey => 'APIキーを表示';
+
+  @override
+  String get providerSurfacesAccountNameHint => '例: マイアカウント';
+
+  @override
+  String get providerSurfacesApiKeyHint => 'APIキーを貼り付け';
+
+  @override
+  String get providerSurfacesServiceUrlHint => 'https://api.example.com/v1';
+
+  @override
+  String get providerSurfacesRevealUnavailable => 'APIキーを表示できません';
 }

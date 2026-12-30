@@ -8929,6 +8929,10 @@
   "providerSurfacesProtocol": "Protocole",
   "providerSurfacesHideKey": "Masquer la clé API",
   "providerSurfacesShowKey": "Afficher la clé API",
+  "providerSurfacesAccountNameHint": "p. ex. Mon compte",
+  "providerSurfacesApiKeyHint": "Collez une clé API",
+  "providerSurfacesServiceUrlHint": "https://api.example.com/v1",
+  "providerSurfacesRevealUnavailable": "La clé API ne peut pas être affichée",
   "@providerSurfacesAccountCount": {"placeholders": {"count": {"type": "int"}}},
   "@providerSurfacesModelCount": {"placeholders": {"count": {"type": "int"}}},
   "@providerSurfacesAvailableAccounts": {"placeholders": {"count": {"type": "int"}}}

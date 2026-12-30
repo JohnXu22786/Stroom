@@ -8929,6 +8929,10 @@
   "providerSurfacesProtocol": "البروتوكول",
   "providerSurfacesHideKey": "إخفاء مفتاح API",
   "providerSurfacesShowKey": "إظهار مفتاح API",
+  "providerSurfacesAccountNameHint": "مثال: حسابي",
+  "providerSurfacesApiKeyHint": "ألصق مفتاح API",
+  "providerSurfacesServiceUrlHint": "https://api.example.com/v1",
+  "providerSurfacesRevealUnavailable": "لا يمكن عرض مفتاح API",
   "@providerSurfacesAccountCount": {"placeholders": {"count": {"type": "int"}}},
   "@providerSurfacesModelCount": {"placeholders": {"count": {"type": "int"}}},
   "@providerSurfacesAvailableAccounts": {"placeholders": {"count": {"type": "int"}}}

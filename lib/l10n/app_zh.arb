@@ -9053,6 +9053,10 @@
   "providerSurfacesProtocol": "接口协议",
   "providerSurfacesHideKey": "隐藏 API 密钥",
   "providerSurfacesShowKey": "显示 API 密钥",
+  "providerSurfacesAccountNameHint": "例如：我的账号",
+  "providerSurfacesApiKeyHint": "粘贴 API 密钥",
+  "providerSurfacesServiceUrlHint": "https://api.example.com/v1",
+  "providerSurfacesRevealUnavailable": "无法显示 API 密钥",
   "@providerSurfacesAccountCount": {"placeholders": {"count": {"type": "int"}}},
   "@providerSurfacesModelCount": {"placeholders": {"count": {"type": "int"}}},
   "@providerSurfacesAvailableAccounts": {"placeholders": {"count": {"type": "int"}}}

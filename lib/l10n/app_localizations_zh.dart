@@ -81,9 +81,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get llmCodeAssistGuide => 'Code Assist 需要在桌面终端中通过 Google 登录。仅支持文本。';
 
   @override
-  String get llmCliLogin => '通过浏览器登录';
-
-  @override
   String get llmWebsiteImportGuide => '在内置浏览器中登录并核对账号。如有导入按钮，点按后返回保存。也可以手动填写。';
 
   @override
@@ -93,12 +90,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get llmWebsiteManualReturn => '登录后请返回此处，手动填写凭据并保存。';
 
   @override
-  String get llmGeminiCookieScope =>
-      '这些 Cookie 也可能用于其他 Google 服务。Stroom 仅将它们发送到 gemini.google.com。';
+  String get llmGeminiCookieScope => '这些 Cookie 也可能用于其他 Google 服务。Stroom 仅将它们发送到 gemini.google.com。';
 
   @override
-  String get llmTwinMindRecovery =>
-      '请使用同一 Firebase 项目和用户的刷新令牌。若旧凭据无法识别用户，请新增账号。';
+  String get llmTwinMindRecovery => '请使用同一 Firebase 项目和用户的刷新令牌。若旧凭据无法识别用户，请新增账号。';
+
+  @override
+  String get llmCliLogin => '通过浏览器登录';
 
   @override
   String get llmCliWaiting => '请在浏览器中完成登录…';
@@ -13810,6 +13808,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get providerSurfacesShowKey => '显示 API 密钥';
+
+  @override
+  String get providerSurfacesAccountNameHint => '例如：我的账号';
+
+  @override
+  String get providerSurfacesApiKeyHint => '粘贴 API 密钥';
+
+  @override
+  String get providerSurfacesServiceUrlHint => 'https://api.example.com/v1';
+
+  @override
+  String get providerSurfacesRevealUnavailable => '无法显示 API 密钥';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -13856,9 +13866,6 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get llmCodeAssistGuide => 'Code Assist 需要在桌面终端中通过 Google 登录。仅支持文本。';
 
   @override
-  String get llmCliLogin => '通过浏览器登录';
-
-  @override
   String get llmWebsiteImportGuide => '在内置浏览器中登录并核对账号。如有导入按钮，点按后返回保存。也可以手动填写。';
 
   @override
@@ -13868,12 +13875,13 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get llmWebsiteManualReturn => '登录后请返回此处，手动填写凭据并保存。';
 
   @override
-  String get llmGeminiCookieScope =>
-      '这些 Cookie 也可能用于其他 Google 服务。Stroom 仅将它们发送到 gemini.google.com。';
+  String get llmGeminiCookieScope => '这些 Cookie 也可能用于其他 Google 服务。Stroom 仅将它们发送到 gemini.google.com。';
 
   @override
-  String get llmTwinMindRecovery =>
-      '请使用同一 Firebase 项目和用户的刷新令牌。若旧凭据无法识别用户，请新增账号。';
+  String get llmTwinMindRecovery => '请使用同一 Firebase 项目和用户的刷新令牌。若旧凭据无法识别用户，请新增账号。';
+
+  @override
+  String get llmCliLogin => '通过浏览器登录';
 
   @override
   String get llmCliWaiting => '请在浏览器中完成登录…';
@@ -27400,4 +27408,16 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get providerSurfacesShowKey => '显示 API 密钥';
+
+  @override
+  String get providerSurfacesAccountNameHint => '例如：我的账号';
+
+  @override
+  String get providerSurfacesApiKeyHint => '粘贴 API 密钥';
+
+  @override
+  String get providerSurfacesServiceUrlHint => 'https://api.example.com/v1';
+
+  @override
+  String get providerSurfacesRevealUnavailable => '无法显示 API 密钥';
 }
