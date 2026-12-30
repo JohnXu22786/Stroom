@@ -7555,11 +7555,37 @@
   "settingsDestinationDataPrivacy": "데이터 및 개인정보",
   "settingsDestinationAbout": "Stroom 정보",
   "providerSearchServicesAndTools": "서비스 및 도구 검색",
+  "@providerSearchServicesAndTools": {
+    "placeholders": {}
+  },
   "providerClearSearch": "검색 지우기",
+  "@providerClearSearch": {
+    "placeholders": {}
+  },
   "providerManageGroups": "그룹 관리",
+  "@providerManageGroups": {
+    "placeholders": {}
+  },
   "providerSearchGroupSummary": "도구 {count}개 · 웹 검색 및 검색 서비스",
+  "@providerSearchGroupSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "providerMcpGroupSummary": "서비스 {count}개",
+  "@providerMcpGroupSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "providerTodoToolTitle": "할 일",
+  "@providerTodoToolTitle": {
+    "placeholders": {}
+  },
   "capabilitiesPageTitle": "기능 관리",
   "capabilitiesSkillsTab": "스킬",
   "capabilitiesToolsTab": "도구",
@@ -7575,13 +7601,34 @@
   "capabilitiesRestoreGlobal": "전역 설정 복원",
   "capabilitiesResetAssistant": "어시스턴트 기본 권한 복원",
   "capabilitiesAssistantUsage": "어시스턴트 {count}개",
+  "@capabilitiesAssistantUsage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "capabilitiesAssistantScope": "적용 대상",
   "capabilitiesAssistantFollowGlobal": "전역 설정 따름",
   "capabilitiesAssistantEnabled": "이 어시스턴트에서 켬",
   "capabilitiesAssistantDisabled": "이 어시스턴트에서 끔",
   "capabilitiesDisabledGlobally": "전체 사용 중지",
   "skillLoadedLabel": "스킬 로드 완료 · {name}",
+  "@skillLoadedLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "skillFailedLabel": "스킬 로드 실패 · {name}",
+  "@skillFailedLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "chatJumpTitle": "이동",
   "chatJumpMessages": "메시지",
   "chatJumpParagraphs": "단락",
