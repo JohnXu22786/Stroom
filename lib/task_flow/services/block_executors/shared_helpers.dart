@@ -1,11 +1,166 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:characters/characters.dart';
+import 'package:mime/mime.dart';
+import 'package:path/path.dart' as p;
+
 import '../../../l10n/app_localizations.dart';
 import '../../../providers/background_task_provider.dart';
 import '../../../providers/task_provider_shared.dart';
 import '../../../utils/text_manifest.dart';
 import '../../providers/task_flow_execution_provider.dart';
+
+String fileNameStem(String value) {
+  final separator = value.lastIndexOf(RegExp(r'[/\\]'));
+  final dot = value.lastIndexOf('.');
+  if (dot <= separator || (dot == separator + 1 && separator >= 0)) {
+    return value;
+  }
+  if (dot == 0 && separator < 0) return value;
+  const knownExtensions = {
+    '3g2',
+    '3gp',
+    'aac',
+    'aiff',
+    'alac',
+    'amr',
+    'ape',
+    'asf',
+    'avi',
+    'bmp',
+    'caf',
+    'csv',
+    'doc',
+    'docx',
+    'ev1',
+    'f4v',
+    'flac',
+    'flv',
+    'gif',
+    'hlv',
+    'jpeg',
+    'jpg',
+    'm2ts',
+    'm3u',
+    'm3u8',
+    'm4a',
+    'm4s',
+    'm4v',
+    'md',
+    'midi',
+    'mid',
+    'mka',
+    'mkv',
+    'mov',
+    'mp3',
+    'mp4',
+    'mpeg',
+    'mpg',
+    'mpd',
+    'mts',
+    'mxf',
+    'ogg',
+    'ogv',
+    'opus',
+    'pdf',
+    'pcm',
+    'png',
+    'ppt',
+    'pptx',
+    'rm',
+    'rst',
+    'rtf',
+    'svg',
+    'ts',
+    'txt',
+    'vob',
+    'wav',
+    'weba',
+    'webm',
+    'webp',
+    'wmv',
+    'xls',
+    'xlsx',
+    'yaml',
+    'yml',
+  };
+  final extension = value.substring(dot + 1).toLowerCase();
+  if (!knownExtensions.contains(extension) && lookupMimeType(value) == null) {
+    return value;
+  }
+  return value.substring(0, dot);
+}
+
+String truncateFlowName(String value, int maxCharacters) =>
+    value.characters.take(maxCharacters).join();
+
+String readableFlowInputName(
+  String inputPath, {
+  String? fileName,
+  required String fallbackName,
+}) {
+  final hasExplicitName = fileName?.trim().isNotEmpty == true;
+  final sourceName = hasExplicitName ? fileName! : p.basename(inputPath);
+  var name = fileNameStem(sourceName);
+  if (!hasExplicitName) {
+    name = name.replaceFirst(
+        RegExp(
+            r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}_'),
+        '');
+  }
+  if (name.isEmpty ||
+      (!hasExplicitName && RegExp(r'^[a-fA-F0-9]{32,64}$').hasMatch(name))) {
+    return fallbackName;
+  }
+  return name;
+}
+
+String readableFlowInputFileName(
+  String inputPath, {
+  String? fileName,
+  required String fallbackName,
+}) {
+  if (fileName?.trim().isNotEmpty == true) return fileName!;
+  var name = p.basename(inputPath);
+  name = name.replaceFirst(
+      RegExp(
+          r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}_'),
+      '');
+  final stem = fileNameStem(name);
+  if (name.trim().isEmpty ||
+      stem.isEmpty ||
+      RegExp(r'^[a-fA-F0-9]{32,64}$').hasMatch(stem)) {
+    return fallbackName;
+  }
+  return name;
+}
+
+String flowOutputFileName(
+  String? inputFileName,
+  String inputPath,
+  String outputPath, {
+  required String fallbackName,
+}) {
+  final inputName = inputFileName?.trim();
+  final sourceName = inputName == null || inputName.isEmpty
+      ? readableFlowInputName(inputPath, fallbackName: fallbackName)
+      : inputFileName!;
+  final candidateStem = fileNameStem(sourceName);
+  final stem = candidateStem.trim().isEmpty ? fallbackName : candidateStem;
+  final extension = p.extension(outputPath);
+  return extension.isEmpty ? stem : '$stem$extension';
+}
+
+String flowOutputFileNameFromStem(
+  String stem,
+  String outputPath, {
+  required String fallbackName,
+}) {
+  final sourceName = stem.trim().isEmpty ? fallbackName : stem;
+  final extension = p.extension(outputPath);
+  return extension.isEmpty ? sourceName : '$sourceName$extension';
+}
 
 /// A cancelled or otherwise finished execution can remain in the task list.
 /// Child work must stop before saving output even when its record still exists.

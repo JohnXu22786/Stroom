@@ -31,6 +31,7 @@ import '../models/flow_launch_snapshot.dart';
 import '../models/flow_payload.dart';
 import '../models/flow_temporary_output.dart';
 import '../../utils/web_file_store.dart';
+import '../../utils/file_manifest.dart';
 import '../../utils/provider_models.dart';
 import '../models/task_flow_exception.dart';
 import '../providers/task_flow_execution_provider.dart';
@@ -103,7 +104,28 @@ typedef FlowBlockRunner = Future<FlowPayload> Function(
 @visibleForTesting
 final taskFlowBlockRunnerProvider = Provider<FlowBlockRunner?>((ref) => null);
 
-Future<FlowPayload> catCatchOutputPayload(String path) async {
+@visibleForTesting
+String catCatchOutputFileName(
+  String path, {
+  String? temporaryTaskId,
+  String? originalFileName,
+}) {
+  if (originalFileName?.trim().isNotEmpty == true) {
+    return originalFileName!;
+  }
+  final basename = p.basename(path);
+  final prefix = temporaryTaskId == null ? null : '${temporaryTaskId}_';
+  if (prefix != null && basename.startsWith(prefix)) {
+    return basename.substring(prefix.length);
+  }
+  return basename;
+}
+
+Future<FlowPayload> catCatchOutputPayload(
+  String path, {
+  String? temporaryTaskId,
+  String? fileName,
+}) async {
   // CatCatch has already checked the downloaded file. Probe its saved path
   // again here so the payload cannot lose the verified kind when a container
   // extension or MIME magic describes only the container, not its tracks.
@@ -135,7 +157,16 @@ Future<FlowPayload> catCatchOutputPayload(String path) async {
       type == IOType.audio ? 'audio/x-mpeg-program-stream' : 'video/mpeg',
     _ => null,
   };
-  return FlowPayload.fromValue(path, type, mimeType: mimeType);
+  return FlowPayload.fromValue(
+    path,
+    type,
+    mimeType: mimeType,
+    fileName: catCatchOutputFileName(
+      path,
+      temporaryTaskId: temporaryTaskId,
+      originalFileName: fileName,
+    ),
+  );
 }
 
 class TaskFlowPersistenceException implements Exception {
@@ -2380,68 +2411,139 @@ class TaskFlowExecutionService {
         }
         return FlowPayload.fromValue(result, resolvedType);
       case BlockType.audioSeparation:
+        final strings = appLocalizationsForLocale(_ref.read(localeProvider));
+        final inputFileName = FlowPayload.isFileType(input.type)
+            ? readableFlowInputFileName(
+                input.value,
+                fileName: input.fileName,
+                fallbackName: strings.taskFlowIoTypeAudio,
+              )
+            : input.fileName;
+        final output = await executeAudioSeparationBlock(
+          def: def,
+          block: block,
+          input: input.value,
+          inputFileName: inputFileName,
+          fallbackInputName: strings.taskFlowIoTypeAudio,
+          titlePrefix: strings.taskFlowBlockAudioSeparation,
+          execId: execId,
+          execNotifier: execNotifier,
+          flowSubTask: flowSubTask,
+          bgNotifier: bgNotifier,
+          temporaryOutput: temporaryOutput,
+        );
         return FlowPayload.fromValue(
-          await executeAudioSeparationBlock(
-            def: def,
-            block: block,
-            input: input.value,
-            execId: execId,
-            execNotifier: execNotifier,
-            flowSubTask: flowSubTask,
-            bgNotifier: bgNotifier,
-            temporaryOutput: temporaryOutput,
-          ),
+          output,
           def.outputType,
+          fileName: flowOutputFileName(
+            inputFileName,
+            input.value,
+            output,
+            fallbackName: strings.taskFlowIoTypeAudio,
+          ),
         );
       case BlockType.asr:
+        final strings = appLocalizationsForLocale(_ref.read(localeProvider));
+        final inputFileName = input.fileName;
+        List<AudioRecord> records = const [];
+        final shouldResolveRecordName =
+            inputFileName?.trim().isNotEmpty != true &&
+                FlowPayload.isFileType(input.type);
+        if (shouldResolveRecordName) {
+          try {
+            records = await FileManifest.loadRecords();
+          } catch (_) {
+            records = const [];
+          }
+        }
+        final output = await executeAsrBlock(
+          block: block,
+          def: def,
+          input: input.value,
+          inputFileName: inputFileName,
+          audioRecords: records,
+          execId: execId,
+          execNotifier: execNotifier,
+          flowSubTask: flowSubTask,
+          bgNotifier: bgNotifier,
+          providerEntries: providerEntries,
+          cancelToken: _activeRequestCancelTokens[execId],
+          localizations: strings,
+        );
+        final recordFileName = shouldResolveRecordName
+            ? asrInputFileNameFromRecords(input.value, records)
+            : null;
+        final outputFileName = inputFileName?.trim().isNotEmpty == true
+            ? inputFileName
+            : recordFileName ??
+                (FlowPayload.isFileType(input.type)
+                    ? readableFlowInputFileName(
+                        input.value,
+                        fallbackName: strings.taskFlowIoTypeAudio,
+                      )
+                    : null);
         return FlowPayload.fromValue(
-          await executeAsrBlock(
-            block: block,
-            def: def,
-            input: input.value,
-            execId: execId,
-            execNotifier: execNotifier,
-            flowSubTask: flowSubTask,
-            bgNotifier: bgNotifier,
-            providerEntries: providerEntries,
-            cancelToken: _activeRequestCancelTokens[execId],
-            localizations: appLocalizationsForLocale(_ref.read(localeProvider)),
-          ),
+          output,
           def.outputType,
+          fileName: outputFileName,
+          preserveFileName: recordFileName != null,
         );
       case BlockType.ocr:
+        final strings = appLocalizationsForLocale(_ref.read(localeProvider));
+        final inputFileName = FlowPayload.isFileType(input.type)
+            ? readableFlowInputFileName(
+                input.value,
+                fileName: input.fileName,
+                fallbackName: strings.taskFlowIoTypeImage,
+              )
+            : input.fileName;
         return FlowPayload.fromValue(
           await executeOcrBlock(
             block: block,
             def: def,
             input: input.value,
+            inputFileName: inputFileName,
             execId: execId,
             execNotifier: execNotifier,
             flowSubTask: flowSubTask,
             bgNotifier: bgNotifier,
             providerEntries: providerEntries,
-            localizations: appLocalizationsForLocale(_ref.read(localeProvider)),
+            localizations: strings,
             cancelToken: _activeRequestCancelTokens[execId],
           ),
           def.outputType,
+          fileName: inputFileName,
         );
       case BlockType.tts:
+        final strings = appLocalizationsForLocale(_ref.read(localeProvider));
+        final output = await executeTtsBlock(
+          block: block,
+          def: def,
+          input: input.value,
+          execId: execId,
+          execNotifier: execNotifier,
+          flowSubTask: flowSubTask,
+          taskListNotifier: taskListNotifier,
+          providerEntries: providerEntries,
+          temporaryOutput: temporaryOutput,
+          taskFailedFallback: strings.notificationBannerTaskFailedHeading,
+        );
+        final inputText = input.value;
+        final sourceName = input.fileName?.trim().isNotEmpty == true
+            ? input.preserveFileName
+                ? input.fileName!
+                : fileNameStem(input.fileName!)
+            : inputText.trim().isEmpty
+                ? strings.taskFlowIoTypeText
+                : truncateFlowName(inputText, 20);
         return FlowPayload.fromValue(
-          await executeTtsBlock(
-            block: block,
-            def: def,
-            input: input.value,
-            execId: execId,
-            execNotifier: execNotifier,
-            flowSubTask: flowSubTask,
-            taskListNotifier: taskListNotifier,
-            providerEntries: providerEntries,
-            temporaryOutput: temporaryOutput,
-            taskFailedFallback: appLocalizationsForLocale(
-              _ref.read(localeProvider),
-            ).notificationBannerTaskFailedHeading,
-          ),
+          output,
           def.outputType,
+          fileName: flowOutputFileNameFromStem(
+            sourceName,
+            output,
+            fallbackName: strings.taskFlowIoTypeText,
+          ),
         );
       case BlockType.chat:
         // Resolve the block's assistantId (empty = use the captured model).
@@ -2483,6 +2585,7 @@ class TaskFlowExecutionService {
             def: def,
             input: input.value,
             payload: input,
+            localizations: appLocalizationsForLocale(_ref.read(localeProvider)),
             execId: execId,
             execNotifier: execNotifier,
             flowSubTask: flowSubTask,
@@ -2501,6 +2604,16 @@ class TaskFlowExecutionService {
             ),
           ),
           def.outputType,
+          fileName: FlowPayload.isFileType(input.type)
+              ? readableFlowInputFileName(
+                  input.value,
+                  fileName: input.fileName,
+                  fallbackName: appLocalizationsForLocale(
+                    _ref.read(localeProvider),
+                  ).taskFlowIoTypeFile,
+                )
+              : input.fileName,
+          preserveFileName: input.preserveFileName,
         );
       case BlockType.custom:
         execNotifier.updateSubTaskStatus(

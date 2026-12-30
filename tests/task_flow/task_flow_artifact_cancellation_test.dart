@@ -248,7 +248,7 @@ void main() {
       expect(result, 'active result');
       final records = await TextManifest.loadRecords();
       expect(records, hasLength(1));
-      expect(records.single.name, startsWith(isAsr ? '语音识别_' : '文字识别_'));
+      expect(records.single.name, startsWith(isAsr ? '语音识别_' : 'OCR_active'));
       expect(await TextManifest.readText(records.single.storageFileName),
           'active result');
       expect(background.state.single.status, TaskStatus.completed);

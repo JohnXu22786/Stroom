@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/catcatch/engine/executor_save.dart';
 import 'package:stroom/catcatch/models/media_resource.dart';
@@ -163,6 +165,54 @@ void main() {
       );
     });
 
+    test('caps oversized extensions at the download component limit', () {
+      final media = MediaResource(
+        url: 'https://example.com/video',
+        name: 'video',
+        ext: List.filled(220, 'x').join(),
+      );
+      final fileName = buildDownloadFileName(media, const {});
+
+      expect(utf8.encode(fileName).length, lessThanOrEqualTo(180));
+    });
+
+    test('keeps grapheme clusters whole at the byte limit', () {
+      final media = MediaResource(
+        url: 'https://example.com/video.mp4',
+        name: 'video',
+        ext: 'mp4',
+      );
+      final fileName = buildDownloadFileName(
+        media,
+        {'pageTitle': '${List.filled(170, 'a').join()}👨‍👩‍👧‍👦'},
+      );
+
+      expect(fileName, endsWith('a.mp4'));
+      expect(fileName.contains('�'), isFalse);
+    });
+
+    test('limits UTF-8 download names while preserving the extension', () {
+      final media = MediaResource(
+        url: 'https://example.com/video.mp4',
+        name: 'video',
+        ext: 'mp4',
+      );
+      final fileName = buildDownloadFileName(
+        media,
+        {'pageTitle': '录' * 90},
+      );
+
+      expect(fileName.endsWith('.mp4'), isTrue);
+      expect(utf8.encode(fileName).length, lessThanOrEqualTo(180));
+      expect(
+        utf8.encode(fileName).length +
+            1 +
+            48 +
+            utf8.encode('.catcatch_tmp').length,
+        lessThanOrEqualTo(255),
+      );
+    });
+
     test('handles m3u8 playlist', () {
       final media = MediaResource(
         url: 'https://example.com/playlist.m3u8',
@@ -173,6 +223,38 @@ void main() {
       expect(
         buildDownloadFileName(media, metadata),
         equals('Live Stream.m3u8'),
+      );
+    });
+  });
+
+  group('buildDownloadDisplayFileName', () {
+    test('retains the original webpage title for user-visible flow names', () {
+      final media = MediaResource(
+        url: 'https://example.com/video.mp4',
+        name: 'video',
+        ext: 'mp4',
+      );
+
+      expect(
+        buildDownloadDisplayFileName(media, {'pageTitle': 'Mix: Lecture 2025'}),
+        'Mix: Lecture 2025.mp4',
+      );
+      expect(
+        buildDownloadDisplayFileName(media, {'pageTitle': '  Lecture 2025  '}),
+        '  Lecture 2025  .mp4',
+      );
+      expect(buildDownloadDisplayFileName(media, const {}), 'video.mp4');
+      final unusualExtension = MediaResource(
+        url: 'https://example.com/video',
+        name: 'video',
+        ext: List.filled(220, 'x').join(),
+      );
+      expect(
+        buildDownloadDisplayFileName(
+          unusualExtension,
+          {'pageTitle': 'Readable title'},
+        ),
+        'Readable title',
       );
     });
   });

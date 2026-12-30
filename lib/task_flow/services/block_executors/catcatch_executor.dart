@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:uuid/uuid.dart';
 
 import '../../../catcatch/engine/executor_save.dart'
-    show CompletedMediaRegistration;
+    show CompletedMediaRegistration, buildDownloadDisplayFileName;
 
 import '../../../catcatch/models/media_resource.dart';
 import '../../../catcatch/models/media_kind.dart';
@@ -346,7 +346,14 @@ Future<String> executeCatCatchBlock({
         );
       }
       onOutputType?.call(actualType);
-      onOutputPayload?.call(await catCatchOutputPayload(path));
+      final displayFileName = task.selectedMedia == null
+          ? null
+          : buildDownloadDisplayFileName(task.selectedMedia!, task.metadata);
+      onOutputPayload?.call(await catCatchOutputPayload(
+        path,
+        temporaryTaskId: temporaryOutput ? taskId : null,
+        fileName: displayFileName,
+      ));
       // Native saves have already registered this exact completed path.
       // Legacy and mocked tasks still use the cancellation-aware fallback.
       CompletedMediaRegistration? registration;
