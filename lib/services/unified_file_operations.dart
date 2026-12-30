@@ -15,6 +15,7 @@ abstract final class UnifiedFileOperations {
     String source, {
     String? destination,
     Iterable<String> protectedSources = const [],
+    Set<String> audioPaths = const {},
   }) async {
     if ((action == UnifiedFileAction.delete) != (destination == null) ||
         (action != UnifiedFileAction.copy && destination == source) ||
@@ -31,6 +32,7 @@ abstract final class UnifiedFileOperations {
         destination,
         copy: action == UnifiedFileAction.copy,
         protectedSources: protected,
+        audioPaths: audioPaths,
       );
       return UnifiedFilePlan._(action, entry);
     });

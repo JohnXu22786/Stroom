@@ -12,6 +12,24 @@ enum IsoMediaFamily { mp4, quickTime, unknown }
 /// Discovery names and server MIME values are deliberately excluded.
 typedef CatCatchVerifiedMedia = ({CatCatchMediaKind kind, String extension});
 
+/// Bounds structural reads for shared containers without loading their media
+/// payloads. Each top-level content classification gets one shared budget.
+class _MediaProbeBudget {
+  static const maxSteps = 4096;
+
+  var _remaining = maxSteps;
+  var exhausted = false;
+
+  bool take() {
+    if (_remaining == 0) {
+      exhausted = true;
+      return false;
+    }
+    _remaining--;
+    return true;
+  }
+}
+
 /// This hint is used before download, when no file is available to inspect.
 /// Completed files must go through [catCatchMediaKindFromFile].
 CatCatchMediaKind? catCatchSingleKindFromExtension(String extension) {
@@ -157,22 +175,23 @@ Future<CatCatchVerifiedMedia?> catCatchVerifiedMediaFromPath(
   }
   if (_hasBytes(header, 'RIFF'.codeUnits) &&
       _hasBytes(header, 'AVI '.codeUnits, at: 8)) {
-    final kind = await _probeAviKind(path);
+    final kind = await _probeAviKind(path, _MediaProbeBudget());
     return kind == CatCatchMediaKind.other
         ? null
         : (kind: kind, extension: '.avi');
   }
   if (_hasBytes(header, const [0, 0, 1, 0xba]) ||
       _hasBytes(header, const [0, 0, 1, 0xb3])) {
-    final kind = await _probeMpegKind(path);
+    final kind = await _probeMpegKind(path, _MediaProbeBudget());
     return kind == CatCatchMediaKind.other
         ? null
         : (kind: kind, extension: '.mpeg');
   }
   if (_looksLikeIsoContainer(header, length)) {
-    final family = await probeIsoMediaFamily(path);
+    final budget = _MediaProbeBudget();
+    final family = await _probeIsoMediaFamily(path, budget);
     if (family == IsoMediaFamily.unknown) return null;
-    final kind = await _probeMp4Kind(path);
+    final kind = await _probeMp4Kind(path, budget);
     return switch ((family, kind)) {
       (IsoMediaFamily.mp4, CatCatchMediaKind.audio) => (
           kind: kind,
@@ -193,7 +212,7 @@ Future<CatCatchVerifiedMedia?> catCatchVerifiedMediaFromPath(
     return null;
   }
   if (_hasBytes(header, 'FLV'.codeUnits)) {
-    final kind = await _probeFlvKind(path, header, length);
+    final kind = await _probeFlvKind(path, header, length, _MediaProbeBudget());
     return kind == CatCatchMediaKind.other
         ? null
         : (kind: kind, extension: '.flv');
@@ -798,7 +817,8 @@ int _readLittleEndian(List<int> bytes, int start, int count) {
 
 /// AVI is a RIFF container. A RIFF/AVI signature says nothing about its
 /// streams; the `strh` headers inside `hdrl/strl` identify each track.
-Future<CatCatchMediaKind> _probeAviKind(String path) async {
+Future<CatCatchMediaKind> _probeAviKind(
+    String path, _MediaProbeBudget budget) async {
   RandomAccessFile? reader;
   try {
     reader = await File(path).open();
@@ -811,7 +831,7 @@ Future<CatCatchMediaKind> _probeAviKind(String path) async {
     }
     final riffEnd = 8 + _readLittleEndian(header, 4, 4);
     if (riffEnd < 12 || riffEnd > fileLength) return CatCatchMediaKind.other;
-    final topLevel = await _riffChunks(reader, 12, riffEnd);
+    final topLevel = await _riffChunks(reader, 12, riffEnd, budget);
     if (topLevel == null) return CatCatchMediaKind.other;
 
     var hasAudio = false;
@@ -831,7 +851,7 @@ Future<CatCatchMediaKind> _probeAviKind(String path) async {
       }
       if (listType != 'hdrl') continue;
       final headers =
-          await _riffChunks(reader, chunk.contentStart + 4, chunk.end);
+          await _riffChunks(reader, chunk.contentStart + 4, chunk.end, budget);
       if (headers == null) return CatCatchMediaKind.other;
       for (final streamList in headers) {
         if (streamList.type != 'LIST' ||
@@ -841,7 +861,7 @@ Future<CatCatchMediaKind> _probeAviKind(String path) async {
         await reader.setPosition(streamList.contentStart);
         if (String.fromCharCodes(await reader.read(4)) != 'strl') continue;
         final streamHeaders = await _riffChunks(
-            reader, streamList.contentStart + 4, streamList.end);
+            reader, streamList.contentStart + 4, streamList.end, budget);
         if (streamHeaders == null) return CatCatchMediaKind.other;
         final streamHeader = streamHeaders.where((c) => c.type == 'strh');
         if (streamHeader.length != 1 ||
@@ -867,7 +887,7 @@ Future<CatCatchMediaKind> _probeAviKind(String path) async {
     final sampledStreams = <int>{};
     for (final movie in movies) {
       final samples = await _aviSampleStreams(
-          reader, movie.contentStart + 4, movie.end, streamTypes);
+          reader, movie.contentStart + 4, movie.end, streamTypes, budget);
       if (samples == null) return CatCatchMediaKind.other;
       sampledStreams.addAll(samples);
     }
@@ -892,13 +912,14 @@ Future<CatCatchMediaKind> _probeAviKind(String path) async {
 
 /// Sample IDs identify their declared stream; JUNK, empty chunks and record
 /// lists alone do not establish media. Walk records without reading payloads.
-Future<Set<int>?> _aviSampleStreams(
-    RandomAccessFile reader, int start, int end, List<String> streams,
+Future<Set<int>?> _aviSampleStreams(RandomAccessFile reader, int start, int end,
+    List<String> streams, _MediaProbeBudget budget,
     {int depth = 0}) async {
   if (depth > 32) return null;
   final samples = <int>{};
   var offset = start;
   while (end - offset >= 8) {
+    if (!budget.take()) return null;
     await reader.setPosition(offset);
     final header = await reader.read(8);
     if (header.length != 8) return null;
@@ -911,7 +932,7 @@ Future<Set<int>?> _aviSampleStreams(
       final listType = String.fromCharCodes(await reader.read(4));
       if (listType == 'rec ') {
         final nested = await _aviSampleStreams(
-            reader, offset + 12, offset + 8 + size, streams,
+            reader, offset + 12, offset + 8 + size, streams, budget,
             depth: depth + 1);
         if (nested == null) return null;
         samples.addAll(nested);
@@ -947,12 +968,12 @@ class _RiffChunk {
 
 /// Walk only chunk headers and skip `movi` without loading media into memory.
 /// Invalid boundaries are rejected, including the RIFF word-alignment pad.
-Future<List<_RiffChunk>?> _riffChunks(
-    RandomAccessFile reader, int start, int end) async {
+Future<List<_RiffChunk>?> _riffChunks(RandomAccessFile reader, int start,
+    int end, _MediaProbeBudget budget) async {
   final chunks = <_RiffChunk>[];
   var offset = start;
   while (end - offset >= 8) {
-    if (chunks.length >= 4096) return null;
+    if (!budget.take()) return null;
     await reader.setPosition(offset);
     final header = await reader.read(8);
     if (header.length != 8) return null;
@@ -969,7 +990,8 @@ Future<List<_RiffChunk>?> _riffChunks(
 /// MPEG files can contain elementary video or a program stream with audio,
 /// video, or both. Program-stream packet IDs identify their payload tracks;
 /// ambiguous private streams and packet layouts are left unclassified.
-Future<CatCatchMediaKind> _probeMpegKind(String path) async {
+Future<CatCatchMediaKind> _probeMpegKind(
+    String path, _MediaProbeBudget budget) async {
   RandomAccessFile? reader;
   try {
     reader = await File(path).open();
@@ -995,6 +1017,7 @@ Future<CatCatchMediaKind> _probeMpegKind(String path) async {
     final videoPayloads = <int, List<int>>{};
     var hasPrivateStream = false;
     while (offset + 4 <= length) {
+      if (!budget.take()) return CatCatchMediaKind.other;
       await reader.setPosition(offset);
       final header =
           await reader.read(length - offset < 14 ? length - offset : 14);
@@ -1168,7 +1191,7 @@ int? _mpegPesPayloadStart(List<int> prefix, int packetLength) {
 }
 
 Future<CatCatchMediaKind> _probeFlvKind(
-    String path, List<int> header, int length) async {
+    String path, List<int> header, int length, _MediaProbeBudget budget) async {
   if (length < 13 || header.length < 9) return CatCatchMediaKind.other;
   if (!_hasBytes(header, 'FLV'.codeUnits)) return CatCatchMediaKind.other;
   final version = header[3];
@@ -1193,6 +1216,7 @@ Future<CatCatchMediaKind> _probeFlvKind(
     var hasAudio = false;
     var hasVideo = false;
     while (offset < length) {
+      if (!budget.take()) return CatCatchMediaKind.other;
       if (length - offset < 15) return CatCatchMediaKind.other;
       await reader.setPosition(offset);
       final tag = await reader.read(11);
@@ -1266,11 +1290,16 @@ CatCatchMediaKind _fromProbedTrackKind(ProbedTrackKind kind) => switch (kind) {
 /// The MP4 and QuickTime file layouts share track handlers but have different
 /// `ftyp` brands. Keep actual QuickTime bytes under `.mov` when saving.
 Future<IsoMediaFamily> probeIsoMediaFamily(String path) async {
+  return _probeIsoMediaFamily(path, _MediaProbeBudget());
+}
+
+Future<IsoMediaFamily> _probeIsoMediaFamily(
+    String path, _MediaProbeBudget budget) async {
   RandomAccessFile? reader;
   try {
     reader = await File(path).open();
     final length = await reader.length();
-    await for (final box in _mp4Boxes(reader, 0, length)) {
+    await for (final box in _mp4Boxes(reader, 0, length, budget)) {
       // Older QuickTime files may have no ftyp box at all.
       if (box.type == 'moov') return IsoMediaFamily.quickTime;
       if (box.type != 'ftyp') continue;
@@ -1287,7 +1316,8 @@ Future<IsoMediaFamily> probeIsoMediaFamily(String path) async {
   return IsoMediaFamily.unknown;
 }
 
-Future<CatCatchMediaKind> _probeMp4Kind(String path) async {
+Future<CatCatchMediaKind> _probeMp4Kind(
+    String path, _MediaProbeBudget budget) async {
   RandomAccessFile? reader;
   try {
     reader = await File(path).open();
@@ -1295,19 +1325,20 @@ Future<CatCatchMediaKind> _probeMp4Kind(String path) async {
     var hasMediaData = false;
     var hasAudio = false;
     var hasVideo = false;
-    await for (final box in _mp4Boxes(reader, 0, length)) {
+    await for (final box in _mp4Boxes(reader, 0, length, budget)) {
       if (box.type == 'mdat') {
         hasMediaData |= box.end > box.contentStart;
         continue;
       }
       if (box.type != 'moov') continue;
-      await for (final track in _mp4Boxes(reader, box.contentStart, box.end)) {
+      await for (final track
+          in _mp4Boxes(reader, box.contentStart, box.end, budget)) {
         if (track.type != 'trak') continue;
-        final mdia =
-            await _firstMp4Box(reader, track.contentStart, track.end, 'mdia');
+        final mdia = await _firstMp4Box(
+            reader, track.contentStart, track.end, 'mdia', budget);
         if (mdia == null) continue;
-        final handler =
-            await _firstMp4Box(reader, mdia.contentStart, mdia.end, 'hdlr');
+        final handler = await _firstMp4Box(
+            reader, mdia.contentStart, mdia.end, 'hdlr', budget);
         // A handler has 4 version/flags bytes, 4 predefined bytes, then its
         // 4-byte handler type. No sample data needs to be loaded into memory.
         if (handler == null || handler.end - handler.contentStart < 12) {
@@ -1319,6 +1350,7 @@ Future<CatCatchMediaKind> _probeMp4Kind(String path) async {
         if (type == 'soun') hasAudio = true;
       }
     }
+    if (budget.exhausted) return CatCatchMediaKind.other;
     // A DASH initialization segment contains track handlers but no samples.
     // Both a track and a nonempty media-data box are needed for a saved file.
     if (hasMediaData && hasVideo) return CatCatchMediaKind.video;
@@ -1339,9 +1371,9 @@ class _Mp4Box {
   const _Mp4Box(this.type, this.contentStart, this.end);
 }
 
-Future<_Mp4Box?> _firstMp4Box(
-    RandomAccessFile reader, int start, int end, String type) async {
-  await for (final box in _mp4Boxes(reader, start, end)) {
+Future<_Mp4Box?> _firstMp4Box(RandomAccessFile reader, int start, int end,
+    String type, _MediaProbeBudget budget) async {
+  await for (final box in _mp4Boxes(reader, start, end, budget)) {
     if (box.type == type) return box;
   }
   return null;
@@ -1349,9 +1381,11 @@ Future<_Mp4Box?> _firstMp4Box(
 
 /// Walk box headers by offset, including extended-size boxes, so a large
 /// `mdat` can be skipped even when `moov` is stored after the media payload.
-Stream<_Mp4Box> _mp4Boxes(RandomAccessFile reader, int start, int end) async* {
+Stream<_Mp4Box> _mp4Boxes(RandomAccessFile reader, int start, int end,
+    _MediaProbeBudget budget) async* {
   var offset = start;
   while (end - offset >= 8) {
+    if (!budget.take()) return;
     await reader.setPosition(offset);
     final header = await reader.read(8);
     if (header.length != 8) return;

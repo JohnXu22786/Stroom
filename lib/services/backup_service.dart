@@ -26,6 +26,7 @@ import 'browser_cookie_service.dart';
 import 'browser_profile_service.dart';
 import 'data_migration_service.dart';
 import 'directory_cutover_migration.dart';
+import 'directory_library.dart';
 import 'task_references.dart';
 import '../utils/file_picker_utils.dart';
 import '../utils/file_manifest.dart' show AudioRecord;
@@ -165,8 +166,18 @@ class _RestorePathOverlapIndex {
 
 class _UnifiedLibraryFilesSnapshot {
   Future<Map<String, DirectoryFileStat>>? _scan;
+  Future<Set<String>>? _audioOnlyPaths;
 
   Future<Map<String, DirectoryFileStat>> scan() => _scan ??= _scanStore();
+
+  Future<Set<String>> audioOnlyPaths(DirectoryStore store) =>
+      _audioOnlyPaths ??= _scanAudioOnlyPaths(store);
+
+  Future<Set<String>> _scanAudioOnlyPaths(DirectoryStore store) async =>
+      DirectoryLibrary.audioOnlySharedContainerPathsForPaths(
+        store,
+        (await scan()).keys,
+      );
 
   Future<Map<String, DirectoryFileStat>> _scanStore() async =>
       (await DirectoryMode.store('files')).scanFiles();
@@ -1936,7 +1947,11 @@ class BackupService {
       final files = DirectoryMode.unified && unifiedFilesSnapshot != null
           ? await unifiedFilesSnapshot.scan()
           : await store.scanFiles();
-      final audioPaths = _unifiedAudioPaths(files.keys);
+      final audioPaths = await _unifiedAudioPathsFor(
+        store,
+        files.keys,
+        snapshot: unifiedFilesSnapshot,
+      );
       for (final relative in files.keys) {
         final archiveName = '$archivePrefix/$relative';
         if (excluded.contains(archiveName) ||
@@ -2118,13 +2133,9 @@ class BackupService {
           path,
           DirectoryFileKind.image,
         ),
-      'videos' => DirectoryFileKindClassifier.matches(
-          path,
-          DirectoryFileKind.video,
-        ),
-      'tts_audio' =>
-        DirectoryFileKindClassifier.matches(path, DirectoryFileKind.audio) ||
-            companion,
+      'videos' => !audioPaths.contains(_unifiedAudioCompanionPath(path)) &&
+          DirectoryFileKindClassifier.matches(path, DirectoryFileKind.video),
+      'tts_audio' => _unifiedIsAudioPath(path, audioPaths) || companion,
       'texts' => !companion &&
           DirectoryFileKindClassifier.matches(path, DirectoryFileKind.text),
       _ => false,
@@ -2138,6 +2149,29 @@ class BackupService {
       )
       .map(_unifiedAudioCompanionPath)
       .toSet();
+
+  static Future<Set<String>> _unifiedAudioPathsFor(
+    DirectoryStore store,
+    Iterable<String> paths, {
+    _UnifiedLibraryFilesSnapshot? snapshot,
+  }) async {
+    final audioOnlyPaths = !DirectoryMode.unified
+        ? const <String>{}
+        : snapshot != null
+            ? await snapshot.audioOnlyPaths(store)
+            : await DirectoryLibrary.audioOnlySharedContainerPathsForPaths(
+                store,
+                paths,
+              );
+    return {
+      ..._unifiedAudioPaths(paths),
+      ...audioOnlyPaths.map(_unifiedAudioCompanionPath),
+    };
+  }
+
+  static bool _unifiedIsAudioPath(String path, Set<String> audioPaths) =>
+      DirectoryFileKindClassifier.matches(path, DirectoryFileKind.audio) ||
+      audioPaths.contains(_unifiedAudioCompanionPath(path));
 
   static String _unifiedAudioCompanionPath(String path) =>
       _expandedCaseInsensitiveRestorePath(unorm.nfc(path.toLowerCase()));
@@ -2260,7 +2294,11 @@ class BackupService {
       final files = DirectoryMode.unified && unifiedFilesSnapshot != null
           ? await unifiedFilesSnapshot.scan()
           : await store.scanFiles();
-      final audioPaths = _unifiedAudioPaths(files.keys);
+      final audioPaths = await _unifiedAudioPathsFor(
+        store,
+        files.keys,
+        snapshot: unifiedFilesSnapshot,
+      );
       for (final relative in files.keys) {
         final archiveName = '$archivePrefix/$relative';
         if (excluded.contains(archiveName) ||
@@ -5775,7 +5813,7 @@ class BackupService {
           pendingFolders.add(entry.path);
         }
       }
-      final audioPaths = _unifiedAudioPaths(currentFiles.keys);
+      final audioPaths = await _unifiedAudioPathsFor(store, currentFiles.keys);
       final windowsNameNormalization =
           restorePathsWindowsNameNormalizationInsensitiveForTesting == true ||
               (restorePathsWindowsNameNormalizationInsensitiveForTesting ==
@@ -8645,7 +8683,7 @@ class BackupService {
         try {
           final store = await DirectoryMode.store('files');
           final files = await store.scanFiles();
-          final audioPaths = _unifiedAudioPaths(files.keys);
+          final audioPaths = await _unifiedAudioPathsFor(store, files.keys);
           for (final relative in files.keys) {
             final selected = _unifiedSelectionIncludesPath(
                   relative,

@@ -354,6 +354,21 @@ void main() {
     );
   });
 
+  testWidgets('audio filter exposes the selected file playback action',
+      (tester) async {
+    _BrowserStore.includeAudioCompanion = true;
+    await pumpBrowser(tester);
+
+    await tester.tap(find.text('Audio'));
+    await tester.pumpAndSettle();
+    expect(find.text('voice.wav'), findsOneWidget);
+    expect(find.byIcon(Icons.graphic_eq), findsOneWidget);
+
+    await tester.tap(find.text('voice.wav'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Play selection'), findsOneWidget);
+  });
+
   testWidgets(
     'keyboard select all exposes actions and Escape clears selection',
     (tester) async {

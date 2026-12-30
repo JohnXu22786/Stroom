@@ -242,6 +242,7 @@ abstract final class UnifiedFileActions {
     BuildContext context,
     WidgetRef ref, {
     required String relativePath,
+    Set<String> audioPaths = const {},
     required Future<void> Function() onChanged,
   }) async {
     final l10n = AppLocalizations.of(context)!;
@@ -254,7 +255,10 @@ abstract final class UnifiedFileActions {
       return const [];
     }
     if (!context.mounted) return const [];
-    final kind = _kindForPath(relativePath);
+    final kind = _kindForPath(
+      relativePath,
+      audioPaths: audioPaths,
+    );
     if (kind == _EntryKind.text) return const [];
     if (kind == _EntryKind.image) {
       return [
@@ -799,7 +803,7 @@ abstract final class UnifiedFileActions {
         await TextManifest.library.save(
           folder,
           p.basenameWithoutExtension(name),
-          ext.isEmpty ? 'txt' : ext,
+          ext,
           bytes,
         );
         savedAny = true;
@@ -857,7 +861,11 @@ abstract final class UnifiedFileActions {
     }
   }
 
-  static _EntryKind? _kindForPath(String path) {
+  static _EntryKind? _kindForPath(
+    String path, {
+    Set<String> audioPaths = const {},
+  }) {
+    if (audioPaths.contains(path)) return _EntryKind.audio;
     if (DirectoryFileKindClassifier.matches(path, DirectoryFileKind.text)) {
       return _EntryKind.text;
     }

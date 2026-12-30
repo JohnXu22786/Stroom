@@ -14,6 +14,87 @@ import 'package:stroom/utils/web_file_store.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('unified selective backup categorizes shared containers by content',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    StartupPreferences.debugUseLegacyPreferencesForTesting = true;
+    WebFileStore.enableTestMode();
+    final docs = await Directory.systemTemp.createTemp(
+      'stroom-unified-media-backup-',
+    );
+    DirectoryMode.enabled = true;
+    DirectoryMode.unified = true;
+    DirectoryMode.open =
+        (root) => DirectoryStore.native(root, documentsPath: docs.path);
+    addTearDown(() async {
+      DirectoryMode.enabled = false;
+      DirectoryMode.unified = false;
+      DirectoryMode.open = null;
+      StartupPreferences.debugUseLegacyPreferencesForTesting = false;
+      WebFileStore.disableTestMode();
+      await docs.delete(recursive: true);
+    });
+
+    final store = await DirectoryMode.store('files');
+    final voiceBytes =
+        await File('tests/fixtures/catcatch/audio_only.avi').readAsBytes();
+    await store.write('voice.avi', voiceBytes, exact: true);
+    await store.write(
+      'movie.avi',
+      await File('tests/fixtures/catcatch/video_only.avi').readAsBytes(),
+      exact: true,
+    );
+
+    const audioOnly = BackupSelection(
+      chatRecordsAndAttachments: false,
+      settings: false,
+      pictures: false,
+      audio: true,
+      videos: false,
+      texts: false,
+      tasks: false,
+      ankiData: false,
+      browserCookies: false,
+    );
+    final audioBackupBytes =
+        await BackupService.buildBackupBytesForTest(selection: audioOnly);
+    final audioArchive = ZipDecoder().decodeBytes(audioBackupBytes);
+    expect(audioArchive.files.any((file) => file.name == 'tts_audio/voice.avi'),
+        isTrue);
+    expect(audioArchive.files.any((file) => file.name == 'tts_audio/movie.avi'),
+        isFalse);
+
+    await store.write('new_voice.avi', voiceBytes, exact: true);
+    await store.write('movie.avi', Uint8List.fromList([9]), replace: true);
+    await BackupService.restoreFromBytesForTest(
+      audioBackupBytes,
+      selection: audioOnly,
+      skipPostRestoreMigration: true,
+    );
+    expect(await store.read('voice.avi'), voiceBytes);
+    expect((await store.scanFiles()).keys, isNot(contains('new_voice.avi')));
+    expect(await store.read('movie.avi'), [9]);
+
+    const videoOnly = BackupSelection(
+      chatRecordsAndAttachments: false,
+      settings: false,
+      pictures: false,
+      audio: false,
+      videos: true,
+      texts: false,
+      tasks: false,
+      ankiData: false,
+      browserCookies: false,
+    );
+    final videoArchive = ZipDecoder().decodeBytes(
+      await BackupService.buildBackupBytesForTest(selection: videoOnly),
+    );
+    expect(videoArchive.files.any((file) => file.name == 'videos/movie.avi'),
+        isTrue);
+    expect(videoArchive.files.any((file) => file.name == 'videos/voice.avi'),
+        isFalse);
+  });
+
   test(
       'directory mode native backup restores ordinary tree paths and empty folders',
       () async {
