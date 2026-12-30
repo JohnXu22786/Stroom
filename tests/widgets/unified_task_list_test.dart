@@ -1379,6 +1379,7 @@ void main() {
       find.widgetWithText(TextButton, 'Open recovery page'),
       findsOneWidget,
     );
+    expect(find.text('Open recovery page'), findsNWidgets(2));
   });
 
   testWidgets('source-scoped notification deep links survive colliding IDs',

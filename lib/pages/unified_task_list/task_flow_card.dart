@@ -201,7 +201,7 @@ class _TaskFlowCardState extends ConsumerState<TaskFlowCard> {
       category: strings.taskFlowCardTag,
       categoryIcon: Icons.account_tree,
       state: state,
-      status: switch (inputTaskState) {
+      status: switch (state) {
         TaskStateStyle.selecting => strings.catcatchStepUserSelecting,
         TaskStateStyle.confirming => strings.unifiedTaskWaitingConfirmation,
         TaskStateStyle.waiting when hasBrowserRecovery =>
