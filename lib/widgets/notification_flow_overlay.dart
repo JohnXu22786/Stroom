@@ -60,7 +60,7 @@ class _NotificationFlowOverlayState
   int _seenAnnouncement = 0;
   int _newItemsCount = 0;
   final _bannerScroll = ScrollController();
-  Set<String> _visibleIds = {};
+  List<String> _bannerOrder = <String>[];
   late final AnimationController _flight;
   late final AnimationController _surfaceMorph;
   late final AnimationController _ballStatus;
@@ -137,6 +137,9 @@ class _NotificationFlowOverlayState
       _burst.start();
       if (_flight.value > 0 && !_flight.isCompleted) {
         _flight.forward();
+      } else if (_pendingIsland && !_draggingIsland && !_draggingBall) {
+        _pendingIsland = false;
+        _openIsland();
       } else {
         _resumeDwellTimer();
       }
@@ -308,6 +311,7 @@ class _NotificationFlowOverlayState
 
   void _openBanner({bool fromBall = false}) {
     if (_mode == _OverlayMode.banner || _morphActive) return;
+    _pendingIsland = false;
     _surfaceMorph.stop();
     _surfaceMorph.duration = _animationDuration == Duration.zero
         ? Duration.zero
@@ -326,10 +330,10 @@ class _NotificationFlowOverlayState
       setState(() {
         _mode = _OverlayMode.banner;
         _newItemsCount = 0;
-        _visibleIds = ref
+        _bannerOrder = ref
             .read(notificationInboxProvider)
             .map((e) => e.identityKey)
-            .toSet();
+            .toList(growable: false);
       });
       return;
     }
@@ -354,8 +358,10 @@ class _NotificationFlowOverlayState
           : List<NotificationPayload>.of(ref.read(notificationInboxProvider));
       _dragOffset = Offset.zero;
       _newItemsCount = 0;
-      _visibleIds =
-          ref.read(notificationInboxProvider).map((e) => e.identityKey).toSet();
+      _bannerOrder = ref
+          .read(notificationInboxProvider)
+          .map((e) => e.identityKey)
+          .toList(growable: false);
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_morphActive || !_morphToBanner) return;
@@ -568,6 +574,31 @@ class _NotificationFlowOverlayState
     });
   }
 
+  void _queueIslandReminder() {
+    if (_paused || _draggingIsland || _flight.isAnimating || _draggingBall) {
+      _pendingIsland = true;
+      return;
+    }
+    if (_mode == _OverlayMode.island) return;
+    _openIsland();
+  }
+
+  List<NotificationPayload> _orderedBannerItems(
+    List<NotificationPayload> items,
+  ) {
+    final byIdentity = {for (final item in items) item.identityKey: item};
+    final ordered = <NotificationPayload>[];
+    final seen = <String>{};
+    for (final identityKey in _bannerOrder) {
+      final item = byIdentity[identityKey];
+      if (item != null && seen.add(identityKey)) ordered.add(item);
+    }
+    for (final item in items) {
+      if (seen.add(item.identityKey)) ordered.add(item);
+    }
+    return ordered;
+  }
+
   void _startIslandDrag() {
     _draggingIsland = true;
     _pauseDwellTimer();
@@ -776,8 +807,7 @@ class _NotificationFlowOverlayState
       if (_mode == _OverlayMode.banner || (_morphActive && _morphToBanner)) {
         setState(() => _newItemsCount++);
       } else {
-        if (_draggingIsland) return;
-        _openIsland();
+        _queueIslandReminder();
       }
     });
     ref.listen(notificationBannerRequestProvider, (previous, next) {
@@ -1380,10 +1410,7 @@ class _NotificationFlowOverlayState
         math.max(0.0, size.height - media.padding.vertical - 20),
         math.max(160.0, height));
     final barHeight = math.min(64.0, panelHeight * .30);
-    final list = [
-      ...items.where((e) => _visibleIds.contains(e.identityKey)),
-      ...items.where((e) => !_visibleIds.contains(e.identityKey))
-    ];
+    final list = _orderedBannerItems(items);
     final collapse = IconButton(
         onPressed: _collapseBanner,
         icon: Icon(Icons.keyboard_arrow_up,
@@ -1446,7 +1473,9 @@ class _NotificationFlowOverlayState
                 TextButton.icon(
                     onPressed: () {
                       setState(() {
-                        _visibleIds = items.map((e) => e.identityKey).toSet();
+                        _bannerOrder = list
+                            .map((e) => e.identityKey)
+                            .toList(growable: false);
                         _newItemsCount = 0;
                       });
                       if (_bannerScroll.hasClients) _bannerScroll.jumpTo(0);
@@ -1579,8 +1608,7 @@ class _NotificationRow extends ConsumerWidget {
             synthesisTask?.status == TaskStatus.failed,
           NotificationSource.catCatch =>
             catCatchTask?.status == catcatch.TaskStatus.failed &&
-                catCatchTask?.groupParentId == null &&
-                catCatchTask?.isGroupTask == false,
+                catCatchTask?.groupParentId == null,
           _ => false,
         };
     void openRetry() {
@@ -1608,7 +1636,12 @@ class _NotificationRow extends ConsumerWidget {
         case NotificationSource.catCatch:
           final task = catCatchTask;
           if (task == null) return;
-          ref.read(catcatchTasksProvider.notifier).retryTask(task.id);
+          final notifier = ref.read(catcatchTasksProvider.notifier);
+          if (task.isGroupTask) {
+            notifier.retryFailedGroupTasks(task.id);
+          } else {
+            notifier.retryTask(task.id);
+          }
           onRead();
         case NotificationSource.taskFlow:
         case NotificationSource.conversation:

@@ -9610,6 +9610,18 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String notificationGroupSummary(
+    String typeLabel,
+    int completedCount,
+    int failedCount,
+  ) {
+    return '$typeLabel：完成 $completedCount 项，失败 $failedCount 项';
+  }
+
+  @override
+  String get notificationTaskFlowInterrupted => '此流程已中断，需要手动恢复。';
+
+  @override
   String get notificationUnknownError => '未知错误';
 
   @override

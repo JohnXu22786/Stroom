@@ -7407,5 +7407,20 @@
   "notificationInboxNewItems": "新しい通知",
   "notificationSettingsInAppSection": "アプリ内通知",
   "notificationSettingsInAppTitle": "Stroom 内でタスクの更新を表示",
-  "notificationSettingsInAppDescription": "タスクの更新をアプリ内の島、フローティングボール、未読リストに表示します。"
+  "notificationSettingsInAppDescription": "タスクの更新をアプリ内の島、フローティングボール、未読リストに表示します。",
+  "notificationGroupSummary": "{typeLabel}: 完了 {completedCount} 件、失敗 {failedCount} 件",
+  "@notificationGroupSummary": {
+    "placeholders": {
+      "typeLabel": {
+        "type": "String"
+      },
+      "completedCount": {
+        "type": "int"
+      },
+      "failedCount": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationTaskFlowInterrupted": "このフローは中断されました。手動で復旧してください。"
 }

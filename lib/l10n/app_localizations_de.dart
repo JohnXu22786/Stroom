@@ -10274,6 +10274,19 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String notificationGroupSummary(
+    String typeLabel,
+    int completedCount,
+    int failedCount,
+  ) {
+    return '$typeLabel: $completedCount abgeschlossen, $failedCount fehlgeschlagen';
+  }
+
+  @override
+  String get notificationTaskFlowInterrupted =>
+      'Dieser Ablauf wurde unterbrochen und muss manuell wiederhergestellt werden.';
+
+  @override
   String get notificationUnknownError => 'Unbekannter Fehler';
 
   @override

@@ -16880,6 +16880,22 @@ abstract class AppLocalizations {
   /// **'{title} failed: {error}'**
   String notificationTaskFailedBody(String title, String error);
 
+  /// No description provided for @notificationGroupSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{typeLabel}: {completedCount} completed, {failedCount} failed'**
+  String notificationGroupSummary(
+    String typeLabel,
+    int completedCount,
+    int failedCount,
+  );
+
+  /// No description provided for @notificationTaskFlowInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'This flow was interrupted and needs manual recovery.'**
+  String get notificationTaskFlowInterrupted;
+
   /// No description provided for @notificationUnknownError.
   ///
   /// In en, this message translates to:

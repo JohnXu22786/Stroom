@@ -7407,5 +7407,20 @@
   "notificationInboxNewItems": "有新通知",
   "notificationSettingsInAppSection": "应用内通知",
   "notificationSettingsInAppTitle": "在 Stroom 中显示任务更新",
-  "notificationSettingsInAppDescription": "在应用内以灵动岛、悬浮球和未读列表显示任务更新。"
+  "notificationSettingsInAppDescription": "在应用内以灵动岛、悬浮球和未读列表显示任务更新。",
+  "notificationGroupSummary": "{typeLabel}：完成 {completedCount} 项，失败 {failedCount} 项",
+  "@notificationGroupSummary": {
+    "placeholders": {
+      "typeLabel": {
+        "type": "String"
+      },
+      "completedCount": {
+        "type": "int"
+      },
+      "failedCount": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationTaskFlowInterrupted": "此流程已中断，需要手动恢复。"
 }

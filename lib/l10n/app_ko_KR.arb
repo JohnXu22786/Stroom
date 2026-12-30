@@ -7407,5 +7407,20 @@
   "notificationInboxNewItems": "새 알림",
   "notificationSettingsInAppSection": "앱 내 알림",
   "notificationSettingsInAppTitle": "Stroom에서 작업 업데이트 표시",
-  "notificationSettingsInAppDescription": "작업 업데이트를 앱 내 알림 섬, 플로팅 볼, 읽지 않은 목록으로 표시합니다."
+  "notificationSettingsInAppDescription": "작업 업데이트를 앱 내 알림 섬, 플로팅 볼, 읽지 않은 목록으로 표시합니다.",
+  "notificationGroupSummary": "{typeLabel}: 완료 {completedCount}개, 실패 {failedCount}개",
+  "@notificationGroupSummary": {
+    "placeholders": {
+      "typeLabel": {
+        "type": "String"
+      },
+      "completedCount": {
+        "type": "int"
+      },
+      "failedCount": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationTaskFlowInterrupted": "이 흐름이 중단되어 수동 복구가 필요합니다."
 }

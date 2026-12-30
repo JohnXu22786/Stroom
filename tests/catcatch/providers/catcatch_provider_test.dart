@@ -124,6 +124,8 @@ class _CleanupCatCatchNotifier extends CatCatchNotifier {
   bool holdRetryExecutions = false;
   bool holdTaskExecutions = false;
   Object? taskExecutionError;
+  bool completeTaskExecutions = false;
+  int? failAtExecutorStart;
   Object? retryExecutionError;
   final retryCancelTokens = <CancelToken>[];
   final retryReleases = <Completer<void>>[];
@@ -171,7 +173,16 @@ class _CleanupCatCatchNotifier extends CatCatchNotifier {
         if (!completion.isCompleted) completion.complete();
       }
     }
-    if (taskExecutionError != null) throw taskExecutionError!;
+    if (taskExecutionError != null || executorStarts == failAtExecutorStart) {
+      throw taskExecutionError ?? StateError('configured task failure');
+    }
+    if (completeTaskExecutions) {
+      onUpdate(task.copyWith(
+        status: TaskStatus.completed,
+        downloadedFilePath: '/tmp/${task.id}.mp4',
+      ));
+      return 'downloaded';
+    }
     return null;
   }
 
@@ -395,29 +406,40 @@ void main() {
           error: 'Task Flow child failed',
         ));
 
+        notifier.taskExecutionError = null;
+        notifier.completeTaskExecutions = true;
+        notifier.failAtExecutorStart = notifier.executorStarts + 2;
         final groupId = await notifier.addTaskGroup([
-          (url: 'https://example.com/group-child.mp4', expectedDurationSec: 30),
+          (
+            url: 'https://example.com/group-child-a.mp4',
+            expectedDurationSec: 30
+          ),
+          (
+            url: 'https://example.com/group-child-b.mp4',
+            expectedDurationSec: 30
+          ),
         ]);
         final groupDeadline = DateTime.now().add(const Duration(seconds: 2));
         while (notifier.executorStarts < 4 &&
             DateTime.now().isBefore(groupDeadline)) {
           await Future<void>.delayed(const Duration(milliseconds: 10));
         }
-        final groupChild = notifier.tasksForTest
-            .singleWhere((candidate) => candidate.groupParentId == groupId);
-        notifier.lastTaskUpdate!(groupChild.copyWith(
-          status: TaskStatus.failed,
-          error: 'Group child failed',
-        ));
-        await Future<void>.delayed(const Duration(milliseconds: 30));
+        final groupNotificationDeadline =
+            DateTime.now().add(const Duration(seconds: 2));
+        while (events.length < 3 &&
+            DateTime.now().isBefore(groupNotificationDeadline)) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
 
         expect(events.map((event) => event.targetId), [
           'standalone-download',
           'standalone-download-failed',
+          groupId,
         ]);
         expect(events.map((event) => event.source),
             everyElement(NotificationSource.catCatch));
-        expect(events.map((event) => event.success), [true, false]);
+        expect(events.map((event) => event.success), [true, false, false]);
+        expect(events.last.title, contains('1 completed, 1 failed'));
       } finally {
         service.onNotificationEvent = null;
         SharedPreferences.setMockInitialValues({});
