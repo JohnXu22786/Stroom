@@ -41,8 +41,19 @@ Widget createChatTestApp({
 }
 
 /// Finds an IconButton by its icon data and returns the widget.
-InkWell findSendButton(WidgetTester tester) {
-  return tester.widget<InkWell>(find.byKey(const ValueKey('chat-send')));
+Finder findSendButton(WidgetTester tester) {
+  final compact = find.byKey(const ValueKey('chat-send'));
+  if (compact.evaluate().isNotEmpty) return compact;
+  return find.widgetWithIcon(IconButton, Icons.arrow_upward_rounded);
+}
+
+bool isSendButtonEnabled(WidgetTester tester) {
+  final button = tester.widget(findSendButton(tester));
+  return switch (button) {
+    InkWell() => button.onTap != null,
+    IconButton() => button.onPressed != null,
+    _ => throw StateError('Unexpected send control: ${button.runtimeType}'),
+  };
 }
 
 void main() {
@@ -67,8 +78,7 @@ void main() {
       expect(find.byIcon(Icons.arrow_upward_rounded), findsOneWidget);
 
       // When text is empty and no attachments, send button should be disabled
-      final sendButton = findSendButton(tester);
-      expect(sendButton.onTap, isNull);
+      expect(isSendButtonEnabled(tester), isFalse);
     });
 
     testWidgets('send button enables when user types', (tester) async {
@@ -88,7 +98,7 @@ void main() {
 
       // Send button should now be enabled
       expect(find.byIcon(Icons.arrow_upward_rounded), findsOneWidget);
-      expect(findSendButton(tester).onTap, isNotNull);
+      expect(isSendButtonEnabled(tester), isTrue);
     });
 
     testWidgets('send button disables when text is cleared', (tester) async {
@@ -104,13 +114,13 @@ void main() {
       await tester.enterText(textField, 'hello');
       await tester.pump();
       tester.takeException();
-      expect(findSendButton(tester).onTap, isNotNull);
+      expect(isSendButtonEnabled(tester), isTrue);
 
       // Clear → should be disabled
       await tester.enterText(textField, '');
       await tester.pump();
       tester.takeException();
-      expect(findSendButton(tester).onTap, isNull);
+      expect(isSendButtonEnabled(tester), isFalse);
     });
 
     testWidgets('stop button replaces send button during streaming', (
@@ -171,7 +181,7 @@ void main() {
       tester.takeException();
 
       // Send button should be enabled
-      expect(findSendButton(tester).onTap, isNotNull);
+      expect(isSendButtonEnabled(tester), isTrue);
     });
 
     testWidgets('disposing the page while composer saves a draft is safe', (
@@ -249,7 +259,7 @@ void main() {
 
       // The send button should still be enabled after typing
       expect(find.byIcon(Icons.arrow_upward_rounded), findsOneWidget);
-      expect(findSendButton(tester).onTap, isNotNull);
+      expect(isSendButtonEnabled(tester), isTrue);
 
       // Pump past the debounce timer (800ms) to trigger the draft save
       await tester.pump(const Duration(milliseconds: 900));

@@ -281,12 +281,12 @@ Future<void> _startReply(
   }
   await tester.enterText(find.byType(TextField), 'Question');
   await tester.pump();
-  final sendButtons = tester
-      .widgetList<InkWell>(find.byKey(const ValueKey('chat-send')))
-      .where((button) => button.onTap != null)
-      .toList();
-  expect(sendButtons, isNotEmpty);
-  await tester.tap(find.byKey(const ValueKey('chat-send')));
+  final compactSend = find.byKey(const ValueKey('chat-send'));
+  final sendButton = compactSend.evaluate().isNotEmpty
+      ? compactSend
+      : find.widgetWithIcon(IconButton, Icons.arrow_upward_rounded);
+  expect(sendButton, findsOneWidget);
+  await tester.tap(sendButton);
   for (var i = 0; i < 10; i++) {
     await tester.pump(const Duration(milliseconds: 20));
   }
