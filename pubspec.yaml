@@ -19,6 +19,7 @@ dependencies:
   intl: ^0.20.3
 
   # Camera/Photo Functionality Dependencies
+  camera: ^0.11.3+3
   image_picker: ^1.2.4
   wechat_assets_picker: ^10.1.3
   path_provider: ^2.1.6

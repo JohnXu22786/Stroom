@@ -28,6 +28,8 @@
 	<true/>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Allow Stroom to let you select and import photos and videos.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Allow Stroom to use the camera to take photos.</string>
 	<!-- BGContinuedProcessingTask (iOS 26+) 常驻后台任务：
 	     标识符必须与 AppDelegate 的 taskIdentifier 一致，
 	     且以 bundle id 为前缀。 -->

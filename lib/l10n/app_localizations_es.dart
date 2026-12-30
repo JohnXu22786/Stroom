@@ -13432,6 +13432,55 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get homeAnkiDescription => 'Repasa tarjetas con repetición espaciada';
+
+  @override
+  String get cameraCaptureSettings => 'Captura de fotos';
+
+  @override
+  String get cameraCaptureStroom => 'Cámara de Stroom';
+
+  @override
+  String get cameraCaptureStroomDescription =>
+      'Captura dentro de la pantalla actual';
+
+  @override
+  String get cameraCaptureSystem => 'Cámara del sistema';
+
+  @override
+  String get cameraCaptureSystemDescription =>
+      'Abre la aplicación de cámara de tu dispositivo';
+
+  @override
+  String get cameraCaptureAppliesTo =>
+      'Esta opción se aplica al chat, la Galería y el reconocimiento de texto.';
+
+  @override
+  String get inlineCameraUnavailable => 'Cámara no disponible';
+
+  @override
+  String get inlineCameraOpenSystem => 'Abrir cámara del sistema';
+
+  @override
+  String get inlineCameraFlash => 'Flash';
+
+  @override
+  String get inlineCameraSwitch => 'Cambiar cámara';
+
+  @override
+  String get inlineCameraCloseOptions => 'Cerrar opciones de cámara';
+
+  @override
+  String get inlineCameraBack => 'Atrás';
+
+  @override
+  String get inlineCameraTakePhoto => 'Tomar foto';
+
+  @override
+  String get inlineCameraMoreOptions => 'Más opciones de cámara';
+
+  @override
+  String get cameraCaptureSaveFailed =>
+      'No se pudo guardar la preferencia de cámara.';
 }
 
 /// The translations for Spanish Castilian, as used in Spain (`es_ES`).
@@ -26863,4 +26912,53 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
 
   @override
   String get homeAnkiDescription => 'Repasa tarjetas con repetición espaciada';
+
+  @override
+  String get cameraCaptureSettings => 'Captura de fotos';
+
+  @override
+  String get cameraCaptureStroom => 'Cámara de Stroom';
+
+  @override
+  String get cameraCaptureStroomDescription =>
+      'Captura dentro de la pantalla actual';
+
+  @override
+  String get cameraCaptureSystem => 'Cámara del sistema';
+
+  @override
+  String get cameraCaptureSystemDescription =>
+      'Abre la aplicación de cámara de tu dispositivo';
+
+  @override
+  String get cameraCaptureAppliesTo =>
+      'Esta opción se aplica al chat, la Galería y el reconocimiento de texto.';
+
+  @override
+  String get inlineCameraUnavailable => 'Cámara no disponible';
+
+  @override
+  String get inlineCameraOpenSystem => 'Abrir cámara del sistema';
+
+  @override
+  String get inlineCameraFlash => 'Flash';
+
+  @override
+  String get inlineCameraSwitch => 'Cambiar cámara';
+
+  @override
+  String get inlineCameraCloseOptions => 'Cerrar opciones de cámara';
+
+  @override
+  String get inlineCameraBack => 'Atrás';
+
+  @override
+  String get inlineCameraTakePhoto => 'Tomar foto';
+
+  @override
+  String get inlineCameraMoreOptions => 'Más opciones de cámara';
+
+  @override
+  String get cameraCaptureSaveFailed =>
+      'No se pudo guardar la preferencia de cámara.';
 }

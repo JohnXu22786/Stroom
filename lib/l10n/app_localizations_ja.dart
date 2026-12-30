@@ -12870,6 +12870,51 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get homeAnkiDescription => '間隔反復でカードを復習';
+
+  @override
+  String get cameraCaptureSettings => '写真の撮影';
+
+  @override
+  String get cameraCaptureStroom => 'Stroom カメラ';
+
+  @override
+  String get cameraCaptureStroomDescription => '現在の画面内で撮影します';
+
+  @override
+  String get cameraCaptureSystem => 'システムカメラ';
+
+  @override
+  String get cameraCaptureSystemDescription => '端末のカメラアプリを開きます';
+
+  @override
+  String get cameraCaptureAppliesTo => 'この設定はチャット、ギャラリー、テキスト認識に適用されます。';
+
+  @override
+  String get inlineCameraUnavailable => 'カメラを利用できません';
+
+  @override
+  String get inlineCameraOpenSystem => 'システムカメラを開く';
+
+  @override
+  String get inlineCameraFlash => 'フラッシュ';
+
+  @override
+  String get inlineCameraSwitch => 'カメラを切り替え';
+
+  @override
+  String get inlineCameraCloseOptions => 'カメラのオプションを閉じる';
+
+  @override
+  String get inlineCameraBack => '戻る';
+
+  @override
+  String get inlineCameraTakePhoto => '写真を撮影';
+
+  @override
+  String get inlineCameraMoreOptions => 'その他のカメラ設定';
+
+  @override
+  String get cameraCaptureSaveFailed => 'カメラ設定を保存できませんでした。';
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -25737,4 +25782,49 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get homeAnkiDescription => '間隔反復でカードを復習';
+
+  @override
+  String get cameraCaptureSettings => '写真の撮影';
+
+  @override
+  String get cameraCaptureStroom => 'Stroom カメラ';
+
+  @override
+  String get cameraCaptureStroomDescription => '現在の画面内で撮影します';
+
+  @override
+  String get cameraCaptureSystem => 'システムカメラ';
+
+  @override
+  String get cameraCaptureSystemDescription => '端末のカメラアプリを開きます';
+
+  @override
+  String get cameraCaptureAppliesTo => 'この設定はチャット、ギャラリー、テキスト認識に適用されます。';
+
+  @override
+  String get inlineCameraUnavailable => 'カメラを利用できません';
+
+  @override
+  String get inlineCameraOpenSystem => 'システムカメラを開く';
+
+  @override
+  String get inlineCameraFlash => 'フラッシュ';
+
+  @override
+  String get inlineCameraSwitch => 'カメラを切り替え';
+
+  @override
+  String get inlineCameraCloseOptions => 'カメラのオプションを閉じる';
+
+  @override
+  String get inlineCameraBack => '戻る';
+
+  @override
+  String get inlineCameraTakePhoto => '写真を撮影';
+
+  @override
+  String get inlineCameraMoreOptions => 'その他のカメラ設定';
+
+  @override
+  String get cameraCaptureSaveFailed => 'カメラ設定を保存できませんでした。';
 }

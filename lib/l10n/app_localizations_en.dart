@@ -13233,6 +13233,54 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeAnkiDescription => 'Review cards with spaced repetition';
+
+  @override
+  String get cameraCaptureSettings => 'Photo capture';
+
+  @override
+  String get cameraCaptureStroom => 'Stroom camera';
+
+  @override
+  String get cameraCaptureStroomDescription =>
+      'Capture inside the current screen';
+
+  @override
+  String get cameraCaptureSystem => 'System camera';
+
+  @override
+  String get cameraCaptureSystemDescription =>
+      'Open the camera app on your device';
+
+  @override
+  String get cameraCaptureAppliesTo =>
+      'This choice applies to chat, Gallery, and text recognition.';
+
+  @override
+  String get inlineCameraUnavailable => 'Camera unavailable';
+
+  @override
+  String get inlineCameraOpenSystem => 'Open system camera';
+
+  @override
+  String get inlineCameraFlash => 'Flash';
+
+  @override
+  String get inlineCameraSwitch => 'Switch camera';
+
+  @override
+  String get inlineCameraCloseOptions => 'Close camera options';
+
+  @override
+  String get inlineCameraBack => 'Back';
+
+  @override
+  String get inlineCameraTakePhoto => 'Take photo';
+
+  @override
+  String get inlineCameraMoreOptions => 'More camera options';
+
+  @override
+  String get cameraCaptureSaveFailed => 'Could not save camera preference.';
 }
 
 /// The translations for English, as used in the United States (`en_US`).
@@ -26325,4 +26373,52 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get homeAnkiDescription => 'Review cards with spaced repetition';
+
+  @override
+  String get cameraCaptureSettings => 'Photo capture';
+
+  @override
+  String get cameraCaptureStroom => 'Stroom camera';
+
+  @override
+  String get cameraCaptureStroomDescription =>
+      'Capture inside the current screen';
+
+  @override
+  String get cameraCaptureSystem => 'System camera';
+
+  @override
+  String get cameraCaptureSystemDescription =>
+      'Open the camera app on your device';
+
+  @override
+  String get cameraCaptureAppliesTo =>
+      'This choice applies to chat, Gallery, and text recognition.';
+
+  @override
+  String get inlineCameraUnavailable => 'Camera unavailable';
+
+  @override
+  String get inlineCameraOpenSystem => 'Open system camera';
+
+  @override
+  String get inlineCameraFlash => 'Flash';
+
+  @override
+  String get inlineCameraSwitch => 'Switch camera';
+
+  @override
+  String get inlineCameraCloseOptions => 'Close camera options';
+
+  @override
+  String get inlineCameraBack => 'Back';
+
+  @override
+  String get inlineCameraTakePhoto => 'Take photo';
+
+  @override
+  String get inlineCameraMoreOptions => 'More camera options';
+
+  @override
+  String get cameraCaptureSaveFailed => 'Could not save camera preference.';
 }

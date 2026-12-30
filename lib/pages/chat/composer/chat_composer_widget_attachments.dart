@@ -57,12 +57,44 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
 
   Future<void> _pickFromCamera() async {
     final origin = _capturePendingAttachmentOrigin();
+    final restoreFocus = _focusNode.hasFocus;
+    if (restoreFocus) _focusNode.unfocus();
     try {
       final picker = ImagePicker();
-      final file = await picker.pickImage(source: ImageSource.camera);
+      final file = widget.testCameraPicker != null
+          ? await widget.testCameraPicker!.call()
+          : await pickPhotoWithStroomCamera(
+              context,
+              systemPicker: () => picker.pickImage(source: ImageSource.camera),
+              originKey: _cameraOriginKey,
+              captureDestinationKey: _cameraPreviewDestinationKey,
+              onCapturedPreview: (bytes) async {
+                if (!mounted) return;
+                setState(() => _cameraCapturePreview = bytes);
+                await WidgetsBinding.instance.endOfFrame;
+                if (!mounted) return;
+                final destination = _cameraPreviewDestinationKey.currentContext;
+                if (destination != null && destination.mounted) {
+                  await Scrollable.ensureVisible(
+                    destination,
+                    alignment: 1,
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 120),
+                    curve: Curves.easeOutCubic,
+                  );
+                }
+              },
+              testCameraSessions: widget.testCameraSessions,
+            );
       if (file == null) return;
       final bytes = await file.readAsBytes();
-      await _addPendingAttachment(file.name, bytes, origin: origin);
+      await _addPendingAttachment(
+        file.name,
+        bytes,
+        origin: origin,
+        clearCameraPreview: true,
+      );
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -74,6 +106,11 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
             duration: const Duration(seconds: 2),
           ),
         );
+      }
+    } finally {
+      if (mounted && restoreFocus) _focusNode.requestFocus();
+      if (mounted && _cameraCapturePreview != null) {
+        setState(() => _cameraCapturePreview = null);
       }
     }
   }
@@ -218,6 +255,7 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     Uint8List bytes, {
     _PendingAttachmentOrigin? origin,
     bool scheduleDraftSave = true,
+    bool clearCameraPreview = false,
   }) async {
     if (!mounted) return;
     final attachmentOrigin = origin ?? _capturePendingAttachmentOrigin();
@@ -227,7 +265,10 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
       bytes: bytes,
       origin: attachmentOrigin,
     );
-    setState(() => _pendingAttachmentImports.add(pending));
+    setState(() {
+      _pendingAttachmentImports.add(pending);
+      if (clearCameraPreview) _cameraCapturePreview = null;
+    });
     await _savePendingAttachmentImport(
       pending,
       scheduleDraftSave: scheduleDraftSave,
@@ -278,7 +319,8 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     } catch (error) {
       if (mounted && _pendingAttachmentImports.contains(pending)) {
         if (widget.conversationId != attachmentOrigin.conversationId ||
-            _pendingAttachmentDraftGeneration != attachmentOrigin.draftGeneration) {
+            _pendingAttachmentDraftGeneration !=
+                attachmentOrigin.draftGeneration) {
           setState(() => _pendingAttachmentImports.remove(pending));
         } else {
           setState(() {

@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:stroom/widgets/inline_camera_capture.dart';
 import 'package:path/path.dart' as p;
 import 'package:extended_image/extended_image.dart';
 
@@ -342,8 +343,12 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
     var success = false;
     try {
       final picker = ImagePicker();
-      final file = await (widget.testCameraPicker?.call() ??
-          picker.pickImage(source: ImageSource.camera));
+      final file = widget.testCameraPicker != null
+          ? await widget.testCameraPicker!.call()
+          : await pickPhotoWithStroomCamera(
+              context,
+              systemPicker: () => picker.pickImage(source: ImageSource.camera),
+            );
       if (file == null) return;
       if (!mounted) return;
 
