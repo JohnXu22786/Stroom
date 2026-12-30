@@ -127,6 +127,11 @@ class NotificationService {
     bool announce,
   )? onNotificationEvent;
 
+  /// Returns true only while the matching terminal task result is expanded
+  /// and intersects the visible task list.
+  bool Function(NotificationSource source, String targetId)?
+      isTaskResultVisible;
+
   set onNotificationTap(
     NotificationNavigationResolver? handler,
   ) {
@@ -427,6 +432,9 @@ class NotificationService {
 
     final foreground =
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    if (foreground && isTaskResultVisible?.call(source, targetId) == true) {
+      return;
+    }
     if (inAppEnabled) {
       final result = await onNotificationEvent?.call(payload, foreground) ??
           NotificationEventResult.persistenceFailed;

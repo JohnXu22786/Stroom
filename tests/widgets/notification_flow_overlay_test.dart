@@ -2,9 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stroom/catcatch/models/catcatch_task.dart' as catcatch;
+import 'package:stroom/catcatch/providers/catcatch_provider.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/providers/background_task_provider.dart';
 import 'package:stroom/providers/notification_provider.dart';
+import 'package:stroom/providers/provider_config.dart';
+import 'package:stroom/providers/task_provider.dart';
 import 'package:stroom/providers/task_provider_shared.dart';
 import 'package:stroom/services/notification_service.dart';
 import 'package:stroom/widgets/notification_flow_overlay.dart';
@@ -215,6 +219,172 @@ void main() {
     expect(resolvedTarget?.targetId, 'conversation-9');
     expect(resolvedTarget?.resultId, 'run-4');
     expect(container.read(notificationInboxProvider), isEmpty);
+  });
+
+  testWidgets('typed task rows show available result actions', (tester) async {
+    final now = DateTime(2026, 2, 1);
+    final container = ProviderContainer(overrides: [
+      taskListProvider.overrideWith((ref) {
+        final notifier = TaskListNotifier(ref);
+        notifier.state = [
+          SynthesisTask(
+            id: 'tts-result',
+            title: 'Speech result',
+            status: TaskStatus.completed,
+            text: 'Spoken text',
+            providerConfig: ProviderConfigItem(
+              providerName: 'Test',
+              host: 'https://example.invalid',
+              key: 'test',
+            ),
+            modelConfig: ModelConfig(name: 'Test', modelId: 'test'),
+            createdAt: now,
+            completedAt: now,
+            downloadedFilePath: '/tmp/speech.wav',
+          ),
+          SynthesisTask(
+            id: 'tts-retry',
+            title: 'Failed speech',
+            status: TaskStatus.failed,
+            text: 'Retry text',
+            providerConfig: ProviderConfigItem(
+              providerName: 'Test',
+              host: 'https://example.invalid',
+              key: 'test',
+            ),
+            modelConfig: ModelConfig(name: 'Test', modelId: 'test'),
+            createdAt: now,
+            completedAt: now,
+            error: 'Synthesis failed',
+          ),
+        ];
+        return notifier;
+      }),
+      catcatchTasksProvider.overrideWith((ref) {
+        final notifier = CatCatchNotifier(ref);
+        notifier.state = [
+          catcatch.CatCatchTask(
+            id: 'download-result',
+            url: 'https://example.com/video.mp4',
+            expectedDurationSec: 30,
+            title: 'Downloaded video',
+            status: catcatch.TaskStatus.completed,
+            createdAt: now,
+            completedAt: now,
+            downloadedFilePath: '/tmp/download.mp4',
+          ),
+        ];
+        return notifier;
+      }),
+    ]);
+    await _pumpOverlay(tester, providerContainer: container);
+    await _announce(
+      tester,
+      container,
+      NotificationPayload(
+        eventId: 'tts-result:completed:1',
+        source: NotificationSource.synthesis,
+        targetId: 'tts-result',
+        type: NotificationType.taskCompleted,
+        title: 'Speech result',
+        typeLabel: 'TTS',
+        createdAt: now,
+      ),
+    );
+    await _announce(
+      tester,
+      container,
+      NotificationPayload(
+        eventId: 'tts-retry:failed:1',
+        source: NotificationSource.synthesis,
+        targetId: 'tts-retry',
+        type: NotificationType.taskFailed,
+        title: 'Failed speech',
+        typeLabel: 'TTS',
+        createdAt: now.add(const Duration(seconds: 1)),
+      ),
+    );
+    await _announce(
+      tester,
+      container,
+      NotificationPayload(
+        eventId: 'download-result:completed:1',
+        source: NotificationSource.catCatch,
+        targetId: 'download-result',
+        type: NotificationType.taskCompleted,
+        title: 'Downloaded video',
+        typeLabel: 'CatCatch',
+        createdAt: now.add(const Duration(seconds: 2)),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byIcon(Icons.notifications_active));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Play audio'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+    expect(find.text('Open file'), findsOneWidget);
+  });
+
+  testWidgets('failed typed task navigation keeps its event unread',
+      (tester) async {
+    final container = await _pumpOverlay(tester);
+    NotificationTapTarget? attemptedTarget;
+    NotificationService().onNotificationTap = (target) async {
+      attemptedTarget = target;
+      return false;
+    };
+    addTearDown(() => NotificationService().onNotificationTap = null);
+    const payload = NotificationPayload(
+      eventId: 'missing-synthesis:completed:1',
+      source: NotificationSource.synthesis,
+      targetId: 'missing-synthesis',
+      type: NotificationType.taskCompleted,
+      title: 'Missing speech',
+      typeLabel: 'TTS',
+    );
+    await _announce(tester, container, payload);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byIcon(Icons.notifications_active));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open task'));
+    await tester.pumpAndSettle();
+
+    expect(attemptedTarget?.source, NotificationSource.synthesis);
+    expect(attemptedTarget?.targetId, 'missing-synthesis');
+    expect(container.read(notificationInboxProvider), contains(payload));
+  });
+
+  testWidgets('accepted task navigation stays unread until its row is visible',
+      (tester) async {
+    final container = await _pumpOverlay(tester);
+    NotificationTapTarget? attemptedTarget;
+    NotificationService().onNotificationTap = (target) async {
+      attemptedTarget = target;
+      return true;
+    };
+    addTearDown(() => NotificationService().onNotificationTap = null);
+    const payload = NotificationPayload(
+      eventId: 'accepted-synthesis:completed:1',
+      source: NotificationSource.synthesis,
+      targetId: 'accepted-synthesis',
+      type: NotificationType.taskCompleted,
+      title: 'Accepted speech',
+      typeLabel: 'TTS',
+    );
+    await _announce(tester, container, payload);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byIcon(Icons.notifications_active));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open task'));
+    await tester.pumpAndSettle();
+
+    expect(attemptedTarget?.source, NotificationSource.synthesis);
+    expect(attemptedTarget?.targetId, 'accepted-synthesis');
+    expect(container.read(notificationInboxProvider), contains(payload));
   });
 
   testWidgets('ball draws arrival status then fades back to bell and badge', (

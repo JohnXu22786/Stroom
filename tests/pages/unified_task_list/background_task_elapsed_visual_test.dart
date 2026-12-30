@@ -5,6 +5,7 @@ import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/unified_task_list/background_task_card.dart';
 import 'package:stroom/providers/background_task_provider.dart';
 import 'package:stroom/providers/task_provider_shared.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 Future<void> _pumpRunningCard(
   WidgetTester tester, {
@@ -37,6 +38,10 @@ Future<void> _pumpRunningCard(
 }
 
 void main() {
+  setUpAll(() {
+    VisibilityDetectorController.instance.updateInterval = Duration.zero;
+  });
+
   testWidgets(
     'running metadata wraps at narrow large-text German width and stays inline at ordinary width',
     (tester) async {

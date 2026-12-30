@@ -6,8 +6,13 @@ import 'package:stroom/catcatch/models/media_resource.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/unified_task_list/catcatch_task_card.dart';
 import 'package:stroom/widgets/constrained_text.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 void main() {
+  setUpAll(() {
+    VisibilityDetectorController.instance.updateInterval = Duration.zero;
+  });
+
   testWidgets('narrow media rows keep complete metadata and split label', (
     tester,
   ) async {

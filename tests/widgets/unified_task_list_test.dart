@@ -8,6 +8,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/catcatch/models/catcatch_task.dart' as catcatch;
@@ -18,11 +19,14 @@ import 'package:stroom/pages/unified_task_list/catcatch_task_card.dart';
 import 'package:stroom/pages/unified_task_list/task_flow_card.dart';
 import 'package:stroom/pages/unified_task_list_page.dart';
 import 'package:stroom/providers/background_task_provider.dart';
+import 'package:stroom/providers/notification_provider.dart';
+import 'package:stroom/services/notification_service.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/providers/task_provider.dart';
 import 'package:stroom/task_flow/models/task_flow_execution.dart';
 import 'package:stroom/task_flow/providers/task_flow_execution_provider.dart';
 import 'package:stroom/widgets/constrained_text.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 // =============================================================================
 // CatCatch task helpers (from unified_task_list_page_test.dart)
@@ -204,8 +208,10 @@ Future<void> expandCompletedCard(WidgetTester tester) async {
 Future<void> pumpPageWithBackground(
   WidgetTester tester,
   List<BackgroundTask> backgroundTasks, {
+  List<SynthesisTask> synthesisTasks = const [],
   TaskFlowExecutionNotifier? flowNotifier,
   String? initialTaskId,
+  NotificationSource? initialTaskSource,
 }) async {
   final bgNotifier = BackgroundTaskNotifier();
   bgNotifier.state = backgroundTasks;
@@ -220,7 +226,7 @@ Future<void> pumpPageWithBackground(
         }),
         taskListProvider.overrideWith((ref) {
           final notifier = TaskListNotifier(ref);
-          notifier.state = [];
+          notifier.state = synthesisTasks;
           return notifier;
         }),
         backgroundTasksProvider.overrideWith((ref) => bgNotifier),
@@ -233,7 +239,10 @@ Future<void> pumpPageWithBackground(
         locale: const Locale('zh', 'CN'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: UnifiedTaskListPage(initialTaskId: initialTaskId),
+        home: UnifiedTaskListPage(
+          initialTaskId: initialTaskId,
+          initialTaskSource: initialTaskSource,
+        ),
       ),
     ),
   );
@@ -423,6 +432,10 @@ SynthesisTask _createCompletedSynthTask({
 // Tests
 // =============================================================================
 void main() {
+  setUpAll(() {
+    VisibilityDetectorController.instance.updateInterval = Duration.zero;
+  });
+
   testWidgets(
       'notification reveals the managed child with flow controls locked',
       (tester) async {
@@ -457,6 +470,140 @@ void main() {
     expect(card.isFlowManaged, isTrue);
     expect(card.viewState!.expanded, isTrue);
     expect(find.byIcon(Icons.refresh), findsNothing);
+  });
+
+  testWidgets('source-scoped notification deep links survive colliding IDs',
+      (tester) async {
+    await pumpPageWithBackground(
+      tester,
+      [
+        BackgroundTask(
+          id: 'same-task-id',
+          type: BackgroundTaskType.ocr,
+          status: TaskStatus.completed,
+          title: 'Background result',
+        ),
+      ],
+      synthesisTasks: [
+        _createCompletedSynthTask(
+          id: 'same-task-id',
+          title: 'Synthesis result',
+          downloadedFilePath: '/tmp/synthesis.wav',
+        ),
+      ],
+      initialTaskId: 'same-task-id',
+      initialTaskSource: NotificationSource.synthesis,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Synthesis result'), findsOneWidget);
+    expect(find.text('Background result'), findsNothing);
+  });
+
+  testWidgets('visible expanded result state suppresses only its reminder',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'notifications_enabled': true,
+      'in_app_notifications_enabled': true,
+    });
+    final task = _createCompletedSynthTask(
+      id: 'visible-tts',
+      title: 'Visible result',
+      downloadedFilePath: '/tmp/visible.wav',
+    );
+    final container = ProviderContainer(overrides: [
+      catcatchTasksProvider.overrideWith((ref) {
+        final notifier = CatCatchNotifier(ref)..state = [];
+        return notifier;
+      }),
+      taskListProvider.overrideWith((ref) {
+        final notifier = TaskListNotifier(ref)..state = [task];
+        return notifier;
+      }),
+      backgroundTasksProvider.overrideWith((ref) {
+        final notifier = BackgroundTaskNotifier()..state = [];
+        return notifier;
+      }),
+      taskFlowExecutionsProvider.overrideWith(
+          (ref) => _InMemoryTaskFlowExecutionNotifier()..state = []),
+      taskListLastReadProvider.overrideWith((ref) => DateTime.now()),
+    ]);
+    addTearDown(container.dispose);
+    const payload = NotificationPayload(
+      eventId: 'visible-tts:completed:1',
+      source: NotificationSource.synthesis,
+      targetId: 'visible-tts',
+      type: NotificationType.taskCompleted,
+      title: 'Visible result',
+      typeLabel: 'TTS',
+    );
+    await container.read(notificationInboxProvider.notifier).add(payload);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: UnifiedTaskListPage(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    final targetKey = notificationTargetVisibilityKey(
+      NotificationSource.synthesis,
+      'visible-tts',
+    );
+    expect(
+      container.read(visibleTaskResultTargetsProvider),
+      isNot(contains(targetKey)),
+    );
+    expect(container.read(notificationInboxProvider), contains(payload),
+        reason: 'a collapsed row does not acknowledge its result');
+
+    await tester.tap(find.text('Visible result'));
+    await tester.pumpAndSettle();
+    expect(
+      container.read(visibleTaskResultTargetsProvider),
+      contains(targetKey),
+    );
+    expect(container.read(notificationInboxProvider), isEmpty,
+        reason: 'a visible expanded row acknowledges its matching event');
+
+    final service = NotificationService();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    var delivered = 0;
+    service.isTaskResultVisible = (source, targetId) => container
+        .read(visibleTaskResultTargetsProvider)
+        .contains(notificationTargetVisibilityKey(source, targetId));
+    service.onNotificationEvent = (payload, _) {
+      delivered++;
+      return NotificationEventResult.stored;
+    };
+    addTearDown(() {
+      service.isTaskResultVisible = null;
+      service.onNotificationEvent = null;
+    });
+    await service.showNotification(
+      source: NotificationSource.synthesis,
+      targetId: 'visible-tts',
+      eventId: 'visible-tts:completed:2',
+      title: 'Visible result',
+      typeLabel: 'TTS',
+      success: true,
+    );
+    await service.showNotification(
+      source: NotificationSource.synthesis,
+      targetId: 'offscreen-tts',
+      eventId: 'offscreen-tts:completed:1',
+      title: 'Offscreen result',
+      typeLabel: 'TTS',
+      success: true,
+    );
+    expect(delivered, 1,
+        reason: 'only a different, offscreen result shows a reminder');
   });
 
   testWidgets('group selection choices wrap by their measured width',

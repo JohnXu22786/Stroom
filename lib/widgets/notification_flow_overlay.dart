@@ -10,10 +10,13 @@ import '../pages/unified_task_list_page.dart';
 import '../pages/asr_page.dart';
 import '../pages/ocr_page.dart';
 import '../pages/audio_separation_page.dart';
+import '../pages/tts_create_page.dart';
+import '../catcatch/models/catcatch_task.dart' as catcatch;
+import '../catcatch/providers/catcatch_provider.dart';
 import '../task_flow/providers/task_flow_execution_provider.dart';
 import '../providers/background_task_provider.dart';
 import '../providers/notification_provider.dart';
-import '../providers/task_provider.dart' show TaskStatus;
+import '../providers/task_provider.dart';
 import '../services/notification_service.dart';
 
 enum _OverlayMode { hidden, island, ball, banner }
@@ -604,7 +607,17 @@ class _NotificationFlowOverlayState
   Future<void> _openTask(NotificationPayload payload, [Widget? retry]) async {
     if (_openingAction || _previewActive) return;
     _openingAction = true;
-    if (payload.source != NotificationSource.backgroundTask && retry == null) {
+    if (retry == null &&
+        {
+          NotificationSource.backgroundTask,
+          NotificationSource.synthesis,
+          NotificationSource.catCatch,
+        }.contains(payload.source)) {
+      await _openTypedTarget(payload);
+      _openingAction = false;
+      return;
+    }
+    if (retry == null) {
       await _openTypedTarget(payload);
       _openingAction = false;
       return;
@@ -617,8 +630,7 @@ class _NotificationFlowOverlayState
     try {
       final future = navigator.push<void>(
         MaterialPageRoute<void>(
-          builder: (_) =>
-              retry ?? UnifiedTaskListPage(initialTaskId: payload.taskId),
+          builder: (_) => retry,
         ),
       );
       await ref
@@ -638,11 +650,6 @@ class _NotificationFlowOverlayState
   Future<void> _openResult(NotificationPayload payload, String path) async {
     if (_openingAction || _previewActive) return;
     _openingAction = true;
-    if (payload.source != NotificationSource.backgroundTask) {
-      await _openTypedTarget(payload);
-      _openingAction = false;
-      return;
-    }
     try {
       final target = widget.navigatorKey.currentState?.overlay?.context;
       if (target == null || !await openFile(path, target) || !mounted) {
@@ -676,10 +683,17 @@ class _NotificationFlowOverlayState
         _showActionError();
         return;
       }
-      await ref.read(notificationInboxProvider.notifier).markRead(
-            payload.eventId,
-            source: payload.source,
-          );
+      final taskResult = {
+        NotificationSource.backgroundTask,
+        NotificationSource.synthesis,
+        NotificationSource.catCatch,
+      }.contains(payload.source);
+      if (!taskResult) {
+        await ref.read(notificationInboxProvider.notifier).markRead(
+              payload.eventId,
+              source: payload.source,
+            );
+      }
       if (mounted && ref.read(notificationInboxProvider).isNotEmpty) {
         setState(() => _mode = _OverlayMode.ball);
       }
@@ -1511,38 +1525,94 @@ class _NotificationRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final task = isPreview
-        ? null
-        : ref
-            .watch(backgroundTasksProvider)
-            .where((e) => e.id == payload.taskId)
-            .firstOrNull;
-    final result = task?.status == TaskStatus.completed && payload.success
-        ? task?.downloadedFilePath
-        : null;
-    final retry = task != null &&
-        !payload.success &&
-        task.status == TaskStatus.failed &&
-        task.type != BackgroundTaskType.chat &&
-        ref.watch(taskFlowExecutionRestoreStatusProvider) ==
-            FlowExecutionRestoreStatus.ready &&
-        !ref
+    final backgroundTask =
+        isPreview || payload.source != NotificationSource.backgroundTask
+            ? null
+            : ref
+                .watch(backgroundTasksProvider)
+                .where((e) => e.id == payload.targetId)
+                .firstOrNull;
+    final synthesisTask =
+        isPreview || payload.source != NotificationSource.synthesis
+            ? null
+            : ref
+                .watch(taskListProvider)
+                .where((e) => e.id == payload.targetId)
+                .firstOrNull;
+    final catCatchTask =
+        isPreview || payload.source != NotificationSource.catCatch
+            ? null
+            : ref
+                .watch(catcatchTasksProvider)
+                .where((e) => e.id == payload.targetId)
+                .firstOrNull;
+    final taskFlowReady = ref.watch(taskFlowExecutionRestoreStatusProvider) ==
+        FlowExecutionRestoreStatus.ready;
+    final flowManaged = taskFlowReady &&
+        ref
             .watch(taskFlowExecutionsProvider)
-            .any((f) => f.subTasks.any((s) => s.subTaskId == task.id));
+            .any((f) => f.subTasks.any((s) => s.subTaskId == payload.targetId));
+    final result = switch (payload.source) {
+      NotificationSource.backgroundTask
+          when backgroundTask?.status == TaskStatus.completed &&
+              payload.success =>
+        backgroundTask?.downloadedFilePath,
+      NotificationSource.synthesis
+          when synthesisTask?.status == TaskStatus.completed &&
+              payload.success =>
+        synthesisTask?.downloadedFilePath,
+      NotificationSource.catCatch
+          when catCatchTask?.status == catcatch.TaskStatus.completed &&
+              payload.success =>
+        catCatchTask?.downloadedFilePath,
+      _ => null,
+    };
+    final retry = !isPreview &&
+        taskFlowReady &&
+        !flowManaged &&
+        !payload.success &&
+        switch (payload.source) {
+          NotificationSource.backgroundTask =>
+            backgroundTask?.status == TaskStatus.failed &&
+                backgroundTask?.type != BackgroundTaskType.chat,
+          NotificationSource.synthesis =>
+            synthesisTask?.status == TaskStatus.failed,
+          NotificationSource.catCatch =>
+            catCatchTask?.status == catcatch.TaskStatus.failed &&
+                catCatchTask?.groupParentId == null &&
+                catCatchTask?.isGroupTask == false,
+          _ => false,
+        };
     void openRetry() {
-      if (task == null) return;
-      switch (task.type) {
-        case BackgroundTaskType.asr:
-          onRetry(AsrPage(retryData: task.retryData, retryTaskId: task.id));
-        case BackgroundTaskType.ocr:
-          onRetry(OcrPage(
-              retryData: task.retryData,
-              retryTaskId: task.id,
-              retryTaskGeneration: task,
-              retryPageOutcomes: task.ocrPageOutcomes));
-        case BackgroundTaskType.audioSeparation:
-          onRetry(AudioSeparationPage(retryData: task.retryData));
-        case BackgroundTaskType.chat:
+      switch (payload.source) {
+        case NotificationSource.backgroundTask:
+          final task = backgroundTask;
+          if (task == null) return;
+          switch (task.type) {
+            case BackgroundTaskType.asr:
+              onRetry(AsrPage(retryData: task.retryData, retryTaskId: task.id));
+            case BackgroundTaskType.ocr:
+              onRetry(OcrPage(
+                  retryData: task.retryData,
+                  retryTaskId: task.id,
+                  retryTaskGeneration: task,
+                  retryPageOutcomes: task.ocrPageOutcomes));
+            case BackgroundTaskType.audioSeparation:
+              onRetry(AudioSeparationPage(retryData: task.retryData));
+            case BackgroundTaskType.chat:
+              break;
+          }
+        case NotificationSource.synthesis:
+          final task = synthesisTask;
+          if (task != null) onRetry(TTSCreatePage(retryTask: task));
+        case NotificationSource.catCatch:
+          final task = catCatchTask;
+          if (task == null) return;
+          ref.read(catcatchTasksProvider.notifier).retryTask(task.id);
+          onRead();
+        case NotificationSource.taskFlow:
+        case NotificationSource.conversation:
+        case NotificationSource.unknown:
           break;
       }
     }
@@ -1565,11 +1635,17 @@ class _NotificationRow extends ConsumerWidget {
                   ? Icons.open_in_new
                   : Icons.folder_open,
           size: 18),
-      label: Text(retry
-          ? strings.unifiedTaskRetry
-          : result == null
-              ? strings.notificationInboxOpenTask
-              : strings.notificationInboxOpenResult),
+      label: Text(
+        retry
+            ? strings.unifiedTaskRetry
+            : result == null
+                ? strings.notificationInboxOpenTask
+                : payload.source == NotificationSource.synthesis
+                    ? strings.unifiedTaskPlayAudio
+                    : payload.source == NotificationSource.catCatch
+                        ? strings.unifiedTaskOpenFile
+                        : strings.notificationInboxOpenResult,
+      ),
     );
     final read = TextButton(
         key: ValueKey('notification-read-${payload.identityKey}'),

@@ -139,6 +139,7 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
       params.remove('saveFolder');
       params.remove(flowTemporaryExecutionIdKey);
       params.remove(flowTemporaryBlockIdKey);
+      params.remove(flowTaskExecutionIdKey);
       // customParams values are String-typed (flow blocks stringify
       // numbers); the API contract for speed is numeric, so coerce it
       // back instead of sending "speed": "1.0" as a JSON string, which
@@ -579,8 +580,10 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
     if (!wasTerminal &&
         updatedTask != null &&
         (status == TaskStatus.completed || status == TaskStatus.failed) &&
-        updatedTask!.customParams?[flowTemporaryExecutionIdKey]?.isEmpty !=
-            false) {
+        updatedTask!.customParams?[flowTaskExecutionIdKey]?.isNotEmpty !=
+            true &&
+        updatedTask!.customParams?[flowTemporaryExecutionIdKey]?.isNotEmpty !=
+            true) {
       final task = updatedTask!;
       unawaited(NotificationService()
           .showSynthesisTaskNotification(

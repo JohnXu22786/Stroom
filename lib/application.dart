@@ -1,7 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart'
-    show debugPrint, defaultTargetPlatform, kIsWeb, TargetPlatform;
+    show debugPrint, defaultTargetPlatform, kIsWeb, setEquals, TargetPlatform;
 import 'package:flutter/services.dart' show SystemNavigator;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart' as material_ui;
@@ -29,6 +29,8 @@ import 'services/background_service.dart';
 import 'services/desktop_app_service.dart';
 import 'services/macos_menu_service.dart';
 import 'services/notification_service.dart';
+import 'task_flow/providers/task_flow_execution_provider.dart';
+import 'task_flow/services/flow_temporary_artifact_storage.dart';
 import 'services/snapshot_service.dart';
 import 'widgets/update_dialog.dart';
 import 'widgets/quit_confirmation_dialog.dart';
@@ -140,16 +142,21 @@ class _ApplicationState extends ConsumerState<Application>
         return NotificationEventResult.persistenceFailed;
       }
     };
+    notifications.isTaskResultVisible = (source, targetId) => ref
+        .read(visibleTaskResultTargetsProvider)
+        .contains(notificationTargetVisibilityKey(source, targetId));
     notifications.onNotificationTap = _openSystemNotification;
   }
 
   Future<bool> _openSystemNotification(NotificationTapTarget target) async {
     if (!mounted ||
+        !ref.read(taskNotificationTargetsReadyProvider) ||
         !{
           NotificationSource.backgroundTask,
           NotificationSource.synthesis,
           NotificationSource.catCatch,
-        }.contains(target.source)) {
+        }.contains(target.source) ||
+        !_hasNotificationTarget(target)) {
       return false;
     }
     final accepted = Completer<bool>();
@@ -166,22 +173,14 @@ class _ApplicationState extends ConsumerState<Application>
       try {
         unawaited(navigator.push<void>(
           MaterialPageRoute<void>(
-            builder: (_) => UnifiedTaskListPage(initialTaskId: target.targetId),
+            builder: (_) => UnifiedTaskListPage(
+              initialTaskId: target.targetId,
+              initialTaskSource: target.source,
+              initialNotificationEventId: target.eventId,
+            ),
           ),
         ));
         accepted.complete(true);
-        if (target.eventId != null) {
-          try {
-            unawaited(ref
-                .read(notificationInboxProvider.notifier)
-                .markRead(target.eventId!, source: target.source)
-                .catchError((error) {
-              debugPrint('[Application] Could not read notification: $error');
-            }));
-          } catch (error) {
-            debugPrint('[Application] Could not read notification: $error');
-          }
-        }
       } catch (error) {
         debugPrint('[Application] Could not open notification: $error');
         accepted.complete(false);
@@ -189,6 +188,68 @@ class _ApplicationState extends ConsumerState<Application>
     });
     WidgetsBinding.instance.ensureVisualUpdate();
     return accepted.future;
+  }
+
+  bool _hasNotificationTarget(NotificationTapTarget target) =>
+      _notificationTargets()[target.source]?.contains(target.targetId) ?? false;
+
+  Map<NotificationSource, Set<String>> _notificationTargets() {
+    final flowTaskIds = ref
+        .read(taskFlowExecutionsProvider)
+        .expand((flow) => flow.subTasks)
+        .map((step) => step.subTaskId)
+        .toSet();
+    return {
+      NotificationSource.backgroundTask: ref
+          .read(backgroundTasksProvider)
+          .where((task) =>
+              task.type != BackgroundTaskType.chat &&
+              task.flowExecutionId == null &&
+              !flowTaskIds.contains(task.id))
+          .map((task) => task.id)
+          .toSet(),
+      NotificationSource.synthesis: ref
+          .read(taskListProvider)
+          .where((task) =>
+              task.customParams?[flowTaskExecutionIdKey]?.isNotEmpty != true &&
+              task.customParams?[flowTemporaryExecutionIdKey]?.isNotEmpty !=
+                  true &&
+              !flowTaskIds.contains(task.id))
+          .map((task) => task.id)
+          .toSet(),
+      NotificationSource.catCatch: ref
+          .read(catcatchTasksProvider)
+          .where((task) =>
+              !task.isGroupTask &&
+              task.groupParentId == null &&
+              task.metadata[flowTaskExecutionIdKey]?.isNotEmpty != true &&
+              task.metadata[flowTemporaryExecutionIdKey]?.isNotEmpty != true &&
+              !flowTaskIds.contains(task.id))
+          .map((task) => task.id)
+          .toSet(),
+    };
+  }
+
+  void _retainNotificationTargets() {
+    if (!mounted || !ref.read(taskNotificationTargetsReadyProvider)) return;
+    unawaited(
+      ref
+          .read(notificationInboxProvider.notifier)
+          .retainTargetsBySource(_notificationTargets())
+          .catchError((Object error) {
+        debugPrint('[Application] Notification cleanup failed: $error');
+      }),
+    );
+  }
+
+  bool _sameTaskIds<T>(
+    List<T>? previous,
+    List<T> current,
+    String Function(T) idOf,
+  ) {
+    if (previous == null || previous.length != current.length) return false;
+    final previousIds = previous.map(idOf).toSet();
+    return current.every((task) => previousIds.contains(idOf(task)));
   }
 
   /// 「关闭即退出」模式下，确认对话框打开期间的重复关闭事件保护。
@@ -235,7 +296,8 @@ class _ApplicationState extends ConsumerState<Application>
   void dispose() {
     NotificationService()
       ..onNotificationEvent = null
-      ..onNotificationTap = null;
+      ..onNotificationTap = null
+      ..isTaskResultVisible = null;
     _macOSMenuService?.dispose();
     WidgetsBinding.instance.removeObserver(this);
     startupReadyNotifier.removeListener(_onStartupReady);
@@ -478,38 +540,42 @@ class _ApplicationState extends ConsumerState<Application>
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(backgroundTasksProvider, (_, tasks) {
-      unawaited(
-          ref.read(notificationInboxProvider.notifier).retainTargetsBySource({
-        NotificationSource.backgroundTask: tasks.map((task) => task.id).toSet(),
-      }));
-    });
-    ref.listen(taskListProvider, (_, tasks) {
-      unawaited(
-          ref.read(notificationInboxProvider.notifier).retainTargetsBySource({
-        NotificationSource.synthesis: tasks.map((task) => task.id).toSet(),
-      }));
-    });
-    ref.listen(catcatchTasksProvider, (_, tasks) {
-      unawaited(
-          ref.read(notificationInboxProvider.notifier).retainTargetsBySource({
-        NotificationSource.catCatch: tasks.map((task) => task.id).toSet(),
-      }));
+    ref.listen(taskNotificationTargetsReadyProvider, (_, ready) {
+      if (!ready) return;
+      _retainNotificationTargets();
+      unawaited(NotificationService().retryPendingNotificationTap());
     });
     ref.listen(backgroundTasksProvider, (previous, tasks) {
-      if (ref.read(notificationInboxProvider).isEmpty) return;
-      if (previous != null &&
-          previous.length == tasks.length &&
-          previous.indexed.every((pair) => pair.$2.id == tasks[pair.$1].id))
-        return;
-      unawaited(
-        ref
-            .read(notificationInboxProvider.notifier)
-            .retainTaskIds(tasks.map((task) => task.id).toSet())
-            .catchError((Object error) {
-          debugPrint('[Application] Notification cleanup failed: $error');
-        }),
-      );
+      if (ref.read(taskNotificationTargetsReadyProvider) &&
+          !_sameTaskIds(previous, tasks, (task) => task.id)) {
+        _retainNotificationTargets();
+      }
+    });
+    ref.listen(taskListProvider, (previous, tasks) {
+      if (ref.read(taskNotificationTargetsReadyProvider) &&
+          !_sameTaskIds(previous, tasks, (task) => task.id)) {
+        _retainNotificationTargets();
+      }
+    });
+    ref.listen(catcatchTasksProvider, (previous, tasks) {
+      if (ref.read(taskNotificationTargetsReadyProvider) &&
+          !_sameTaskIds(previous, tasks, (task) => task.id)) {
+        _retainNotificationTargets();
+      }
+    });
+    ref.listen(taskFlowExecutionsProvider, (previous, flows) {
+      if (!ref.read(taskNotificationTargetsReadyProvider)) return;
+      final previousTaskIds = previous
+          ?.expand((flow) => flow.subTasks)
+          .map((step) => step.subTaskId)
+          .toSet();
+      final taskIds = flows
+          .expand((flow) => flow.subTasks)
+          .map((step) => step.subTaskId)
+          .toSet();
+      if (previousTaskIds == null || !setEquals(previousTaskIds, taskIds)) {
+        _retainNotificationTargets();
+      }
     });
     final themeMode = ref.watch(themeProvider);
     final locale = ref.watch(localeProvider);

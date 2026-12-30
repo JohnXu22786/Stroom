@@ -68,6 +68,7 @@ void main() {
       late String capturedTaskId;
       when(() => notifier.addTask(any(), any(),
               taskId: any(named: 'taskId'),
+              flowExecutionId: any(named: 'flowExecutionId'),
               flowManagedSelection: any(named: 'flowManagedSelection')))
           .thenAnswer((inv) {
         capturedTaskId = inv.namedArguments[#taskId] as String;
@@ -114,6 +115,7 @@ void main() {
       late String capturedTaskId;
       when(() => notifier.addTask(any(), any(),
               taskId: any(named: 'taskId'),
+              flowExecutionId: any(named: 'flowExecutionId'),
               flowManagedSelection: any(named: 'flowManagedSelection')))
           .thenAnswer((inv) {
         capturedTaskId = inv.namedArguments[#taskId] as String;
@@ -169,6 +171,7 @@ void main() {
       late String capturedTaskId;
       when(() => notifier.addTask(any(), any(),
               taskId: any(named: 'taskId'),
+              flowExecutionId: any(named: 'flowExecutionId'),
               flowManagedSelection: any(named: 'flowManagedSelection')))
           .thenAnswer((inv) {
         capturedTaskId = inv.namedArguments[#taskId] as String;

@@ -5,6 +5,7 @@ import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/unified_task_list/synthesis_task_card.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/providers/task_provider.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 const _error =
     'The request could not be completed because the upstream speech service returned an invalid response after the connection timed out. Please check the configured endpoint and model settings, then retry the task. Diagnostic reference: req_7f31a9c2.';
@@ -66,6 +67,10 @@ Future<void> _pumpFailedCard(
 }
 
 void main() {
+  setUpAll(() {
+    VisibilityDetectorController.instance.updateInterval = Duration.zero;
+  });
+
   testWidgets('very narrow phone keeps failed task header readable', (
     tester,
   ) async {

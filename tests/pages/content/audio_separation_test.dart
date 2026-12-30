@@ -17,6 +17,7 @@ import 'package:stroom/utils/file_manifest.dart';
 import 'package:stroom/utils/video_manifest.dart';
 import 'package:stroom/pages/unified_task_list_page.dart';
 import 'package:stroom/widgets/save_to_folder_selector.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 Widget _buildTestApp() {
   return const ProviderScope(
@@ -53,6 +54,10 @@ Widget _buildPageLauncher(BuildContext context) {
 }
 
 void main() {
+  setUpAll(() {
+    VisibilityDetectorController.instance.updateInterval = Duration.zero;
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {

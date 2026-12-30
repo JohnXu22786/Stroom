@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/catcatch/models/catcatch_task.dart' as catcatch;
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/unified_task_list/catcatch_task_card.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 const _diagnostic =
     'The media download failed after the server closed the connection before '
@@ -13,6 +14,10 @@ const _diagnostic =
     'resource. The original response ended at byte 18432 of 98304.';
 
 void main() {
+  setUpAll(() {
+    VisibilityDetectorController.instance.updateInterval = Duration.zero;
+  });
+
   testWidgets('expanded failed step shows the complete selectable diagnostic', (
     tester,
   ) async {

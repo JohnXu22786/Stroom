@@ -177,6 +177,7 @@ Future<String> executeOcrBlock({
     type: BackgroundTaskType.ocr,
     title: title,
     taskId: taskId,
+    flowExecutionId: execId,
   );
 
   Uint8List imageBytes;

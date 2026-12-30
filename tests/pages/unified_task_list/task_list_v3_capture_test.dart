@@ -19,6 +19,7 @@ import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/providers/task_provider.dart';
 import 'package:stroom/task_flow/models/task_flow_execution.dart';
 import 'package:stroom/task_flow/providers/task_flow_execution_provider.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 const _captureKey = ValueKey('task-list-v3-capture');
 final _captureTime = DateTime(2026, 1, 1, 12, 2);
@@ -444,6 +445,10 @@ List<catcatch.CatCatchTask> _groupTasksFor(
 }
 
 void main() {
+  setUpAll(() {
+    VisibilityDetectorController.instance.updateInterval = Duration.zero;
+  });
+
   setUpAll(() async {
     final flutterRoot = Platform.environment['FLUTTER_ROOT'];
     if (flutterRoot == null) return;

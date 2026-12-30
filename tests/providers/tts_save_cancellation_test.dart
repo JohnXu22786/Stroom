@@ -17,7 +17,9 @@ import 'package:stroom/providers/locale_provider.dart';
 import 'package:stroom/providers/tts_provider.dart';
 import 'package:stroom/providers/task_provider.dart';
 import 'package:stroom/services/manifest_database.dart';
+import 'package:stroom/services/notification_service.dart';
 import 'package:stroom/services/storage_service.dart';
+import 'package:stroom/task_flow/services/flow_temporary_artifact_storage.dart';
 import 'package:stroom/utils/audio_utils.dart';
 import 'package:stroom/utils/file_manifest.dart';
 
@@ -594,5 +596,74 @@ void main() {
       await FileManifest.readFile(records.single.storageFileName),
       replacementAudio,
     );
+  });
+
+  test('TTS outcome notifications are saved-result scoped and flow aware',
+      () async {
+    SharedPreferences.setMockInitialValues({
+      'notifications_enabled': true,
+      'in_app_notifications_enabled': true,
+    });
+    final service = NotificationService();
+    final events = <NotificationPayload>[];
+    final twoStandaloneEvents = Completer<void>();
+    service.onNotificationEvent = (payload, _) {
+      events.add(payload);
+      if (events.length == 2 && !twoStandaloneEvents.isCompleted) {
+        twoStandaloneEvents.complete();
+      }
+      return NotificationEventResult.stored;
+    };
+    try {
+      notifier.debugSynthesize = (_, __, ___) async => audio;
+      final successId = notifier.addTask(
+        title: 'Saved speech',
+        text: 'Spoken text',
+        providerConfig: providerConfig,
+        modelConfig: modelConfig,
+        taskId: 'standalone-tts-success',
+      );
+      await waitForStatus(successId, TaskStatus.completed);
+
+      notifier.debugSynthesize = (_, __, ___) async {
+        throw StateError('synthesis request failed');
+      };
+      final failedId = notifier.addTask(
+        title: 'Failed speech',
+        text: 'Spoken text',
+        providerConfig: providerConfig,
+        modelConfig: modelConfig,
+        taskId: 'standalone-tts-failure',
+      );
+      await waitForStatus(failedId, TaskStatus.failed);
+      await twoStandaloneEvents.future.timeout(const Duration(seconds: 2));
+
+      notifier.debugSynthesize = (_, __, ___) async => audio;
+      final flowId = notifier.addTask(
+        title: 'Flow speech output',
+        text: 'Flow text',
+        providerConfig: providerConfig,
+        modelConfig: modelConfig,
+        taskId: 'flow-tts-nontemporary-output',
+        customParams: {flowTaskExecutionIdKey: 'flow-1'},
+      );
+      await waitForStatus(flowId, TaskStatus.completed);
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+
+      expect(events.map((event) => event.targetId), [
+        'standalone-tts-success',
+        'standalone-tts-failure',
+      ]);
+      expect(events.map((event) => event.source),
+          everyElement(NotificationSource.synthesis));
+      expect(events.map((event) => event.success), [true, false]);
+      expect(
+        notifier.state.singleWhere((task) => task.id == flowId).customParams,
+        containsPair(flowTaskExecutionIdKey, 'flow-1'),
+      );
+    } finally {
+      service.onNotificationEvent = null;
+      SharedPreferences.setMockInitialValues({});
+    }
   });
 }

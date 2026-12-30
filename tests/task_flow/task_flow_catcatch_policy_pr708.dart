@@ -130,6 +130,7 @@ void registerCatCatchPr708PolicyTests() {
       var reads = 0;
       when(() => notifier.addTask(any(), any(),
               taskId: any(named: 'taskId'),
+              flowExecutionId: any(named: 'flowExecutionId'),
               flowManagedSelection: any(named: 'flowManagedSelection')))
           .thenAnswer((invocation) {
         taskId = invocation.namedArguments[#taskId] as String;
@@ -204,6 +205,7 @@ void registerCatCatchPr708PolicyTests() {
     MediaResource? selected;
     when(() => notifier.addTask(any(), any(),
         taskId: any(named: 'taskId'),
+        flowExecutionId: any(named: 'flowExecutionId'),
         flowManagedSelection: any(named: 'flowManagedSelection'),
         deferSingleResourceSelection: true)).thenAnswer((invocation) {
       taskId = invocation.namedArguments[#taskId] as String;
@@ -269,6 +271,7 @@ void registerCatCatchPr708PolicyTests() {
     late String taskId;
     when(() => notifier.addTask(any(), any(),
             taskId: any(named: 'taskId'),
+            flowExecutionId: any(named: 'flowExecutionId'),
             flowManagedSelection: any(named: 'flowManagedSelection')))
         .thenAnswer((invocation) {
       taskId = invocation.namedArguments[#taskId] as String;

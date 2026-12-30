@@ -126,12 +126,14 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
       {String videoFolder = '',
       String audioFolder = '',
       String? taskId,
+      String? flowExecutionId,
       bool flowManagedSelection = false,
       bool deferSingleResourceSelection = false}) {
     return _addTask(url, expectedDurationSec,
         videoFolder: videoFolder,
         audioFolder: audioFolder,
         taskId: taskId,
+        flowExecutionId: flowExecutionId,
         flowManagedSelection: flowManagedSelection,
         deferSingleResourceSelection: deferSingleResourceSelection);
   }
@@ -148,6 +150,7 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
         taskId: taskId,
         temporaryExecutionId: executionId,
         temporaryBlockId: blockId,
+        flowExecutionId: executionId,
         flowManagedSelection: flowManagedSelection,
         deferSingleResourceSelection: deferSingleResourceSelection);
   }
@@ -203,6 +206,7 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
       String? taskId,
       String? temporaryExecutionId,
       String? temporaryBlockId,
+      String? flowExecutionId,
       bool flowManagedSelection = false,
       bool deferSingleResourceSelection = false}) {
     final id = taskId ?? const Uuid().v4();
@@ -211,6 +215,7 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
       if (audioFolder.isNotEmpty) 'audioFolder': audioFolder,
       if (temporaryExecutionId != null)
         flowTemporaryExecutionIdKey: temporaryExecutionId,
+      if (flowExecutionId != null) flowTaskExecutionIdKey: flowExecutionId,
       if (temporaryBlockId != null) flowTemporaryBlockIdKey: temporaryBlockId,
       if (flowManagedSelection) CatCatchTask.flowManagedSelectionKey: 'true',
       if (deferSingleResourceSelection) 'deferSingleResourceSelection': 'true',
@@ -1512,7 +1517,8 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
         previous.status == TaskStatus.failed ||
         current.isGroupTask ||
         current.groupParentId != null ||
-        current.metadata[flowTemporaryExecutionIdKey]?.isNotEmpty == true) {
+        current.metadata[flowTemporaryExecutionIdKey]?.isNotEmpty == true ||
+        current.metadata[flowTaskExecutionIdKey]?.isNotEmpty == true) {
       return;
     }
     unawaited(NotificationService()

@@ -4483,6 +4483,7 @@ class BackgroundTask {
       identical(_generationTokenFor(this), _generationTokenFor(other));
 
   final String id;
+  final String? flowExecutionId;
   final BackgroundTaskType type;
   final String title;
   final TaskStatus status;
@@ -4511,6 +4512,7 @@ class BackgroundTask {
 
   BackgroundTask({
     required String id,
+    String? flowExecutionId,
     required BackgroundTaskType type,
     required String title,
     TaskStatus status = TaskStatus.running,
@@ -4535,6 +4537,7 @@ class BackgroundTask {
     bool hasOcrErrorLocalizationCredentialCollision = false,
   }) : this._(
           id: id,
+          flowExecutionId: flowExecutionId,
           type: type,
           title: title,
           status: status,
@@ -4563,6 +4566,7 @@ class BackgroundTask {
 
   BackgroundTask._({
     required this.id,
+    this.flowExecutionId,
     required this.type,
     required this.title,
     this.status = TaskStatus.running,
@@ -4687,6 +4691,7 @@ class BackgroundTask {
         createdAt = createdAt ?? DateTime.now();
 
   BackgroundTask copyWith({
+    String? flowExecutionId,
     TaskStatus? status,
     String? result,
     bool? resultIsComplete,
@@ -4718,6 +4723,7 @@ class BackgroundTask {
             : this.statusChangedAt);
     final copy = BackgroundTask._(
       id: id,
+      flowExecutionId: flowExecutionId ?? this.flowExecutionId,
       type: type,
       title: title,
       status: newStatus,
@@ -4754,6 +4760,7 @@ class BackgroundTask {
 
   Map<String, dynamic> toMap() => {
         'id': id,
+        if (flowExecutionId != null) 'flowExecutionId': flowExecutionId,
         'type': type.name,
         'title': title,
         'status': status.name,
@@ -4795,6 +4802,7 @@ class BackgroundTask {
         : const <String>[];
     return BackgroundTask._(
       id: map['id'] as String,
+      flowExecutionId: map['flowExecutionId'] as String?,
       type: type,
       title: map['title'] as String,
       status: TaskStatus.values.byName(map['status'] as String),
@@ -5144,7 +5152,12 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
     if (!mounted || taskById(taskId)?.hasSameGenerationAs(task) != true) {
       return;
     }
-    failTask(taskId, error: localizations.bgTaskCancelled);
+    _updateTask(
+      taskId,
+      TaskStatus.failed,
+      error: localizations.bgTaskCancelled,
+      notify: false,
+    );
   }
 
   /// 测试专用：覆盖持久化目录。
@@ -5205,6 +5218,7 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
     Map<String, dynamic>? retryData,
     bool startImmediately = true,
     String? taskId,
+    String? flowExecutionId,
   }) {
     final id = taskId ?? _uuid.v4();
     final existingTasks = state.where((task) => task.id == id).toList();
@@ -5225,6 +5239,7 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
         .toList();
     final task = BackgroundTask(
       id: id,
+      flowExecutionId: flowExecutionId,
       type: type,
       title: title,
       status: startImmediately ? TaskStatus.running : TaskStatus.waiting,
@@ -5918,6 +5933,7 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
     Map<String, dynamic>? rawResponse,
     Iterable<String> ocrCredentialValuesForSanitization = const [],
     AppLocalizations? localizations,
+    bool notify = true,
   }) {
     BackgroundTask? updatedTask;
     final wasAlreadyTerminal = state.any(
@@ -5975,8 +5991,11 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
 
     // Send notification when task completes or fails
     if ((status == TaskStatus.completed || status == TaskStatus.failed) &&
+        notify &&
         !wasAlreadyTerminal &&
         updatedTask != null &&
+        updatedTask!.type != BackgroundTaskType.chat &&
+        updatedTask!.flowExecutionId == null &&
         !_taskNotificationSuppressionGenerationCounts.containsKey(
           BackgroundTask._generationTokenFor(updatedTask!),
         )) {

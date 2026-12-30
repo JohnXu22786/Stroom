@@ -5,8 +5,13 @@ import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/unified_task_list/background_task_card.dart';
 import 'package:stroom/providers/background_task_provider.dart';
 import 'package:stroom/providers/task_provider.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 void main() {
+  setUpAll(() {
+    VisibilityDetectorController.instance.updateInterval = Duration.zero;
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('failed OCR with an empty result hides partial-save action', (

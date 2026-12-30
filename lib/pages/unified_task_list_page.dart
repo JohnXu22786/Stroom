@@ -9,6 +9,7 @@ import '../catcatch/providers/catcatch_provider.dart';
 import '../providers/task_provider.dart';
 import '../providers/background_task_provider.dart';
 import '../providers/notification_provider.dart';
+import '../services/notification_service.dart';
 import '../task_flow/models/task_flow_execution.dart';
 import '../task_flow/providers/task_flow_execution_provider.dart';
 import '../task_flow/services/task_flow_execution_service.dart';
@@ -102,11 +103,15 @@ class _TabData {
 class UnifiedTaskListPage extends ConsumerStatefulWidget {
   final int initialTab;
   final String? initialTaskId;
+  final NotificationSource? initialTaskSource;
+  final String? initialNotificationEventId;
 
   const UnifiedTaskListPage({
     super.key,
     this.initialTab = 0,
     this.initialTaskId,
+    this.initialTaskSource,
+    this.initialNotificationEventId,
   });
 
   @override
@@ -371,6 +376,19 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
   final Map<String, TaskFlowCardViewState> _taskFlowCardViewStates = {};
   final GlobalKey _initialTaskRevealKey = GlobalKey();
   bool _initialTaskRevealScheduled = false;
+
+  bool _matchesInitialTask(UnifiedTaskItem item) {
+    if (widget.initialTaskId != item.id) return false;
+    final source = widget.initialTaskSource;
+    if (source == null) return true;
+    return switch (source) {
+      NotificationSource.backgroundTask => item.isBackground,
+      NotificationSource.synthesis =>
+        !item.isBackground && !item.isCatCatch && !item.isTaskFlow,
+      NotificationSource.catCatch => item.isCatCatch,
+      _ => false,
+    };
+  }
 
   String _clearErrorMessage(Object error, AppLocalizations strings) {
     if (error is StateError && error.message == '任务流取消后仍在运行') {
@@ -709,7 +727,10 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
     };
     final filteredByFlow = allTasks.where((item) {
       if (item.isTaskFlow) return true; // always show flow cards
-      if (item.id == widget.initialTaskId) return true;
+      if (_matchesInitialTask(item)) return true;
+      if (widget.initialTaskSource != null && item.id == widget.initialTaskId) {
+        return false;
+      }
       if (item.isCatCatch && item.catCatchTask!.groupParentId != null) {
         return false;
       }
@@ -1257,7 +1278,7 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
     if (tabIndex == 0) {
       final targetId = widget.initialTaskId;
       if (targetId == null) return allTasks; // 全部 — no filter
-      final targetIndex = allTasks.indexWhere((item) => item.id == targetId);
+      final targetIndex = allTasks.indexWhere(_matchesInitialTask);
       if (targetIndex <= 0) return allTasks;
       return [
         allTasks[targetIndex],
@@ -1329,16 +1350,24 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
           } else {
             final isUnread = t.createdAt.isAfter(lastRead) ||
                 (t.statusChangedAt?.isAfter(lastRead) ?? false);
+            final owner = _matchesInitialTask(item)
+                ? ref
+                    .watch(taskFlowExecutionsProvider)
+                    .expand((flow) => flow.subTasks)
+                    .where((step) => step.subTaskId == t.id)
+                    .firstOrNull
+                : null;
             card = CatCatchTaskCard(
               key: ValueKey(item.id),
               task: t,
               isUnread: isUnread,
+              isFlowManaged: owner != null,
               taskListViewportHeight: viewportHeight,
               viewState: _catCatchCardViewStates.putIfAbsent(
                 t.id,
                 () => CatCatchTaskCardViewState()
-                  ..initialized = t.id == widget.initialTaskId
-                  ..expanded = t.id == widget.initialTaskId,
+                  ..initialized = _matchesInitialTask(item)
+                  ..expanded = _matchesInitialTask(item),
               ),
             );
           }
@@ -1346,7 +1375,7 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
           final t = item.backgroundTask!;
           final isUnread = t.createdAt.isAfter(lastRead) ||
               (t.statusChangedAt?.isAfter(lastRead) ?? false);
-          final owner = widget.initialTaskId == t.id
+          final owner = _matchesInitialTask(item)
               ? ref
                   .watch(taskFlowExecutionsProvider)
                   .expand((flow) => flow.subTasks)
@@ -1362,23 +1391,31 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
             viewState: _backgroundCardViewStates.putIfAbsent(
               t.id,
               () => BackgroundTaskCardViewState()
-                ..initialized = t.id == widget.initialTaskId
-                ..expanded = t.id == widget.initialTaskId,
+                ..initialized = _matchesInitialTask(item)
+                ..expanded = _matchesInitialTask(item),
             ),
           );
         } else {
           final t = item.synthesisTask!;
           final isUnread = t.createdAt.isAfter(lastRead) ||
               (t.statusChangedAt?.isAfter(lastRead) ?? false);
+          final owner = _matchesInitialTask(item)
+              ? ref
+                  .watch(taskFlowExecutionsProvider)
+                  .expand((flow) => flow.subTasks)
+                  .where((step) => step.subTaskId == t.id)
+                  .firstOrNull
+              : null;
           card = SynthesisTaskCard(
             key: ValueKey(item.id),
             task: t,
             isUnread: isUnread,
+            isFlowManaged: owner != null,
             viewState: _synthesisCardViewStates.putIfAbsent(
               t.id,
               () => SynthesisTaskCardViewState()
-                ..initialized = t.id == widget.initialTaskId
-                ..expanded = t.id == widget.initialTaskId,
+                ..initialized = _matchesInitialTask(item)
+                ..expanded = _matchesInitialTask(item),
             ),
           );
         }
@@ -1388,7 +1425,7 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
             child: card,
           ),
         );
-        if (widget.initialTaskId != item.id) return row;
+        if (!_matchesInitialTask(item)) return row;
         if (!_initialTaskRevealScheduled) {
           _initialTaskRevealScheduled = true;
           WidgetsBinding.instance.addPostFrameCallback((_) {

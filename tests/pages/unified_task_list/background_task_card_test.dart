@@ -7,6 +7,7 @@ import 'package:stroom/models/ocr_batch_execution.dart';
 import 'package:stroom/pages/unified_task_list/background_task_card.dart';
 import 'package:stroom/providers/background_task_provider.dart';
 import 'package:stroom/providers/task_provider_shared.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 BackgroundTask _task(BackgroundTaskType type, String title) => BackgroundTask(
       id: title,
@@ -46,6 +47,10 @@ Future<void> _pumpCards(
 }
 
 void main() {
+  setUpAll(() {
+    VisibilityDetectorController.instance.updateInterval = Duration.zero;
+  });
+
   testWidgets('summary counts only successful OCR pages', (tester) async {
     final task = BackgroundTask(
         id: 'scan',

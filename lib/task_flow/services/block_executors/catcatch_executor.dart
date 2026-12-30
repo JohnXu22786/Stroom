@@ -117,6 +117,7 @@ Future<String> executeCatCatchBlock({
       taskId: taskId,
       videoFolder: videoFolder,
       audioFolder: audioFolder,
+      flowExecutionId: execId,
       flowManagedSelection: flowManagedSelection,
       deferSingleResourceSelection: deferSingleResourceSelection,
     );
