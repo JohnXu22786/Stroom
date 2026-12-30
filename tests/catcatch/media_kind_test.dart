@@ -307,6 +307,56 @@ void main() {
     }
   });
 
+  test('container probes stop at their total structural work budget', () async {
+    const containerBudget = 4096;
+
+    final aviSample = await aviFirstSampleChunk('audio_only.avi');
+    final avi = File(p.join(directory.path, 'many_chunks.avi'));
+    await avi.writeAsBytes(await aviWithMovieChunks(
+      'audio_only.avi',
+      [
+        for (var i = 0; i < containerBudget; i++)
+          ...riffFixtureChunk('JUNK', const []),
+        ...aviSample,
+      ],
+    ));
+    expect(await catCatchMediaKindFromPath(avi.path), CatCatchMediaKind.other,
+        reason: 'AVI sample scan is capped across movie chunks');
+
+    final flvBytes = await File(
+      p.join('tests', 'fixtures', 'catcatch', 'audio_only.flv'),
+    ).readAsBytes();
+    final flv = File(p.join(directory.path, 'many_tags.flv'));
+    final emptyScriptTag = [18, ...List<int>.filled(10, 0), 0, 0, 0, 11];
+    await flv.writeAsBytes([
+      ...flvBytes.sublist(0, 13),
+      for (var i = 0; i < containerBudget; i++) ...emptyScriptTag,
+      ...flvBytes.sublist(13),
+    ]);
+    expect(await catCatchMediaKindFromPath(flv.path), CatCatchMediaKind.other,
+        reason: 'FLV tag scan is capped across the whole file');
+
+    final mpeg = File(p.join(directory.path, 'many_packets.mpg'));
+    await mpeg.writeAsBytes(await mpegProgramWithPackets([
+      for (var i = 0; i < containerBudget; i++) mpegFixturePes(0xbf, [0]),
+      mpegFixturePes(0xc0, [0x0f, 0x55]),
+    ]));
+    expect(await catCatchMediaKindFromPath(mpeg.path), CatCatchMediaKind.other,
+        reason: 'MPEG packet scan is capped across the whole program');
+
+    final movBytes = await File(
+      p.join('tests', 'fixtures', 'catcatch', 'audio_only.mov'),
+    ).readAsBytes();
+    final mov = File(p.join(directory.path, 'many_boxes.mov'));
+    const freeBox = [0, 0, 0, 8, 102, 114, 101, 101];
+    await mov.writeAsBytes([
+      for (var i = 0; i < containerBudget; i++) ...freeBox,
+      ...movBytes,
+    ]);
+    expect(await catCatchMediaKindFromPath(mov.path), CatCatchMediaKind.other,
+        reason: 'QuickTime box scans share a total budget');
+  });
+
   for (final boundary in [
     'picture_start',
     'picture_header',

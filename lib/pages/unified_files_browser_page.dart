@@ -14,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
 
 import '../l10n/app_localizations.dart';
+import '../services/directory_library.dart';
 import '../services/directory_mode.dart';
 import '../utils/directory_file_kind.dart';
 import '../utils/directory_store.dart';
@@ -285,8 +286,8 @@ class _UnifiedFilesBrowserPageState
   Future<void> _load() async {
     final scan = ++_scan;
     try {
-      final snapshot =
-          await (await DirectoryMode.store('files')).scanSnapshot();
+      final store = await DirectoryMode.store('files');
+      final snapshot = await store.scanSnapshot();
       if (!mounted || scan != _scan) return;
       final miniPath = _miniAudioPath;
       final miniPlayer = _miniAudioPlayer;
@@ -296,9 +297,7 @@ class _UnifiedFilesBrowserPageState
               snapshot.files[miniPath] != _miniAudioStat);
       if (miniPath != null && !miniAudioChanged) {
         try {
-          miniAudioChanged =
-              await (await DirectoryMode.store('files')).version(miniPath) !=
-                  _miniAudioVersion;
+          miniAudioChanged = await store.version(miniPath) != _miniAudioVersion;
         } catch (_) {
           miniAudioChanged = true;
         }
@@ -313,6 +312,9 @@ class _UnifiedFilesBrowserPageState
       if (miniAudioChanged) {
         unawaited(_disposeMiniAudio());
       }
+      final audioOnlyPaths =
+          await DirectoryLibrary.audioOnlySharedContainerPaths(store, snapshot);
+      if (!mounted || scan != _scan) return;
       bool isPendingRenameTarget(String path) => _pendingRenameTargets.any(
             (target) => path == target || path.startsWith('$target/'),
           );
@@ -350,7 +352,8 @@ class _UnifiedFilesBrowserPageState
                 DirectoryFileKind.audio,
               ),
             )
-            .toSet();
+            .toSet()
+          ..addAll(audioOnlyPaths);
         _hasLoadedSnapshot = true;
         _isLoading = false;
         _thumbnailLoads.clear();
@@ -596,15 +599,9 @@ class _UnifiedFilesBrowserPageState
           DirectoryFileKind.image,
         );
       case _FilesFilter.videos:
-        return DirectoryFileKindClassifier.matches(
-          path,
-          DirectoryFileKind.video,
-        );
+        return _matchesKind(path, DirectoryFileKind.video);
       case _FilesFilter.audio:
-        return DirectoryFileKindClassifier.matches(
-          path,
-          DirectoryFileKind.audio,
-        );
+        return _matchesKind(path, DirectoryFileKind.audio);
       case _FilesFilter.text:
         return DirectoryFileKindClassifier.matches(
               path,
@@ -616,16 +613,18 @@ class _UnifiedFilesBrowserPageState
               path,
               DirectoryFileKind.image,
             ) &&
-            !DirectoryFileKindClassifier.matches(
-              path,
-              DirectoryFileKind.video,
-            ) &&
-            !DirectoryFileKindClassifier.matches(
-              path,
-              DirectoryFileKind.audio,
-            ) &&
+            !_matchesKind(path, DirectoryFileKind.video) &&
+            !_matchesKind(path, DirectoryFileKind.audio) &&
             !DirectoryFileKindClassifier.matches(path, DirectoryFileKind.text);
     }
+  }
+
+  bool _matchesKind(String path, DirectoryFileKind kind) {
+    return DirectoryFileKindClassifier.matches(
+      path,
+      kind,
+      audioPaths: _audioPaths,
+    );
   }
 
   int _compareNames(String a, String b) {
@@ -1869,6 +1868,7 @@ class _UnifiedFilesBrowserPageState
       sourceFolders: sources.where(_snapshot.folders.contains),
       sourceFiles: sources.where(_snapshot.files.containsKey),
       destinationFolder: destinationFolder,
+      audioPaths: _audioPaths,
     );
     if (!mounted || result.cancelled) return;
     if (result.error != null) {
@@ -2073,6 +2073,7 @@ class _UnifiedFilesBrowserPageState
           UnifiedFileAction.delete,
           source,
           protectedSources: sources,
+          audioPaths: _audioPaths,
         );
         plans.add((source, plan));
       }
@@ -2156,6 +2157,7 @@ class _UnifiedFilesBrowserPageState
         context,
         ref,
         relativePath: path,
+        audioPaths: _audioPaths,
         onChanged: _refresh.refresh,
       );
     } catch (_) {
@@ -4323,24 +4325,18 @@ class _UnifiedFilesBrowserPageState
   }
 
   IconData _icon(String path) {
-    if (DirectoryFileKindClassifier.matches(path, DirectoryFileKind.image)) {
-      return Icons.image_outlined;
-    }
-    if (DirectoryFileKindClassifier.matches(path, DirectoryFileKind.video)) {
-      return Icons.movie_outlined;
-    }
-    if (DirectoryFileKindClassifier.matches(path, DirectoryFileKind.audio)) {
-      return Icons.graphic_eq;
-    }
-    if (DirectoryFileKindClassifier.matches(path, DirectoryFileKind.text)) {
-      return Icons.description_outlined;
-    }
-    return Icons.insert_drive_file_outlined;
+    return switch (_kind(path)) {
+      DirectoryFileKind.image => Icons.image_outlined,
+      DirectoryFileKind.video => Icons.movie_outlined,
+      DirectoryFileKind.audio => Icons.graphic_eq,
+      DirectoryFileKind.text => Icons.description_outlined,
+      null => Icons.insert_drive_file_outlined,
+    };
   }
 
   DirectoryFileKind? _kind(String path) {
     for (final kind in DirectoryFileKind.values) {
-      if (DirectoryFileKindClassifier.matches(path, kind)) return kind;
+      if (_matchesKind(path, kind)) return kind;
     }
     return null;
   }

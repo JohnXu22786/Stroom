@@ -70,6 +70,50 @@ void main() {
     },
   );
 
+  test('audio-only AVI rename moves its text companion', () async {
+    final fixture =
+        await File('tests/fixtures/catcatch/audio_only.avi').readAsBytes();
+    await store.write('clip.avi', Uint8List.fromList(fixture));
+    await store.write('clip.avi.txt', Uint8List.fromList([65]));
+
+    final session = await UnifiedRenameAdapter.renamePaths({
+      'clip.avi': 'renamed.avi',
+    });
+
+    expect(await store.read('renamed.avi.txt'), [65]);
+    expect((await store.scanFiles()).containsKey('clip.avi.txt'), isFalse);
+    expect(session.changes.single.newPath, 'renamed.avi');
+  });
+
+  testWidgets('undo of audio-only AVI rename moves its text companion back',
+      (tester) async {
+    final fixture =
+        File('tests/fixtures/catcatch/audio_only.avi').readAsBytesSync();
+    late UnifiedRenameSession session;
+    await tester.runAsync(() async {
+      await store.write('clip.avi', Uint8List.fromList(fixture));
+      await store.write('clip.avi.txt', Uint8List.fromList([65]));
+      session = await UnifiedRenameAdapter.renamePaths({
+        'clip.avi': 'renamed.avi',
+      });
+    });
+    await tester.pumpWidget(_app(const SizedBox.shrink()));
+    await tester.runAsync(
+      () => session.undo(tester.element(find.byType(Scaffold))),
+    );
+    final result = await tester.runAsync(() async {
+      final files = await store.scanFiles();
+      return (
+        companion: files.containsKey('clip.avi.txt')
+            ? await store.read('clip.avi.txt')
+            : null,
+        renamedExists: files.containsKey('renamed.avi.txt'),
+      );
+    });
+    expect(result!.companion, [65]);
+    expect(result.renamedExists, isFalse);
+  });
+
   test('folder undo rejects newly added descendants', () async {
     await store.createFolder('source');
     final session = await UnifiedRenameAdapter.renamePaths({

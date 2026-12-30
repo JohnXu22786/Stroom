@@ -212,6 +212,31 @@ void main() {
     },
   );
 
+  test('probed audio-only containers keep companions through mutations',
+      () async {
+    await store.write('dest/clip.avi', data);
+    await store.write('dest/clip.avi.txt', other);
+    final audioPaths = {'dest/clip.avi'};
+
+    final renamePlan = await plan(
+      rename,
+      'dest/clip.avi',
+      destination: 'dest/renamed.avi',
+      audioPaths: audioPaths,
+    );
+    await renamePlan.commit();
+    expect(await store.read('dest/renamed.avi.txt'), other);
+    expect((await store.scanFiles()).containsKey('dest/clip.avi.txt'), isFalse);
+
+    final deletePlan = await plan(
+      delete,
+      'dest/renamed.avi',
+      audioPaths: {'dest/renamed.avi'},
+    );
+    await deletePlan.commit();
+    expect((await store.scanFiles()).keys, isEmpty);
+  });
+
   test(
     'replacement requires the exact confirmed individual file version',
     () async {

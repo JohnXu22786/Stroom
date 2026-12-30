@@ -26,6 +26,7 @@ Future<UnifiedTransferResult> showUnifiedTransfer(
   required Iterable<String> sourceFolders,
   required Iterable<String> sourceFiles,
   String? destinationFolder,
+  Set<String> audioPaths = const {},
 }) async {
   final completed = <String, String>{};
   final skipped = <String>[];
@@ -83,6 +84,7 @@ Future<UnifiedTransferResult> showUnifiedTransfer(
         source,
         destination: p.posix.join(folder, name),
         protectedSources: reserved,
+        audioPaths: audioPaths,
       );
       if (!context.mounted || !active()) return result(cancelled: true);
       if (plan.isFolder != folders.contains(source)) {
@@ -90,7 +92,11 @@ Future<UnifiedTransferResult> showUnifiedTransfer(
       }
 
       final audio = !plan.isFolder &&
-          DirectoryFileKindClassifier.matches(name, DirectoryFileKind.audio);
+          DirectoryFileKindClassifier.matches(
+            source,
+            DirectoryFileKind.audio,
+            audioPaths: audioPaths,
+          );
       var policy = UnifiedConflictPolicy.keepBoth;
       if (plan.hasConflict) {
         // The service checks on-disk siblings for replacement eligibility.

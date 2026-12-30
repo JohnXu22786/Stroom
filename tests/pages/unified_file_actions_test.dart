@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:file_picker_platform_interface/file_picker_platform_interface.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,17 +19,42 @@ import 'package:stroom/utils/image_manifest.dart';
 import 'package:stroom/utils/text_manifest.dart';
 
 import '../support/directory_fixtures.dart';
+import '../fake_file_picker.dart';
+
+class _TextImportPicker extends FilePickerPlatform {
+  _TextImportPicker(this.files);
+
+  final List<PlatformFile> files;
+
+  @override
+  Future<List<PlatformFile>> pickFiles({
+    String? dialogTitle,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileLoading,
+    int compressionQuality = 0,
+    AndroidOptions androidOptions = const AndroidOptions(),
+    DarwinOptions darwinOptions = const DarwinOptions(),
+    WindowsOptions windowsOptions = const WindowsOptions(),
+    LinuxOptions linuxOptions = const LinuxOptions(),
+    WebOptions webOptions = const WebOptions(),
+  }) async =>
+      files;
+}
 
 class _ActionsHarness extends ConsumerStatefulWidget {
   const _ActionsHarness({
     this.path,
     this.allowOpen = true,
+    this.currentFolder = 'Trips/day1',
     required this.onChanged,
     super.key,
   });
 
   final String? path;
   final bool allowOpen;
+  final String currentFolder;
   final Future<void> Function() onChanged;
 
   @override
@@ -49,7 +75,7 @@ class _ActionsHarnessState extends ConsumerState<_ActionsHarness> {
     final create = await UnifiedFileActions.createActions(
       context,
       ref,
-      currentFolder: 'Trips/day1',
+      currentFolder: widget.currentFolder,
       onChanged: widget.onChanged,
     );
     if (!mounted) return;
@@ -105,6 +131,7 @@ class _ActionsHarnessState extends ConsumerState<_ActionsHarness> {
 Widget _app({
   String? path,
   bool allowOpen = true,
+  String currentFolder = 'Trips/day1',
   Key? key,
   required Future<void> Function() onChanged,
 }) =>
@@ -116,6 +143,7 @@ Widget _app({
           key: key,
           path: path,
           allowOpen: allowOpen,
+          currentFolder: currentFolder,
           onChanged: onChanged,
         ),
       ),
@@ -188,6 +216,55 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('typed-open')));
     await tester.pumpAndSettle();
     expect(find.byType(TextPreviewEditPage), findsNothing);
+    expect(changes, 1);
+  });
+
+  testWidgets('text import preserves dotfiles and rejects invalid UTF-8', (
+    tester,
+  ) async {
+    await TextManifest.library.save(
+      '',
+      '.env',
+      '',
+      Uint8List.fromList(utf8.encode('MODE=existing')),
+    );
+    final originalPicker = FilePickerPlatform.instance;
+    addTearDown(() => FilePickerPlatform.instance = originalPicker);
+    FilePickerPlatform.instance = _TextImportPicker([
+      FakePlatformFile(
+        name: '.env',
+        bytes: Uint8List.fromList(utf8.encode('MODE=first')),
+      ),
+      FakePlatformFile(
+        name: '.env',
+        bytes: Uint8List.fromList(utf8.encode('MODE=second')),
+      ),
+      FakePlatformFile(
+        name: '.settings.txt',
+        bytes: Uint8List.fromList(utf8.encode('theme=dark')),
+      ),
+      FakePlatformFile(name: 'invalid.env', bytes: Uint8List.fromList([0xff])),
+    ]);
+    var changes = 0;
+    await tester.pumpWidget(
+      _app(
+        currentFolder: '',
+        onChanged: () async {
+          changes++;
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('create-8')));
+    await tester.pumpAndSettle();
+
+    final records = await TextManifest.library.records();
+    expect(records.map((record) => record.id),
+        unorderedEquals(['.env', ' (2).env', ' (3).env', '.settings.txt']));
+    expect(await TextManifest.readText('.env'), 'MODE=existing');
+    expect(await TextManifest.readText(' (2).env'), 'MODE=first');
+    expect(await TextManifest.readText(' (3).env'), 'MODE=second');
+    expect(await TextManifest.readText('.settings.txt'), 'theme=dark');
     expect(changes, 1);
   });
 
