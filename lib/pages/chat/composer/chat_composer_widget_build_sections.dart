@@ -143,15 +143,9 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     // from the global reasoning switch.
     final hasActiveEffort =
         reasoningEffortEnabled && effortParam?.isUsable == true;
-    final String reasoningLabel;
-    if (hasActiveEffort &&
-        effortParam != null &&
-        effortParam.paramName.trim().isNotEmpty &&
-        (reasoningParamValues[effortParam.paramName]?.isNotEmpty ?? false)) {
-      reasoningLabel = reasoningParamValues[effortParam.paramName]!;
-    } else {
-      reasoningLabel = AppLocalizations.of(context)!.chatReasoning;
-    }
+    final reasoningLabel = hasUsableReasoningToggle && !reasoningEnabled
+        ? 'off'
+        : 'effort';
 
     // ═══════════════════════════════════════════════════════════
     // Tool chip: accent color (indigo) when tools enabled, grey when disabled
@@ -171,8 +165,7 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
         : visibleEnabledTools.length;
 
     // ═══════════════════════════════════════════════════════════
-    // Custom params chip reflects both configured CustomParam values and
-    // reasoning extras, which remain available in this same panel.
+    // The custom params chip counts only configured CustomParam values.
     // ═══════════════════════════════════════════════════════════
     final customParamValues = ref.watch(customParamValuesProvider);
     final activeConfiguredCustomParamsCount = widget.customParams.where((
@@ -221,14 +214,12 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
             hasActiveReasoningCustomParams)
         ? Colors.purple
         : Colors.grey;
-    final activeCustomParamsCount =
-        activeConfiguredCustomParamsCount + activeReasoningCustomParamsCount;
-    final bool hasActiveCustomParams = activeCustomParamsCount > 0;
+    final bool hasActiveCustomParams = activeConfiguredCustomParamsCount > 0;
     final Color customParamsColor = hasActiveCustomParams
         ? toolAccentColor
         : Colors.grey;
     final int? customParamsBadgeCountOrNull = hasActiveCustomParams
-        ? activeCustomParamsCount
+        ? activeConfiguredCustomParamsCount
         : null;
 
     final l = AppLocalizations.of(context)!;
@@ -249,17 +240,6 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _SettingsChip(
-            icon: Icons.psychology_outlined,
-            label: l.chatReasoningSettings,
-            status: hasActiveReasoningToggle
-                ? l.providerEnabled
-                : l.providerDisabled,
-            color: hasActiveReasoningToggle ? Colors.purple : Colors.grey,
-            onTap: () =>
-                open(() => _showReasoningPanel(back: () => _openAddMenu())),
-          ),
-          const SizedBox(height: 8),
           _SettingsChip(
             icon: Icons.tune,
             label: l.chatCustomParameters,
@@ -372,12 +352,7 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                   label: reasoningLabel,
                   color: reasoningColor,
                   dropdown: true,
-                  onTap:
-                      hasActiveEffort &&
-                          effortParam != null &&
-                          effortParam.options.length > 1
-                      ? () => _showEffortSlider(effortParam, reasoningLabel)
-                      : _showReasoningPanel,
+                  onTap: _showReasoningPanel,
                 ),
               ),
             ],
