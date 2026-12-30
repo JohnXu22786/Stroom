@@ -95,6 +95,43 @@ void main() {
     expect(plan.files.last.companionPath, 'spoken (2).wav.txt');
   });
 
+  test('shared target reservations avoid file and folder ancestor conflicts',
+      () {
+    final plan = DirectoryMigrationPlan.build(
+      root: 'texts',
+      files: [
+        LegacyDirectoryFile(
+          id: 'nested-note',
+          folder: 'voice.wav.txt',
+          fileName: 'note.txt',
+          legacyStoragePath: 'texts/note.txt',
+          bytes: Uint8List.fromList([1]),
+        ),
+      ],
+      reservedFileTargets: const {'voice.wav.txt'},
+    );
+
+    expect(plan.files.single.path, 'voice.wav.txt (2)/note.txt');
+  });
+
+  test('shared target reservations normalize Unicode before allocation', () {
+    final plan = DirectoryMigrationPlan.build(
+      root: 'texts',
+      files: [
+        LegacyDirectoryFile(
+          id: 'decomposed-name',
+          folder: '',
+          fileName: 'cafe\u0301.txt',
+          legacyStoragePath: 'texts/legacy.txt',
+          bytes: Uint8List.fromList([1]),
+        ),
+      ],
+      reservedFileTargets: const {'café.txt'},
+    );
+
+    expect(plan.files.single.path, 'cafe\u0301 (2).txt');
+  });
+
   test('audio roots preserve ordinary unindexed text files', () {
     final plan = DirectoryMigrationPlan.build(
       root: 'tts_audio',

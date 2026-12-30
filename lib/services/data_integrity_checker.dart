@@ -1,6 +1,7 @@
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show debugPrint, kIsWeb, visibleForTesting;
 import 'package:flutter/services.dart' show MissingPluginException;
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart' as sqflite;
@@ -90,6 +91,11 @@ class _JsonChecksReadResult {
 class DataIntegrityChecker {
   DataIntegrityChecker._();
 
+  /// Allows startup storage failures to be exercised without relying on host
+  /// filesystem permissions, which differ across test runners.
+  @visibleForTesting
+  static Future<void> Function(String root)? debugScanDirectoryForTesting;
+
   static const _taskFiles = [
     'synthesis/tasks.json',
     'catcatch/tasks.json',
@@ -146,7 +152,9 @@ class DataIntegrityChecker {
         validateConversations: !prefsKeysRead.contains('conversations'),
       );
     }
+    Object? directoryValidationError;
     if (DirectoryMode.enabled) {
+      final scannedRoots = <String>{};
       for (final root in const [
         'pictures',
         'videos',
@@ -154,16 +162,17 @@ class DataIntegrityChecker {
         'tts_audio',
         'attachments',
       ]) {
+        final scanRoot = DirectoryMode.canonicalRoot(root);
+        if (!scannedRoots.add(scanRoot)) continue;
         try {
-          await (await DirectoryMode.store(root)).scanFiles();
+          final scan = debugScanDirectoryForTesting;
+          if (scan == null) {
+            await (await DirectoryMode.store(scanRoot)).scanFiles();
+          } else {
+            await scan(scanRoot);
+          }
         } catch (error) {
-          semanticIssues.add(
-            DataIntegrityIssue(
-              part: root,
-              message: 'Directory storage is unavailable: $error',
-              isCorruption: true,
-            ),
-          );
+          directoryValidationError ??= error;
         }
       }
     } else {
@@ -177,6 +186,10 @@ class DataIntegrityChecker {
           ),
         );
       }
+    }
+
+    if (DirectoryMode.enabled && directoryValidationError != null) {
+      throw StartupDataValidationUnavailable.storage(directoryValidationError);
     }
 
     return DataIntegrityReport([

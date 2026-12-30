@@ -6,8 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/services/data_integrity_checker.dart';
+import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/services/manifest_database.dart';
 import 'package:stroom/services/storage_service.dart';
+import 'package:stroom/services/startup_data_validation_unavailable.dart';
 import 'package:stroom/startup/startup_check_service.dart';
 import 'package:stroom/utils/web_file_store.dart';
 
@@ -24,6 +26,9 @@ void main() {
   });
 
   tearDown(() async {
+    DataIntegrityChecker.debugScanDirectoryForTesting = null;
+    DirectoryMode.enabled = false;
+    DirectoryMode.unified = false;
     // 清理本测试创建的脏数据文件
     for (final rel in [
       'synthesis/tasks.json',
@@ -211,6 +216,33 @@ void main() {
       await f.writeAsString('[]');
       final report = await DataIntegrityChecker.checkCurrentData();
       expect(report.hasCorruption, isFalse);
+    });
+
+    test('unreadable directory storage blocks validation as retryable',
+        () async {
+      DirectoryMode.enabled = true;
+      DataIntegrityChecker.debugScanDirectoryForTesting = (root) async {
+        throw FileSystemException('permission denied', root);
+      };
+
+      await expectLater(
+        DataIntegrityChecker.checkCurrentData(),
+        throwsA(isA<StartupDataValidationUnavailable>()),
+      );
+    });
+
+    test('unified directory storage is scanned once', () async {
+      DirectoryMode.enabled = true;
+      DirectoryMode.unified = true;
+      final scannedRoots = <String>[];
+      DataIntegrityChecker.debugScanDirectoryForTesting = (root) async {
+        scannedRoots.add(root);
+      };
+
+      final report = await DataIntegrityChecker.checkCurrentData();
+
+      expect(report.hasCorruption, isFalse);
+      expect(scannedRoots, ['files', 'attachments']);
     });
   });
 }

@@ -7,10 +7,12 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/services/app_log_service.dart';
+import 'package:stroom/services/data_integrity_checker.dart';
 import 'package:stroom/services/data_safety_manager.dart';
 import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/services/manifest_database.dart';
 import 'package:stroom/services/snapshot_service.dart';
+import 'package:stroom/services/startup_data_validation_unavailable.dart';
 import 'package:stroom/services/storage_service.dart';
 import 'package:stroom/utils/app_version.dart';
 import 'package:stroom/utils/file_manifest.dart';
@@ -120,6 +122,8 @@ void main() {
   });
 
   tearDown(() async {
+    DataIntegrityChecker.debugScanDirectoryForTesting = null;
+    DirectoryMode.enabled = false;
     SnapshotService.debugNow = null;
     PathProviderPlatform.instance = originalPathProvider;
     AppStorage.resetCache();
@@ -622,5 +626,45 @@ void main() {
 
       expect(await file.exists(), isTrue);
     });
+  });
+
+  test('directory scan failure does not start rollback or freeze data',
+      () async {
+    DirectoryMode.enabled = true;
+    DataIntegrityChecker.debugScanDirectoryForTesting = (root) async {
+      throw FileSystemException('Injected unreadable directory', root);
+    };
+
+    await expectLater(
+      DataSafetyManager.checkAndRepair(),
+      throwsA(isA<StartupDataValidationUnavailable>()),
+    );
+    expect((await DataSafetyManager.loadStatus()).isFrozen, isFalse);
+    expect(await SnapshotService.listSnapshots(), isEmpty);
+  });
+
+  test('validation failure after snapshot restore stays retryable', () async {
+    SharedPreferences.setMockInitialValues({
+      'conversations': '[{"id":"good_conv"}]',
+      'data_format_versions': '{"chat":1}',
+    });
+    expect(await SnapshotService.createSnapshot(force: true), isNotNull);
+    SharedPreferences.setMockInitialValues({
+      'conversations': '{broken',
+      'data_format_versions': '{"chat":1}',
+    });
+    DirectoryMode.enabled = true;
+    var scans = 0;
+    DataIntegrityChecker.debugScanDirectoryForTesting = (root) async {
+      scans++;
+      if (scans > 5)
+        throw FileSystemException('Injected late unreadable', root);
+    };
+
+    await expectLater(
+      DataSafetyManager.checkAndRepair(),
+      throwsA(isA<StartupDataValidationUnavailable>()),
+    );
+    expect((await DataSafetyManager.loadStatus()).isFrozen, isFalse);
   });
 }

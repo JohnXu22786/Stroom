@@ -10315,7 +10315,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get startupSafetyValidationUnavailable =>
-      '시작 데이터 안전 검사를 완료하지 못해 데이터를 보호하기 위해 앱 시작을 차단했습니다.\n\n브라우저 설정을 확인한 뒤 앱을 다시 여세요.';
+      '시작 데이터 안전 검사를 완료하지 못해 데이터를 보호하기 위해 앱 시작을 차단했습니다.\n\n앱 데이터 저장소에 접근할 수 있는지 또는 권한이 있는지 확인한 뒤 앱을 다시 여세요.';
 
   @override
   String startupSafetyCheckFailed(String detail) {
@@ -22349,7 +22349,7 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get startupSafetyValidationUnavailable =>
-      '시작 데이터 안전 검사를 완료하지 못해 데이터를 보호하기 위해 앱 시작을 차단했습니다.\n\n브라우저 설정을 확인한 뒤 앱을 다시 여세요.';
+      '시작 데이터 안전 검사를 완료하지 못해 데이터를 보호하기 위해 앱 시작을 차단했습니다.\n\n앱 데이터 저장소에 접근할 수 있는지 또는 권한이 있는지 확인한 뒤 앱을 다시 여세요.';
 
   @override
   String startupSafetyCheckFailed(String detail) {
