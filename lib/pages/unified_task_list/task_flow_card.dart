@@ -722,13 +722,16 @@ class _ExpandedContent extends ConsumerWidget {
           ),
         for (int i = 0; i < subTasks.length; i++) ...[
           if (i > 0) const Divider(height: 1, indent: 48, endIndent: 12),
-          _buildSubTaskCard(
-            subTasks[i],
-            catcatchTasks,
-            backgroundTasks,
-            synthesisTasks,
-            cs,
-            strings,
+          KeyedSubtree(
+            key: ValueKey('flow_step_${subTasks[i].id}'),
+            child: _buildSubTaskCard(
+              subTasks[i],
+              catcatchTasks,
+              backgroundTasks,
+              synthesisTasks,
+              cs,
+              strings,
+            ),
           ),
         ],
         const Divider(height: 1, indent: 12, endIndent: 12),
@@ -1198,30 +1201,17 @@ class _ExpandedContent extends ConsumerWidget {
     ColorScheme cs,
     AppLocalizations strings,
   ) {
-    final firstCatCatchStepId = subTasks
-        .where((step) => step.subTaskType == 'catcatch')
-        .firstOrNull
-        ?.id;
-    final otherStepTaskIds = subTasks
-        .where((step) => step.id != subTask.id)
-        .expand((step) => [
-              step.subTaskId,
-              ...step.childOperations
-                  .map((operation) => operation.taskId)
-                  .whereType<String>(),
-            ])
-        .where((id) => id.isNotEmpty)
-        .toSet();
+    final hasUniqueCatCatchStep = flowHasSingleMatchingStep(
+      subTasks,
+      'catcatch',
+      subTask.blockTypeKey,
+    );
     final childIds = <String>{
-      if (subTask.subTaskId.isNotEmpty) subTask.subTaskId,
-      ...subTask.childOperations
-          .map((child) => child.taskId)
-          .whereType<String>(),
-      if (subTask.id == firstCatCatchStepId)
+      ...flowSubTaskTaskIds(subTask),
+      if (hasUniqueCatCatchStep)
         ...tasks
-            .where((task) =>
-                task.metadata[flowTaskExecutionIdKey] == executionId &&
-                !otherStepTaskIds.contains(task.id))
+            .where(
+                (task) => task.metadata[flowTaskExecutionIdKey] == executionId)
             .map((task) => task.id),
     }.toList(growable: false);
     if (childIds.isNotEmpty) {
@@ -1291,24 +1281,18 @@ class _ExpandedContent extends ConsumerWidget {
     ColorScheme cs,
     AppLocalizations strings,
   ) {
-    final firstBackgroundStepId = subTasks
+    final matchingBackgroundSteps = subTasks
         .where((step) =>
             flowSubTaskMatchesType(step, 'background') &&
             step.blockTypeKey == subTask.blockTypeKey)
-        .firstOrNull
-        ?.id;
-    final otherStepTaskIds = subTasks
-        .where((step) => step.id != subTask.id)
-        .map((step) => step.subTaskId)
-        .where((id) => id.isNotEmpty)
-        .toSet();
+        .toList(growable: false);
+    final stepTaskIds = flowSubTaskTaskIds(subTask);
     final linkedTasks = tasks
         .where((task) =>
-            task.id == subTask.subTaskId ||
-            (subTask.id == firstBackgroundStepId &&
+            stepTaskIds.contains(task.id) ||
+            (matchingBackgroundSteps.length == 1 &&
                 task.flowExecutionId == executionId &&
-                task.type.name == subTask.blockTypeKey &&
-                !otherStepTaskIds.contains(task.id)))
+                task.type.name == subTask.blockTypeKey))
         .toList(growable: false);
     if (linkedTasks.isEmpty) return _buildFallbackCard(subTask, cs, strings);
     return Column(
@@ -1335,23 +1319,17 @@ class _ExpandedContent extends ConsumerWidget {
     ColorScheme cs,
     AppLocalizations strings,
   ) {
-    final firstSynthesisStepId = subTasks
+    final matchingSynthesisSteps = subTasks
         .where((step) =>
             flowSubTaskMatchesType(step, 'synthesis') &&
             step.blockTypeKey == subTask.blockTypeKey)
-        .firstOrNull
-        ?.id;
-    final otherStepTaskIds = subTasks
-        .where((step) => step.id != subTask.id)
-        .map((step) => step.subTaskId)
-        .where((id) => id.isNotEmpty)
-        .toSet();
+        .toList(growable: false);
+    final stepTaskIds = flowSubTaskTaskIds(subTask);
     final linkedTasks = tasks
         .where((task) =>
-            task.id == subTask.subTaskId ||
-            (subTask.id == firstSynthesisStepId &&
-                task.customParams?[flowTaskExecutionIdKey] == executionId &&
-                !otherStepTaskIds.contains(task.id)))
+            stepTaskIds.contains(task.id) ||
+            (matchingSynthesisSteps.length == 1 &&
+                task.customParams?[flowTaskExecutionIdKey] == executionId))
         .toList(growable: false);
     if (linkedTasks.isEmpty) return _buildFallbackCard(subTask, cs, strings);
     return Column(

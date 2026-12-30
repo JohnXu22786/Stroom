@@ -783,6 +783,127 @@ void main() {
     expect(find.text('Independent audio'), findsOneWidget);
   });
 
+  testWidgets('same-type flow steps keep their audio jobs separated',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final notifier = _InMemoryTaskFlowExecutionNotifier();
+    notifier.state = [
+      TaskFlowExecution(
+        id: 'two-audio-steps',
+        flowId: 'test-flow',
+        flowName: 'Two audio steps',
+        status: FlowExecutionStatus.completed,
+        createdAt: DateTime(2025, 6, 1),
+        subTasks: [
+          FlowSubTask(
+            id: 'audio-step-one',
+            blockTypeKey: 'audioSeparation',
+            blockLabel: 'First audio separation',
+            subTaskId: 'audio-one-last',
+            temporaryFileReferenceSubTaskIds: const ['audio-one-first'],
+            subTaskType: 'background',
+            status: TaskStatus.completed,
+          ),
+          FlowSubTask(
+            id: 'audio-step-two',
+            blockTypeKey: 'audioSeparation',
+            blockLabel: 'Second audio separation',
+            subTaskId: 'audio-two-last',
+            temporaryFileReferenceSubTaskIds: const ['audio-two-first'],
+            subTaskType: 'background',
+            status: TaskStatus.completed,
+          ),
+        ],
+      ),
+    ];
+    await pumpPageWithBackground(
+      tester,
+      [
+        for (final id in [
+          'audio-one-first',
+          'audio-one-last',
+          'audio-one-unmatched',
+          'audio-two-first',
+          'audio-two-last',
+          'audio-two-unmatched',
+        ])
+          BackgroundTask(
+            id: id,
+            flowExecutionId: 'two-audio-steps',
+            type: BackgroundTaskType.audioSeparation,
+            status: TaskStatus.completed,
+            title: id,
+          ),
+        BackgroundTask(
+          id: 'external-audio',
+          type: BackgroundTaskType.audioSeparation,
+          status: TaskStatus.completed,
+          title: 'Independent audio',
+        ),
+      ],
+      flowNotifier: notifier,
+      initialTaskId: 'audio-two-first',
+      initialTaskSource: NotificationSource.backgroundTask,
+    );
+    await tester.pumpAndSettle();
+
+    final firstStep = find.byKey(const ValueKey('flow_step_audio-step-one'));
+    final secondStep = find.byKey(const ValueKey('flow_step_audio-step-two'));
+    for (final id in ['audio-one-first', 'audio-one-last']) {
+      expect(
+        find.descendant(
+          of: firstStep,
+          matching: find.byKey(ValueKey('bg_$id')),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: secondStep,
+          matching: find.byKey(ValueKey('bg_$id')),
+        ),
+        findsNothing,
+      );
+    }
+    for (final id in ['audio-two-first', 'audio-two-last']) {
+      expect(
+        find.descendant(
+          of: secondStep,
+          matching: find.byKey(ValueKey('bg_$id')),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: firstStep,
+          matching: find.byKey(ValueKey('bg_$id')),
+        ),
+        findsNothing,
+      );
+    }
+    expect(find.text('Independent audio'), findsOneWidget);
+    expect(
+      find.ancestor(
+        of: find.byKey(const ValueKey('bg_external-audio')),
+        matching: find.byKey(const ValueKey('two-audio-steps')),
+      ),
+      findsNothing,
+    );
+    for (final id in ['audio-one-unmatched', 'audio-two-unmatched']) {
+      expect(find.byKey(ValueKey(id)), findsOneWidget);
+      expect(
+        find.ancestor(
+          of: find.byKey(ValueKey(id)),
+          matching: find.byKey(const ValueKey('two-audio-steps')),
+        ),
+        findsNothing,
+      );
+    }
+  });
+
   testWidgets('CatCatch tasks are rendered only under their owning flow step',
       (tester) async {
     final notifier = _InMemoryTaskFlowExecutionNotifier();

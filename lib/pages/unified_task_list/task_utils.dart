@@ -24,6 +24,28 @@ bool flowSubTaskMatchesType(FlowSubTask step, String taskType) =>
         ? step.subTaskType == 'background' || step.subTaskType == 'chat'
         : step.subTaskType == taskType;
 
+Set<String> flowSubTaskTaskIds(FlowSubTask step) => {
+      if (step.subTaskId.isNotEmpty) step.subTaskId,
+      ...step.temporaryFileReferenceSubTaskIds.where((id) => id.isNotEmpty),
+      if (step.subTaskType == 'catcatch')
+        ...step.childOperations
+            .map((operation) => operation.taskId)
+            .whereType<String>()
+            .where((id) => id.isNotEmpty),
+    };
+
+bool flowHasSingleMatchingStep(
+  Iterable<FlowSubTask> subTasks,
+  String taskType,
+  String blockTypeKey,
+) =>
+    subTasks
+        .where((step) =>
+            flowSubTaskMatchesType(step, taskType) &&
+            step.blockTypeKey == blockTypeKey)
+        .length ==
+    1;
+
 /// IDs currently owned by task flows for one user-visible task category.
 /// Child operation IDs are CatCatch downloads and must not claim IDs from
 /// unrelated background or synthesis tasks.
@@ -40,16 +62,13 @@ Set<String> flowOwnedTaskIds(
   bool parentOwnsTaskType(String? parentId, String type, String blockTypeKey) {
     final execution = executionById[parentId];
     return execution != null &&
-        execution.subTasks.any((step) =>
-            flowSubTaskMatchesType(step, type) &&
-            step.blockTypeKey == blockTypeKey);
+        flowHasSingleMatchingStep(execution.subTasks, type, blockTypeKey);
   }
 
   return {
     for (final execution in executions)
       for (final step in execution.subTasks)
-        if (flowSubTaskMatchesType(step, taskType) && step.subTaskId.isNotEmpty)
-          step.subTaskId,
+        if (flowSubTaskMatchesType(step, taskType)) ...flowSubTaskTaskIds(step),
     if (taskType == 'catcatch')
       for (final execution in executions)
         for (final step in execution.subTasks)
