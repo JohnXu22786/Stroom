@@ -718,6 +718,7 @@ class _CapabilityDetailPane extends ConsumerWidget {
         Card(
           margin: EdgeInsets.zero,
           color: theme.colorScheme.surfaceContainerLow,
+          clipBehavior: Clip.antiAlias,
           child: SwitchListTile(
             secondary: Icon(
               skill == null
@@ -771,6 +772,7 @@ class _CapabilityDetailPane extends ConsumerWidget {
         Card(
           margin: EdgeInsets.zero,
           color: theme.colorScheme.surfaceContainerLow,
+          clipBehavior: Clip.antiAlias,
           child: Column(
             children: [
               for (var index = 0; index < assistants.length; index++) ...[
