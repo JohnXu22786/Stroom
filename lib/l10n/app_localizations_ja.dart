@@ -12804,6 +12804,42 @@ class AppLocalizationsJa extends AppLocalizations {
   String skillFailedLabel(String name) {
     return 'スキルの読み込みに失敗 · $name';
   }
+
+  @override
+  String get chatJumpTitle => 'ジャンプ';
+
+  @override
+  String get chatJumpMessages => 'メッセージ';
+
+  @override
+  String get chatJumpParagraphs => '段落';
+
+  @override
+  String get chatJumpAll => 'すべて';
+
+  @override
+  String get chatJumpUser => 'ユーザー';
+
+  @override
+  String get chatJumpAssistant => 'アシスタント';
+
+  @override
+  String get chatJumpFirst => '最初のメッセージ';
+
+  @override
+  String get chatJumpPrevious => '前のメッセージ';
+
+  @override
+  String get chatJumpNext => '次のメッセージ';
+
+  @override
+  String get chatJumpLast => '最後のメッセージ';
+
+  @override
+  String get chatJumpLoadFailed => 'メッセージ履歴を読み込めませんでした。もう一度お試しください。';
+
+  @override
+  String get chatNoTextMessage => 'テキストなし';
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -25605,4 +25641,40 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String skillFailedLabel(String name) {
     return 'スキルの読み込みに失敗 · $name';
   }
+
+  @override
+  String get chatJumpTitle => 'ジャンプ';
+
+  @override
+  String get chatJumpMessages => 'メッセージ';
+
+  @override
+  String get chatJumpParagraphs => '段落';
+
+  @override
+  String get chatJumpAll => 'すべて';
+
+  @override
+  String get chatJumpUser => 'ユーザー';
+
+  @override
+  String get chatJumpAssistant => 'アシスタント';
+
+  @override
+  String get chatJumpFirst => '最初のメッセージ';
+
+  @override
+  String get chatJumpPrevious => '前のメッセージ';
+
+  @override
+  String get chatJumpNext => '次のメッセージ';
+
+  @override
+  String get chatJumpLast => '最後のメッセージ';
+
+  @override
+  String get chatJumpLoadFailed => 'メッセージ履歴を読み込めませんでした。もう一度お試しください。';
+
+  @override
+  String get chatNoTextMessage => 'テキストなし';
 }

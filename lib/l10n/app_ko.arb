@@ -7581,5 +7581,17 @@
   "capabilitiesAssistantDisabled": "이 어시스턴트에서 끔",
   "capabilitiesDisabledGlobally": "전체 사용 중지",
   "skillLoadedLabel": "스킬 로드 완료 · {name}",
-  "skillFailedLabel": "스킬 로드 실패 · {name}"
+  "skillFailedLabel": "스킬 로드 실패 · {name}",
+  "chatJumpTitle": "이동",
+  "chatJumpMessages": "메시지",
+  "chatJumpParagraphs": "단락",
+  "chatJumpAll": "전체",
+  "chatJumpUser": "사용자",
+  "chatJumpAssistant": "어시스턴트",
+  "chatJumpFirst": "첫 메시지",
+  "chatJumpPrevious": "이전 메시지",
+  "chatJumpNext": "다음 메시지",
+  "chatJumpLast": "마지막 메시지",
+  "chatJumpLoadFailed": "메시지 기록을 불러오지 못했습니다. 다시 시도하세요.",
+  "chatNoTextMessage": "텍스트 없음"
 }

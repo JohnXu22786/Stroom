@@ -13331,6 +13331,43 @@ class AppLocalizationsPt extends AppLocalizations {
   String skillFailedLabel(String name) {
     return 'Falha ao carregar habilidade · $name';
   }
+
+  @override
+  String get chatJumpTitle => 'Ir para';
+
+  @override
+  String get chatJumpMessages => 'Mensagens';
+
+  @override
+  String get chatJumpParagraphs => 'Parágrafos';
+
+  @override
+  String get chatJumpAll => 'Todos';
+
+  @override
+  String get chatJumpUser => 'Usuário';
+
+  @override
+  String get chatJumpAssistant => 'Assistente';
+
+  @override
+  String get chatJumpFirst => 'Primeira mensagem';
+
+  @override
+  String get chatJumpPrevious => 'Mensagem anterior';
+
+  @override
+  String get chatJumpNext => 'Próxima mensagem';
+
+  @override
+  String get chatJumpLast => 'Última mensagem';
+
+  @override
+  String get chatJumpLoadFailed =>
+      'Não foi possível carregar o histórico de mensagens. Tente novamente.';
+
+  @override
+  String get chatNoTextMessage => 'Sem texto';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -26660,4 +26697,41 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String skillFailedLabel(String name) {
     return 'Falha ao carregar habilidade · $name';
   }
+
+  @override
+  String get chatJumpTitle => 'Ir para';
+
+  @override
+  String get chatJumpMessages => 'Mensagens';
+
+  @override
+  String get chatJumpParagraphs => 'Parágrafos';
+
+  @override
+  String get chatJumpAll => 'Todos';
+
+  @override
+  String get chatJumpUser => 'Usuário';
+
+  @override
+  String get chatJumpAssistant => 'Assistente';
+
+  @override
+  String get chatJumpFirst => 'Primeira mensagem';
+
+  @override
+  String get chatJumpPrevious => 'Mensagem anterior';
+
+  @override
+  String get chatJumpNext => 'Próxima mensagem';
+
+  @override
+  String get chatJumpLast => 'Última mensagem';
+
+  @override
+  String get chatJumpLoadFailed =>
+      'Não foi possível carregar o histórico de mensagens. Tente novamente.';
+
+  @override
+  String get chatNoTextMessage => 'Sem texto';
 }

@@ -12476,6 +12476,42 @@ class AppLocalizationsZh extends AppLocalizations {
   String skillFailedLabel(String name) {
     return '技能加载失败 · $name';
   }
+
+  @override
+  String get chatJumpTitle => '跳转';
+
+  @override
+  String get chatJumpMessages => '消息';
+
+  @override
+  String get chatJumpParagraphs => '段落';
+
+  @override
+  String get chatJumpAll => '全部';
+
+  @override
+  String get chatJumpUser => '用户';
+
+  @override
+  String get chatJumpAssistant => '助手';
+
+  @override
+  String get chatJumpFirst => '第一条消息';
+
+  @override
+  String get chatJumpPrevious => '上一条消息';
+
+  @override
+  String get chatJumpNext => '下一条消息';
+
+  @override
+  String get chatJumpLast => '最后一条消息';
+
+  @override
+  String get chatJumpLoadFailed => '无法加载消息记录，请重试。';
+
+  @override
+  String get chatNoTextMessage => '无文本';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -24912,4 +24948,40 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String skillFailedLabel(String name) {
     return '技能加载失败 · $name';
   }
+
+  @override
+  String get chatJumpTitle => '跳转';
+
+  @override
+  String get chatJumpMessages => '消息';
+
+  @override
+  String get chatJumpParagraphs => '段落';
+
+  @override
+  String get chatJumpAll => '全部';
+
+  @override
+  String get chatJumpUser => '用户';
+
+  @override
+  String get chatJumpAssistant => '助手';
+
+  @override
+  String get chatJumpFirst => '第一条消息';
+
+  @override
+  String get chatJumpPrevious => '上一条消息';
+
+  @override
+  String get chatJumpNext => '下一条消息';
+
+  @override
+  String get chatJumpLast => '最后一条消息';
+
+  @override
+  String get chatJumpLoadFailed => '无法加载消息记录，请重试。';
+
+  @override
+  String get chatNoTextMessage => '无文本';
 }

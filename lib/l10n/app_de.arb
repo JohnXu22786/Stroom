@@ -7581,5 +7581,17 @@
   "capabilitiesAssistantDisabled": "Für diesen Assistenten deaktiviert",
   "capabilitiesDisabledGlobally": "Global deaktiviert",
   "skillLoadedLabel": "Fähigkeit geladen · {name}",
-  "skillFailedLabel": "Laden fehlgeschlagen · {name}"
+  "skillFailedLabel": "Laden fehlgeschlagen · {name}",
+  "chatJumpTitle": "Springen",
+  "chatJumpMessages": "Nachrichten",
+  "chatJumpParagraphs": "Absätze",
+  "chatJumpAll": "Alle",
+  "chatJumpUser": "Nutzer",
+  "chatJumpAssistant": "Assistent",
+  "chatJumpFirst": "Erster",
+  "chatJumpPrevious": "Zurück",
+  "chatJumpNext": "Weiter",
+  "chatJumpLast": "Letzter",
+  "chatJumpLoadFailed": "Der Nachrichtenverlauf konnte nicht geladen werden. Bitte erneut versuchen.",
+  "chatNoTextMessage": "Kein Text"
 }

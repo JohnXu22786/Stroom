@@ -13334,6 +13334,43 @@ class AppLocalizationsDe extends AppLocalizations {
   String skillFailedLabel(String name) {
     return 'Laden fehlgeschlagen · $name';
   }
+
+  @override
+  String get chatJumpTitle => 'Springen';
+
+  @override
+  String get chatJumpMessages => 'Nachrichten';
+
+  @override
+  String get chatJumpParagraphs => 'Absätze';
+
+  @override
+  String get chatJumpAll => 'Alle';
+
+  @override
+  String get chatJumpUser => 'Nutzer';
+
+  @override
+  String get chatJumpAssistant => 'Assistent';
+
+  @override
+  String get chatJumpFirst => 'Erster';
+
+  @override
+  String get chatJumpPrevious => 'Zurück';
+
+  @override
+  String get chatJumpNext => 'Weiter';
+
+  @override
+  String get chatJumpLast => 'Letzter';
+
+  @override
+  String get chatJumpLoadFailed =>
+      'Der Nachrichtenverlauf konnte nicht geladen werden. Bitte erneut versuchen.';
+
+  @override
+  String get chatNoTextMessage => 'Kein Text';
 }
 
 /// The translations for German, as used in Germany (`de_DE`).
@@ -26665,4 +26702,41 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   String skillFailedLabel(String name) {
     return 'Laden fehlgeschlagen · $name';
   }
+
+  @override
+  String get chatJumpTitle => 'Springen';
+
+  @override
+  String get chatJumpMessages => 'Nachrichten';
+
+  @override
+  String get chatJumpParagraphs => 'Absätze';
+
+  @override
+  String get chatJumpAll => 'Alle';
+
+  @override
+  String get chatJumpUser => 'Nutzer';
+
+  @override
+  String get chatJumpAssistant => 'Assistent';
+
+  @override
+  String get chatJumpFirst => 'Erster';
+
+  @override
+  String get chatJumpPrevious => 'Zurück';
+
+  @override
+  String get chatJumpNext => 'Weiter';
+
+  @override
+  String get chatJumpLast => 'Letzter';
+
+  @override
+  String get chatJumpLoadFailed =>
+      'Der Nachrichtenverlauf konnte nicht geladen werden. Bitte erneut versuchen.';
+
+  @override
+  String get chatNoTextMessage => 'Kein Text';
 }

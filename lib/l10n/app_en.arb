@@ -7612,5 +7612,17 @@
         "type": "String"
       }
     }
-  }
+  },
+  "chatJumpTitle": "Jump",
+  "chatJumpMessages": "Messages",
+  "chatJumpParagraphs": "Paragraphs",
+  "chatJumpAll": "All",
+  "chatJumpUser": "User",
+  "chatJumpAssistant": "Assistant",
+  "chatJumpFirst": "First message",
+  "chatJumpPrevious": "Previous message",
+  "chatJumpNext": "Next message",
+  "chatJumpLast": "Last message",
+  "chatJumpLoadFailed": "Could not load message history. Try again.",
+  "chatNoTextMessage": "No text"
 }

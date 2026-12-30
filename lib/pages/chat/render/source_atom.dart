@@ -8,10 +8,14 @@ class SourceAtom extends StatelessWidget {
     super.key,
     required this.child,
     required this.selectedText,
+    this.codeSource,
+    this.isDisplayFormula = false,
   });
 
   final Widget child;
   final String selectedText;
+  final String? codeSource;
+  final bool isDisplayFormula;
 
   @override
   Widget build(BuildContext context) {
@@ -24,6 +28,8 @@ class SourceAtom extends StatelessWidget {
       child: _SourceAtom(
         registrar: registrar,
         selectedText: selectedText,
+        codeSource: codeSource,
+        isDisplayFormula: isDisplayFormula,
         child: child,
       ),
     );
@@ -35,27 +41,32 @@ class _SourceAtom extends SingleChildRenderObjectWidget {
     required this.registrar,
     required Widget child,
     required this.selectedText,
+    required this.codeSource,
+    required this.isDisplayFormula,
   }) : super(child: child);
 
   final SelectionRegistrar registrar;
   final String selectedText;
+  final String? codeSource;
+  final bool isDisplayFormula;
   @override
   RenderSourceAtom createRenderObject(BuildContext context) {
     return RenderSourceAtom(
       DefaultSelectionStyle.of(context).selectionColor!,
       registrar,
       selectedText,
+      codeSource: codeSource,
+      isDisplayFormula: isDisplayFormula,
     );
   }
 
   @override
-  void updateRenderObject(
-    BuildContext context,
-    RenderSourceAtom renderObject,
-  ) {
+  void updateRenderObject(BuildContext context, RenderSourceAtom renderObject) {
     renderObject
       ..selectionColor = DefaultSelectionStyle.of(context).selectionColor!
       ..selectedText = selectedText
+      ..codeSource = codeSource
+      ..isDisplayFormula = isDisplayFormula
       ..registrar = registrar;
   }
 }
@@ -65,9 +76,11 @@ class RenderSourceAtom extends RenderProxyBox
   RenderSourceAtom(
     Color selectionColor,
     SelectionRegistrar registrar,
-    this.selectedText,
-  )   : _selectionColor = selectionColor,
-        _geometry = ValueNotifier<SelectionGeometry>(_noSelection) {
+    this.selectedText, {
+    this.codeSource,
+    this.isDisplayFormula = false,
+  }) : _selectionColor = selectionColor,
+       _geometry = ValueNotifier<SelectionGeometry>(_noSelection) {
     this.registrar = registrar;
     _geometry
       ..addListener(markNeedsPaint)
@@ -75,6 +88,8 @@ class RenderSourceAtom extends RenderProxyBox
   }
 
   String selectedText;
+  String? codeSource;
+  bool isDisplayFormula;
 
   static const SelectionGeometry _noSelection = SelectionGeometry(
     status: SelectionStatus.none,
@@ -151,10 +166,12 @@ class RenderSourceAtom extends RenderProxyBox
       _geometry.value = SelectionGeometry(
         status: SelectionStatus.uncollapsed,
         hasContent: true,
-        startSelectionPoint:
-            isReversed ? secondSelectionPoint : firstSelectionPoint,
-        endSelectionPoint:
-            isReversed ? firstSelectionPoint : secondSelectionPoint,
+        startSelectionPoint: isReversed
+            ? secondSelectionPoint
+            : firstSelectionPoint,
+        endSelectionPoint: isReversed
+            ? firstSelectionPoint
+            : secondSelectionPoint,
         selectionRects: <Rect>[selectionRect],
       );
     }
@@ -206,8 +223,9 @@ class RenderSourceAtom extends RenderProxyBox
           }
         }
         // Move the corresponding selection edge.
-        final Offset newOffset =
-            extendSelectionEvent.forward ? Offset.infinite : Offset.zero;
+        final Offset newOffset = extendSelectionEvent.forward
+            ? Offset.infinite
+            : Offset.zero;
         if (extendSelectionEvent.isEnd) {
           if (newOffset == _end) {
             result = extendSelectionEvent.forward
@@ -320,10 +338,7 @@ class RenderSourceAtom extends RenderProxyBox
     final Paint selectionPaint = Paint()
       ..style = PaintingStyle.fill
       ..color = _selectionColor;
-    context.canvas.drawRect(
-      paintBounds.shift(offset),
-      selectionPaint,
-    );
+    context.canvas.drawRect(paintBounds.shift(offset), selectionPaint);
 
     // Push the layer links if any.
     if (_startHandle != null) {
