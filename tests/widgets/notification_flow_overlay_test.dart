@@ -342,9 +342,8 @@ void main() {
     expect(collapsingRect.width, lessThan(tester.view.physicalSize.width - 32));
     expect(find.byKey(const ValueKey('notification-surface-morph')),
         findsOneWidget);
-    expect(find.byIcon(Icons.keyboard_arrow_up), findsOneWidget);
     expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 180));
+    await tester.pump(const Duration(milliseconds: 320));
     expect(
         find.byKey(const ValueKey('notification-surface-morph')), findsNothing);
     expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
@@ -378,6 +377,90 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('single and multi collapse keep a continuous header and shape',
+      (tester) async {
+    for (final multi in [false, true]) {
+      final container = await _pumpOverlay(
+        tester,
+        viewport: const Size(360, 720),
+      );
+      await _announce(
+        tester,
+        container,
+        _payload('continuity:1', 'Continuity title'),
+      );
+      if (multi) {
+        await _announce(
+          tester,
+          container,
+          _payload('continuity:2', 'Second continuity title'),
+        );
+      }
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
+      await tester.pumpAndSettle();
+      final sourceTitleCenters = [
+        find.text('Continuity title'),
+        find.text('Second continuity title'),
+      ]
+          .where((finder) => finder.evaluate().isNotEmpty)
+          .map(tester.getCenter)
+          .toList();
+      await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
+      await tester.pump();
+      final sharedTitle = find.text(
+        find.text('Continuity title').evaluate().isNotEmpty
+            ? 'Continuity title'
+            : 'Second continuity title',
+      );
+      var previousTitleCenter = tester.getCenter(sharedTitle);
+      expect(
+        sourceTitleCenters.any(
+          (center) => (previousTitleCenter - center).distance < 40,
+        ),
+        isTrue,
+      );
+
+      var previous = tester.getRect(
+        find.byKey(const ValueKey('notification-surface-morph')),
+      );
+      for (var frame = 0; frame < 12; frame++) {
+        await tester.pump(const Duration(milliseconds: 40));
+        final morph = find.byKey(const ValueKey('notification-surface-morph'));
+        expect(morph, findsOneWidget);
+        final rect = tester.getRect(morph);
+        expect(rect.width, lessThan(previous.width + .1));
+        expect(rect.height, lessThan(previous.height + .1));
+        expect(previous.height - rect.height, lessThan(160));
+        previous = rect;
+
+        final sourceOpacity = tester
+            .widget<Opacity>(
+              find.byKey(const ValueKey('notification-collapse-source')),
+            )
+            .opacity;
+        final targetOpacity = tester
+            .widget<Opacity>(
+              find.byKey(const ValueKey('notification-collapse-target')),
+            )
+            .opacity;
+        expect(sourceOpacity, inInclusiveRange(0, 1));
+        expect(targetOpacity, closeTo(1, .001));
+        expect(
+          find.text('Continuity title').evaluate().length +
+              find.text('Second continuity title').evaluate().length,
+          1,
+        );
+        final titleCenter = tester.getCenter(sharedTitle);
+        expect((titleCenter - previousTitleCenter).distance, lessThan(30));
+        previousTitleCenter = titleCenter;
+        expect(tester.takeException(), isNull);
+      }
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+    }
   });
 
   testWidgets('a second arrival never overflows a narrow island',
@@ -765,7 +848,7 @@ void main() {
     expect(container.read(notificationInboxProvider), hasLength(1));
     await tester.tapAt(const Offset(2, 2));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();

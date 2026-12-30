@@ -66,12 +66,14 @@ class _NotificationFlowOverlayState
   Rect? _morphFrom;
   Rect? _morphTo;
   Rect? _bannerBounds;
+  Offset? _morphHeaderFromCenter;
   bool _morphToBanner = true;
   bool _morphFromBall = false;
   bool _morphActive = false;
   bool _justCollapsedToIsland = false;
   bool _collapseAfterOpen = false;
   final _bannerMeasureKey = GlobalKey();
+  final _collapseHeaderMeasureKey = GlobalKey();
   bool _draggingBall = false;
   bool _hasBall = false;
   bool _pendingIsland = false;
@@ -382,6 +384,7 @@ class _NotificationFlowOverlayState
     setState(() {
       _morphActive = false;
       _morphItems = null;
+      _morphHeaderFromCenter = null;
       _mode = toBanner ? _OverlayMode.banner : _OverlayMode.island;
       _justCollapsedToIsland = !toBanner;
       if (toBanner && _collapseAfterOpen) {
@@ -418,6 +421,13 @@ class _NotificationFlowOverlayState
     final islandWidth = math.min(_islandWidth, size.width - 24);
     final currentBanner =
         _bannerMeasureKey.currentContext?.findRenderObject() as RenderBox?;
+    final currentHeader = _collapseHeaderMeasureKey.currentContext
+        ?.findRenderObject() as RenderBox?;
+    final headerCenter = currentHeader != null && currentHeader.hasSize
+        ? currentHeader.localToGlobal(
+            Offset(currentHeader.size.width / 2, currentHeader.size.height / 2),
+          )
+        : null;
     final bannerBounds = currentBanner != null && currentBanner.hasSize
         ? Rect.fromLTWH(
             (size.width - currentBanner.size.width) / 2,
@@ -433,12 +443,13 @@ class _NotificationFlowOverlayState
           (size.width - islandWidth) / 2, top, islandWidth, _islandHeight);
       _morphToBanner = false;
       _morphActive = true;
+      _morphHeaderFromCenter = headerCenter;
       _mode = _OverlayMode.hidden;
       _dragOffset = Offset.zero;
     });
     _surfaceMorph.duration = _animationDuration == Duration.zero
         ? Duration.zero
-        : const Duration(milliseconds: 350);
+        : const Duration(milliseconds: 480);
     if (_animationDuration == Duration.zero) {
       _surfaceMorph.value = 1;
       _completeSurfaceMorph();
@@ -452,6 +463,7 @@ class _NotificationFlowOverlayState
     _surfaceMorph.stop();
     _morphActive = false;
     _morphItems = null;
+    _morphHeaderFromCenter = null;
     _collapseAfterOpen = false;
   }
 
@@ -489,7 +501,14 @@ class _NotificationFlowOverlayState
       child: SizedBox(
         width: bounds.width,
         height: bounds.height,
-        child: _buildBanner(items, strings, colorScheme, size, bottomInset),
+        child: _buildBanner(
+          items,
+          strings,
+          colorScheme,
+          size,
+          bottomInset,
+          hideCollapseHeader: !_morphToBanner,
+        ),
       ),
     );
   }
@@ -663,7 +682,7 @@ class _NotificationFlowOverlayState
     _animationDuration = reduceMotion ? Duration.zero : _flightDuration;
     _surfaceMorph.duration = _animationDuration == Duration.zero
         ? Duration.zero
-        : Duration(milliseconds: _morphToBanner ? 440 : 350);
+        : Duration(milliseconds: _morphToBanner ? 440 : 480);
 
     ref.listen(inAppNotificationsEnabledProvider, (previous, enabled) {
       if (!enabled && !_previewActive) {
@@ -939,15 +958,54 @@ class _NotificationFlowOverlayState
             AnimatedBuilder(
               animation: _surfaceMorph,
               builder: (context, _) {
-                final t = Curves.easeInOutCubicEmphasized
-                    .transform(_surfaceMorph.value);
-                final rect = Rect.lerp(_morphFrom, _morphTo, t)!;
+                final progress = _surfaceMorph.value;
+                final t = _morphToBanner
+                    ? Curves.easeInOutCubicEmphasized.transform(progress)
+                    : Curves.easeOutCubic.transform(progress);
+                final heightT = Curves.easeOutCubic
+                    .transform((progress / .88).clamp(0.0, 1.0));
+                final widthT = Curves.easeOutCubic
+                    .transform(((progress - .08) / .92).clamp(0.0, 1.0));
+                final rect = _morphToBanner
+                    ? Rect.lerp(_morphFrom, _morphTo, t)!
+                    : Rect.fromCenter(
+                        center: Offset(
+                          _morphFrom!.center.dx +
+                              (_morphTo!.center.dx - _morphFrom!.center.dx) *
+                                  widthT,
+                          _morphFrom!.center.dy +
+                              (_morphTo!.center.dy - _morphFrom!.center.dy) *
+                                  heightT,
+                        ),
+                        width: _morphFrom!.width +
+                            (_morphTo!.width - _morphFrom!.width) * widthT,
+                        height: _morphFrom!.height +
+                            (_morphTo!.height - _morphFrom!.height) * heightT,
+                      );
+                final headerRect = !_morphToBanner
+                    ? Rect.fromCenter(
+                        center: Offset.lerp(
+                          _morphHeaderFromCenter ??
+                              Offset(_morphFrom!.center.dx,
+                                  _morphFrom!.top + _islandHeight / 2),
+                          _morphTo!.center,
+                          t,
+                        )!,
+                        width: _morphFrom!.width +
+                            (_morphTo!.width - _morphFrom!.width) * widthT,
+                        height: _islandHeight,
+                      )
+                    : rect;
                 final sourceRadius = _morphFromBall ? 28.0 : 32.0;
                 final radius = _morphToBanner
                     ? sourceRadius + (22 - sourceRadius) * t
                     : 22 + (32 - 22) * t;
-                final sourceFade = ((t - .1) / .35).clamp(0.0, 1.0);
-                final bannerFade = ((t - .5) / .5).clamp(0.0, 1.0);
+                final sourceFade = _morphToBanner
+                    ? ((t - .1) / .35).clamp(0.0, 1.0)
+                    : t;
+                final bannerFade = _morphToBanner
+                    ? ((t - .5) / .5).clamp(0.0, 1.0)
+                    : 1.0;
                 final sourceColor = _morphToBanner && _morphFromBall
                     ? colorScheme.primaryContainer
                     : colorScheme.surfaceContainerHigh;
@@ -1006,7 +1064,9 @@ class _NotificationFlowOverlayState
                               fit: StackFit.expand,
                               children: [
                                 Opacity(
-                                  opacity: 1 - sourceFade,
+                                  key: const ValueKey(
+                                      'notification-collapse-source'),
+                                  opacity: sourceFade,
                                   child: _buildMorphBanner(
                                     morphItems,
                                     strings,
@@ -1016,11 +1076,26 @@ class _NotificationFlowOverlayState
                                   ),
                                 ),
                                 Opacity(
+                                  key: const ValueKey(
+                                      'notification-collapse-target'),
                                   opacity: bannerFade,
-                                  child: Center(
-                                      child: _buildIsland(
-                                          items, colorScheme, strings,
-                                          animateStatus: false)),
+                                  child: Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      Positioned(
+                                        left: headerRect.left - rect.left,
+                                        top: headerRect.top - rect.top,
+                                        width: headerRect.width,
+                                        height: headerRect.height,
+                                        child: _buildIsland(
+                                          items,
+                                          colorScheme,
+                                          strings,
+                                          animateStatus: false,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ],
                             ),
@@ -1195,8 +1270,9 @@ class _NotificationFlowOverlayState
     AppLocalizations strings,
     ColorScheme colorScheme,
     Size size,
-    double bottomInset,
-  ) {
+    double bottomInset, {
+    bool hideCollapseHeader = false,
+  }) {
     final single = items.length == 1;
     final media = MediaQuery.of(context);
     final available =
@@ -1249,7 +1325,7 @@ class _NotificationFlowOverlayState
         borderRadius: BorderRadius.circular(22),
         clipBehavior: Clip.antiAlias,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (!single)
+          if (!single && !hideCollapseHeader)
             ConstrainedBox(
                 constraints: BoxConstraints(maxHeight: barHeight),
                 child: header),
@@ -1276,6 +1352,12 @@ class _NotificationFlowOverlayState
                   payload: item,
                   isPreview: _previewActive,
                   collapse: single ? collapse : null,
+                  hideHeader: hideCollapseHeader,
+                  measureHeaderKey: !_morphActive &&
+                          _mode == _OverlayMode.banner &&
+                          item.eventId == items.first.eventId
+                      ? _collapseHeaderMeasureKey
+                      : null,
                   onOpenTask: () => _openTask(item),
                   onRetry: (page) => _openTask(item, page),
                   onOpenResult: (path) => _openResult(item, path),
@@ -1312,6 +1394,8 @@ class _NotificationRow extends ConsumerWidget {
   final ValueChanged<Widget> onRetry;
   final VoidCallback onRead;
   final Widget? collapse;
+  final bool hideHeader;
+  final GlobalKey? measureHeaderKey;
   const _NotificationRow(
       {super.key,
       required this.payload,
@@ -1320,7 +1404,9 @@ class _NotificationRow extends ConsumerWidget {
       required this.onOpenResult,
       required this.onRetry,
       required this.onRead,
-      this.collapse});
+      this.collapse,
+      this.hideHeader = false,
+      this.measureHeaderKey});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1393,28 +1479,35 @@ class _NotificationRow extends ConsumerWidget {
       child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 6, 2),
           child: Column(children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Padding(
-                  padding: const EdgeInsets.only(top: 7),
-                  child: _StatusIcon(payload: payload, size: 23)),
-              const SizedBox(width: 10),
-              Expanded(
-                  child: Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(payload.title,
-                                style: theme.textTheme.titleMedium
-                                    ?.copyWith(fontWeight: FontWeight.w600)),
-                            const SizedBox(height: 3),
-                            Text(
-                                '${payload.typeLabel} · ${payload.success ? strings.notificationBannerTaskCompletedHeading : strings.notificationBannerTaskFailedHeading}',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant)),
-                          ]))),
-              if (collapse != null) collapse!,
-            ]),
+            if (hideHeader)
+              SizedBox(height: collapse == null ? 43 : 48)
+            else
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                      padding: const EdgeInsets.only(top: 7),
+                      child: _StatusIcon(payload: payload, size: 23)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                      child: Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(payload.title,
+                                    key: measureHeaderKey,
+                                    style: theme.textTheme.titleMedium?.copyWith(
+                                        fontWeight: FontWeight.w600)),
+                                const SizedBox(height: 3),
+                                Text(
+                                    '${payload.typeLabel} · ${payload.success ? strings.notificationBannerTaskCompletedHeading : strings.notificationBannerTaskFailedHeading}',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                        color: theme
+                                            .colorScheme.onSurfaceVariant)),
+                              ]))),
+                  if (collapse != null) collapse!,
+              ]),
             const SizedBox(height: 4),
             LayoutBuilder(builder: (context, box) {
               if (box.maxWidth < 240 ||
