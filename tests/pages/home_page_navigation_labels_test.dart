@@ -132,7 +132,7 @@ void main() {
     expect(tester.getSize(navigationMaterial), const Size(366, 56));
     final navigationSurface = tester.widget<Material>(navigationMaterial);
     expect(navigationSurface.elevation, 3);
-    expect(navigationSurface.clipBehavior, Clip.none);
+    expect(navigationSurface.clipBehavior, Clip.antiAlias);
     expect(
       navigationSurface.color,
       Theme.of(tester.element(navigation))
