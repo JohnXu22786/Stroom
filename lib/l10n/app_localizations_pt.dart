@@ -89,22 +89,26 @@ class AppLocalizationsPt extends AppLocalizations {
       'Code Assist requires interactive Google sign-in in a desktop terminal. Text only.';
 
   @override
-  String get llmWebsiteImportGuide => 'Entre pelo navegador integrado e confira a conta. Se disponível, importe os dados e salve aqui. Você também pode inserir os dados manualmente.';
+  String get llmCliLogin => 'Entrar pelo navegador';
+
+  @override
+  String get llmWebsiteImportGuide =>
+      'Entre pelo navegador integrado e confira a conta. Se disponível, importe os dados e salve aqui. Você também pode inserir os dados manualmente.';
 
   @override
   String get llmWebsiteImported => 'Dados importados. Confira a conta e salve.';
 
   @override
-  String get llmWebsiteManualReturn => 'Após entrar, volte aqui, insira as credenciais manualmente e salve.';
+  String get llmWebsiteManualReturn =>
+      'Após entrar, volte aqui, insira as credenciais manualmente e salve.';
 
   @override
-  String get llmGeminiCookieScope => 'Esses cookies também podem dar acesso a outros serviços do Google. O Stroom só os envia para gemini.google.com.';
+  String get llmGeminiCookieScope =>
+      'Esses cookies também podem dar acesso a outros serviços do Google. O Stroom só os envia para gemini.google.com.';
 
   @override
-  String get llmTwinMindRecovery => 'Use um token de atualização do mesmo projeto e usuário do Firebase. Se a credencial antiga não identificar o usuário, adicione uma nova conta.';
-
-  @override
-  String get llmCliLogin => 'Entrar pelo navegador';
+  String get llmTwinMindRecovery =>
+      'Use um token de atualização do mesmo projeto e usuário do Firebase. Se a credencial antiga não identificar o usuário, adicione uma nova conta.';
 
   @override
   String get llmCliWaiting => 'Complete sign-in in your browser…';
@@ -14755,6 +14759,84 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get llmAccountGuideAmazonQJson =>
       'Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.';
+
+  @override
+  String get providerSurfacesBack => 'Voltar';
+
+  @override
+  String get providerSurfacesAdd => 'Adicionar';
+
+  @override
+  String get providerSurfacesProviders => 'Provedores';
+
+  @override
+  String get providerSurfacesModels => 'Modelos';
+
+  @override
+  String get providerSurfacesClear => 'Limpar pesquisa';
+
+  @override
+  String get providerSurfacesSearchProviders => 'Pesquisar provedores';
+
+  @override
+  String get providerSurfacesSearchModels => 'Pesquisar modelos';
+
+  @override
+  String get providerSurfacesNoResults => 'Nenhum resultado';
+
+  @override
+  String providerSurfacesAccountCount(int count) {
+    return 'Contas: $count';
+  }
+
+  @override
+  String providerSurfacesModelCount(int count) {
+    return 'Modelos: $count';
+  }
+
+  @override
+  String get providerSurfacesAccountActions => 'Ações da conta';
+
+  @override
+  String get providerSurfacesManageGroups => 'Gerenciar grupos de modelos';
+
+  @override
+  String get providerSurfacesReuseAccount => 'Reutilizar uma conta existente';
+
+  @override
+  String providerSurfacesAvailableAccounts(int count) {
+    return 'Contas disponíveis: $count';
+  }
+
+  @override
+  String get providerSurfacesChooseAccount => 'Escolher uma conta';
+
+  @override
+  String get providerSurfacesClose => 'Fechar';
+
+  @override
+  String get providerSurfacesSearchAccounts => 'Pesquisar nomes de contas';
+
+  @override
+  String get providerSurfacesNoAccountsFound => 'Nenhuma conta correspondente';
+
+  @override
+  String get providerSurfacesAccountName => 'Nome da conta';
+
+  @override
+  String get providerSurfacesApiKey => 'Chave de API';
+
+  @override
+  String get providerSurfacesServiceUrl => 'URL do serviço';
+
+  @override
+  String get providerSurfacesProtocol => 'Protocolo';
+
+  @override
+  String get providerSurfacesHideKey => 'Ocultar chave de API';
+
+  @override
+  String get providerSurfacesShowKey => 'Mostrar chave de API';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -14794,22 +14876,26 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Esta chave usa a cota da API e pode gerar cobranças. Ela não conecta você à sua conta pessoal de chat.';
 
   @override
-  String get llmWebsiteImportGuide => 'Entre pelo navegador integrado e confira a conta. Se disponível, importe os dados e salve aqui. Você também pode inserir os dados manualmente.';
+  String get llmCliLogin => 'Entrar pelo navegador';
+
+  @override
+  String get llmWebsiteImportGuide =>
+      'Entre pelo navegador integrado e confira a conta. Se disponível, importe os dados e salve aqui. Você também pode inserir os dados manualmente.';
 
   @override
   String get llmWebsiteImported => 'Dados importados. Confira a conta e salve.';
 
   @override
-  String get llmWebsiteManualReturn => 'Após entrar, volte aqui, insira as credenciais manualmente e salve.';
+  String get llmWebsiteManualReturn =>
+      'Após entrar, volte aqui, insira as credenciais manualmente e salve.';
 
   @override
-  String get llmGeminiCookieScope => 'Esses cookies também podem dar acesso a outros serviços do Google. O Stroom só os envia para gemini.google.com.';
+  String get llmGeminiCookieScope =>
+      'Esses cookies também podem dar acesso a outros serviços do Google. O Stroom só os envia para gemini.google.com.';
 
   @override
-  String get llmTwinMindRecovery => 'Use um token de atualização do mesmo projeto e usuário do Firebase. Se a credencial antiga não identificar o usuário, adicione uma nova conta.';
-
-  @override
-  String get llmCliLogin => 'Entrar pelo navegador';
+  String get llmTwinMindRecovery =>
+      'Use um token de atualização do mesmo projeto e usuário do Firebase. Se a credencial antiga não identificar o usuário, adicione uma nova conta.';
 
   @override
   String get galleryPermissionTitle =>
@@ -29042,4 +29128,82 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get llmAccountUiLocalCliDevinRecovery =>
       'Check the executable path and trust setting below, then save again; for an existing account, enable reconnect first.';
+
+  @override
+  String get providerSurfacesBack => 'Voltar';
+
+  @override
+  String get providerSurfacesAdd => 'Adicionar';
+
+  @override
+  String get providerSurfacesProviders => 'Provedores';
+
+  @override
+  String get providerSurfacesModels => 'Modelos';
+
+  @override
+  String get providerSurfacesClear => 'Limpar pesquisa';
+
+  @override
+  String get providerSurfacesSearchProviders => 'Pesquisar provedores';
+
+  @override
+  String get providerSurfacesSearchModels => 'Pesquisar modelos';
+
+  @override
+  String get providerSurfacesNoResults => 'Nenhum resultado';
+
+  @override
+  String providerSurfacesAccountCount(int count) {
+    return 'Contas: $count';
+  }
+
+  @override
+  String providerSurfacesModelCount(int count) {
+    return 'Modelos: $count';
+  }
+
+  @override
+  String get providerSurfacesAccountActions => 'Ações da conta';
+
+  @override
+  String get providerSurfacesManageGroups => 'Gerenciar grupos de modelos';
+
+  @override
+  String get providerSurfacesReuseAccount => 'Reutilizar uma conta existente';
+
+  @override
+  String providerSurfacesAvailableAccounts(int count) {
+    return 'Contas disponíveis: $count';
+  }
+
+  @override
+  String get providerSurfacesChooseAccount => 'Escolher uma conta';
+
+  @override
+  String get providerSurfacesClose => 'Fechar';
+
+  @override
+  String get providerSurfacesSearchAccounts => 'Pesquisar nomes de contas';
+
+  @override
+  String get providerSurfacesNoAccountsFound => 'Nenhuma conta correspondente';
+
+  @override
+  String get providerSurfacesAccountName => 'Nome da conta';
+
+  @override
+  String get providerSurfacesApiKey => 'Chave de API';
+
+  @override
+  String get providerSurfacesServiceUrl => 'URL do serviço';
+
+  @override
+  String get providerSurfacesProtocol => 'Protocolo';
+
+  @override
+  String get providerSurfacesHideKey => 'Ocultar chave de API';
+
+  @override
+  String get providerSurfacesShowKey => 'Mostrar chave de API';
 }

@@ -88,7 +88,11 @@ class AppLocalizationsKo extends AppLocalizations {
       'Code Assist requires interactive Google sign-in in a desktop terminal. Text only.';
 
   @override
-  String get llmWebsiteImportGuide => '내장 브라우저에서 로그인하고 계정을 확인하세요. 가져오기가 가능하면 가져온 후 여기에서 저장하세요. 직접 입력할 수도 있습니다.';
+  String get llmCliLogin => '브라우저로 로그인';
+
+  @override
+  String get llmWebsiteImportGuide =>
+      '내장 브라우저에서 로그인하고 계정을 확인하세요. 가져오기가 가능하면 가져온 후 여기에서 저장하세요. 직접 입력할 수도 있습니다.';
 
   @override
   String get llmWebsiteImported => '로그인 정보를 가져왔습니다. 계정을 확인하고 저장하세요.';
@@ -97,13 +101,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get llmWebsiteManualReturn => '로그인 후 여기로 돌아와 인증 정보를 직접 입력하고 저장하세요.';
 
   @override
-  String get llmGeminiCookieScope => '이 쿠키로 다른 Google 서비스에도 접근할 수 있습니다. Stroom은 gemini.google.com에만 쿠키를 전송합니다.';
+  String get llmGeminiCookieScope =>
+      '이 쿠키로 다른 Google 서비스에도 접근할 수 있습니다. Stroom은 gemini.google.com에만 쿠키를 전송합니다.';
 
   @override
-  String get llmTwinMindRecovery => '동일한 Firebase 프로젝트와 사용자의 갱신 토큰을 사용하세요. 이전 인증 정보로 사용자를 확인할 수 없으면 새 계정을 추가하세요.';
-
-  @override
-  String get llmCliLogin => '브라우저로 로그인';
+  String get llmTwinMindRecovery =>
+      '동일한 Firebase 프로젝트와 사용자의 갱신 토큰을 사용하세요. 이전 인증 정보로 사용자를 확인할 수 없으면 새 계정을 추가하세요.';
 
   @override
   String get llmCliWaiting => 'Complete sign-in in your browser…';
@@ -14153,6 +14156,84 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get llmAccountGuideAmazonQJson =>
       'Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.';
+
+  @override
+  String get providerSurfacesBack => '뒤로';
+
+  @override
+  String get providerSurfacesAdd => '추가';
+
+  @override
+  String get providerSurfacesProviders => '공급자';
+
+  @override
+  String get providerSurfacesModels => '모델';
+
+  @override
+  String get providerSurfacesClear => '검색 지우기';
+
+  @override
+  String get providerSurfacesSearchProviders => '공급자 검색';
+
+  @override
+  String get providerSurfacesSearchModels => '모델 검색';
+
+  @override
+  String get providerSurfacesNoResults => '검색 결과 없음';
+
+  @override
+  String providerSurfacesAccountCount(int count) {
+    return '계정 수: $count';
+  }
+
+  @override
+  String providerSurfacesModelCount(int count) {
+    return '모델 수: $count';
+  }
+
+  @override
+  String get providerSurfacesAccountActions => '계정 작업';
+
+  @override
+  String get providerSurfacesManageGroups => '모델 그룹 관리';
+
+  @override
+  String get providerSurfacesReuseAccount => '기존 계정 재사용';
+
+  @override
+  String providerSurfacesAvailableAccounts(int count) {
+    return '사용 가능한 계정 수: $count';
+  }
+
+  @override
+  String get providerSurfacesChooseAccount => '계정 선택';
+
+  @override
+  String get providerSurfacesClose => '닫기';
+
+  @override
+  String get providerSurfacesSearchAccounts => '계정 이름 검색';
+
+  @override
+  String get providerSurfacesNoAccountsFound => '일치하는 계정이 없습니다';
+
+  @override
+  String get providerSurfacesAccountName => '계정 이름';
+
+  @override
+  String get providerSurfacesApiKey => 'API 키';
+
+  @override
+  String get providerSurfacesServiceUrl => '서비스 URL';
+
+  @override
+  String get providerSurfacesProtocol => '프로토콜';
+
+  @override
+  String get providerSurfacesHideKey => 'API 키 숨기기';
+
+  @override
+  String get providerSurfacesShowKey => 'API 키 표시';
 }
 
 /// The translations for Korean, as used in Republic of Korea (`ko_KR`).
@@ -14191,7 +14272,11 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
       '이 키는 API 할당량을 사용하며 요금이 발생할 수 있습니다. 개인 채팅 계정에 로그인할 수는 없습니다.';
 
   @override
-  String get llmWebsiteImportGuide => '내장 브라우저에서 로그인하고 계정을 확인하세요. 가져오기가 가능하면 가져온 후 여기에서 저장하세요. 직접 입력할 수도 있습니다.';
+  String get llmCliLogin => '브라우저로 로그인';
+
+  @override
+  String get llmWebsiteImportGuide =>
+      '내장 브라우저에서 로그인하고 계정을 확인하세요. 가져오기가 가능하면 가져온 후 여기에서 저장하세요. 직접 입력할 수도 있습니다.';
 
   @override
   String get llmWebsiteImported => '로그인 정보를 가져왔습니다. 계정을 확인하고 저장하세요.';
@@ -14200,13 +14285,12 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get llmWebsiteManualReturn => '로그인 후 여기로 돌아와 인증 정보를 직접 입력하고 저장하세요.';
 
   @override
-  String get llmGeminiCookieScope => '이 쿠키로 다른 Google 서비스에도 접근할 수 있습니다. Stroom은 gemini.google.com에만 쿠키를 전송합니다.';
+  String get llmGeminiCookieScope =>
+      '이 쿠키로 다른 Google 서비스에도 접근할 수 있습니다. Stroom은 gemini.google.com에만 쿠키를 전송합니다.';
 
   @override
-  String get llmTwinMindRecovery => '동일한 Firebase 프로젝트와 사용자의 갱신 토큰을 사용하세요. 이전 인증 정보로 사용자를 확인할 수 없으면 새 계정을 추가하세요.';
-
-  @override
-  String get llmCliLogin => '브라우저로 로그인';
+  String get llmTwinMindRecovery =>
+      '동일한 Firebase 프로젝트와 사용자의 갱신 토큰을 사용하세요. 이전 인증 정보로 사용자를 확인할 수 없으면 새 계정을 추가하세요.';
 
   @override
   String get galleryPermissionTitle => '사진 라이브러리 접근 권한 필요';
@@ -27838,4 +27922,82 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   @override
   String get llmAccountUiLocalCliDevinRecovery =>
       'Check the executable path and trust setting below, then save again; for an existing account, enable reconnect first.';
+
+  @override
+  String get providerSurfacesBack => '뒤로';
+
+  @override
+  String get providerSurfacesAdd => '추가';
+
+  @override
+  String get providerSurfacesProviders => '공급자';
+
+  @override
+  String get providerSurfacesModels => '모델';
+
+  @override
+  String get providerSurfacesClear => '검색 지우기';
+
+  @override
+  String get providerSurfacesSearchProviders => '공급자 검색';
+
+  @override
+  String get providerSurfacesSearchModels => '모델 검색';
+
+  @override
+  String get providerSurfacesNoResults => '검색 결과 없음';
+
+  @override
+  String providerSurfacesAccountCount(int count) {
+    return '계정 수: $count';
+  }
+
+  @override
+  String providerSurfacesModelCount(int count) {
+    return '모델 수: $count';
+  }
+
+  @override
+  String get providerSurfacesAccountActions => '계정 작업';
+
+  @override
+  String get providerSurfacesManageGroups => '모델 그룹 관리';
+
+  @override
+  String get providerSurfacesReuseAccount => '기존 계정 재사용';
+
+  @override
+  String providerSurfacesAvailableAccounts(int count) {
+    return '사용 가능한 계정 수: $count';
+  }
+
+  @override
+  String get providerSurfacesChooseAccount => '계정 선택';
+
+  @override
+  String get providerSurfacesClose => '닫기';
+
+  @override
+  String get providerSurfacesSearchAccounts => '계정 이름 검색';
+
+  @override
+  String get providerSurfacesNoAccountsFound => '일치하는 계정이 없습니다';
+
+  @override
+  String get providerSurfacesAccountName => '계정 이름';
+
+  @override
+  String get providerSurfacesApiKey => 'API 키';
+
+  @override
+  String get providerSurfacesServiceUrl => '서비스 URL';
+
+  @override
+  String get providerSurfacesProtocol => '프로토콜';
+
+  @override
+  String get providerSurfacesHideKey => 'API 키 숨기기';
+
+  @override
+  String get providerSurfacesShowKey => 'API 키 표시';
 }

@@ -89,22 +89,27 @@ class AppLocalizationsEn extends AppLocalizations {
       'Code Assist requires interactive Google sign-in in a desktop terminal. Text only.';
 
   @override
-  String get llmWebsiteImportGuide => 'Sign in with the built-in browser and check the account. If Import is available, use it and save here. You can also enter credentials manually.';
-
-  @override
-  String get llmWebsiteImported => 'Sign-in details imported. Check the account and save.';
-
-  @override
-  String get llmWebsiteManualReturn => 'After signing in, return here to enter your credentials manually and save.';
-
-  @override
-  String get llmGeminiCookieScope => 'These cookies may also grant access to other Google services. Stroom sends them only to gemini.google.com.';
-
-  @override
-  String get llmTwinMindRecovery => 'Use a refresh token for the same Firebase project and user. If the old credential cannot identify the user, add a new account.';
-
-  @override
   String get llmCliLogin => 'Sign in with browser';
+
+  @override
+  String get llmWebsiteImportGuide =>
+      'Sign in with the built-in browser and check the account. If Import is available, use it and save here. You can also enter credentials manually.';
+
+  @override
+  String get llmWebsiteImported =>
+      'Sign-in details imported. Check the account and save.';
+
+  @override
+  String get llmWebsiteManualReturn =>
+      'After signing in, return here to enter your credentials manually and save.';
+
+  @override
+  String get llmGeminiCookieScope =>
+      'These cookies may also grant access to other Google services. Stroom sends them only to gemini.google.com.';
+
+  @override
+  String get llmTwinMindRecovery =>
+      'Use a refresh token for the same Firebase project and user. If the old credential cannot identify the user, add a new account.';
 
   @override
   String get llmCliWaiting => 'Complete sign-in in your browser…';
@@ -14565,6 +14570,104 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get llmAccountGuideAmazonQJson =>
       'Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.';
+
+  @override
+  String get providerSurfacesBack => 'Back';
+
+  @override
+  String get providerSurfacesAdd => 'Add';
+
+  @override
+  String get providerSurfacesProviders => 'Providers';
+
+  @override
+  String get providerSurfacesModels => 'Models';
+
+  @override
+  String get providerSurfacesClear => 'Clear search';
+
+  @override
+  String get providerSurfacesSearchProviders => 'Search providers';
+
+  @override
+  String get providerSurfacesSearchModels => 'Search models';
+
+  @override
+  String get providerSurfacesNoResults => 'No results found';
+
+  @override
+  String providerSurfacesAccountCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count accounts',
+      one: '1 account',
+      zero: 'No accounts',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String providerSurfacesModelCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count models',
+      one: '1 model',
+      zero: 'No models',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get providerSurfacesAccountActions => 'Account actions';
+
+  @override
+  String get providerSurfacesManageGroups => 'Manage model groups';
+
+  @override
+  String get providerSurfacesReuseAccount => 'Reuse an existing account';
+
+  @override
+  String providerSurfacesAvailableAccounts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count available accounts',
+      one: '1 available account',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get providerSurfacesChooseAccount => 'Choose an account';
+
+  @override
+  String get providerSurfacesClose => 'Close';
+
+  @override
+  String get providerSurfacesSearchAccounts => 'Search account names';
+
+  @override
+  String get providerSurfacesNoAccountsFound => 'No matching accounts found';
+
+  @override
+  String get providerSurfacesAccountName => 'Account name';
+
+  @override
+  String get providerSurfacesApiKey => 'API key';
+
+  @override
+  String get providerSurfacesServiceUrl => 'Service URL';
+
+  @override
+  String get providerSurfacesProtocol => 'Protocol';
+
+  @override
+  String get providerSurfacesHideKey => 'Hide API key';
+
+  @override
+  String get providerSurfacesShowKey => 'Show API key';
 }
 
 /// The translations for English, as used in the United States (`en_US`).
@@ -14616,22 +14719,27 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
       'Code Assist requires interactive Google sign-in in a desktop terminal. Text only.';
 
   @override
-  String get llmWebsiteImportGuide => 'Sign in with the built-in browser and check the account. If Import is available, use it and save here. You can also enter credentials manually.';
-
-  @override
-  String get llmWebsiteImported => 'Sign-in details imported. Check the account and save.';
-
-  @override
-  String get llmWebsiteManualReturn => 'After signing in, return here to enter your credentials manually and save.';
-
-  @override
-  String get llmGeminiCookieScope => 'These cookies may also grant access to other Google services. Stroom sends them only to gemini.google.com.';
-
-  @override
-  String get llmTwinMindRecovery => 'Use a refresh token for the same Firebase project and user. If the old credential cannot identify the user, add a new account.';
-
-  @override
   String get llmCliLogin => 'Sign in with browser';
+
+  @override
+  String get llmWebsiteImportGuide =>
+      'Sign in with the built-in browser and check the account. If Import is available, use it and save here. You can also enter credentials manually.';
+
+  @override
+  String get llmWebsiteImported =>
+      'Sign-in details imported. Check the account and save.';
+
+  @override
+  String get llmWebsiteManualReturn =>
+      'After signing in, return here to enter your credentials manually and save.';
+
+  @override
+  String get llmGeminiCookieScope =>
+      'These cookies may also grant access to other Google services. Stroom sends them only to gemini.google.com.';
+
+  @override
+  String get llmTwinMindRecovery =>
+      'Use a refresh token for the same Firebase project and user. If the old credential cannot identify the user, add a new account.';
 
   @override
   String get llmCliWaiting => 'Complete sign-in in your browser…';
@@ -28716,4 +28824,102 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   @override
   String get llmAccountUiLocalCliDevinRecovery =>
       'Check the executable path and trust setting below, then save again; for an existing account, enable reconnect first.';
+
+  @override
+  String get providerSurfacesBack => 'Back';
+
+  @override
+  String get providerSurfacesAdd => 'Add';
+
+  @override
+  String get providerSurfacesProviders => 'Providers';
+
+  @override
+  String get providerSurfacesModels => 'Models';
+
+  @override
+  String get providerSurfacesClear => 'Clear search';
+
+  @override
+  String get providerSurfacesSearchProviders => 'Search providers';
+
+  @override
+  String get providerSurfacesSearchModels => 'Search models';
+
+  @override
+  String get providerSurfacesNoResults => 'No results found';
+
+  @override
+  String providerSurfacesAccountCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count accounts',
+      one: '1 account',
+      zero: 'No accounts',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String providerSurfacesModelCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count models',
+      one: '1 model',
+      zero: 'No models',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get providerSurfacesAccountActions => 'Account actions';
+
+  @override
+  String get providerSurfacesManageGroups => 'Manage model groups';
+
+  @override
+  String get providerSurfacesReuseAccount => 'Reuse an existing account';
+
+  @override
+  String providerSurfacesAvailableAccounts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count available accounts',
+      one: '1 available account',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get providerSurfacesChooseAccount => 'Choose an account';
+
+  @override
+  String get providerSurfacesClose => 'Close';
+
+  @override
+  String get providerSurfacesSearchAccounts => 'Search account names';
+
+  @override
+  String get providerSurfacesNoAccountsFound => 'No matching accounts found';
+
+  @override
+  String get providerSurfacesAccountName => 'Account name';
+
+  @override
+  String get providerSurfacesApiKey => 'API key';
+
+  @override
+  String get providerSurfacesServiceUrl => 'Service URL';
+
+  @override
+  String get providerSurfacesProtocol => 'Protocol';
+
+  @override
+  String get providerSurfacesHideKey => 'Hide API key';
+
+  @override
+  String get providerSurfacesShowKey => 'Show API key';
 }

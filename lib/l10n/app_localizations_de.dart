@@ -89,22 +89,27 @@ class AppLocalizationsDe extends AppLocalizations {
       'Code Assist requires interactive Google sign-in in a desktop terminal. Text only.';
 
   @override
-  String get llmWebsiteImportGuide => 'Melde dich im integrierten Browser an und prüfe das Konto. Falls verfügbar, importiere die Daten und speichere hier. Du kannst sie auch manuell eingeben.';
-
-  @override
-  String get llmWebsiteImported => 'Anmeldedaten importiert. Prüfe das Konto und speichere es.';
-
-  @override
-  String get llmWebsiteManualReturn => 'Kehre nach der Anmeldung hierher zurück, gib die Zugangsdaten manuell ein und speichere sie.';
-
-  @override
-  String get llmGeminiCookieScope => 'Diese Cookies können auch Zugriff auf andere Google-Dienste gewähren. Stroom sendet sie nur an gemini.google.com.';
-
-  @override
-  String get llmTwinMindRecovery => 'Verwende ein Aktualisierungstoken für dasselbe Firebase-Projekt und denselben Benutzer. Wenn die alten Anmeldedaten den Benutzer nicht identifizieren, füge ein neues Konto hinzu.';
-
-  @override
   String get llmCliLogin => 'Im Browser anmelden';
+
+  @override
+  String get llmWebsiteImportGuide =>
+      'Melde dich im integrierten Browser an und prüfe das Konto. Falls verfügbar, importiere die Daten und speichere hier. Du kannst sie auch manuell eingeben.';
+
+  @override
+  String get llmWebsiteImported =>
+      'Anmeldedaten importiert. Prüfe das Konto und speichere es.';
+
+  @override
+  String get llmWebsiteManualReturn =>
+      'Kehre nach der Anmeldung hierher zurück, gib die Zugangsdaten manuell ein und speichere sie.';
+
+  @override
+  String get llmGeminiCookieScope =>
+      'Diese Cookies können auch Zugriff auf andere Google-Dienste gewähren. Stroom sendet sie nur an gemini.google.com.';
+
+  @override
+  String get llmTwinMindRecovery =>
+      'Verwende ein Aktualisierungstoken für dasselbe Firebase-Projekt und denselben Benutzer. Wenn die alten Anmeldedaten den Benutzer nicht identifizieren, füge ein neues Konto hinzu.';
 
   @override
   String get llmCliWaiting => 'Complete sign-in in your browser…';
@@ -14770,6 +14775,86 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get llmAccountGuideAmazonQJson =>
       'Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.';
+
+  @override
+  String get providerSurfacesBack => 'Zurück';
+
+  @override
+  String get providerSurfacesAdd => 'Hinzufügen';
+
+  @override
+  String get providerSurfacesProviders => 'Anbieter';
+
+  @override
+  String get providerSurfacesModels => 'Modelle';
+
+  @override
+  String get providerSurfacesClear => 'Suche löschen';
+
+  @override
+  String get providerSurfacesSearchProviders => 'Anbieter suchen';
+
+  @override
+  String get providerSurfacesSearchModels => 'Modelle suchen';
+
+  @override
+  String get providerSurfacesNoResults => 'Keine Ergebnisse';
+
+  @override
+  String providerSurfacesAccountCount(int count) {
+    return 'Konten: $count';
+  }
+
+  @override
+  String providerSurfacesModelCount(int count) {
+    return 'Modelle: $count';
+  }
+
+  @override
+  String get providerSurfacesAccountActions => 'Kontenaktionen';
+
+  @override
+  String get providerSurfacesManageGroups => 'Modellgruppen verwalten';
+
+  @override
+  String get providerSurfacesReuseAccount =>
+      'Vorhandenes Konto wiederverwenden';
+
+  @override
+  String providerSurfacesAvailableAccounts(int count) {
+    return 'Verfügbare Konten: $count';
+  }
+
+  @override
+  String get providerSurfacesChooseAccount => 'Konto auswählen';
+
+  @override
+  String get providerSurfacesClose => 'Schließen';
+
+  @override
+  String get providerSurfacesSearchAccounts => 'Kontonamen suchen';
+
+  @override
+  String get providerSurfacesNoAccountsFound =>
+      'Keine passenden Konten gefunden';
+
+  @override
+  String get providerSurfacesAccountName => 'Kontoname';
+
+  @override
+  String get providerSurfacesApiKey => 'API-Schlüssel';
+
+  @override
+  String get providerSurfacesServiceUrl => 'Dienst-URL';
+
+  @override
+  String get providerSurfacesProtocol => 'Protokoll';
+
+  @override
+  String get providerSurfacesHideKey => 'API-Schlüssel ausblenden';
+
+  @override
+  String get providerSurfacesShowKey => 'API-Schlüssel anzeigen';
 }
 
 /// The translations for German, as used in Germany (`de_DE`).
@@ -14809,22 +14894,27 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
       'Dieser Schlüssel nutzt das API-Kontingent und kann Kosten verursachen. Er meldet dich nicht bei deinem persönlichen Chatkonto an.';
 
   @override
-  String get llmWebsiteImportGuide => 'Melde dich im integrierten Browser an und prüfe das Konto. Falls verfügbar, importiere die Daten und speichere hier. Du kannst sie auch manuell eingeben.';
-
-  @override
-  String get llmWebsiteImported => 'Anmeldedaten importiert. Prüfe das Konto und speichere es.';
-
-  @override
-  String get llmWebsiteManualReturn => 'Kehre nach der Anmeldung hierher zurück, gib die Zugangsdaten manuell ein und speichere sie.';
-
-  @override
-  String get llmGeminiCookieScope => 'Diese Cookies können auch Zugriff auf andere Google-Dienste gewähren. Stroom sendet sie nur an gemini.google.com.';
-
-  @override
-  String get llmTwinMindRecovery => 'Verwende ein Aktualisierungstoken für dasselbe Firebase-Projekt und denselben Benutzer. Wenn die alten Anmeldedaten den Benutzer nicht identifizieren, füge ein neues Konto hinzu.';
-
-  @override
   String get llmCliLogin => 'Im Browser anmelden';
+
+  @override
+  String get llmWebsiteImportGuide =>
+      'Melde dich im integrierten Browser an und prüfe das Konto. Falls verfügbar, importiere die Daten und speichere hier. Du kannst sie auch manuell eingeben.';
+
+  @override
+  String get llmWebsiteImported =>
+      'Anmeldedaten importiert. Prüfe das Konto und speichere es.';
+
+  @override
+  String get llmWebsiteManualReturn =>
+      'Kehre nach der Anmeldung hierher zurück, gib die Zugangsdaten manuell ein und speichere sie.';
+
+  @override
+  String get llmGeminiCookieScope =>
+      'Diese Cookies können auch Zugriff auf andere Google-Dienste gewähren. Stroom sendet sie nur an gemini.google.com.';
+
+  @override
+  String get llmTwinMindRecovery =>
+      'Verwende ein Aktualisierungstoken für dasselbe Firebase-Projekt und denselben Benutzer. Wenn die alten Anmeldedaten den Benutzer nicht identifizieren, füge ein neues Konto hinzu.';
 
   @override
   String get galleryPermissionTitle =>
@@ -29071,4 +29161,84 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   @override
   String get llmAccountUiLocalCliDevinRecovery =>
       'Check the executable path and trust setting below, then save again; for an existing account, enable reconnect first.';
+
+  @override
+  String get providerSurfacesBack => 'Zurück';
+
+  @override
+  String get providerSurfacesAdd => 'Hinzufügen';
+
+  @override
+  String get providerSurfacesProviders => 'Anbieter';
+
+  @override
+  String get providerSurfacesModels => 'Modelle';
+
+  @override
+  String get providerSurfacesClear => 'Suche löschen';
+
+  @override
+  String get providerSurfacesSearchProviders => 'Anbieter suchen';
+
+  @override
+  String get providerSurfacesSearchModels => 'Modelle suchen';
+
+  @override
+  String get providerSurfacesNoResults => 'Keine Ergebnisse';
+
+  @override
+  String providerSurfacesAccountCount(int count) {
+    return 'Konten: $count';
+  }
+
+  @override
+  String providerSurfacesModelCount(int count) {
+    return 'Modelle: $count';
+  }
+
+  @override
+  String get providerSurfacesAccountActions => 'Kontenaktionen';
+
+  @override
+  String get providerSurfacesManageGroups => 'Modellgruppen verwalten';
+
+  @override
+  String get providerSurfacesReuseAccount =>
+      'Vorhandenes Konto wiederverwenden';
+
+  @override
+  String providerSurfacesAvailableAccounts(int count) {
+    return 'Verfügbare Konten: $count';
+  }
+
+  @override
+  String get providerSurfacesChooseAccount => 'Konto auswählen';
+
+  @override
+  String get providerSurfacesClose => 'Schließen';
+
+  @override
+  String get providerSurfacesSearchAccounts => 'Kontonamen suchen';
+
+  @override
+  String get providerSurfacesNoAccountsFound =>
+      'Keine passenden Konten gefunden';
+
+  @override
+  String get providerSurfacesAccountName => 'Kontoname';
+
+  @override
+  String get providerSurfacesApiKey => 'API-Schlüssel';
+
+  @override
+  String get providerSurfacesServiceUrl => 'Dienst-URL';
+
+  @override
+  String get providerSurfacesProtocol => 'Protokoll';
+
+  @override
+  String get providerSurfacesHideKey => 'API-Schlüssel ausblenden';
+
+  @override
+  String get providerSurfacesShowKey => 'API-Schlüssel anzeigen';
 }

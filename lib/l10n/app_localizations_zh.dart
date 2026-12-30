@@ -81,6 +81,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get llmCodeAssistGuide => 'Code Assist 需要在桌面终端中通过 Google 登录。仅支持文本。';
 
   @override
+  String get llmCliLogin => '通过浏览器登录';
+
+  @override
   String get llmWebsiteImportGuide => '在内置浏览器中登录并核对账号。如有导入按钮，点按后返回保存。也可以手动填写。';
 
   @override
@@ -90,13 +93,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get llmWebsiteManualReturn => '登录后请返回此处，手动填写凭据并保存。';
 
   @override
-  String get llmGeminiCookieScope => '这些 Cookie 也可能用于其他 Google 服务。Stroom 仅将它们发送到 gemini.google.com。';
+  String get llmGeminiCookieScope =>
+      '这些 Cookie 也可能用于其他 Google 服务。Stroom 仅将它们发送到 gemini.google.com。';
 
   @override
-  String get llmTwinMindRecovery => '请使用同一 Firebase 项目和用户的刷新令牌。若旧凭据无法识别用户，请新增账号。';
-
-  @override
-  String get llmCliLogin => '通过浏览器登录';
+  String get llmTwinMindRecovery =>
+      '请使用同一 Firebase 项目和用户的刷新令牌。若旧凭据无法识别用户，请新增账号。';
 
   @override
   String get llmCliWaiting => '请在浏览器中完成登录…';
@@ -13730,6 +13732,84 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get llmAccountGuideAmazonQJson =>
       '导入包含 refresh_token 的 AWS Builder ID OAuth JSON。请勿粘贴浏览器 Cookie 或 AWS 账号密码。';
+
+  @override
+  String get providerSurfacesBack => '返回';
+
+  @override
+  String get providerSurfacesAdd => '添加';
+
+  @override
+  String get providerSurfacesProviders => '供应商';
+
+  @override
+  String get providerSurfacesModels => '模型';
+
+  @override
+  String get providerSurfacesClear => '清除搜索';
+
+  @override
+  String get providerSurfacesSearchProviders => '搜索供应商';
+
+  @override
+  String get providerSurfacesSearchModels => '搜索模型';
+
+  @override
+  String get providerSurfacesNoResults => '没有结果';
+
+  @override
+  String providerSurfacesAccountCount(int count) {
+    return '账号数：$count';
+  }
+
+  @override
+  String providerSurfacesModelCount(int count) {
+    return '模型数：$count';
+  }
+
+  @override
+  String get providerSurfacesAccountActions => '账号操作';
+
+  @override
+  String get providerSurfacesManageGroups => '管理模型分组';
+
+  @override
+  String get providerSurfacesReuseAccount => '复用已有账号';
+
+  @override
+  String providerSurfacesAvailableAccounts(int count) {
+    return '可用账号数：$count';
+  }
+
+  @override
+  String get providerSurfacesChooseAccount => '选择账号';
+
+  @override
+  String get providerSurfacesClose => '关闭';
+
+  @override
+  String get providerSurfacesSearchAccounts => '搜索账号名称';
+
+  @override
+  String get providerSurfacesNoAccountsFound => '没有匹配的账号';
+
+  @override
+  String get providerSurfacesAccountName => '账号名称';
+
+  @override
+  String get providerSurfacesApiKey => 'API 密钥';
+
+  @override
+  String get providerSurfacesServiceUrl => '服务地址';
+
+  @override
+  String get providerSurfacesProtocol => '接口协议';
+
+  @override
+  String get providerSurfacesHideKey => '隐藏 API 密钥';
+
+  @override
+  String get providerSurfacesShowKey => '显示 API 密钥';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -13776,6 +13856,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get llmCodeAssistGuide => 'Code Assist 需要在桌面终端中通过 Google 登录。仅支持文本。';
 
   @override
+  String get llmCliLogin => '通过浏览器登录';
+
+  @override
   String get llmWebsiteImportGuide => '在内置浏览器中登录并核对账号。如有导入按钮，点按后返回保存。也可以手动填写。';
 
   @override
@@ -13785,13 +13868,12 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get llmWebsiteManualReturn => '登录后请返回此处，手动填写凭据并保存。';
 
   @override
-  String get llmGeminiCookieScope => '这些 Cookie 也可能用于其他 Google 服务。Stroom 仅将它们发送到 gemini.google.com。';
+  String get llmGeminiCookieScope =>
+      '这些 Cookie 也可能用于其他 Google 服务。Stroom 仅将它们发送到 gemini.google.com。';
 
   @override
-  String get llmTwinMindRecovery => '请使用同一 Firebase 项目和用户的刷新令牌。若旧凭据无法识别用户，请新增账号。';
-
-  @override
-  String get llmCliLogin => '通过浏览器登录';
+  String get llmTwinMindRecovery =>
+      '请使用同一 Firebase 项目和用户的刷新令牌。若旧凭据无法识别用户，请新增账号。';
 
   @override
   String get llmCliWaiting => '请在浏览器中完成登录…';
@@ -27240,4 +27322,82 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String llmDeviceAuthorizationLinuxBrowserFailed(String provider) {
     return '无法打开 $provider。请先设置默认系统浏览器，然后重试或复制验证码。';
   }
+
+  @override
+  String get providerSurfacesBack => '返回';
+
+  @override
+  String get providerSurfacesAdd => '添加';
+
+  @override
+  String get providerSurfacesProviders => '供应商';
+
+  @override
+  String get providerSurfacesModels => '模型';
+
+  @override
+  String get providerSurfacesClear => '清除搜索';
+
+  @override
+  String get providerSurfacesSearchProviders => '搜索供应商';
+
+  @override
+  String get providerSurfacesSearchModels => '搜索模型';
+
+  @override
+  String get providerSurfacesNoResults => '没有结果';
+
+  @override
+  String providerSurfacesAccountCount(int count) {
+    return '账号数：$count';
+  }
+
+  @override
+  String providerSurfacesModelCount(int count) {
+    return '模型数：$count';
+  }
+
+  @override
+  String get providerSurfacesAccountActions => '账号操作';
+
+  @override
+  String get providerSurfacesManageGroups => '管理模型分组';
+
+  @override
+  String get providerSurfacesReuseAccount => '复用已有账号';
+
+  @override
+  String providerSurfacesAvailableAccounts(int count) {
+    return '可用账号数：$count';
+  }
+
+  @override
+  String get providerSurfacesChooseAccount => '选择账号';
+
+  @override
+  String get providerSurfacesClose => '关闭';
+
+  @override
+  String get providerSurfacesSearchAccounts => '搜索账号名称';
+
+  @override
+  String get providerSurfacesNoAccountsFound => '没有匹配的账号';
+
+  @override
+  String get providerSurfacesAccountName => '账号名称';
+
+  @override
+  String get providerSurfacesApiKey => 'API 密钥';
+
+  @override
+  String get providerSurfacesServiceUrl => '服务地址';
+
+  @override
+  String get providerSurfacesProtocol => '接口协议';
+
+  @override
+  String get providerSurfacesHideKey => '隐藏 API 密钥';
+
+  @override
+  String get providerSurfacesShowKey => '显示 API 密钥';
 }

@@ -88,7 +88,11 @@ class AppLocalizationsJa extends AppLocalizations {
       'Code Assist requires interactive Google sign-in in a desktop terminal. Text only.';
 
   @override
-  String get llmWebsiteImportGuide => '内蔵ブラウザでログインし、アカウントを確認してください。インポートできる場合は取り込んでここで保存します。手入力も可能です。';
+  String get llmCliLogin => 'ブラウザでログイン';
+
+  @override
+  String get llmWebsiteImportGuide =>
+      '内蔵ブラウザでログインし、アカウントを確認してください。インポートできる場合は取り込んでここで保存します。手入力も可能です。';
 
   @override
   String get llmWebsiteImported => 'ログイン情報を取り込みました。アカウントを確認して保存してください。';
@@ -97,13 +101,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get llmWebsiteManualReturn => 'ログイン後にここに戻り、認証情報を手動で入力して保存してください。';
 
   @override
-  String get llmGeminiCookieScope => 'これらの Cookie で他の Google サービスにもアクセスできる場合があります。Stroom は gemini.google.com にのみ送信します。';
+  String get llmGeminiCookieScope =>
+      'これらの Cookie で他の Google サービスにもアクセスできる場合があります。Stroom は gemini.google.com にのみ送信します。';
 
   @override
-  String get llmTwinMindRecovery => '同じ Firebase プロジェクトとユーザーの更新トークンを使用してください。以前の認証情報でユーザーを特定できない場合は、新しいアカウントを追加してください。';
-
-  @override
-  String get llmCliLogin => 'ブラウザでログイン';
+  String get llmTwinMindRecovery =>
+      '同じ Firebase プロジェクトとユーザーの更新トークンを使用してください。以前の認証情報でユーザーを特定できない場合は、新しいアカウントを追加してください。';
 
   @override
   String get llmCliWaiting => 'Complete sign-in in your browser…';
@@ -14178,6 +14181,84 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get llmAccountGuideAmazonQJson =>
       'Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.';
+
+  @override
+  String get providerSurfacesBack => '戻る';
+
+  @override
+  String get providerSurfacesAdd => '追加';
+
+  @override
+  String get providerSurfacesProviders => 'プロバイダー';
+
+  @override
+  String get providerSurfacesModels => 'モデル';
+
+  @override
+  String get providerSurfacesClear => '検索をクリア';
+
+  @override
+  String get providerSurfacesSearchProviders => 'プロバイダーを検索';
+
+  @override
+  String get providerSurfacesSearchModels => 'モデルを検索';
+
+  @override
+  String get providerSurfacesNoResults => '結果がありません';
+
+  @override
+  String providerSurfacesAccountCount(int count) {
+    return 'アカウント数: $count';
+  }
+
+  @override
+  String providerSurfacesModelCount(int count) {
+    return 'モデル数: $count';
+  }
+
+  @override
+  String get providerSurfacesAccountActions => 'アカウント操作';
+
+  @override
+  String get providerSurfacesManageGroups => 'モデルグループを管理';
+
+  @override
+  String get providerSurfacesReuseAccount => '既存のアカウントを再利用';
+
+  @override
+  String providerSurfacesAvailableAccounts(int count) {
+    return '利用可能なアカウント数: $count';
+  }
+
+  @override
+  String get providerSurfacesChooseAccount => 'アカウントを選択';
+
+  @override
+  String get providerSurfacesClose => '閉じる';
+
+  @override
+  String get providerSurfacesSearchAccounts => 'アカウント名を検索';
+
+  @override
+  String get providerSurfacesNoAccountsFound => '一致するアカウントがありません';
+
+  @override
+  String get providerSurfacesAccountName => 'アカウント名';
+
+  @override
+  String get providerSurfacesApiKey => 'APIキー';
+
+  @override
+  String get providerSurfacesServiceUrl => 'サービスURL';
+
+  @override
+  String get providerSurfacesProtocol => 'プロトコル';
+
+  @override
+  String get providerSurfacesHideKey => 'APIキーを隠す';
+
+  @override
+  String get providerSurfacesShowKey => 'APIキーを表示';
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -14216,7 +14297,11 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
       'このキーは API の利用枠を使用し、料金が発生する場合があります。個人のチャットアカウントにはログインできません。';
 
   @override
-  String get llmWebsiteImportGuide => '内蔵ブラウザでログインし、アカウントを確認してください。インポートできる場合は取り込んでここで保存します。手入力も可能です。';
+  String get llmCliLogin => 'ブラウザでログイン';
+
+  @override
+  String get llmWebsiteImportGuide =>
+      '内蔵ブラウザでログインし、アカウントを確認してください。インポートできる場合は取り込んでここで保存します。手入力も可能です。';
 
   @override
   String get llmWebsiteImported => 'ログイン情報を取り込みました。アカウントを確認して保存してください。';
@@ -14225,13 +14310,12 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get llmWebsiteManualReturn => 'ログイン後にここに戻り、認証情報を手動で入力して保存してください。';
 
   @override
-  String get llmGeminiCookieScope => 'これらの Cookie で他の Google サービスにもアクセスできる場合があります。Stroom は gemini.google.com にのみ送信します。';
+  String get llmGeminiCookieScope =>
+      'これらの Cookie で他の Google サービスにもアクセスできる場合があります。Stroom は gemini.google.com にのみ送信します。';
 
   @override
-  String get llmTwinMindRecovery => '同じ Firebase プロジェクトとユーザーの更新トークンを使用してください。以前の認証情報でユーザーを特定できない場合は、新しいアカウントを追加してください。';
-
-  @override
-  String get llmCliLogin => 'ブラウザでログイン';
+  String get llmTwinMindRecovery =>
+      '同じ Firebase プロジェクトとユーザーの更新トークンを使用してください。以前の認証情報でユーザーを特定できない場合は、新しいアカウントを追加してください。';
 
   @override
   String get galleryPermissionTitle => '写真ライブラリへのアクセスが必要です';
@@ -27888,4 +27972,82 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   @override
   String get llmAccountUiLocalCliDevinRecovery =>
       'Check the executable path and trust setting below, then save again; for an existing account, enable reconnect first.';
+
+  @override
+  String get providerSurfacesBack => '戻る';
+
+  @override
+  String get providerSurfacesAdd => '追加';
+
+  @override
+  String get providerSurfacesProviders => 'プロバイダー';
+
+  @override
+  String get providerSurfacesModels => 'モデル';
+
+  @override
+  String get providerSurfacesClear => '検索をクリア';
+
+  @override
+  String get providerSurfacesSearchProviders => 'プロバイダーを検索';
+
+  @override
+  String get providerSurfacesSearchModels => 'モデルを検索';
+
+  @override
+  String get providerSurfacesNoResults => '結果がありません';
+
+  @override
+  String providerSurfacesAccountCount(int count) {
+    return 'アカウント数: $count';
+  }
+
+  @override
+  String providerSurfacesModelCount(int count) {
+    return 'モデル数: $count';
+  }
+
+  @override
+  String get providerSurfacesAccountActions => 'アカウント操作';
+
+  @override
+  String get providerSurfacesManageGroups => 'モデルグループを管理';
+
+  @override
+  String get providerSurfacesReuseAccount => '既存のアカウントを再利用';
+
+  @override
+  String providerSurfacesAvailableAccounts(int count) {
+    return '利用可能なアカウント数: $count';
+  }
+
+  @override
+  String get providerSurfacesChooseAccount => 'アカウントを選択';
+
+  @override
+  String get providerSurfacesClose => '閉じる';
+
+  @override
+  String get providerSurfacesSearchAccounts => 'アカウント名を検索';
+
+  @override
+  String get providerSurfacesNoAccountsFound => '一致するアカウントがありません';
+
+  @override
+  String get providerSurfacesAccountName => 'アカウント名';
+
+  @override
+  String get providerSurfacesApiKey => 'APIキー';
+
+  @override
+  String get providerSurfacesServiceUrl => 'サービスURL';
+
+  @override
+  String get providerSurfacesProtocol => 'プロトコル';
+
+  @override
+  String get providerSurfacesHideKey => 'APIキーを隠す';
+
+  @override
+  String get providerSurfacesShowKey => 'APIキーを表示';
 }
