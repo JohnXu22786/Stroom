@@ -10,6 +10,24 @@ import 'package:stroom/services/personal_google_ultra.dart';
 import 'package:stroom/services/ultra_token_proof.dart';
 
 void main() {
+  test('Code Assist and Antigravity validate their own callback targets', () {
+    final gemini = PersonalCodeAssist('app', Dio(), personalTierIds: const {});
+    final ag = PersonalAntigravity('app', Dio(), 'fixture');
+    final first = Uri.parse('http://127.0.0.1:33333/oauth2callback');
+    final second = Uri.parse('http://localhost:51121/oauth-callback');
+    Uri start(PersonalCodeAssist adapter, Uri target) => LlmOAuthAuthorizationAttempt.personal(
+      redirectUri: target,
+      endpoint: adapter.authorizationEndpoint,
+      clientId: adapter.clientId,
+      scope: adapter.scope,
+    ).redirectUri;
+    expect(start(gemini, first), first);
+    expect(start(ag, second), second);
+    expect(() => start(ag, first), throwsA(isA<LlmOAuthFlowException>()));
+    expect(() => start(gemini, second), throwsA(isA<LlmOAuthFlowException>()));
+    expect(() => start(ag, second.replace(port: 51122)), throwsA(isA<LlmOAuthFlowException>()));
+  });
+
   test('Ultra uses its registered loopback only', () {
     final adapter = PersonalGoogleUltra(GoogleDesktopClients.ultraId, Dio(), '', 'version');
     LlmOAuthAuthorizationAttempt start(Uri redirect) => LlmOAuthAuthorizationAttempt.personal(

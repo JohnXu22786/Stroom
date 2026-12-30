@@ -594,6 +594,14 @@ class LlmOAuthAuthorizationAttempt {
         scope.split(' ').contains('https://www.googleapis.com/auth/generative-language.peruserquota')) {
       _validateLoopbackRedirect(redirectUri, GoogleDesktopClients.ultraCallbackPath,
           port: GoogleDesktopClients.ultraCallbackPort);
+    } else if (endpoint == Uri.https('accounts.google.com', '/o/oauth2/v2/auth') &&
+        scope.split(' ').contains('https://www.googleapis.com/auth/cloud-platform') &&
+        redirectUri.path != '/auth/callback') {
+      if (scope.split(' ').contains('https://www.googleapis.com/auth/cclog')) {
+        _validateLoopbackRedirect(redirectUri, '/oauth-callback', host: 'localhost', port: 51121);
+      } else {
+        _validateLoopbackRedirect(redirectUri, '/oauth2callback');
+      }
     } else {
       _validateLoopbackRedirect(redirectUri, '/auth/callback');
     }
