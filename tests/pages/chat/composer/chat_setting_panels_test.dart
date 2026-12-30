@@ -313,15 +313,13 @@ void main() {
 
       await openPanel(tester);
 
-      final toolRowMaterial = tester.widget<Material>(
-        find
-            .ancestor(
-              of: find.byType(SwitchListTile).first,
-              matching: find.byType(Material),
-            )
-            .first,
+      final toolRow = tester.widget<SwitchListTile>(
+        find.byType(SwitchListTile).first,
       );
-      expect(toolRowMaterial.clipBehavior, Clip.antiAlias);
+      expect(
+        toolRow.shape,
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      );
       expect(find.text('可用工具'), findsOneWidget);
       expect(find.text('calculator'), findsOneWidget);
       expect(find.text('web_search'), findsOneWidget);
