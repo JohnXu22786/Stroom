@@ -201,6 +201,7 @@ class _SkillPickerDialogState extends State<_SkillPickerDialog> {
                                 ),
                                 if (widget.allowedIds == null)
                                   PopupMenuButton<String>(
+                                    clipBehavior: Clip.antiAlias,
                                     tooltip: l10n.skillPickerOptions,
                                     itemBuilder: (_) => [
                                       PopupMenuItem(
@@ -776,6 +777,7 @@ class _ManageSkillsDialogState extends ConsumerState<_ManageSkillsDialog> {
                     title: Text(skill.name),
                     subtitle: Text(l10n.skillRevision(skill.revision)),
                     trailing: PopupMenuButton<String>(
+                      clipBehavior: Clip.antiAlias,
                       tooltip: l10n.skillPickerOptions,
                       onSelected: (action) {
                         if (action == 'edit') _edit(skill);

@@ -249,6 +249,7 @@ class _CapabilitiesPageState extends ConsumerState<CapabilitiesPage>
                 : (enabled) => _setSkillGlobalEnabled(skill.id, enabled),
           ),
           PopupMenuButton<String>(
+            clipBehavior: Clip.antiAlias,
             tooltip: strings.skillPickerOptions,
             onSelected: (action) => _runSkillAction(action, skill),
             itemBuilder: (_) => [
@@ -297,6 +298,7 @@ class _CapabilitiesPageState extends ConsumerState<CapabilitiesPage>
                   icon: const Icon(Icons.add),
                 ),
                 PopupMenuButton<String>(
+                  clipBehavior: Clip.antiAlias,
                   tooltip: strings.skillPickerOptions,
                   onSelected: _runLibraryAction,
                   itemBuilder: (_) => [
@@ -572,6 +574,7 @@ class _SkillDetailScreenState extends State<_SkillDetailScreen> {
         actions: [
           if (!BuiltinSkills.contains(_skill.id))
             PopupMenuButton<String>(
+              clipBehavior: Clip.antiAlias,
               tooltip: strings.skillPickerOptions,
               onSelected: _runAction,
               itemBuilder: (_) => [
@@ -697,6 +700,7 @@ class _CapabilityDetailPane extends ConsumerWidget {
               ),
               if (!_builtIn)
                 PopupMenuButton<String>(
+                  clipBehavior: Clip.antiAlias,
                   tooltip: strings.skillPickerOptions,
                   onSelected: (action) => onAction(action, skill),
                   itemBuilder: (_) => [
