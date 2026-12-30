@@ -138,6 +138,31 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: release-build-info
+      # Installed-app registrations are recoverable from distributed binaries.
+      # Add only public desktop settings to the native job's local copy.
+      - &native-google-registration
+        name: Apply optional Google desktop registrations
+        shell: bash
+        env:
+          STROOM_GEMINI_PERSONAL_CLIENT_ID: ${{ vars.STROOM_GEMINI_PERSONAL_CLIENT_ID }}
+          STROOM_GEMINI_PERSONAL_CLIENT_SECRET: ${{ vars.STROOM_GEMINI_PERSONAL_CLIENT_SECRET }}
+          STROOM_ANTIGRAVITY_CLIENT_ID: ${{ vars.STROOM_ANTIGRAVITY_CLIENT_ID }}
+          STROOM_ANTIGRAVITY_CLIENT_SECRET: ${{ vars.STROOM_ANTIGRAVITY_CLIENT_SECRET }}
+          STROOM_GOOGLE_ULTRA_PORTAL_CLIENT_ID: ${{ vars.STROOM_GOOGLE_ULTRA_PORTAL_CLIENT_ID }}
+          STROOM_GOOGLE_ULTRA_CLIENT_ID: ${{ vars.STROOM_GOOGLE_ULTRA_CLIENT_ID }}
+          STROOM_GOOGLE_ULTRA_CLIENT_SECRET: ${{ vars.STROOM_GOOGLE_ULTRA_CLIENT_SECRET }}
+          STROOM_GOOGLE_ULTRA_CLIENT_VERSION: ${{ vars.STROOM_GOOGLE_ULTRA_CLIENT_VERSION }}
+        run: |
+          node <<'JS'
+          const fs = require('node:fs');
+          const path = 'build-info.json';
+          const info = JSON.parse(fs.readFileSync(path, 'utf8'));
+          for (const [key, raw] of Object.entries(process.env)) {
+            if (!/^STROOM_(GEMINI_PERSONAL_CLIENT_(ID|SECRET)|ANTIGRAVITY_CLIENT_(ID|SECRET)|GOOGLE_ULTRA_(PORTAL_CLIENT_ID|CLIENT_(ID|SECRET|VERSION)))$/.test(key)) continue;
+            if (raw.trim()) info[key] = raw.trim();
+          }
+          fs.writeFileSync(path, JSON.stringify(info));
+          JS
       - uses: subosito/flutter-action@v2
         with:
           # Keep release builds on the Flutter SDK version validated for this app.
@@ -178,6 +203,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: release-build-info
+      - *native-google-registration
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.47.8
@@ -251,6 +277,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: release-build-info
+      - *native-google-registration
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.47.8
@@ -322,6 +349,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: release-build-info
+      - *native-google-registration
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.47.8
@@ -382,6 +410,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: release-build-info
+      - *native-google-registration
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.47.8
@@ -424,6 +453,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: release-build-info
+      - *native-google-registration
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'

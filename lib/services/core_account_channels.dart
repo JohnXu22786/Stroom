@@ -18,7 +18,7 @@ const coreAccountFamilies = {
 
 bool offersNewAuth(String id, String auth) => switch (auth) {
   'api_key' || 'service_account' || 'aws_credentials' || 'aws_credential_chain' => true,
-  'none' => id == 'ollama' || id == 'openai-compatibility',
+  'none' => const {'ollama', 'openai-compatibility', 'aihorde', 'uncloseai', 'kilocode'}.contains(id),
   'oauth' || 'personal' => coreAccountFamilies.containsKey(id),
   'session_token' => id == 'devin',
   _ => false,
