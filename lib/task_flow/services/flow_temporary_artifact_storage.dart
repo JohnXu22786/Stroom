@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:characters/characters.dart';
 import 'package:flutter/foundation.dart'
     show debugPrint, kIsWeb, visibleForTesting;
 import 'package:path/path.dart' as p;
@@ -51,15 +52,33 @@ class FlowTemporaryArtifactStorage {
 
   static String _safeFileName(String fileName) {
     final basename = p.basename(fileName);
-    final safe = basename.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+    // Preserve the user's name, including spaces, punctuation and Unicode;
+    // replace only characters that cannot safely appear in a filename.
+    final safe = basename
+        .replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1F]'), '_')
+        .replaceAll(RegExp(r'[ .]+$'), '_');
     if (safe.isEmpty || safe == '.' || safe == '..') return 'output.bin';
-    const maxComponentLength = 240;
-    if (safe.length <= maxComponentLength) return safe;
+    const maxComponentBytes = 240;
+    if (utf8.encode(safe).length <= maxComponentBytes) return safe;
     final extension = p.extension(safe);
-    if (extension.length >= maxComponentLength) {
-      return safe.substring(0, maxComponentLength);
+    final extensionBytes = utf8.encode(extension).length;
+    if (extensionBytes >= maxComponentBytes) {
+      return _truncateUtf8(safe, maxComponentBytes);
     }
-    return '${safe.substring(0, maxComponentLength - extension.length)}$extension';
+    final stem = p.basenameWithoutExtension(safe);
+    return '${_truncateUtf8(stem, maxComponentBytes - extensionBytes)}$extension';
+  }
+
+  static String _truncateUtf8(String value, int maxBytes) {
+    final result = StringBuffer();
+    var bytes = 0;
+    for (final character in value.characters) {
+      final characterBytes = utf8.encode(character).length;
+      if (bytes + characterBytes > maxBytes) break;
+      result.write(character);
+      bytes += characterBytes;
+    }
+    return result.toString();
   }
 
   /// Saves bytes under the given execution/block owner and returns the

@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
 import '../../../models/ocr_batch_execution.dart';
@@ -139,6 +138,7 @@ Future<String> executeOcrBlock({
   required TaskFlowBlock block,
   required BlockTypeDefinition def,
   required String input,
+  String? inputFileName,
   required String execId,
   required TaskFlowExecutionNotifier execNotifier,
   required FlowSubTask flowSubTask,
@@ -165,10 +165,15 @@ Future<String> executeOcrBlock({
   /// Shared Dio client for this request. The executor does not own or close it.
   Dio? ocrDio,
 }) async {
-  final inputBasename = p.basename(input);
-  final title = '文字识别_${p.basenameWithoutExtension(inputBasename)}';
-  final saveFolder = asStringParam(block.params, 'saveFolder', '');
   final strings = localizations ?? appLocalizationsForLocale(null);
+  final readableInputName = readableFlowInputName(
+    input,
+    fileName: inputFileName,
+    fallbackName: strings.taskFlowIoTypeImage,
+  );
+  final title =
+      '${strings.taskFlowBlockOcr}_${readableInputName.isEmpty ? strings.taskFlowIoTypeImage : readableInputName}';
+  final saveFolder = asStringParam(block.params, 'saveFolder', '');
 
   final taskId = const Uuid().v4();
   execNotifier.updateSubTaskId(execId, flowSubTask.id, taskId);

@@ -45,6 +45,7 @@ class FlowPayload {
   final String text;
   final String? fileReference;
   final String? fileName;
+  final bool preserveFileName;
 
   /// Media metadata from an upstream block. For shared containers such as MP4,
   /// this preserves the track kind that filename/header MIME cannot establish.
@@ -56,9 +57,13 @@ class FlowPayload {
   /// Ordered outputs produced by a grouped step.
   final List<FlowPayload>? items;
 
-  const FlowPayload.text(this.text, {this.type = IOType.text})
+  const FlowPayload.text(
+    this.text, {
+    this.type = IOType.text,
+    this.fileName,
+    this.preserveFileName = false,
+  })
       : fileReference = null,
-        fileName = null,
         mimeType = null,
         temporaryArtifact = null,
         items = null;
@@ -68,6 +73,7 @@ class FlowPayload {
     required this.type,
     this.text = '',
     this.fileName,
+    this.preserveFileName = false,
     this.mimeType,
     this.temporaryArtifact,
   }) : items = null;
@@ -77,6 +83,7 @@ class FlowPayload {
         text = '',
         fileReference = null,
         fileName = null,
+        preserveFileName = false,
         mimeType = null,
         temporaryArtifact = null;
 
@@ -85,6 +92,7 @@ class FlowPayload {
     IOType type, {
     String? mimeType,
     String? fileName,
+    bool preserveFileName = false,
     FlowTemporaryArtifact? temporaryArtifact,
   }) =>
       isFileType(type)
@@ -93,9 +101,15 @@ class FlowPayload {
               type: type,
               mimeType: mimeType,
               fileName: fileName,
+              preserveFileName: preserveFileName,
               temporaryArtifact: temporaryArtifact,
             )
-          : FlowPayload.text(value, type: type);
+          : FlowPayload.text(
+              value,
+              type: type,
+              fileName: fileName,
+              preserveFileName: preserveFileName,
+            );
 
   bool get isFile => fileReference != null;
   bool get isCollection => items != null;
@@ -113,6 +127,7 @@ class FlowPayload {
         'text': text,
         if (fileReference != null) 'fileReference': fileReference,
         if (fileName != null) 'fileName': fileName,
+        if (preserveFileName) 'preserveFileName': true,
         if (mimeType != null) 'mimeType': mimeType,
         if (temporaryArtifact != null)
           'temporaryArtifact': temporaryArtifact!.toMap(),
@@ -125,6 +140,7 @@ class FlowPayload {
         type: type,
         text: text,
         fileName: fileName,
+        preserveFileName: preserveFileName,
         mimeType: mimeType,
         temporaryArtifact: artifact,
       );
@@ -139,12 +155,18 @@ class FlowPayload {
         .toList(growable: false);
     if (items != null) return FlowPayload.collection(items, type: type);
     return reference == null
-        ? FlowPayload.text(text, type: type)
+        ? FlowPayload.text(
+            text,
+            type: type,
+            fileName: map['fileName'] as String?,
+            preserveFileName: map['preserveFileName'] as bool? ?? false,
+          )
         : FlowPayload.file(
             fileReference: reference,
             type: type,
             text: text,
             fileName: map['fileName'] as String?,
+            preserveFileName: map['preserveFileName'] as bool? ?? false,
             mimeType: map['mimeType'] as String?,
             temporaryArtifact: map['temporaryArtifact'] is Map
                 ? FlowTemporaryArtifact.fromMap(

@@ -22,6 +22,14 @@ import '../../models/task_flow_exception.dart';
 import '../../providers/task_flow_execution_provider.dart';
 import 'shared_helpers.dart';
 
+Future<List<AudioRecord>> _loadAudioRecords() async {
+  try {
+    return await FileManifest.loadRecords();
+  } catch (_) {
+    return const [];
+  }
+}
+
 /// Builds the ASR block's output record title from the input audio path.
 ///
 /// In-app audio (TTS synthesis / audio separation products) is stored
@@ -31,31 +39,61 @@ import 'shared_helpers.dart';
 /// for TTS products that is the source text's first 20 chars, so a
 /// chat → tts → asr flow names its result after the text it came from.
 /// Matching records with different names cannot identify the source record,
-/// so those inputs use the neutral hash-based title.
+/// so those inputs use a neutral localized title instead of exposing a hash.
 @visibleForTesting
-String asrOutputTitleFromRecords(String input, List<AudioRecord> records) {
+String asrOutputTitleFromRecords(
+  String input,
+  List<AudioRecord> records, {
+  String? inputFileName,
+  String fallbackName = '音频',
+  String titlePrefix = '语音识别',
+}) {
   final inputBasename = p.basename(input);
   final inputHash = p.basenameWithoutExtension(inputBasename);
+  final explicitName = inputFileName;
+  if (explicitName?.trim().isNotEmpty == true) {
+    final name = fileNameStem(explicitName!);
+    return '${titlePrefix}_${name.trim().isEmpty ? fallbackName : name}';
+  }
   final matchingNames = records
       .where((record) => record.hash == inputHash)
-      .map((record) => record.name.trim())
-      .where((name) => name.isNotEmpty)
+      .map((record) => record.name)
+      .where((name) => name.trim().isNotEmpty)
       .toSet();
   if (matchingNames.length == 1) {
-    return '语音识别_${matchingNames.single}';
+    return '${titlePrefix}_${matchingNames.single}';
   }
-  return '语音识别_$inputHash';
+  final name = readableFlowInputName(input, fallbackName: fallbackName);
+  return '${titlePrefix}_${name.isEmpty ? '音频' : name}';
+}
+
+String? asrInputFileNameFromRecords(
+  String input,
+  List<AudioRecord> records, {
+  String? inputFileName,
+}) {
+  if (inputFileName?.trim().isNotEmpty == true) return inputFileName!;
+  final inputHash = p.basenameWithoutExtension(p.basename(input));
+  final matchingNames = records
+      .where((record) => record.hash == inputHash)
+      .map((record) => record.name)
+      .where((name) => name.trim().isNotEmpty)
+      .toSet();
+  if (matchingNames.length == 1) return matchingNames.single;
+  return null;
 }
 
 Future<String> executeAsrBlock({
   required TaskFlowBlock block,
   required BlockTypeDefinition def,
   required String input,
+  String? inputFileName,
   required String execId,
   required TaskFlowExecutionNotifier execNotifier,
   required FlowSubTask flowSubTask,
   required BackgroundTaskNotifier bgNotifier,
   required ProviderEntriesState providerEntries,
+  List<AudioRecord>? audioRecords,
   CancelToken? cancelToken,
   AppLocalizations? localizations,
 
@@ -67,13 +105,14 @@ Future<String> executeAsrBlock({
   // audio is stored under a hash filename — map it back to the record's
   // name (TTS products carry the source text) so results don't surface
   // as hex garbage. Unreadable record list → plain basename.
-  List<AudioRecord> audioRecords;
-  try {
-    audioRecords = await FileManifest.loadRecords();
-  } catch (_) {
-    audioRecords = const [];
-  }
-  final title = asrOutputTitleFromRecords(input, audioRecords);
+  final records = audioRecords ?? await _loadAudioRecords();
+  final title = asrOutputTitleFromRecords(
+    input,
+    records,
+    inputFileName: inputFileName,
+    fallbackName: localizations?.taskFlowIoTypeAudio ?? '音频',
+    titlePrefix: localizations?.taskFlowBlockAsr ?? '语音识别',
+  );
 
   final taskId = const Uuid().v4();
   execNotifier.updateSubTaskId(execId, flowSubTask.id, taskId);
@@ -83,6 +122,7 @@ Future<String> executeAsrBlock({
     title: title,
     taskId: taskId,
   );
+
 
   final selected = resolveProviderModel(
     providerEntries,

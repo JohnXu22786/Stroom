@@ -11,6 +11,7 @@ import '../../task_flow/models/task_flow_execution.dart';
 import '../../task_flow/models/flow_payload.dart';
 import '../../task_flow/providers/task_flow_execution_provider.dart';
 import '../../task_flow/services/task_flow_execution_service.dart';
+import '../../task_flow/services/block_executors/shared_helpers.dart';
 import '../../task_flow/services/task_flow_validator.dart';
 import '../../task_flow/pages/task_flow_builder_page.dart';
 import '../../task_flow/pages/task_flow_run_page.dart';
@@ -23,6 +24,31 @@ import 'task_utils.dart';
 import 'task_summary.dart';
 
 import '../../widgets/constrained_text.dart';
+
+@visibleForTesting
+String flowReferenceDisplayName(String input, int index, {String? fallback}) {
+  final uri = Uri.tryParse(input);
+  if (uri != null && (uri.scheme == 'http' || uri.scheme == 'https')) {
+    return '${uri.scheme}://${uri.host}${uri.hasPort ? ':${uri.port}' : ''}';
+  }
+  if (!input.contains('/') && !input.contains(r'\')) {
+    final generatedName = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}_|^[a-fA-F0-9]{32,64}$')
+        .hasMatch(input);
+    return generatedName ? (fallback ?? '#${index + 1}') : '#${index + 1}';
+  }
+  final name = input
+      .split(RegExp(r'[/\\]'))
+      .where((part) => part.isNotEmpty)
+      .lastOrNull;
+  if (name == null || name.isEmpty) return fallback ?? '#${index + 1}';
+  final readableName = name.replaceFirst(RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}_'), '');
+  if (readableName.isEmpty) return fallback ?? '#${index + 1}';
+  final stem = fileNameStem(readableName);
+  if (stem.isEmpty || RegExp(r'^[a-fA-F0-9]{32,64}$').hasMatch(stem)) {
+    return fallback ?? '#${index + 1}';
+  }
+  return readableName;
+}
 
 /// Card for a task flow execution in the unified task list.
 ///
@@ -278,8 +304,12 @@ class _FlowCheckpointDetails extends ConsumerWidget {
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
                     execution.inputFileName?.trim().isNotEmpty == true
-                        ? execution.inputFileName!.trim()
-                        : _safeSource(execution.inputText, 0),
+                        ? execution.inputFileName!
+                        : _safeSource(
+                            execution.inputText,
+                            0,
+                            fallback: strings.taskFlowCheckpointUnknownFile,
+                          ),
                     style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
                   ),
                 ),
@@ -288,7 +318,11 @@ class _FlowCheckpointDetails extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
-                    _inputLabel(input, i),
+                    _inputLabel(
+                      input,
+                      i,
+                      fallback: strings.taskFlowCheckpointUnknownFile,
+                    ),
                     style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
                   ),
                 ),
@@ -320,7 +354,11 @@ class _FlowCheckpointDetails extends ConsumerWidget {
   ) {
     final strings = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
-    final source = _safeSource(child.input, child.sourceIndex);
+    final source = _safeSource(
+      child.input,
+      child.sourceIndex,
+      fallback: strings.taskFlowCheckpointUnknownFile,
+    );
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Column(
@@ -427,8 +465,12 @@ class _FlowCheckpointDetails extends ConsumerWidget {
     final cs = Theme.of(context).colorScheme;
     final reference = payload.fileReference!;
     final displayName = payload.fileName?.trim().isNotEmpty == true
-        ? payload.fileName!.trim()
-        : _safeSource(reference, child?.sourceIndex ?? 0);
+        ? payload.fileName!
+        : flowReferenceDisplayName(
+            reference,
+            child?.sourceIndex ?? 0,
+            fallback: strings.taskFlowCheckpointUnknownFile,
+          );
     final typeLabel = payload.mimeType ?? payload.type.name;
     return FutureBuilder<bool>(
       future: _isAvailable(ref, step, child, payload),
@@ -445,7 +487,7 @@ class _FlowCheckpointDetails extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(displayName,
+                    ConstrainedText(displayName,
                         style: TextStyle(color: cs.onSurface, fontSize: 12),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis),
@@ -585,24 +627,16 @@ class _FlowCheckpointDetails extends ConsumerWidget {
             ..._allInputs(input.childInputs),
       ];
 
-  String _inputLabel(FlowRunInput input, int index) {
-    final name = input.fileName?.trim();
-    return name?.isNotEmpty == true
+  String _inputLabel(FlowRunInput input, int index, {String? fallback}) {
+    final name = input.fileName;
+    return name?.trim().isNotEmpty == true
         ? name!
-        : _safeSource(input.text, input.sourceIndex ?? index);
+        : _safeSource(input.text, input.sourceIndex ?? index,
+            fallback: fallback);
   }
 
-  String _safeSource(String input, int index) {
-    final uri = Uri.tryParse(input);
-    if (uri != null && (uri.scheme == 'http' || uri.scheme == 'https')) {
-      return '${uri.scheme}://${uri.host}${uri.hasPort ? ':${uri.port}' : ''}';
-    }
-    if (!input.contains('/') && !input.contains(r'\')) return '#${index + 1}';
-    final name = input
-        .split(RegExp(r'[/\\]'))
-        .where((part) => part.isNotEmpty)
-        .lastOrNull;
-    return name?.isNotEmpty == true ? name! : '#${index + 1}';
+  String _safeSource(String input, int index, {String? fallback}) {
+    return flowReferenceDisplayName(input, index, fallback: fallback);
   }
 }
 

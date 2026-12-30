@@ -5,6 +5,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:characters/characters.dart';
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/foundation.dart'
     show debugPrint, kIsWeb, visibleForTesting;
@@ -695,8 +696,58 @@ String buildDownloadFileName(
   if (pageTitle != null && pageTitle.trim().isNotEmpty) {
     final sanitized = sanitizeForFileName(pageTitle);
     if (sanitized.isNotEmpty) {
-      return '$sanitized.${media.ext}';
+      return _limitDownloadFileNameBytes('$sanitized.${media.ext}');
     }
   }
-  return '${media.name}.${media.ext}';
+  return _limitDownloadFileNameBytes('${media.name}.${media.ext}');
+}
+
+String _limitDownloadFileNameBytes(String fileName) {
+  // DownloadManager appends a task token and `.catcatch_tmp` to the
+  // requested name. Leave room for those suffixes within a 255-byte
+  // filesystem component while keeping the extension visible.
+  const maxDownloadNameBytes = 180;
+  if (utf8.encode(fileName).length <= maxDownloadNameBytes) return fileName;
+  final extension = p.extension(fileName);
+  final stem = extension.isEmpty
+      ? fileName
+      : fileName.substring(0, fileName.length - extension.length);
+  final budget = maxDownloadNameBytes - utf8.encode(extension).length;
+  if (budget <= 0) return _truncateDownloadName(fileName, maxDownloadNameBytes);
+  final kept = StringBuffer();
+  var usedBytes = 0;
+  for (final character in stem.characters) {
+    final bytes = utf8.encode(character).length;
+    if (usedBytes + bytes > budget) break;
+    kept.write(character);
+    usedBytes += bytes;
+  }
+  return '${kept.toString()}$extension';
+}
+
+String _truncateDownloadName(String value, int maxBytes) {
+  final kept = StringBuffer();
+  var usedBytes = 0;
+  for (final character in value.characters) {
+    final bytes = utf8.encode(character).length;
+    if (usedBytes + bytes > maxBytes) break;
+    kept.write(character);
+    usedBytes += bytes;
+  }
+  return kept.toString();
+}
+
+/// Returns the original readable name for UI and flow payloads. Unlike
+/// [buildDownloadFileName], this deliberately does not sanitize characters for
+/// the filesystem; it is metadata, not a path component.
+String buildDownloadDisplayFileName(
+  MediaResource media,
+  Map<String, String> taskMetadata,
+) {
+  final pageTitle = taskMetadata['pageTitle'];
+  final baseName = pageTitle?.trim().isNotEmpty == true ? pageTitle! : media.name;
+  final extension = utf8.encode(media.ext).length <= 32 && media.ext.isNotEmpty
+      ? '.${media.ext}'
+      : '';
+  return '$baseName$extension';
 }
