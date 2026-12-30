@@ -141,10 +141,16 @@ abstract final class DirectoryFileKindClassifier {
   static String extension(String path) =>
       p.posix.extension(path).replaceFirst('.', '').toLowerCase();
 
-  static bool matches(String path, DirectoryFileKind kind) =>
-      _extensions[kind]!.contains(extension(path)) ||
-      (kind == DirectoryFileKind.text &&
-          _textFileNames.contains(p.posix.basename(path).toLowerCase()));
+  static bool matches(
+    String path,
+    DirectoryFileKind kind, {
+    Set<String> audioPaths = const {},
+  }) {
+    if (audioPaths.contains(path)) return kind == DirectoryFileKind.audio;
+    return _extensions[kind]!.contains(extension(path)) ||
+        (kind == DirectoryFileKind.text &&
+            _textFileNames.contains(p.posix.basename(path).toLowerCase()));
+  }
 
   static bool isAudioCompanion(String path, Set<String> audioPaths) =>
       path.toLowerCase().endsWith('.txt') &&

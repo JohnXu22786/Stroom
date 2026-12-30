@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
 import '../l10n/app_localizations.dart';
+import '../services/directory_library.dart';
 import '../services/directory_mode.dart';
 import '../services/unified_file_operations.dart';
 import '../utils/batch_rename.dart';
@@ -35,11 +36,7 @@ abstract final class UnifiedRenameAdapter {
     if (!context.mounted) return null;
     final strings = AppLocalizations.of(context)!;
     final selected = selectedPaths.toSet();
-    final audioPaths = {
-      for (final path in snapshot.files.keys)
-        if (DirectoryFileKindClassifier.matches(path, DirectoryFileKind.audio))
-          path,
-    };
+    final audioPaths = snapshot.audioPaths;
     for (final path in selected.toList()) {
       if (snapshot.companions.contains(path)) {
         final audioPath = path.substring(0, path.length - 4);
@@ -78,6 +75,7 @@ abstract final class UnifiedRenameAdapter {
                 UnifiedFileAction.rename,
                 path,
                 destination: _sibling(path, newName),
+                audioPaths: audioPaths,
               );
               return operation.hasConflict
                   ? strings.batchDlgFolderNameConflict
@@ -142,6 +140,7 @@ abstract final class UnifiedRenameAdapter {
               UnifiedFileAction.rename,
               path,
               destination: target,
+              audioPaths: audioPaths,
             );
             return operation.hasConflict
                 ? strings.batchDlgFileNameConflict
@@ -206,8 +205,8 @@ abstract final class UnifiedRenameAdapter {
       plan: plan,
       bridge: _bridge,
       readSnapshot: _readBatchSnapshot,
-      renameFile: _renameFileBase,
-      renameFolder: _renameFolderBase,
+      renameFile: (path, name) => _renameFileBase(path, name),
+      renameFolder: (path, name) => _renameFolderBase(path, name),
     );
     if (result == null) return null;
     return UnifiedRenameSession._create(
@@ -236,6 +235,7 @@ abstract final class UnifiedRenameAdapter {
         UnifiedFileAction.rename,
         entry.key,
         destination: entry.value,
+        audioPaths: before.audioPaths,
       );
       if (plan.hasConflict) throw DirectoryConflict(entry.value);
     }
@@ -258,6 +258,7 @@ abstract final class UnifiedRenameAdapter {
           UnifiedFileAction.rename,
           source,
           destination: target,
+          audioPaths: (await _readSnapshot()).audioPaths,
         );
         if (plan.hasConflict) throw DirectoryConflict(target);
         final actual = await plan.commit(
@@ -303,9 +304,23 @@ abstract final class UnifiedRenameAdapter {
 
   static Future<_UnifiedSnapshot> _readSnapshot() =>
       DirectoryMode.read(() async {
-        final snapshot =
-            await (await DirectoryMode.store('files')).scanSnapshot();
-        return _UnifiedSnapshot(snapshot.files, snapshot.folders);
+        final store = await DirectoryMode.store('files');
+        final snapshot = await store.scanSnapshot();
+        final audioPaths = snapshot.files.keys
+            .where((path) => DirectoryFileKindClassifier.matches(
+                path, DirectoryFileKind.audio))
+            .toSet()
+          ..addAll(
+            await DirectoryLibrary.audioOnlySharedContainerPaths(
+              store,
+              snapshot,
+            ),
+          );
+        return _UnifiedSnapshot(
+          snapshot.files,
+          snapshot.folders,
+          audioPaths,
+        );
       });
 
   static Future<BatchRenameSnapshot> _readBatchSnapshot() async {
@@ -434,12 +449,15 @@ abstract final class UnifiedRenameAdapter {
 
   static Future<UnifiedRenameChange> _rename(
     String source,
-    String target,
-  ) async {
+    String target, {
+    Set<String>? audioPaths,
+  }) async {
+    audioPaths ??= (await _readSnapshot()).audioPaths;
     final operation = await UnifiedFileOperations.plan(
       UnifiedFileAction.rename,
       source,
       destination: target,
+      audioPaths: audioPaths,
     );
     if (operation.hasConflict) throw DirectoryConflict(target);
     final actual = await operation.commit(
@@ -451,13 +469,25 @@ abstract final class UnifiedRenameAdapter {
     return (oldPath: source, newPath: actual);
   }
 
-  static Future<void> _renameFileBase(String path, String name) async {
+  static Future<void> _renameFileBase(
+    String path,
+    String name, {
+    Set<String>? audioPaths,
+  }) async {
     final extension = p.posix.extension(path);
-    await _rename(path, _sibling(path, '$name$extension'));
+    await _rename(
+      path,
+      _sibling(path, '$name$extension'),
+      audioPaths: audioPaths,
+    );
   }
 
-  static Future<void> _renameFolderBase(String path, String name) async =>
-      _rename(path, _sibling(path, name));
+  static Future<void> _renameFolderBase(
+    String path,
+    String name, {
+    Set<String>? audioPaths,
+  }) async =>
+      _rename(path, _sibling(path, name), audioPaths: audioPaths);
 
   static Future<String?> _singleName(
     BuildContext context,
@@ -500,21 +530,15 @@ abstract final class UnifiedRenameAdapter {
 }
 
 class _UnifiedSnapshot {
-  const _UnifiedSnapshot(this.files, this.folders);
+  const _UnifiedSnapshot(this.files, this.folders, this.audioPaths);
   final Map<String, DirectoryFileStat> files;
   final Set<String> folders;
-  Set<String> get companions {
-    final audioPaths = {
-      for (final path in files.keys)
-        if (DirectoryFileKindClassifier.matches(path, DirectoryFileKind.audio))
-          path,
-    };
-    return {
-      for (final path in files.keys)
-        if (DirectoryFileKindClassifier.isAudioCompanion(path, audioPaths))
-          path,
-    };
-  }
+  final Set<String> audioPaths;
+  Set<String> get companions => {
+        for (final path in files.keys)
+          if (DirectoryFileKindClassifier.isAudioCompanion(path, audioPaths))
+            path,
+      };
 }
 
 /// Keeps the successful rename history so the caller can undo after refresh.
@@ -797,10 +821,13 @@ class UnifiedRenameSession {
           source,
           isFolder: _folderChangeIndices.contains(index),
         );
+        final audioPaths =
+            (await UnifiedRenameAdapter._readSnapshot()).audioPaths;
         final plan = await UnifiedFileOperations.plan(
           UnifiedFileAction.rename,
           source,
           destination: change.oldPath,
+          audioPaths: audioPaths,
         );
         if (plan.hasConflict) throw DirectoryConflict(change.oldPath);
         await plan.commit(policy: UnifiedConflictPolicy.keepBoth);

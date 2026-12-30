@@ -9,6 +9,7 @@ import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/services/storage_service.dart';
 import 'package:stroom/services/directory_library.dart';
 import 'package:stroom/utils/directory_store.dart';
+import 'package:stroom/utils/directory_file_kind.dart';
 import 'package:stroom/utils/file_manifest.dart';
 import 'package:stroom/utils/image_manifest.dart';
 import 'package:stroom/utils/text_manifest.dart';
@@ -103,6 +104,145 @@ void main() {
       );
     },
   );
+
+  test('ambiguous CatCatch containers use saved tracks in typed projections',
+      () async {
+    final files = await DirectoryMode.store('files');
+    const audioFixtures = {
+      'audio.avi': 'audio_only.avi',
+      'audio.flv': 'audio_only.flv',
+      'audio.mov': 'audio_only.mov',
+      'audio.mpeg': 'audio_only.mpg',
+      'audio.mpg': 'audio_only.mpg',
+    };
+    const videoFixtures = {
+      'video.avi': 'video_only.avi',
+      'video.flv': 'video_only.flv',
+      'video.mov': 'video_only.mov',
+      'video.mpeg': 'video_only.mpeg',
+      'video.mpg': 'video_only.mpeg',
+    };
+    if (!kIsWeb) {
+      for (final entry in {...audioFixtures, ...videoFixtures}.entries) {
+        final fixture =
+            await File('tests/fixtures/catcatch/${entry.value}').readAsBytes();
+        await files.write(entry.key, Uint8List.fromList(fixture));
+      }
+    } else {
+      for (final path in [...audioFixtures.keys, ...videoFixtures.keys]) {
+        await files.write(path, Uint8List.fromList([1, 2, 3]));
+      }
+    }
+
+    final audioPaths = (await FileManifest.library.records())
+        .map((record) => record.id)
+        .toSet();
+    final videoPaths = (await VideoManifest.library.records())
+        .map((record) => record.id)
+        .toSet();
+    if (kIsWeb) {
+      expect(audioPaths, isEmpty);
+      expect(videoPaths,
+          containsAll([...audioFixtures.keys, ...videoFixtures.keys]));
+    } else {
+      expect(audioPaths, containsAll(audioFixtures.keys));
+      expect(audioPaths.intersection(videoFixtures.keys.toSet()), isEmpty);
+      expect(videoPaths, containsAll(videoFixtures.keys));
+      expect(videoPaths.intersection(audioFixtures.keys.toSet()), isEmpty);
+    }
+  });
+
+  test('audio-only overrides move ambiguous suffixes out of video filters', () {
+    const audioOnlyPaths = {'audio-only.avi'};
+    expect(
+      DirectoryFileKindClassifier.matches(
+        'audio-only.avi',
+        DirectoryFileKind.audio,
+        audioPaths: audioOnlyPaths,
+      ),
+      isTrue,
+    );
+    expect(
+      DirectoryFileKindClassifier.matches(
+        'audio-only.avi',
+        DirectoryFileKind.video,
+        audioPaths: audioOnlyPaths,
+      ),
+      isFalse,
+    );
+    expect(
+      DirectoryFileKindClassifier.matches(
+        'video-only.avi',
+        DirectoryFileKind.video,
+        audioPaths: audioOnlyPaths,
+      ),
+      isTrue,
+    );
+  });
+
+  test('typed deletion keeps audio-only companions with their media', () async {
+    if (kIsWeb) return;
+    final files = await DirectoryMode.store('files');
+    final fixture =
+        await File('tests/fixtures/catcatch/audio_only.avi').readAsBytes();
+    await files.write('audio.avi', Uint8List.fromList(fixture));
+    await files.write('audio.avi.txt', Uint8List.fromList([65]));
+    await files.createFolder('folder');
+    await files.write('folder/audio.avi', Uint8List.fromList(fixture));
+    await files.write('folder/audio.avi.txt', Uint8List.fromList([66]));
+    await files.write('folder/notes.txt', Uint8List.fromList([67]));
+
+    await expectLater(
+      TextManifest.library.delete('audio.avi.txt'),
+      throwsStateError,
+    );
+    expect(
+      (await TextManifest.library.records()).map((record) => record.id),
+      isNot(contains('audio.avi.txt')),
+    );
+
+    await TextManifest.library.delete('folder', folder: true);
+    expect(await files.read('folder/audio.avi'), isNotNull);
+    expect(await files.read('folder/audio.avi.txt'), [66]);
+    expect((await files.scanFiles()).containsKey('folder/notes.txt'), isFalse);
+
+    await FileManifest.library.delete('audio.avi');
+    final remaining = await files.scanFiles();
+    expect(remaining.containsKey('audio.avi'), isFalse);
+    expect(remaining.containsKey('audio.avi.txt'), isFalse);
+  });
+
+  test('video deletion preserves audio-only containers and companions',
+      () async {
+    if (kIsWeb) return;
+    final files = await DirectoryMode.store('files');
+    final audio =
+        await File('tests/fixtures/catcatch/audio_only.avi').readAsBytes();
+    final video =
+        await File('tests/fixtures/catcatch/video_only.avi').readAsBytes();
+    await files.write('audio.avi', Uint8List.fromList(audio));
+    await files.write('audio.avi.txt', Uint8List.fromList([65]));
+
+    await expectLater(
+      VideoManifest.library.delete('audio.avi'),
+      throwsA(isA<DirectoryEntryUnavailable>()),
+    );
+    expect(await files.read('audio.avi'), isNotEmpty);
+    expect(await files.read('audio.avi.txt'), [65]);
+
+    await files.createFolder('folder');
+    await files.write('folder/audio.avi', Uint8List.fromList(audio));
+    await files.write('folder/audio.avi.txt', Uint8List.fromList([66]));
+    await files.write('folder/video.avi', Uint8List.fromList(video));
+    await VideoManifest.library.delete('folder', folder: true);
+
+    expect(await files.read('folder/audio.avi'), isNotEmpty);
+    expect(await files.read('folder/audio.avi.txt'), [66]);
+    expect(
+      (await files.scanFiles()).containsKey('folder/video.avi'),
+      isFalse,
+    );
+  });
 
   test(
     'typed folder deletion preserves files from other projections',

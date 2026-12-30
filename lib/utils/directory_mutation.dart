@@ -1,7 +1,15 @@
 part of 'directory_store.dart';
 
-bool _audio(String path) =>
+const _ambiguousAudioVideoExtensions = {'avi', 'flv', 'mov', 'mpeg', 'mpg'};
+
+bool _audio(String path, [Set<String> audioPaths = const {}]) =>
+    audioPaths.contains(path) ||
     DirectoryFileKindClassifier.matches(path, DirectoryFileKind.audio);
+
+bool _ambiguousAudioVideoContainer(String path) =>
+    _ambiguousAudioVideoExtensions.contains(
+      DirectoryFileKindClassifier.extension(path),
+    );
 
 String _parent(String path) => FolderPathUtils.getParentFolderPath(path);
 
@@ -12,6 +20,7 @@ extension DirectoryMutationPlanning on DirectoryStore {
     String? destination, {
     required bool copy,
     required Set<String> protectedSources,
+    Set<String> audioPaths = const {},
   }) =>
       _run((session) async {
         if (root != 'files' ||
@@ -26,14 +35,22 @@ extension DirectoryMutationPlanning on DirectoryStore {
                 .startsWith('${directoryPathKey(source)}/')) {
           throw ArgumentError.value(destination);
         }
-        final snapshot = await session.capture(source, folder);
+        final sourceIsAudio = !folder && _audio(source, audioPaths);
+        final snapshot = await session.capture(
+          source,
+          folder,
+          audioPaths: audioPaths,
+        );
         final companion =
             !folder && snapshot.length > 1 ? snapshot.keys.last : null;
         String? available;
         DirectoryFileStat? victim;
         if (destination != null) {
           _Session._validate(destination);
-          final audio = !folder && _audio(destination);
+          final audio = !folder &&
+              (_audio(destination, audioPaths) ||
+                  (sourceIsAudio &&
+                      _ambiguousAudioVideoContainer(destination)));
           if (companion != null && !audio) {
             throw ArgumentError.value(destination);
           }
@@ -47,7 +64,7 @@ extension DirectoryMutationPlanning on DirectoryStore {
           // beside an existing recording (even on case-insensitive volumes).
           if (!folder && destination.toLowerCase().endsWith('.txt')) {
             for (final entry in siblings.entries) {
-              if (entry.value == _Kind.file && _audio(entry.key)) {
+              if (entry.value == _Kind.file && _audio(entry.key, audioPaths)) {
                 reserved.add(directoryPathKey('${entry.key}.txt'));
               }
             }
@@ -87,6 +104,8 @@ extension DirectoryMutationPlanning on DirectoryStore {
           available,
           snapshot,
           victim,
+          audioPaths,
+          sourceIsAudio,
         );
       });
 }
@@ -94,16 +113,22 @@ extension DirectoryMutationPlanning on DirectoryStore {
 // A concurrent creator may add an alias or a companion during publication.
 // Apply the same rule to the planned target and the actual published family.
 void _checkFamilyNames(Map<String, _Kind> siblings, String target,
-    {required bool folder, String? companion}) {
+    {required bool folder,
+    String? companion,
+    Set<String> audioPaths = const {}}) {
   final key = directoryPathKey(target);
   for (final entry in siblings.entries) {
     final name = directoryPathKey(entry.key);
     if (name == key && entry.key != target) throw DirectoryConflict(target);
     if (folder) continue;
-    if (_audio(target) && name == '$key.TXT' && entry.key != companion) {
+    if (_audio(target, audioPaths) &&
+        name == '$key.TXT' &&
+        entry.key != companion) {
       throw DirectoryConflict(target);
     }
-    if (entry.value == _Kind.file && '$name.TXT' == key && _audio(entry.key)) {
+    if (entry.value == _Kind.file &&
+        '$name.TXT' == key &&
+        _audio(entry.key, audioPaths)) {
       throw DirectoryConflict(target);
     }
   }
@@ -120,6 +145,8 @@ class DirectoryMutation {
     this.keepBothPath,
     this._snapshot,
     this._victim,
+    this._audioPaths,
+    this._sourceIsAudio,
   );
 
   final DirectoryStore _store;
@@ -131,6 +158,8 @@ class DirectoryMutation {
   final String? keepBothPath;
   final Map<String, DirectoryFileStat?> _snapshot;
   final DirectoryFileStat? _victim;
+  final Set<String> _audioPaths;
+  final bool _sourceIsAudio;
   bool get canReplace => _victim != null;
 
   String? targetCompanion(String? target) =>
@@ -143,9 +172,37 @@ class DirectoryMutation {
         final target = replace ? destination : keepBothPath;
         final family = {source: target};
         if (companion != null) family[companion!] = targetCompanion(target);
+        final knownAudioPaths = <String>{..._audioPaths};
+        if (_sourceIsAudio) {
+          knownAudioPaths.add(source);
+          if (target != null && _ambiguousAudioVideoContainer(target)) {
+            knownAudioPaths.add(target);
+          }
+        }
+
+        Set<String> audioPathsAt(String path) {
+          final result = <String>{...knownAudioPaths};
+          if (!isFolder &&
+              _sourceIsAudio &&
+              _ambiguousAudioVideoContainer(path)) {
+            result.add(path);
+          }
+          if (isFolder && path != source) {
+            for (final audioPath in _audioPaths) {
+              if (audioPath == source || audioPath.startsWith('$source/')) {
+                result.add('$path${audioPath.substring(source.length)}');
+              }
+            }
+          }
+          return result;
+        }
 
         Future<void> verifySource(_Session location, String path) async {
-          final current = await location.capture(path, isFolder);
+          final current = await location.capture(
+            path,
+            isFolder,
+            audioPaths: audioPathsAt(path),
+          );
           if (current.length != _snapshot.length) {
             throw DirectoryEntryUnavailable(source);
           }
@@ -164,7 +221,12 @@ class DirectoryMutation {
           final parent = _parent(target);
           if (parent.isNotEmpty) await session.require(parent, folder: true);
           final siblings = await session.children(parent);
-          _checkFamilyNames(siblings, target, folder: isFolder);
+          _checkFamilyNames(
+            siblings,
+            target,
+            folder: isFolder,
+            audioPaths: audioPathsAt(target),
+          );
           if (replace) {
             if (siblings[target] != _Kind.file ||
                 await session.stat(target) != _victim) {
@@ -196,6 +258,7 @@ class DirectoryMutation {
           victim: replace ? _victim : null,
           check: check,
           verifySource: verifySource,
+          audioPaths: knownAudioPaths,
         );
       }, write: true);
 }
@@ -203,8 +266,9 @@ class DirectoryMutation {
 extension on _Session {
   Future<Map<String, DirectoryFileStat?>> capture(
     String source,
-    bool folder,
-  ) async {
+    bool folder, {
+    Set<String> audioPaths = const {},
+  }) async {
     await require(source, folder: folder);
     final result = <String, DirectoryFileStat?>{};
     if (!folder) {
@@ -212,12 +276,12 @@ extension on _Session {
       final siblings = await children(_parent(source));
       final audio = {
         for (final e in siblings.entries)
-          if (e.value == _Kind.file && _audio(e.key)) e.key,
+          if (e.value == _Kind.file && _audio(e.key, audioPaths)) e.key,
       };
       if (DirectoryFileKindClassifier.isAudioCompanion(source, audio)) {
         throw DirectoryConflict(source);
       }
-      if (_audio(source)) {
+      if (_audio(source, audioPaths)) {
         for (final entry in siblings.entries) {
           if (entry.value == _Kind.file &&
               DirectoryFileKindClassifier.isAudioCompanion(entry.key, {
@@ -259,6 +323,7 @@ extension on _Session {
     required DirectoryFileStat? victim,
     required Future<void> Function() check,
     required Future<void> Function(_Session, String) verifySource,
+    required Set<String> audioPaths,
   }) async {
     final target = family.values.first;
     final parent = p.dirname(local(target ?? family.keys.first));
@@ -315,7 +380,7 @@ extension on _Session {
         await verifySource(this, target);
       }
       final source = family.keys.first;
-      if (!copy && !folder && _audio(source)) {
+      if (!copy && !folder && _audio(source, audioPaths)) {
         // A companion can arrive after the last live scan. Do not leave
         // newly paired text behind when displacing the primary.
         final previous = await children(_parent(source));
@@ -329,7 +394,8 @@ extension on _Session {
       if (target != null) {
         _checkFamilyNames(await children(_parent(target)), target,
             folder: folder,
-            companion: family.length == 2 ? family.values.last : null);
+            companion: family.length == 2 ? family.values.last : null,
+            audioPaths: audioPaths);
       }
     } catch (_) {
       // Never erase a backup when an outside writer blocked restoration.
