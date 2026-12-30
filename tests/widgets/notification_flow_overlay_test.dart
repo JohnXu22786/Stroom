@@ -9,21 +9,31 @@ import 'package:stroom/providers/task_provider_shared.dart';
 import 'package:stroom/services/notification_service.dart';
 import 'package:stroom/widgets/notification_flow_overlay.dart';
 
-NotificationPayload _payload(String eventId, String title) =>
+NotificationPayload _payload(String eventId, String title,
+        {NotificationType type = NotificationType.taskCompleted}) =>
     NotificationPayload(
       eventId: eventId,
       taskId: eventId.split(':').first,
-      type: NotificationType.taskCompleted,
+      type: type,
       title: title,
       typeLabel: 'OCR',
       createdAt: DateTime.utc(2026, 2, 1),
     );
+
+double _ballStatusProgress(WidgetTester tester) {
+  final painter = tester
+      .widget<CustomPaint>(
+          find.byKey(const ValueKey('notification-ball-status')))
+      .painter as dynamic;
+  return painter.progress as double;
+}
 
 Future<ProviderContainer> _pumpOverlay(
   WidgetTester tester, {
   Brightness brightness = Brightness.light,
   Size? viewport,
   double textScale = 1,
+  bool disableAnimations = false,
   VoidCallback? onBackgroundTap,
   ProviderContainer? providerContainer,
 }) async {
@@ -51,8 +61,10 @@ Future<ProviderContainer> _pumpOverlay(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context)
-              .copyWith(textScaler: TextScaler.linear(textScale)),
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(textScale),
+            disableAnimations: disableAnimations,
+          ),
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -130,6 +142,170 @@ void main() {
     await tester.pumpAndSettle();
     expect(container.read(notificationInboxProvider), isEmpty);
     expect(find.text('OCR ready'), findsNothing);
+  });
+
+  testWidgets('ball draws arrival status then fades back to bell and badge', (
+    tester,
+  ) async {
+    final container = await _pumpOverlay(tester);
+    await _announce(tester, container, _payload('ball-success:1', 'Ready'));
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    final status = find.byKey(const ValueKey('notification-ball-status'));
+    final bell = find.byIcon(Icons.notifications_active);
+    expect(status, findsOneWidget);
+    expect(bell, findsOneWidget);
+    expect(_ballStatusProgress(tester), 0);
+    expect(
+      tester
+          .widget<Opacity>(
+            find.byKey(const ValueKey('notification-ball-bell')),
+          )
+          .opacity,
+      0,
+    );
+
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(_ballStatusProgress(tester), greaterThan(0));
+    expect(find.text('1'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.pump(const Duration(milliseconds: 1100));
+    expect(status, findsOneWidget);
+    expect(
+      tester
+          .widget<Opacity>(
+            find.byKey(const ValueKey('notification-ball-status-opacity')),
+          )
+          .opacity,
+      closeTo(0, .00001),
+    );
+    expect(
+      tester
+          .widget<Opacity>(
+            find.byKey(const ValueKey('notification-ball-bell')),
+          )
+          .opacity,
+      closeTo(1, .00001),
+    );
+    expect(bell, findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('failure arrival draws its error status in the ball', (
+    tester,
+  ) async {
+    final container = await _pumpOverlay(tester);
+    await _announce(
+      tester,
+      container,
+      _payload('ball-failure:1', 'Failed', type: NotificationType.taskFailed),
+    );
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 250));
+
+    final painter = tester
+        .widget<CustomPaint>(
+          find.byKey(const ValueKey('notification-ball-status')),
+        )
+        .painter as dynamic;
+    expect(painter.success, isFalse);
+    expect(painter.progress, greaterThan(0));
+    expect(find.byIcon(Icons.notifications_active), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 1100));
+    expect(
+      tester
+          .widget<Opacity>(
+            find.byKey(const ValueKey('notification-ball-bell')),
+          )
+          .opacity,
+      closeTo(1, .00001),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('moving and opening during ball status stay responsive', (
+    tester,
+  ) async {
+    final container = await _pumpOverlay(tester);
+    await _announce(tester, container, _payload('ball-touch:1', 'Touch me'));
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 120));
+
+    final bell = find.byIcon(Icons.notifications_active);
+    final gesture = await tester.startGesture(tester.getCenter(bell));
+    await gesture.moveBy(const Offset(-10, 0));
+    await tester.pump(const Duration(milliseconds: 90));
+    final beforeMove = _ballStatusProgress(tester);
+    await gesture.moveBy(const Offset(-10, 0));
+    await tester.pump(const Duration(milliseconds: 90));
+    final afterMove = _ballStatusProgress(tester);
+    await gesture.up();
+    await tester.pump();
+
+    expect(afterMove, greaterThan(beforeMove));
+    await tester.tap(find.byIcon(Icons.notifications_active));
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(
+      find.byKey(const ValueKey('notification-surface-morph')),
+      findsOneWidget,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Touch me'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('ball badge remains outside the opening morph clip', (
+    tester,
+  ) async {
+    final container = await _pumpOverlay(tester);
+    await _announce(tester, container, _payload('badge-morph:1', 'Badge'));
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byIcon(Icons.notifications_active));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final badge = find.byKey(const ValueKey('notification-ball-badge'));
+    expect(badge, findsOneWidget);
+    expect(
+      find.ancestor(of: badge, matching: find.byType(ClipRRect)),
+      findsNothing,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('pending island keeps the arrival status visible in the ball', (
+    tester,
+  ) async {
+    final container = await _pumpOverlay(tester);
+    await _announce(tester, container, _payload('pending:1', 'First task'));
+    await tester.pump(const Duration(seconds: 3));
+
+    await _announce(
+      tester,
+      container,
+      _payload('pending:2', 'Second task failed',
+          type: NotificationType.taskFailed),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 120));
+
+    final painter = tester
+        .widget<CustomPaint>(
+          find.byKey(const ValueKey('notification-ball-status')),
+        )
+        .painter as dynamic;
+    expect(painter.success, isFalse);
+    expect(painter.progress, greaterThan(0));
+    expect(find.byIcon(Icons.notifications_active), findsOneWidget);
+    expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('ball expands directly into the banner and collapse animates', (
@@ -228,6 +404,51 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('reopening after collapse starts at the island bounds', (
+    tester,
+  ) async {
+    final container = await _pumpOverlay(tester);
+    await _announce(tester, container, _payload('reopen:1', 'Reopen check'));
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byIcon(Icons.notifications_active));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
+    await tester.pumpAndSettle();
+
+    final islandControl = find.byIcon(Icons.keyboard_arrow_down);
+    expect(islandControl, findsOneWidget);
+    await tester.tap(islandControl);
+    await tester.pump();
+    final openingRect = tester
+        .getRect(find.byKey(const ValueKey('notification-surface-morph')));
+
+    expect(openingRect.width, lessThan(300));
+    expect(openingRect.width, greaterThan(150));
+    await tester.pumpAndSettle();
+    expect(find.text('Reopen check'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('reduced motion completes both morph directions', (tester) async {
+    final container = await _pumpOverlay(tester, disableAnimations: true);
+    await _announce(tester, container, _payload('reduced:1', 'Reduced check'));
+    await tester.pump(const Duration(seconds: 3));
+
+    await tester.tap(find.byIcon(Icons.notifications_active));
+    await tester.pumpAndSettle();
+    expect(
+        find.byKey(const ValueKey('notification-surface-morph')), findsNothing);
+    expect(find.text('Reduced check'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
+    await tester.pumpAndSettle();
+    expect(
+        find.byKey(const ValueKey('notification-surface-morph')), findsNothing);
+    expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('morph blocks taps through to the page', (tester) async {
     var backgroundTaps = 0;
     final container = await _pumpOverlay(
@@ -297,6 +518,26 @@ void main() {
         find.byKey(const ValueKey('notification-surface-morph')), findsNothing);
   });
 
+  testWidgets('back during closing morph can pop the page', (tester) async {
+    final container = await _pumpOverlay(tester);
+    await _announce(tester, container, _payload('back-close:1', 'Back close'));
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byIcon(Icons.notifications_active));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final dynamic overlay = tester.state(find.byType(NotificationFlowOverlay));
+    expect(
+      find.byKey(const ValueKey('notification-surface-morph')),
+      findsOneWidget,
+    );
+    expect(await overlay.didPopRoute(), isFalse);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+  });
+
   testWidgets('dragging the island to the ball skips its dwell', (
     tester,
   ) async {
@@ -352,18 +593,24 @@ void main() {
       _payload('task-4:success:4', 'First task ready'),
     );
     await tester.tap(find.text('First task ready'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      find.byKey(const ValueKey('notification-surface-morph')),
+      findsOneWidget,
+    );
 
     await container
         .read(notificationInboxProvider.notifier)
         .add(_payload('task-5:failure:5', 'Second task failed'));
     container.read(notificationAnnouncementProvider.notifier).state++;
     await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(find.textContaining('Unread notifications'), findsOneWidget);
     expect(find.text('First task ready'), findsOneWidget);
     expect(find.text('Second task failed'), findsOneWidget);
     expect(find.text('New notifications'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('multi-message banner fits narrow scaled layouts', (
@@ -415,6 +662,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.keyboard_arrow_up), findsOneWidget);
     expect(container.read(notificationInboxProvider), isEmpty);
+
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
+    await tester.pump();
+    expect(
+      find.byKey(const ValueKey('notification-surface-morph')),
+      findsOneWidget,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.keyboard_arrow_up), findsOneWidget);
 
     await tester.tap(find.text('Read'));
     await tester.pumpAndSettle();
@@ -471,6 +730,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 2900));
     expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 110));
+    await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
     final bell = find.byIcon(Icons.notifications_active);
     final before = tester.getCenter(bell);
@@ -495,9 +755,17 @@ void main() {
     expect(container.read(notificationInboxProvider), hasLength(1));
     await tester.tapAt(const Offset(2, 2));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
-    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('notification-surface-morph')),
+      findsNothing,
+    );
+    expect(find.byIcon(Icons.keyboard_arrow_up), findsNothing);
+    expect(find.byIcon(Icons.keyboard_arrow_down), findsNothing);
+    expect(find.byIcon(Icons.notifications_active), findsOneWidget);
     expect(find.text('1'), findsOneWidget);
   });
 }

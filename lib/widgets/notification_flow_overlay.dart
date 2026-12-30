@@ -18,6 +18,12 @@ import '../services/notification_service.dart';
 
 enum _OverlayMode { hidden, island, ball, banner }
 
+Color _notificationStatusColor(ColorScheme colorScheme, bool success) => success
+    ? (colorScheme.brightness == Brightness.dark
+        ? const Color(0xff90deb9)
+        : const Color(0xff126746))
+    : colorScheme.error;
+
 /// App-local notification surface: island entrance, persistent floating ball,
 /// and one expandable banner backed by the persisted unread inbox.
 class NotificationFlowOverlay extends ConsumerStatefulWidget {
@@ -54,6 +60,9 @@ class _NotificationFlowOverlayState
   Set<String> _visibleIds = {};
   late final AnimationController _flight;
   late final AnimationController _surfaceMorph;
+  late final AnimationController _ballStatus;
+  NotificationPayload? _ballStatusPayload;
+  List<NotificationPayload>? _morphItems;
   Rect? _morphFrom;
   Rect? _morphTo;
   Rect? _bannerBounds;
@@ -85,6 +94,10 @@ class _NotificationFlowOverlayState
         if (status != AnimationStatus.completed || !mounted) return;
         _arrive();
       });
+    _ballStatus = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1250),
+    )..value = 1;
     _surfaceMorph = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 440),
@@ -92,24 +105,7 @@ class _NotificationFlowOverlayState
         if (status != AnimationStatus.completed || !_morphActive || !mounted) {
           return;
         }
-        setState(() {
-          _morphActive = false;
-          _mode = _morphToBanner ? _OverlayMode.banner : _OverlayMode.island;
-          _justCollapsedToIsland = !_morphToBanner;
-          if (_morphToBanner && _collapseAfterOpen) {
-            _collapseAfterOpen = false;
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted && _mode == _OverlayMode.banner) _collapseBanner();
-            });
-          }
-          _dragOffset = Offset.zero;
-        });
-        if (!_morphToBanner) {
-          _burst.reset();
-          _burst.start();
-          _dwellRemaining = _islandDwell;
-          _resumeDwellTimer();
-        }
+        _completeSurfaceMorph();
       });
     _loadBallPosition();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -150,7 +146,8 @@ class _NotificationFlowOverlayState
   @override
   Future<bool> didPopRoute() async {
     if (_morphActive) {
-      if (_morphToBanner) _collapseAfterOpen = true;
+      if (!_morphToBanner) return false;
+      _collapseAfterOpen = true;
       return true;
     }
     if (_mode != _OverlayMode.banner) return false;
@@ -217,6 +214,7 @@ class _NotificationFlowOverlayState
   void _hidePreview() {
     _flight.reset();
     _cancelSurfaceMorph();
+    _cancelBallStatus();
     _pendingIsland = false;
     _previewActive = false;
     _previewPayload = null;
@@ -234,6 +232,23 @@ class _NotificationFlowOverlayState
   void _arrive() {
     _burst.stop();
     _burst.reset();
+    final arrivedItems = _previewActive && _previewPayload != null
+        ? <NotificationPayload>[_previewPayload!]
+        : ref.read(notificationInboxProvider);
+    final latest = arrivedItems.firstOrNull;
+    final statusPayload = latest == null
+        ? null
+        : arrivedItems.firstWhere(
+            (item) => !item.success,
+            orElse: () => latest,
+          );
+    _storedCount = arrivedItems.length;
+    if (statusPayload != null && _animationDuration != Duration.zero) {
+      _ballStatusPayload = statusPayload;
+      _ballStatus.forward(from: 0);
+    } else {
+      _cancelBallStatus();
+    }
     setState(() {
       _mode = _OverlayMode.ball;
       _dragOffset = Offset.zero;
@@ -243,6 +258,12 @@ class _NotificationFlowOverlayState
       _pendingIsland = false;
       _openIsland();
     }
+  }
+
+  void _cancelBallStatus() {
+    _ballStatus.stop();
+    _ballStatus.value = 1;
+    _ballStatusPayload = null;
   }
 
   void _fly() {
@@ -282,6 +303,11 @@ class _NotificationFlowOverlayState
 
   void _openBanner({bool fromBall = false}) {
     if (_mode == _OverlayMode.banner || _morphActive) return;
+    _surfaceMorph.stop();
+    _surfaceMorph.duration = _animationDuration == Duration.zero
+        ? Duration.zero
+        : const Duration(milliseconds: 440);
+    _surfaceMorph.value = _animationDuration == Duration.zero ? 1 : 0;
     _flight.reset();
     _pendingIsland = false;
     _burst.stop();
@@ -306,6 +332,9 @@ class _NotificationFlowOverlayState
       _morphToBanner = true;
       _morphFromBall = fromBall || _mode == _OverlayMode.ball;
       _morphActive = true;
+      _morphItems = _previewActive && _previewPayload != null
+          ? <NotificationPayload>[_previewPayload!]
+          : List<NotificationPayload>.of(ref.read(notificationInboxProvider));
       _dragOffset = Offset.zero;
       _newItemsCount = 0;
       _visibleIds =
@@ -330,18 +359,39 @@ class _NotificationFlowOverlayState
       }
       if (_animationDuration == Duration.zero) {
         _surfaceMorph.value = 1;
+        _completeSurfaceMorph();
       } else {
         _surfaceMorph.forward(from: 0);
       }
     });
   }
 
-  void _collapseBanner() {
-    if (_previewActive) {
-      _openIsland();
-      return;
+  void _completeSurfaceMorph() {
+    if (!_morphActive || !mounted) return;
+    final toBanner = _morphToBanner;
+    setState(() {
+      _morphActive = false;
+      _morphItems = null;
+      _mode = toBanner ? _OverlayMode.banner : _OverlayMode.island;
+      _justCollapsedToIsland = !toBanner;
+      if (toBanner && _collapseAfterOpen) {
+        _collapseAfterOpen = false;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _mode == _OverlayMode.banner) _collapseBanner();
+        });
+      }
+      _dragOffset = Offset.zero;
+    });
+    if (!toBanner) {
+      _burst.reset();
+      _burst.start();
+      _dwellRemaining = _islandDwell;
+      _resumeDwellTimer();
     }
-    if (ref.read(notificationInboxProvider).isEmpty) {
+  }
+
+  void _collapseBanner() {
+    if (!_previewActive && ref.read(notificationInboxProvider).isEmpty) {
       setState(() => _mode = _OverlayMode.hidden);
       return;
     }
@@ -381,6 +431,7 @@ class _NotificationFlowOverlayState
         : const Duration(milliseconds: 350);
     if (_animationDuration == Duration.zero) {
       _surfaceMorph.value = 1;
+      _completeSurfaceMorph();
     } else {
       _surfaceMorph.forward(from: 0);
     }
@@ -390,6 +441,7 @@ class _NotificationFlowOverlayState
     if (!_morphActive) return;
     _surfaceMorph.stop();
     _morphActive = false;
+    _morphItems = null;
     _collapseAfterOpen = false;
   }
 
@@ -595,6 +647,8 @@ class _NotificationFlowOverlayState
     final items = _previewActive && _previewPayload != null
         ? <NotificationPayload>[_previewPayload!]
         : inbox;
+    final morphItems =
+        _morphActive && _morphToBanner ? (_morphItems ?? items) : items;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     _animationDuration = reduceMotion ? Duration.zero : _flightDuration;
     _surfaceMorph.duration = _animationDuration == Duration.zero
@@ -605,6 +659,7 @@ class _NotificationFlowOverlayState
       if (!enabled && !_previewActive) {
         _flight.reset();
         _cancelSurfaceMorph();
+        _cancelBallStatus();
         _dwellTimer?.cancel();
         setState(() => _mode = _OverlayMode.hidden);
       } else if (enabled && inbox.isNotEmpty && _mode == _OverlayMode.hidden) {
@@ -622,7 +677,7 @@ class _NotificationFlowOverlayState
       if (next <= _seenAnnouncement) return;
       _seenAnnouncement = next;
       if (_previewActive) return;
-      if (_mode == _OverlayMode.banner) {
+      if (_mode == _OverlayMode.banner || (_morphActive && _morphToBanner)) {
         setState(() => _newItemsCount++);
       } else {
         if (_draggingIsland) return;
@@ -639,6 +694,7 @@ class _NotificationFlowOverlayState
         _cancelSurfaceMorph();
         _dwellTimer?.cancel();
         _flight.reset();
+        _cancelBallStatus();
         _pendingIsland = false;
         _storedCount = 0;
         setState(() => _mode = _OverlayMode.hidden);
@@ -725,7 +781,7 @@ class _NotificationFlowOverlayState
                     child: KeyedSubtree(
                       key: _bannerMeasureKey,
                       child: _buildBanner(
-                          items, strings, colorScheme, size, bottomInset),
+                          morphItems, strings, colorScheme, size, bottomInset),
                     ),
                   ),
                 ),
@@ -901,44 +957,48 @@ class _NotificationFlowOverlayState
                             offset: const Offset(0, 4))
                       ],
                     ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(radius),
-                      child: _morphToBanner
-                          ? Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                Opacity(
-                                  opacity: 1 - sourceFade,
-                                  child: Center(
-                                    child: _morphFromBall
-                                        ? _buildBall(items.length, colorScheme)
-                                        : _buildIsland(
-                                            items,
-                                            colorScheme,
-                                            strings,
-                                            animateStatus: false,
-                                          ),
-                                  ),
-                                ),
-                                Opacity(
+                    child: _morphToBanner
+                        ? Stack(
+                            fit: StackFit.expand,
+                            clipBehavior: Clip.none,
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(radius),
+                                child: Opacity(
                                   opacity: bannerFade,
                                   child: _buildMorphBanner(
-                                    items,
+                                    morphItems,
                                     strings,
                                     colorScheme,
                                     size,
                                     bottomInset,
                                   ),
                                 ),
-                              ],
-                            )
-                          : Stack(
+                              ),
+                              Opacity(
+                                opacity: 1 - sourceFade,
+                                child: Center(
+                                  child: _morphFromBall
+                                      ? _buildBall(items.length, colorScheme)
+                                      : _buildIsland(
+                                          items,
+                                          colorScheme,
+                                          strings,
+                                          animateStatus: false,
+                                        ),
+                                ),
+                              ),
+                            ],
+                          )
+                        : ClipRRect(
+                            borderRadius: BorderRadius.circular(radius),
+                            child: Stack(
                               fit: StackFit.expand,
                               children: [
                                 Opacity(
                                   opacity: 1 - sourceFade,
                                   child: _buildMorphBanner(
-                                    items,
+                                    morphItems,
                                     strings,
                                     colorScheme,
                                     size,
@@ -954,7 +1014,7 @@ class _NotificationFlowOverlayState
                                 ),
                               ],
                             ),
-                    ),
+                          ),
                   ),
                 );
               },
@@ -1050,14 +1110,54 @@ class _NotificationFlowOverlayState
           clipBehavior: Clip.none,
           alignment: Alignment.center,
           children: [
-            Icon(
-              Icons.notifications_active,
-              color: colorScheme.onPrimaryContainer,
+            AnimatedBuilder(
+              animation: _ballStatus,
+              builder: (context, _) {
+                final rawProgress = _ballStatus.value;
+                final statusProgress = Curves.easeOutCubic
+                    .transform((rawProgress / .38).clamp(0.0, 1.0));
+                final statusOpacity = 1 -
+                    Curves.easeInOut
+                        .transform(((rawProgress - .66) / .34).clamp(0.0, 1.0));
+                final statusPayload = _ballStatusPayload;
+                return Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Opacity(
+                      key: const ValueKey('notification-ball-bell'),
+                      opacity: statusPayload == null ? 1 : 1 - statusOpacity,
+                      child: Icon(
+                        Icons.notifications_active,
+                        color: colorScheme.onPrimaryContainer,
+                      ),
+                    ),
+                    if (statusPayload case final payload?)
+                      Opacity(
+                        key: const ValueKey('notification-ball-status-opacity'),
+                        opacity: statusOpacity,
+                        child: IgnorePointer(
+                          child: CustomPaint(
+                            key: const ValueKey('notification-ball-status'),
+                            size: const Size.square(24),
+                            painter: _StatusPainter(
+                              _notificationStatusColor(
+                                  colorScheme, payload.success),
+                              payload.success,
+                              statusProgress,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
             Positioned(
+              key: const ValueKey('notification-ball-badge-position'),
               top: -4,
               right: -5,
               child: Container(
+                key: const ValueKey('notification-ball-badge'),
                 constraints: const BoxConstraints(minWidth: 21, minHeight: 21),
                 padding: const EdgeInsets.symmetric(horizontal: 5),
                 decoration: BoxDecoration(
@@ -1186,6 +1286,7 @@ class _NotificationFlowOverlayState
   void dispose() {
     _flight.dispose();
     _surfaceMorph.dispose();
+    _ballStatus.dispose();
     _bannerScroll.dispose();
     WidgetsBinding.instance.removeObserver(this);
     _dwellTimer?.cancel();
@@ -1339,11 +1440,7 @@ class _StatusIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final color = payload.success
-        ? (colorScheme.brightness == Brightness.dark
-            ? const Color(0xff90deb9)
-            : const Color(0xff126746))
-        : colorScheme.error;
+    final color = _notificationStatusColor(colorScheme, payload.success);
     if (!animate) {
       return CustomPaint(
         size: Size.square(size),
