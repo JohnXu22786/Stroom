@@ -5,7 +5,7 @@ import 'package:uuid/uuid.dart';
 import 'package:yaml/yaml.dart';
 
 import '../models/local_skill.dart';
-import 'intelligent_ui_skill.dart';
+import 'builtin_skills.dart';
 
 const _storageKey = 'local_skill_library_v1';
 const _backupPrefix = 'local_skill_library_backup_';
@@ -48,7 +48,7 @@ class SkillLibrary {
     final names = <String>{};
     for (final skill in skills) {
       _validate(skill.name, skill.description, skill.body);
-      if (skill.id == kIntelligentUiSkillId ||
+      if (BuiltinSkills.contains(skill.id) ||
           !ids.add(skill.id) ||
           !names.add(skill.name.toLowerCase())) {
         throw const FormatException('Duplicate skill ID or name in library.');
@@ -81,6 +81,7 @@ class SkillLibrary {
       final name = skill['name'];
       final description = skill['description'];
       if (id is! String ||
+          BuiltinSkills.contains(id) ||
           !RegExp(r'^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$').hasMatch(id) ||
           name is! String ||
           name.trim().isEmpty ||
@@ -106,6 +107,7 @@ class SkillLibrary {
 
   /// Reads the complete body only after a specific skill has been selected.
   Future<LocalSkill?> getById(String id) async {
+    if (BuiltinSkills.contains(id)) return null;
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_storageKey);
     if (raw == null || raw.isEmpty) return null;
@@ -382,7 +384,7 @@ class SkillLibrary {
     final names = <String>{};
     for (final skill in skills) {
       _validate(skill.name, skill.description, skill.body);
-      if (skill.id == kIntelligentUiSkillId ||
+      if (BuiltinSkills.contains(skill.id) ||
           !ids.add(skill.id) ||
           !names.add(skill.name.toLowerCase())) {
         throw const FormatException('Duplicate skill ID or name in backup.');

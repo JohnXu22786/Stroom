@@ -131,6 +131,7 @@ class _ToolsPaneState extends ConsumerState<ToolsPane> {
             ),
             const SizedBox(height: 16),
             Card(
+              clipBehavior: Clip.antiAlias,
               child: SwitchListTile(
                 secondary: const Icon(Icons.extension_outlined),
                 title: Text(l10n.providerMcpMasterLabel),
@@ -186,6 +187,7 @@ class _ToolsPaneState extends ConsumerState<ToolsPane> {
               ),
             if (showTodo)
               Card(
+                clipBehavior: Clip.antiAlias,
                 color: isWide && selectTodo
                     ? Theme.of(context).colorScheme.secondaryContainer
                     : null,
@@ -259,6 +261,7 @@ class _ToolsPaneState extends ConsumerState<ToolsPane> {
         ? l10n.providerSearchGroupSummary(count)
         : l10n.providerMcpGroupSummary(count);
     return Card(
+      clipBehavior: Clip.antiAlias,
       color: selected ? Theme.of(context).colorScheme.secondaryContainer : null,
       child: ListTile(
         leading: Icon(

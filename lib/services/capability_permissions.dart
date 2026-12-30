@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/assistant.dart';
 import '../providers/provider_config.dart';
+import 'builtin_skills.dart';
 import 'skill_library.dart';
 import 'intelligent_ui_skill.dart';
 
@@ -94,16 +95,16 @@ class CapabilityPermissionStore {
       ...skills
           .where(
             (skill) =>
-                skill.id != kIntelligentUiSkillId &&
                 !permissions.disabledSkillIds.contains(skill.id) &&
                 !assistant.deniedSkillIds.contains(skill.id) &&
                 (skill.defaultAllAssistants ||
                     assistant.skillIds.contains(skill.id)),
           )
           .map((skill) => skill.id),
-      if (!permissions.disabledSkillIds.contains(kIntelligentUiSkillId) &&
-          !assistant.deniedSkillIds.contains(kIntelligentUiSkillId))
-        kIntelligentUiSkillId,
+      for (final skill in BuiltinSkills.listings)
+        if (permissions.allowsSkill(skill.id) &&
+            !assistant.deniedSkillIds.contains(skill.id))
+          skill.id,
     };
   }
 

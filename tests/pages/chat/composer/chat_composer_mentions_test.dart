@@ -194,32 +194,34 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(_composerApp(brightness: Brightness.light));
-    final input = find.byType(TextField).first;
-    await tester.tap(input);
-    await tester.enterText(input, 'Translate @');
-    await tester.pump();
-    await tester.pumpAndSettle();
+    for (final brightness in [Brightness.light, Brightness.dark]) {
+      await tester.pumpWidget(_composerApp(brightness: brightness));
+      final input = find.byType(TextField).first;
+      await tester.tap(input);
+      await tester.enterText(input, 'Translate @');
+      await tester.pump();
+      await tester.pumpAndSettle();
 
-    final panel = find.byKey(const ValueKey('chat-reference-panel'));
-    expect(panel, findsOneWidget);
-    expect(find.text('Chinese Translation'), findsOneWidget);
-    expect(find.text('Writing Polish'), findsOneWidget);
-    expect(find.text('read_file'), findsOneWidget);
-    expect(find.text('search_files'), findsOneWidget);
-    final panelRect = tester.getRect(panel);
-    final composerRect = tester.getRect(
-      find.byKey(const ValueKey('chat-composer-surface')),
-    );
-    expect(panelRect.bottom, lessThanOrEqualTo(composerRect.top - 7));
-    await _captureIfRequested(tester, 'mentions-light-panel.png');
+      final panel = find.byKey(const ValueKey('chat-reference-panel'));
+      expect(panel, findsOneWidget);
+      expect(find.text('Chinese Translation'), findsOneWidget);
+      expect(find.text('Writing Polish'), findsOneWidget);
+      expect(find.text('read_file'), findsOneWidget);
+      expect(find.text('search_files'), findsOneWidget);
+      final panelRect = tester.getRect(panel);
+      final composerRect = tester.getRect(
+        find.byKey(const ValueKey('chat-composer-surface')),
+      );
+      expect(panelRect.bottom, lessThanOrEqualTo(composerRect.top - 7));
+      await _captureIfRequested(tester, 'mentions-${brightness.name}-panel.png');
 
-    await tester.enterText(input, 'Translate @search');
-    await tester.pump();
-    await tester.pumpAndSettle();
-    expect(find.text('search_files'), findsOneWidget);
-    expect(find.text('read_file'), findsNothing);
-    expect(find.text('Chinese Translation'), findsNothing);
+      await tester.enterText(input, 'Translate @search');
+      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(find.text('search_files'), findsOneWidget);
+      expect(find.text('read_file'), findsNothing);
+      expect(find.text('Chinese Translation'), findsNothing);
+    }
   });
 
   testWidgets('reference list stays within a 360dp mobile viewport', (

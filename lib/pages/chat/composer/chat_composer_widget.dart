@@ -1907,6 +1907,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
                             ),
                           ],
                         ),
+                        clipBehavior: Clip.antiAlias,
                         child: pinEditWarning
                             ? Column(
                                 mainAxisSize: MainAxisSize.max,

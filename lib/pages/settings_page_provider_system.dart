@@ -355,6 +355,7 @@ class _SystemAssistantConfigPanelState
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
           ),
+          clipBehavior: Clip.antiAlias,
           builder: (ctx) {
             final cs = Theme.of(ctx).colorScheme;
             final strings = AppLocalizations.of(ctx)!;

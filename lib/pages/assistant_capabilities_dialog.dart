@@ -7,6 +7,7 @@ import '../models/local_skill.dart';
 import '../providers/assistant_provider.dart';
 import '../providers/capability_permissions_provider.dart';
 import '../providers/provider_config.dart';
+import '../services/builtin_skills.dart';
 import '../services/assistant_tool_policy.dart';
 import '../services/capability_permissions.dart';
 import '../services/skill_library.dart';
@@ -77,20 +78,20 @@ class _AssistantCapabilitiesDialogState
     });
   }
 
-  bool _draftSkillAllowed(LocalSkill? skill) {
-    final id = skill?.id ?? kIntelligentUiCapabilityId;
+  bool _draftSkillAllowed(LocalSkill skill) {
+    final id = skill.id;
     if (!_global.allowsSkill(id) || _deniedSkills.contains(id)) return false;
-    return skill == null ||
+    return BuiltinSkills.contains(id) ||
         skill.defaultAllAssistants ||
         _skillIds.contains(id);
   }
 
-  String _skillStateLabel(AppLocalizations strings, LocalSkill? skill) {
-    final id = skill?.id ?? kIntelligentUiCapabilityId;
+  String _skillStateLabel(AppLocalizations strings, LocalSkill skill) {
+    final id = skill.id;
     if (!_global.allowsSkill(id)) return strings.capabilitiesDisabledGlobally;
     if (_deniedSkills.contains(id))
       return strings.capabilitiesAssistantDisabled;
-    if (skill != null && !skill.defaultAllAssistants) {
+    if (!BuiltinSkills.contains(id) && !skill.defaultAllAssistants) {
       return _skillIds.contains(id)
           ? strings.capabilitiesAssistantEnabled
           : strings.capabilitiesAssistantDisabled;
@@ -98,19 +99,19 @@ class _AssistantCapabilitiesDialogState
     return strings.capabilitiesAssistantFollowGlobal;
   }
 
-  void _toggleSkill(LocalSkill? skill, bool allowed) {
-    final id = skill?.id ?? kIntelligentUiCapabilityId;
+  void _toggleSkill(LocalSkill skill, bool allowed) {
+    final id = skill.id;
     setState(() {
       if (allowed) {
         _deniedSkills.remove(id);
-        if (skill != null &&
+        if (!BuiltinSkills.contains(id) &&
             !skill.defaultAllAssistants &&
             !_skillIds.contains(id)) {
           _skillIds.add(id);
         }
       } else {
         _deniedSkills.add(id);
-        if (skill != null && !skill.defaultAllAssistants) {
+        if (!BuiltinSkills.contains(id) && !skill.defaultAllAssistants) {
           _skillIds.remove(id);
         }
       }
@@ -264,9 +265,8 @@ class _AssistantCapabilitiesDialogState
                 }),
               ),
             _section(context, strings.capabilitiesSkillsTab),
-            _skillTile(skill: null, title: 'Intelligent UI', strings: strings),
-            for (final skill in _skills)
-              _skillTile(skill: skill, title: skill.name, strings: strings),
+            for (final skill in [...BuiltinSkills.listings, ..._skills])
+              _skillTile(skill: skill, strings: strings),
             _section(context, strings.capabilitiesMcpServices),
             for (final config in mcpConfigs)
               SwitchListTile(
@@ -419,14 +419,13 @@ class _AssistantCapabilitiesDialogState
   }
 
   Widget _skillTile({
-    required LocalSkill? skill,
-    required String title,
+    required LocalSkill skill,
     required AppLocalizations strings,
   }) {
-    final id = skill?.id ?? kIntelligentUiCapabilityId;
+    final id = skill.id;
     return SwitchListTile(
       key: Key('assistant-skill-' + id),
-      title: Text(title),
+      title: Text(skill.name),
       subtitle: Text(_skillStateLabel(strings, skill)),
       value: _draftSkillAllowed(skill),
       onChanged: _global.allowsSkill(id)
