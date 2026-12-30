@@ -140,6 +140,7 @@ class SourceProjection {
   final _layoutBreaks = <int>[];
   String? _enclosingUrl;
   final _formulas = <String, List<int>>{};
+  final _formulaSources = <String, List<String>>{};
   static final _texMarker = RegExp('\uFFFC\uE350([A-Za-z0-9+/=]*)\uE351');
   final _starts = <int>[];
   final _ends = <int>[];
@@ -648,7 +649,11 @@ class SourceProjection {
       if (char == r'$' || char == '\\') {
         final env = displayEnvironment.matchAsPrefix(source, i);
         if (env != null && env.end <= end) {
-          if (!search) (_formulas[_texId(env[0]!)] ??= []).add(_output.length);
+          if (!search) {
+            final id = _texId(env[0]!);
+            (_formulas[id] ??= []).add(_output.length);
+            (_formulaSources[id] ??= []).add(source.substring(i, env.end));
+          }
           _atom(i, env.end);
           i = blockEnd = env.end;
           continue;
@@ -665,8 +670,9 @@ class SourceProjection {
         if (close >= 0 && stop <= end) {
           if (!search) {
             final tex = source.substring(i + (open?.length ?? 1), close);
-            (_formulas[_texId(char == r'$' ? dollarBody(tex) : tex)] ??= [])
-                .add(_output.length);
+            final id = _texId(char == r'$' ? dollarBody(tex) : tex);
+            (_formulas[id] ??= []).add(_output.length);
+            (_formulaSources[id] ??= []).add(source.substring(i, stop));
           }
           _atom(i, stop);
           if (open == r'$$' || open == r'\[') blockEnd = stop;
@@ -944,6 +950,24 @@ class SourceProjection {
         ? slice(offset, offset + visible.length)
         : visible;
   }
+
+  /// Copies native rendered text while restoring formula source delimiters.
+  String visibleSelection(
+    String visible, {
+    int? Function(String, int)? occurrence,
+  }) {
+    final occurrences = <String, int>{};
+    return visible.replaceAllMapped(_texMarker, (marker) {
+      final sources = _formulaSources[marker[1]];
+      if (sources == null || sources.isEmpty) return '\uFFFC';
+      final index = occurrences.putIfAbsent(
+        marker[1]!,
+        () => occurrence?.call(marker[1]!, sources.length) ?? 0,
+      );
+      occurrences[marker[1]!] = index + 1;
+      return sources[math.min(index, sources.length - 1)];
+    });
+  }
 }
 
 /// Override the native delegate once, so the OS toolbar, keyboard shortcuts
@@ -951,6 +975,7 @@ class SourceProjection {
 class _SourceDelegate extends StaticSelectionContainerDelegate {
   String source = '';
   bool raw = false, streaming = false;
+  bool preferVisible = false;
   String Function(int, int)? rawSlice;
   SourceProjection? _projection;
   int? _occurrence(String id, int expected) {
@@ -961,8 +986,10 @@ class _SourceDelegate extends StaticSelectionContainerDelegate {
         if (selectable is State<SelectionContainer>) {
           final child =
               (selectable as State<SelectionContainer>).widget.delegate;
-          if (child is MultiSelectableSelectionContainerDelegate)
+          if (child is MultiSelectableSelectionContainerDelegate) {
             visit(child.selectables);
+          }
+          continue;
         }
 
         if (selectable is RenderSourceAtom &&
@@ -977,18 +1004,84 @@ class _SourceDelegate extends StaticSelectionContainerDelegate {
     return count == expected ? result : null;
   }
 
+  String _visibleSelectedContent() {
+    final parts = <(String, Rect)>[];
+    void visit(List<Selectable> items) {
+      for (final selectable in items) {
+        if (selectable is State<SelectionContainer>) {
+          final child =
+              (selectable as State<SelectionContainer>).widget.delegate;
+          if (child is MultiSelectableSelectionContainerDelegate) {
+            visit(child.selectables);
+          }
+          continue;
+        }
+        final content = selectable.getSelectedContent();
+        if (content == null || content.plainText.isEmpty) continue;
+        final boxes = selectable.boundingBoxes;
+        if (boxes.isEmpty) continue;
+        final transform = selectable.getTransformTo(null);
+        final bounds = boxes
+            .map((box) => MatrixUtils.transformRect(transform, box))
+            .reduce((a, b) => a.expandToInclude(b));
+        parts.add((content.plainText, bounds));
+      }
+    }
+
+    visit(selectables);
+    final out = StringBuffer();
+    Rect? previousBounds;
+    String? previousText;
+    double? previousBottom;
+    for (final (text, bounds) in parts) {
+      if (previousBottom != null && bounds.top - previousBottom > 3) {
+        out.write('\n');
+      } else if (previousBounds != null &&
+          bounds.left - previousBounds.right > 3 &&
+          previousText!.isNotEmpty &&
+          !RegExp(r'\s$').hasMatch(previousText) &&
+          text.isNotEmpty &&
+          !RegExp(r'^\s').hasMatch(text)) {
+        out.write(' ');
+      }
+      out.write(text);
+      previousBounds = bounds;
+      previousText = text;
+      previousBottom = bounds.bottom;
+    }
+    return out.toString();
+  }
+
   @override
   SelectedContent? getSelectedContent() {
     final data = super.getSelectedContent();
     if (data == null || data.plainText.isEmpty) return data;
+    if (raw) {
+      final range = getSelection();
+      final slice = rawSlice;
+      if (range == null || slice == null) return data;
+      return SelectedContent(
+        plainText: slice(
+          math.min(range.startOffset, range.endOffset),
+          math.max(range.startOffset, range.endOffset),
+        ),
+      );
+    }
+    if (preferVisible) {
+      if (_projection?.original != source ||
+          _projection?.streaming != streaming) {
+        _projection = SourceProjection(source, streaming: streaming);
+      }
+      final visible = _projection!.visibleSelection(
+        _visibleSelectedContent(),
+        occurrence: _occurrence,
+      );
+      return SelectedContent(plainText: visible);
+    }
     final range = getSelection();
     if (range == null) return data;
     final start = math.min(range.startOffset, range.endOffset);
     final end = math.max(range.startOffset, range.endOffset);
-    if (raw)
-      return rawSlice == null
-          ? data
-          : SelectedContent(plainText: rawSlice!(start, end));
     if (start == 0 && end == contentLength)
       return SelectedContent(plainText: source);
     if (_projection?.original != source || _projection?.streaming != streaming)
@@ -1013,10 +1106,12 @@ class SourceSelection extends StatefulWidget {
     this.rawSlice,
     this.streaming = false,
     this.raw = false,
+    this.preferVisible = false,
   });
   final bool streaming;
   final String Function(int, int)? rawSlice;
   final bool raw;
+  final bool preferVisible;
   final String source;
   final Widget child;
   final ValueChanged<bool>? onChanged;
@@ -1036,6 +1131,7 @@ class _SourceSelectionState extends State<SourceSelection> {
   Widget build(BuildContext context) {
     _delegate.source = widget.source;
     _delegate.raw = widget.raw;
+    _delegate.preferVisible = widget.preferVisible;
     _delegate.streaming = widget.streaming;
     _delegate.rawSlice = widget.rawSlice;
     return SelectionArea(

@@ -2,8 +2,129 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:open_intelligent_ui_core/open_intelligent_ui_core.dart';
 import 'package:stroom/widgets/intelligent_ui/intelligent_ui_block.dart';
+import 'package:stroom/pages/chat/render/chat_markdown.dart';
+import 'package:stroom/pages/chat/render/intelligent_ui_scope.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/rendering.dart';
+import 'package:stroom/l10n/app_localizations.dart';
+
+void _ignoreAction(String _) {}
 
 void main() {
+  testWidgets('chat selection crosses visible Intelligent UI content', (
+    tester,
+  ) async {
+    String? copied;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = call.arguments['text'] as String;
+          }
+          return null;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+
+    Offset edge(String text, {required bool start}) {
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find
+            .byWidgetPredicate(
+              (widget) =>
+                  widget is RichText &&
+                  widget.text.toPlainText().contains(text),
+            )
+            .first,
+      );
+      final offset = paragraph.text.toPlainText().indexOf(text);
+      final box = paragraph
+          .getBoxesForSelection(
+            TextSelection(
+              baseOffset: offset,
+              extentOffset: offset + text.length,
+            ),
+          )
+          .first
+          .toRect();
+      return paragraph.localToGlobal(
+        start
+            ? box.centerLeft + const Offset(1, 0)
+            : box.centerRight - const Offset(1, 0),
+      );
+    }
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: Scaffold(
+          body: IntelligentUiScope(
+            scopeId: 'selection-test',
+            enabled: true,
+            onSubmit: _ignoreAction,
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: ChatMarkdown(
+                data:
+                    r'Before $x$' +
+                    '\n\n```openui\nroot = Col([Card([Text("UI text"), Col([Text("Nested text")]), Row([Text("Hello"), Text("world")], 8), Button("Action label")])])\n```\n\n' +
+                    r'After \(x\) trailing',
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final start = edge('Before', start: true);
+    final end = edge('trailing', start: false);
+    for (final reversed in [false, true]) {
+      final gesture = await tester.startGesture(
+        reversed ? end : start,
+        kind: PointerDeviceKind.mouse,
+      );
+      await gesture.moveTo(reversed ? start : end);
+      await tester.pump();
+      await gesture.up();
+      await tester.pump();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pump();
+
+      expect(
+        copied,
+        r'Before $x$' +
+            '\nUI text\nNested text\nHello world\n' +
+            r'After \(x\) trailing',
+      );
+      expect(copied, contains('Before'));
+      expect(copied, contains('UI text'));
+      expect(copied, contains('Nested text'));
+      expect(copied, contains('After'));
+      expect(copied, isNot(contains('Action label')));
+    }
+
+    final partial = await tester.startGesture(
+      edge('UI text', start: true),
+      kind: PointerDeviceKind.mouse,
+    );
+    await partial.moveTo(edge('trailing', start: false));
+    await tester.pump();
+    await partial.up();
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+    expect(
+      copied,
+      'UI text\nNested text\nHello world\n' + r'After \(x\) trailing',
+    );
+  });
+
   testWidgets('only explicit complete actions create visible drafts', (
     tester,
   ) async {
