@@ -10752,7 +10752,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get startupSafetyValidationUnavailable =>
-      'O app não conseguiu concluir a verificação de segurança dos dados na inicialização, por isso a inicialização foi impedida para proteger seus dados.\n\nConfira as configurações do navegador e abra o app novamente.';
+      'O app não conseguiu concluir a verificação de segurança dos dados na inicialização, por isso a inicialização foi impedida para proteger seus dados.\n\nVerifique o acesso ao armazenamento de dados do app ou as permissões e abra o app novamente.';
 
   @override
   String startupSafetyCheckFailed(String detail) {
@@ -23294,7 +23294,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get startupSafetyValidationUnavailable =>
-      'O app não conseguiu concluir a verificação de segurança dos dados na inicialização, por isso a inicialização foi impedida para proteger seus dados.\n\nConfira as configurações do navegador e abra o app novamente.';
+      'O app não conseguiu concluir a verificação de segurança dos dados na inicialização, por isso a inicialização foi impedida para proteger seus dados.\n\nVerifique o acesso ao armazenamento de dados do app ou as permissões e abra o app novamente.';
 
   @override
   String startupSafetyCheckFailed(String detail) {

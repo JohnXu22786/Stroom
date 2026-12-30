@@ -13,6 +13,8 @@ import 'backup_service_shared.dart' show collectAttachmentPathsForSafety;
 import 'data_integrity_checker.dart';
 import 'directory_mode.dart';
 import 'manifest_database.dart';
+import 'startup_data_validation_unavailable.dart';
+import 'startup_preferences.dart';
 import 'snapshot_service.dart';
 import 'storage_service.dart';
 
@@ -360,6 +362,10 @@ class DataSafetyManager {
         }
         debugPrint('[DataSafetyManager] 快照 ${entry.file} 恢复后仍校验失败');
       } catch (e) {
+        if (e is StartupDataValidationUnavailable ||
+            e is StartupPreferencesUnavailable) {
+          rethrow;
+        }
         debugPrint('[DataSafetyManager] 快照 ${entry.file} 恢复失败: $e');
       }
     }

@@ -6087,7 +6087,7 @@
   },
   "startupSafetyDataCorrupted": "Les données sont endommagées et n’ont pas pu être réparées automatiquement.\n\nL’application a été bloquée pour éviter d’aggraver les dommages. Exportez votre fichier de données, puis importez-le manuellement ou réinstallez l’application.",
   "startupSafetyPreferencesUnavailable": "L’application n’a pas pu lire les préférences nécessaires aux vérifications au démarrage. Celui-ci a donc été bloqué pour protéger vos données.\n\nVérifiez l’espace de stockage ou les autorisations, puis rouvrez l’application.",
-  "startupSafetyValidationUnavailable": "L’application n’a pas pu effectuer la vérification de sécurité des données au démarrage. Celui-ci a donc été bloqué pour protéger vos données.\n\nVérifiez les paramètres du navigateur, puis rouvrez l’application.",
+  "startupSafetyValidationUnavailable": "L’application n’a pas pu effectuer la vérification de sécurité des données au démarrage. Celui-ci a donc été bloqué pour protéger vos données.\n\nVérifiez l'accès au stockage des données de l'application ou les autorisations, puis rouvrez-la.",
   "startupSafetyCheckFailed": "Échec de la vérification au démarrage : {detail}",
   "@startupSafetyCheckFailed": {
     "placeholders": {

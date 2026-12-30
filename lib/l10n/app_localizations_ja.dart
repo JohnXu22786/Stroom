@@ -10326,7 +10326,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get startupSafetyValidationUnavailable =>
-      'アプリは起動データの安全性チェックを完了できなかったため、データを保護するために起動がブロックされました。\n\nブラウザの設定を確認して、アプリを再度開きます。';
+      'アプリは起動データの安全性チェックを完了できなかったため、データを保護するために起動がブロックされました。\n\nアプリのデータ保存先へのアクセス権限を確認して、アプリを再度開きます。';
 
   @override
   String startupSafetyCheckFailed(String detail) {
@@ -22369,7 +22369,7 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get startupSafetyValidationUnavailable =>
-      'アプリは起動データの安全性チェックを完了できなかったため、データを保護するために起動がブロックされました。\n\nブラウザの設定を確認して、アプリを再度開きます。';
+      'アプリは起動データの安全性チェックを完了できなかったため、データを保護するために起動がブロックされました。\n\nアプリのデータ保存先へのアクセス権限を確認して、アプリを再度開きます。';
 
   @override
   String startupSafetyCheckFailed(String detail) {

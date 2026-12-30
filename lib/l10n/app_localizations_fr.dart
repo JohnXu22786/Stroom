@@ -10812,7 +10812,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get startupSafetyValidationUnavailable =>
-      'L’application n’a pas pu effectuer la vérification de sécurité des données au démarrage. Celui-ci a donc été bloqué pour protéger vos données.\n\nVérifiez les paramètres du navigateur, puis rouvrez l’application.';
+      'L’application n’a pas pu effectuer la vérification de sécurité des données au démarrage. Celui-ci a donc été bloqué pour protéger vos données.\n\nVérifiez l\'accès au stockage des données de l\'application ou les autorisations, puis rouvrez-la.';
 
   @override
   String startupSafetyCheckFailed(String detail) {
@@ -23419,7 +23419,7 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
 
   @override
   String get startupSafetyValidationUnavailable =>
-      'L’application n’a pas pu effectuer la vérification de sécurité des données au démarrage. Celui-ci a donc été bloqué pour protéger vos données.\n\nVérifiez les paramètres du navigateur, puis rouvrez l’application.';
+      'L’application n’a pas pu effectuer la vérification de sécurité des données au démarrage. Celui-ci a donc été bloqué pour protéger vos données.\n\nVérifiez l\'accès au stockage des données de l\'application ou les autorisations, puis rouvrez-la.';
 
   @override
   String startupSafetyCheckFailed(String detail) {

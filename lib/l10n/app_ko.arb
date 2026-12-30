@@ -6090,7 +6090,7 @@
   },
   "startupSafetyDataCorrupted": "데이터가 손상되어 자동으로 복구할 수 없습니다.\n\n추가 손상을 막기 위해 앱을 정지했습니다. 데이터 파일을 내보낸 후 직접 가져오거나 앱을 다시 설치하세요.",
   "startupSafetyPreferencesUnavailable": "시작 확인에 필요한 환경설정을 읽지 못해 데이터를 보호하기 위해 앱 시작을 차단했습니다.\n\n저장 공간이나 권한을 확인한 뒤 앱을 다시 여세요.",
-  "startupSafetyValidationUnavailable": "시작 데이터 안전 검사를 완료하지 못해 데이터를 보호하기 위해 앱 시작을 차단했습니다.\n\n브라우저 설정을 확인한 뒤 앱을 다시 여세요.",
+  "startupSafetyValidationUnavailable": "시작 데이터 안전 검사를 완료하지 못해 데이터를 보호하기 위해 앱 시작을 차단했습니다.\n\n앱 데이터 저장소에 접근할 수 있는지 또는 권한이 있는지 확인한 뒤 앱을 다시 여세요.",
   "startupSafetyCheckFailed": "시작 확인 실패: {detail}",
   "@startupSafetyCheckFailed": {
     "placeholders": {

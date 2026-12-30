@@ -17555,7 +17555,7 @@ abstract class AppLocalizations {
   /// No description provided for @startupSafetyValidationUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'The app could not complete its startup data-safety check, so startup has been blocked to protect your data.\n\nCheck browser settings, then reopen the app.'**
+  /// **'The app could not complete its startup data-safety check, so startup has been blocked to protect your data.\n\nCheck access to the app\'s data storage or permissions, then reopen the app.'**
   String get startupSafetyValidationUnavailable;
 
   /// No description provided for @startupSafetyCheckFailed.
