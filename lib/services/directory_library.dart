@@ -273,7 +273,9 @@ class DirectoryLibrary<T extends FileRecord> {
         late final String path;
         String? version;
         if (!_audio) {
-          path = await s.write(requestedPath, bytes, exact: exact);
+          path = DirectoryMode.unified && _kind == DirectoryFileKind.text
+              ? await s.writeStandalone(requestedPath, bytes, exact: exact)
+              : await s.write(requestedPath, bytes, exact: exact);
         } else if (exact) {
           path = requestedPath;
           version = await s.writeCreatedWithVersion(
@@ -301,6 +303,7 @@ class DirectoryLibrary<T extends FileRecord> {
                 '$path.txt',
                 sourceText,
                 DateTime.now(),
+                expectedBytes: bytes,
                 expected: (source: path, version: version!),
               );
             } else {
@@ -313,7 +316,7 @@ class DirectoryLibrary<T extends FileRecord> {
             await s.delete(path, fileOnly: true);
           } else {
             try {
-              await s.deleteFileIfVersion(path, version);
+              await s.deleteFileIfVersion(path, version, expectedBytes: bytes);
             } on DirectoryEntryUnavailable {
               // A user replacement is preserved.
             }

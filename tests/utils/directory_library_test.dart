@@ -73,6 +73,7 @@ class _ReplaceAudioOnCompanion extends DirectoryStore {
     Uint8List bytes,
     DateTime modified, {
     bool reserveCompanion = false,
+    Uint8List? expectedBytes,
     ({String source, String version})? expected,
     Future<void> Function(String stagedPath, String targetPath)? beforeStage,
     String? webReceiptKey,
@@ -93,6 +94,7 @@ class _ReplaceAudioOnCompanion extends DirectoryStore {
       modified,
       reserveCompanion: reserveCompanion,
       expected: expected,
+      expectedBytes: expectedBytes,
       beforeStage: beforeStage,
       webReceiptKey: webReceiptKey,
       webReceipt: webReceipt,

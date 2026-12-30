@@ -11,7 +11,6 @@ import 'package:path/path.dart' as p;
 
 import '../catcatch/models/media_kind.dart';
 import '../services/directory_mode.dart';
-import '../services/directory_library.dart';
 import '../utils/directory_store.dart';
 import '../utils/directory_file_kind.dart';
 import '../utils/file_picker_utils.dart';
@@ -973,42 +972,16 @@ abstract final class UnifiedFileExchange {
   }) async {
     final parent = p.posix.dirname(path);
     final name = p.posix.basename(path);
-    final listed = await store.list(parent == '.' ? '' : parent);
-    final existingNames = listed
-        .map((entry) => p.posix.basename(entry.path))
-        .map(userVisibleExportPathComparisonKey)
-        .toSet();
-    final audioOnlyPaths =
-        await DirectoryLibrary.audioOnlySharedContainerPathsForPaths(
-      store,
-      listed.where((entry) => !entry.isFolder).map((entry) => entry.path),
-    );
-    final audioOnlyKeys = audioOnlyPaths
-        .map(p.posix.basename)
-        .map(userVisibleExportPathComparisonKey)
-        .toSet();
     var suffix = 0;
     while (true) {
       final base = _numberedName(name, suffix++);
       final candidate = parent == '.' ? base : p.posix.join(parent, base);
-      if (base.toLowerCase().endsWith('.txt')) {
-        final audioName = base.substring(0, base.length - 4);
-        final audioKey = userVisibleExportPathComparisonKey(audioName);
-        if ((DirectoryFileKindClassifier.matches(
-                  audioName,
-                  DirectoryFileKind.audio,
-                ) ||
-                audioOnlyKeys.contains(audioKey)) &&
-            existingNames.contains(audioKey)) {
-          continue;
-        }
-      }
       try {
         await DirectoryMode.change('files', candidate, candidate, () {
           if (shouldContinue != null && !shouldContinue()) {
             throw StateError('Import is no longer active');
           }
-          return store.write(candidate, bytes, exact: true);
+          return store.writeStandalone(candidate, bytes, exact: true);
         });
         return candidate;
       } on DirectoryConflict {
@@ -1073,12 +1046,14 @@ abstract final class UnifiedFileExchange {
                   candidateCompanion,
                   companionBytes,
                   DateTime.now(),
+                  expectedBytes: audioBytes,
                   expected: (source: candidateAudio, version: audioVersion),
                 );
               }
             } catch (_) {
               try {
-                await store.deleteFileIfVersion(candidateAudio, audioVersion);
+                await store.deleteFileIfVersion(candidateAudio, audioVersion,
+                    expectedBytes: audioBytes);
               } on DirectoryEntryUnavailable {
                 // A user replacement is preserved.
               }

@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:stroom/services/directory_mode.dart';
+import 'package:stroom/utils/text_manifest.dart';
 import 'package:stroom/utils/directory_store.dart';
 import 'package:stroom/widgets/unified_file_exchange.dart';
 
@@ -40,11 +41,17 @@ class _CompanionRaceStore extends DirectoryStore {
     String documentsPath,
     this.conflictPath, {
     this.replaceAudio = false,
+    this.deleteAudio = false,
+    this.sameVersion = false,
     this.createCompanionConflict = true,
-  }) : super.native('files', documentsPath: documentsPath);
+  })  : basePath = documentsPath,
+        super.native('files', documentsPath: documentsPath);
 
+  final String basePath;
   final String conflictPath;
   final bool replaceAudio;
+  final bool deleteAudio;
+  final bool sameVersion;
   final bool createCompanionConflict;
   bool injected = false;
 
@@ -54,6 +61,7 @@ class _CompanionRaceStore extends DirectoryStore {
     Uint8List bytes,
     DateTime modified, {
     bool reserveCompanion = false,
+    Uint8List? expectedBytes,
     ({String source, String version})? expected,
     Future<void> Function(String stagedPath, String targetPath)? beforeStage,
     String? webReceiptKey,
@@ -62,6 +70,13 @@ class _CompanionRaceStore extends DirectoryStore {
   }) async {
     if (path == conflictPath && !injected) {
       injected = true;
+      if (sameVersion) {
+        final file = File('$basePath/files/lesson.wav');
+        final time = await file.lastModified();
+        await file.writeAsBytes([9]);
+        await file.setLastModified(time);
+      }
+      if (deleteAudio) await delete('lesson.wav', fileOnly: true);
       if (replaceAudio) {
         await write('lesson.wav', Uint8List.fromList([7, 8, 9]), replace: true);
       }
@@ -75,6 +90,7 @@ class _CompanionRaceStore extends DirectoryStore {
       modified,
       reserveCompanion: reserveCompanion,
       expected: expected,
+      expectedBytes: expectedBytes,
       beforeStage: beforeStage,
       webReceiptKey: webReceiptKey,
       webReceipt: webReceipt,
@@ -661,6 +677,72 @@ void main() {
     expect(await raceStore.read('lesson (1).wav.txt'), [2]);
   });
 
+  test('companion write aborts after a user deletes the primary', () async {
+    final raceStore = _CompanionRaceStore.native(
+      docs.path,
+      'lesson.wav.txt',
+      deleteAudio: true,
+      createCompanionConflict: false,
+    );
+    DirectoryMode.open = (_) => raceStore;
+
+    final result = await UnifiedFileExchange.importEntries(
+      destinationFolder: '',
+      entries: [
+        UnifiedImportEntry.file('keep.md', Uint8List.fromList([4])),
+        UnifiedImportEntry.file('lesson.wav', Uint8List.fromList([1]),
+            familyGroup: 'source'),
+        UnifiedImportEntry.file('lesson.wav.txt', Uint8List.fromList([2]),
+            familyGroup: 'source'),
+      ],
+    );
+
+    expect(result.importedFiles, 1);
+    expect(result.failures, hasLength(2));
+    expect(await raceStore.read('keep.md'), [4]);
+    expect((await raceStore.scanFiles()).keys, ['keep.md']);
+    await expectLater(
+      raceStore.read('lesson.wav.txt'),
+      throwsA(isA<DirectoryEntryUnavailable>()),
+    );
+    expect(
+        (await raceStore.scanFiles()).keys, isNot(contains('lesson (1).wav')));
+    expect((await raceStore.scanFiles()).keys,
+        isNot(contains('lesson (1).wav.txt')));
+  });
+
+  test('companion write aborts after same-version replacement', () async {
+    final raceStore = _CompanionRaceStore.native(
+      docs.path,
+      'lesson.wav.txt',
+      sameVersion: true,
+      createCompanionConflict: false,
+    );
+    DirectoryMode.open = (_) => raceStore;
+
+    final result = await UnifiedFileExchange.importEntries(
+      destinationFolder: '',
+      entries: [
+        UnifiedImportEntry.file('lesson.wav', Uint8List.fromList([1]),
+            familyGroup: 'source'),
+        UnifiedImportEntry.file('lesson.wav.txt', Uint8List.fromList([2]),
+            familyGroup: 'source'),
+      ],
+    );
+
+    expect(result.importedFiles, 0);
+    expect(result.failures, hasLength(2));
+    expect(await raceStore.read('lesson.wav'), [9]);
+    await expectLater(
+      raceStore.read('lesson.wav.txt'),
+      throwsA(isA<DirectoryEntryUnavailable>()),
+    );
+    expect(
+        (await raceStore.scanFiles()).keys, isNot(contains('lesson (1).wav')));
+    expect((await raceStore.scanFiles()).keys,
+        isNot(contains('lesson (1).wav.txt')));
+  });
+
   test('companion write aborts after a user replaces the primary', () async {
     final raceStore = _CompanionRaceStore.native(
       docs.path,
@@ -691,6 +773,21 @@ void main() {
         (await raceStore.scanFiles()).keys, isNot(contains('lesson (1).wav')));
     expect((await raceStore.scanFiles()).keys,
         isNot(contains('lesson (1).wav.txt')));
+  });
+
+  test('typed standalone text cannot become a recording source', () async {
+    await store.write('Lesson.wav', Uint8List.fromList([1]));
+    final text = await TextManifest.library
+        .save('', 'lesson.wav', 'txt', utf8.encode('note'));
+    expect(text.id, 'lesson.wav (2).txt');
+    expect(await store.read(text.id), utf8.encode('note'));
+  });
+
+  test('standalone text avoids canonically equivalent audio', () async {
+    await store.write('café.wav', Uint8List.fromList([1]));
+    final text = await TextManifest.library
+        .save('', 'cafe\u0301.wav', 'txt', utf8.encode('note'));
+    expect(text.id, 'cafe\u0301.wav (2).txt');
   });
 
   test('text collision checks audio-only containers in nested folders',

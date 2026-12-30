@@ -5,7 +5,9 @@ import 'dart:typed_data';
 
 import 'package:idb_shim/idb_shim.dart';
 import 'package:path/path.dart' as p;
+import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
+import '../catcatch/models/media_kind.dart';
 import 'directory_file_kind.dart';
 import 'folder_path_utils.dart';
 import 'directory_file_publish_stub.dart'
@@ -525,12 +527,28 @@ class DirectoryStore {
   }) =>
       _write(path, bytes, replace: replace, exact: exact);
 
+  /// Independent text must not take the source slot of an existing audio
+  /// file. Decide inside the same lock/transaction as name allocation.
+  Future<String> writeStandalone(String path, Uint8List bytes,
+      {bool exact = false}) {
+    if (!path.toLowerCase().endsWith('.txt') ||
+        p.posix.extension(path.substring(0, path.length - 4)).isEmpty) {
+      return write(path, bytes, exact: exact);
+    }
+    return _write(path, bytes,
+        replace: false,
+        exact: exact,
+        standalone: true,
+        publishWithoutReplacement: true);
+  }
+
   /// Creates an exact new file with a durable modification token.
   Future<String> writeCreatedWithVersion(
     String path,
     Uint8List bytes,
     DateTime modified, {
     bool reserveCompanion = false,
+    Uint8List? expectedBytes,
     ({String source, String version})? expected,
     Future<void> Function(String stagedPath, String targetPath)? beforeStage,
     String? webReceiptKey,
@@ -539,6 +557,9 @@ class DirectoryStore {
     /// Simulates a concurrent creator after validation in race-safety tests.
     Future<void> Function()? afterDestinationCheck,
   }) async {
+    // Web File timestamps have millisecond precision. Native timestamps
+    // come from the staged file, never a potentially replaced destination.
+    var version = '${bytes.length}:${modified.millisecondsSinceEpoch * 1000}';
     await _write(
       path,
       bytes,
@@ -547,13 +568,21 @@ class DirectoryStore {
       modified: modified,
       reserveCompanion: reserveCompanion,
       expected: expected,
+      expectedBytes: expectedBytes,
+      prepare: (stored) async {
+        if (beforeStage != null &&
+            stored != '${bytes.length}:${modified.microsecondsSinceEpoch}') {
+          throw StateError('Staged ownership timestamp changed: $path');
+        }
+        version = stored;
+      },
       publishWithoutReplacement: true,
       afterDestinationCheck: afterDestinationCheck,
       beforeStage: beforeStage,
       webReceiptKey: webReceiptKey,
       webReceipt: webReceipt,
     );
-    return '${bytes.length}:${modified.microsecondsSinceEpoch}';
+    return version;
   }
 
   /// Creates a new file at the first available path and returns its durable
@@ -564,18 +593,22 @@ class DirectoryStore {
     DateTime modified, {
     bool reserveCompanion = false,
   }) async {
+    var version = '${bytes.length}:${modified.millisecondsSinceEpoch * 1000}';
     final actualPath = await _write(
       path,
       bytes,
       replace: false,
       exact: false,
+      prepare: (stored) async {
+        version = stored;
+      },
       modified: modified,
       reserveCompanion: reserveCompanion,
       publishWithoutReplacement: true,
     );
     return (
       path: actualPath,
-      version: '${bytes.length}:${modified.microsecondsSinceEpoch}',
+      version: version,
     );
   }
 
@@ -617,13 +650,63 @@ class DirectoryStore {
     );
   }
 
+  Future<bool> _matchesContent(
+      _Session session, String path, Uint8List expected) async {
+    final web = session.web;
+    if (web == null) return _matchesFile(File(session.local(path)), expected);
+    final key = '$root/$path';
+    final value = await web.getObject(key);
+    if (value is Uint8List) {
+      return value.length == expected.length &&
+          _matchesChunk(value, expected, 0);
+    }
+    if (blobs.blobByteLength(value) != expected.length) return false;
+    // Blob reads complete outside the IDB event. Keep a request pending
+    // until the comparison finishes, then resume in the same transaction
+    // so another tab cannot replace the primary between check and write.
+    bool? matches;
+    unawaited(blobs
+        .readBlob(value)
+        .timeout(const Duration(seconds: 30))
+        .then<void>((bytes) {
+      matches = bytes != null &&
+          bytes.length == expected.length &&
+          _matchesChunk(bytes, expected, 0);
+    }, onError: (Object _) {
+      matches = false;
+    }));
+    do {
+      await web.count(key);
+    } while (matches == null);
+    return matches!;
+  }
+
+  static bool _matchesChunk(List<int> chunk, Uint8List expected, int offset) {
+    if (offset + chunk.length > expected.length) return false;
+    for (var i = 0; i < chunk.length; i++) {
+      if (chunk[i] != expected[offset + i]) return false;
+    }
+    return true;
+  }
+
+  static Future<bool> _matchesFile(File file, Uint8List expected) async {
+    var offset = 0;
+    await for (final chunk in file.openRead(0, expected.length + 1)) {
+      if (!_matchesChunk(chunk, expected, offset)) return false;
+      offset += chunk.length;
+    }
+    return offset == expected.length;
+  }
+
   Future<String> _write(
     String path,
     Uint8List bytes, {
     required bool replace,
     required bool exact,
     DateTime? modified,
+    Uint8List? expectedBytes,
     bool reserveCompanion = false,
+    bool standalone = false,
     ({String source, String version})? expected,
     Future<void> Function(String)? prepare,
     bool publishWithoutReplacement = false,
@@ -638,7 +721,9 @@ class DirectoryStore {
           await s.require(expected.source, folder: false);
           final stat = await s.stat(expected.source);
           if ('${stat.size}:${stat.modified.microsecondsSinceEpoch}' !=
-              expected.version) {
+                  expected.version ||
+              (expectedBytes != null &&
+                  !await _matchesContent(s, expected.source, expectedBytes))) {
             throw DirectoryEntryUnavailable(expected.source);
           }
         }
@@ -652,6 +737,8 @@ class DirectoryStore {
             folder: false,
             exact: exact,
             reserveCompanion: reserveCompanion,
+            standalone: standalone,
+            companionWrite: expectedBytes != null,
           );
         }
         if (s.web != null) {
@@ -695,6 +782,8 @@ class DirectoryStore {
             replace: replace,
             publishWithoutReplacement: publishWithoutReplacement,
             reserveCompanion: reserveCompanion,
+            standalone: standalone,
+            companionWrite: expectedBytes != null,
             afterDestinationCheck: () async {
               await afterDestinationCheck?.call();
               await verify();
@@ -779,14 +868,18 @@ class DirectoryStore {
   }) =>
       _delete(path, fileOnly: fileOnly, folderOnly: folderOnly);
 
-  Future<void> deleteFileIfVersion(String path, String version) =>
-      _delete(path, fileOnly: true, expectedVersion: version);
+  Future<void> deleteFileIfVersion(String path, String version,
+      {Uint8List? expectedBytes}) async {
+    await _delete(path,
+        fileOnly: true, expectedVersion: version, expectedBytes: expectedBytes);
+  }
 
   Future<void> _delete(
     String path, {
     bool fileOnly = false,
     bool folderOnly = false,
     String? expectedVersion,
+    Uint8List? expectedBytes,
   }) =>
       _run((s) async {
         final folder = await s.require(
@@ -800,7 +893,9 @@ class DirectoryStore {
         if (expectedVersion != null) {
           final value = await s.stat(path);
           if ('${value.size}:${value.modified.microsecondsSinceEpoch}' !=
-              expectedVersion) {
+                  expectedVersion ||
+              (expectedBytes != null &&
+                  !await _matchesContent(s, path, expectedBytes))) {
             return;
           }
         }
@@ -1131,6 +1226,8 @@ class _Session {
     required bool folder,
     bool exact = false,
     bool reserveCompanion = false,
+    bool standalone = false,
+    bool companionWrite = false,
     Set<String> reserved = const {},
   }) async {
     _validate(path);
@@ -1138,14 +1235,44 @@ class _Session {
     if (parent.isNotEmpty) await require(parent, folder: true);
     // Name selection needs no stat calls on siblings.
     final prefix = parent.isEmpty ? '' : '$parent/';
+    String nameKey(String value) =>
+        directoryPathKey(standalone || reserveCompanion || companionWrite
+            ? unorm.nfc(value)
+            : value);
     final occupied = web != null
-        ? (await children(parent)).keys.map(directoryPathKey).toSet()
+        ? (await children(parent)).keys.map(nameKey).toSet()
         : await Directory(local(parent))
             .list(followLinks: false)
             .map(
-              (entity) => directoryPathKey('$prefix${p.basename(entity.path)}'),
+              (entity) => nameKey('$prefix${p.basename(entity.path)}'),
             )
             .toSet();
+    if (standalone && path.toLowerCase().endsWith('.txt')) {
+      final primary = path.substring(0, path.length - 4);
+      final key = nameKey(primary);
+      if (occupied.contains(key)) {
+        var audio = DirectoryFileKindClassifier.matches(
+            primary, DirectoryFileKind.audio);
+        if (!audio &&
+            web == null &&
+            const {'avi', 'flv', 'mov', 'mpeg', 'mpg'}
+                .contains(DirectoryFileKindClassifier.extension(primary))) {
+          await for (final entity
+              in Directory(local(parent)).list(followLinks: false)) {
+            if (entity is! File ||
+                nameKey('$prefix${p.basename(entity.path)}') != key) {
+              continue;
+            }
+            if (await catCatchMediaKindFromPath(entity.path) ==
+                CatCatchMediaKind.audio) {
+              audio = true;
+              break;
+            }
+          }
+        }
+        if (audio) occupied.add(nameKey(path));
+      }
+    }
     occupied.addAll(reserved);
     var ext = folder ? '' : p.posix.extension(path);
     final name = p.posix.basename(path);
@@ -1160,10 +1287,10 @@ class _Session {
     var n = 2;
     // An orphan source text belongs to the previous audio, even when
     // the primary was removed outside the app. Never reuse it implicitly.
-    while (occupied.contains(directoryPathKey(candidate)) ||
+    while (occupied.contains(nameKey(candidate)) ||
         (audioPrimary &&
             (!exact || reserveCompanion) &&
-            occupied.contains(directoryPathKey('$candidate.txt'))) ||
+            occupied.contains(nameKey('$candidate.txt'))) ||
         (web == null &&
             await FileSystemEntity.type(local(candidate), followLinks: false) !=
                 FileSystemEntityType.notFound)) {
@@ -1196,6 +1323,8 @@ class _Session {
     bool replace = false,
     bool publishWithoutReplacement = false,
     bool reserveCompanion = false,
+    bool standalone = false,
+    bool companionWrite = false,
     Future<void> Function()? afterDestinationCheck,
     Future<void> Function(String stagedPath, String targetPath)? beforeStage,
   }) async {
@@ -1217,6 +1346,8 @@ class _Session {
           folder: entity is Directory,
           exact: true,
           reserveCompanion: reserveCompanion,
+          standalone: standalone,
+          companionWrite: companionWrite,
         );
       }
       await afterDestinationCheck?.call();
