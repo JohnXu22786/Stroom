@@ -189,6 +189,30 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('bottom navigation does not retain a pressed circle on hold',
+      (tester) async {
+    await pumpNavigation(tester, const Size(390, 844));
+
+    final destinations = find.byType(InkResponse);
+    expect(destinations, findsNWidgets(4));
+    for (var index = 0; index < 4; index++) {
+      final destination = destinations.at(index);
+      final gesture = await tester.startGesture(tester.getCenter(destination));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+
+      // The tap ripple may animate, but the separate pressed highlight must
+      // stay transparent while the pointer remains held.
+      expect(tester.widget<InkResponse>(destination).highlightColor,
+          Colors.transparent);
+
+      await gesture.cancel();
+      await tester.pump(const Duration(seconds: 2));
+      expect(tester.widget<InkResponse>(destination).highlightColor,
+          Colors.transparent);
+    }
+  });
+
   testWidgets('dark bottom navigation separates from the page surface', (
     tester,
   ) async {

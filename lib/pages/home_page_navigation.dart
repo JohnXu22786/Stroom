@@ -97,6 +97,7 @@ class _HomeBottomNavigationBar extends StatelessWidget {
                           child: InkResponse(
                             containedInkWell: false,
                             highlightShape: BoxShape.circle,
+                            highlightColor: Colors.transparent,
                             radius: 36,
                             onTap: () => onDestinationSelected(index),
                             child: Center(
