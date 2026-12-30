@@ -8,10 +8,17 @@ startup, chat, configuration import, package status checks, or package listing;
 the runtime starts on the first actual local MCP server launch or explicit
 package-management request. Desktop continues to use system Node.
 
+Normal mobile builds stage the runtime automatically before native compilation
+and Flutter asset bundling. The local prerequisites for an enabled mobile build
+are Python 3.11 or newer, Node.js, and npm; no manual staging command is
+required. A verified archive cache lives under `.dart_tool/mobile-node-cache`.
+An explicit Dart define takes precedence over the older environment switch. A
+disabled build does not invoke staging or download runtime artifacts.
+
 ## Reproducible setup
 
-Install Node.js and npm on the build host. The staging script runs npm ci with
-lifecycle scripts disabled and bundles the locked JavaScript installer into
+Install Python 3.11 or newer, Node.js, and npm on the build host. The build
+hook runs npm ci with lifecycle scripts disabled and bundles the locked JavaScript installer into
 `assets/mobile-node/packages.bundle.cjs` before Flutter packages the app. It
 also downloads the pinned RockinChaos Node Mobile v26.15.1 release artifacts.
 It checks the archive SHA-256, Node version and tag, upstream Node source commit,
@@ -21,7 +28,6 @@ committed to the repository.
 Android emulator (x86_64):
 
 ```sh
-python3 tools/mobile-runtime/stage_node_mobile.py android --android-abis x86_64
 STROOM_NODE_MOBILE=1 STROOM_CI_ANDROID_ABI=x86_64 \
   flutter test -d emulator-5554 integration_test/mobile/mobile_node_runtime_test.dart \
   --dart-define=STROOM_NODE_MOBILE=true
@@ -30,7 +36,6 @@ STROOM_NODE_MOBILE=1 STROOM_CI_ANDROID_ABI=x86_64 \
 Android arm64 release build (enabled by default):
 
 ```sh
-python3 tools/mobile-runtime/stage_node_mobile.py android --android-abis arm64-v8a
 flutter build apk --release
 
 # Special release channel without embedded Node:
@@ -40,8 +45,7 @@ flutter build apk --release --dart-define=STROOM_NODE_MOBILE=false
 iOS Simulator:
 
 ```sh
-python3 tools/mobile-runtime/stage_node_mobile.py ios-simulator
-FLUTTER_XCODE_STROOM_NODE_MOBILE=1 flutter test -d 'iPhone 17 Pro' \
+flutter test -d 'iPhone 17 Pro' \
   integration_test/mobile/mobile_node_runtime_test.dart \
   --dart-define=STROOM_NODE_MOBILE=true
 ```
@@ -49,7 +53,6 @@ FLUTTER_XCODE_STROOM_NODE_MOBILE=1 flutter test -d 'iPhone 17 Pro' \
 iOS arm64 device release build (enabled by default):
 
 ```sh
-python3 tools/mobile-runtime/stage_node_mobile.py ios-device
 flutter build ios --release --no-codesign
 
 # Special release channel without embedded Node:
@@ -57,7 +60,7 @@ flutter build ios --release --no-codesign \
   --dart-define=STROOM_NODE_MOBILE=false
 ```
 
-The script stages generated Android libraries under
+The prebuild hooks stage generated Android libraries under
 `android/app/build/generated/node-mobile-libs`, and the selected iOS framework
 under `ios/.node-mobile`. Android staging replaces the generated ABI set, so
 each run packages only the ABIs passed to the script. Release packaging selects
@@ -81,8 +84,8 @@ list, and call flow as desktop stdio; Android and iOS do not use `Process.start`
 Importing a configuration does not install a package or launch Node. Package
 status and listing operations read local manifests without starting Node. An
 explicit install, update, or remove request starts the installer bundle. Node
-also starts when an enabled local stdio MCP server is actually launched. The installer uses
-the public npm registry, accepts exact versions or latest, checks tarball
+also starts when an enabled local stdio MCP server is actually launched. The
+installer uses the public npm registry, accepts exact versions or latest, checks tarball
 integrity, and skips lifecycle scripts. Packages requiring native addons or
 build scripts may fail. Only enable trusted code. Import review covers
 configuration, not downloaded dependencies. Node workers have the app's

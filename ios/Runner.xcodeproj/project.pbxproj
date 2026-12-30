@@ -153,6 +153,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 97C147051CF9000F007C117D /* Build configuration list for PBXNativeTarget "Runner" */;
 			buildPhases = (
+				81A6C3E1E1A9A00100000005 /* Prepare Node Mobile runtime */,
 				9740EEB61CF901F6004384FC /* Run Script */,
 				97C146EA1CF9000F007C117D /* Sources */,
 				97C146EB1CF9000F007C117D /* Frameworks */,
@@ -262,6 +263,21 @@
 			shellPath = /bin/sh;
 			shellScript = "/bin/sh \"$FLUTTER_ROOT/packages/flutter_tools/bin/xcode_backend.sh\" build";
 		};
+		81A6C3E1E1A9A00100000005 /* Prepare Node Mobile runtime */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Prepare Node Mobile runtime";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -e\nenabled=$(python3 \"${PROJECT_DIR}/../tools/mobile-runtime/node_mobile_build_config.py\" --configuration \"${CONFIGURATION:-Debug}\" --dart-defines \"${DART_DEFINES:-}\" --environment \"${STROOM_NODE_MOBILE:-}\")\nif [ \"$enabled\" != \"true\" ]; then rm -f \"${PROJECT_DIR}/../assets/mobile-node/packages.bundle.cjs\"; echo 'Node Mobile is disabled for this build'; exit 0; fi\ncase \"${PLATFORM_NAME:-iphonesimulator}\" in iphoneos) platform=ios-device ;; *) platform=ios-simulator ;; esac\npython3 \"${PROJECT_DIR}/../tools/mobile-runtime/stage_node_mobile.py\" \"$platform\"";
+		};
 		81A6C3E1E1A9A00100000004 /* Stage Node Mobile runtime */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
@@ -275,7 +291,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -e\ndestination=\"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/NodeMobile.framework\"\nresources=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}\"\nenabled=0\nif [ \"${CONFIGURATION:-Debug}\" = Release ]; then enabled=1; fi\nfor encoded in $(printf '%s' \"${DART_DEFINES:-}\" | tr ',' ' '); do\n  decoded=$(printf '%s' \"$encoded\" | /usr/bin/base64 -D 2>/dev/null || true)\n  case \"$decoded\" in STROOM_NODE_MOBILE=true|STROOM_NODE_MOBILE=1) enabled=1 ;; STROOM_NODE_MOBILE=false|STROOM_NODE_MOBILE=0) enabled=0 ;; esac\ndone\nif [ -n \"${STROOM_NODE_MOBILE:-}\" ]; then\n  case \"$STROOM_NODE_MOBILE\" in 1|true|TRUE) enabled=1 ;; *) enabled=0 ;; esac\nfi\nif [ \"$enabled\" != \"1\" ]; then rm -rf \"$destination\" \"$resources/NodeMobile-LICENSE.txt\" \"$resources/NodeMobile-Host-LICENSE.txt\"; exit 0; fi\nsource=\"${PROJECT_DIR}/.node-mobile/NodeMobile.framework\"\nif [ ! -d \"$source\" ]; then echo 'Node Mobile is enabled but ios/.node-mobile is not staged; run tools/mobile-runtime/stage_node_mobile.py ios-device for Release or ios-simulator for Simulator.' >&2; exit 1; fi\nmkdir -p \"$(dirname \"$destination\")\"\nrm -rf \"$destination\"\nditto \"$source\" \"$destination\"\nmkdir -p \"$resources\"\ncp \"${PROJECT_DIR}/.node-mobile/LICENSE\" \"$resources/NodeMobile-LICENSE.txt\"\ncp \"${PROJECT_DIR}/.node-mobile/LICENSE-nodejs-mobile\" \"$resources/NodeMobile-Host-LICENSE.txt\"\nif [ \"${CODE_SIGNING_ALLOWED:-NO}\" = YES ]; then /usr/bin/codesign --force --sign \"${EXPANDED_CODE_SIGN_IDENTITY:--}\" --timestamp=none \"$destination\"; fi";
+			shellScript = "set -e\ndestination=\"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/NodeMobile.framework\"\nresources=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}\"\nenabled=$(python3 \"${PROJECT_DIR}/../tools/mobile-runtime/node_mobile_build_config.py\" --configuration \"${CONFIGURATION:-Debug}\" --dart-defines \"${DART_DEFINES:-}\" --environment \"${STROOM_NODE_MOBILE:-}\")\nif [ \"$enabled\" != \"true\" ]; then rm -rf \"$destination\" \"$resources/NodeMobile-LICENSE.txt\" \"$resources/NodeMobile-Host-LICENSE.txt\"; exit 0; fi\nsource=\"${PROJECT_DIR}/.node-mobile/NodeMobile.framework\"\nif [ ! -d \"$source\" ]; then echo 'Node Mobile staging failed before Flutter asset bundling.' >&2; exit 1; fi\nmkdir -p \"$(dirname \"$destination\")\"\nrm -rf \"$destination\"\nditto \"$source\" \"$destination\"\nmkdir -p \"$resources\"\ncp \"${PROJECT_DIR}/.node-mobile/LICENSE\" \"$resources/NodeMobile-LICENSE.txt\"\ncp \"${PROJECT_DIR}/.node-mobile/LICENSE-nodejs-mobile\" \"$resources/NodeMobile-Host-LICENSE.txt\"\nif [ \"${CODE_SIGNING_ALLOWED:-NO}\" = YES ]; then /usr/bin/codesign --force --sign \"${EXPANDED_CODE_SIGN_IDENTITY:--}\" --timestamp=none \"$destination\"; fi";
 		};
 /* End PBXShellScriptBuildPhase section */
 

@@ -68,11 +68,23 @@ Future<MobilePackageStatus> manageMobilePackage(
 @visibleForTesting
 Future<MobilePackageStatus> readMobilePackageStatus(
     Directory root, String spec) async {
+  if (mobilePackageSpec('npx', ['-y', spec]) != spec) {
+    throw const FormatException('Invalid npm package spec');
+  }
   final separator = spec.indexOf('@', 1);
   final name = separator < 0 ? spec : spec.substring(0, separator);
   final package = Directory(path.join(root.path, name));
+  if (!await package.exists()) return (version: null, bytes: 0);
+  final resolvedRoot = await root.resolveSymbolicLinks();
+  final resolvedPackage = await package.resolveSymbolicLinks();
+  if (!path.isWithin(resolvedRoot, resolvedPackage)) {
+    throw const FormatException('Installed npm package path escapes its root');
+  }
   final manifest = File(path.join(package.path, 'package.json'));
-  if (!await manifest.exists()) return (version: null, bytes: 0);
+  if (await FileSystemEntity.type(manifest.path, followLinks: false) !=
+      FileSystemEntityType.file) {
+    return (version: null, bytes: 0);
+  }
   final decoded = jsonDecode(await manifest.readAsString());
   if (decoded is! Map<String, dynamic> || decoded['name'] != name) {
     throw const FormatException('Invalid installed npm package manifest');

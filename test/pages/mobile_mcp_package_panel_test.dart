@@ -26,6 +26,25 @@ void main() {
     expect(missing.bytes, 0);
   });
 
+  test('package status rejects invalid specs and symlinks outside its root',
+      () async {
+    final root = await Directory.systemTemp.createTemp('stroom-node-root-');
+    final outside =
+        await Directory.systemTemp.createTemp('stroom-node-outside-');
+    addTearDown(() => root.delete(recursive: true));
+    addTearDown(() => outside.delete(recursive: true));
+    await Link('${root.path}/server').create(outside.path);
+
+    await expectLater(
+      readMobilePackageStatus(root, '../outside@latest'),
+      throwsA(isA<FormatException>()),
+    );
+    await expectLater(
+      readMobilePackageStatus(root, 'server@latest'),
+      throwsA(isA<FormatException>()),
+    );
+  });
+
   test('only accepts a registry package after the supported npx options', () {
     expect(
         mobilePackageSpec('npx', ['-y', '@team/server@1.2.3', '--port', '3']),

@@ -19,6 +19,8 @@ on:
       - lib/services/mobile_mcp_packages.dart
       - lib/pages/mobile_mcp_package_panel.dart
       - tests/services/mobile_node_protocol_test.dart
+      - tests/tools/test_mobile_node_build.py
+      - tests/tools/test_report_android_probe.py
       - test/pages/mobile_mcp_package_panel_test.dart
       - lib/services/mobile_node_runtime.dart
       - assets/mobile-node/**
@@ -26,6 +28,7 @@ on:
       - docs/mobile-node-runtime-host.md
       - docs/roadmap/v0.7-mcp.md
       - .github/workflows/release.yml
+      - .github/workflows/nightly-build.yml
       - pubspec.yaml
       - pubspec.lock
   push:
@@ -46,6 +49,8 @@ on:
       - lib/services/mobile_mcp_packages.dart
       - lib/pages/mobile_mcp_package_panel.dart
       - tests/services/mobile_node_protocol_test.dart
+      - tests/tools/test_mobile_node_build.py
+      - tests/tools/test_report_android_probe.py
       - test/pages/mobile_mcp_package_panel_test.dart
       - lib/services/mobile_node_runtime.dart
       - assets/mobile-node/**
@@ -53,6 +58,7 @@ on:
       - docs/mobile-node-runtime-host.md
       - docs/roadmap/v0.7-mcp.md
       - .github/workflows/release.yml
+      - .github/workflows/nightly-build.yml
       - pubspec.yaml
       - pubspec.lock
   workflow_dispatch:
@@ -72,6 +78,16 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@v4
+        with:
+          path: .dart_tool/mobile-node-cache
+          key: mobile-node-runtime-${{ runner.os }}-26.15.1
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14'
@@ -80,6 +96,9 @@ jobs:
           flutter-version: 3.44.9
           cache: true
           pub-cache: true
+      - name: Install Node package test dependencies
+        run: npm ci --ignore-scripts --include=dev --no-audit --no-fund
+        working-directory: tools/mobile-runtime
       - name: Enable KVM for Android emulator
         run: |
           set -euo pipefail
@@ -129,8 +148,6 @@ jobs:
             report_sdk_failure 'Android SDK package installation failed' 'sdkmanager could not install platforms;android-36, ndk;29.0.14206865, or cmake;3.22.1.' "$package_log"
             exit 1
           fi
-      - name: Stage checksum-verified Node runtime
-        run: python3 tools/mobile-runtime/stage_node_mobile.py android --android-abis x86_64
       - run: node --test tests/mobile_node_packages.test.cjs
       - run: flutter pub get
       - name: Run embedded runtime probes on Android emulator
@@ -151,21 +168,29 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@v4
+        with:
+          path: .dart_tool/mobile-node-cache
+          key: mobile-node-runtime-${{ runner.os }}-26.15.1
       - name: Test authenticated Node broker protocol
         run: node --test tests/mobile_node_broker.test.cjs
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: c3ed85ef987759ee54a6bce275490cde2a238dc1
-          channel: master
+          flutter-version: 3.44.9
           cache: true
           pub-cache: true
-      - name: Stage checksum-verified Node runtime
-        run: python3 tools/mobile-runtime/stage_node_mobile.py ios-simulator
+      - name: Install Node package test dependencies
+        run: npm ci --ignore-scripts --include=dev --no-audit --no-fund
+        working-directory: tools/mobile-runtime
       - run: node --test tests/mobile_node_packages.test.cjs
       - run: flutter pub get
       - name: Run embedded runtime probes on iOS simulator
-        env:
-          FLUTTER_XCODE_STROOM_NODE_MOBILE: '1'
         run: |
           device=$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ && /Booted/ { print $2; exit }')
           if [ -z "$device" ]; then
@@ -192,6 +217,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@v4
+        with:
+          path: .dart_tool/mobile-node-cache
+          key: mobile-node-runtime-${{ runner.os }}-26.15.1
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14'
@@ -209,12 +241,12 @@ jobs:
           "$sdkmanager" --licenses < <(yes)
           "$sdkmanager" 'platforms;android-36' 'ndk;29.0.14206865' 'cmake;3.22.1'
       - run: flutter pub get
-      - name: Stage checksum-verified Node Android arm64 library
-        run: python3 tools/mobile-runtime/stage_node_mobile.py android --android-abis arm64-v8a
       - name: Build default ARM64 release
         run: flutter build apk --release --target-platform android-arm64
       - run: cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/android-node-enabled.apk"
       - name: Build opt-out ARM64 release
+        env:
+          STROOM_NODE_MOBILE: '1'
         run: flutter build apk --release --target-platform android-arm64 --dart-define=STROOM_NODE_MOBILE=false
       - name: Verify runtime contents and report sizes
         run: |
@@ -234,18 +266,25 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@v4
+        with:
+          path: .dart_tool/mobile-node-cache
+          key: mobile-node-runtime-${{ runner.os }}-26.15.1
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.44.9
           cache: true
           pub-cache: true
       - run: flutter pub get
-      - name: Stage checksum-verified Node iOS arm64 device framework
-        run: python3 tools/mobile-runtime/stage_node_mobile.py ios-device
       - name: Build default arm64 release without signing
         run: flutter build ios --release --no-codesign
       - run: cp -R build/ios/iphoneos/Runner.app "$RUNNER_TEMP/ios-node-enabled.app"
       - name: Build opt-out arm64 release without signing
+        env:
+          STROOM_NODE_MOBILE: '1'
         run: flutter build ios --release --no-codesign --dart-define=STROOM_NODE_MOBILE=false
       - name: Verify runtime contents and report sizes
         run: |
