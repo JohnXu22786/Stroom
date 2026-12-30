@@ -55,6 +55,8 @@ class AudioPlayerPage extends ConsumerStatefulWidget {
 
   final FlowTemporaryArtifact? checkpoint;
   final String? expectedVersion;
+  final String? expectedSourceVersion;
+  final String? sourceTextPath;
 
   const AudioPlayerPage({
     super.key,
@@ -62,6 +64,8 @@ class AudioPlayerPage extends ConsumerStatefulWidget {
     this.displayName,
     this.checkpoint,
     this.expectedVersion,
+    this.expectedSourceVersion,
+    this.sourceTextPath,
   });
 
   Future<Uint8List?> readAudio() async {
@@ -103,6 +107,7 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
   // 源文本
   String _sourceText = '';
   String? _sourceVersion;
+  String? _expectedSourceVersion;
   bool _textLoading = true;
   bool _sourceReadFailed = false;
   bool get _sourceNameTooLong => !canStoreAudioSource(widget.filePath);
@@ -176,6 +181,7 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
   @override
   void initState() {
     super.initState();
+    _expectedSourceVersion = widget.expectedSourceVersion;
     _loadSourceText();
     _initPlayer();
   }
@@ -188,18 +194,14 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
     }
     _sourceReadFailed = false;
     try {
-      final textFilePath = '${widget.filePath}.txt';
-
-      final version = await FileManifest.library.sourceVersion(widget.filePath);
-      final textData = await FileManifest.readFile(textFilePath);
-      if (version !=
-          await FileManifest.library.sourceVersion(widget.filePath)) {
-        throw DirectoryEntryUnavailable(textFilePath);
-      }
-      _sourceVersion = version;
-      if (textData != null && textData.isNotEmpty) {
-        _sourceText = utf8.decode(textData, allowMalformed: true);
-      }
+      final source = await readAudioSourceText(
+        widget.filePath,
+        companionPath: widget.sourceTextPath,
+        expectedVersion: widget.expectedVersion,
+        expectedSource: _expectedSourceVersion,
+      );
+      _sourceVersion = source.version;
+      _sourceText = source.text;
     } catch (_) {
       _sourceReadFailed = true;
     }
@@ -426,9 +428,13 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
     await saveAudioSourceText(
       widget.filePath,
       text,
+      companionPath: widget.sourceTextPath,
       expectedVersion: widget.expectedVersion,
       expectedSource: _sourceVersion,
-      onSaved: (version) => _sourceVersion = version,
+      onSaved: (version) {
+        _sourceVersion = version;
+        _expectedSourceVersion = version;
+      },
     );
   }
 
