@@ -64,6 +64,7 @@ class _Manager extends ChatStreamManager {
     Assistant? assistant,
     Map<String, String>? customParamValues,
     ProviderEntriesState? entriesStateOverride,
+    bool userInitiated = false,
   }) async {
     sentHistory = history;
     sentText = text;

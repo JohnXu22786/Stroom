@@ -22305,18 +22305,6 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   }
 
   @override
-  String notificationGroupSummary(
-    String typeLabel,
-    int completedCount,
-    int failedCount,
-  ) {
-    return '$typeLabel: 완료 $completedCount개, 실패 $failedCount개';
-  }
-
-  @override
-  String get notificationTaskFlowInterrupted => '이 흐름이 중단되어 수동 복구가 필요합니다.';
-
-  @override
   String get notificationUnknownError => '알 수 없는 오류';
 
   @override

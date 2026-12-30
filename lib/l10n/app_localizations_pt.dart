@@ -23206,19 +23206,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
-  String notificationGroupSummary(
-    String typeLabel,
-    int completedCount,
-    int failedCount,
-  ) {
-    return '$typeLabel: $completedCount concluídas, $failedCount com falha';
-  }
-
-  @override
-  String get notificationTaskFlowInterrupted =>
-      'Este fluxo foi interrompido e precisa de recuperação manual.';
-
-  @override
   String get notificationUnknownError => 'Erro desconhecido';
 
   @override

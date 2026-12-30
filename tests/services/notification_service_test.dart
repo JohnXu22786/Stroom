@@ -234,6 +234,36 @@ void main() {
     expect(clearedTargets, ['taskFlow:visible-flow']);
   });
 
+  test('opening a conversation cancels its OS-only notification', () async {
+    TestWidgetsFlutterBinding.ensureInitialized()
+        .handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    SharedPreferences.setMockInitialValues({
+      'notifications_enabled': true,
+      'in_app_notifications_enabled': false,
+    });
+    final service = NotificationService();
+    await service.initialize();
+
+    await service.showNotification(
+      source: NotificationSource.conversation,
+      targetId: 'conversation-42',
+      eventId: 'reply-1',
+      title: 'Private conversation',
+      typeLabel: 'New reply',
+      success: true,
+    );
+    expect(shownIds, hasLength(1));
+
+    await service.cancelSystemNotificationsForTarget(
+      NotificationSource.conversation,
+      'conversation-42',
+    );
+
+    expect(cancelledIds, [shownIds.single]);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('system_notification_event_ids_v1'), isNull);
+  });
+
   test('background target replacement reads legacy prefixed event keys',
       () async {
     SharedPreferences.setMockInitialValues({

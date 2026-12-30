@@ -149,9 +149,7 @@ class _ApplicationState extends ConsumerState<Application>
         .any((conversation) => conversation.id == conversationId);
     notifications.isTaskResultVisible = (source, targetId) =>
         source == NotificationSource.conversation
-            ? ref.read(visibleChatConversationIdsProvider).contains(targetId) &&
-                ref.read(activeConversationIdProvider) == targetId &&
-                ref.read(selectedPageProvider) == AppPage.chat
+            ? _isConversationVisible(targetId)
             : ref
                 .read(visibleTaskResultTargetsProvider)
                 .contains(notificationTargetVisibilityKey(source, targetId));
@@ -194,9 +192,7 @@ class _ApplicationState extends ConsumerState<Application>
       }
       try {
         if (target.source == NotificationSource.conversation) {
-          if (ref
-              .read(visibleChatConversationIdsProvider)
-              .contains(target.targetId)) {
+          if (_isConversationVisible(target.targetId)) {
             accepted.complete(true);
             return;
           }
@@ -216,9 +212,7 @@ class _ApplicationState extends ConsumerState<Application>
                 accepted.complete(false);
                 return;
               }
-              accepted.complete(ref
-                  .read(visibleChatConversationIdsProvider)
-                  .contains(target.targetId));
+              accepted.complete(_isConversationVisible(target.targetId));
             });
             WidgetsBinding.instance.ensureVisualUpdate();
           });
@@ -246,6 +240,12 @@ class _ApplicationState extends ConsumerState<Application>
 
   bool _hasNotificationTarget(NotificationTapTarget target) =>
       _notificationTargets()[target.source]?.contains(target.targetId) ?? false;
+
+  bool _isConversationVisible(String conversationId) =>
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+      ref.read(selectedPageProvider) == AppPage.chat &&
+      ref.read(activeConversationIdProvider) == conversationId &&
+      ref.read(visibleChatConversationIdsProvider).contains(conversationId);
 
   Map<NotificationSource, Set<String>> _notificationTargets() {
     final flowTaskIds = ref

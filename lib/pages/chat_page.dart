@@ -169,6 +169,68 @@ List<ChatMessage> mergeStreamingHistory(
 class _ChatPageState extends ConsumerState<ChatPage>
     with WidgetsBindingObserver {
   ({String conversationId, String messageId})? _pendingReplyRead;
+  final Object _visibleConversationOwner = Object();
+  late final VisibleChatConversationOwnersNotifier _visibleConversationOwners;
+  String? _registeredVisibleConversationId;
+  bool _visibleConversationSyncScheduled = false;
+  bool _chatTabVisible = true;
+  bool _rootRouteVisible = true;
+  bool _routeCurrent = true;
+
+  void _setVisibleConversation(String? conversationId) {
+    if (_registeredVisibleConversationId == conversationId) return;
+    _registeredVisibleConversationId = conversationId;
+    _visibleConversationOwners.set(_visibleConversationOwner, conversationId);
+  }
+
+  void _syncVisibleConversationRegistration() {
+    final isVisible = !_isDeactivated &&
+        _chatTabVisible &&
+        _rootRouteVisible &&
+        _routeCurrent &&
+        ref.read(selectedPageProvider) == AppPage.chat &&
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    final activeId = isVisible ? ref.read(activeConversationIdProvider) : null;
+    final conversationId = activeId != null &&
+            ref
+                .read(conversationsProvider)
+                .any((conversation) => conversation.id == activeId)
+        ? activeId
+        : null;
+    final becameVisible = conversationId != null &&
+        conversationId != _registeredVisibleConversationId;
+    _setVisibleConversation(conversationId);
+    if (becameVisible) {
+      unawaited(ref
+          .read(notificationInboxProvider.notifier)
+          .removeTarget(NotificationSource.conversation, conversationId));
+    }
+  }
+
+  void _scheduleVisibleConversationSync() {
+    if (_visibleConversationSyncScheduled) return;
+    _visibleConversationSyncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _visibleConversationSyncScheduled = false;
+      if (!mounted || _isDeactivated) {
+        _registeredVisibleConversationId = null;
+        if (_visibleConversationOwners.mounted) {
+          _visibleConversationOwners.set(_visibleConversationOwner, null);
+        }
+        return;
+      }
+      _syncVisibleConversationRegistration();
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _chatTabVisible = ChatTabVisibility.of(context);
+    _rootRouteVisible = RootRouteVisibilityScope.of(context);
+    _routeCurrent = ModalRoute.isCurrentOf(context) == true;
+    _scheduleVisibleConversationSync();
+  }
 
   bool _replyAvailableInChat(
       Conversation conversation, String id, FinishingReply? finishing) {
@@ -494,6 +556,8 @@ class _ChatPageState extends ConsumerState<ChatPage>
   @override
   void initState() {
     super.initState();
+    _visibleConversationOwners =
+        ref.read(visibleChatConversationOwnersProvider.notifier);
     WidgetsBinding.instance.addObserver(this);
     _currentUser = User(id: 'user1', name: 'You');
     _aiUser = User(id: 'ai1', name: 'Stroom');
@@ -517,6 +581,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
   @override
   void deactivate() {
     _isDeactivated = true;
+    _scheduleVisibleConversationSync();
     super.deactivate();
   }
 
@@ -524,6 +589,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
   void activate() {
     super.activate();
     _isDeactivated = false;
+    _scheduleVisibleConversationSync();
   }
 
   @override
@@ -549,6 +615,11 @@ class _ChatPageState extends ConsumerState<ChatPage>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) {
+      _setVisibleConversation(null);
+    } else {
+      _scheduleVisibleConversationSync();
+    }
     if (mounted) setState(() {});
   }
 
@@ -611,49 +682,22 @@ class _ChatPageState extends ConsumerState<ChatPage>
   Widget build(BuildContext context) {
     final activeId = ref.watch(activeConversationIdProvider);
     final conversations = ref.watch(conversationsProvider);
-    final isChatVisible = ChatTabVisibility.of(context) &&
-        RootRouteVisibilityScope.of(context) &&
-        ModalRoute.isCurrentOf(context) == true &&
+    _chatTabVisible = ChatTabVisibility.of(context);
+    _rootRouteVisible = RootRouteVisibilityScope.of(context);
+    _routeCurrent = ModalRoute.isCurrentOf(context) == true;
+    final isChatVisible = _chatTabVisible &&
+        _rootRouteVisible &&
+        _routeCurrent &&
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    _scheduleVisibleConversationSync();
     ref.listen(activeConversationIdProvider, (previous, next) {
-      if (!isChatVisible || previous == null) return;
-      final visible = ref.read(visibleChatConversationIdsProvider);
-      if (!visible.contains(previous)) return;
-      final updated = Set<String>.of(visible)..remove(previous);
-      if (next != null &&
-          conversations.any((conversation) => conversation.id == next)) {
-        updated.add(next);
-      }
-      ref.read(visibleChatConversationIdsProvider.notifier).state = updated;
+      _syncVisibleConversationRegistration();
     });
     ref.listen(selectedPageProvider, (previous, next) {
       if (next != AppPage.chat) {
-        ref.read(visibleChatConversationIdsProvider.notifier).state = {};
-      }
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final visible = ref.read(visibleChatConversationIdsProvider);
-      final chatVisibleNow = ref.read(selectedPageProvider) == AppPage.chat &&
-          RootRouteVisibilityScope.of(context) &&
-          ModalRoute.isCurrentOf(context) == true &&
-          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
-      final currentId = ref.read(activeConversationIdProvider);
-      final currentConversations = ref.read(conversationsProvider);
-      final next = <String>{};
-      if (chatVisibleNow &&
-          currentId != null &&
-          currentConversations
-              .any((conversation) => conversation.id == currentId)) {
-        next.add(currentId);
-      }
-      if (!setEquals(visible, next)) {
-        ref.read(visibleChatConversationIdsProvider.notifier).state = next;
-      }
-      if (chatVisibleNow && currentId != null && next.contains(currentId)) {
-        unawaited(ref
-            .read(notificationInboxProvider.notifier)
-            .removeTarget(NotificationSource.conversation, currentId));
+        _setVisibleConversation(null);
+      } else {
+        _scheduleVisibleConversationSync();
       }
     });
 

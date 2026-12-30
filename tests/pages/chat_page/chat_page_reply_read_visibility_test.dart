@@ -13,9 +13,11 @@ import 'package:stroom/pages/chat/chat_types.dart' show isStreamingProvider;
 import 'package:stroom/pages/assistant_selection_page.dart'
     show ChatTabVisibility, RootRouteVisibility, rootRouteObserver;
 import 'package:stroom/pages/chat_page.dart';
+import 'package:stroom/pages/home_page.dart' show AppPage, selectedPageProvider;
 import 'package:stroom/providers/chat_manager_provider.dart';
 import 'package:stroom/providers/chat_stream_provider.dart';
 import 'package:stroom/providers/conversation_provider.dart';
+import 'package:stroom/providers/notification_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/services/chat_stream_manager.dart'
     show ChatStreamManager, StreamResult;
@@ -61,6 +63,7 @@ class _ControlledStreamManager extends ChatStreamManager {
     Assistant? assistant,
     Map<String, String>? customParamValues,
     ProviderEntriesState? entriesStateOverride,
+    bool userInitiated = false,
   }) {
     _conversationId = convId;
     _messageId = streamingMsgId;
@@ -245,6 +248,7 @@ Widget _buildTestApp(
         return notifier;
       }),
       activeConversationIdProvider.overrideWith((ref) => _conversationId),
+      selectedPageProvider.overrideWith((ref) => AppPage.chat),
       providerEntriesProvider.overrideWith((ref) => ProviderEntriesNotifier()),
     ],
     child: _TabVisibilityController(
@@ -291,6 +295,15 @@ Future<void> _startReply(
 
 void main() {
   setUp(() {
+    final binding = TestWidgetsFlutterBinding.ensureInitialized();
+    final lifecycleState = binding.lifecycleState;
+    if (lifecycleState != AppLifecycleState.resumed) {
+      if (lifecycleState == AppLifecycleState.hidden ||
+          lifecycleState == AppLifecycleState.paused) {
+        binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      }
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    }
     VisibilityDetectorController.instance.updateInterval = Duration.zero;
   });
 
@@ -318,6 +331,43 @@ void main() {
     final conversation = container.read(conversationsProvider).single;
     expect(conversation.lastReadMessageId, manager.completedMessageId);
     expect(conversation.isManuallyUnread, isTrue);
+  });
+
+  testWidgets('backgrounding clears chat visibility until the route resumes', (
+    tester,
+  ) async {
+    final manager = _ControlledStreamManager();
+    await tester.pumpWidget(_buildTestApp(manager));
+    await tester.tap(find.byKey(const ValueKey('open-chat')));
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ChatPage)),
+    );
+    expect(
+      container.read(visibleChatConversationIdsProvider),
+      contains(_conversationId),
+    );
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+
+    expect(
+      container.read(visibleChatConversationIdsProvider),
+      isNot(contains(_conversationId)),
+    );
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    await tester.pump();
+
+    expect(
+      container.read(visibleChatConversationIdsProvider),
+      contains(_conversationId),
+    );
   });
 
   for (final (reasoningOnly, beforeSave) in [

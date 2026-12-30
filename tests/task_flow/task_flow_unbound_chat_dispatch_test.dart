@@ -57,6 +57,7 @@ class _InspectingManager extends ChatStreamManager {
     Assistant? assistant,
     Map<String, String>? customParamValues,
     ProviderEntriesState? entriesStateOverride,
+    bool userInitiated = false,
   }) {
     if (failStreamSetup) throw StateError('stream setup failed');
     final pending = super.startStreaming(

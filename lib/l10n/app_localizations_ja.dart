@@ -22325,18 +22325,6 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   }
 
   @override
-  String notificationGroupSummary(
-    String typeLabel,
-    int completedCount,
-    int failedCount,
-  ) {
-    return '$typeLabel: 完了 $completedCount 件、失敗 $failedCount 件';
-  }
-
-  @override
-  String get notificationTaskFlowInterrupted => 'このフローは中断されました。手動で復旧してください。';
-
-  @override
   String get notificationUnknownError => '不明なエラー';
 
   @override

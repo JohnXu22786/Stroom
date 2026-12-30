@@ -72,6 +72,29 @@ NotificationPayload _notification(String eventId, String taskId) =>
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('visible chat pages remove only their own conversation', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final owners =
+        container.read(visibleChatConversationOwnersProvider.notifier);
+    final firstPage = Object();
+    final secondPage = Object();
+
+    owners.set(firstPage, 'conversation-one');
+    owners.set(secondPage, 'conversation-two');
+    expect(
+      container.read(visibleChatConversationIdsProvider),
+      {'conversation-one', 'conversation-two'},
+    );
+
+    owners.set(firstPage, null);
+
+    expect(
+      container.read(visibleChatConversationIdsProvider),
+      {'conversation-two'},
+    );
+  });
+
   test(
     'rejected setting write throws and keeps the previous provider value',
     () async {
@@ -512,6 +535,23 @@ void main() {
     final remaining = container.read(notificationInboxProvider);
     expect(remaining, hasLength(1));
     expect(remaining.single.source, NotificationSource.backgroundTask);
+  });
+
+  test('removing a visible target cancels its OS-only notification', () async {
+    SharedPreferences.setMockInitialValues({
+      'system_notification_event_ids_v1': jsonEncode({
+        '@target:conversation:conversation-42': 142,
+      }),
+    });
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    await container
+        .read(notificationInboxProvider.notifier)
+        .removeTarget(NotificationSource.conversation, 'conversation-42');
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('system_notification_event_ids_v1'), isNull);
   });
 
   test('restoration enforces the 100 item inbox bound', () async {
