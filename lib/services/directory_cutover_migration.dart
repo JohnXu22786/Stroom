@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:idb_shim/idb_browser.dart' show idbFactoryBrowser;
 import 'package:path/path.dart' as p;
+import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
 import 'storage_service.dart';
 
@@ -31,6 +32,7 @@ class LegacyDirectoryFile {
     required this.folder,
     required this.fileName,
     required this.legacyStoragePath,
+    this.isUnindexed = false,
     this.legacyAliases = const [],
     this.companionLegacyStoragePath,
     this.companionLegacyAliases = const [],
@@ -59,6 +61,7 @@ class LegacyDirectoryFile {
   final String folder;
   final String fileName;
   final String legacyStoragePath;
+  final bool isUnindexed;
   final List<String> legacyAliases;
   final String? companionLegacyStoragePath;
   final List<String> companionLegacyAliases;
@@ -180,6 +183,8 @@ class DirectoryMigrationPlan {
     required String root,
     required Iterable<LegacyDirectoryFile> files,
     Iterable<String> folders = const [],
+    Iterable<String> reservedFileTargets = const [],
+    Iterable<String> reservedFolderTargets = const [],
   }) {
     if (!const {
       'pictures',
@@ -223,6 +228,47 @@ class DirectoryMigrationPlan {
         _validateRelative(alias, allowEmpty: false);
       }
     }
+
+    final reservedFilePaths = reservedFileTargets.map(_key).toSet();
+    final reservedFolderPaths = reservedFolderTargets.map(_key).toSet();
+    final reservedFolderNamesByKey = <String, String>{};
+    for (final path in reservedFolderTargets) {
+      reservedFolderNamesByKey.putIfAbsent(_key(path), () => path);
+    }
+    final reservedFilePrefixes = <String>{};
+    for (final reserved in reservedFilePaths) {
+      var end = reserved.indexOf('/');
+      while (end >= 0) {
+        reservedFilePrefixes.add(reserved.substring(0, end));
+        end = reserved.indexOf('/', end + 1);
+      }
+      reservedFilePrefixes.add(reserved);
+    }
+    final reservedFolderPrefixes = <String>{};
+    for (final reserved in reservedFolderPaths) {
+      var end = reserved.indexOf('/');
+      while (end >= 0) {
+        reservedFolderPrefixes.add(reserved.substring(0, end));
+        end = reserved.indexOf('/', end + 1);
+      }
+      reservedFolderPrefixes.add(reserved);
+    }
+    Iterable<String> prefixes(String target) sync* {
+      final path = _key(target);
+      var end = path.indexOf('/');
+      while (end >= 0) {
+        yield path.substring(0, end);
+        end = path.indexOf('/', end + 1);
+      }
+      yield path;
+    }
+
+    bool conflictsWithReservedFolder(String target) =>
+        prefixes(target).any(reservedFilePaths.contains);
+    bool conflictsWithReservedFile(String target) =>
+        prefixes(target).any(reservedFilePaths.contains) ||
+        reservedFilePrefixes.contains(_key(target)) ||
+        reservedFolderPrefixes.contains(_key(target));
 
     final sourceFolders = <String>{...folders};
     for (final entry in entries) {
@@ -296,16 +342,27 @@ class DirectoryMigrationPlan {
         forbidden: (candidate) {
           final target =
               targetParent.isEmpty ? candidate : '$targetParent/$candidate';
-          return target != source && reservedLegacyPaths.contains(target);
+          return (target != source && reservedLegacyPaths.contains(target)) ||
+              conflictsWithReservedFolder(target);
         },
       );
-      final target = targetParent.isEmpty ? name : '$targetParent/$name';
+      final allocatedTarget =
+          targetParent.isEmpty ? name : '$targetParent/$name';
+      final target =
+          reservedFolderNamesByKey[_key(allocatedTarget)] ?? allocatedTarget;
       folderTargets[source] = target;
       allocatedFolders.add(target);
       claimedFolders.putIfAbsent(target, () => <String>{});
     }
 
     final claimedFiles = claimedFolders;
+    for (final path in reservedFileTargets) {
+      _validateRelative(path, allowEmpty: false);
+      final parent = p.posix.dirname(path) == '.' ? '' : p.posix.dirname(path);
+      claimedFiles.putIfAbsent(parent, () => <String>{}).add(
+            _key(p.posix.basename(path)),
+          );
+    }
     final recordTargets = <String, String>{};
     final storageTargets = <String, List<String>>{};
     final planned = <PlannedDirectoryFile>[];
@@ -338,7 +395,10 @@ class DirectoryMigrationPlan {
                   !ownSources.contains(target)) ||
               (entry.hasCompanion &&
                   reservedLegacyPaths.contains(companionTarget) &&
-                  !ownSources.contains(companionTarget));
+                  !ownSources.contains(companionTarget)) ||
+              conflictsWithReservedFile(target) ||
+              (entry.hasCompanion &&
+                  conflictsWithReservedFile(companionTarget));
         },
       );
       final target = parent.isEmpty ? name : '$parent/$name';
@@ -386,7 +446,7 @@ class DirectoryMigrationPlan {
     }
   }
 
-  static String _key(String name) => directoryPathKey(name);
+  static String _key(String name) => directoryPathKey(unorm.nfc(name));
 
   static String _allocate(
     String requested,

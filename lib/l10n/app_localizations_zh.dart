@@ -10058,7 +10058,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get startupSafetyValidationUnavailable =>
-      '无法完成启动数据安全检查，应用已阻止继续启动以保护数据。\n\n请检查浏览器设置后重新打开应用。';
+      '无法完成启动数据安全检查，应用已阻止继续启动以保护数据。\n\n请检查应用数据存储是否可访问及相关权限，然后重新打开应用。';
 
   @override
   String startupSafetyCheckFailed(String detail) {
@@ -21771,7 +21771,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get startupSafetyValidationUnavailable =>
-      '无法完成启动数据安全检查，应用已阻止继续启动以保护数据。\n\n请检查浏览器设置后重新打开应用。';
+      '无法完成启动数据安全检查，应用已阻止继续启动以保护数据。\n\n请检查应用数据存储是否可访问及相关权限，然后重新打开应用。';
 
   @override
   String startupSafetyCheckFailed(String detail) {

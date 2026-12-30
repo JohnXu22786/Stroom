@@ -6085,7 +6085,7 @@
   },
   "startupSafetyDataCorrupted": "Daten sind beschädigt und konnten nicht automatisch repariert werden.\n\nDie App wurde eingefroren, um weitere Schäden zu verhindern. Exportiere deine Datendatei und importiere sie anschließend manuell oder installiere die App neu.",
   "startupSafetyPreferencesUnavailable": "Die App konnte für die Startprüfungen erforderliche Einstellungen nicht lesen. Der Start wurde deshalb zum Schutz deiner Daten blockiert.\n\nPrüfe den verfügbaren Speicherplatz oder die Berechtigungen und öffne die App erneut.",
-  "startupSafetyValidationUnavailable": "Die App konnte die Datensicherheitsprüfung beim Start nicht abschließen. Der Start wurde deshalb zum Schutz deiner Daten blockiert.\n\nPrüfe die Browsereinstellungen und öffne die App erneut.",
+  "startupSafetyValidationUnavailable": "Die App konnte die Datensicherheitsprüfung beim Start nicht abschließen. Der Start wurde deshalb zum Schutz deiner Daten blockiert.\n\nPrüfe den Zugriff auf den Datenspeicher der App oder die Berechtigungen und öffne die App erneut.",
   "startupSafetyCheckFailed": "Startprüfung fehlgeschlagen: {detail}",
   "@startupSafetyCheckFailed": {
     "placeholders": {

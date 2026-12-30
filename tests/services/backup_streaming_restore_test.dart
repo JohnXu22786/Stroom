@@ -17,6 +17,7 @@ import 'package:stroom/services/browser_profile_service.dart';
 import 'package:stroom/services/data_migration_service.dart';
 import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/services/manifest_database.dart';
+import 'package:stroom/services/startup_data_validation_unavailable.dart';
 import 'package:stroom/services/startup_preferences.dart';
 import 'package:stroom/services/storage_service.dart';
 import 'package:stroom/task_flow/services/flow_temporary_artifact_storage.dart';
@@ -64,6 +65,9 @@ void main() {
   });
 
   tearDown(() async {
+    DirectoryMode.unified = false;
+    DirectoryMode.enabled = false;
+    BackupService.debugLegacyRestoreSnapshotForTesting = null;
     PathProviderPlatform.instance = previousPathProvider;
     AppStorage.resetCache();
     final dir = Directory(workDir);
@@ -135,8 +139,13 @@ void main() {
   /// 构造 v2 格式的最小合法备份归档（manifest + stroom_manifest）。
   Archive buildV2Archive({
     List<Map<String, dynamic>> imageRecords = const [],
+    List<Map<String, dynamic>> audioRecords = const [],
     List<Map<String, dynamic>> videoRecords = const [],
     List<Map<String, dynamic>> textRecords = const [],
+    List<String> imageFolders = const [],
+    List<String> audioFolders = const [],
+    List<String> videoFolders = const [],
+    List<String> textFolders = const [],
     Map<String, Uint8List> files = const {},
     List<String>? dataParts,
     Map<String, dynamic> manifestOverrides = const {},
@@ -154,14 +163,14 @@ void main() {
     archive.addFile(ArchiveFile('manifest.json', manifest.length, manifest));
     final dbData = {
       'image_records': imageRecords,
-      'audio_records': <Map<String, dynamic>>[],
+      'audio_records': audioRecords,
       'video_records': videoRecords,
       'text_records': textRecords,
       'folders': <String>[],
-      ManifestTables.textFolders: <String>[],
-      ManifestTables.audioFolders: <String>[],
-      ManifestTables.imageFolders: <String>[],
-      ManifestTables.videoFolders: <String>[],
+      ManifestTables.textFolders: textFolders,
+      ManifestTables.audioFolders: audioFolders,
+      ManifestTables.imageFolders: imageFolders,
+      ManifestTables.videoFolders: videoFolders,
     };
     final databaseManifest = utf8.encode(jsonEncode(dbData));
     archive.addFile(
@@ -1366,7 +1375,7 @@ void main() {
     }
     final zipPath = await writeArchive(archive, 'deflate.zip');
 
-    await BackupService.restoreBackup(zipPath);
+    await BackupService.restoreBackup(zipPath, skipMissingCategories: true);
 
     final restored = await readBackupFile('videos', 'v_deflate.mp4');
     expect(restored, isNotNull);
@@ -2408,6 +2417,543 @@ void main() {
       expect(utf8.decode(restoredTasks!), equals('{"jobs":[]}'));
     },
   );
+
+  test('unified streaming legacy conversion allocates shared targets safely',
+      () async {
+    DirectoryMode.unified = true;
+    DirectoryMode.enabled = true;
+    final archive = buildV2Archive(
+      audioRecords: [
+        {
+          'id': 'audio-id',
+          'name': 'voice',
+          'hash': 'audiohash',
+          'format': 'wav',
+          'createdAt': DateTime(2026).toIso8601String(),
+          'size': 1,
+          'folder': '',
+          'sourceText': 'audio source',
+        },
+      ],
+      textRecords: [
+        {
+          'id': 'text-id',
+          'name': 'voice.wav',
+          'hash': 'texthash',
+          'format': 'txt',
+          'createdAt': DateTime(2026).toIso8601String(),
+          'size': 1,
+          'folder': '',
+          'textLength': 1,
+        },
+      ],
+      files: {
+        'tts_audio/audiohash.wav': Uint8List.fromList([1]),
+        'texts/texthash.txt': Uint8List.fromList([2]),
+      },
+    );
+    final zipPath = await writeArchive(archive, 'unified_legacy_collision.zip');
+
+    await BackupService.restoreBackup(zipPath);
+    expect(await File('$workDir/files/voice.wav.txt').readAsBytes(), [2]);
+    expect(await File('$workDir/files/voice (2).wav').readAsBytes(), [1]);
+    expect(
+      await File('$workDir/files/voice (2).wav.txt').readAsString(),
+      'audio source',
+    );
+  });
+
+  test('buffered unified legacy conversion allocates shared targets safely',
+      () async {
+    DirectoryMode.unified = true;
+    DirectoryMode.enabled = true;
+    final archive = buildV2Archive(
+      audioRecords: [
+        {
+          'id': 'audio-id',
+          'name': 'voice',
+          'hash': 'audiohash',
+          'format': 'wav',
+          'createdAt': DateTime(2026).toIso8601String(),
+          'size': 1,
+          'folder': '',
+          'sourceText': 'audio source',
+        },
+      ],
+      textRecords: [
+        {
+          'id': 'text-id',
+          'name': 'voice.wav',
+          'hash': 'texthash',
+          'format': 'txt',
+          'createdAt': DateTime(2026).toIso8601String(),
+          'size': 1,
+          'folder': '',
+          'textLength': 1,
+        },
+      ],
+      files: {
+        'tts_audio/audiohash.wav': Uint8List.fromList([1]),
+        'texts/texthash.txt': Uint8List.fromList([2]),
+      },
+    );
+
+    await BackupService.restoreFromBytesForTest(
+      Uint8List.fromList(ZipEncoder().encode(archive)),
+      skipMissingCategories: true,
+    );
+    expect(await File('$workDir/files/voice.wav.txt').readAsBytes(), [2]);
+    expect(await File('$workDir/files/voice (2).wav').readAsBytes(), [1]);
+    expect(
+      await File('$workDir/files/voice (2).wav.txt').readAsString(),
+      'audio source',
+    );
+  });
+
+  test('streaming legacy restore does not reserve an empty audio sidecar',
+      () async {
+    DirectoryMode.unified = true;
+    DirectoryMode.enabled = true;
+    final archive = buildV2Archive(
+      audioRecords: [
+        {
+          'id': 'audio-id',
+          'name': 'voice',
+          'hash': 'audiohash',
+          'format': 'wav',
+          'createdAt': DateTime(2026).toIso8601String(),
+          'size': 1,
+          'folder': '',
+          'sourceText': '',
+        },
+      ],
+      textRecords: [
+        {
+          'id': 'text-id',
+          'name': 'voice.wav',
+          'hash': 'texthash',
+          'format': 'txt',
+          'createdAt': DateTime(2026).toIso8601String(),
+          'size': 1,
+          'folder': '',
+          'textLength': 1,
+        },
+      ],
+      files: {
+        'tts_audio/audiohash.wav': Uint8List.fromList([1]),
+        'texts/texthash.txt': Uint8List.fromList([2]),
+      },
+    );
+    final zipPath = await writeArchive(archive, 'empty_audio_source_text.zip');
+
+    await BackupService.restoreBackup(zipPath, skipMissingCategories: true);
+
+    expect(await File('$workDir/files/voice.wav').readAsBytes(), [1]);
+    expect(await File('$workDir/files/voice.wav.txt').readAsBytes(), [2]);
+    expect(await File('$workDir/files/voice (2).wav').exists(), isFalse);
+  });
+
+  test('buffered legacy restore does not reserve an empty audio sidecar',
+      () async {
+    DirectoryMode.unified = true;
+    DirectoryMode.enabled = true;
+    final archive = buildV2Archive(
+      audioRecords: [
+        {
+          'id': 'audio-id',
+          'name': 'voice',
+          'hash': 'audiohash',
+          'format': 'wav',
+          'createdAt': DateTime(2026).toIso8601String(),
+          'size': 1,
+          'folder': '',
+          'sourceText': '',
+        },
+      ],
+      textRecords: [
+        {
+          'id': 'text-id',
+          'name': 'voice.wav',
+          'hash': 'texthash',
+          'format': 'txt',
+          'createdAt': DateTime(2026).toIso8601String(),
+          'size': 1,
+          'folder': '',
+          'textLength': 1,
+        },
+      ],
+      files: {
+        'tts_audio/audiohash.wav': Uint8List.fromList([1]),
+        'texts/texthash.txt': Uint8List.fromList([2]),
+      },
+    );
+
+    await BackupService.restoreFromBytesForTest(
+      Uint8List.fromList(ZipEncoder().encode(archive)),
+      skipMissingCategories: true,
+    );
+
+    expect(await File('$workDir/files/voice.wav').readAsBytes(), [1]);
+    expect(await File('$workDir/files/voice.wav.txt').readAsBytes(), [2]);
+    expect(await File('$workDir/files/voice (2).wav').exists(), isFalse);
+  });
+
+  test('streaming legacy restore keeps planner-renamed unindexed files',
+      () async {
+    DirectoryMode.unified = true;
+    DirectoryMode.enabled = true;
+    final archive = buildV2Archive(
+      imageRecords: [
+        {
+          'id': 'unindexed:picture-id',
+          'name': 'voice',
+          'hash': 'picturehash',
+          'format': 'wav',
+          'createdAt': DateTime(2026).toIso8601String(),
+          'size': 1,
+          'folder': '',
+        },
+      ],
+      dataParts: [DataParts.pictures, DataParts.videos, DataParts.texts],
+      files: {
+        'pictures/picturehash.wav': Uint8List.fromList([1]),
+        'videos/voice.wav': Uint8List.fromList([2]),
+        'texts/voice (2).wav': Uint8List.fromList([3]),
+      },
+    );
+    final zipPath =
+        await writeArchive(archive, 'unindexed_video_collision.zip');
+
+    await BackupService.restoreBackup(zipPath, skipMissingCategories: true);
+
+    expect(await File('$workDir/files/voice.wav').readAsBytes(), [1]);
+    expect(await File('$workDir/files/voice (2).wav').readAsBytes(), [2]);
+    expect(await File('$workDir/files/voice (2) (2).wav').readAsBytes(), [3]);
+  });
+
+  test('buffered legacy restore keeps planner-renamed unindexed files',
+      () async {
+    DirectoryMode.unified = true;
+    DirectoryMode.enabled = true;
+    final archive = buildV2Archive(
+      imageRecords: [
+        {
+          'id': 'unindexed:picture-id',
+          'name': 'voice',
+          'hash': 'picturehash',
+          'format': 'wav',
+          'createdAt': DateTime(2026).toIso8601String(),
+          'size': 1,
+          'folder': '',
+        },
+      ],
+      dataParts: [DataParts.pictures, DataParts.videos, DataParts.texts],
+      files: {
+        'pictures/picturehash.wav': Uint8List.fromList([1]),
+        'videos/voice.wav': Uint8List.fromList([2]),
+        'texts/voice (2).wav': Uint8List.fromList([3]),
+      },
+    );
+
+    await BackupService.restoreFromBytesForTest(
+      Uint8List.fromList(ZipEncoder().encode(archive)),
+      skipMissingCategories: true,
+    );
+
+    expect(await File('$workDir/files/voice.wav').readAsBytes(), [1]);
+    expect(await File('$workDir/files/voice (2).wav').readAsBytes(), [2]);
+    expect(await File('$workDir/files/voice (2) (2).wav').readAsBytes(), [3]);
+  });
+
+  test('legacy conversion preserves a colliding unselected live audio file',
+      () async {
+    DirectoryMode.unified = true;
+    DirectoryMode.enabled = true;
+    final existingAudio = File('$workDir/files/voice.wav.txt');
+    await existingAudio.parent.create(recursive: true);
+    await existingAudio.writeAsBytes([7]);
+    await File('$workDir/files/voice.wav').writeAsBytes([8]);
+    final archive = buildV2Archive(
+      textRecords: [
+        {
+          'id': 'text-id',
+          'name': 'voice.wav',
+          'hash': 'texthash',
+          'format': 'txt',
+          'createdAt': DateTime(2026).toIso8601String(),
+          'size': 1,
+          'folder': '',
+          'textLength': 1,
+        },
+      ],
+      files: {
+        'texts/texthash.txt': Uint8List.fromList([2])
+      },
+    );
+    final zipPath =
+        await writeArchive(archive, 'unselected_live_collision.zip');
+    const textOnly = BackupSelection(
+      chatRecordsAndAttachments: false,
+      settings: false,
+      pictures: false,
+      audio: false,
+      videos: false,
+      texts: true,
+      tasks: false,
+      ankiData: false,
+      browserCookies: false,
+    );
+
+    await expectLater(
+      BackupService.restoreBackup(zipPath, selection: textOnly),
+      throwsA(isA<DataManagementPreflightException>()),
+    );
+    expect(await existingAudio.readAsBytes(), [7]);
+  });
+
+  test('legacy conversion detects unselected live file ancestor conflicts',
+      () async {
+    DirectoryMode.unified = true;
+    DirectoryMode.enabled = true;
+    final existingAudio = File('$workDir/files/voice.wav');
+    await existingAudio.parent.create(recursive: true);
+    await existingAudio.writeAsBytes([7]);
+    final archive = buildV2Archive(
+      textRecords: [
+        {
+          'id': 'nested-text-id',
+          'name': 'note',
+          'hash': 'texthash',
+          'format': 'txt',
+          'createdAt': DateTime(2026).toIso8601String(),
+          'size': 1,
+          'folder': 'voice.wav',
+          'textLength': 1,
+        },
+      ],
+      files: {
+        'texts/texthash.txt': Uint8List.fromList([2])
+      },
+    );
+    final zipPath = await writeArchive(archive, 'unselected_live_ancestor.zip');
+    const textOnly = BackupSelection(
+      chatRecordsAndAttachments: false,
+      settings: false,
+      pictures: false,
+      audio: false,
+      videos: false,
+      texts: true,
+      tasks: false,
+      ankiData: false,
+      browserCookies: false,
+    );
+
+    await expectLater(
+      BackupService.restoreBackup(zipPath, selection: textOnly),
+      throwsA(isA<DataManagementPreflightException>()),
+    );
+    expect(await existingAudio.readAsBytes(), [7]);
+  });
+
+  test('legacy target set rejects passthrough file ancestors', () {
+    DirectoryMode.unified = true;
+
+    expect(
+      () => BackupService.validateLegacyRestoreTargetsForTesting([
+        (subDir: 'files', fileName: 'pic.jpg'),
+        (subDir: 'texts', fileName: 'pic.jpg/note.txt'),
+      ]),
+      throwsA(isA<DataManagementPreflightException>()),
+    );
+  });
+
+  test('legacy live storage scan failures stay retryable', () async {
+    DirectoryMode.unified = true;
+    DirectoryMode.enabled = true;
+    BackupService.debugLegacyRestoreSnapshotForTesting = () async {
+      throw FileSystemException('Injected directory scan failure');
+    };
+    final archive = buildV2Archive(
+      textRecords: [
+        {
+          'id': 'text-id',
+          'name': 'voice',
+          'hash': 'texthash',
+          'format': 'txt',
+          'createdAt': DateTime(2026).toIso8601String(),
+          'size': 1,
+          'folder': '',
+          'textLength': 1,
+        },
+      ],
+      files: {
+        'texts/texthash.txt': Uint8List.fromList([2])
+      },
+    );
+    final zipPath =
+        await writeArchive(archive, 'unreadable_unified_restore.zip');
+
+    await expectLater(
+      BackupService.restoreBackup(zipPath),
+      throwsA(isA<StartupDataValidationUnavailable>()),
+    );
+  });
+
+  test('structured-only legacy restore skips unified media scan', () async {
+    DirectoryMode.unified = true;
+    DirectoryMode.enabled = true;
+    BackupService.debugLegacyRestoreSnapshotForTesting = () async {
+      throw FileSystemException('Media storage should not be scanned');
+    };
+    final archive = buildV2Archive(
+      imageFolders: ['drafts'],
+      dataParts: [DataParts.pictures, DataParts.settings],
+      files: {
+        'settings.json': Uint8List.fromList(utf8.encode('{}')),
+      },
+    );
+    final zipPath = await writeArchive(archive, 'structured_only_legacy.zip');
+
+    await BackupService.restoreBackup(
+      zipPath,
+      selection: BackupSelection.structuredOnly,
+      skipMissingCategories: true,
+    );
+    expect(await Directory('$workDir/files/drafts').exists(), isFalse);
+  });
+
+  test('buffered legacy restore remaps empty folders around shared files',
+      () async {
+    DirectoryMode.unified = true;
+    DirectoryMode.enabled = true;
+    final archive = buildV2Archive(
+      imageRecords: [
+        {
+          'id': 'image-id',
+          'name': 'cover',
+          'hash': 'imagehash',
+          'format': 'jpg',
+          'createdAt': DateTime(2026).toIso8601String(),
+          'size': 1,
+          'folder': '',
+        },
+      ],
+      audioFolders: ['cover.jpg'],
+      files: {
+        'pictures/imagehash.jpg': Uint8List.fromList([1])
+      },
+    );
+
+    await BackupService.restoreFromBytesForTest(
+      Uint8List.fromList(ZipEncoder().encode(archive)),
+      skipMissingCategories: true,
+    );
+
+    expect(await File('$workDir/files/cover.jpg').readAsBytes(), [1]);
+    expect(await Directory('$workDir/files/cover.jpg (2)').exists(), isTrue);
+    expect(await Directory('$workDir/files/cover.jpg').exists(), isFalse);
+  });
+
+  test('streaming legacy restore remaps empty folders around shared files',
+      () async {
+    DirectoryMode.unified = true;
+    DirectoryMode.enabled = true;
+    final archive = buildV2Archive(
+      imageRecords: [
+        {
+          'id': 'image-id',
+          'name': 'cover',
+          'hash': 'imagehash',
+          'format': 'jpg',
+          'createdAt': DateTime(2026).toIso8601String(),
+          'size': 1,
+          'folder': '',
+        },
+      ],
+      audioFolders: ['cover.jpg'],
+      files: {
+        'pictures/imagehash.jpg': Uint8List.fromList([1])
+      },
+    );
+    final zipPath = await writeArchive(archive, 'shared_folder_target.zip');
+
+    await BackupService.restoreBackup(zipPath, skipMissingCategories: true);
+
+    expect(await File('$workDir/files/cover.jpg').readAsBytes(), [1]);
+    expect(await Directory('$workDir/files/cover.jpg (2)').exists(), isTrue);
+    expect(await Directory('$workDir/files/cover.jpg').exists(), isFalse);
+  });
+
+  test('legacy empty folder target cannot replace an unselected live file',
+      () async {
+    DirectoryMode.unified = true;
+    DirectoryMode.enabled = true;
+    final protectedFile = File('$workDir/files/cover.jpg');
+    await protectedFile.parent.create(recursive: true);
+    await protectedFile.writeAsBytes([9]);
+    final archive = buildV2Archive(
+      audioFolders: ['cover.jpg'],
+      files: const {},
+    );
+    final zipPath = await writeArchive(archive, 'unselected_folder_target.zip');
+    const audioOnly = BackupSelection(
+      chatRecordsAndAttachments: false,
+      settings: false,
+      pictures: false,
+      audio: true,
+      videos: false,
+      texts: false,
+      tasks: false,
+      ankiData: false,
+      browserCookies: false,
+    );
+
+    await expectLater(
+      BackupService.restoreBackup(
+        zipPath,
+        selection: audioOnly,
+        skipMissingCategories: true,
+      ),
+      throwsA(isA<DataManagementPreflightException>()),
+    );
+    expect(await protectedFile.readAsBytes(), [9]);
+  });
+
+  test('buffered legacy restore preserves same shared folder across types',
+      () async {
+    DirectoryMode.unified = true;
+    DirectoryMode.enabled = true;
+    final archive = buildV2Archive(
+      imageFolders: ['Drafts'],
+      textFolders: ['drafts'],
+      dataParts: [DataParts.pictures, DataParts.texts],
+    );
+
+    await BackupService.restoreFromBytesForTest(
+      Uint8List.fromList(ZipEncoder().encode(archive)),
+      skipMissingCategories: true,
+    );
+
+    expect(await Directory('$workDir/files/Drafts').exists(), isTrue);
+    expect(await Directory('$workDir/files/drafts').exists(), isFalse);
+  });
+
+  test('streaming legacy restore preserves same shared folder across types',
+      () async {
+    DirectoryMode.unified = true;
+    DirectoryMode.enabled = true;
+    final archive = buildV2Archive(
+      imageFolders: ['Drafts'],
+      textFolders: ['drafts'],
+      dataParts: [DataParts.pictures, DataParts.texts],
+    );
+    final zipPath = await writeArchive(archive, 'shared_folder_dedup.zip');
+
+    await BackupService.restoreBackup(zipPath, skipMissingCategories: true);
+
+    expect(await Directory('$workDir/files/Drafts').exists(), isTrue);
+    expect(await Directory('$workDir/files/drafts').exists(), isFalse);
+  });
 
   // ==================================================================
   // 选择性恢复：未勾选类别保持原样

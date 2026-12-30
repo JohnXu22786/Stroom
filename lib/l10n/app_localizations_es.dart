@@ -10782,7 +10782,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get startupSafetyValidationUnavailable =>
-      'La aplicación no pudo completar la verificación de seguridad de los datos de inicio, por lo que se bloqueó el inicio para proteger sus datos.\n\nVerifique la configuración del navegador y luego vuelva a abrir la aplicación.';
+      'La aplicación no pudo completar la verificación de seguridad de los datos de inicio, por lo que se bloqueó el inicio para proteger sus datos.\n\nCompruebe el acceso al almacenamiento de datos de la aplicación o los permisos y vuelva a abrirla.';
 
   @override
   String startupSafetyCheckFailed(String detail) {
@@ -23355,7 +23355,7 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
 
   @override
   String get startupSafetyValidationUnavailable =>
-      'La aplicación no pudo completar la verificación de seguridad de los datos de inicio, por lo que se bloqueó el inicio para proteger sus datos.\n\nVerifique la configuración del navegador y luego vuelva a abrir la aplicación.';
+      'La aplicación no pudo completar la verificación de seguridad de los datos de inicio, por lo que se bloqueó el inicio para proteger sus datos.\n\nCompruebe el acceso al almacenamiento de datos de la aplicación o los permisos y vuelva a abrirla.';
 
   @override
   String startupSafetyCheckFailed(String detail) {

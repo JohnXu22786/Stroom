@@ -33,6 +33,7 @@ import '../utils/directory_store.dart';
 import '../utils/directory_file_kind.dart';
 import 'directory_mode.dart';
 import 'manifest_database.dart';
+import 'startup_data_validation_unavailable.dart';
 import 'startup_preferences.dart';
 import 'storage_service.dart';
 import '../anki/database/anki_database.dart';
@@ -296,6 +297,9 @@ class BackupService {
   static bool? restorePathsWindowsNameNormalizationInsensitiveForTesting;
   @visibleForTesting
   static String? restoreAppDirectoryForTesting;
+  @visibleForTesting
+  static Future<DirectorySnapshot> Function()?
+      debugLegacyRestoreSnapshotForTesting;
   @visibleForTesting
   static bool restorePathsWindowsSeparatorsForTesting = false;
   @visibleForTesting
@@ -3144,15 +3148,20 @@ class BackupService {
       },
       taskFlowAttachmentKeysToPreserve: taskFlowAttachmentKeys,
     );
+    final collisionEntries = metadata.isDirectoryArchive
+        ? fileMap.keys
+        : _legacyRestoreCollisionEntryNames(fileMap.keys);
     await _validateMediaRestoreTargetCollisions(
       restoreSelection,
-      fileMap.keys,
+      collisionEntries,
       entryFingerprint: (name) {
         final data = fileMap[name];
         return data == null ? null : sha256.convert(data).toString();
       },
       completeFileInventories: metadata.completeFileInventories,
-      directoryFolders: _restoreFolderDestinations(metadata, restoreSelection),
+      directoryFolders: metadata.isDirectoryArchive
+          ? _restoreFolderDestinations(metadata, restoreSelection)
+          : const {},
     );
     if (restoreSelection.browserCookies) {
       try {
@@ -3188,6 +3197,29 @@ class BackupService {
       stagedEntries
         ..clear()
         ..addAll(converted);
+      await _validateLegacySharedNamespaceTargets(
+        converted
+            .map((entry) => (subDir: entry.subDir, fileName: entry.fileName)),
+        _legacyRestoreFolderTargets(metadata, restoreSelection),
+        restoreSelection,
+        metadata.completeFileInventories,
+      );
+      final convertedBytes = {
+        for (final entry in converted)
+          if (_isLegacySharedMediaRoot(entry.subDir))
+            '${entry.subDir}/${entry.fileName}': entry.bytes,
+      };
+      await _validateMediaRestoreTargetCollisions(
+        restoreSelection,
+        convertedBytes.keys,
+        entryFingerprint: (name) {
+          final data = convertedBytes[name];
+          return data == null ? null : sha256.convert(data).toString();
+        },
+        completeFileInventories: metadata.completeFileInventories,
+        directoryFolders:
+            _restoreFolderDestinations(metadata, restoreSelection),
+      );
     }
 
     final rollbackBytes = skipRollbackSnapshot
@@ -3443,15 +3475,19 @@ class BackupService {
         entryFingerprint: reader.entryFingerprint,
         taskFlowAttachmentKeysToPreserve: taskFlowAttachmentKeys,
       );
+      final collisionEntries = metadata.isDirectoryArchive
+          ? reader.entries.map((entry) => entry.name)
+          : _legacyRestoreCollisionEntryNames(
+              reader.entries.map((entry) => entry.name),
+            );
       await _validateMediaRestoreTargetCollisions(
         restoreSelection,
-        reader.entries.map((entry) => entry.name),
+        collisionEntries,
         entryFingerprint: reader.entryFingerprint,
         completeFileInventories: metadata.completeFileInventories,
-        directoryFolders: _restoreFolderDestinations(
-          metadata,
-          restoreSelection,
-        ),
+        directoryFolders: metadata.isDirectoryArchive
+            ? _restoreFolderDestinations(metadata, restoreSelection)
+            : const {},
       );
       if (restoreSelection.browserCookies) {
         try {
@@ -3529,6 +3565,26 @@ class BackupService {
               '旧版备份中的媒体文件路径冲突，已取消导入：$error',
             );
           }
+          await _validateLegacySharedNamespaceTargets(
+            converted.map(
+              (entry) => (subDir: entry.subDir, fileName: entry.fileName),
+            ),
+            _legacyRestoreFolderTargets(metadata, restoreSelection),
+            restoreSelection,
+            metadata.completeFileInventories,
+          );
+          await _validateMediaRestoreTargetCollisions(
+            restoreSelection,
+            converted
+                .where((entry) => _isLegacySharedMediaRoot(entry.subDir))
+                .map((entry) => '${entry.subDir}/${entry.fileName}'),
+            entryFingerprint: (_) => null,
+            completeFileInventories: metadata.completeFileInventories,
+            directoryFolders: _restoreFolderDestinations(
+              metadata,
+              restoreSelection,
+            ),
+          );
           stagedEntries.clear();
           for (final entry in converted) {
             final stagedFile = File(
@@ -6431,24 +6487,56 @@ class BackupService {
     List<({String subDir, String fileName, Uint8List bytes})> entries,
   ) async {
     final dbData = metadata.dbData ?? const <String, dynamic>{};
-    const schemas = <({String root, String table, String extension})>[
-      (root: 'pictures', table: 'image_records', extension: 'jpg'),
-      (root: 'videos', table: 'video_records', extension: 'mp4'),
-      (root: 'texts', table: 'text_records', extension: 'txt'),
-      (root: 'tts_audio', table: 'audio_records', extension: 'wav'),
+    const schemas =
+        <({String root, String table, String foldersTable, String extension})>[
+      (
+        root: 'pictures',
+        table: 'image_records',
+        foldersTable: ManifestTables.imageFolders,
+        extension: 'jpg',
+      ),
+      (
+        root: 'videos',
+        table: 'video_records',
+        foldersTable: ManifestTables.videoFolders,
+        extension: 'mp4',
+      ),
+      (
+        root: 'texts',
+        table: 'text_records',
+        foldersTable: ManifestTables.textFolders,
+        extension: 'txt',
+      ),
+      (
+        root: 'tts_audio',
+        table: 'audio_records',
+        foldersTable: ManifestTables.audioFolders,
+        extension: 'wav',
+      ),
     ];
     final consumed = <String>{};
     final converted = <({String subDir, String fileName, Uint8List bytes})>[];
     final referenceMappings = <DirectoryReferenceMapping>[];
+    final sharedFileTargets = <String>{};
+    final sharedUnindexedSourceTargets = <String>{};
+    final sharedFolderTargets = <String>{};
     for (final schema in schemas) {
+      if (!_legacyRestoreSchemaSelected(
+          metadata.restoreSelection, schema.root)) {
+        continue;
+      }
       final records = dbData[schema.table];
-      if (records is! List) continue;
+      final recordList = records is List ? records : const <dynamic>[];
+      final sourceFolders = _legacyRestoreFolders(
+        dbData,
+        schema.foldersTable,
+      );
       final byPath = {
         for (final entry in entries)
           if (entry.subDir == schema.root) entry.fileName: entry,
       };
       final files = <LegacyDirectoryFile>[];
-      for (final raw in records.whereType<Map>()) {
+      for (final raw in recordList.whereType<Map>()) {
         final hash = raw['hash'];
         if (hash is! String || hash.isEmpty) continue;
         final format =
@@ -6488,7 +6576,9 @@ class BackupService {
             companionLegacyStoragePath:
                 companionName == null ? null : '${schema.root}/$companionName',
             companionBytes: companion?.bytes ??
-                (schema.root == 'tts_audio' && raw['sourceText'] is String
+                (schema.root == 'tts_audio' &&
+                        raw['sourceText'] is String &&
+                        (raw['sourceText'] as String).isNotEmpty
                     ? Uint8List.fromList(
                         utf8.encode(raw['sourceText'] as String),
                       )
@@ -6519,17 +6609,43 @@ class BackupService {
                 : p.posix.dirname(entry.fileName),
             fileName: p.posix.basename(entry.fileName),
             legacyStoragePath: '${schema.root}/${entry.fileName}',
+            isUnindexed: true,
             bytes: entry.bytes,
           ),
         );
       }
-      if (files.isEmpty) continue;
+      if (files.isEmpty && sourceFolders.isEmpty) continue;
       final plan = DirectoryMigrationPlan.build(
         root: schema.root,
         files: files,
+        folders: sourceFolders,
+        reservedFileTargets:
+            DirectoryMode.unified ? sharedFileTargets : const [],
+        reservedFolderTargets:
+            DirectoryMode.unified ? sharedFolderTargets : const [],
       );
+      if (DirectoryMode.unified) {
+        _validateUnindexedLegacyTargets(
+          plan,
+          reservedUnindexedSourceTargets: sharedUnindexedSourceTargets,
+        );
+      }
       referenceMappings.addAll(plan.referenceMappings);
+      if (metadata.dbData != null) {
+        metadata.dbData![schema.foldersTable] = plan.folders.toList();
+      }
       for (final planned in plan.files) {
+        if (DirectoryMode.unified) {
+          sharedFileTargets.add(planned.path);
+          if (planned.source.isUnindexed) {
+            sharedUnindexedSourceTargets.add(
+              _unindexedLegacySourceTarget(plan, planned),
+            );
+          }
+          if (planned.companionPath != null) {
+            sharedFileTargets.add(planned.companionPath!);
+          }
+        }
         converted.add((
           subDir: schema.root,
           fileName: planned.path,
@@ -6545,6 +6661,7 @@ class BackupService {
         }
         consumed.add(planned.source.legacyStoragePath);
       }
+      if (DirectoryMode.unified) sharedFolderTargets.addAll(plan.folders);
     }
     final attachmentEntries =
         entries.where((entry) => entry.subDir == 'attachments').toList();
@@ -6646,6 +6763,200 @@ class BackupService {
     return converted;
   }
 
+  /// Unified libraries share one physical namespace. Per-library legacy
+  /// conversion plans cannot see each other's allocations, so reject an
+  /// ambiguous cross-library target before the restore clears selected data.
+  /// Same-library replacement remains intentional and is handled by the
+  /// regular restore/rollback path.
+  static Future<void> _validateLegacySharedNamespaceTargets(
+    Iterable<({String subDir, String fileName})> entries,
+    Iterable<({String root, String path})> folders,
+    BackupSelection selection,
+    Set<String> completeFileInventories,
+  ) async {
+    if (!DirectoryMode.unified || !selection.includeMediaFiles) return;
+    final targets = _legacyRestoreTargetKeys(entries);
+    final sharedTargetKeys =
+        targets.keys.where((target) => target.startsWith('files/')).toSet();
+    final sharedFolderKeys = {
+      for (final folder in folders)
+        if (DirectoryMode.canonicalRoot(folder.root) == 'files')
+          'files/${directoryPathKey(unorm.nfc(folder.path))}',
+    };
+    if (sharedTargetKeys.isEmpty && sharedFolderKeys.isEmpty) return;
+    final targetPrefixes = <String>{
+      for (final target in sharedTargetKeys)
+        ..._legacyRestorePathPrefixes(target),
+    };
+    final folderPrefixes = <String>{
+      for (final target in sharedFolderKeys)
+        ..._legacyRestorePathPrefixes(target),
+    };
+    if (sharedFolderKeys.any(
+      (folder) => _legacyRestorePathPrefixes(folder).any(
+        sharedTargetKeys.contains,
+      ),
+    )) {
+      throw const DataManagementPreflightException(
+        '旧版备份中的媒体文件与文件夹目标冲突，已取消导入。',
+      );
+    }
+    bool targetIsAncestorOrSelf(String path) =>
+        _legacyRestorePathPrefixes(path).any(sharedTargetKeys.contains);
+
+    final DirectorySnapshot live;
+    try {
+      live = await (debugLegacyRestoreSnapshotForTesting?.call() ??
+          (await DirectoryMode.store('files')).scanSnapshot());
+    } catch (error) {
+      throw StartupDataValidationUnavailable.storage(error);
+    }
+    final audioPaths = _unifiedAudioPaths(live.files.keys);
+    for (final path in live.files.keys) {
+      final selected = _unifiedSelectionIncludesPath(path, selection,
+              audioPaths: audioPaths) ||
+          (completeFileInventories.contains(
+                _unifiedUnknownFilesArchivePrefix,
+              ) &&
+              !_unifiedPathIsKnownType(path, audioPaths: audioPaths));
+      final livePath = 'files/${directoryPathKey(unorm.nfc(path))}';
+      if (!selected &&
+          (targetIsAncestorOrSelf(livePath) ||
+              targetPrefixes.contains(livePath) ||
+              folderPrefixes.contains(livePath))) {
+        throw const DataManagementPreflightException(
+          '旧版备份目标与未选择的媒体文件冲突，已取消导入。',
+        );
+      }
+    }
+    for (final folder in live.folders) {
+      final liveFolder = 'files/${directoryPathKey(unorm.nfc(folder))}';
+      if (targetIsAncestorOrSelf(liveFolder)) {
+        throw const DataManagementPreflightException(
+          '旧版备份目标与媒体文件夹冲突，已取消导入。',
+        );
+      }
+    }
+  }
+
+  static bool _isLegacySharedMediaRoot(String root) =>
+      const {'pictures', 'videos', 'texts', 'tts_audio'}.contains(root);
+
+  static bool _legacyRestoreSchemaSelected(
+          BackupSelection selection, String root) =>
+      selection.includeMediaFiles &&
+      switch (root) {
+        'pictures' => selection.pictures,
+        'videos' => selection.videos,
+        'texts' => selection.texts,
+        'tts_audio' => selection.audio,
+        _ => false,
+      };
+
+  static List<String> _legacyRestoreFolders(
+    Map<String, dynamic> dbData,
+    String folderTable,
+  ) {
+    final typeFolders = dbData[folderTable];
+    final legacyFolders = dbData['folders'];
+    final values = typeFolders is List && typeFolders.isNotEmpty
+        ? typeFolders
+        : legacyFolders;
+    return values is List ? values.whereType<String>().toList() : const [];
+  }
+
+  static Iterable<String> _legacyRestoreCollisionEntryNames(
+    Iterable<String> entries,
+  ) sync* {
+    for (final entry in entries) {
+      final root = entry.split('/').first;
+      if (!DirectoryMode.unified || !_isLegacySharedMediaRoot(root)) {
+        yield entry;
+      }
+    }
+  }
+
+  static Iterable<({String root, String path})> _legacyRestoreFolderTargets(
+    _RestoreMetadata metadata,
+    BackupSelection selection,
+  ) sync* {
+    for (final entry
+        in _restoreFolderDestinations(metadata, selection).entries) {
+      final root = DirectoryMode.canonicalRoot(entry.key);
+      if (root != 'files') continue;
+      for (final path in entry.value) {
+        yield (root: root, path: path);
+      }
+    }
+  }
+
+  @visibleForTesting
+  static void validateLegacyRestoreTargetsForTesting(
+    Iterable<({String subDir, String fileName})> entries,
+  ) {
+    _legacyRestoreTargetKeys(entries);
+  }
+
+  static Map<String, String> _legacyRestoreTargetKeys(
+    Iterable<({String subDir, String fileName})> entries,
+  ) {
+    final targets = <String, String>{};
+    final targetPrefixes = <String>{};
+    for (final entry in entries) {
+      final root = DirectoryMode.canonicalRoot(entry.subDir);
+      final key = '$root/${directoryPathKey(unorm.nfc(entry.fileName))}';
+      if (_legacyRestorePathPrefixes(key).any(targets.containsKey) ||
+          targetPrefixes.contains(key)) {
+        throw const DataManagementPreflightException(
+          '旧版备份中的媒体文件目标路径冲突，已取消导入。',
+        );
+      }
+      targets[key] = '${entry.subDir}/${entry.fileName}';
+      targetPrefixes.addAll(_legacyRestorePathPrefixes(key));
+    }
+    return targets;
+  }
+
+  static void _validateUnindexedLegacyTargets(
+    DirectoryMigrationPlan plan, {
+    required Iterable<String> reservedUnindexedSourceTargets,
+  }) {
+    // Keep rejecting path aliases between unindexed files, where no record
+    // mapping can disambiguate the sources. The planner may safely allocate
+    // an unindexed file away from an indexed target before this check.
+    final targets = <({String subDir, String fileName})>[
+      for (final path in reservedUnindexedSourceTargets)
+        (subDir: 'files', fileName: path),
+      for (final planned in plan.files)
+        if (planned.source.isUnindexed)
+          (
+            subDir: 'files',
+            fileName: _unindexedLegacySourceTarget(plan, planned),
+          ),
+    ];
+    _legacyRestoreTargetKeys(targets);
+  }
+
+  static String _unindexedLegacySourceTarget(
+    DirectoryMigrationPlan plan,
+    PlannedDirectoryFile planned,
+  ) {
+    final parent =
+        plan.folderTargets[planned.source.folder] ?? planned.source.folder;
+    return parent.isEmpty
+        ? planned.source.fileName
+        : '$parent/${planned.source.fileName}';
+  }
+
+  static Iterable<String> _legacyRestorePathPrefixes(String path) sync* {
+    var end = path.indexOf('/');
+    while (end >= 0) {
+      yield path.substring(0, end);
+      end = path.indexOf('/', end + 1);
+    }
+    yield path;
+  }
+
   static Map<String, String> _legacyAttachmentNames(_RestoreMetadata metadata) {
     final preferredNames = <String, String>{};
     for (final prefs in [metadata.chatPrefs, metadata.v1Prefs]) {
@@ -6744,11 +7055,32 @@ class BackupService {
     List<({String subDir, String fileName, String path})> entries,
   ) async {
     final dbData = metadata.dbData ?? const <String, dynamic>{};
-    const schemas = <({String root, String table, String extension})>[
-      (root: 'pictures', table: 'image_records', extension: 'jpg'),
-      (root: 'videos', table: 'video_records', extension: 'mp4'),
-      (root: 'texts', table: 'text_records', extension: 'txt'),
-      (root: 'tts_audio', table: 'audio_records', extension: 'wav'),
+    const schemas =
+        <({String root, String table, String foldersTable, String extension})>[
+      (
+        root: 'pictures',
+        table: 'image_records',
+        foldersTable: ManifestTables.imageFolders,
+        extension: 'jpg',
+      ),
+      (
+        root: 'videos',
+        table: 'video_records',
+        foldersTable: ManifestTables.videoFolders,
+        extension: 'mp4',
+      ),
+      (
+        root: 'texts',
+        table: 'text_records',
+        foldersTable: ManifestTables.textFolders,
+        extension: 'txt',
+      ),
+      (
+        root: 'tts_audio',
+        table: 'audio_records',
+        foldersTable: ManifestTables.audioFolders,
+        extension: 'wav',
+      ),
     ];
     final consumed = <String>{};
     final converted = <({
@@ -6757,17 +7089,28 @@ class BackupService {
       Future<Uint8List> Function() loadBytes,
     })>[];
     final mappings = <DirectoryReferenceMapping>[];
+    final sharedFileTargets = <String>{};
+    final sharedUnindexedSourceTargets = <String>{};
+    final sharedFolderTargets = <String>{};
     Future<Uint8List> loadPath(String path) async => File(path).readAsBytes();
 
     for (final schema in schemas) {
+      if (!_legacyRestoreSchemaSelected(
+          metadata.restoreSelection, schema.root)) {
+        continue;
+      }
       final rawRecords = dbData[schema.table];
-      if (rawRecords is! List) continue;
+      final recordList = rawRecords is List ? rawRecords : const <dynamic>[];
+      final sourceFolders = _legacyRestoreFolders(
+        dbData,
+        schema.foldersTable,
+      );
       final byPath = {
         for (final entry in entries)
           if (entry.subDir == schema.root) entry.fileName: entry,
       };
       final files = <LegacyDirectoryFile>[];
-      for (final raw in rawRecords.whereType<Map>()) {
+      for (final raw in recordList.whereType<Map>()) {
         final rawHash = raw['hash'];
         if (rawHash is! String || rawHash.isEmpty) continue;
         final format =
@@ -6844,17 +7187,43 @@ class BackupService {
                 : p.posix.dirname(source.fileName),
             fileName: p.posix.basename(source.fileName),
             legacyStoragePath: '${schema.root}/${source.fileName}',
+            isUnindexed: true,
             loadBytes: () => loadPath(path),
           ),
         );
       }
-      if (files.isEmpty) continue;
+      if (files.isEmpty && sourceFolders.isEmpty) continue;
       final plan = DirectoryMigrationPlan.build(
         root: schema.root,
         files: files,
+        folders: sourceFolders,
+        reservedFileTargets:
+            DirectoryMode.unified ? sharedFileTargets : const [],
+        reservedFolderTargets:
+            DirectoryMode.unified ? sharedFolderTargets : const [],
       );
+      if (DirectoryMode.unified) {
+        _validateUnindexedLegacyTargets(
+          plan,
+          reservedUnindexedSourceTargets: sharedUnindexedSourceTargets,
+        );
+      }
       mappings.addAll(plan.referenceMappings);
+      if (metadata.dbData != null) {
+        metadata.dbData![schema.foldersTable] = plan.folders.toList();
+      }
       for (final file in plan.files) {
+        if (DirectoryMode.unified) {
+          sharedFileTargets.add(file.path);
+          if (file.source.isUnindexed) {
+            sharedUnindexedSourceTargets.add(
+              _unindexedLegacySourceTarget(plan, file),
+            );
+          }
+          if (file.companionPath != null) {
+            sharedFileTargets.add(file.companionPath!);
+          }
+        }
         converted.add((
           subDir: schema.root,
           fileName: file.path,
@@ -6870,6 +7239,7 @@ class BackupService {
         }
         consumed.add(file.source.legacyStoragePath);
       }
+      if (DirectoryMode.unified) sharedFolderTargets.addAll(plan.folders);
     }
 
     final attachmentSources = entries
