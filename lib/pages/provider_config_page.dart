@@ -16,12 +16,14 @@ import '../services/todo_tool_service.dart';
 import '../services/web_search_service.dart';
 import 'connectivity_test_dialog.dart';
 import 'provider_config_detail_page.dart';
+import 'media_provider_setup_page.dart';
 import 'llm_account_management_page.dart';
 import 'mcp_server_config_page.dart';
 import 'provider_config_tool_dialogs.dart';
 import 'provider_settings_panel.dart';
 
 import '../widgets/constrained_text.dart';
+import '../widgets/provider_surfaces/provider_surfaces.dart';
 
 final _builtinToolDefinitions = [
   ...TodoToolService.toolDefinitions,
@@ -69,6 +71,27 @@ class ProviderConfigPage extends ConsumerStatefulWidget {
 }
 
 class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
+  final _surfaceSearch = TextEditingController();
+  String _surfaceModelFilter = '';
+  final Set<String> _collapsedProviderGroups = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _surfaceSearch.addListener(_refreshMediaSurface);
+  }
+
+  void _refreshMediaSurface() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _surfaceSearch.removeListener(_refreshMediaSurface);
+    _surfaceSearch.dispose();
+    super.dispose();
+  }
+
   ProviderEntry? get _entry {
     if (widget.entryId == kBuiltinWebSearchEntryId) {
       return createBuiltinWebSearchEntry();
@@ -91,6 +114,25 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
         entryId: widget.entryId,
         configIndex: -1,
         groupId: groupId,
+      );
+    } else if (const {'ocr', 'asr', 'tts'}.contains(entry.type)) {
+      final preset = await showMediaProviderSetup(
+        context: context,
+        providerType: entry.type,
+      );
+      if (!mounted || preset == null) return;
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ProviderConfigDetailPage(
+            entryId: widget.entryId,
+            configIndex: -1,
+            initialProviderName: preset.name,
+            initialHost: preset.host,
+            initialEndpointType: preset.endpointType,
+            initialCredentialConnector: preset.credentialConnector,
+          ),
+        ),
       );
     } else {
       await Navigator.push(
@@ -118,8 +160,9 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
 
     if (entry.type == 'mcp') {
       final config = entry.configs[configIndex];
-      final typeConfig =
-          config.models.isNotEmpty ? config.models[0].typeConfig : null;
+      final typeConfig = config.models.isNotEmpty
+          ? config.models[0].typeConfig
+          : null;
       if (typeConfig?['isHttpTool'] == true) {
         await _editHttpToolConfig(configIndex);
         return;
@@ -160,9 +203,11 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
             if (mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                    content: Text(
-                        AppLocalizations.of(context)?.llmOcrAccountSyncFailed ??
-                            'OCR 账号同步失败；请在账号管理中检查配置。')),
+                  content: Text(
+                    AppLocalizations.of(context)?.llmOcrAccountSyncFailed ??
+                        'OCR 账号同步失败；请在账号管理中检查配置。',
+                  ),
+                ),
               );
             }
           }
@@ -222,6 +267,44 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
     }
 
     final config = entry.configs[configIndex];
+    if (const {'ocr', 'asr', 'tts'}.contains(entry.type)) {
+      ProviderConfigItem resolved;
+      try {
+        resolved = await ref
+            .read(providerEntriesProvider.notifier)
+            .resolveServiceCredential(entry.id, config.id);
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                AppLocalizations.of(context)!.connectivityTestHttpFailure,
+              ),
+            ),
+          );
+        }
+        return;
+      }
+      if (!mounted) return;
+      final localizations = AppLocalizations.of(context)!;
+      await showDialog<void>(
+        context: context,
+        builder: (_) => ConnectivityTestDialog(
+          title: config.providerName,
+          initialContent: jsonEncode({'method': 'GET', 'path': '/models'}),
+          note: localizations.providerTestSafetyNote,
+          onSave: (content) =>
+              _saveProviderConnectivityTest(configIndex, content),
+          onRun: (content) => ConnectivityTestService.runMediaProviderTest(
+            config: config,
+            apiKey: resolved.key,
+            testContent: content,
+            localizations: localizations,
+          ),
+        ),
+      );
+      return;
+    }
     final typeConfig = config.models.isNotEmpty
         ? config.models[0].typeConfig
         : config.typeConfig;
@@ -269,7 +352,9 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
       config.typeConfig = Map<String, dynamic>.from(config.typeConfig)
         ..['connectivityTest'] = content;
     }
-    await ref.read(providerEntriesProvider.notifier).update(
+    await ref
+        .read(providerEntriesProvider.notifier)
+        .update(
           entry.id,
           ProviderEntry(
             id: entry.id,
@@ -379,12 +464,14 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
         );
       } catch (_) {
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
               content: Text(
-                  AppLocalizations.of(context)?.llmOcrAccountMigrationFailed ??
-                      'OCR 账号迁移失败；原配置仍保留。')));
+                AppLocalizations.of(context)?.llmOcrAccountMigrationFailed ??
+                    'OCR 账号迁移失败；原配置仍保留。',
+              ),
+            ),
+          );
         }
         return;
       }
@@ -402,6 +489,50 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
     );
 
     await ref.read(providerEntriesProvider.notifier).update(entry.id, updated);
+    if (!mounted) return;
+    final credentialReference = sourceConfig.credentialRef;
+    if (credentialReference != null &&
+        ref
+            .read(providerEntriesProvider.notifier)
+            .credentialImpact(credentialReference)
+            .isEmpty) {
+      final deleteCredential = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(AppLocalizations.of(context)!.providerSurfacesApiKey),
+          content: Text(
+            AppLocalizations.of(context)!.providerDeleteConfigConfirm,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(AppLocalizations.of(context)!.batchDlgCancel),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(AppLocalizations.of(context)!.fileManagerDelete),
+            ),
+          ],
+        ),
+      );
+      if (deleteCredential == true) {
+        try {
+          await ref
+              .read(providerEntriesProvider.notifier)
+              .deleteUnusedCredential(credentialReference);
+        } catch (_) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  AppLocalizations.of(context)!.providerSurfacesApiKey,
+                ),
+              ),
+            );
+          }
+        }
+      }
+    }
     if (!mounted) return;
     setState(() {});
   }
@@ -479,7 +610,9 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
       if (item.id == config.id) copy.enabled = value;
       return copy;
     }).toList();
-    await ref.read(providerEntriesProvider.notifier).update(
+    await ref
+        .read(providerEntriesProvider.notifier)
+        .update(
           entry.id,
           ProviderEntry(
             id: entry.id,
@@ -682,7 +815,9 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
     for (var i = 0; i < groupIndices.length; i++) {
       configs[groupIndices[i]] = groupConfigs[i];
     }
-    await ref.read(providerEntriesProvider.notifier).update(
+    await ref
+        .read(providerEntriesProvider.notifier)
+        .update(
           entry.id,
           ProviderEntry(
             id: entry.id,
@@ -704,8 +839,9 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
     final providerName = config.providerName.isNotEmpty
         ? config.providerName
         : AppLocalizations.of(context)!.providerUnnamed;
-    final typeConfig =
-        config.models.isNotEmpty ? config.models[0].typeConfig : null;
+    final typeConfig = config.models.isNotEmpty
+        ? config.models[0].typeConfig
+        : null;
     final isVendor = typeConfig?['isVendor'] as bool? ?? false;
     final isHttpTool = typeConfig?['isHttpTool'] as bool? ?? false;
     final transport = typeConfig?['transport'] as String? ?? 'sse';
@@ -786,7 +922,8 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
     final configsByGroup = <String, List<ProviderConfigItem>>{
       for (final group in groups)
         group.id: entry.configs.where((config) {
-          final groupId = config.groupId ??
+          final groupId =
+              config.groupId ??
               defaultMcpGroupIdForProvider(config.providerName);
           return groupId == group.id;
         }).toList(),
@@ -854,14 +991,16 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
                 child: _McpGroupHeaderCard(
                   group: group,
-                  itemCount: (configsByGroup[group.id]?.length ?? 0) +
+                  itemCount:
+                      (configsByGroup[group.id]?.length ?? 0) +
                       (group.id == builtinSearchMcpGroupId ? 1 : 0),
                   onEnabledChanged: (value) =>
                       _setMcpGroupEnabled(group, value),
                   onAdd: () => _addConfig(groupId: group.id),
                   onEdit: group.isBuiltin ? null : () => _editMcpGroup(group),
-                  onDelete:
-                      group.isBuiltin ? null : () => _deleteMcpGroup(group),
+                  onDelete: group.isBuiltin
+                      ? null
+                      : () => _deleteMcpGroup(group),
                 ),
               ),
             ),
@@ -893,11 +1032,11 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
                   itemCount: configsByGroup[group.id]!.length,
                   onReorderItem: (oldIndex, newIndex) =>
                       _reorderMcpGroupConfigs(
-                    entry,
-                    group.id,
-                    oldIndex,
-                    newIndex,
-                  ),
+                        entry,
+                        group.id,
+                        oldIndex,
+                        newIndex,
+                      ),
                   proxyDecorator: (child, index, animation) => Material(
                     elevation: 2,
                     borderRadius: BorderRadius.circular(16),
@@ -968,61 +1107,67 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
         !entry.configs.any((config) => config.id == account.id)) {
       return;
     }
-    final configs = entry.configs.map((config) {
-      if (config.id != account.id) return config;
-      final raw = config.toMap()
-        ..['providerName'] = account.displayName
-        ..['connectorType'] = account.connectorType
-        ..['authType'] = account.authType
-        ..['apiProtocol'] = config.apiProtocol ??
-            apiProtocolFromLegacyEndpointType(config.endpointType)
-        ..['endpointType'] = legacyEndpointTypeForApiProtocol(
-          config.apiProtocol ??
-              apiProtocolFromLegacyEndpointType(config.endpointType),
-        )
-        ..['models'] = account.models.map((model) {
-          final modelConfig = Map<String, dynamic>.from(model.config)
-            ..['id'] = model.id
-            ..['name'] = model.displayName
-            ..['modelId'] = model.upstreamModelId
-            ..['capabilities'] = Map<String, dynamic>.from(
-              model.capabilities,
+    final configs = entry.configs
+        .map((config) {
+          if (config.id != account.id) return config;
+          final raw = config.toMap()
+            ..['providerName'] = account.displayName
+            ..['connectorType'] = account.connectorType
+            ..['authType'] = account.authType
+            ..['apiProtocol'] =
+                config.apiProtocol ??
+                apiProtocolFromLegacyEndpointType(config.endpointType)
+            ..['endpointType'] = legacyEndpointTypeForApiProtocol(
+              config.apiProtocol ??
+                  apiProtocolFromLegacyEndpointType(config.endpointType),
             )
-            // Legacy imports default these two capabilities to true.
-            // Mark account-edited rows so an omitted value stays unknown.
-            ..['accountCapabilitiesEdited'] = true;
-          final streaming = model.capabilities['streaming'];
-          if (streaming is bool) {
-            modelConfig['supportStream'] = streaming;
-          } else {
-            modelConfig.remove('supportStream');
+            ..['models'] = account.models.map((model) {
+              final modelConfig = Map<String, dynamic>.from(model.config)
+                ..['id'] = model.id
+                ..['name'] = model.displayName
+                ..['modelId'] = model.upstreamModelId
+                ..['capabilities'] = Map<String, dynamic>.from(
+                  model.capabilities,
+                )
+                // Legacy imports default these two capabilities to true.
+                // Mark account-edited rows so an omitted value stays unknown.
+                ..['accountCapabilitiesEdited'] = true;
+              final streaming = model.capabilities['streaming'];
+              if (streaming is bool) {
+                modelConfig['supportStream'] = streaming;
+              } else {
+                modelConfig.remove('supportStream');
+              }
+              final instruction = model.capabilities['instruction'];
+              if (instruction is bool) {
+                modelConfig['supportInstruction'] = instruction;
+              } else {
+                modelConfig.remove('supportInstruction');
+              }
+              return modelConfig;
+            }).toList();
+          final endpoint =
+              account.endpointConfig['baseUrl'] ??
+              account.endpointConfig['host'] ??
+              account.endpointConfig['apiBase'];
+          raw['host'] = endpoint is String ? endpoint : '';
+          for (final key in const ['baseUrl', 'apiBase']) {
+            final value = account.endpointConfig[key];
+            if (value is String && value.isNotEmpty) {
+              raw[key] = value;
+            } else {
+              raw.remove(key);
+            }
           }
-          final instruction = model.capabilities['instruction'];
-          if (instruction is bool) {
-            modelConfig['supportInstruction'] = instruction;
-          } else {
-            modelConfig.remove('supportInstruction');
-          }
-          return modelConfig;
-        }).toList();
-      final endpoint = account.endpointConfig['baseUrl'] ??
-          account.endpointConfig['host'] ??
-          account.endpointConfig['apiBase'];
-      raw['host'] = endpoint is String ? endpoint : '';
-      for (final key in const ['baseUrl', 'apiBase']) {
-        final value = account.endpointConfig[key];
-        if (value is String && value.isNotEmpty) {
-          raw[key] = value;
-        } else {
-          raw.remove(key);
-        }
-      }
-      return syncLegacyLlmAccountCredentialReference(
-        ProviderConfigItem.fromMap(raw),
-        account,
-      );
-    }).toList(growable: false);
-    await ref.read(providerEntriesProvider.notifier).update(
+          return syncLegacyLlmAccountCredentialReference(
+            ProviderConfigItem.fromMap(raw),
+            account,
+          );
+        })
+        .toList(growable: false);
+    await ref
+        .read(providerEntriesProvider.notifier)
+        .update(
           entry.id,
           ProviderEntry(
             id: entry.id,
@@ -1045,8 +1190,9 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
     if (identical(next, state)) return;
     final notifier = ref.read(providerEntriesProvider.notifier);
     for (final updated in next.entries) {
-      final previous =
-          state.entries.where((entry) => entry.id == updated.id).firstOrNull;
+      final previous = state.entries
+          .where((entry) => entry.id == updated.id)
+          .firstOrNull;
       if (previous != null && !identical(previous, updated)) {
         await notifier.update(updated.id, updated);
       }
@@ -1085,6 +1231,9 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
     }
     if (entry.type == 'mcp') {
       return _buildMcpGroupsPage(entry, entriesState.mcpGroups);
+    }
+    if (entry.type == 'ocr' || entry.type == 'asr' || entry.type == 'tts') {
+      return _buildMediaProviderSurface(entry);
     }
     final isBuiltinWebSearch = entry.id == kBuiltinWebSearchEntryId;
     final cs = Theme.of(context).colorScheme;
@@ -1164,7 +1313,7 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
                   child: Text(
                     isBuiltinWebSearch
                         ? AppLocalizations.of(context)!
-                            .providerBuiltinWebSearchEmpty
+                              .providerBuiltinWebSearchEmpty
                         : AppLocalizations.of(context)!.providerNoConfigsAdd,
                     style: const TextStyle(color: Colors.grey),
                     textAlign: TextAlign.center,
@@ -1217,6 +1366,364 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
       ),
     );
   }
+
+  Widget _buildMediaProviderSurface(ProviderEntry entry) {
+    final l10n = AppLocalizations.of(context)!;
+    final groups = <String, List<({int index, ProviderConfigItem config})>>{};
+    for (var index = 0; index < entry.configs.length; index++) {
+      final config = entry.configs[index];
+      final brand = _mediaBrandLabel(config, l10n);
+      groups.putIfAbsent(brand, () => []).add((index: index, config: config));
+    }
+    final query = _surfaceSearch.text.trim().toLowerCase();
+    final visibleGroups = groups.entries.where((group) {
+      return query.isEmpty ||
+          group.key.toLowerCase().contains(query) ||
+          group.value.any(
+            (item) =>
+                item.config.host.toLowerCase().contains(query) ||
+                item.config.models.any(
+                  (model) =>
+                      model.name.toLowerCase().contains(query) ||
+                      model.modelId.toLowerCase().contains(query),
+                ),
+          );
+    }).toList();
+
+    return Scaffold(
+      body: SafeArea(
+        child: ProviderSurfacesShell(
+          title: providerEntryDisplayName(entry, l10n),
+          onBack: () => Navigator.maybePop(context),
+          onAdd: () => _addConfig(),
+          onAddModel: () {
+            final candidates = entry.configs;
+            if (candidates.isNotEmpty) {
+              final matching = candidates
+                  .where((config) => config.id == _surfaceModelFilter)
+                  .firstOrNull;
+              _addModelForConfig((matching ?? candidates.first).id);
+            } else {
+              _addConfig();
+            }
+          },
+          providersBuilder: (_) => Column(
+            children: [
+              ProviderSurfaceSearchField(
+                controller: _surfaceSearch,
+                hintText: l10n.providerSurfacesSearchProviders,
+              ),
+              Expanded(
+                child: visibleGroups.isEmpty
+                    ? Center(child: Text(l10n.providerSurfacesNoResults))
+                    : ListView(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                        children: [
+                          for (final group in visibleGroups)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: ProviderGroupCard(
+                                name: group.key,
+                                accountCount: group.value.length,
+                                logo: const Icon(Icons.dns_outlined),
+                                expanded: !_collapsedProviderGroups.contains(
+                                  group.key,
+                                ),
+                                onToggle: () => setState(() {
+                                  if (!_collapsedProviderGroups.add(
+                                    group.key,
+                                  )) {
+                                    _collapsedProviderGroups.remove(group.key);
+                                  }
+                                }),
+                                children: [
+                                  for (final item in group.value)
+                                    ProviderAccountRow(
+                                      title: item.config.providerName.isEmpty
+                                          ? l10n.providerUnnamed
+                                          : item.config.providerName,
+                                      authSummary: item.config.host.isEmpty
+                                          ? l10n.providerNoHost
+                                          : item.config.host,
+                                      modelCount: item.config.models.length,
+                                      enabled: item.config.enabled,
+                                      onTap: () =>
+                                          _editConfigById(item.config.id),
+                                      onMenu: () => _showMediaAccountMenu(
+                                        entry,
+                                        item.config.id,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+              ),
+            ],
+          ),
+          modelsBuilder: (_) => _buildMediaModels(entry),
+        ),
+      ),
+    );
+  }
+
+  void _editConfigById(String configId) {
+    final entry = _entry;
+    if (entry == null) return;
+    final index = entry.configs.indexWhere((config) => config.id == configId);
+    if (index >= 0) _editConfig(index);
+  }
+
+  void _addModelForConfig(String configId) {
+    final entry = _entry;
+    if (entry == null) return;
+    final index = entry.configs.indexWhere((config) => config.id == configId);
+    if (index < 0) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ProviderConfigDetailPage(
+          entryId: widget.entryId,
+          configIndex: index,
+          initialAddModel: true,
+        ),
+      ),
+    ).then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  Future<void> _showMediaAccountMenu(
+    ProviderEntry entry,
+    String configId,
+  ) async {
+    final configIndex = entry.configs.indexWhere(
+      (config) => config.id == configId,
+    );
+    if (configIndex < 0) return;
+    final l10n = AppLocalizations.of(context)!;
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SwitchListTile(
+              title: Text(l10n.providerEnabled),
+              value: entry.configs[configIndex].enabled,
+              onChanged: (value) async {
+                await _setMediaConfigEnabled(entry.id, configId, value);
+                if (sheetContext.mounted) Navigator.pop(sheetContext);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.tune),
+              title: Text(l10n.providerEditSettings),
+              onTap: () => Navigator.pop(sheetContext, 'edit'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.network_check),
+              title: Text(l10n.providerConnectivityTest),
+              onTap: () => Navigator.pop(sheetContext, 'test'),
+            ),
+            ListTile(
+              leading: Icon(
+                Icons.delete_outline,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              title: Text(l10n.providerDeleteTooltip),
+              onTap: () => Navigator.pop(sheetContext, 'delete'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || action == null) return;
+    final current = _entry;
+    final currentIndex =
+        current?.configs.indexWhere((config) => config.id == configId) ?? -1;
+    if (current == null || currentIndex < 0) return;
+    switch (action) {
+      case 'edit':
+        _openSettingsPanel(currentIndex);
+      case 'test':
+        _testProviderConnectivity(currentIndex);
+      case 'delete':
+        _deleteConfig(currentIndex);
+    }
+  }
+
+  Future<void> _setMediaConfigEnabled(
+    String entryId,
+    String configId,
+    bool enabled,
+  ) async {
+    final current = _entry;
+    if (current == null || current.id != entryId) return;
+    final index = current.configs.indexWhere((config) => config.id == configId);
+    if (index < 0) return;
+    final configs = current.configs.map((config) => config.copy()).toList();
+    configs[index].enabled = enabled;
+    await ref
+        .read(providerEntriesProvider.notifier)
+        .update(
+          current.id,
+          ProviderEntry(
+            id: current.id,
+            type: current.type,
+            name: current.name,
+            configs: configs,
+            enabled: current.enabled,
+            legacyFields: current.legacyFields,
+          ),
+          requirePersistence: true,
+        );
+    if (mounted) setState(() {});
+  }
+
+  Widget _buildMediaModels(ProviderEntry entry) {
+    final l10n = AppLocalizations.of(context)!;
+    final query = _surfaceSearch.text.trim().toLowerCase();
+    final labelsByConfigId = _mediaFilterLabels(entry.configs);
+    final filters = <String>['', ...entry.configs.map((config) => config.id)];
+    final filterLabels = <String, String>{
+      '': l10n.providerConfigurationHeading,
+      ...labelsByConfigId,
+    };
+    final selected = filters.contains(_surfaceModelFilter)
+        ? _surfaceModelFilter
+        : filters.first;
+    final configs = entry.configs.where((config) {
+      if (selected.isNotEmpty && config.id != selected) {
+        return false;
+      }
+      return query.isEmpty ||
+          config.providerName.toLowerCase().contains(query) ||
+          config.models.any(
+            (model) =>
+                model.name.toLowerCase().contains(query) ||
+                model.modelId.toLowerCase().contains(query),
+          );
+    }).toList();
+    return Column(
+      children: [
+        ProviderModelControls(
+          searchController: _surfaceSearch,
+          filters: filters,
+          filterLabels: filterLabels,
+          selectedFilter: selected,
+          onFilterChanged: (value) =>
+              setState(() => _surfaceModelFilter = value),
+        ),
+        Expanded(
+          child:
+              configs.isEmpty ||
+                  configs.every(
+                    (config) => config.models
+                        .where(
+                          (model) =>
+                              query.isEmpty ||
+                              model.name.toLowerCase().contains(query) ||
+                              model.modelId.toLowerCase().contains(query),
+                        )
+                        .isEmpty,
+                  )
+              ? Center(
+                  child: Text(
+                    entry.configs.isNotEmpty && query.isEmpty
+                        ? l10n.providerNoModels
+                        : l10n.providerSurfacesNoResults,
+                  ),
+                )
+              : ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                  children: [
+                    for (final config in configs)
+                      for (final model in config.models.where(
+                        (model) =>
+                            query.isEmpty ||
+                            model.name.toLowerCase().contains(query) ||
+                            model.modelId.toLowerCase().contains(query),
+                      ))
+                        ListTile(
+                          leading: const Icon(Icons.smart_toy_outlined),
+                          title: ConstrainedText(
+                            model.name.isEmpty ? model.modelId : model.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: ConstrainedText(
+                            '${config.providerName} · ${model.modelId}',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          onTap: () => _editModelForConfig(config.id, model),
+                        ),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+
+  Map<String, String> _mediaFilterLabels(List<ProviderConfigItem> configs) {
+    final byBaseLabel = <String, List<ProviderConfigItem>>{};
+    for (final config in configs) {
+      final name = config.providerName.isEmpty
+          ? AppLocalizations.of(context)!.providerUnnamed
+          : config.providerName;
+      final host = Uri.tryParse(config.host.trim())?.host;
+      final baseLabel = host == null || host.isEmpty ? name : '$name · $host';
+      byBaseLabel.putIfAbsent(baseLabel, () => []).add(config);
+    }
+    return {
+      for (final group in byBaseLabel.entries)
+        for (var index = 0; index < group.value.length; index++)
+          group.value[index].id: group.value.length == 1
+              ? group.key
+              : '${group.key} · ${index + 1}',
+    };
+  }
+
+  String _mediaBrandLabel(ProviderConfigItem config, AppLocalizations l10n) {
+    final connector =
+        config.typeConfig['providerConnectorType'] as String? ??
+        config.typeConfig['credentialConnector'] as String?;
+    return switch (connector) {
+      'openai-api' => 'OpenAI',
+      'openai-compatibility' => 'OpenAI-compatible endpoint',
+      _ =>
+        config.providerName.trim().isEmpty
+            ? l10n.providerUnnamed
+            : config.providerName.trim(),
+    };
+  }
+
+  void _editModelForConfig(String configId, ModelConfig model) {
+    final entry = _entry;
+    if (entry == null) return;
+    final configIndex = entry.configs.indexWhere(
+      (config) => config.id == configId,
+    );
+    if (configIndex < 0) return;
+    final modelIndex = entry.configs[configIndex].models.indexWhere(
+      (candidate) => candidate.id == model.id,
+    );
+    if (modelIndex >= 0) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ProviderConfigDetailPage(
+            entryId: widget.entryId,
+            configIndex: configIndex,
+            initialModelConfigId:
+                entry.configs[configIndex].models[modelIndex].id,
+          ),
+        ),
+      );
+    }
+  }
 }
 
 class _McpPageIntro extends StatelessWidget {
@@ -1231,17 +1738,13 @@ class _McpPageIntro extends StatelessWidget {
       children: [
         Text(
           AppLocalizations.of(context)!.providerServicesAndTools,
-          style: Theme.of(context)
-              .textTheme
-              .titleLarge
+          style: Theme.of(context).textTheme.titleLarge
               ?.copyWith(color: colorScheme.onSurface),
         ),
         const SizedBox(height: 4),
         Text(
           AppLocalizations.of(context)!.providerManageServicesDescription,
-          style: Theme.of(context)
-              .textTheme
-              .bodySmall
+          style: Theme.of(context).textTheme.bodySmall
               ?.copyWith(color: colorScheme.onSurfaceVariant),
         ),
       ],
@@ -1278,9 +1781,9 @@ class _McpSectionHeader extends StatelessWidget {
                     child: Text(
                       title,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: cs.onSurface,
-                          ),
+                        fontWeight: FontWeight.w700,
+                        color: cs.onSurface,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -1296,9 +1799,9 @@ class _McpSectionHeader extends StatelessWidget {
                     child: Text(
                       '$count',
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: cs.onSurfaceVariant,
-                            fontWeight: FontWeight.w600,
-                          ),
+                        color: cs.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
@@ -1306,9 +1809,8 @@ class _McpSectionHeader extends StatelessWidget {
               const SizedBox(height: 3),
               Text(
                 description,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: cs.onSurfaceVariant),
               ),
             ],
           ),
@@ -1341,18 +1843,15 @@ class _McpEmptyState extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             AppLocalizations.of(context)!.providerNoServices,
-            style: Theme.of(context)
-                .textTheme
-                .titleSmall
+            style: Theme.of(context).textTheme.titleSmall
                 ?.copyWith(color: cs.onSurface, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 4),
           Text(
             AppLocalizations.of(context)!.providerAddServiceDescription,
             textAlign: TextAlign.center,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: cs.onSurfaceVariant),
           ),
           const SizedBox(height: 14),
           FilledButton.tonalIcon(
@@ -1428,8 +1927,9 @@ class _McpConfigCard extends StatelessWidget {
     final compactActions = availableWidth < 520;
     final stackBadges = availableWidth < 480;
     // Keep provider rows neutral and consistent with the rest of settings.
-    final Color backgroundColor =
-        isDark ? cs.surfaceContainerHigh : cs.surfaceContainerLow;
+    final Color backgroundColor = isDark
+        ? cs.surfaceContainerHigh
+        : cs.surfaceContainerLow;
     final badgeStyle = TextStyle(fontSize: 11, color: cs.onSurfaceVariant);
     final badges = <Widget>[
       if (isVendor)
@@ -1545,8 +2045,8 @@ class _McpConfigCard extends StatelessWidget {
                           onDelete != null))
                     PopupMenuButton<String>(
                       icon: const Icon(Icons.more_vert, size: 20),
-                      tooltip:
-                          AppLocalizations.of(context)!.providerGroupActions,
+                      tooltip: AppLocalizations.of(context)!
+                          .providerGroupActions,
                       onSelected: (action) {
                         switch (action) {
                           case 'settings':
@@ -1617,7 +2117,8 @@ class _McpConfigCard extends StatelessWidget {
                           color: cs.onSurfaceVariant,
                         ),
                         onPressed: onSettings,
-                        tooltip: settingsTooltip ??
+                        tooltip:
+                            settingsTooltip ??
                             AppLocalizations.of(context)!.appSettings,
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
@@ -1655,8 +2156,8 @@ class _McpConfigCard extends StatelessWidget {
                           color: cs.error,
                         ),
                         onPressed: onDelete,
-                        tooltip:
-                            AppLocalizations.of(context)!.providerDeleteTooltip,
+                        tooltip: AppLocalizations.of(context)!
+                            .providerDeleteTooltip,
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
                       ),
@@ -1820,8 +2321,9 @@ class _McpMasterSwitchCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final Color backgroundColor =
-        isDark ? cs.surfaceContainerHigh : cs.surfaceContainerLow;
+    final Color backgroundColor = isDark
+        ? cs.surfaceContainerHigh
+        : cs.surfaceContainerLow;
 
     return Container(
       decoration: BoxDecoration(
@@ -1859,9 +2361,7 @@ class _McpMasterSwitchCard extends StatelessWidget {
                               child: Text(
                                 AppLocalizations.of(context)!
                                     .providerMcpMasterLabel,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .titleSmall
+                                style: Theme.of(context).textTheme.titleSmall
                                     ?.copyWith(
                                       color: cs.onSurface,
                                       fontWeight: FontWeight.w700,
@@ -1876,9 +2376,7 @@ class _McpMasterSwitchCard extends StatelessWidget {
                         Text(
                           AppLocalizations.of(context)!
                               .providerMcpMasterDescription,
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
+                          style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(color: cs.onSurfaceVariant),
                         ),
                       ],
@@ -1908,9 +2406,7 @@ class _McpStatusLabel extends StatelessWidget {
       enabled
           ? AppLocalizations.of(context)!.providerEnabled
           : AppLocalizations.of(context)!.providerDisabled,
-      style: Theme.of(context)
-          .textTheme
-          .labelSmall
+      style: Theme.of(context).textTheme.labelSmall
           ?.copyWith(color: cs.onSurfaceVariant),
     );
   }

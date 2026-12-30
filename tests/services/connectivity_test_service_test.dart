@@ -8,6 +8,36 @@ import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/services/connectivity_test_service.dart';
 
 void main() {
+  test('media connectivity uses a read-only versioned models request', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((request) async {
+      expect(request.method, 'GET');
+      expect(request.uri.path, '/v1/models');
+      expect(
+        request.headers.value(HttpHeaders.authorizationHeader),
+        'Bearer test-key',
+      );
+      request.response.statusCode = HttpStatus.ok;
+      await request.response.close();
+    });
+
+    final result = await ConnectivityTestService.runMediaProviderTest(
+      config: ProviderConfigItem(
+        providerName: 'ASR fixture',
+        host:
+            'http://${server.address.address}:${server.port}/v1/audio/transcriptions',
+      ),
+      apiKey: 'test-key',
+      testContent: '{"method":"GET","path":"/models"}',
+      localizations: AppLocalizationsEnUs(),
+    );
+
+    expect(result.succeeded, isTrue);
+    expect(result.details, contains('GET http://'));
+    expect(result.details, contains('HTTP 200'));
+  });
+
   test(
     'MCP connectivity details bound listed tools and report total count',
     () async {
@@ -26,18 +56,18 @@ void main() {
 
         final result = switch (method) {
           'initialize' => {
-              'protocolVersion': '2024-11-05',
-              'serverInfo': {'name': 'local fixture'},
-            },
+            'protocolVersion': '2024-11-05',
+            'serverInfo': {'name': 'local fixture'},
+          },
           'tools/list' => {
-              'tools': [
-                for (final name in toolNames)
-                  {
-                    'name': name,
-                    'inputSchema': {'type': 'object'},
-                  },
-              ],
-            },
+            'tools': [
+              for (final name in toolNames)
+                {
+                  'name': name,
+                  'inputSchema': {'type': 'object'},
+                },
+            ],
+          },
           _ => throw StateError('Unexpected MCP request: $method'),
         };
         request.response.headers.contentType = ContentType.json;
