@@ -97,6 +97,14 @@ class ChatMarkdown extends StatefulWidget {
     ),
     overflow: TableOverflow.scroll,
   );
+  static TableStyle _fallbackTableStyleFor(ColorScheme colors) =>
+      _tableStyleFor(colors).copyWith(
+        // The package's HTML renderer paints header and stripe fills as full
+        // row rectangles, outside its rounded outline. Keep the outline and
+        // header hierarchy when spans require that renderer.
+        headerBackground: Colors.transparent,
+        headerTextStyle: const TextStyle(fontWeight: FontWeight.w600),
+      );
   static GptMarkdownThemeData _buildTheme(ThemeData theme) {
     final colors = theme.colorScheme;
     TextStyle heading(double size, {double height = 1.45}) => TextStyle(
@@ -149,7 +157,7 @@ class ChatMarkdown extends StatefulWidget {
           decorationThickness: .6,
         ),
         hr: HrStyle(thickness: .5, color: colors.outlineVariant),
-        table: _tableStyleFor(colors),
+        table: _fallbackTableStyleFor(colors),
       ),
     );
   }
@@ -535,12 +543,36 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
   }
 
   MdTable? _singleTable(String source, List<InlineDirective> directives) {
+    if (RegExp(r'<\s*table\b', caseSensitive: false).hasMatch(source)) {
+      return null;
+    }
     final masked = directives.isEmpty
         ? source
         : maskInlineDirectives(source, directives);
-    final tables = Plusparse.parse(masked).children
-        .whereType<MdTable>()
-        .toList();
+    final tables = <MdTable>[];
+    void visit(List<MdNode> nodes) {
+      for (final node in nodes) {
+        switch (node) {
+          case MdTable():
+            tables.add(node);
+          case MdBlockQuote(:final children):
+          case MdHeading(:final children):
+          case MdParagraph(:final children):
+          case MdCheckbox(:final children):
+          case MdRadio(:final children):
+            visit(children);
+          case MdUnorderedList(:final items):
+          case MdOrderedList(:final items):
+            for (final item in items) {
+              visit(item.children);
+            }
+          default:
+            break;
+        }
+      }
+    }
+
+    visit(Plusparse.parse(masked).children);
     return tables.length == 1 ? tables.single : null;
   }
 
