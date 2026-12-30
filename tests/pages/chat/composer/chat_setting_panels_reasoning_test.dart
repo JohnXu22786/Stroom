@@ -16,251 +16,257 @@ Future<void> openPanel(WidgetTester tester) async {
 
 void main() {
   testWidgets(
-      'localized reasoning sheet heading stays within its fixed icon row',
-      (tester) async {
-    tester.view.physicalSize = const Size(320, 640);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+    'localized reasoning sheet heading stays within its fixed icon row',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(
-      MaterialApp(
-        locale: const Locale('de'),
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: const [
-          AppLocalizations.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-            textScaler: const TextScaler.linear(1.8),
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('de'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(1.8)),
+            child: child!,
           ),
-          child: child!,
-        ),
-        home: Scaffold(
-          body: Builder(
-            builder: (context) {
-              return ElevatedButton(
-                onPressed: () {
-                  showReasoningPanel(
-                    context: context,
-                    reasoningEnabled: false,
-                    reasoningEffortEnabled: false,
-                    reasoningParamSelections: const {},
-                    reasoningParams: const [],
-                    onReasoningToggle: (_) {},
-                    onReasoningEffortToggle: (_) {},
-                    onReasoningParamChanged: (_, _) {},
-                  );
-                },
-                child: const Text('Open'),
-              );
-            },
+          home: Scaffold(
+            body: Builder(
+              builder: (context) {
+                return ElevatedButton(
+                  onPressed: () {
+                    showReasoningPanel(
+                      context: context,
+                      reasoningEnabled: false,
+                      reasoningEffortEnabled: false,
+                      reasoningParamSelections: const {},
+                      reasoningParams: const [],
+                      onReasoningToggle: (_) {},
+                      onReasoningEffortToggle: (_) {},
+                      onReasoningParamChanged: (_, _) {},
+                    );
+                  },
+                  child: const Text('Open'),
+                );
+              },
+            ),
           ),
         ),
-      ),
-    );
-    await tester.tap(find.text('Open'));
-    await tester.pumpAndSettle();
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
 
-    final heading = find.byWidgetPredicate(
-      (widget) =>
-          widget is ConstrainedText &&
-          widget.data == 'Einstellungen zum Denkprozess',
-    );
-    expect(heading, findsOneWidget);
-    final headingWidget = tester.widget<ConstrainedText>(heading);
-    final naturalText = TextPainter(
-      text: TextSpan(text: headingWidget.data, style: headingWidget.style),
-      textDirection: TextDirection.ltr,
-      textScaler: const TextScaler.linear(1.8),
-    )..layout();
-    expect(naturalText.width, greaterThan(tester.getSize(heading).width));
-    expect(tester.takeException(), isNull);
-  });
+      final heading = find.byWidgetPredicate(
+        (widget) =>
+            widget is ConstrainedText &&
+            widget.data == 'Einstellungen zum Denkprozess',
+      );
+      expect(heading, findsOneWidget);
+      final headingWidget = tester.widget<ConstrainedText>(heading);
+      final naturalText = TextPainter(
+        text: TextSpan(text: headingWidget.data, style: headingWidget.style),
+        textDirection: TextDirection.ltr,
+        textScaler: const TextScaler.linear(1.8),
+      )..layout();
+      expect(naturalText.width, greaterThan(tester.getSize(heading).width));
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   group('ReasoningPanel with effort section', () {
     testWidgets(
-        'reasoning panel shows effort section when effort param exists with isEffortParam=true',
-        (tester) async {
-      final reasoningParams = [
-        ReasoningParam(
-          paramName: 'reasoning_effort',
-          isEffortParam: true,
-          options: ['low', 'medium', 'high'],
-        ),
-      ];
+      'reasoning panel shows effort section when effort param exists with isEffortParam=true',
+      (tester) async {
+        final reasoningParams = [
+          ReasoningParam(
+            paramName: 'reasoning_effort',
+            isEffortParam: true,
+            options: ['low', 'medium', 'high'],
+          ),
+        ];
 
-      await tester.pumpWidget(
-        MaterialApp(
-          locale: const Locale('zh', 'CN'),
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          home: Scaffold(
-            body: Builder(
-              builder: (context) {
-                return ElevatedButton(
-                  onPressed: () {
-                    showReasoningPanel(
-                      context: context,
-                      reasoningEnabled: true,
-                      reasoningEffortEnabled: true,
-                      reasoningParamSelections: {'reasoning_effort': 'medium'},
-                      reasoningParams: reasoningParams,
-                      onReasoningToggle: (_) {},
-                      onReasoningEffortToggle: (_) {},
-                      onReasoningParamChanged: (name, value) {},
-                    );
-                  },
-                  child: const Text('Open'),
-                );
-              },
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('zh', 'CN'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            home: Scaffold(
+              body: Builder(
+                builder: (context) {
+                  return ElevatedButton(
+                    onPressed: () {
+                      showReasoningPanel(
+                        context: context,
+                        reasoningEnabled: true,
+                        reasoningEffortEnabled: true,
+                        reasoningParamSelections: {
+                          'reasoning_effort': 'medium',
+                        },
+                        reasoningParams: reasoningParams,
+                        onReasoningToggle: (_) {},
+                        onReasoningEffortToggle: (_) {},
+                        onReasoningParamChanged: (name, value) {},
+                      );
+                    },
+                    child: const Text('Open'),
+                  );
+                },
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      await openPanel(tester);
+        await openPanel(tester);
 
-      expect(find.text('推理设置'), findsOneWidget);
-      expect(find.text('推理'), findsOneWidget);
-      // Should show 推理力度 section
-      expect(find.text('推理力度'), findsOneWidget);
+        expect(find.text('推理设置'), findsOneWidget);
+        expect(find.text('推理'), findsOneWidget);
+        // Should show 推理力度 section
+        expect(find.text('推理力度'), findsOneWidget);
 
-      // Should show two Switches: one for 推理, one for 推理力度
-      expect(find.byType(Switch), findsNWidgets(2));
+        // Should show two Switches: one for 推理, one for 推理力度
+        expect(find.byType(Switch), findsNWidgets(2));
 
-      // Effort options should be visible when effort toggle is on
-      expect(find.text('low'), findsOneWidget);
-      expect(find.text('medium'), findsOneWidget);
-      expect(find.text('high'), findsOneWidget);
-    });
+        expect(find.byType(Slider), findsOneWidget);
+        expect(find.text('medium'), findsOneWidget);
+        expect(find.text('low'), findsNothing);
+        expect(find.text('high'), findsNothing);
+      },
+    );
 
     testWidgets(
-        'reasoning panel hides effort options when effort toggle is off',
-        (tester) async {
-      final reasoningParams = [
-        ReasoningParam(
-          paramName: 'reasoning_effort',
-          isEffortParam: true,
-          options: ['low', 'medium', 'high'],
-        ),
-      ];
+      'reasoning panel hides effort options when effort toggle is off',
+      (tester) async {
+        final reasoningParams = [
+          ReasoningParam(
+            paramName: 'reasoning_effort',
+            isEffortParam: true,
+            options: ['low', 'medium', 'high'],
+          ),
+        ];
 
-      await tester.pumpWidget(
-        MaterialApp(
-          locale: const Locale('zh', 'CN'),
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          home: Scaffold(
-            body: Builder(
-              builder: (context) {
-                return ElevatedButton(
-                  onPressed: () {
-                    showReasoningPanel(
-                      context: context,
-                      reasoningEnabled: true,
-                      reasoningEffortEnabled: false,
-                      reasoningParamSelections: {},
-                      reasoningParams: reasoningParams,
-                      onReasoningToggle: (_) {},
-                      onReasoningEffortToggle: (_) {},
-                      onReasoningParamChanged: (name, value) {},
-                    );
-                  },
-                  child: const Text('Open'),
-                );
-              },
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('zh', 'CN'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            home: Scaffold(
+              body: Builder(
+                builder: (context) {
+                  return ElevatedButton(
+                    onPressed: () {
+                      showReasoningPanel(
+                        context: context,
+                        reasoningEnabled: true,
+                        reasoningEffortEnabled: false,
+                        reasoningParamSelections: {},
+                        reasoningParams: reasoningParams,
+                        onReasoningToggle: (_) {},
+                        onReasoningEffortToggle: (_) {},
+                        onReasoningParamChanged: (name, value) {},
+                      );
+                    },
+                    child: const Text('Open'),
+                  );
+                },
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      await openPanel(tester);
+        await openPanel(tester);
 
-      // Should still show the effort toggle
-      expect(find.text('推理力度'), findsOneWidget);
-      expect(find.byType(Switch), findsNWidgets(2));
+        // Should still show the effort toggle
+        expect(find.text('推理力度'), findsOneWidget);
+        expect(find.byType(Switch), findsNWidgets(2));
 
-      // But effort options should NOT be visible
-      expect(find.text('low'), findsNothing);
-      expect(find.text('medium'), findsNothing);
-      expect(find.text('high'), findsNothing);
-    });
+        // But effort options should NOT be visible
+        expect(find.text('low'), findsNothing);
+        expect(find.text('medium'), findsNothing);
+        expect(find.text('high'), findsNothing);
+      },
+    );
 
     testWidgets(
-        'reasoning panel shows effort section disabled when no isEffortParam exists',
-        (tester) async {
-      final reasoningParams = [
-        ReasoningParam(
-          paramName: 'reasoning_effort',
-          isEffortParam: false,
-          options: ['low', 'medium', 'high'],
-        ),
-      ];
+      'reasoning panel shows effort section disabled when no isEffortParam exists',
+      (tester) async {
+        final reasoningParams = [
+          ReasoningParam(
+            paramName: 'reasoning_effort',
+            isEffortParam: false,
+            options: ['low', 'medium', 'high'],
+          ),
+        ];
 
-      await tester.pumpWidget(
-        MaterialApp(
-          locale: const Locale('zh', 'CN'),
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          home: Scaffold(
-            body: Builder(
-              builder: (context) {
-                return ElevatedButton(
-                  onPressed: () {
-                    showReasoningPanel(
-                      context: context,
-                      reasoningEnabled: true,
-                      reasoningEffortEnabled: false,
-                      reasoningParamSelections: {'reasoning_effort': 'medium'},
-                      reasoningParams: reasoningParams,
-                      onReasoningToggle: (_) {},
-                      onReasoningEffortToggle: (_) {},
-                      onReasoningParamChanged: (name, value) {},
-                    );
-                  },
-                  child: const Text('Open'),
-                );
-              },
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('zh', 'CN'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            home: Scaffold(
+              body: Builder(
+                builder: (context) {
+                  return ElevatedButton(
+                    onPressed: () {
+                      showReasoningPanel(
+                        context: context,
+                        reasoningEnabled: true,
+                        reasoningEffortEnabled: false,
+                        reasoningParamSelections: {
+                          'reasoning_effort': 'medium',
+                        },
+                        reasoningParams: reasoningParams,
+                        onReasoningToggle: (_) {},
+                        onReasoningEffortToggle: (_) {},
+                        onReasoningParamChanged: (name, value) {},
+                      );
+                    },
+                    child: const Text('Open'),
+                  );
+                },
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      await openPanel(tester);
+        await openPanel(tester);
 
-      expect(find.text('推理设置'), findsOneWidget);
-      expect(find.text('推理'), findsOneWidget);
-      // Effort section is shown but with disabled switch (2 switches total)
-      expect(find.byType(Switch), findsNWidgets(2));
+        expect(find.text('推理设置'), findsOneWidget);
+        expect(find.text('推理'), findsOneWidget);
+        // The extra parameter keeps its own switch beside the disabled effort
+        // section.
+        expect(find.byType(Switch), findsNWidgets(3));
 
-      // The hint about no effort param should appear
-      expect(
-        find.textContaining('当前模型未配置推理力度参数'),
-        findsOneWidget,
-      );
-    });
+        // The hint about no effort param should appear
+        expect(find.textContaining('当前模型未配置推理力度参数'), findsOneWidget);
+      },
+    );
 
-    testWidgets('tapping effort option calls onReasoningParamChanged',
-        (tester) async {
+    testWidgets('tapping effort option calls onReasoningParamChanged', (
+      tester,
+    ) async {
       String? changedParamName;
       String? changedValue;
       final reasoningParams = [
@@ -310,8 +316,8 @@ void main() {
 
       await openPanel(tester);
 
-      // Tap 'high' chip
-      await tester.tap(find.text('high'));
+      final slider = tester.widget<Slider>(find.byType(Slider));
+      slider.onChanged!(2);
       await tester.pump();
 
       expect(changedParamName, 'reasoning_effort');
@@ -377,8 +383,9 @@ void main() {
       expect(toggledValue, isTrue);
     });
 
-    testWidgets('effort options hidden while both toggles are off',
-        (tester) async {
+    testWidgets('effort options hidden while both toggles are off', (
+      tester,
+    ) async {
       final reasoningParams = [
         ReasoningParam(
           paramName: 'reasoning_effort',
@@ -435,57 +442,55 @@ void main() {
     });
 
     testWidgets(
-        'reasoning panel shows disabled state when no reasoning params configured',
-        (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          locale: const Locale('zh', 'CN'),
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          home: Scaffold(
-            body: Builder(
-              builder: (context) {
-                return ElevatedButton(
-                  onPressed: () {
-                    showReasoningPanel(
-                      context: context,
-                      reasoningEnabled: true,
-                      reasoningEffortEnabled: false,
-                      reasoningParamSelections: {},
-                      reasoningParams: const [],
-                      onReasoningToggle: (_) {},
-                      onReasoningEffortToggle: (_) {},
-                      onReasoningParamChanged: (name, value) {},
-                    );
-                  },
-                  child: const Text('Open'),
-                );
-              },
+      'reasoning panel shows disabled state when no reasoning params configured',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('zh', 'CN'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            home: Scaffold(
+              body: Builder(
+                builder: (context) {
+                  return ElevatedButton(
+                    onPressed: () {
+                      showReasoningPanel(
+                        context: context,
+                        reasoningEnabled: true,
+                        reasoningEffortEnabled: false,
+                        reasoningParamSelections: {},
+                        reasoningParams: const [],
+                        onReasoningToggle: (_) {},
+                        onReasoningEffortToggle: (_) {},
+                        onReasoningParamChanged: (name, value) {},
+                      );
+                    },
+                    child: const Text('Open'),
+                  );
+                },
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      await openPanel(tester);
+        await openPanel(tester);
 
-      expect(find.text('推理设置'), findsOneWidget);
+        expect(find.text('推理设置'), findsOneWidget);
 
-      // Both reasoning toggle (disabled) and effort section (disabled) switches exist
-      expect(find.byType(Switch), findsNWidgets(2));
+        // Both reasoning toggle (disabled) and effort section (disabled) switches exist
+        expect(find.byType(Switch), findsNWidgets(2));
 
-      // Should show some text indicating no params configured
-      expect(
-        find.textContaining('当前模型未配置推理参数'),
-        findsOneWidget,
-      );
-    });
+        // Should show some text indicating no params configured
+        expect(find.textContaining('当前模型未配置推理参数'), findsOneWidget);
+      },
+    );
 
-    testWidgets('options preserve user-added order', (tester) async {
+    testWidgets('slider preserves user-added effort order', (tester) async {
       final reasoningParams = [
         ReasoningParam(
           paramName: 'config.thinkingConfig.thinkingLevel',
@@ -514,7 +519,7 @@ void main() {
                       reasoningEnabled: true,
                       reasoningEffortEnabled: true,
                       reasoningParamSelections: {
-                        'config.thinkingConfig.thinkingLevel': 'max'
+                        'config.thinkingConfig.thinkingLevel': 'max',
                       },
                       reasoningParams: reasoningParams,
                       onReasoningToggle: (_) {},
@@ -532,15 +537,16 @@ void main() {
 
       await openPanel(tester);
 
-      // Just verify all options are present
-      expect(find.text('max'), findsOneWidget);
-      expect(find.text('medium'), findsOneWidget);
-      expect(find.text('min'), findsOneWidget);
+      final slider = tester.widget<Slider>(find.byType(Slider));
+      expect(slider.max, 2);
+      expect(slider.semanticFormatterCallback!(0), 'max');
+      expect(slider.semanticFormatterCallback!(1), 'medium');
+      expect(slider.semanticFormatterCallback!(2), 'min');
     });
 
-    testWidgets(
-        'non-effort params not shown in reasoning panel (now in custom params panel)',
-        (tester) async {
+    testWidgets('shows non-effort params inline with reasoning settings', (
+      tester,
+    ) async {
       final reasoningParams = [
         ReasoningParam(
           paramName: 'thinking.type',
@@ -585,13 +591,10 @@ void main() {
 
       await openPanel(tester);
 
-      // The reasoning panel should NOT show non-effort params
-      expect(find.text('thinking.type'), findsNothing);
-      expect(find.text('true'), findsNothing);
-      expect(find.text('false'), findsNothing);
-
-      // These are now in the separate custom params panel
-      // (tested in reasoning_panel_test.dart)
+      expect(find.text('thinking.type'), findsOneWidget);
+      expect(find.text('true'), findsOneWidget);
+      expect(find.text('false'), findsOneWidget);
+      expect(find.text('自定义参数'), findsNothing);
     });
   });
 }

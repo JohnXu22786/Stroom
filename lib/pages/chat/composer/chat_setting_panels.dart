@@ -4,6 +4,7 @@ import 'package:stroom/models/tool_call.dart';
 import 'package:stroom/providers/provider_config.dart'
     show CustomParam, ReasoningParam, findEffortParam;
 import 'package:stroom/widgets/modal_bottom_sheet_constraints.dart';
+
 import 'setting_panels_shared.dart';
 
 import '../../../widgets/constrained_text.dart';
@@ -16,30 +17,62 @@ import '../../../widgets/constrained_text.dart';
 Widget _switchRow({required List<Widget> children}) =>
     MergeSemantics(child: Row(children: children));
 
+class _ReasoningEffortTrack extends RoundedRectSliderTrackShape {
+  const _ReasoningEffortTrack();
+
+  @override
+  Rect getPreferredRect({
+    required RenderBox parentBox,
+    Offset offset = Offset.zero,
+    required SliderThemeData sliderTheme,
+    bool isEnabled = false,
+    bool isDiscrete = false,
+  }) {
+    final track = super.getPreferredRect(
+      parentBox: parentBox,
+      offset: offset,
+      sliderTheme: sliderTheme,
+      isEnabled: isEnabled,
+      isDiscrete: isDiscrete,
+    );
+    if (isDiscrete || track.width <= track.height) return track;
+    return Rect.fromCenter(
+      center: track.center,
+      width: track.width - track.height,
+      height: track.height,
+    );
+  }
+}
+
 Widget _panelHeading(BuildContext context, String title, {bool back = false}) {
   final cs = Theme.of(context).colorScheme;
   final l = AppLocalizations.of(context)!;
-  return Row(children: [
-    if (back)
-      IconButton(
+  return Row(
+    children: [
+      if (back)
+        IconButton(
           onPressed: () => Navigator.maybePop(context),
           tooltip: l.actionBack,
-          icon: Icon(Icons.arrow_back, color: cs.primary, size: 19))
-    else
-      const SizedBox(width: 48),
-    Expanded(
-        child: ConstrainedText(title,
-            maxLines: 1,
-            textAlign: TextAlign.center,
-            style: Theme.of(context)
-                .textTheme
-                .titleMedium
-                ?.copyWith(fontWeight: FontWeight.w600))),
-    IconButton(
+          icon: Icon(Icons.arrow_back, color: cs.primary, size: 19),
+        )
+      else
+        const SizedBox(width: 48),
+      Expanded(
+        child: ConstrainedText(
+          title,
+          maxLines: 1,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.titleMedium
+              ?.copyWith(fontWeight: FontWeight.w600),
+        ),
+      ),
+      IconButton(
         onPressed: () => Navigator.pop(context),
         tooltip: l.actionClose,
-        icon: Icon(Icons.close, color: cs.primary, size: 19)),
-  ]);
+        icon: Icon(Icons.close, color: cs.primary, size: 19),
+      ),
+    ],
+  );
 }
 
 /// Shows a modal bottom sheet for selecting the AI model.
@@ -57,8 +90,9 @@ void showModelPanel({
 }) {
   var localSelectedIndex = selectedModelIndex;
   var localModels = List<String>.from(models);
-  final localModelIdentities =
-      modelIdentities == null ? null : List<String>.from(modelIdentities);
+  final localModelIdentities = modelIdentities == null
+      ? null
+      : List<String>.from(modelIdentities);
 
   void handleReorder(int oldIndex, int newIndex) {
     // onReorderItem 的 newIndex 已是移除 oldIndex 项之后调整过的索引，
@@ -84,9 +118,7 @@ void showModelPanel({
 
     onModelsReordered?.call(List<String>.from(localModels));
     if (localModelIdentities != null) {
-      onModelIdentitiesReordered?.call(
-        List<String>.from(localModelIdentities),
-      );
+      onModelIdentitiesReordered?.call(List<String>.from(localModelIdentities));
     }
   }
 
@@ -119,7 +151,9 @@ void showModelPanel({
                     ),
                   if (present != null)
                     _panelHeading(
-                        ctx, AppLocalizations.of(ctx)!.chatSelectModel)
+                      ctx,
+                      AppLocalizations.of(ctx)!.chatSelectModel,
+                    )
                   else
                     Row(
                       children: [
@@ -154,19 +188,22 @@ void showModelPanel({
                   SizedBox(height: present == null ? 16 : 8),
                   if (localModels.isEmpty)
                     Flexible(
-                        child: SingleChildScrollView(
-                            child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      child: Center(
-                        child: Text(
-                          AppLocalizations.of(context)!.chatNoModelsAvailable,
-                          style: TextStyle(
-                            color: cs.onSurfaceVariant,
-                            fontSize: 14,
+                      child: SingleChildScrollView(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          child: Center(
+                            child: Text(
+                              AppLocalizations.of(context)!
+                                  .chatNoModelsAvailable,
+                              style: TextStyle(
+                                color: cs.onSurfaceVariant,
+                                fontSize: 14,
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    )))
+                    )
                   else
                     Expanded(
                       child: ReorderableListView.builder(
@@ -285,7 +322,8 @@ void _showSettings({
     context: context,
     constraints: modalBottomSheetWidthConstraints(context),
     shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+    ),
     builder: builder,
   );
 }
@@ -331,8 +369,10 @@ void showToolsPanel({
                     ),
                   if (present != null)
                     _panelHeading(
-                        ctx, AppLocalizations.of(ctx)!.chatAvailableTools,
-                        back: showBack)
+                      ctx,
+                      AppLocalizations.of(ctx)!.chatAvailableTools,
+                      back: showBack,
+                    )
                   else
                     Row(
                       children: [
@@ -367,19 +407,22 @@ void showToolsPanel({
                   SizedBox(height: present == null ? 16 : 8),
                   if (tools.isEmpty)
                     Flexible(
-                        child: SingleChildScrollView(
-                            child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      child: Center(
-                        child: Text(
-                          AppLocalizations.of(context)!.chatNoToolsAvailable,
-                          style: TextStyle(
-                            color: cs.onSurfaceVariant,
-                            fontSize: 14,
+                      child: SingleChildScrollView(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          child: Center(
+                            child: Text(
+                              AppLocalizations.of(context)!
+                                  .chatNoToolsAvailable,
+                              style: TextStyle(
+                                color: cs.onSurfaceVariant,
+                                fontSize: 14,
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    )))
+                    )
                   else
                     Expanded(
                       child: ListView.builder(
@@ -418,10 +461,12 @@ void showToolsPanel({
                                   });
                                   onToolToggle(tool.name, enabled);
                                 },
-                                activeThumbColor:
-                                    present == null ? cs.primary : cs.onPrimary,
-                                activeTrackColor:
-                                    present == null ? null : cs.primary,
+                                activeThumbColor: present == null
+                                    ? cs.primary
+                                    : cs.onPrimary,
+                                activeTrackColor: present == null
+                                    ? null
+                                    : cs.primary,
                                 title: ConstrainedText(
                                   tool.name,
                                   maxLines: 1,
@@ -463,28 +508,109 @@ void showToolsPanel({
 // Reasoning Panel
 // ═══════════════════════════════════════════════════════════════
 
+Widget _reasoningExtraParamRow({
+  required BuildContext context,
+  required ReasoningParam param,
+  required bool panelPresented,
+  required bool reasoningEnabled,
+  required String? selectedValue,
+  required ValueChanged<bool> onToggle,
+  required ValueChanged<String> onSelect,
+}) {
+  final cs = Theme.of(context).colorScheme;
+  final missingOptions = param.options.isEmpty && param.type != 'boolean';
+  final showSelection =
+      (reasoningEnabled || panelPresented) &&
+      (selectedValue?.isNotEmpty ?? false);
+  final currentValue =
+      selectedValue ?? (param.options.isNotEmpty ? param.options.first : '');
+
+  return Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          decoration: BoxDecoration(
+            color: panelPresented
+                ? Colors.transparent
+                : cs.surfaceContainerHighest.withValues(alpha: 0.5),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          padding: EdgeInsets.symmetric(
+            horizontal: panelPresented ? 6 : 16,
+            vertical: 4,
+          ),
+          child: _switchRow(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      param.paramName,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
+                        color: cs.onSurface,
+                      ),
+                    ),
+                    if (missingOptions)
+                      Text(
+                        AppLocalizations.of(context)!.chatNoOptionValues,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: cs.onSurfaceVariant.withValues(alpha: 0.6),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (!missingOptions)
+                Switch(
+                  value: showSelection,
+                  activeThumbColor: panelPresented ? cs.onPrimary : cs.primary,
+                  activeTrackColor: panelPresented ? cs.primary : null,
+                  onChanged: reasoningEnabled ? onToggle : null,
+                ),
+            ],
+          ),
+        ),
+        if (showSelection && param.options.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: param.options.map((option) {
+              return _OptionChip(
+                flat: panelPresented,
+                label: option,
+                selected: currentValue == option,
+                onTap: reasoningEnabled ? () => onSelect(option) : null,
+              );
+            }).toList(),
+          ),
+        ],
+      ],
+    ),
+  );
+}
+
 /// Shows a modal bottom sheet for reasoning settings.
 /// [reasoningParams] is the list of configurable reasoning parameters from the
 /// current model. Each param has a [paramName] and [options] (user-defined list
 /// of selectable values). When [reasoningParams] is empty, the panel shows a
 /// disabled state.
 ///
-/// The panel is organized in two sections:
-/// 1. A global "推理" toggle (controls the reasoning toggle param on/off).
-/// 2. A "推理力度" section (if an [isEffortParam] exists) with its own toggle
-///    and option chips for the effort param's values. Shown even when no
-///    effort param is configured (disabled state with hint).
+/// The panel contains the global reasoning toggle, effort toggle and all
+/// additional model reasoning parameters.
 ///
 /// The effort section is ALWAYS visible — the effort toggle is independent
 /// of the global reasoning toggle. Whether the effort param is actually
 /// SENT is decided at request time: it is only included when the global
 /// reasoning toggle is on (see ChatService._buildExtraParams).
 ///
-/// Additional reasoning params (non-toggle, non-effort) are shown in a
-/// separate panel via [showCustomReasoningParamsPanel].
 void showReasoningPanel({
-  VoidCallback? openCustom,
-  void Function(ReasoningParam param, String value)? openEffort,
   required BuildContext context,
   ValueChanged<Widget>? present,
   bool showBack = false,
@@ -495,7 +621,8 @@ void showReasoningPanel({
   required ValueChanged<bool> onReasoningToggle,
   required ValueChanged<bool> onReasoningEffortToggle,
   required void Function(String paramName, String value)
-      onReasoningParamChanged,
+  onReasoningParamChanged,
+  void Function(ReasoningParam param, bool enabled)? onReasoningParamToggle,
 }) {
   var localEnabled = reasoningEnabled;
   var localEffortEnabled = reasoningEffortEnabled;
@@ -512,8 +639,16 @@ void showReasoningPanel({
   );
   // Other controls still use their own usable parameter configuration.
   final hasParams = reasoningParams.any((p) => p.isUsable);
-  final hasNonToggleParams = reasoningParams.any((p) => !p.isReasoningToggle);
   final hasEffortParam = effortParam != null;
+  final additionalReasoningParams = reasoningParams
+      .where(
+        (param) =>
+            param.paramName.trim().isNotEmpty &&
+            !param.isReasoningToggle &&
+            !param.isEffortParam &&
+            param != effortParam,
+      )
+      .toList();
   // 力度参数「可用」：有选项值，或布尔类型（布尔无选项值，开关即值，
   // 与自定义参数面板的布尔约定一致）。仅声明参数名且非布尔 → 不可用。
   final effortUsable = hasEffortParam && effortParam.isUsable;
@@ -531,8 +666,9 @@ void showReasoningPanel({
                   ? const EdgeInsets.fromLTRB(16, 12, 16, 24)
                   : const EdgeInsets.all(4),
               child: Column(
-                mainAxisSize:
-                    present == null ? MainAxisSize.max : MainAxisSize.min,
+                mainAxisSize: present == null
+                    ? MainAxisSize.max
+                    : MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Drag handle
@@ -550,8 +686,10 @@ void showReasoningPanel({
                     ),
                   if (present != null)
                     _panelHeading(
-                        ctx, AppLocalizations.of(ctx)!.chatReasoningSettings,
-                        back: showBack)
+                      ctx,
+                      AppLocalizations.of(ctx)!.chatReasoningSettings,
+                      back: showBack,
+                    )
                   else
                     Row(
                       children: [
@@ -621,8 +759,9 @@ void showReasoningPanel({
                                   activeThumbColor: present == null
                                       ? cs.primary
                                       : cs.onPrimary,
-                                  activeTrackColor:
-                                      present == null ? null : cs.primary,
+                                  activeTrackColor: present == null
+                                      ? null
+                                      : cs.primary,
                                   onChanged: hasReasoningToggle
                                       ? (value) {
                                           setState(() => localEnabled = value);
@@ -655,9 +794,10 @@ void showReasoningPanel({
                           // (see ChatService._buildExtraParams).
                           if (present != null)
                             Divider(
-                                height: 8,
-                                thickness: .6,
-                                color: cs.outlineVariant.withValues(alpha: .65))
+                              height: 8,
+                              thickness: .6,
+                              color: cs.outlineVariant.withValues(alpha: .65),
+                            )
                           else
                             const SizedBox(height: 12),
                           Container(
@@ -691,15 +831,18 @@ void showReasoningPanel({
                                   activeThumbColor: present == null
                                       ? cs.primary
                                       : cs.onPrimary,
-                                  activeTrackColor:
-                                      present == null ? null : cs.primary,
+                                  activeTrackColor: present == null
+                                      ? null
+                                      : cs.primary,
                                   onChanged: effortUsable
                                       ? (value) {
                                           setState(() {
                                             localEffortEnabled = value;
-                                            if (!value)
+                                            if (!value) {
                                               localSelections.remove(
-                                                  effortParam.paramName);
+                                                effortParam.paramName,
+                                              );
+                                            }
                                           });
                                           onReasoningEffortToggle(value);
                                         }
@@ -745,26 +888,124 @@ void showReasoningPanel({
                               localEffortEnabled &&
                               effortParam.options.isNotEmpty) ...[
                             const SizedBox(height: 12),
-                            if (openEffort != null &&
-                                effortParam.options.length > 1)
-                              Builder(builder: (context) {
-                                final selection =
-                                    localSelections[effortParam.paramName];
-                                final current = selection != null &&
-                                        effortParam.options.contains(selection)
-                                    ? selection
-                                    : effortParam.options.first;
-                                return TextButton.icon(
-                                  iconAlignment: IconAlignment.end,
-                                  icon:
-                                      const Icon(Icons.chevron_right, size: 16),
-                                  label: ConstrainedText(current, maxLines: 1),
-                                  onPressed: () {
-                                    Navigator.pop(ctx);
-                                    openEffort(effortParam, current);
-                                  },
-                                );
-                              })
+                            if (effortParam.options.length > 1)
+                              Builder(
+                                builder: (context) {
+                                  final values = effortParam.options;
+                                  final selection =
+                                      localSelections[effortParam.paramName];
+                                  final current =
+                                      selection != null &&
+                                          values.contains(selection)
+                                      ? selection
+                                      : values.first;
+                                  final selectedIndex = values.indexOf(current);
+                                  return Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      Text(
+                                        current,
+                                        textAlign: TextAlign.center,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleLarge
+                                            ?.copyWith(
+                                              color: cs.primary,
+                                              fontSize: 19,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Container(
+                                        decoration: ShapeDecoration(
+                                          shape: const StadiumBorder(),
+                                          color: Color.alphaBlend(
+                                            cs.onSurface.withValues(alpha: .08),
+                                            cs.surface,
+                                          ),
+                                        ),
+                                        padding: const EdgeInsets.all(10),
+                                        child: LayoutBuilder(
+                                          builder: (context, bounds) {
+                                            const trackHeight = 48.0;
+                                            final tickRadius =
+                                                ((bounds.maxWidth -
+                                                            trackHeight) /
+                                                        (values.length - 1) /
+                                                        6.1)
+                                                    .clamp(0.0, 5.0);
+                                            return SliderTheme(
+                                              data: SliderTheme.of(context).copyWith(
+                                                trackHeight: trackHeight,
+                                                trackShape:
+                                                    const _ReasoningEffortTrack(),
+                                                thumbShape:
+                                                    const RoundSliderThumbShape(
+                                                      enabledThumbRadius: 20,
+                                                      elevation: 0,
+                                                      pressedElevation: 0,
+                                                    ),
+                                                activeTrackColor: cs.primary,
+                                                inactiveTrackColor:
+                                                    Colors.transparent,
+                                                activeTickMarkColor: cs
+                                                    .onPrimary
+                                                    .withValues(alpha: .36),
+                                                inactiveTickMarkColor: cs
+                                                    .onSurface
+                                                    .withValues(alpha: .24),
+                                                tickMarkShape:
+                                                    RoundSliderTickMarkShape(
+                                                      tickMarkRadius:
+                                                          tickRadius,
+                                                    ),
+                                                thumbColor: Colors.white,
+                                                thumbSize:
+                                                    const WidgetStatePropertyAll(
+                                                      Size.square(40),
+                                                    ),
+                                                showValueIndicator:
+                                                    ShowValueIndicator.never,
+                                              ),
+                                              child: Semantics(
+                                                label: AppLocalizations.of(
+                                                  context,
+                                                )!.chatReasoningEffort,
+                                                value: current,
+                                                child: Slider(
+                                                  padding: EdgeInsets.zero,
+                                                  value: selectedIndex
+                                                      .toDouble(),
+                                                  max: (values.length - 1)
+                                                      .toDouble(),
+                                                  divisions: values.length - 1,
+                                                  semanticFormatterCallback: (
+                                                    v,
+                                                  ) => values[v.round()],
+                                                  onChanged: (v) {
+                                                    final value =
+                                                        values[v.round()];
+                                                    setState(() {
+                                                      localSelections[effortParam
+                                                              .paramName] =
+                                                          value;
+                                                    });
+                                                    onReasoningParamChanged(
+                                                      effortParam.paramName,
+                                                      value,
+                                                    );
+                                                  },
+                                                ),
+                                              ),
+                                            );
+                                          },
+                                        ),
+                                      ),
+                                    ],
+                                  );
+                                },
+                              )
                             else
                               Wrap(
                                 spacing: 8,
@@ -772,9 +1013,9 @@ void showReasoningPanel({
                                 children: effortParam.options.map((option) {
                                   final currentValue =
                                       localSelections[effortParam.paramName] ??
-                                          (effortParam.options.isNotEmpty
-                                              ? effortParam.options.first
-                                              : '');
+                                      (effortParam.options.isNotEmpty
+                                          ? effortParam.options.first
+                                          : '');
                                   final isSelected = currentValue == option;
                                   return _OptionChip(
                                     label: option,
@@ -793,57 +1034,48 @@ void showReasoningPanel({
                                 }).toList(),
                               ),
                           ],
-                          if (openCustom != null && present != null)
+                          if (additionalReasoningParams.isNotEmpty) ...[
                             Divider(
-                                height: 20,
-                                thickness: .6,
-                                color:
-                                    cs.outlineVariant.withValues(alpha: .65)),
-                          if (openCustom != null)
-                            ListTile(
-                              contentPadding:
-                                  const EdgeInsets.symmetric(horizontal: 6),
-                              leading: Container(
-                                  width: 34,
-                                  height: 34,
-                                  decoration: BoxDecoration(
-                                      color: Colors.blue.withValues(alpha: .1),
-                                      borderRadius: BorderRadius.circular(11)),
-                                  child: const Icon(Icons.tune,
-                                      size: 18, color: Colors.blue)),
-                              title: ConstrainedText(
-                                  AppLocalizations.of(context)!
-                                      .chatCustomParameters,
-                                  maxLines: 1),
-                              trailing: Icon(Icons.chevron_right,
-                                  size: 17, color: cs.primary),
-                              onTap: () {
-                                Navigator.pop(ctx);
-                                openCustom();
-                              },
+                              height: 20,
+                              thickness: .6,
+                              color: cs.outlineVariant.withValues(alpha: .65),
                             ),
-                          // No non-toggle params state (when reasoning is enabled
-                          // but there are no additional params configured)
-                          if (localEnabled &&
-                              hasParams &&
-                              !hasNonToggleParams &&
-                              !hasEffortParam)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 16),
-                              child: Center(
-                                child: Text(
-                                  AppLocalizations.of(context)!
-                                      .chatOtherReasoningNotConfigured,
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: cs.onSurfaceVariant.withValues(
-                                      alpha: 0.6,
-                                    ),
-                                  ),
-                                ),
+                            for (final param in additionalReasoningParams)
+                              _reasoningExtraParamRow(
+                                context: context,
+                                param: param,
+                                panelPresented: present != null,
+                                reasoningEnabled: localEnabled,
+                                selectedValue: localSelections[param.paramName],
+                                onToggle: (enabled) {
+                                  setState(() {
+                                    if (enabled) {
+                                      if (param.options.isNotEmpty) {
+                                        localSelections.putIfAbsent(
+                                          param.paramName,
+                                          () => param.options.first,
+                                        );
+                                      } else if (param.type == 'boolean') {
+                                        localSelections[param.paramName] =
+                                            'true';
+                                      }
+                                    } else {
+                                      localSelections.remove(param.paramName);
+                                    }
+                                  });
+                                  onReasoningParamToggle?.call(param, enabled);
+                                },
+                                onSelect: (value) {
+                                  setState(() {
+                                    localSelections[param.paramName] = value;
+                                  });
+                                  onReasoningParamChanged(
+                                    param.paramName,
+                                    value,
+                                  );
+                                },
                               ),
-                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -858,68 +1090,43 @@ void showReasoningPanel({
   );
 }
 
-/// Shows a modal bottom sheet for custom (non-toggle, non-effort) reasoning
-/// parameters. Each param is displayed with a switch (enabled/disabled) and
-/// its selectable options, similar to the effort section style.
-///
-/// This panel only shows params that are not [isReasoningToggle] and not the
-/// effort param (see [findEffortParam]).
-void showCustomReasoningParamsPanel({
+/// Shows the model's ordinary custom parameters. Reasoning parameters are
+/// managed together in [showReasoningPanel].
+void showCustomParamsPanel({
   required BuildContext context,
   ValueChanged<Widget>? present,
   bool showBack = false,
-  required bool reasoningEnabled,
-  required Map<String, String> reasoningParamSelections,
-  required List<ReasoningParam> reasoningParams,
-  required void Function(String paramName, String value)
-      onReasoningParamChanged,
-  required void Function(ReasoningParam param, bool enabled)
-      onCustomParamToggle,
-  List<CustomParam> configuredCustomParams = const [],
-  Map<String, String> configuredCustomParamSelections = const {},
-  void Function(String paramName, String value)? onConfiguredCustomParamChanged,
-  void Function(CustomParam param, bool enabled)? onConfiguredCustomParamToggle,
+  List<CustomParam> customParams = const [],
+  Map<String, String> customParamSelections = const {},
+  void Function(String paramName, String value)? onCustomParamChanged,
+  void Function(CustomParam param, bool enabled)? onCustomParamToggle,
 }) {
-  var localReasoningSelections = Map<String, String>.from(
-    reasoningParamSelections,
+  final localConfiguredSelections = Map<String, String>.from(
+    customParamSelections,
   );
-  var localConfiguredSelections = Map<String, String>.from(
-    configuredCustomParamSelections,
-  );
-  var localReasoningEnabled = reasoningEnabled;
-
-  // Non-toggle, non-effort params shown with switch + options.
-  // 排除所有 isEffortParam：合并视图中若模型与供应商各有一个力度参数，
-  // 未选中的旧力度参数不应出现在附加参数面板。
-  final effortParam = findEffortParam(reasoningParams);
-  final reasoningDisplayParams = reasoningParams
-      .where(
-        (p) => !p.isReasoningToggle && !p.isEffortParam && p != effortParam,
-      )
-      .toList();
   final configuredByRow = <ReasoningParam, CustomParam>{};
   final configuredDisplayParams = <ReasoningParam>[];
-  for (final param in configuredCustomParams) {
+  for (final param in customParams) {
     if (param.paramName.trim().isEmpty) continue;
     final row = ReasoningParam(
       paramName: param.paramName,
       options: param.type == 'json'
           ? param.defaultValue.trim().isNotEmpty
-              ? [param.defaultValue]
-              : const []
+                ? [param.defaultValue]
+                : const []
           : param.optionOrder.isNotEmpty
-              ? param.optionOrder
-              : param.options.isNotEmpty
-                  ? param.options
-                  : param.defaultValue.trim().isNotEmpty
-                      ? [param.defaultValue]
-                      : const [],
+          ? param.optionOrder
+          : param.options.isNotEmpty
+          ? param.options
+          : param.defaultValue.trim().isNotEmpty
+          ? [param.defaultValue]
+          : const [],
       type: param.type,
     );
     configuredByRow[row] = param;
     configuredDisplayParams.add(row);
   }
-  final displayParams = [...reasoningDisplayParams, ...configuredDisplayParams];
+  final displayParams = configuredDisplayParams;
 
   _showSettings(
     context: context,
@@ -934,8 +1141,9 @@ void showCustomReasoningParamsPanel({
                   ? const EdgeInsets.fromLTRB(16, 12, 16, 24)
                   : const EdgeInsets.all(4),
               child: Column(
-                mainAxisSize:
-                    present == null ? MainAxisSize.max : MainAxisSize.min,
+                mainAxisSize: present == null
+                    ? MainAxisSize.max
+                    : MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Drag handle
@@ -953,8 +1161,10 @@ void showCustomReasoningParamsPanel({
                     ),
                   if (present != null)
                     _panelHeading(
-                        ctx, AppLocalizations.of(ctx)!.chatCustomParameters,
-                        back: showBack)
+                      ctx,
+                      AppLocalizations.of(ctx)!.chatCustomParameters,
+                      back: showBack,
+                    )
                   else
                     Row(
                       children: [
@@ -989,21 +1199,25 @@ void showCustomReasoningParamsPanel({
                   SizedBox(height: present == null ? 16 : 8),
                   if (displayParams.isEmpty)
                     Flexible(
-                        child: SingleChildScrollView(
-                            child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      child: Center(
-                        child: Text(
-                          AppLocalizations.of(context)!
-                              .chatCustomParamsNotConfigured,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: cs.onSurfaceVariant.withValues(alpha: 0.6),
+                      child: SingleChildScrollView(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          child: Center(
+                            child: Text(
+                              AppLocalizations.of(context)!
+                                  .chatCustomParamsNotConfigured,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: cs.onSurfaceVariant.withValues(
+                                  alpha: 0.6,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    )))
+                    )
                   else
                     Flexible(
                       fit: present == null ? FlexFit.tight : FlexFit.loose,
@@ -1014,25 +1228,14 @@ void showCustomReasoningParamsPanel({
                           final param = displayParams[index];
                           final missingOptions =
                               param.options.isEmpty && param.type != 'boolean';
-                          final configuredParam = configuredByRow[param];
-                          final canEdit =
-                              configuredParam != null || localReasoningEnabled;
+                          final configuredParam = configuredByRow[param]!;
                           final l = AppLocalizations.of(context)!;
-                          final group = configuredParam != null
-                              ? l.settingsSectionGeneral
-                              : localReasoningEnabled
-                                  ? l.chatReasoningSettings
-                                  : '${l.chatReasoningSettings} · ${l.providerDisabled}';
-                          final selections = configuredParam != null
-                              ? localConfiguredSelections
-                              : localReasoningSelections;
-                          // Disabling reasoning makes the saved options
-                          // read-only. Keep their switches in sync with the
-                          // selections the user will get on re-enabling.
-                          final showSelection = (canEdit || present != null) &&
-                              (selections[param.paramName]?.isNotEmpty ??
-                                  false);
-                          final currentValue = selections[param.paramName] ??
+                          final group = l.settingsSectionGeneral;
+                          final selections = localConfiguredSelections;
+                          final showSelection =
+                              selections[param.paramName]?.isNotEmpty ?? false;
+                          final currentValue =
+                              selections[param.paramName] ??
                               (param.options.isNotEmpty
                                   ? param.options.first
                                   : '');
@@ -1041,27 +1244,21 @@ void showCustomReasoningParamsPanel({
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                if (present != null &&
-                                    (index == 0 ||
-                                        index ==
-                                            reasoningDisplayParams.length)) ...[
-                                  if (index > 0)
-                                    Divider(
-                                        color: cs.outlineVariant
-                                            .withValues(alpha: .6),
-                                        thickness: .6,
-                                        height: 24),
+                                if (present != null && index == 0) ...[
                                   Padding(
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 6, vertical: 4),
+                                      horizontal: 6,
+                                      vertical: 4,
+                                    ),
                                     child: Semantics(
                                       header: true,
-                                      child: Text(group,
-                                          style: Theme.of(ctx)
-                                              .textTheme
-                                              .bodySmall
-                                              ?.copyWith(
-                                                  color: cs.onSurfaceVariant)),
+                                      child: Text(
+                                        group,
+                                        style: Theme.of(ctx).textTheme.bodySmall
+                                            ?.copyWith(
+                                              color: cs.onSurfaceVariant,
+                                            ),
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -1070,8 +1267,9 @@ void showCustomReasoningParamsPanel({
                                   decoration: BoxDecoration(
                                     color: present != null
                                         ? Colors.transparent
-                                        : cs.surfaceContainerHighest
-                                            .withValues(alpha: 0.5),
+                                        : cs.surfaceContainerHighest.withValues(
+                                            alpha: 0.5,
+                                          ),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   padding: EdgeInsets.symmetric(
@@ -1081,10 +1279,10 @@ void showCustomReasoningParamsPanel({
                                   child: _switchRow(
                                     children: [
                                       Expanded(
-                                          child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
                                             Text(
                                               param.paramName,
                                               style: TextStyle(
@@ -1104,8 +1302,10 @@ void showCustomReasoningParamsPanel({
                                                   color: cs.onSurfaceVariant
                                                       .withValues(alpha: 0.6),
                                                 ),
-                                              )
-                                          ])),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
                                       if (!missingOptions)
                                         Switch(
                                           // 开关状态以已选值是否存在为准（运行时
@@ -1115,75 +1315,51 @@ void showCustomReasoningParamsPanel({
                                           // boolean 类型参数：开 = 'true'，
                                           // 关 = 'false'（无选项也提供开关）。
                                           value: showSelection,
-                                          activeThumbColor:
-                                              present == null || !canEdit
-                                                  ? cs.primary
-                                                  : cs.onPrimary,
-                                          activeTrackColor:
-                                              present == null || !canEdit
-                                                  ? null
-                                                  : cs.primary,
-                                          onChanged: canEdit
-                                              ? (value) {
-                                                  setState(() {
-                                                    if (value) {
-                                                      if (param
-                                                          .options.isNotEmpty) {
-                                                        final selected =
-                                                            selections[param
-                                                                .paramName];
-                                                        if (configuredParam !=
-                                                                null &&
-                                                            !param.options
-                                                                .contains(
-                                                              selected,
-                                                            )) {
-                                                          selections[param
-                                                                  .paramName] =
-                                                              param.options
-                                                                  .first;
-                                                        } else {
-                                                          selections
-                                                              .putIfAbsent(
-                                                            param.paramName,
-                                                            () => param
-                                                                .options.first,
-                                                          );
-                                                        }
-                                                      } else if (param.type ==
-                                                          'boolean') {
-                                                        // 布尔参数：开 →
-                                                        // 'true'（直接写入，
-                                                        // 不走 putIfAbsent
-                                                        // 避免被旧值挡住）
-                                                        selections[param
-                                                                .paramName] =
-                                                            'true';
-                                                      }
-                                                    } else {
-                                                      selections.remove(
-                                                        param.paramName,
-                                                      );
-                                                    }
-                                                  });
-                                                  // Sync the selected-value map
-                                                  // so the chip color and the
-                                                  // API request follow the
-                                                  // switch state.
-                                                  if (configuredParam != null) {
-                                                    onConfiguredCustomParamToggle
-                                                        ?.call(
-                                                      configuredParam,
-                                                      value,
-                                                    );
+                                          activeThumbColor: present == null
+                                              ? cs.primary
+                                              : cs.onPrimary,
+                                          activeTrackColor: present == null
+                                              ? null
+                                              : cs.primary,
+                                          onChanged: (value) {
+                                            setState(() {
+                                              if (value) {
+                                                if (param.options.isNotEmpty) {
+                                                  final selected =
+                                                      selections[param
+                                                          .paramName];
+                                                  if (!param.options.contains(
+                                                    selected,
+                                                  )) {
+                                                    selections[param
+                                                            .paramName] =
+                                                        param.options.first;
                                                   } else {
-                                                    onCustomParamToggle(
-                                                      param,
-                                                      value,
+                                                    selections.putIfAbsent(
+                                                      param.paramName,
+                                                      () => param.options.first,
                                                     );
                                                   }
+                                                } else if (param.type ==
+                                                    'boolean') {
+                                                  // 布尔参数：开 → 'true'（直接写入，
+                                                  // 不走 putIfAbsent 避免被旧值挡住）
+                                                  selections[param.paramName] =
+                                                      'true';
                                                 }
-                                              : null,
+                                              } else {
+                                                selections.remove(
+                                                  param.paramName,
+                                                );
+                                              }
+                                            });
+                                            // Sync the selected-value map so the chip
+                                            // color and API request follow the switch.
+                                            onCustomParamToggle?.call(
+                                              configuredParam,
+                                              value,
+                                            );
+                                          },
                                         ),
                                     ],
                                   ),
@@ -1202,24 +1378,16 @@ void showCustomReasoningParamsPanel({
                                         flat: present != null,
                                         label: option,
                                         selected: isSelected,
-                                        onTap: !canEdit
-                                            ? null
-                                            : () {
-                                                setState(() {
-                                                  selections[param.paramName] =
-                                                      option;
-                                                });
-                                                if (configuredParam != null) {
-                                                  onConfiguredCustomParamChanged
-                                                      ?.call(param.paramName,
-                                                          option);
-                                                } else {
-                                                  onReasoningParamChanged(
-                                                    param.paramName,
-                                                    option,
-                                                  );
-                                                }
-                                              },
+                                        onTap: () {
+                                          setState(() {
+                                            selections[param.paramName] =
+                                                option;
+                                          });
+                                          onCustomParamChanged?.call(
+                                            param.paramName,
+                                            option,
+                                          );
+                                        },
                                       );
                                     }).toList(),
                                   ),
