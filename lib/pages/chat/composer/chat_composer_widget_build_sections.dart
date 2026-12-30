@@ -639,25 +639,32 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
           ),
           Expanded(
             child: SizedBox(
+              key: const ValueKey('chat-input-hit-target'),
               height: inputHeight,
-              child: TextField(
-                controller: _textController,
-                focusNode: _focusNode,
-                readOnly: _sendingSkillMessage,
-                groupId: chatComposerTapRegionGroupId,
-                textInputAction: _isMobile(context)
-                    ? TextInputAction.newline
-                    : TextInputAction.send,
-                textAlign: TextAlign.start,
-                textAlignVertical: TextAlignVertical.center,
-                onChanged: _onTextChanged,
-                minLines: 1,
-                maxLines: 1,
-                decoration: InputDecoration(
-                  isCollapsed: true,
-                  hintText: AppLocalizations.of(context)!.chatMessageHint,
-                  border: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _focusNode.requestFocus,
+                child: Center(
+                  child: TextField(
+                    controller: _textController,
+                    focusNode: _focusNode,
+                    readOnly: _sendingSkillMessage,
+                    groupId: chatComposerTapRegionGroupId,
+                    textInputAction: _isMobile(context)
+                        ? TextInputAction.newline
+                        : TextInputAction.send,
+                    textAlign: TextAlign.start,
+                    textAlignVertical: TextAlignVertical.center,
+                    onChanged: _onTextChanged,
+                    minLines: 1,
+                    maxLines: 1,
+                    decoration: InputDecoration(
+                      isCollapsed: true,
+                      hintText: AppLocalizations.of(context)!.chatMessageHint,
+                      border: InputBorder.none,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                  ),
                 ),
               ),
             ),
