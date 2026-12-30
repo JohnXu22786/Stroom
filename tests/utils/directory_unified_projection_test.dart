@@ -34,15 +34,15 @@ class _FailingRecordDirectoryStore extends DirectoryStore {
   bool _failRecordStat = false;
 
   @override
-  Future<String> write(
+  Future<({String path, String version})> writeAvailableWithVersion(
     String path,
-    Uint8List bytes, {
-    bool replace = false,
-    bool exact = false,
+    Uint8List bytes,
+    DateTime modified, {
+    bool reserveCompanion = false,
   }) async {
-    final written =
-        await super.write(path, bytes, replace: replace, exact: exact);
-    if (written == failPath) _failRecordStat = true;
+    final written = await super.writeAvailableWithVersion(path, bytes, modified,
+        reserveCompanion: reserveCompanion);
+    if (written.path == failPath) _failRecordStat = true;
     return written;
   }
 
@@ -56,6 +56,20 @@ class _FailingRecordDirectoryStore extends DirectoryStore {
     }
     return super.stat(path);
   }
+}
+
+class _SyntheticMediaStore extends DirectoryStore {
+  _SyntheticMediaStore(String base)
+      : super.native('files', documentsPath: base);
+
+  @override
+  bool get canReuseNativeProbes => true;
+
+  @override
+  Future<String?> nativePath(String path) async => 'synthetic/$path';
+
+  @override
+  Future<String> nativeProbeVersion(String nativePath) async => '1:1:1';
 }
 
 void main() {
@@ -82,6 +96,23 @@ void main() {
     }
   });
 
+  test('large media lists reuse recent probes and evict the oldest', () async {
+    final store = _SyntheticMediaStore(base.path);
+    final paths = List.generate(513, (index) => 'clip-$index.avi');
+    var probes = 0;
+    DirectoryLibrary.audioProbeOverrideForTesting = (_) async {
+      probes++;
+      return CatCatchMediaKind.audio;
+    };
+    final classify = DirectoryLibrary.audioOnlySharedContainerPathsForPaths;
+    expect(await classify(store, paths), hasLength(513));
+    expect(probes, 513);
+    expect(await classify(store, paths.skip(1)), hasLength(512));
+    expect(probes, 513);
+    expect(await classify(store, [paths.first]), {paths.first});
+    expect(probes, 514);
+  }, skip: kIsWeb);
+
   test('ambiguous media probes reuse only matching file versions', () async {
     final store = await DirectoryMode.store('files');
     await store.write('clip.avi', Uint8List.fromList([1]));
@@ -107,6 +138,9 @@ void main() {
     );
     expect(probes, Platform.isWindows ? 2 : 1);
     await store.write('note.txt', Uint8List.fromList([1]));
+    final move = await store.planMutation('note.txt', 'other.txt',
+        copy: false, protectedSources: const {});
+    await move.commit(replace: false);
     await DirectoryLibrary.audioOnlySharedContainerPathsForPaths(
         store, ['clip.avi']);
     expect(probes, Platform.isWindows ? 3 : 1);

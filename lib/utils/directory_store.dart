@@ -115,13 +115,41 @@ class DirectoryStore {
   final String? _directory;
   final String? _database;
 
+  static final _watchedDirectories = <String, int>{};
+
+  // Windows exposes creation time instead of change time. Only reuse
+  // probe results there while the same physical directory is watched.
+  bool get canReuseNativeProbes =>
+      !Platform.isWindows || _watchedDirectories.containsKey(_directory);
+
+  Stream<FileSystemEvent> _trackWindowsWatch(
+      String directory, Stream<FileSystemEvent> events) async* {
+    _invalidations.add((root: root, path: ''));
+    _watchedDirectories.update(directory, (count) => count + 1,
+        ifAbsent: () => 1);
+    try {
+      yield* events.handleError((Object error, StackTrace stack) {
+        _invalidations.add((root: root, path: ''));
+        Error.throwWithStackTrace(error, stack);
+      });
+    } finally {
+      final remaining = _watchedDirectories[directory]! - 1;
+      if (remaining == 0) {
+        _watchedDirectories.remove(directory);
+        _invalidations.add((root: root, path: ''));
+      } else {
+        _watchedDirectories[directory] = remaining;
+      }
+    }
+  }
+
   /// Watches changes below this library root on native filesystems. Web
   /// storage has no reliable external watcher and returns null.
   Stream<FileSystemEvent>? watch() {
     final directory = _directory;
     if (directory == null) return null;
     try {
-      return Directory(directory).watch(recursive: true).map((event) {
+      final events = Directory(directory).watch(recursive: true).map((event) {
         void invalidate(String? absolute) {
           final relative = absolute != null && p.isWithin(directory, absolute)
               ? p.split(p.relative(absolute, from: directory)).join('/')
@@ -133,6 +161,9 @@ class DirectoryStore {
         if (event is FileSystemMoveEvent) invalidate(event.destination);
         return event;
       });
+      return Platform.isWindows
+          ? _trackWindowsWatch(directory, events)
+          : events;
     } on FileSystemException {
       return null;
     }

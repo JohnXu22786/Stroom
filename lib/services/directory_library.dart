@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
-import 'dart:io' show Platform;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -179,7 +178,7 @@ class DirectoryLibrary<T extends FileRecord> {
         if (_audioProbeWasInvalidated(scope, epoch)) continue;
         final key = '${store.root}\u0000$nativePath\u0000$path\u0000$version';
         final cached = _audioProbeCache.remove(key);
-        if (cached != null) {
+        if (cached != null && store.canReuseNativeProbes) {
           if (_audioProbeWasInvalidated(scope, epoch)) continue;
           _audioProbeCache[key] = cached;
           if (cached) audioPaths.add(path);
@@ -197,7 +196,7 @@ class DirectoryLibrary<T extends FileRecord> {
         }
         // Windows exposes creation time for FileStat.changed. In-place
         // edits can preserve all three fields while no watcher is active.
-        if (!Platform.isWindows) _audioProbeCache[key] = isAudio;
+        if (store.canReuseNativeProbes) _audioProbeCache[key] = isAudio;
         while (_audioProbeCache.length > _audioProbeCacheLimit) {
           _audioProbeCache.remove(_audioProbeCache.keys.first);
         }
