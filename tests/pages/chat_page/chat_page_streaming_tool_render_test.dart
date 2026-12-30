@@ -132,13 +132,11 @@ Future<void> _sendMessage(WidgetTester tester, String text) async {
   await tester.enterText(find.byType(TextField), text);
   await tester.pump();
   final sendButtons = tester
-      .widgetList<IconButton>(
-        find.widgetWithIcon(IconButton, Icons.arrow_upward_rounded),
-      )
-      .where((b) => b.onPressed != null)
+      .widgetList<InkWell>(find.byKey(const ValueKey('chat-send')))
+      .where((button) => button.onTap != null)
       .toList();
   expect(sendButtons, isNotEmpty, reason: '发送按钮应在输入文本后可用');
-  await tester.tap(find.byWidget(sendButtons.first));
+  await tester.tap(find.byKey(const ValueKey('chat-send')));
   await tester.pump();
   // Let _onMessageSend insert the user message and the textStream
   // placeholder (async controller insertions).
