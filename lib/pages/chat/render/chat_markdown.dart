@@ -747,6 +747,7 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
           }
           markdown(text.length, live: _streaming);
           sharedBody = Column(
+            spacing: 16,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: children,
