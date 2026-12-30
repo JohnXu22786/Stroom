@@ -43,6 +43,8 @@ import '../services/app_log_service.dart';
 import '../services/chat_adapter.dart';
 import '../providers/conversation_provider.dart';
 import '../providers/chat_stream_provider.dart';
+import '../providers/notification_provider.dart';
+import '../services/notification_service.dart' show NotificationSource;
 import '../providers/chat_manager_provider.dart';
 import '../services/chat_stream_manager.dart'
     show ChatStreamManager, StreamResult;
@@ -63,7 +65,9 @@ import 'chat/dialogs/message_save_destination_dialog.dart'
     show MessageSaveDestination, showMessageSaveDestinationDialog;
 import 'message_search_page.dart';
 import 'assistant_selection_page.dart'
-    show ChatTabVisibility, RootRouteVisibilityScope;
+    show ChatTabVisibility,
+        RootRouteVisibilityScope;
+import 'home_page.dart' show AppPage, selectedPageProvider;
 import 'provider_config_page.dart';
 
 import 'chat/chat_types.dart';
@@ -545,6 +549,11 @@ class _ChatPageState extends ConsumerState<ChatPage>
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (mounted) setState(() {});
+  }
+
+  @override
   void didChangeMetrics() {
     super.didChangeMetrics();
     if (!mounted) return;
@@ -601,11 +610,58 @@ class _ChatPageState extends ConsumerState<ChatPage>
 
   @override
   Widget build(BuildContext context) {
+    final activeId = ref.watch(activeConversationIdProvider);
+    final conversations = ref.watch(conversationsProvider);
     final isChatVisible =
-        ChatTabVisibility.of(context) && RootRouteVisibilityScope.of(context);
+        ChatTabVisibility.of(context) &&
+        RootRouteVisibilityScope.of(context) &&
+        ModalRoute.isCurrentOf(context) == true &&
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    ref.listen(activeConversationIdProvider, (previous, next) {
+      if (!isChatVisible || previous == null) return;
+      final visible = ref.read(visibleChatConversationIdsProvider);
+      if (!visible.contains(previous)) return;
+      final updated = Set<String>.of(visible)..remove(previous);
+      if (next != null &&
+          conversations.any((conversation) => conversation.id == next)) {
+        updated.add(next);
+      }
+      ref.read(visibleChatConversationIdsProvider.notifier).state = updated;
+    });
+    ref.listen(selectedPageProvider, (previous, next) {
+      if (next != AppPage.chat) {
+        ref.read(visibleChatConversationIdsProvider.notifier).state = {};
+      }
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final visible = ref.read(visibleChatConversationIdsProvider);
+      final chatVisibleNow =
+          ref.read(selectedPageProvider) == AppPage.chat &&
+              RootRouteVisibilityScope.of(context) &&
+              ModalRoute.isCurrentOf(context) == true &&
+              WidgetsBinding.instance.lifecycleState ==
+                  AppLifecycleState.resumed;
+      final currentId = ref.read(activeConversationIdProvider);
+      final currentConversations = ref.read(conversationsProvider);
+      final next = <String>{};
+      if (chatVisibleNow &&
+          currentId != null &&
+          currentConversations
+              .any((conversation) => conversation.id == currentId)) {
+        next.add(currentId);
+      }
+      if (!setEquals(visible, next)) {
+        ref.read(visibleChatConversationIdsProvider.notifier).state = next;
+      }
+      if (chatVisibleNow && currentId != null && next.contains(currentId)) {
+        unawaited(ref
+            .read(notificationInboxProvider.notifier)
+            .removeTarget(NotificationSource.conversation, currentId));
+      }
+    });
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final activeId = ref.watch(activeConversationIdProvider);
     final streamingConvs = ref.watch(streamingConversationsProvider);
     final isStreaming = activeId != null && streamingConvs.contains(activeId);
     final streamingMsgId =
@@ -641,7 +697,6 @@ class _ChatPageState extends ConsumerState<ChatPage>
     final controller = _controller;
 
     // Get conversation title
-    final conversations = ref.watch(conversationsProvider);
     String title = AppLocalizations.of(context)!.conversationNew;
     String currentDraftText = '';
     List<Attachment> currentDraftAttachments = const [];

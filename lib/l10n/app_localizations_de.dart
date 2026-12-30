@@ -1393,8 +1393,7 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other:
           'Die $count ausgewählten Gespräche löschen? Dies kann nicht rückgängig gemacht werden.',
-      one:
-          'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
+      one: 'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
     );
     return '$_temp0';
   }
@@ -12922,6 +12921,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get notificationInboxOpenTask => 'Aufgabe öffnen';
 
   @override
+  String get notificationConversationReplySuccess =>
+      'Assistent hat geantwortet';
+
+  @override
+  String get notificationConversationReplyFailed => 'Antwort fehlgeschlagen';
+
+  @override
+  String get notificationInboxOpenConversation => 'Unterhaltung öffnen';
+
+  @override
   String get notificationInboxOpenResult => 'Ergebnis öffnen';
 
   @override
@@ -14331,8 +14340,7 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
       locale: localeName,
       other:
           'Die $count ausgewählten Gespräche löschen? Dies kann nicht rückgängig gemacht werden.',
-      one:
-          'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
+      one: 'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
     );
     return '$_temp0';
   }
@@ -23212,6 +23220,19 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   }
 
   @override
+  String notificationGroupSummary(
+    String typeLabel,
+    int completedCount,
+    int failedCount,
+  ) {
+    return '$typeLabel: $completedCount abgeschlossen, $failedCount fehlgeschlagen';
+  }
+
+  @override
+  String get notificationTaskFlowInterrupted =>
+      'Dieser Ablauf wurde unterbrochen und muss manuell wiederhergestellt werden.';
+
+  @override
   String get notificationUnknownError => 'Unbekannter Fehler';
 
   @override
@@ -25845,6 +25866,16 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
 
   @override
   String get notificationInboxOpenTask => 'Aufgabe öffnen';
+
+  @override
+  String get notificationConversationReplySuccess =>
+      'Assistent hat geantwortet';
+
+  @override
+  String get notificationConversationReplyFailed => 'Antwort fehlgeschlagen';
+
+  @override
+  String get notificationInboxOpenConversation => 'Unterhaltung öffnen';
 
   @override
   String get notificationInboxOpenResult => 'Ergebnis öffnen';

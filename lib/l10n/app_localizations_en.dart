@@ -12752,6 +12752,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notificationInboxOpenTask => 'Open task';
 
   @override
+  String get notificationConversationReplySuccess => 'Assistant replied';
+
+  @override
+  String get notificationConversationReplyFailed => 'Reply failed';
+
+  @override
+  String get notificationInboxOpenConversation => 'Open conversation';
+
+  @override
   String get notificationInboxOpenResult => 'Open result';
 
   @override
@@ -22894,6 +22903,19 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   }
 
   @override
+  String notificationGroupSummary(
+    String typeLabel,
+    int completedCount,
+    int failedCount,
+  ) {
+    return '$typeLabel: $completedCount completed, $failedCount failed';
+  }
+
+  @override
+  String get notificationTaskFlowInterrupted =>
+      'This flow was interrupted and needs manual recovery.';
+
+  @override
   String get notificationUnknownError => 'Unknown error';
 
   @override
@@ -25503,6 +25525,15 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get notificationInboxOpenTask => 'Open task';
+
+  @override
+  String get notificationConversationReplySuccess => 'Assistant replied';
+
+  @override
+  String get notificationConversationReplyFailed => 'Reply failed';
+
+  @override
+  String get notificationInboxOpenConversation => 'Open conversation';
 
   @override
   String get notificationInboxOpenResult => 'Open result';

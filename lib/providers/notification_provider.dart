@@ -38,6 +38,10 @@ final taskNotificationTargetsReadyProvider =
 final visibleTaskResultTargetsProvider =
     StateProvider<Set<String>>((ref) => const <String>{});
 
+/// Conversation pages that are the current visible route and selected tab.
+final visibleChatConversationIdsProvider =
+    StateProvider<Set<String>>((ref) => const <String>{});
+
 String notificationTargetVisibilityKey(
   NotificationSource source,
   String targetId,
@@ -170,6 +174,25 @@ class NotificationInboxNotifier
       _enqueue(() async {
         final removed = state
             .where((item) => item.source == source && item.targetId == targetId)
+            .toList(growable: false);
+        if (removed.isEmpty) return;
+        final removedKeys = removed.map((item) => item.identityKey).toSet();
+        final next = state
+            .where((item) => !removedKeys.contains(item.identityKey))
+            .toList(growable: false);
+        await _persist(next);
+        state = List.unmodifiable(next);
+        await _cancelSystemNotifications(removed);
+      });
+
+  Future<void> removeEvent(
+    NotificationSource source,
+    String eventId,
+  ) =>
+      _enqueue(() async {
+        final removed = state
+            .where((item) =>
+                item.source == source && item.eventId == eventId)
             .toList(growable: false);
         if (removed.isEmpty) return;
         final removedKeys = removed.map((item) => item.identityKey).toSet();

@@ -15,6 +15,7 @@ import '../catcatch/models/catcatch_task.dart' as catcatch;
 import '../catcatch/providers/catcatch_provider.dart';
 import '../task_flow/providers/task_flow_execution_provider.dart';
 import '../providers/background_task_provider.dart';
+import '../providers/conversation_provider.dart';
 import '../providers/notification_provider.dart';
 import '../providers/task_provider.dart';
 import '../services/notification_service.dart';
@@ -1575,6 +1576,16 @@ class _NotificationRow extends ConsumerWidget {
                 .watch(catcatchTasksProvider)
                 .where((e) => e.id == payload.targetId)
                 .firstOrNull;
+    final conversationTitle = payload.source == NotificationSource.conversation
+        ? ref
+            .watch(conversationsProvider)
+            .where((conversation) => conversation.id == payload.targetId)
+            .firstOrNull
+            ?.title
+        : null;
+    final safeConversationTitle = conversationTitle?.trim().isNotEmpty == true
+        ? conversationTitle!.trim()
+        : strings.conversationNew;
     final taskFlowReady = ref.watch(taskFlowExecutionRestoreStatusProvider) ==
         FlowExecutionRestoreStatus.ready;
     final flowManaged = taskFlowReady &&
@@ -1671,6 +1682,8 @@ class _NotificationRow extends ConsumerWidget {
       label: Text(
         retry
             ? strings.unifiedTaskRetry
+            : payload.source == NotificationSource.conversation
+                ? strings.notificationInboxOpenConversation
             : result == null
                 ? strings.notificationInboxOpenTask
                 : payload.source == NotificationSource.synthesis
@@ -1712,7 +1725,9 @@ class _NotificationRow extends ConsumerWidget {
                                             fontWeight: FontWeight.w600))),
                             const SizedBox(height: 3),
                             Text(
-                                '${payload.typeLabel} · ${payload.success ? strings.notificationBannerTaskCompletedHeading : strings.notificationBannerTaskFailedHeading}',
+                                payload.source == NotificationSource.conversation
+                                    ? safeConversationTitle
+                                    : '${payload.typeLabel} · ${payload.success ? strings.notificationBannerTaskCompletedHeading : strings.notificationBannerTaskFailedHeading}',
                                 style: theme.textTheme.bodySmall?.copyWith(
                                     color: theme.colorScheme.onSurfaceVariant)),
                           ]))),

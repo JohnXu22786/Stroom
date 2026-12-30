@@ -12425,6 +12425,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get notificationInboxOpenTask => '작업 열기';
 
   @override
+  String get notificationConversationReplySuccess => '어시스턴트가 답변했습니다';
+
+  @override
+  String get notificationConversationReplyFailed => '답변 실패';
+
+  @override
+  String get notificationInboxOpenConversation => '대화 열기';
+
+  @override
   String get notificationInboxOpenResult => '결과 열기';
 
   @override
@@ -22296,6 +22305,18 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   }
 
   @override
+  String notificationGroupSummary(
+    String typeLabel,
+    int completedCount,
+    int failedCount,
+  ) {
+    return '$typeLabel: 완료 $completedCount개, 실패 $failedCount개';
+  }
+
+  @override
+  String get notificationTaskFlowInterrupted => '이 흐름이 중단되어 수동 복구가 필요합니다.';
+
+  @override
   String get notificationUnknownError => '알 수 없는 오류';
 
   @override
@@ -24850,6 +24871,15 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get notificationInboxOpenTask => '작업 열기';
+
+  @override
+  String get notificationConversationReplySuccess => '어시스턴트가 답변했습니다';
+
+  @override
+  String get notificationConversationReplyFailed => '답변 실패';
+
+  @override
+  String get notificationInboxOpenConversation => '대화 열기';
 
   @override
   String get notificationInboxOpenResult => '결과 열기';

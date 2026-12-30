@@ -12951,6 +12951,15 @@ class AppLocalizationsEs extends AppLocalizations {
   String get notificationInboxOpenTask => 'Abrir tarea';
 
   @override
+  String get notificationConversationReplySuccess => 'El asistente respondió';
+
+  @override
+  String get notificationConversationReplyFailed => 'Error en la respuesta';
+
+  @override
+  String get notificationInboxOpenConversation => 'Abrir conversación';
+
+  @override
   String get notificationInboxOpenResult => 'Abrir resultado';
 
   @override
@@ -23268,6 +23277,19 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   }
 
   @override
+  String notificationGroupSummary(
+    String typeLabel,
+    int completedCount,
+    int failedCount,
+  ) {
+    return '$typeLabel: $completedCount completadas, $failedCount fallidas';
+  }
+
+  @override
+  String get notificationTaskFlowInterrupted =>
+      'Este flujo se interrumpió y necesita recuperación manual.';
+
+  @override
   String get notificationUnknownError => 'Error desconocido';
 
   @override
@@ -25905,6 +25927,15 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
 
   @override
   String get notificationInboxOpenTask => 'Abrir tarea';
+
+  @override
+  String get notificationConversationReplySuccess => 'El asistente respondió';
+
+  @override
+  String get notificationConversationReplyFailed => 'Error en la respuesta';
+
+  @override
+  String get notificationInboxOpenConversation => 'Abrir conversación';
 
   @override
   String get notificationInboxOpenResult => 'Abrir resultado';

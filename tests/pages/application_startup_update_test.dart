@@ -8,6 +8,11 @@ import 'package:stroom/application.dart';
 import 'package:stroom/providers/locale_provider.dart';
 import 'package:stroom/providers/update_provider.dart';
 import 'package:stroom/providers/theme_provider.dart';
+import 'package:stroom/pages/chat_page.dart';
+import 'package:stroom/pages/home_page.dart';
+import 'package:stroom/providers/conversation_provider.dart';
+import 'package:stroom/providers/notification_provider.dart';
+import 'package:stroom/services/notification_service.dart';
 
 /// Creates a mock [Dio] that returns the given [jsonResponse] wrapped in
 /// a list (matching the [/releases] array response from the unified endpoint).
@@ -161,6 +166,76 @@ void main() {
   });
 
   group('Application - Startup Update Check', () {
+    testWidgets('conversation notification opens and tracks the matching chat',
+        (tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      SharedPreferences.setMockInitialValues({'data_format_version': 2});
+      final dio = _createMockDio(_githubRelease('v0.2.13'));
+      final container = ProviderContainer(overrides: [
+        themeProvider.overrideWith((ref) => ThemeNotifier()),
+        updateProvider.overrideWith((ref) => UpdateNotifier(dio: dio)),
+        conversationsProvider.overrideWith((ref) {
+          final notifier = ConversationsNotifier(ref);
+          notifier.state = [
+            Conversation(id: 'tap-chat', title: 'Chat'),
+            Conversation(id: 'next-chat', title: 'Next chat'),
+          ];
+          return notifier;
+        }),
+        taskNotificationTargetsReadyProvider.overrideWith((ref) => true),
+      ]);
+      addTearDown(container.dispose);
+      await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: const Application(),
+      ));
+      await tester.pump();
+
+      final navigation = NotificationService().resolveNotificationTarget(
+        const NotificationTapTarget(
+          source: NotificationSource.conversation,
+          targetId: 'tap-chat',
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      final accepted = await navigation;
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(accepted, isTrue);
+      expect(find.byType(ChatPage), findsOneWidget);
+      expect(find.text('Chat'), findsWidgets);
+      expect(
+        container.read(visibleChatConversationIdsProvider),
+        contains('tap-chat'),
+      );
+
+      container.read(activeConversationIdProvider.notifier).state = 'next-chat';
+      expect(
+        container.read(visibleChatConversationIdsProvider),
+        contains('next-chat'),
+      );
+      expect(
+        container.read(visibleChatConversationIdsProvider),
+        isNot(contains('tap-chat')),
+      );
+
+      container.read(selectedPageProvider.notifier).state = AppPage.files;
+      await tester.pumpAndSettle();
+      expect(
+        container.read(visibleChatConversationIdsProvider),
+        isNot(contains('next-chat')),
+      );
+      expect(
+        NotificationService().isTaskResultVisible?.call(
+          NotificationSource.conversation,
+          'next-chat',
+        ),
+        isFalse,
+      );
+    });
+
     testWidgets('post-update restart dialog follows the saved app locale',
         (tester) async {
       addTearDown(() {

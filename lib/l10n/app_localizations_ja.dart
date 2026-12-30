@@ -12434,6 +12434,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get notificationInboxOpenTask => 'タスクを開く';
 
   @override
+  String get notificationConversationReplySuccess => 'アシスタントから返信がありました';
+
+  @override
+  String get notificationConversationReplyFailed => '返信に失敗しました';
+
+  @override
+  String get notificationInboxOpenConversation => '会話を開く';
+
+  @override
   String get notificationInboxOpenResult => '結果を開く';
 
   @override
@@ -22316,6 +22325,18 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   }
 
   @override
+  String notificationGroupSummary(
+    String typeLabel,
+    int completedCount,
+    int failedCount,
+  ) {
+    return '$typeLabel: 完了 $completedCount 件、失敗 $failedCount 件';
+  }
+
+  @override
+  String get notificationTaskFlowInterrupted => 'このフローは中断されました。手動で復旧してください。';
+
+  @override
   String get notificationUnknownError => '不明なエラー';
 
   @override
@@ -24868,6 +24889,15 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get notificationInboxOpenTask => 'タスクを開く';
+
+  @override
+  String get notificationConversationReplySuccess => 'アシスタントから返信がありました';
+
+  @override
+  String get notificationConversationReplyFailed => '返信に失敗しました';
+
+  @override
+  String get notificationInboxOpenConversation => '会話を開く';
 
   @override
   String get notificationInboxOpenResult => '結果を開く';

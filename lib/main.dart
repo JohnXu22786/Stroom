@@ -16,6 +16,7 @@ import 'catcatch/providers/catcatch_provider.dart';
 import 'providers/task_provider.dart';
 import 'providers/background_task_provider.dart';
 import 'providers/notification_provider.dart';
+import 'providers/conversation_provider.dart';
 import 'pages/unified_task_list/task_session_tracker.dart';
 import 'task_flow/providers/task_flow_provider.dart';
 import 'task_flow/providers/task_flow_execution_provider.dart';
@@ -136,6 +137,8 @@ final catcatchStartupProvider = FutureProvider<void>((ref) async {
       .expand((flow) => flow.subTasks)
       .map((step) => step.subTaskId)
       .toSet();
+  // Conversation notification targets must be restored before inbox pruning.
+  await ref.read(conversationsInitialLoadProvider.future);
   await ref.read(notificationInboxProvider.notifier).load(
     validTaskIds:
         ref.read(backgroundTasksProvider).map((task) => task.id).toSet(),

@@ -24,6 +24,7 @@ import 'chat_adapter.dart';
 import 'chat_protocol.dart' show rebuildToolResultText;
 import 'attachment_storage.dart';
 import 'chat_service.dart' show ChatService;
+import 'notification_service.dart';
 import 'context_manager.dart';
 import 'chat_retry_policy.dart'
     show
@@ -73,6 +74,7 @@ class ChatStreamManager {
 
   // ── Per-conversation stream states ──
   final Map<String, _ConversationStreamState> _streams = {};
+  final Map<String, Object> _latestStreamGeneration = {};
   final Map<String, Future<bool> Function(ChatMessage)>
       _pendingContinuationHandlers = {};
   final Map<String, int> _titleGenerationByConversation = {};
@@ -349,6 +351,7 @@ class ChatStreamManager {
     Map<String, String> reasoningParamValues = const {},
     Map<String, String>? customParamValues,
     String? streamingMsgId,
+    bool userInitiated = false,
     Assistant? assistant,
     ProviderEntriesState? entriesStateOverride,
   }) async {
@@ -380,8 +383,14 @@ class ChatStreamManager {
     // ALL synchronous setup must happen BEFORE the first await so
     // that isStreaming / isStreamingFor are correct immediately.
     final resultCompleter = Completer<StreamResult>();
-    final state = _ConversationStreamState(convId: convId)
-      ..resultCompleter = resultCompleter;
+    final generationToken = Object();
+    _latestStreamGeneration[convId] = generationToken;
+    final state = _ConversationStreamState(
+      convId: convId,
+      generationToken: generationToken,
+    )
+      ..resultCompleter = resultCompleter
+      ..userInitiated = userInitiated;
     state.onContinuation = _pendingContinuationHandlers.remove(convId);
     state.history = List.from(history);
     state.historyOnSuccess = historyOnSuccess == null

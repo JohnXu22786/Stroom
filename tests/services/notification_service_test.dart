@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -23,6 +24,13 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
+    NotificationService()
+      ..onNotificationEvent = null
+      ..onInAppNotification = null
+      ..onNotificationTargetReplaced = null
+      ..onNotificationEventDiscarded = null
+      ..isTaskResultVisible = null
+      ..isConversationTargetValid = null;
     shownIds.clear();
     cancelledIds.clear();
     shownNotifications.clear();
@@ -446,6 +454,207 @@ void main() {
             !item['title'].toString().contains('Private') &&
             !item['body'].toString().contains('Private')),
         isTrue);
+  });
+
+  test('conversation completion is suppressed only for the visible chat', () async {
+    TestWidgetsFlutterBinding.ensureInitialized()
+        .handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final service = NotificationService();
+    await service.initialize();
+    await service.setInAppEnabled(true);
+    final delivered = <String>[];
+    service.onNotificationEvent = (payload, announce) {
+      delivered.add(payload.targetId);
+      return NotificationEventResult.stored;
+    };
+    service.isTaskResultVisible = (source, targetId) =>
+        source == NotificationSource.conversation && targetId == 'visible';
+
+    await service.showNotification(
+      source: NotificationSource.conversation,
+      targetId: 'visible',
+      eventId: 'reply-1',
+      title: 'Private conversation',
+      typeLabel: 'New reply',
+      success: true,
+    );
+    await service.showNotification(
+      source: NotificationSource.conversation,
+      targetId: 'left',
+      eventId: 'reply-2',
+      title: 'Private conversation',
+      typeLabel: 'New reply',
+      success: false,
+    );
+
+    expect(delivered, ['left']);
+    expect(shownNotifications, isEmpty);
+  });
+
+  test('conversation opened during inbox persistence is suppressed', () async {
+    TestWidgetsFlutterBinding.ensureInitialized()
+        .handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final service = NotificationService();
+    await service.initialize();
+    await service.setInAppEnabled(true);
+    var visible = false;
+    final handlerStarted = Completer<void>();
+    final releaseHandler = Completer<void>();
+    final removedTargets = <String>[];
+    final announced = <String>[];
+    service.isTaskResultVisible = (source, targetId) =>
+        source == NotificationSource.conversation && visible;
+    service.onNotificationEvent = (payload, announce) async {
+      handlerStarted.complete();
+      await releaseHandler.future;
+      return NotificationEventResult.stored;
+    };
+    service.onNotificationTargetReplaced = (source, targetId) async {
+      removedTargets.add(targetId);
+    };
+    service.onInAppNotification = (payload) => announced.add(payload.targetId);
+
+    final delivery = service.showNotification(
+      source: NotificationSource.conversation,
+      targetId: 'opened-chat',
+      eventId: 'reply-4',
+      title: 'New notifications',
+      typeLabel: 'Conversations',
+      success: true,
+    );
+    await handlerStarted.future;
+    visible = true;
+    releaseHandler.complete();
+    await delivery;
+
+    expect(removedTargets, ['opened-chat']);
+    expect(announced, isEmpty);
+    expect(shownNotifications, isEmpty);
+  });
+
+  test('backgrounding during inbox persistence delivers an OS notification',
+      () async {
+    TestWidgetsFlutterBinding.ensureInitialized()
+        .handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    SharedPreferences.setMockInitialValues({
+      'notifications_enabled': true,
+      'in_app_notifications_enabled': true,
+    });
+    final service = NotificationService();
+    await service.initialize();
+    await service.setInAppEnabled(true);
+    final handlerStarted = Completer<void>();
+    final releaseHandler = Completer<void>();
+    final announced = <String>[];
+    service.isTaskResultVisible = (_, _) => false;
+    service.onNotificationEvent = (payload, announce) async {
+      handlerStarted.complete();
+      await releaseHandler.future;
+      return NotificationEventResult.stored;
+    };
+    service.onInAppNotification = (payload) => announced.add(payload.targetId);
+
+    final delivery = service.showNotification(
+      source: NotificationSource.conversation,
+      targetId: 'backgrounded-chat',
+      eventId: 'reply-5',
+      title: 'New notifications',
+      typeLabel: 'Conversations',
+      success: true,
+    );
+    await handlerStarted.future;
+    TestWidgetsFlutterBinding.ensureInitialized()
+        .handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    releaseHandler.complete();
+    await delivery;
+
+    expect(announced, isEmpty);
+    expect(shownNotifications, hasLength(1));
+    expect(shownNotifications.single['body'], 'New notifications');
+  });
+
+  test('stale stream generation is discarded after inbox persistence', () async {
+    TestWidgetsFlutterBinding.ensureInitialized()
+        .handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    SharedPreferences.setMockInitialValues({
+      'notifications_enabled': true,
+      'in_app_notifications_enabled': true,
+    });
+    final service = NotificationService();
+    await service.initialize();
+    var current = true;
+    final handlerStarted = Completer<void>();
+    final releaseHandler = Completer<void>();
+    final discarded = <String>[];
+    final announced = <String>[];
+    service.isTaskResultVisible = (_, _) => false;
+    service.onNotificationEvent = (payload, announce) async {
+      handlerStarted.complete();
+      await releaseHandler.future;
+      return NotificationEventResult.stored;
+    };
+    service.onNotificationEventDiscarded = (payload) async {
+      discarded.add(payload.eventId);
+    };
+    service.onInAppNotification = (payload) => announced.add(payload.eventId);
+
+    final delivery = service.showNotification(
+      source: NotificationSource.conversation,
+      targetId: 'reused-chat',
+      eventId: 'old-reply',
+      title: 'Assistant replied',
+      typeLabel: 'Chat',
+      success: true,
+      isEventCurrent: () => current,
+    );
+    await handlerStarted.future;
+    current = false;
+    releaseHandler.complete();
+    await delivery;
+
+    expect(discarded, ['old-reply']);
+    expect(announced, isEmpty);
+    expect(shownNotifications, isEmpty);
+  });
+
+  test('deleted conversation is revalidated before OS delivery', () async {
+    TestWidgetsFlutterBinding.ensureInitialized()
+        .handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    SharedPreferences.setMockInitialValues({
+      'notifications_enabled': true,
+      'in_app_notifications_enabled': true,
+    });
+    final service = NotificationService();
+    await service.initialize();
+    var targetExists = true;
+    final handlerStarted = Completer<void>();
+    final releaseHandler = Completer<void>();
+    final removedTargets = <String>[];
+    service.isConversationTargetValid = (_) => targetExists;
+    service.onNotificationEvent = (payload, announce) async {
+      handlerStarted.complete();
+      await releaseHandler.future;
+      return NotificationEventResult.stored;
+    };
+    service.onNotificationTargetReplaced = (source, targetId) async {
+      removedTargets.add(targetId);
+    };
+
+    final delivery = service.showNotification(
+      source: NotificationSource.conversation,
+      targetId: 'deleted-chat',
+      eventId: 'reply-3',
+      title: 'New notifications',
+      typeLabel: 'Conversations',
+      success: true,
+    );
+    await handlerStarted.future;
+    targetExists = false;
+    releaseHandler.complete();
+    await delivery;
+
+    expect(removedTargets, ['deleted-chat']);
+    expect(shownNotifications, isEmpty);
   });
 
   test('background OS delivery survives inbox persistence failure', () async {

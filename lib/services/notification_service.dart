@@ -182,10 +182,16 @@ class NotificationService {
   Future<void> Function(NotificationSource source, String targetId)?
       onNotificationTargetReplaced;
 
+  Future<void> Function(NotificationPayload payload)?
+      onNotificationEventDiscarded;
+
   /// Returns true only while the matching terminal task result is expanded
   /// and intersects the visible task list.
   bool Function(NotificationSource source, String targetId)?
       isTaskResultVisible;
+
+  /// Validates a conversation target again after asynchronous notification work.
+  bool Function(String conversationId)? isConversationTargetValid;
 
   set onNotificationTap(
     NotificationNavigationResolver? handler,
@@ -468,10 +474,12 @@ class NotificationService {
     String? error,
     DateTime? occurredAt,
     bool silent = false,
+    bool Function()? isEventCurrent,
   }) async {
     final inAppEnabled = await isInAppEnabled;
     final systemEnabled = await isEnabled;
     if (!inAppEnabled && !systemEnabled) return;
+    if (!_isNotificationEventCurrent(source, targetId, isEventCurrent)) return;
 
     final eventTime = occurredAt ?? DateTime.now();
     final payload = NotificationPayload(
@@ -500,7 +508,7 @@ class NotificationService {
       return;
     }
 
-    final foreground =
+    var foreground =
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     if (foreground && isTaskResultVisible?.call(source, targetId) == true) {
       try {
@@ -517,9 +525,39 @@ class NotificationService {
       final result =
           await _notificationEventHandler?.call(payload, foreground) ??
               NotificationEventResult.persistenceFailed;
+      foreground =
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+      if (!_isNotificationTargetCurrent(source, targetId)) {
+        try {
+          await onNotificationTargetReplaced?.call(source, targetId);
+        } catch (_) {}
+        await cancelSystemNotificationsForTarget(source, targetId);
+        return;
+      }
+      if (!_isNotificationEventCurrent(source, targetId, isEventCurrent)) {
+        try {
+          await onNotificationEventDiscarded?.call(payload);
+        } catch (_) {}
+        await cancelSystemNotificationForIdentity(source, eventId);
+        return;
+      }
+      // Inbox persistence can await disk work while the user opens the target
+      // conversation. Recheck visibility before emitting any foreground alert.
+      if (foreground &&
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+          isTaskResultVisible?.call(source, targetId) == true) {
+        try {
+          await onNotificationTargetReplaced?.call(source, targetId);
+        } catch (_) {}
+        await cancelSystemNotificationsForTarget(source, targetId);
+        return;
+      }
       if (result == NotificationEventResult.duplicate) {
         if (!foreground && systemEnabled)
-          await _showSystemNotification(payload);
+          await _showSystemNotification(
+            payload,
+            isEventCurrent: isEventCurrent,
+          );
         return;
       }
       if (foreground && result == NotificationEventResult.stored) {
@@ -528,19 +566,53 @@ class NotificationService {
       if (result == NotificationEventResult.persistenceFailed &&
           !foreground &&
           systemEnabled) {
-        await _showSystemNotification(payload);
+        await _showSystemNotification(
+          payload,
+          isEventCurrent: isEventCurrent,
+        );
         return;
       }
     }
-    if ((!foreground || !inAppEnabled) && systemEnabled) {
+    if ((!foreground || !inAppEnabled) &&
+        systemEnabled &&
+        _isNotificationEventCurrent(source, targetId, isEventCurrent)) {
       // Background and minimized apps only use the OS channel. Foreground
       // in-app delivery never duplicates the same event as an OS alert.
-      await _showSystemNotification(payload);
+      await _showSystemNotification(
+        payload,
+        isEventCurrent: isEventCurrent,
+      );
     }
   }
 
-  Future<void> _showSystemNotification(NotificationPayload payload) async {
-    if (_plugin == null || !_initialized) return;
+  bool _isNotificationTargetCurrent(
+    NotificationSource source,
+    String targetId,
+  ) =>
+      source != NotificationSource.conversation ||
+      isConversationTargetValid?.call(targetId) != false;
+
+  bool _isNotificationEventCurrent(
+    NotificationSource source,
+    String targetId,
+    bool Function()? isEventCurrent,
+  ) =>
+      _isNotificationTargetCurrent(source, targetId) &&
+      isEventCurrent?.call() != false;
+
+  Future<void> _showSystemNotification(
+    NotificationPayload payload, {
+    bool Function()? isEventCurrent,
+  }) async {
+    if (_plugin == null ||
+        !_initialized ||
+        !_isNotificationEventCurrent(
+          payload.source,
+          payload.targetId,
+          isEventCurrent,
+        )) {
+      return;
+    }
 
     int? reservedNotificationId;
     try {
@@ -625,6 +697,17 @@ class NotificationService {
       if (!claimed) return;
       for (final oldId in replacedNotificationIds) {
         await _plugin!.cancel(id: oldId);
+      }
+      if (!_isNotificationEventCurrent(
+        payload.source,
+        payload.targetId,
+        isEventCurrent,
+      )) {
+        await cancelSystemNotificationForIdentity(
+          payload.source,
+          payload.eventId,
+        );
+        return;
       }
       await _plugin!.show(
         id: notificationId,

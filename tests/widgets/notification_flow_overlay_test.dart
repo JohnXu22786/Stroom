@@ -6,6 +6,7 @@ import 'package:stroom/catcatch/models/catcatch_task.dart' as catcatch;
 import 'package:stroom/catcatch/providers/catcatch_provider.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/providers/background_task_provider.dart';
+import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/providers/notification_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/providers/task_provider.dart';
@@ -342,7 +343,16 @@ void main() {
 
   testWidgets('typed inbox actions use the navigation resolver',
       (tester) async {
-    final container = await _pumpOverlay(tester);
+    final container = await _pumpOverlay(
+      tester,
+      providerContainer: ProviderContainer(overrides: [
+        conversationsProvider.overrideWith((ref) {
+          final notifier = ConversationsNotifier(ref);
+          notifier.state = [Conversation(id: 'conversation-9', title: 'Chat')];
+          return notifier;
+        }),
+      ]),
+    );
     NotificationTapTarget? resolvedTarget;
     NotificationService().onNotificationTap = (target) async {
       resolvedTarget = target;
@@ -358,7 +368,7 @@ void main() {
         targetId: 'conversation-9',
         resultId: 'run-4',
         type: NotificationType.taskCompleted,
-        title: 'Conversation complete',
+        title: 'Assistant replied',
         typeLabel: 'Conversation',
         createdAt: DateTime.utc(2026, 2, 1),
       ),
@@ -366,7 +376,9 @@ void main() {
     await _waitForBall(tester);
     await tester.tap(find.byIcon(Icons.notifications_active));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Open task'));
+    expect(find.text('Assistant replied'), findsOneWidget);
+    expect(find.text('Chat'), findsOneWidget);
+    await tester.tap(find.text('Open conversation'));
     await tester.pumpAndSettle();
 
     expect(resolvedTarget?.source, NotificationSource.conversation);

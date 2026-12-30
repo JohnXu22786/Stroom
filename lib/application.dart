@@ -21,6 +21,7 @@ import 'providers/theme_provider.dart';
 import 'providers/locale_provider.dart';
 import 'providers/update_provider.dart';
 import 'providers/notification_provider.dart';
+import 'providers/conversation_provider.dart';
 import 'providers/background_task_provider.dart';
 import 'catcatch/providers/catcatch_provider.dart';
 import 'providers/task_provider.dart';
@@ -142,13 +143,26 @@ class _ApplicationState extends ConsumerState<Application>
         return NotificationEventResult.persistenceFailed;
       }
     };
-    notifications.isTaskResultVisible = (source, targetId) => ref
-        .read(visibleTaskResultTargetsProvider)
-        .contains(notificationTargetVisibilityKey(source, targetId));
+    notifications.isConversationTargetValid = (conversationId) => ref
+        .read(conversationsProvider)
+        .any((conversation) => conversation.id == conversationId);
+    notifications.isTaskResultVisible = (source, targetId) =>
+        source == NotificationSource.conversation
+            ? ref.read(visibleChatConversationIdsProvider).contains(targetId) &&
+                ref.read(activeConversationIdProvider) == targetId &&
+                ref.read(selectedPageProvider) == AppPage.chat
+            : ref
+                .read(visibleTaskResultTargetsProvider)
+                .contains(notificationTargetVisibilityKey(source, targetId));
     notifications.onNotificationTargetReplaced = (source, targetId) =>
         ref.read(notificationInboxProvider.notifier).removeTarget(
               source,
               targetId,
+            );
+    notifications.onNotificationEventDiscarded = (payload) =>
+        ref.read(notificationInboxProvider.notifier).removeEvent(
+              payload.source,
+              payload.eventId,
             );
     notifications.onNotificationTap = _openSystemNotification;
   }
@@ -161,6 +175,7 @@ class _ApplicationState extends ConsumerState<Application>
           NotificationSource.synthesis,
           NotificationSource.catCatch,
           NotificationSource.taskFlow,
+          NotificationSource.conversation,
         }.contains(target.source) ||
         !_hasNotificationTarget(target)) {
       return false;
@@ -177,6 +192,38 @@ class _ApplicationState extends ConsumerState<Application>
         return;
       }
       try {
+        if (target.source == NotificationSource.conversation) {
+          if (ref
+              .read(visibleChatConversationIdsProvider)
+              .contains(target.targetId)) {
+            accepted.complete(true);
+            return;
+          }
+          if (!ref
+              .read(conversationsProvider)
+              .any((item) => item.id == target.targetId)) {
+            accepted.complete(false);
+            return;
+          }
+          ref.read(activeConversationIdProvider.notifier).state =
+              target.targetId;
+          ref.read(selectedPageProvider.notifier).state = AppPage.chat;
+          unawaited(navigator.pushNamed<void>('/chat'));
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) {
+                accepted.complete(false);
+                return;
+              }
+              accepted.complete(ref
+                  .read(visibleChatConversationIdsProvider)
+                  .contains(target.targetId));
+            });
+            WidgetsBinding.instance.ensureVisualUpdate();
+          });
+          WidgetsBinding.instance.ensureVisualUpdate();
+          return;
+        }
         unawaited(navigator.push<void>(
           MaterialPageRoute<void>(
             builder: (_) => UnifiedTaskListPage(
@@ -235,6 +282,10 @@ class _ApplicationState extends ConsumerState<Application>
       NotificationSource.taskFlow: ref
           .read(taskFlowExecutionsProvider)
           .map((execution) => execution.id)
+          .toSet(),
+      NotificationSource.conversation: ref
+          .read(conversationsProvider)
+          .map((conversation) => conversation.id)
           .toSet(),
     };
   }
@@ -306,8 +357,10 @@ class _ApplicationState extends ConsumerState<Application>
     NotificationService()
       ..onNotificationEvent = null
       ..onNotificationTargetReplaced = null
+      ..onNotificationEventDiscarded = null
       ..onNotificationTap = null
-      ..isTaskResultVisible = null;
+      ..isTaskResultVisible = null
+      ..isConversationTargetValid = null;
     _macOSMenuService?.dispose();
     WidgetsBinding.instance.removeObserver(this);
     startupReadyNotifier.removeListener(_onStartupReady);
@@ -554,6 +607,16 @@ class _ApplicationState extends ConsumerState<Application>
       if (!ready) return;
       _retainNotificationTargets();
       unawaited(NotificationService().retryPendingNotificationTap());
+    });
+    ref.listen(conversationsProvider, (previous, conversations) {
+      if (ref.read(taskNotificationTargetsReadyProvider) &&
+          !_sameTaskIds(
+            previous,
+            conversations,
+            (conversation) => conversation.id,
+          )) {
+        _retainNotificationTargets();
+      }
     });
     ref.listen(backgroundTasksProvider, (previous, tasks) {
       if (ref.read(taskNotificationTargetsReadyProvider) &&

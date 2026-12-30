@@ -12861,6 +12861,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get notificationInboxOpenTask => 'فتح المهمة';
 
   @override
+  String get notificationConversationReplySuccess => 'ردّ المساعد';
+
+  @override
+  String get notificationConversationReplyFailed => 'فشل الرد';
+
+  @override
+  String get notificationInboxOpenConversation => 'فتح المحادثة';
+
+  @override
   String get notificationInboxOpenResult => 'فتح النتيجة';
 
   @override
@@ -23107,6 +23116,19 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   }
 
   @override
+  String notificationGroupSummary(
+    String typeLabel,
+    int completedCount,
+    int failedCount,
+  ) {
+    return '$typeLabel: اكتمل $completedCount، فشل $failedCount';
+  }
+
+  @override
+  String get notificationTaskFlowInterrupted =>
+      'توقف هذا التدفق ويلزم استرداده يدويًا.';
+
+  @override
   String get notificationUnknownError => 'خطأ غير معروف';
 
   @override
@@ -25721,6 +25743,15 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get notificationInboxOpenTask => 'فتح المهمة';
+
+  @override
+  String get notificationConversationReplySuccess => 'ردّ المساعد';
+
+  @override
+  String get notificationConversationReplyFailed => 'فشل الرد';
+
+  @override
+  String get notificationInboxOpenConversation => 'فتح المحادثة';
 
   @override
   String get notificationInboxOpenResult => 'فتح النتيجة';
