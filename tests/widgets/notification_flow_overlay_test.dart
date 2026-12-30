@@ -216,11 +216,11 @@ void main() {
 
     await tester.pump(const Duration(seconds: 3));
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.byKey(const ValueKey('notification-banner-panel')),
-        findsOneWidget,
+    expect(
+        find.byKey(const ValueKey('notification-banner-panel')), findsOneWidget,
         reason: 'opening the banner cancels any pending island reminder');
-    expect(find.byKey(const ValueKey('notification-island-status')),
-        findsNothing);
+    expect(
+        find.byKey(const ValueKey('notification-island-status')), findsNothing);
     expect(container.read(notificationInboxProvider), hasLength(3));
   });
 
@@ -985,10 +985,12 @@ void main() {
     expect(tester.takeException(), isNull);
     final islandStatus =
         find.byKey(const ValueKey('notification-island-status'));
-    final island = find.ancestor(
-      of: islandStatus,
-      matching: find.byType(AnimatedContainer),
-    ).first;
+    final island = find
+        .ancestor(
+          of: islandStatus,
+          matching: find.byType(AnimatedContainer),
+        )
+        .first;
     final islandRect = tester.getRect(island);
     await tester.tap(islandStatus);
     await tester.pump();
