@@ -737,7 +737,8 @@ void main() {
     );
     expect(targets[NotificationSource.catCatch], contains('flow-child'));
     expect(targets[NotificationSource.catCatch], contains('group-parent'));
-    expect(targets[NotificationSource.catCatch], isNot(contains('group-child')));
+    expect(
+        targets[NotificationSource.catCatch], isNot(contains('group-child')));
     expect(targets[NotificationSource.backgroundTask], contains('flow-child'));
     expect(targets[NotificationSource.synthesis], contains('flow-synthesis'));
     expect(targets[NotificationSource.taskFlow], contains('parent'));
