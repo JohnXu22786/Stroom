@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:open_intelligent_ui_core/open_intelligent_ui_core.dart';
 import 'package:stroom/widgets/intelligent_ui/intelligent_ui_block.dart';
 
 void main() {
@@ -51,6 +52,67 @@ void main() {
     expect(find.text('A small report'), findsOneWidget);
     expect(find.text('Ready'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('uses theme-aware outlined component colors in both themes', (
+    tester,
+  ) async {
+    for (final brightness in Brightness.values) {
+      final scheme = ColorScheme.fromSeed(
+        seedColor: Colors.teal,
+        brightness: brightness,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          key: ValueKey(brightness),
+          theme: ThemeData(colorScheme: scheme),
+          darkTheme: ThemeData(colorScheme: scheme),
+          themeMode: brightness == Brightness.dark
+              ? ThemeMode.dark
+              : ThemeMode.light,
+          home: const Scaffold(
+            body: IntelligentUiBlock(
+              source: 'root = Col([Card([Text("Card")]), Button("Outline", {variant: "outline"})])',
+              scopeId: 'theme-outline',
+              enabled: true,
+              complete: true,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final scope = tester.widget<OpenUiThemeScope>(
+        find.byType(OpenUiThemeScope).last,
+      );
+      final expectedBorder = scheme.onSurface.withValues(
+        alpha: brightness == Brightness.dark ? 0.20 : 0.16,
+      );
+      final expectedStrongBorder = scheme.onSurface.withValues(
+        alpha: brightness == Brightness.dark ? 0.28 : 0.24,
+      );
+      expect(scope.theme.styleOf('Card', 'outline').border, expectedBorder);
+      expect(
+        scope.theme.styleOf('Button', 'outline').border,
+        expectedStrongBorder,
+      );
+      expect(
+        find.ancestor(
+          of: find.text('Card'),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Container &&
+                widget.decoration is BoxDecoration &&
+                (widget.decoration! as BoxDecoration).border?.top.color ==
+                    expectedBorder,
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Card'), findsOneWidget);
+      expect(find.text('Outline'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('disabled history displays selectable source without controls', (

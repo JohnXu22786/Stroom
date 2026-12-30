@@ -128,33 +128,44 @@ class _IntelligentUiBlockState extends State<IntelligentUiBlock> {
     }
     final material = Theme.of(context);
     final colors = material.colorScheme;
-    final openTheme =
-        (colors.brightness == Brightness.dark
-                ? OpenUiTheme.dark
-                : OpenUiTheme.light)
-            .copyWith(
-              canvas: colors.surface,
-              ink: colors.onSurface,
-              onInk: colors.surface,
-              muted: colors.onSurface.withValues(alpha: 0.6),
-              accent: colors.primary,
-              onAccent: colors.onPrimary,
-              status: {
-                ...(colors.brightness == Brightness.dark
-                    ? OpenUiTheme.dark.status
-                    : OpenUiTheme.light.status),
-                'info': colors.onSurface,
-                'danger': colors.error,
-              },
-              statusSoft: {
-                ...(colors.brightness == Brightness.dark
-                    ? OpenUiTheme.dark.statusSoft
-                    : OpenUiTheme.light.statusSoft),
-                'info': colors.onSurface.withValues(alpha: 0.06),
-                'danger': colors.errorContainer,
-              },
-              fontFamily: material.textTheme.bodyMedium?.fontFamily,
-            );
+    final isDark = colors.brightness == Brightness.dark;
+    final defaultOutline = colors.onSurface.withValues(
+      alpha: isDark ? 0.20 : 0.16,
+    );
+    final strongOutline = colors.onSurface.withValues(
+      alpha: isDark ? 0.28 : 0.24,
+    );
+    final openTheme = (isDark ? OpenUiTheme.dark : OpenUiTheme.light).copyWith(
+      canvas: colors.surface,
+      ink: colors.onSurface,
+      onInk: colors.surface,
+      muted: colors.onSurface.withValues(alpha: 0.6),
+      accent: colors.primary,
+      onAccent: colors.onPrimary,
+      status: {
+        ...(colors.brightness == Brightness.dark
+            ? OpenUiTheme.dark.status
+            : OpenUiTheme.light.status),
+        'info': colors.onSurface,
+        'danger': colors.error,
+      },
+      statusSoft: {
+        ...(isDark
+            ? OpenUiTheme.dark.statusSoft
+            : OpenUiTheme.light.statusSoft),
+        'info': colors.onSurface.withValues(alpha: 0.06),
+        'danger': colors.errorContainer,
+      },
+      components: {
+        ...(isDark
+            ? OpenUiTheme.dark.components
+            : OpenUiTheme.light.components),
+        'Card.outline': OpenUiComponentStyle(border: defaultOutline),
+        'Button.outline': OpenUiComponentStyle(border: strongOutline),
+        'Table': OpenUiComponentStyle(border: defaultOutline),
+      },
+      fontFamily: material.textTheme.bodyMedium?.fontFamily,
+    );
     return OpenUiThemeScope(
       theme: openTheme,
       child: OpenUiView(
