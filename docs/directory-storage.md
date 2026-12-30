@@ -51,20 +51,28 @@ permission is required.
 The media and text library facades produce transient UI records from directory
 entries. In legacy directory mode, each facade reads its own root. After unified
 cutover, `pictures`, `videos`, `texts`, and `tts_audio` are logical aliases for
-the shared `files` root on both native and Web; Web keys use
-`files/<relative-path>`. `attachments` stays separate. Records keep exact
-root-relative IDs and storage paths. For new producers, call the facade's
-`library.save(folder, name, format, bytes)` and keep the returned record.
-Resolve its ID again for native playback or Web export. Renames, moves, deletes,
-and text edits route through the canonical root and publish path changes to task
-references; a null target means deletion. Match the whole path or a
+the shared `files` root on both native and Web. Web DirectoryStore keys use
+`files/<relative-path>`, while a Web task output resolved through a typed
+library can retain an alias such as `texts/<relative-path>`. DirectoryMode
+resolves either prefix to the shared root. On canonical `files` move events,
+`TaskReferences` updates task paths while preserving a typed prefix where the
+task uses one. Text edits are also published under the canonical root and apply
+the existing content/version update to text-task references. `attachments`
+stays separate. Records keep exact root-relative IDs and storage paths. For new
+producers, call the facade's `library.save(folder, name, format, bytes)` and
+keep the returned record.
+Resolve its ID again for native playback or Web export. Renames, moves, and
+deletes use the canonical root and publish file path changes to task references;
+a null target means deletion. Match the whole path or a
 slash-delimited subtree.
 
 The `.mov`, `.flv`, `.avi`, `.mpeg`, and `.mpg` extensions can hold audio or
-video, so they do not select a typed root from the suffix alone. Native open
-uses a bounded local content probe and falls back to the system opener when it
-cannot identify a supported media kind. Web open routes these ambiguous
-containers to the browser video viewer without a native file probe.
+video, so they do not select a typed root from the suffix alone. Native
+directory-backed lists and projected actions use a bounded local content probe
+to classify confirmed audio-only files into the audio view; an unknown or
+unavailable probe keeps the extension-based video classification. Native open
+uses the same probe and video fallback. Web skips native probing and routes
+these ambiguous containers to the browser video viewer.
 
 For audio, optional source text for `lessons/one.wav` lives in
 `lessons/one.wav.txt` as UTF-8. The audio library reserves `.txt` for these
