@@ -143,7 +143,8 @@ void main() {
     await tester.tap(find.byIcon(Icons.notifications_active));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 180));
-    final openingRect = tester.getRect(find.byKey(const ValueKey('notification-surface-morph')));
+    final openingRect = tester
+        .getRect(find.byKey(const ValueKey('notification-surface-morph')));
     expect(openingRect.width, greaterThan(ballRect.width));
     expect(openingRect.width, lessThan(tester.view.physicalSize.width));
     expect(find.byIcon(Icons.notifications_active), findsOneWidget);
@@ -154,26 +155,59 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Motion check'), findsOneWidget);
-    final bannerRect = tester.getRect(find.byKey(const ValueKey('notification-banner-panel')));
+    final bannerRect =
+        tester.getRect(find.byKey(const ValueKey('notification-banner-panel')));
     expect(bannerRect.height, closeTo(endingMorphRect.height, 2));
     await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 175));
-    final collapsingRect = tester.getRect(find.byKey(const ValueKey('notification-surface-morph')));
+    final collapsingRect = tester
+        .getRect(find.byKey(const ValueKey('notification-surface-morph')));
     expect(collapsingRect.width, lessThan(tester.view.physicalSize.width - 32));
-    expect(find.byKey(const ValueKey('notification-surface-morph')), findsOneWidget);
+    expect(find.byKey(const ValueKey('notification-surface-morph')),
+        findsOneWidget);
     expect(find.byIcon(Icons.keyboard_arrow_up), findsOneWidget);
     expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 180));
-    expect(find.byKey(const ValueKey('notification-surface-morph')), findsNothing);
+    expect(
+        find.byKey(const ValueKey('notification-surface-morph')), findsNothing);
     expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a second arrival never overflows a narrow island', (tester) async {
-    final container = await _pumpOverlay(tester, viewport: const Size(240, 480));
+  testWidgets('multi-message surface stays clipped through fine motion frames',
+      (
+    tester,
+  ) async {
+    final container =
+        await _pumpOverlay(tester, viewport: const Size(360, 720));
+    await _announce(tester, container, _payload('multi:1', 'First result'));
+    await _announce(tester, container, _payload('multi:2', 'Second result'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
+    for (var frame = 0; frame < 22; frame++) {
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(tester.takeException(), isNull);
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Mark all read'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
+    for (var frame = 0; frame < 18; frame++) {
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(tester.takeException(), isNull);
+    }
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a second arrival never overflows a narrow island',
+      (tester) async {
+    final container =
+        await _pumpOverlay(tester, viewport: const Size(240, 480));
     await _announce(tester, container, _payload('narrow:1', 'First task'));
     await tester.pump(const Duration(seconds: 3));
     await tester.pump(const Duration(milliseconds: 500));
@@ -209,6 +243,58 @@ void main() {
     expect(backgroundTaps, 0);
     await tester.pumpAndSettle();
     expect(find.text('Barrier check'), findsOneWidget);
+  });
+
+  testWidgets('disabling notifications cancels an opening morph',
+      (tester) async {
+    final container = await _pumpOverlay(tester);
+    container.read(inAppNotificationsEnabledProvider.notifier).state = true;
+    await tester.pump();
+    await _announce(tester, container, _payload('disable:1', 'Disable check'));
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byIcon(Icons.notifications_active));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    container.read(inAppNotificationsEnabledProvider.notifier).state = false;
+    await tester.pumpAndSettle();
+    expect(find.text('Disable check'), findsNothing);
+    expect(
+        find.byKey(const ValueKey('notification-surface-morph')), findsNothing);
+  });
+
+  testWidgets('clearing the inbox cancels an opening morph', (tester) async {
+    final container = await _pumpOverlay(tester);
+    await _announce(tester, container, _payload('clear:1', 'Clear check'));
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byIcon(Icons.notifications_active));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    await container.read(notificationInboxProvider.notifier).markAllRead();
+    await tester.pumpAndSettle();
+    expect(find.text('Clear check'), findsNothing);
+    expect(
+        find.byKey(const ValueKey('notification-surface-morph')), findsNothing);
+  });
+
+  testWidgets('back during opening collapses without popping the page', (
+    tester,
+  ) async {
+    final container = await _pumpOverlay(tester);
+    await _announce(tester, container, _payload('back:1', 'Back check'));
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byIcon(Icons.notifications_active));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final dynamic overlay = tester.state(find.byType(NotificationFlowOverlay));
+    expect(await overlay.didPopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.text('Task list'), findsOneWidget);
+    expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('notification-surface-morph')), findsNothing);
   });
 
   testWidgets('dragging the island to the ball skips its dwell', (
