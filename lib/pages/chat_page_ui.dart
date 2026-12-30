@@ -438,17 +438,11 @@ extension _ChatPageUiExt on _ChatPageState {
                                                     .textTheme
                                                     .titleMedium,
                                               ),
-                                        title: _JumpSummary(
+                                        title: ChatJumpSummary(
                                           summary.replaceAll(
                                             RegExp(r'\s+'),
                                             ' ',
                                           ),
-                                          fadeColor:
-                                              message.id == selectedMessageId ||
-                                                  message.id ==
-                                                      _jumpTargetMessageId
-                                              ? cs.secondaryContainer
-                                              : cs.surfaceContainerHigh,
                                         ),
                                         onTap: () => navigateToIndex(index),
                                       );
@@ -692,10 +686,9 @@ extension _ChatPageUiExt on _ChatPageState {
                 key: ValueKey('chat-jump-block-$index'),
                 dense: true,
                 leading: Icon(_jumpKindIcon(entry.kind)),
-                title: _JumpSummary(
+                title: ChatJumpSummary(
                   '${entry.kind.startsWith('H') ? '${entry.kind}  ' : ''}${'  ' * entry.depth}${entry.label}',
                   maxLines: 1,
-                  fadeColor: StroomMenuStyle.surface(context),
                 ),
                 onTap: () => onJump(reply.id, entry),
               );
@@ -3115,14 +3108,11 @@ class _RenameConversationDialogState extends State<_RenameConversationDialog> {
   }
 }
 
-/// A two-line message preview that fades only the clipped reading edge.
-/// The text is measured before adding the fade, so short summaries remain
-/// visually unchanged and the first line is never masked.
-class _JumpSummary extends StatelessWidget {
-  const _JumpSummary(this.text, {required this.fadeColor, this.maxLines = 2});
+/// A compact jump-list summary that fades the clipped edge of its final line.
+class ChatJumpSummary extends StatelessWidget {
+  const ChatJumpSummary(this.text, {super.key, this.maxLines = 2});
 
   final String text;
-  final Color fadeColor;
   final int maxLines;
 
   @override
@@ -3138,54 +3128,119 @@ class _JumpSummary extends StatelessWidget {
           );
         }
         final direction = Directionality.of(context);
-        final style = DefaultTextStyle.of(context).style;
+        final defaultStyle = DefaultTextStyle.of(context);
+        var textStyle = defaultStyle.style;
+        if (MediaQuery.boldTextOf(context)) {
+          textStyle = textStyle.merge(
+            const TextStyle(fontWeight: FontWeight.bold),
+          );
+        }
+        textStyle = textStyle.merge(
+          TextStyle(
+            height: MediaQuery.maybeLineHeightScaleFactorOverrideOf(context),
+            letterSpacing: MediaQuery.maybeLetterSpacingOverrideOf(context),
+            wordSpacing: MediaQuery.maybeWordSpacingOverrideOf(context),
+          ),
+        );
+        final textAlign = defaultStyle.textAlign ?? TextAlign.start;
+        final textHeightBehavior =
+            defaultStyle.textHeightBehavior ??
+            DefaultTextHeightBehavior.maybeOf(context);
         final painter = TextPainter(
-          text: TextSpan(text: text, style: style),
+          text: TextSpan(text: text, style: textStyle),
           textDirection: direction,
+          textAlign: textAlign,
           textScaler: MediaQuery.textScalerOf(context),
           locale: Localizations.maybeLocaleOf(context),
           maxLines: maxLines,
+          textWidthBasis: defaultStyle.textWidthBasis,
+          textHeightBehavior: textHeightBehavior,
         )..layout(maxWidth: constraints.maxWidth);
         final lineMetrics = painter.computeLineMetrics();
         final overflows =
             painter.didExceedMaxLines ||
-            lineMetrics.any((line) => line.width > constraints.maxWidth + 0.5);
-        final lineHeight = lineMetrics.isEmpty
-            ? painter.preferredLineHeight
-            : lineMetrics.last.height;
+            lineMetrics.any((line) => line.width > constraints.maxWidth);
+        final lastLine = lineMetrics.lastOrNull;
         painter.dispose();
 
         final label = Text(
           text,
+          style: textStyle,
+          textAlign: textAlign,
           maxLines: maxLines,
           softWrap: true,
           overflow: TextOverflow.clip,
+          textWidthBasis: defaultStyle.textWidthBasis,
+          textHeightBehavior: textHeightBehavior,
         );
-        if (!overflows) return label;
+        if (!overflows || lastLine == null || lastLine.width <= 0) {
+          return label;
+        }
 
-        return Stack(
-          children: [
-            label,
-            PositionedDirectional(
-              end: 0,
-              bottom: 0,
-              width: 30,
-              height: lineHeight,
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: AlignmentDirectional.centerStart,
-                      end: AlignmentDirectional.centerEnd,
-                      colors: [fadeColor.withValues(alpha: 0), fadeColor],
-                    ),
+        final visibleLeft = lastLine.left
+            .clamp(0.0, constraints.maxWidth)
+            .toDouble();
+        final visibleRight = (lastLine.left + lastLine.width)
+            .clamp(0.0, constraints.maxWidth)
+            .toDouble();
+        final visibleLineWidth = visibleRight - visibleLeft;
+        if (visibleLineWidth <= 0) return label;
+
+        final fadeWidth = visibleLineWidth < 30 ? visibleLineWidth : 30.0;
+        final fadeLeft = direction == TextDirection.ltr
+            ? visibleRight - fadeWidth
+            : visibleLeft;
+
+        // Keep the dstOut mask inside this subtree so the row surface remains.
+        return ClipRect(
+          clipBehavior: Clip.antiAliasWithSaveLayer,
+          child: Stack(
+            children: [
+              label,
+              Positioned(
+                left: fadeLeft,
+                top: lastLine.baseline - lastLine.ascent,
+                width: fadeWidth,
+                height: lastLine.height,
+                child: IgnorePointer(
+                  child: CustomPaint(
+                    key: const ValueKey('chat-jump-summary-fade-mask'),
+                    painter: _JumpSummaryFadeMaskPainter(direction),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         );
       },
     );
   }
+}
+
+class _JumpSummaryFadeMaskPainter extends CustomPainter {
+  const _JumpSummaryFadeMaskPainter(this.direction);
+
+  final TextDirection direction;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final isRtl = direction == TextDirection.rtl;
+    final shader = LinearGradient(
+      begin: Alignment.centerLeft,
+      end: Alignment.centerRight,
+      colors: isRtl
+          ? const [Colors.black, Colors.transparent]
+          : const [Colors.transparent, Colors.black],
+    ).createShader(Offset.zero & size);
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..blendMode = BlendMode.dstOut
+        ..shader = shader,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_JumpSummaryFadeMaskPainter oldDelegate) =>
+      oldDelegate.direction != direction;
 }

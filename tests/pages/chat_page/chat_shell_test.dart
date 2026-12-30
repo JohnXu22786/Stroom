@@ -2964,11 +2964,7 @@ Immediately after display math.
         .last;
     for (final index in [26, 27, 32, 34, 35]) {
       final row = find.byKey(ValueKey('chat-jump-block-$index'));
-      for (var attempt = 0; row.evaluate().isEmpty && attempt < 40; attempt++) {
-        await tester.drag(blockList, const Offset(0, -120));
-        await tester.pump(const Duration(milliseconds: 250));
-      }
-      await tester.ensureVisible(row);
+      await tester.scrollUntilVisible(row, 40, scrollable: blockList);
       expect(row, findsOneWidget);
     }
     expect(
