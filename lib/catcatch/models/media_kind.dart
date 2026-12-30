@@ -13,19 +13,32 @@ enum IsoMediaFamily { mp4, quickTime, unknown }
 typedef CatCatchVerifiedMedia = ({CatCatchMediaKind kind, String extension});
 
 /// Bounds structural reads for shared containers without loading their media
-/// payloads. Each top-level content classification gets one shared budget.
+/// payloads. Filler has a record limit; evidence is bounded by bytes inspected.
 class _MediaProbeBudget {
-  static const maxSteps = 4096;
+  static const maxSkippedSteps = 4096;
+  static const maxReadBytes = 4 * 1024 * 1024;
 
-  var _remaining = maxSteps;
+  var _remainingSkippedSteps = maxSkippedSteps;
+  var _remainingReadBytes = maxReadBytes;
   var exhausted = false;
 
-  bool take() {
-    if (_remaining == 0) {
+  bool take({
+    bool mediaEvidence = false,
+    bool structuralOnly = false,
+    int bytesRead = 8,
+  }) {
+    if (bytesRead < 0 || bytesRead > _remainingReadBytes) {
       exhausted = true;
       return false;
     }
-    _remaining--;
+    if (!mediaEvidence && !structuralOnly && _remainingSkippedSteps == 0) {
+      exhausted = true;
+      return false;
+    }
+    if (!mediaEvidence && !structuralOnly) {
+      _remainingSkippedSteps--;
+    }
+    _remainingReadBytes -= bytesRead;
     return true;
   }
 }
@@ -884,12 +897,22 @@ Future<CatCatchMediaKind> _probeAviKind(
         }
       }
     }
+    // All stream declarations have been checked. Bound the probe once
+    // repeated samples prove the strongest declared kind. Audio samples
+    // can never terminate the search for a declared video stream.
+    var remaining = 64;
+    bool enoughSamples(String? stream) {
+      if (stream != null && hasVideo == (stream != 'auds')) remaining--;
+      return remaining <= 0;
+    }
+
     final sampledStreams = <int>{};
     for (final movie in movies) {
-      final samples = await _aviSampleStreams(
-          reader, movie.contentStart + 4, movie.end, streamTypes, budget);
+      final samples = await _aviSampleStreams(reader, movie.contentStart + 4,
+          movie.end, streamTypes, budget, enoughSamples);
       if (samples == null) return CatCatchMediaKind.other;
       sampledStreams.addAll(samples);
+      if (remaining <= 0) break;
     }
     if (hasVideo) {
       return sampledStreams.any((index) =>
@@ -912,14 +935,18 @@ Future<CatCatchMediaKind> _probeAviKind(
 
 /// Sample IDs identify their declared stream; JUNK, empty chunks and record
 /// lists alone do not establish media. Walk records without reading payloads.
-Future<Set<int>?> _aviSampleStreams(RandomAccessFile reader, int start, int end,
-    List<String> streams, _MediaProbeBudget budget,
+Future<Set<int>?> _aviSampleStreams(
+    RandomAccessFile reader,
+    int start,
+    int end,
+    List<String> streams,
+    _MediaProbeBudget budget,
+    bool Function(String?) enoughSamples,
     {int depth = 0}) async {
   if (depth > 32) return null;
   final samples = <int>{};
   var offset = start;
   while (end - offset >= 8) {
-    if (!budget.take()) return null;
     await reader.setPosition(offset);
     final header = await reader.read(8);
     if (header.length != 8) return null;
@@ -927,15 +954,20 @@ Future<Set<int>?> _aviSampleStreams(RandomAccessFile reader, int start, int end,
     final paddedSize = size + (size & 1);
     if (paddedSize > end - offset - 8) return null;
     final type = String.fromCharCodes(header.take(4));
+    var mediaEvidence = false;
+    String? matchedStream;
+    var bytesRead = header.length;
     if (type == 'LIST') {
       if (size < 4) return null;
       final listType = String.fromCharCodes(await reader.read(4));
+      bytesRead += 4;
       if (listType == 'rec ') {
-        final nested = await _aviSampleStreams(
-            reader, offset + 12, offset + 8 + size, streams, budget,
+        final nested = await _aviSampleStreams(reader, offset + 12,
+            offset + 8 + size, streams, budget, enoughSamples,
             depth: depth + 1);
         if (nested == null) return null;
         samples.addAll(nested);
+        mediaEvidence = nested.isNotEmpty;
       }
     } else if (size > 0 &&
         header[0] >= 0x30 &&
@@ -949,10 +981,16 @@ Future<Set<int>?> _aviSampleStreams(RandomAccessFile reader, int start, int end,
         if ((stream == 'auds' && suffix == 'wb') ||
             ((stream == 'vids' || stream == 'iavs') &&
                 (suffix == 'dc' || suffix == 'db'))) {
+          matchedStream = stream;
           samples.add(index);
+          mediaEvidence = true;
         }
       }
     }
+    if (!budget.take(mediaEvidence: mediaEvidence, bytesRead: bytesRead)) {
+      return null;
+    }
+    if (enoughSamples(matchedStream)) return samples;
     offset += 8 + paddedSize;
   }
   return offset == end ? samples : null;
@@ -973,15 +1011,17 @@ Future<List<_RiffChunk>?> _riffChunks(RandomAccessFile reader, int start,
   final chunks = <_RiffChunk>[];
   var offset = start;
   while (end - offset >= 8) {
-    if (!budget.take()) return null;
     await reader.setPosition(offset);
     final header = await reader.read(8);
     if (header.length != 8) return null;
     final size = _readLittleEndian(header, 4, 4);
     final paddedSize = size + (size & 1);
     if (paddedSize > end - offset - 8) return null;
-    chunks.add(_RiffChunk(
-        String.fromCharCodes(header.take(4)), offset + 8, offset + 8 + size));
+    final type = String.fromCharCodes(header.take(4));
+    if (!budget.take(bytesRead: header.length + (type == 'LIST' ? 4 : 0))) {
+      return null;
+    }
+    chunks.add(_RiffChunk(type, offset + 8, offset + 8 + size));
     offset += 8 + paddedSize;
   }
   return offset == end ? chunks : null;
@@ -1017,7 +1057,6 @@ Future<CatCatchMediaKind> _probeMpegKind(
     final videoPayloads = <int, List<int>>{};
     var hasPrivateStream = false;
     while (offset + 4 <= length) {
-      if (!budget.take()) return CatCatchMediaKind.other;
       await reader.setPosition(offset);
       final header =
           await reader.read(length - offset < 14 ? length - offset : 14);
@@ -1026,6 +1065,9 @@ Future<CatCatchMediaKind> _probeMpegKind(
       }
       final streamId = header[3];
       if (streamId == 0xb9) {
+        if (!budget.take(structuralOnly: true, bytesRead: header.length)) {
+          return CatCatchMediaKind.other;
+        }
         offset += 4;
         break;
       }
@@ -1037,6 +1079,9 @@ Future<CatCatchMediaKind> _probeMpegKind(
                 ? 14 + (header[13] & 7) // MPEG-2 stuffing bytes.
                 : 0;
         if (packLength == 0 || packLength > length - offset) {
+          return CatCatchMediaKind.other;
+        }
+        if (!budget.take(structuralOnly: true, bytesRead: header.length)) {
           return CatCatchMediaKind.other;
         }
         offset += packLength;
@@ -1051,13 +1096,16 @@ Future<CatCatchMediaKind> _probeMpegKind(
       }
       final audioPacket = streamId >= 0xc0 && streamId <= 0xdf;
       final videoPacket = streamId >= 0xe0 && streamId <= 0xef;
+      var mediaEvidence = false;
+      var bytesRead = header.length;
       if (audioPacket || videoPacket || streamId == 0xbd) {
         await reader.setPosition(offset + 6);
-        final prefix =
-            await reader.read(packetLength < 258 ? packetLength : 258);
+        final prefix = await reader.read(packetLength < 28 ? packetLength : 28);
+        bytesRead += prefix.length;
         final payloadStart = _mpegPesPayloadStart(prefix, packetLength);
         if (payloadStart == null) return CatCatchMediaKind.other;
         if (payloadStart < packetLength) {
+          mediaEvidence = audioPacket || videoPacket;
           hasAudio |= audioPacket;
           hasPrivateStream |= streamId == 0xbd;
           if (videoPacket) {
@@ -1068,8 +1116,10 @@ Future<CatCatchMediaKind> _probeMpegKind(
             if (remaining > 0) {
               await reader.setPosition(offset + 6 + payloadStart);
               final size = packetLength - payloadStart;
-              sample.addAll(
-                  await reader.read(size < remaining ? size : remaining));
+              final mediaBytes =
+                  await reader.read(size < remaining ? size : remaining);
+              bytesRead += mediaBytes.length;
+              sample.addAll(mediaBytes);
             }
           }
         }
@@ -1077,6 +1127,9 @@ Future<CatCatchMediaKind> _probeMpegKind(
           streamId != 0xbc &&
           streamId != 0xbe &&
           streamId != 0xbf) {
+        return CatCatchMediaKind.other;
+      }
+      if (!budget.take(mediaEvidence: mediaEvidence, bytesRead: bytesRead)) {
         return CatCatchMediaKind.other;
       }
       // Private stream 2 (DVD navigation) is opaque, not an audio/video PES.
@@ -1216,7 +1269,6 @@ Future<CatCatchMediaKind> _probeFlvKind(
     var hasAudio = false;
     var hasVideo = false;
     while (offset < length) {
-      if (!budget.take()) return CatCatchMediaKind.other;
       if (length - offset < 15) return CatCatchMediaKind.other;
       await reader.setPosition(offset);
       final tag = await reader.read(11);
@@ -1226,12 +1278,16 @@ Future<CatCatchMediaKind> _probeFlvKind(
         return CatCatchMediaKind.other;
       }
       final payloadStart = offset + 11;
+      var mediaEvidence = false;
+      var bytesRead = tag.length;
       if (payloadLength > 1 &&
           ((tag[0] == 8 && (flags & 4) != 0) ||
               (tag[0] == 9 && (flags & 1) != 0))) {
         await reader.setPosition(payloadStart);
         final prefix = await reader.read(payloadLength < 9 ? payloadLength : 9);
+        bytesRead += prefix.length;
         if (_flvTagHasMediaPayload(tag[0], prefix, payloadLength)) {
+          mediaEvidence = true;
           if (tag[0] == 9) hasVideo = true;
           if (tag[0] == 8) hasAudio = true;
         }
@@ -1241,6 +1297,10 @@ Future<CatCatchMediaKind> _probeFlvKind(
       final previousSize = await reader.read(4);
       if (previousSize.length != 4 ||
           _readMp4Uint(previousSize, 0, 4) != 11 + payloadLength) {
+        return CatCatchMediaKind.other;
+      }
+      bytesRead += previousSize.length;
+      if (!budget.take(mediaEvidence: mediaEvidence, bytesRead: bytesRead)) {
         return CatCatchMediaKind.other;
       }
       offset = previousSizeOffset + 4;

@@ -11,6 +11,8 @@ import 'package:stroom/services/startup_preferences.dart';
 import 'package:stroom/utils/directory_store.dart';
 import 'package:stroom/utils/web_file_store.dart';
 
+import '../catcatch/init_only_fixture.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -44,6 +46,15 @@ void main() {
       await File('tests/fixtures/catcatch/video_only.avi').readAsBytes(),
       exact: true,
     );
+    final videoSample = await aviFirstSampleChunk('video_only.avi');
+    await store.write(
+      'large_movie.avi',
+      Uint8List.fromList(await aviWithMovieChunks(
+        'video_only.avi',
+        [for (var i = 0; i < 4097; i++) ...videoSample],
+      )),
+      exact: true,
+    );
 
     const audioOnly = BackupSelection(
       chatRecordsAndAttachments: false,
@@ -62,6 +73,10 @@ void main() {
     expect(audioArchive.files.any((file) => file.name == 'tts_audio/voice.avi'),
         isTrue);
     expect(audioArchive.files.any((file) => file.name == 'tts_audio/movie.avi'),
+        isFalse);
+    expect(
+        audioArchive.files
+            .any((file) => file.name == 'tts_audio/large_movie.avi'),
         isFalse);
 
     await store.write('new_voice.avi', voiceBytes, exact: true);
@@ -90,6 +105,9 @@ void main() {
       await BackupService.buildBackupBytesForTest(selection: videoOnly),
     );
     expect(videoArchive.files.any((file) => file.name == 'videos/movie.avi'),
+        isTrue);
+    expect(
+        videoArchive.files.any((file) => file.name == 'videos/large_movie.avi'),
         isTrue);
     expect(videoArchive.files.any((file) => file.name == 'videos/voice.avi'),
         isFalse);
