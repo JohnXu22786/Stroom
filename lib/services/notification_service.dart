@@ -122,7 +122,7 @@ class NotificationService {
 
   /// Receives every in-app-enabled event for persistence. [announce] is true
   /// only when the app was visible at completion time.
-  Future<NotificationEventResult> Function(
+  FutureOr<NotificationEventResult> Function(
     NotificationPayload payload,
     bool announce,
   )? onNotificationEvent;
