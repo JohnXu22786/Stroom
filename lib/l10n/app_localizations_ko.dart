@@ -12796,6 +12796,42 @@ class AppLocalizationsKo extends AppLocalizations {
   String skillFailedLabel(String name) {
     return '스킬 로드 실패 · $name';
   }
+
+  @override
+  String get chatJumpTitle => '이동';
+
+  @override
+  String get chatJumpMessages => '메시지';
+
+  @override
+  String get chatJumpParagraphs => '단락';
+
+  @override
+  String get chatJumpAll => '전체';
+
+  @override
+  String get chatJumpUser => '사용자';
+
+  @override
+  String get chatJumpAssistant => '어시스턴트';
+
+  @override
+  String get chatJumpFirst => '첫 메시지';
+
+  @override
+  String get chatJumpPrevious => '이전 메시지';
+
+  @override
+  String get chatJumpNext => '다음 메시지';
+
+  @override
+  String get chatJumpLast => '마지막 메시지';
+
+  @override
+  String get chatJumpLoadFailed => '메시지 기록을 불러오지 못했습니다. 다시 시도하세요.';
+
+  @override
+  String get chatNoTextMessage => '텍스트 없음';
 }
 
 /// The translations for Korean, as used in Republic of Korea (`ko_KR`).
@@ -25589,4 +25625,40 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String skillFailedLabel(String name) {
     return '스킬 로드 실패 · $name';
   }
+
+  @override
+  String get chatJumpTitle => '이동';
+
+  @override
+  String get chatJumpMessages => '메시지';
+
+  @override
+  String get chatJumpParagraphs => '단락';
+
+  @override
+  String get chatJumpAll => '전체';
+
+  @override
+  String get chatJumpUser => '사용자';
+
+  @override
+  String get chatJumpAssistant => '어시스턴트';
+
+  @override
+  String get chatJumpFirst => '첫 메시지';
+
+  @override
+  String get chatJumpPrevious => '이전 메시지';
+
+  @override
+  String get chatJumpNext => '다음 메시지';
+
+  @override
+  String get chatJumpLast => '마지막 메시지';
+
+  @override
+  String get chatJumpLoadFailed => '메시지 기록을 불러오지 못했습니다. 다시 시도하세요.';
+
+  @override
+  String get chatNoTextMessage => '텍스트 없음';
 }

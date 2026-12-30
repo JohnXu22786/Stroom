@@ -13243,6 +13243,42 @@ class AppLocalizationsAr extends AppLocalizations {
   String skillFailedLabel(String name) {
     return 'تعذر تحميل المهارة · $name';
   }
+
+  @override
+  String get chatJumpTitle => 'انتقال';
+
+  @override
+  String get chatJumpMessages => 'الرسائل';
+
+  @override
+  String get chatJumpParagraphs => 'الفقرات';
+
+  @override
+  String get chatJumpAll => 'الكل';
+
+  @override
+  String get chatJumpUser => 'المستخدم';
+
+  @override
+  String get chatJumpAssistant => 'المساعد';
+
+  @override
+  String get chatJumpFirst => 'الأول';
+
+  @override
+  String get chatJumpPrevious => 'السابق';
+
+  @override
+  String get chatJumpNext => 'التالي';
+
+  @override
+  String get chatJumpLast => 'الأخير';
+
+  @override
+  String get chatJumpLoadFailed => 'تعذر تحميل سجل الرسائل. حاول مرة أخرى.';
+
+  @override
+  String get chatNoTextMessage => 'لا يوجد نص';
 }
 
 /// The translations for Arabic, as used in Saudi Arabia (`ar_SA`).
@@ -26483,4 +26519,40 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String skillFailedLabel(String name) {
     return 'تعذر تحميل المهارة · $name';
   }
+
+  @override
+  String get chatJumpTitle => 'انتقال';
+
+  @override
+  String get chatJumpMessages => 'الرسائل';
+
+  @override
+  String get chatJumpParagraphs => 'الفقرات';
+
+  @override
+  String get chatJumpAll => 'الكل';
+
+  @override
+  String get chatJumpUser => 'المستخدم';
+
+  @override
+  String get chatJumpAssistant => 'المساعد';
+
+  @override
+  String get chatJumpFirst => 'الأول';
+
+  @override
+  String get chatJumpPrevious => 'السابق';
+
+  @override
+  String get chatJumpNext => 'التالي';
+
+  @override
+  String get chatJumpLast => 'الأخير';
+
+  @override
+  String get chatJumpLoadFailed => 'تعذر تحميل سجل الرسائل. حاول مرة أخرى.';
+
+  @override
+  String get chatNoTextMessage => 'لا يوجد نص';
 }

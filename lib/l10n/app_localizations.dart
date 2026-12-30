@@ -21827,6 +21827,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Skill loading failed · {name}'**
   String skillFailedLabel(String name);
+
+  /// No description provided for @chatJumpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Jump'**
+  String get chatJumpTitle;
+
+  /// No description provided for @chatJumpMessages.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages'**
+  String get chatJumpMessages;
+
+  /// No description provided for @chatJumpParagraphs.
+  ///
+  /// In en, this message translates to:
+  /// **'Paragraphs'**
+  String get chatJumpParagraphs;
+
+  /// No description provided for @chatJumpAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get chatJumpAll;
+
+  /// No description provided for @chatJumpUser.
+  ///
+  /// In en, this message translates to:
+  /// **'User'**
+  String get chatJumpUser;
+
+  /// No description provided for @chatJumpAssistant.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistant'**
+  String get chatJumpAssistant;
+
+  /// No description provided for @chatJumpFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'First message'**
+  String get chatJumpFirst;
+
+  /// No description provided for @chatJumpPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous message'**
+  String get chatJumpPrevious;
+
+  /// No description provided for @chatJumpNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next message'**
+  String get chatJumpNext;
+
+  /// No description provided for @chatJumpLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Last message'**
+  String get chatJumpLast;
+
+  /// No description provided for @chatJumpLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load message history. Try again.'**
+  String get chatJumpLoadFailed;
+
+  /// No description provided for @chatNoTextMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'No text'**
+  String get chatNoTextMessage;
 }
 
 class _AppLocalizationsDelegate

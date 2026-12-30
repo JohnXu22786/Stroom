@@ -7598,5 +7598,17 @@
   "capabilitiesAssistantDisabled": "仅此助手关闭",
   "capabilitiesDisabledGlobally": "已全局关闭",
   "skillLoadedLabel": "已加载技能 · {name}",
-  "skillFailedLabel": "技能加载失败 · {name}"
+  "skillFailedLabel": "技能加载失败 · {name}",
+  "chatJumpTitle": "跳转",
+  "chatJumpMessages": "消息",
+  "chatJumpParagraphs": "段落",
+  "chatJumpAll": "全部",
+  "chatJumpUser": "用户",
+  "chatJumpAssistant": "助手",
+  "chatJumpFirst": "第一条消息",
+  "chatJumpPrevious": "上一条消息",
+  "chatJumpNext": "下一条消息",
+  "chatJumpLast": "最后一条消息",
+  "chatJumpLoadFailed": "无法加载消息记录，请重试。",
+  "chatNoTextMessage": "无文本"
 }

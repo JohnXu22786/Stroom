@@ -13165,6 +13165,42 @@ class AppLocalizationsEn extends AppLocalizations {
   String skillFailedLabel(String name) {
     return 'Skill loading failed · $name';
   }
+
+  @override
+  String get chatJumpTitle => 'Jump';
+
+  @override
+  String get chatJumpMessages => 'Messages';
+
+  @override
+  String get chatJumpParagraphs => 'Paragraphs';
+
+  @override
+  String get chatJumpAll => 'All';
+
+  @override
+  String get chatJumpUser => 'User';
+
+  @override
+  String get chatJumpAssistant => 'Assistant';
+
+  @override
+  String get chatJumpFirst => 'First message';
+
+  @override
+  String get chatJumpPrevious => 'Previous message';
+
+  @override
+  String get chatJumpNext => 'Next message';
+
+  @override
+  String get chatJumpLast => 'Last message';
+
+  @override
+  String get chatJumpLoadFailed => 'Could not load message history. Try again.';
+
+  @override
+  String get chatNoTextMessage => 'No text';
 }
 
 /// The translations for English, as used in the United States (`en_US`).
@@ -26189,4 +26225,40 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String skillFailedLabel(String name) {
     return 'Skill loading failed · $name';
   }
+
+  @override
+  String get chatJumpTitle => 'Jump';
+
+  @override
+  String get chatJumpMessages => 'Messages';
+
+  @override
+  String get chatJumpParagraphs => 'Paragraphs';
+
+  @override
+  String get chatJumpAll => 'All';
+
+  @override
+  String get chatJumpUser => 'User';
+
+  @override
+  String get chatJumpAssistant => 'Assistant';
+
+  @override
+  String get chatJumpFirst => 'First message';
+
+  @override
+  String get chatJumpPrevious => 'Previous message';
+
+  @override
+  String get chatJumpNext => 'Next message';
+
+  @override
+  String get chatJumpLast => 'Last message';
+
+  @override
+  String get chatJumpLoadFailed => 'Could not load message history. Try again.';
+
+  @override
+  String get chatNoTextMessage => 'No text';
 }

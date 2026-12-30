@@ -1,5 +1,14 @@
 part of 'chat_page.dart';
 
+typedef _MarkdownJumpEntry = ({
+  String label,
+  String needle,
+  String kind,
+  int depth,
+  int occurrence,
+  int? tableIndex,
+});
+
 // Extension methods on the State class cannot use @protected members
 // (setState / state) without analyzer warnings, but the receiver IS the
 // State/StateNotifier, so runtime behavior is identical to the original
@@ -7,6 +16,1418 @@ part of 'chat_page.dart';
 // ignore_for_file: invalid_use_of_protected_member
 
 extension _ChatPageUiExt on _ChatPageState {
+  Future<void> _showChatJumpPanel({required bool wide}) async {
+    var section = 0;
+    var roleFilter = 0;
+    var selectedMessageId = _currentlyVisibleMessageId();
+    var selectedReplyId =
+        _currentlyVisibleMessageId(assistantOnly: true) ?? _streamingMsgId;
+    final l = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
+    final viewport = MediaQuery.sizeOf(context);
+    final viewportHeight = viewport.height;
+    final availableViewportHeight =
+        (viewportHeight - MediaQuery.viewInsetsOf(context).bottom).clamp(
+          0.0,
+          viewportHeight,
+        );
+    final panelHeightFraction = viewport.width < 360 ? .95 : .8;
+    final maxPanelHeight = (availableViewportHeight * panelHeightFraction)
+        .clamp(0.0, 640.0);
+    final compactPanel = maxPanelHeight < 280;
+    final constrainedSheetWidth = (viewport.width - 48).clamp(0.0, 640.0);
+    final activeId = ref.read(activeConversationIdProvider);
+    final activeConversation = ref
+        .read(conversationsProvider)
+        .where((item) => item.id == activeId)
+        .firstOrNull;
+    final assistant = ref
+        .read(assistantProvider)
+        .where((item) => item.id == activeConversation?.assistantId)
+        .firstOrNull;
+    List<ChatMessage> jumpMessages() {
+      final result = List<ChatMessage>.of(_history);
+      final id = _streamingMsgId;
+      if (id == null) return result;
+      final conversationId = ref.read(activeConversationIdProvider);
+      final textRuns = <String>[];
+      var adjacentText = StringBuffer();
+      void flushAdjacentText() {
+        if (adjacentText.isNotEmpty) {
+          textRuns.add(adjacentText.toString());
+          adjacentText = StringBuffer();
+        }
+      }
+
+      for (final segment in _chatSegments[id] ?? const <MessageSegment>[]) {
+        if (segment is! TextSegment) {
+          flushAdjacentText();
+          continue;
+        }
+        final value = () {
+          if (segment.liveTextFragments != null) {
+            return segment.liveTextFragments!.join();
+          }
+          if (segment.liveMarkdownAppend != null) {
+            final published =
+                conversationId != null && segment.chunkIndex != null
+                ? ref
+                      .read(chatStreamManagerProvider)
+                      .publishedTextChunkFor(
+                        conversationId,
+                        segment.chunkIndex!,
+                      )
+                : null;
+            return published ??
+                '${segment.liveMarkdownSeed ?? ''}${segment.liveMarkdownAppend}';
+          }
+          return segment.text;
+        }();
+        if (segment.liveMarkdownAppend != null ||
+            segment.liveTextFragments != null) {
+          flushAdjacentText();
+          if (value.trim().isNotEmpty) textRuns.add(value);
+        } else {
+          adjacentText.write(value);
+        }
+      }
+      flushAdjacentText();
+      final text = textRuns.join('\n\n');
+      final existing = result.indexWhere((message) => message.id == id);
+      if (text.trim().isNotEmpty) {
+        if (existing >= 0) {
+          result[existing] = result[existing].copyWith(content: text);
+        } else {
+          result.add(ChatMessage(id: id, role: 'assistant', content: text));
+        }
+      } else if (existing < 0) {
+        result.add(ChatMessage(id: id, role: 'assistant', content: ''));
+      }
+      return result;
+    }
+
+    Widget contents(BuildContext panelContext, StateSetter update) {
+      final availableMessages = jumpMessages();
+      List<ChatMessage> filteredMessages(int filter) => availableMessages
+          .where(
+            (message) =>
+                filter == 0 ||
+                (filter == 1 && message.role == 'user') ||
+                (filter == 2 && message.role != 'user'),
+          )
+          .toList(growable: false);
+      final messages = filteredMessages(roleFilter);
+      final selectedIndex = messages.indexWhere(
+        (message) => message.id == selectedMessageId,
+      );
+      Future<void> navigateToIndex(int index) async {
+        if (index < 0 || index >= messages.length) return;
+        final message = messages[index];
+        final panelRoute = ModalRoute.of(panelContext);
+        if (!await _jumpToChatMessage(message.id)) {
+          _showJumpRetry(message.id, panelRoute: panelRoute);
+          return;
+        }
+        if (panelContext.mounted) {
+          update(() => selectedMessageId = message.id);
+        }
+        if (!wide && panelContext.mounted && panelRoute?.isCurrent == true) {
+          Navigator.of(panelContext).pop();
+        }
+      }
+
+      void selectRoleFilter(int nextFilter) {
+        final candidates = filteredMessages(nextFilter);
+        int positionOf(String id) {
+          final position = _history.indexWhere((message) => message.id == id);
+          return position < 0 && id == _streamingMsgId
+              ? _history.length
+              : position;
+        }
+
+        final current = positionOf(selectedMessageId ?? '');
+        final nearest =
+            candidates
+                .map(
+                  (message) => (
+                    message: message,
+                    distance: (positionOf(message.id) - current).abs(),
+                  ),
+                )
+                .toList()
+              ..sort((a, b) => a.distance.compareTo(b.distance));
+        update(() {
+          roleFilter = nextFilter;
+          if (candidates.isNotEmpty &&
+              !candidates.any((message) => message.id == selectedMessageId)) {
+            selectedMessageId = nearest.first.message.id;
+          }
+        });
+      }
+
+      return RepaintBoundary(
+        key: const ValueKey('chat-jump-panel'),
+        child: SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: wide ? 640 : maxPanelHeight),
+            child: SizedBox(
+              width: wide
+                  ? 420
+                  : viewport.width >= 600
+                  ? constrainedSheetWidth
+                  : null,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: Text(l.chatJumpTitle)),
+                        IconButton(
+                          tooltip: l.actionClose,
+                          onPressed: () => Navigator.pop(panelContext),
+                          icon: const Icon(Icons.close),
+                          visualDensity: compactPanel
+                              ? VisualDensity.compact
+                              : VisualDensity.standard,
+                          constraints: compactPanel
+                              ? const BoxConstraints.tightFor(
+                                  width: 36,
+                                  height: 36,
+                                )
+                              : null,
+                          padding: compactPanel ? EdgeInsets.zero : null,
+                        ),
+                      ],
+                    ),
+                    if (!wide)
+                      Container(
+                        key: const ValueKey('chat-jump-sheet-handle'),
+                        width: 32,
+                        height: 4,
+                        margin: const EdgeInsets.only(bottom: 10),
+                        decoration: BoxDecoration(
+                          color: cs.onSurfaceVariant.withValues(alpha: .45),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                      ),
+                    SegmentedButton<int>(
+                      segments: [
+                        ButtonSegment(
+                          value: 0,
+                          label: Text(l.chatJumpMessages),
+                        ),
+                        ButtonSegment(
+                          value: 1,
+                          label: Text(l.chatJumpParagraphs),
+                        ),
+                      ],
+                      selected: {section},
+                      onSelectionChanged: (selection) =>
+                          update(() => section = selection.first),
+                    ),
+                    if (section == 0) ...[
+                      if (!compactPanel) const SizedBox(height: 8),
+                      if (compactPanel)
+                        Row(
+                          children: [
+                            PopupMenuButton<int>(
+                              tooltip: l.chatJumpMessages,
+                              initialValue: roleFilter,
+                              onSelected: selectRoleFilter,
+                              itemBuilder: (context) => [
+                                PopupMenuItem(
+                                  value: 0,
+                                  child: Text(l.chatJumpAll),
+                                ),
+                                PopupMenuItem(
+                                  value: 1,
+                                  child: Text(l.chatJumpUser),
+                                ),
+                                PopupMenuItem(
+                                  value: 2,
+                                  child: Text(l.chatJumpAssistant),
+                                ),
+                              ],
+                              child: SizedBox(
+                                height: 36,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(switch (roleFilter) {
+                                        1 => l.chatJumpUser,
+                                        2 => l.chatJumpAssistant,
+                                        _ => l.chatJumpAll,
+                                      }),
+                                      const Icon(Icons.arrow_drop_down),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const Spacer(),
+                            IconButton(
+                              tooltip: l.chatJumpFirst,
+                              onPressed: messages.isEmpty
+                                  ? null
+                                  : () => navigateToIndex(0),
+                              icon: const Icon(Icons.first_page),
+                              visualDensity: VisualDensity.compact,
+                              constraints: const BoxConstraints.tightFor(
+                                width: 36,
+                                height: 36,
+                              ),
+                              padding: EdgeInsets.zero,
+                            ),
+                            IconButton(
+                              tooltip: l.chatJumpPrevious,
+                              onPressed: selectedIndex <= 0
+                                  ? null
+                                  : () => navigateToIndex(selectedIndex - 1),
+                              icon: const Icon(Icons.chevron_left),
+                              visualDensity: VisualDensity.compact,
+                              constraints: const BoxConstraints.tightFor(
+                                width: 36,
+                                height: 36,
+                              ),
+                              padding: EdgeInsets.zero,
+                            ),
+                            IconButton(
+                              tooltip: l.chatJumpNext,
+                              onPressed:
+                                  selectedIndex < 0 ||
+                                      selectedIndex >= messages.length - 1
+                                  ? null
+                                  : () => navigateToIndex(selectedIndex + 1),
+                              icon: const Icon(Icons.chevron_right),
+                              visualDensity: VisualDensity.compact,
+                              constraints: const BoxConstraints.tightFor(
+                                width: 36,
+                                height: 36,
+                              ),
+                              padding: EdgeInsets.zero,
+                            ),
+                            IconButton(
+                              tooltip: l.chatJumpLast,
+                              onPressed: messages.isEmpty
+                                  ? null
+                                  : () => navigateToIndex(messages.length - 1),
+                              icon: const Icon(Icons.last_page),
+                              visualDensity: VisualDensity.compact,
+                              constraints: const BoxConstraints.tightFor(
+                                width: 36,
+                                height: 36,
+                              ),
+                              padding: EdgeInsets.zero,
+                            ),
+                          ],
+                        )
+                      else ...[
+                        SegmentedButton<int>(
+                          segments: [
+                            ButtonSegment(value: 0, label: Text(l.chatJumpAll)),
+                            ButtonSegment(
+                              value: 1,
+                              label: Text(l.chatJumpUser),
+                            ),
+                            ButtonSegment(
+                              value: 2,
+                              label: Text(l.chatJumpAssistant),
+                            ),
+                          ],
+                          selected: {roleFilter},
+                          onSelectionChanged: (selection) =>
+                              selectRoleFilter(selection.first),
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            IconButton(
+                              tooltip: l.chatJumpFirst,
+                              onPressed: messages.isEmpty
+                                  ? null
+                                  : () => navigateToIndex(0),
+                              icon: const Icon(Icons.first_page),
+                            ),
+                            IconButton(
+                              tooltip: l.chatJumpPrevious,
+                              onPressed: selectedIndex <= 0
+                                  ? null
+                                  : () => navigateToIndex(selectedIndex - 1),
+                              icon: const Icon(Icons.chevron_left),
+                            ),
+                            IconButton(
+                              tooltip: l.chatJumpNext,
+                              onPressed:
+                                  selectedIndex < 0 ||
+                                      selectedIndex >= messages.length - 1
+                                  ? null
+                                  : () => navigateToIndex(selectedIndex + 1),
+                              icon: const Icon(Icons.chevron_right),
+                            ),
+                            IconButton(
+                              tooltip: l.chatJumpLast,
+                              onPressed: messages.isEmpty
+                                  ? null
+                                  : () => navigateToIndex(messages.length - 1),
+                              icon: const Icon(Icons.last_page),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                    if (!compactPanel) const SizedBox(height: 8),
+                    Flexible(
+                      child: section == 0
+                          ? (messages.isEmpty
+                                ? Center(child: Text(l.chatEmptyConversation))
+                                : ListView.builder(
+                                    itemCount: messages.length,
+                                    itemBuilder: (context, index) {
+                                      final message = messages[index];
+                                      final user = message.role == 'user';
+                                      final content = _messageTextForJump(
+                                        message,
+                                      ).trim();
+                                      final summary = content.isNotEmpty
+                                          ? _jumpReplyLabel(message)
+                                          : message.attachments.isNotEmpty
+                                          ? message.attachments
+                                                .map(
+                                                  (attachment) =>
+                                                      attachment.fileName,
+                                                )
+                                                .where(
+                                                  (name) => name.isNotEmpty,
+                                                )
+                                                .join(', ')
+                                          : message.toolCalls?.isNotEmpty ==
+                                                true
+                                          ? message.toolCalls!
+                                                .map((tool) => tool.name)
+                                                .join(', ')
+                                          : message.reasoningContent
+                                                    ?.trim()
+                                                    .isNotEmpty ==
+                                                true
+                                          ? l.chatReasoning
+                                          : message.isError
+                                          ? l.chatErrorPrefix
+                                          : l.chatNoTextMessage;
+                                      return ListTile(
+                                        dense: true,
+                                        selected:
+                                            message.id == selectedMessageId ||
+                                            message.id == _jumpTargetMessageId,
+                                        selectedTileColor:
+                                            cs.secondaryContainer,
+                                        leading: user
+                                            ? const Icon(Icons.person_outline)
+                                            : Text(
+                                                assistant?.emoji.isNotEmpty ==
+                                                        true
+                                                    ? assistant!.emoji
+                                                    : '✨',
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .titleMedium,
+                                              ),
+                                        title: ConstrainedText(
+                                          summary.replaceAll(
+                                            RegExp(r'\s+'),
+                                            ' ',
+                                          ),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        onTap: () => navigateToIndex(index),
+                                      );
+                                    },
+                                  ))
+                          : _buildJumpParagraphs(
+                              availableMessages,
+                              selectedReplyId,
+                              (id) => update(() => selectedReplyId = id),
+                              (id, entry) async {
+                                final panelRoute = ModalRoute.of(panelContext);
+                                if (!await _jumpToChatMessage(id)) {
+                                  _showJumpRetry(
+                                    id,
+                                    entry: entry,
+                                    panelRoute: panelRoute,
+                                  );
+                                  return;
+                                }
+                                if (!await _jumpToMarkdownBlock(
+                                  id,
+                                  entry,
+                                  messageAlreadyPositioned: true,
+                                )) {
+                                  _showJumpRetry(
+                                    id,
+                                    entry: entry,
+                                    panelRoute: panelRoute,
+                                  );
+                                  return;
+                                }
+                                if (!wide &&
+                                    panelContext.mounted &&
+                                    panelRoute?.isCurrent == true) {
+                                  Navigator.of(panelContext).pop();
+                                }
+                              },
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    Widget panelContent(BuildContext panelContext) =>
+        ValueListenableBuilder<int>(
+          valueListenable: _streamingBubbleRevision,
+          builder: (context, _, _) => StatefulBuilder(builder: contents),
+        );
+
+    if (wide) {
+      await showDialog<void>(
+        context: context,
+        barrierColor: cs.scrim.withValues(alpha: .12),
+        builder: (ctx) => Dialog(
+          alignment: Alignment.centerRight,
+          insetPadding: const EdgeInsets.all(24),
+          child: panelContent(ctx),
+        ),
+      );
+    } else {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        backgroundColor: cs.surfaceContainerHigh,
+        constraints: viewport.width >= 600
+            ? BoxConstraints(maxWidth: constrainedSheetWidth)
+            : null,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        builder: (ctx) => panelContent(ctx),
+      );
+    }
+  }
+
+  void _showJumpRetry(
+    String messageId, {
+    _MarkdownJumpEntry? entry,
+    Route<dynamic>? panelRoute,
+  }) {
+    final l = AppLocalizations.of(context)!;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(l.chatJumpLoadFailed),
+        action: SnackBarAction(
+          label: l.actionRetry,
+          onPressed: () async {
+            if (!await _jumpToChatMessage(messageId) || !mounted) return;
+            if (entry != null &&
+                !await _jumpToMarkdownBlock(
+                  messageId,
+                  entry,
+                  messageAlreadyPositioned: true,
+                )) {
+              return;
+            }
+            if (panelRoute?.isCurrent == true && mounted) {
+              Navigator.of(context).pop();
+            }
+          },
+        ),
+      ),
+    );
+  }
+
+  String _messageTextForJump(ChatMessage message) {
+    final blockText = <String>[];
+    var consecutiveText = StringBuffer();
+    for (final block in message.blocks ?? const <MessageBlock>[]) {
+      if (block is TextBlock) {
+        consecutiveText.write(block.text);
+      } else if (consecutiveText.isNotEmpty) {
+        blockText.add(consecutiveText.toString());
+        consecutiveText = StringBuffer();
+      }
+    }
+    if (consecutiveText.isNotEmpty) blockText.add(consecutiveText.toString());
+    if (blockText.isNotEmpty) return blockText.join('\n\n');
+    final sections = message.textSections
+        ?.where((section) => section.trim().isNotEmpty)
+        .join('\n\n');
+    if (sections?.isNotEmpty == true) return sections!;
+    return message.content;
+  }
+
+  String _jumpReplyLabel(ChatMessage message) => _plainJumpText(
+    _messageTextForJump(message)
+        .split('\n')
+        .map(_stripMarkdownContainerPrefixes)
+        .map((line) => line.replaceFirst(RegExp(r'^\s{0,3}#{1,6}\s+'), ''))
+        .map((line) => line.replaceFirst(RegExp(r'\s+#+\s*$'), ''))
+        .join(' '),
+  );
+
+  String? _currentlyVisibleMessageId({bool assistantOnly = false}) {
+    final liveMessageId = _streamingMsgId;
+    if (!_chatScrollController.hasClients)
+      return liveMessageId ?? _history.lastOrNull?.id;
+    final viewport =
+        _chatScrollController.position.context.notificationContext
+                ?.findRenderObject()
+            as RenderBox?;
+    if (viewport == null || !viewport.attached)
+      return liveMessageId ?? _history.lastOrNull?.id;
+    final top = viewport.localToGlobal(Offset.zero).dy;
+    final bottom = top + viewport.size.height;
+    String? closest;
+    var distance = double.infinity;
+    final candidates = List<ChatMessage>.of(_history);
+    if (liveMessageId != null &&
+        !candidates.any((message) => message.id == liveMessageId)) {
+      candidates.add(
+        ChatMessage(id: liveMessageId, role: 'assistant', content: ''),
+      );
+    }
+    for (final message in candidates) {
+      if (assistantOnly && message.role == 'user') continue;
+      final box =
+          _messageKeys[message.id]?.currentContext?.findRenderObject()
+              as RenderBox?;
+      if (box == null || !box.attached) continue;
+      final rect = box.localToGlobal(Offset.zero) & box.size;
+      if (rect.bottom <= top || rect.top >= bottom) continue;
+      final nextDistance = (rect.center.dy - (top + bottom) / 2).abs();
+      if (nextDistance < distance) {
+        closest = message.id;
+        distance = nextDistance;
+      }
+    }
+    return closest ??
+        liveMessageId ??
+        _history.reversed
+            .where((message) => !assistantOnly || message.role != 'user')
+            .firstOrNull
+            ?.id;
+  }
+
+  Widget _buildJumpParagraphs(
+    List<ChatMessage> messages,
+    String? selectedReplyId,
+    ValueChanged<String> onReplySelected,
+    Future<void> Function(String messageId, _MarkdownJumpEntry entry) onJump,
+  ) {
+    final replies = messages
+        .where((message) => message.role != 'user')
+        .toList();
+    final reply =
+        replies.where((message) => message.id == selectedReplyId).firstOrNull ??
+        replies.lastOrNull;
+    final replyText = reply == null ? '' : _messageTextForJump(reply);
+    if (reply == null) {
+      return Center(
+        child: Text(
+          messages.isEmpty
+              ? AppLocalizations.of(context)!.chatEmptyConversation
+              : AppLocalizations.of(context)!.chatNoTextMessage,
+        ),
+      );
+    }
+    if (replyText.trim().isEmpty) {
+      return Center(
+        child: Text(AppLocalizations.of(context)!.chatNoTextMessage),
+      );
+    }
+    final entries = _markdownJumpEntries(replyText);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        DropdownButton<String>(
+          isExpanded: true,
+          value: reply.id,
+          dropdownColor: StroomMenuStyle.surface(context),
+          borderRadius: StroomMenuStyle.borderRadius,
+          items: [
+            for (final item in replies)
+              DropdownMenuItem(
+                value: item.id,
+                child: ConstrainedText(
+                  _jumpReplyLabel(item),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+          ],
+          onChanged: (value) {
+            if (value != null) onReplySelected(value);
+          },
+        ),
+        Expanded(
+          child: ListView.builder(
+            itemCount: entries.length,
+            itemBuilder: (context, index) {
+              final entry = entries[index];
+              return ListTile(
+                key: ValueKey('chat-jump-block-$index'),
+                dense: true,
+                leading: Icon(_jumpKindIcon(entry.kind)),
+                title: ConstrainedText(
+                  '${entry.kind.startsWith('H') ? '${entry.kind}  ' : ''}${'  ' * entry.depth}${entry.label}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                onTap: () => onJump(reply.id, entry),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  List<_MarkdownJumpEntry> _markdownJumpEntries(String markdown) {
+    final codeSources = _markdownCodeSources(markdown);
+    var codeSourceIndex = 0;
+    final lines = markdown.replaceAll('\r\n', '\n').split('\n');
+    String? matchingRenderedCodeSource(String fallback) {
+      final parsed = codeSources.elementAtOrNull(codeSourceIndex);
+      if (parsed != null &&
+          _plainJumpText(parsed) == _plainJumpText(fallback)) {
+        codeSourceIndex++;
+        return parsed;
+      }
+      return null;
+    }
+
+    bool hasRenderedIndentedCodeAt(int start) {
+      final code = <String>[];
+      var cursor = start;
+      while (cursor < lines.length) {
+        final candidate = _stripMarkdownContainerPrefixes(lines[cursor]);
+        if (candidate.startsWith('    ') || candidate.startsWith('\t')) {
+          code.add(candidate.replaceFirst(RegExp(r'^(?:    |\t)'), ''));
+          cursor++;
+          continue;
+        }
+        if (candidate.trim().isEmpty && code.isNotEmpty) {
+          var next = cursor + 1;
+          while (next < lines.length &&
+              _stripMarkdownContainerPrefixes(lines[next]).trim().isEmpty) {
+            next++;
+          }
+          if (next < lines.length) {
+            final nextLine = _stripMarkdownContainerPrefixes(lines[next]);
+            if (nextLine.startsWith('    ') || nextLine.startsWith('\t')) {
+              code.add('');
+              cursor++;
+              continue;
+            }
+          }
+        }
+        break;
+      }
+      final parsed = codeSources.elementAtOrNull(codeSourceIndex);
+      return parsed != null &&
+          _plainJumpText(parsed) == _plainJumpText(code.join('\n'));
+    }
+
+    final entries = <_MarkdownJumpEntry>[];
+    final occurrences = <String, int>{};
+    var tableOrdinal = 0;
+    var headingDepth = 0;
+    var i = 0;
+    while (i < lines.length) {
+      var raw = lines[i];
+      var containerRaw = _stripMarkdownContainerPrefixes(raw);
+      final mathPrefix = _singleLineMathPrefix(containerRaw);
+      final trimmedContainer = containerRaw.trim();
+      if (mathPrefix != null && mathPrefix.length < trimmedContainer.length) {
+        final prefixIndex = raw.indexOf(containerRaw);
+        final containerPrefix = prefixIndex < 0
+            ? ''
+            : raw.substring(0, prefixIndex);
+        lines[i] = '$containerPrefix$mathPrefix';
+        lines.insert(
+          i + 1,
+          '$containerPrefix${trimmedContainer.substring(mathPrefix.length).trim()}',
+        );
+        raw = lines[i];
+        containerRaw = _stripMarkdownContainerPrefixes(raw);
+      }
+      final line = containerRaw.trim();
+      if (line.isEmpty) {
+        i++;
+        continue;
+      }
+      final depth = headingDepth <= 1 ? 0 : headingDepth - 1;
+      var entryDepth = depth;
+      String kind;
+      String needle;
+      String? display;
+      int? tableIndex;
+      final containerLine = line;
+      if (RegExp(r'^#{1,6}\s+').hasMatch(containerLine)) {
+        final level = RegExp(r'^#+')
+            .firstMatch(containerLine)!
+            .group(0)!
+            .length;
+        kind = 'H$level';
+        headingDepth = level;
+        entryDepth = level - 1;
+        needle = containerLine
+            .replaceFirst(RegExp(r'^#{1,6}\s+'), '')
+            .replaceFirst(RegExp(r'\s+#+\s*$'), '')
+            .trim();
+        i++;
+      } else if (i + 1 < lines.length &&
+          RegExp(r'^ {0,3}(?:=+|-+)\s*$')
+              .hasMatch(_stripMarkdownContainerPrefixes(lines[i + 1]))) {
+        kind =
+            _stripMarkdownContainerPrefixes(lines[i + 1].trim()).startsWith('=')
+            ? 'H1'
+            : 'H2';
+        headingDepth = kind == 'H1' ? 1 : 2;
+        entryDepth = headingDepth - 1;
+        needle = containerLine;
+        i += 2;
+      } else if ((containerRaw.startsWith('    ') ||
+              containerRaw.startsWith('\t')) &&
+          hasRenderedIndentedCodeAt(i)) {
+        final code = <String>[];
+        while (i < lines.length) {
+          final codeLine = _stripMarkdownContainerPrefixes(lines[i]);
+          if (codeLine.startsWith('    ') || codeLine.startsWith('\t')) {
+            code.add(codeLine.replaceFirst(RegExp(r'^(?:    |\t)'), ''));
+            i++;
+            continue;
+          }
+          if (codeLine.trim().isEmpty) {
+            var next = i + 1;
+            while (next < lines.length &&
+                _stripMarkdownContainerPrefixes(lines[next]).trim().isEmpty) {
+              next++;
+            }
+            if (next < lines.length) {
+              final nextLine = _stripMarkdownContainerPrefixes(lines[next]);
+              if (nextLine.startsWith('    ') || nextLine.startsWith('\t')) {
+                code.add('');
+                i++;
+                continue;
+              }
+            }
+          }
+          break;
+        }
+        final fallbackCode = code.join('\n');
+        final parsedCode = matchingRenderedCodeSource(fallbackCode);
+        kind = parsedCode == null ? 'Paragraph' : 'Code';
+        needle = parsedCode ?? fallbackCode;
+        display = parsedCode == null
+            ? null
+            : fallbackCode.split('\n').firstOrNull;
+      } else if (containerLine.startsWith('```') ||
+          containerLine.startsWith('~~~')) {
+        final opening = RegExp(r'^(`{3,}|~{3,})').firstMatch(containerLine);
+        final fence = opening?.group(0) ?? containerLine.substring(0, 3);
+        final code = <String>[];
+        bool isClosingFence(String sourceLine) {
+          final candidate = _stripMarkdownContainerPrefixes(sourceLine)
+              .trimLeft();
+          var runLength = 0;
+          while (runLength < candidate.length &&
+              candidate[runLength] == fence[0]) {
+            runLength++;
+          }
+          return runLength >= fence.length &&
+              candidate.substring(runLength).trim().isEmpty;
+        }
+
+        i++;
+        while (i < lines.length && !isClosingFence(lines[i])) {
+          code.add(_stripMarkdownContainerPrefixes(lines[i]));
+          i++;
+        }
+        final fallbackCode = code.join('\n');
+        final parsedCode = matchingRenderedCodeSource(fallbackCode);
+        kind = parsedCode == null ? 'Paragraph' : 'Code';
+        needle = parsedCode ?? fallbackCode;
+        display = parsedCode == null
+            ? null
+            : fallbackCode.split('\n').firstOrNull;
+        if (i < lines.length) i++;
+      } else if (containerLine.startsWith(r'$$') ||
+          containerLine.startsWith(r'\[')) {
+        final close = containerLine.startsWith(r'$$') ? r'$$' : r'\]';
+        final formula = <String>[];
+        final closedOnOpeningLine = containerLine.indexOf(close, 2) >= 2;
+        final remainder = containerLine
+            .substring(2)
+            .replaceAll(close, '')
+            .trim();
+        if (remainder.isNotEmpty) formula.add(remainder);
+        i++;
+        if (!closedOnOpeningLine) {
+          while (i < lines.length &&
+              !_stripMarkdownContainerPrefixes(lines[i])
+                  .trim()
+                  .contains(close)) {
+            final formulaLine = _stripMarkdownContainerPrefixes(lines[i])
+                .trim();
+            if (formulaLine.isNotEmpty) formula.add(formulaLine);
+            i++;
+          }
+          if (i < lines.length) {
+            final end = _stripMarkdownContainerPrefixes(lines[i])
+                .trim()
+                .replaceAll(close, '')
+                .trim();
+            if (end.isNotEmpty) formula.add(end);
+            i++;
+          }
+        }
+        kind = 'Formula';
+        needle = formula.join(' ');
+      } else if (containerLine.startsWith(r'\begin{')) {
+        final formula = <String>[];
+        var source = '';
+        while (i < lines.length) {
+          final sourceLine = _stripMarkdownContainerPrefixes(lines[i]);
+          final combined = source.isEmpty ? sourceLine : '$source\n$sourceLine';
+          final closeEnd = _matchingEnvironmentClose(combined);
+          if (closeEnd != null) {
+            final lineStart = source.isEmpty ? 0 : source.length + 1;
+            final lineEnd = (closeEnd - lineStart)
+                .clamp(0, sourceLine.length)
+                .toInt();
+            formula.add(sourceLine.substring(0, lineEnd).trim());
+            final suffix = sourceLine.substring(lineEnd).trim();
+            if (suffix.isNotEmpty) lines.insert(i + 1, suffix);
+            i++;
+            break;
+          }
+          formula.add(sourceLine.trim());
+          source = combined;
+          i++;
+        }
+        kind = 'Formula';
+        needle = formula.join(' ');
+      } else if (RegExp(r'^(?:[-+*]|\d+[.)])\s+').hasMatch(containerLine)) {
+        kind = 'Paragraph';
+        needle = containerLine
+            .replaceFirst(RegExp(r'^(?:[-+*]|\d+[.)])\s+'), '')
+            .replaceFirst(RegExp(r'^(?:\[[xX ]\]|\([xX ]\))\s+'), '');
+        i++;
+      } else if (containerLine.contains('|') &&
+          i + 1 < lines.length &&
+          _stripMarkdownContainerPrefixes(lines[i + 1]).contains('|') &&
+          RegExp(r'^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$')
+              .hasMatch(_stripMarkdownContainerPrefixes(lines[i + 1]))) {
+        final cells = containerLine
+            .split('|')
+            .map((cell) => cell.trim())
+            .where(
+              (cell) => cell.isNotEmpty && !RegExp(r'^:?-+:?$').hasMatch(cell),
+            )
+            .toList();
+        kind = 'Table';
+        tableIndex = tableOrdinal++;
+        needle = cells.firstOrNull ?? '';
+        display = cells.join(' · ');
+        i++;
+        while (i < lines.length &&
+            _stripMarkdownContainerPrefixes(lines[i]).contains('|')) {
+          i++;
+        }
+      } else {
+        final block = <String>[];
+        while (i < lines.length && lines[i].trim().isNotEmpty) {
+          final candidate = lines[i].trim();
+          final candidateContent = _stripMarkdownContainerPrefixes(candidate);
+          final candidateAfterQuote = candidate.replaceFirst(
+            RegExp(r'^(?:>\s*)+'),
+            '',
+          );
+          if (block.isNotEmpty &&
+              (RegExp(r'^#{1,6}\s+').hasMatch(candidateContent) ||
+                  candidateContent.startsWith('```') ||
+                  candidateContent.startsWith('|') ||
+                  candidateContent.startsWith(r'\begin{') ||
+                  hasRenderedIndentedCodeAt(i) ||
+                  candidateContent.startsWith(r'$$') ||
+                  candidateContent.startsWith(r'\[') ||
+                  RegExp(r'^(?:[-+*]|\d+[.)])\s+')
+                      .hasMatch(candidateAfterQuote)))
+            break;
+          block.add(
+            _stripMarkdownContainerPrefixes(candidate)
+                .replaceFirst(RegExp(r'^(?:\[[xX ]\]|\([xX ]\))\s+'), ''),
+          );
+          i++;
+        }
+        kind = 'Paragraph';
+        needle = block.join(' ');
+      }
+      if (needle.isNotEmpty) {
+        final matchGroup =
+            kind == 'Table' || kind == 'Formula' || kind == 'Code'
+            ? kind
+            : 'Text';
+        final normalizedText = matchGroup == 'Text'
+            ? _normalizeJumpText(SourceProjection(needle).plain)
+            : _plainJumpText(needle);
+        final normalized = '$matchGroup:$normalizedText';
+        final occurrence = occurrences[normalized] ?? 0;
+        occurrences[normalized] = occurrence + 1;
+        entries.add((
+          label: display ?? _plainJumpText(needle),
+          needle: needle,
+          kind: kind,
+          depth: entryDepth,
+          occurrence: occurrence,
+          tableIndex: tableIndex,
+        ));
+      }
+    }
+    return entries;
+  }
+
+  List<String> _markdownCodeSources(String markdown) {
+    final code = <String>[];
+    void visit(List<MdNode> nodes) {
+      for (final node in nodes) {
+        switch (node) {
+          case MdCodeBlock(code: final source):
+            code.add(source);
+          case MdBlockQuote(:final children):
+            visit(children);
+          case MdUnorderedList(:final items):
+            for (final item in items) {
+              visit(item.children);
+            }
+          case MdOrderedList(:final items):
+            for (final item in items) {
+              visit(item.children);
+            }
+          case MdCheckbox(:final children):
+            visit(children);
+          case MdRadio(:final children):
+            visit(children);
+          default:
+            break;
+        }
+      }
+    }
+
+    visit(Plusparse.parse(ChatMarkdown.prepareSource(markdown)).children);
+    return code;
+  }
+
+  String _stripMarkdownContainerPrefixes(String line) {
+    var result = line;
+    while (true) {
+      final previous = result;
+      result = result.replaceFirst(RegExp(r'^(?:>[ \t]?)+'), '');
+      final listPrefix = RegExp(r'^([-+*]|\d+[.)])([ \t]+)').firstMatch(result);
+      if (listPrefix != null) {
+        final whitespace = listPrefix.group(2)!;
+        result = result.replaceRange(
+          0,
+          listPrefix.end,
+          whitespace.length > 1 ? whitespace.substring(1) : '',
+        );
+      }
+      if (result == previous) return result;
+    }
+  }
+
+  String? _singleLineMathPrefix(String raw) {
+    final line = raw.trim();
+    int? end;
+    if (line.startsWith(r'$$')) {
+      final close = line.indexOf(r'$$', 2);
+      if (close >= 2) end = close + 2;
+    } else if (line.startsWith(r'\[')) {
+      final close = line.indexOf(r'\]', 2);
+      if (close >= 2) end = close + 2;
+    } else if (line.startsWith(r'\begin{')) {
+      end = _matchingEnvironmentClose(line);
+    }
+    if (end == null || line.substring(end).trim().isEmpty) return null;
+    return line.substring(0, end).trimRight();
+  }
+
+  int? _matchingEnvironmentClose(String source) {
+    final tokens = RegExp(r'\\(begin|end)\{([^}]+)\}').allMatches(source);
+    final stack = <String>[];
+    for (final token in tokens) {
+      final environment = token.group(2)!;
+      if (token.group(1) == 'begin') {
+        stack.add(environment);
+      } else if (stack.isNotEmpty && stack.last == environment) {
+        stack.removeLast();
+        if (stack.isEmpty) return token.end;
+      }
+    }
+    return null;
+  }
+
+  IconData _jumpKindIcon(String kind) => switch (kind) {
+    'Code' => Icons.code,
+    'Table' => Icons.table_chart_outlined,
+    'Formula' => Icons.functions,
+    'Paragraph' => Icons.short_text,
+    _ => Icons.title,
+  };
+
+  String _normalizeJumpText(String value) =>
+      value.replaceAll(RegExp(r'\s+'), ' ').trim();
+
+  String _plainJumpText(String value) => _normalizeJumpText(
+    value
+        .replaceAll(RegExp(r'!?(\[([^\]]*)\])\([^)]*\)'), r'$2')
+        .replaceAll(RegExp(r'`{1,3}'), '')
+        .replaceAll(RegExp(r'\*{1,3}|_{1,3}|~~'), ''),
+  );
+
+  Future<bool> _jumpToMarkdownBlock(
+    String messageId,
+    _MarkdownJumpEntry entry, {
+    bool messageAlreadyPositioned = false,
+  }) async {
+    final generation = _conversationLoadGeneration;
+    final wasStreamingTarget = _streamingMsgId == messageId;
+    void clearFailedMessageHighlight() {
+      if (mounted && _jumpTargetMessageId == messageId) {
+        setState(() => _jumpTargetMessageId = null);
+      }
+    }
+
+    if ((!messageAlreadyPositioned && !await _jumpToChatMessage(messageId)) ||
+        !mounted ||
+        generation != _conversationLoadGeneration ||
+        (wasStreamingTarget && _streamingMsgId != messageId)) {
+      clearFailedMessageHighlight();
+      return false;
+    }
+    if (_keptOpenTurnId != messageId) {
+      _keptOpenTurnId = messageId;
+      setState(() {});
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted || generation != _conversationLoadGeneration) {
+        clearFailedMessageHighlight();
+        return false;
+      }
+    }
+    final messageContext = _messageKeys[messageId]?.currentContext;
+    if (messageContext == null || !messageContext.mounted) {
+      clearFailedMessageHighlight();
+      return false;
+    }
+    final paragraphs = <RenderParagraph>[];
+    final formulas = <RenderSourceAtom>[];
+    final tables = <RenderTable>[];
+    void visit(RenderObject object) {
+      if (object is RenderParagraph) paragraphs.add(object);
+      if (object is RenderSourceAtom) formulas.add(object);
+      if (object is RenderTable) tables.add(object);
+      object.visitChildren(visit);
+    }
+
+    final markdownKeys = _jumpMarkdownKeys[messageId];
+    if (markdownKeys == null || markdownKeys.isEmpty) {
+      clearFailedMessageHighlight();
+      return false;
+    }
+    final orderedMarkdownKeys = markdownKeys.entries.toList()
+      ..sort((a, b) => a.key.compareTo(b.key));
+    for (final segment in orderedMarkdownKeys) {
+      final renderObject = segment.value.currentContext?.findRenderObject();
+      if (renderObject != null) visit(renderObject);
+    }
+    if (paragraphs.isEmpty && formulas.isEmpty && tables.isEmpty) {
+      clearFailedMessageHighlight();
+      return false;
+    }
+    final needle = _plainJumpText(entry.needle);
+    final table =
+        entry.kind == 'Table' &&
+            entry.tableIndex != null &&
+            entry.tableIndex! < tables.length
+        ? tables[entry.tableIndex!]
+        : null;
+    bool insideTargetTable(RenderObject renderObject) {
+      RenderObject? current = renderObject.parent;
+      while (current != null) {
+        if (current is RenderTable) return identical(current, table);
+        current = current.parent;
+      }
+      return false;
+    }
+
+    bool insideAnyTable(RenderObject renderObject) {
+      RenderObject? current = renderObject.parent;
+      while (current != null) {
+        if (current is RenderTable) return true;
+        current = current.parent;
+      }
+      return false;
+    }
+
+    bool insideSourceAtom(RenderObject renderObject) {
+      RenderObject? current = renderObject.parent;
+      while (current != null) {
+        if (current is RenderSourceAtom) return true;
+        current = current.parent;
+      }
+      return false;
+    }
+
+    final paragraphCandidates = entry.kind == 'Table'
+        ? table == null
+              ? const <RenderParagraph>[]
+              : paragraphs.where(insideTargetTable)
+        : paragraphs.where(
+            (paragraph) =>
+                !insideAnyTable(paragraph) && !insideSourceAtom(paragraph),
+          );
+    final paragraphNeedle = _normalizeJumpText(
+      SourceProjection(entry.needle).plain,
+    );
+    final matches = paragraphCandidates
+        .where(
+          (paragraph) =>
+              _normalizeJumpText(paragraph.text.toPlainText()) ==
+              paragraphNeedle,
+        )
+        .toList();
+    final formulaMatches = formulas
+        .where(
+          (formula) =>
+              formula.isDisplayFormula &&
+              (_plainJumpText(_sourceAtomTex(formula.selectedText)) == needle ||
+                  (formula.codeSource != null &&
+                      _plainJumpText(formula.codeSource!) == needle)),
+        )
+        .toList();
+    final codeMatches = formulas
+        .where(
+          (atom) =>
+              atom.codeSource != null &&
+              _plainJumpText(atom.codeSource!) == needle,
+        )
+        .toList();
+    if (!_chatScrollController.hasClients) {
+      clearFailedMessageHighlight();
+      return false;
+    }
+    final RenderBox? targetRender = entry.kind == 'Table'
+        ? table
+        : entry.kind == 'Formula'
+        ? (entry.occurrence < formulaMatches.length
+              ? formulaMatches[entry.occurrence]
+              : null)
+        : entry.kind == 'Code'
+        ? (entry.occurrence < codeMatches.length
+              ? codeMatches[entry.occurrence]
+              : null)
+        : (entry.occurrence < matches.length
+              ? matches[entry.occurrence]
+              : null);
+    if (targetRender == null) {
+      clearFailedMessageHighlight();
+      return false;
+    }
+    final viewport =
+        _chatScrollController.position.context.notificationContext
+                ?.findRenderObject()
+            as RenderBox?;
+    if (viewport == null || !viewport.attached || !targetRender.attached) {
+      clearFailedMessageHighlight();
+      return false;
+    }
+    final top =
+        targetRender.localToGlobal(Offset.zero).dy -
+        viewport.localToGlobal(Offset.zero).dy +
+        _chatScrollController.position.pixels;
+    final target = (top - 12).clamp(
+      0.0,
+      _chatScrollController.position.maxScrollExtent,
+    );
+    await _chatScrollController.position.animateTo(
+      target,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOut,
+    );
+    if (!mounted || generation != _conversationLoadGeneration) {
+      clearFailedMessageHighlight();
+      return false;
+    }
+    final stack =
+        _chatContentStackKey.currentContext?.findRenderObject() as RenderBox?;
+    if (stack != null && stack.attached && targetRender.attached && mounted) {
+      final origin = stack.globalToLocal(
+        targetRender.localToGlobal(Offset.zero),
+      );
+      final rect = origin & targetRender.size;
+      setState(() => _jumpTargetBlockRect = rect);
+      _jumpBlockClearTimer?.cancel();
+      _jumpBlockClearTimer = Timer(const Duration(milliseconds: 900), () {
+        if (mounted && _jumpTargetBlockRect == rect) {
+          setState(() => _jumpTargetBlockRect = null);
+        }
+      });
+    }
+    return true;
+  }
+
+  String _sourceAtomTex(String selectedText) {
+    const startMarker = '\uE350';
+    const endMarker = '\uE351';
+    final start = selectedText.indexOf(startMarker);
+    final end = selectedText.indexOf(endMarker, start + startMarker.length);
+    if (start < 0 || end < 0) return selectedText;
+    try {
+      return utf8.decode(
+        base64.decode(selectedText.substring(start + startMarker.length, end)),
+      );
+    } on FormatException {
+      return selectedText;
+    }
+  }
+
+  Future<bool> _jumpToChatMessage(String messageId) async {
+    final generation = _conversationLoadGeneration;
+    final targetConversationId = ref.read(activeConversationIdProvider);
+    bool isCurrentTarget() =>
+        mounted &&
+        generation == _conversationLoadGeneration &&
+        ref.read(activeConversationIdProvider) == targetConversationId;
+    final index = _history.indexWhere((message) => message.id == messageId);
+    final liveMessage = _streamingMsgId == messageId;
+    if (index < 0 && !liveMessage) return false;
+    while (!liveMessage && _loadedUpToIndex > index && _hasMoreMessages) {
+      if (_isLoadingMore) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        if (!mounted || generation != _conversationLoadGeneration) return false;
+        continue;
+      }
+      final before = _loadedUpToIndex;
+      await _loadMoreMessages(skipMinDisplayDelay: true);
+      if (!mounted || generation != _conversationLoadGeneration) return false;
+      if (before == _loadedUpToIndex && !_isLoadingMore) return false;
+    }
+    if (!mounted ||
+        generation != _conversationLoadGeneration ||
+        (!liveMessage && _loadedUpToIndex > index))
+      return false;
+    _autoScrollEnabled = false;
+    _pendingContentGrowthFollow = false;
+    setState(() => _jumpTargetMessageId = messageId);
+    void clearFailedTarget() {
+      if (mounted && _jumpTargetMessageId == messageId) {
+        setState(() => _jumpTargetMessageId = null);
+      }
+    }
+
+    await WidgetsBinding.instance.endOfFrame;
+    if (!isCurrentTarget()) {
+      clearFailedTarget();
+      return false;
+    }
+    final target = _messageKeys[messageId]?.currentContext;
+    if (target != null && target.mounted && mounted) {
+      try {
+        await Scrollable.ensureVisible(
+          target,
+          alignment: .25,
+          duration: const Duration(milliseconds: 220),
+        );
+      } on Object {
+        clearFailedTarget();
+        return false;
+      }
+      if (!isCurrentTarget()) {
+        clearFailedTarget();
+        return false;
+      }
+    } else {
+      final controller = _controller;
+      if (controller != null) {
+        final scrolled = Completer<void>();
+        final wasSwallowingScrolls = _chatScrollController.swallowScrolls;
+        _chatScrollController.swallowScrolls = false;
+        WidgetsBinding.instance.addPostFrameCallback((_) async {
+          try {
+            await controller.scrollToMessage(
+              messageId,
+              alignment: .25,
+              duration: const Duration(milliseconds: 220),
+            );
+          } catch (error, stack) {
+            if (!scrolled.isCompleted) scrolled.completeError(error, stack);
+          } finally {
+            _chatScrollController.swallowScrolls = wasSwallowingScrolls;
+            if (!scrolled.isCompleted) scrolled.complete();
+          }
+        });
+        WidgetsBinding.instance.scheduleFrame();
+        try {
+          await scrolled.future;
+        } on Object {
+          clearFailedTarget();
+          return false;
+        }
+        if (!isCurrentTarget()) {
+          clearFailedTarget();
+          return false;
+        }
+        final loadedTarget = _messageKeys[messageId]?.currentContext;
+        if (mounted && loadedTarget != null && loadedTarget.mounted) {
+          try {
+            await Scrollable.ensureVisible(
+              loadedTarget,
+              alignment: .25,
+              duration: const Duration(milliseconds: 220),
+            );
+          } on Object {
+            clearFailedTarget();
+            return false;
+          }
+          if (!isCurrentTarget()) {
+            clearFailedTarget();
+            return false;
+          }
+        }
+      }
+    }
+    if (!isCurrentTarget()) {
+      clearFailedTarget();
+      return false;
+    }
+    Future<void>.delayed(const Duration(milliseconds: 900), () {
+      if (mounted && _jumpTargetMessageId == messageId)
+        setState(() => _jumpTargetMessageId = null);
+    });
+    return true;
+  }
+
   /// Scrolls the chat list to the bottom-most message immediately when the
   /// keyboard opens, keeping the input area and latest message visible.
   /// Goes through the position directly (not the controller) so it is not
@@ -216,6 +1637,11 @@ extension _ChatPageUiExt on _ChatPageState {
   /// list needs (shouldScrollToEndWhenAtBottom) and the no-more-messages
   /// hint.
   void _onChatScroll() {
+    if (_jumpTargetBlockRect != null) {
+      _jumpBlockClearTimer?.cancel();
+      _jumpBlockClearTimer = null;
+      setState(() => _jumpTargetBlockRect = null);
+    }
     // While the initial positioning pass runs the list is hidden and all
     // scroll events are programmatic — skip auto-scroll/button bookkeeping
     // so the pass isn't disturbed.
@@ -352,8 +1778,9 @@ extension _ChatPageUiExt on _ChatPageState {
       _settleAtBottomAndFinish();
       return;
     }
-    final box = _messageKeys[lastUserMsgId]?.currentContext?.findRenderObject()
-        as RenderBox?;
+    final box =
+        _messageKeys[lastUserMsgId]?.currentContext?.findRenderObject()
+            as RenderBox?;
     if (box == null || !box.attached) {
       // Target message not laid out yet. First land at the bottom; while
       // maxScrollExtent is still moving (the sliver estimates it from the
@@ -400,7 +1827,8 @@ extension _ChatPageUiExt on _ChatPageState {
       _finishAtBottom();
       return;
     }
-    final targetTop = box.localToGlobal(Offset.zero).dy -
+    final targetTop =
+        box.localToGlobal(Offset.zero).dy -
         viewportBox.localToGlobal(Offset.zero).dy +
         pos.pixels;
     // Measure the tail from the LAST message's render box (when it is
@@ -412,7 +1840,7 @@ extension _ChatPageUiExt on _ChatPageState {
     final lastBox = lastMessageId == null
         ? null
         : _messageKeys[lastMessageId]?.currentContext?.findRenderObject()
-            as RenderBox?;
+              as RenderBox?;
     if (lastBox == null || !lastBox.attached) {
       // Tail not measurable (e.g. the last message is a streaming
       // placeholder without a key) — assume it does not fit and show the
@@ -423,7 +1851,8 @@ extension _ChatPageUiExt on _ChatPageState {
       _finishInitialScrollAdjustment();
       return;
     }
-    final tailBottom = lastBox.localToGlobal(Offset.zero).dy -
+    final tailBottom =
+        lastBox.localToGlobal(Offset.zero).dy -
         viewportBox.localToGlobal(Offset.zero).dy +
         pos.pixels +
         lastBox.size.height;
@@ -518,16 +1947,29 @@ extension _ChatPageUiExt on _ChatPageState {
   /// - 使用比例：context / 模型上下文窗口（模型页"上下文长度"）
   /// - 花费：按模型价格累计的美元
   Widget _buildContextStatusLine(String convId) {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Text(
+        _contextStatusText(convId),
+        style: TextStyle(
+          fontSize: 11,
+          fontFamily: 'monospace',
+          color: cs.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+
+  String _contextStatusText(String convId) {
     final conv = ref
         .watch(conversationsProvider)
         .where((c) => c.id == convId)
         .firstOrNull;
-    final modelContext =
-        (_adapter.modelConfig?.typeConfig['context'] as num?)?.toInt();
+    final modelContext = (_adapter.modelConfig?.typeConfig['context'] as num?)
+        ?.toInt();
     final inputTokens = conv?.lastInputTokens;
     final cost = conv?.totalCost ?? 0;
-    final cs = Theme.of(context).colorScheme;
-
     final parts = <String>[];
     if (inputTokens != null) {
       parts.add('ctx ${formatTokenCount(inputTokens)}');
@@ -538,17 +1980,7 @@ extension _ChatPageUiExt on _ChatPageState {
     }
     parts.add('\$${formatCost(cost)}');
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Text(
-        parts.join(' · '),
-        style: TextStyle(
-          fontSize: 11,
-          fontFamily: 'monospace',
-          color: cs.onSurfaceVariant,
-        ),
-      ),
-    );
+    return parts.join(' · ');
   }
 
   /// 上下文压缩 banner：对话被压缩过时显示，点击可展开摘要预览。
@@ -580,9 +2012,9 @@ extension _ChatPageUiExt on _ChatPageState {
                     child: Text(
                       (_showCompactionSummary
                           ? AppLocalizations.of(context)!
-                              .chatCompactionCollapsed
+                                .chatCompactionCollapsed
                           : AppLocalizations.of(context)!
-                              .chatCompactionExpanded),
+                                .chatCompactionExpanded),
                       style: TextStyle(
                         fontSize: 12,
                         color: cs.onTertiaryContainer,
@@ -620,10 +2052,9 @@ extension _ChatPageUiExt on _ChatPageState {
     showDataDetailDialog(
       context: context,
       rawRequest: chatMsg.rawRequest,
-      rawResponse: chatMsg.rawResponse ??
-          (fallbackErrorText == null
-              ? null
-              : {'error': fallbackErrorText}),
+      rawResponse:
+          chatMsg.rawResponse ??
+          (fallbackErrorText == null ? null : {'error': fallbackErrorText}),
     );
   }
 
@@ -633,13 +2064,53 @@ extension _ChatPageUiExt on _ChatPageState {
   }
 
   /// Top bar with title, temporary-conversation toggle and search toggle.
-  Widget _buildTopBar(
-      {required bool wide,
-      required String title,
-      Conversation? conversation,
-      required bool showAssistant,
-      Assistant? assistant}) {
+  Widget _buildTopBar({
+    required bool wide,
+    required String title,
+    Conversation? conversation,
+    required bool showAssistant,
+    Assistant? assistant,
+  }) {
     final cs = Theme.of(context).colorScheme;
+    final statusText = conversation == null
+        ? ''
+        : _contextStatusText(conversation.id);
+    double headerWidth = 0;
+    bool wideTitleFits(double width) {
+      if (!wide || _isSearching) return false;
+      final scaler = MediaQuery.textScalerOf(context);
+      final direction = Directionality.of(context);
+      double measure(String text, TextStyle style) {
+        if (text.isEmpty) return 0;
+        final painter = TextPainter(
+          text: TextSpan(text: text, style: style),
+          textDirection: direction,
+          textScaler: scaler,
+          maxLines: 1,
+        )..layout();
+        return painter.width;
+      }
+
+      final titleStyle = Theme.of(context).textTheme.titleMedium
+          ?.copyWith(fontWeight: FontWeight.w600);
+      final assistantStyle = Theme.of(context).textTheme.labelSmall
+          ?.copyWith(color: cs.onSurfaceVariant);
+      final statusStyle = const TextStyle(
+        fontSize: 11,
+        fontFamily: 'monospace',
+      );
+      final requiredWidth = <double>[
+        measure(title, titleStyle ?? const TextStyle()),
+        if (showAssistant && assistant != null)
+          measure(
+            '${assistant.emoji} ${assistant.name}',
+            assistantStyle ?? const TextStyle(),
+          ),
+        if (conversation != null) measure(statusText, statusStyle),
+      ].reduce((a, b) => a > b ? a : b);
+      return width - (193 * 2) - 12 >= requiredWidth + 40;
+    }
+
     final temporaryDuration = ref.watch(temporaryConversationDurationProvider);
     final isTemporary = conversation?.isTemporary ?? false;
     final wasTemporary = conversation == null
@@ -649,37 +2120,46 @@ extension _ChatPageUiExt on _ChatPageState {
       _lastTemporaryModeByConversation[conversation.id] = isTemporary;
     }
     final activatedTemporary = isTemporary && wasTemporary == false;
-    final temporaryExpiresAt =
-        isTemporary ? conversation!.temporaryExpiresAt : null;
-    final temporaryPausedRemaining =
-        isTemporary ? conversation!.temporaryPausedRemainingMilliseconds : null;
+    final temporaryExpiresAt = isTemporary
+        ? conversation!.temporaryExpiresAt
+        : null;
+    final temporaryPausedRemaining = isTemporary
+        ? conversation!.temporaryPausedRemainingMilliseconds
+        : null;
     final l = AppLocalizations.of(context)!;
     final divider = SizedBox(
-        height: 18,
-        child: VerticalDivider(
-            width: 1,
-            thickness: .7,
-            color: cs.outlineVariant.withValues(alpha: .7)));
+      height: 18,
+      child: VerticalDivider(
+        width: 1,
+        thickness: .7,
+        color: cs.outlineVariant.withValues(alpha: .7),
+      ),
+    );
     Widget pill(Widget child) => DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(28),
-          boxShadow: [
-            BoxShadow(
-                color: cs.shadow.withValues(alpha: .09),
-                blurRadius: 10,
-                offset: const Offset(0, 3))
-          ],
-        ),
-        child: Material(
-            color: cs.brightness == Brightness.light
-                ? cs.surfaceContainerLowest
-                : cs.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(28),
-            child: child));
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        boxShadow: [
+          BoxShadow(
+            color: cs.shadow.withValues(alpha: .09),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Material(
+        color: cs.brightness == Brightness.light
+            ? cs.surfaceContainerLowest
+            : cs.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(28),
+        child: child,
+      ),
+    );
     void revealTitle(BuildContext anchor) {
       final box = anchor.findRenderObject() as RenderBox;
-      final overlayOwner =
-          Navigator.of(context, rootNavigator: true).overlay!.context;
+      final overlayOwner = Navigator.of(
+        context,
+        rootNavigator: true,
+      ).overlay!.context;
       final overlay = overlayOwner.findRenderObject() as RenderBox;
       final origin = box.localToGlobal(Offset.zero, ancestor: overlay);
       final center = origin.dx + box.size.width / 2;
@@ -687,104 +2167,138 @@ extension _ChatPageUiExt on _ChatPageState {
       final alignment = extra > 0
           ? ((2 * center - overlay.size.width) / extra).clamp(-1.0, 1.0)
           : 0.0;
-      final top = origin.dy +
+      final top =
+          origin.dy +
           box.size.height -
           MediaQuery.paddingOf(overlayOwner).top +
           14;
       showDialog<void>(
-          context: context,
-          barrierColor: cs.scrim.withValues(alpha: .12),
-          builder: (ctx) => AlertDialog(
-                  scrollable: true,
-                  alignment: Alignment(alignment, -1),
-                  constraints: const BoxConstraints.tightFor(width: 460),
-                  backgroundColor: cs.brightness == Brightness.light
-                      ? cs.surfaceContainerLowest
-                      : cs.surfaceContainerHigh,
-                  surfaceTintColor: Colors.transparent,
-                  insetPadding: EdgeInsets.fromLTRB(
-                      14, top.clamp(0.0, overlay.size.height / 4), 14, 12),
-                  contentPadding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
-                  content: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Text(title,
-                        textAlign: TextAlign.center,
-                        style: Theme.of(ctx)
-                            .textTheme
-                            .titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w600)),
-                    if (showAssistant && assistant != null) ...[
-                      const SizedBox(height: 10),
-                      Text('${assistant.emoji} ${assistant.name}',
-                          style: Theme.of(ctx)
-                              .textTheme
-                              .bodySmall
-                              ?.copyWith(color: cs.onSurfaceVariant),
-                          textAlign: TextAlign.center),
-                    ]
-                  ]),
-                  actions: [
-                    if (conversation != null)
-                      TextButton.icon(
-                          onPressed: () {
-                            Navigator.pop(ctx);
-                            _showRenameConversationDialog(conversation);
-                          },
-                          icon: const Icon(Icons.edit_outlined),
-                          label: ConstrainedText(l.chatEditConversationTitle,
-                              maxLines: 1)),
-                    TextButton(
-                        onPressed: () => Navigator.pop(ctx),
-                        child: ConstrainedText(l.actionClose, maxLines: 1))
-                  ]));
+        context: context,
+        barrierColor: cs.scrim.withValues(alpha: .12),
+        builder: (ctx) => AlertDialog(
+          scrollable: true,
+          alignment: Alignment(alignment, -1),
+          constraints: const BoxConstraints.tightFor(width: 460),
+          backgroundColor: cs.brightness == Brightness.light
+              ? cs.surfaceContainerLowest
+              : cs.surfaceContainerHigh,
+          surfaceTintColor: Colors.transparent,
+          insetPadding: EdgeInsets.fromLTRB(
+            14,
+            top.clamp(0.0, overlay.size.height / 4),
+            14,
+            12,
+          ),
+          contentPadding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: Theme.of(ctx).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w600),
+              ),
+              if (showAssistant && assistant != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  '${assistant.emoji} ${assistant.name}',
+                  style: Theme.of(ctx).textTheme.bodySmall
+                      ?.copyWith(color: cs.onSurfaceVariant),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            if (conversation != null)
+              TextButton.icon(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  _showRenameConversationDialog(conversation);
+                },
+                icon: const Icon(Icons.edit_outlined),
+                label: ConstrainedText(
+                  l.chatEditConversationTitle,
+                  maxLines: 1,
+                ),
+              ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: ConstrainedText(l.actionClose, maxLines: 1),
+            ),
+          ],
+        ),
+      );
     }
 
     // A moving title distracts from reading the conversation. Deliberately
     // exempt this single line from ConstrainedText's marquee. Tap/click
     // expands the full title; desktop hover also reveals it without a click.
     final titleWidget = Tooltip(
-        message: title,
-        triggerMode: TooltipTriggerMode.manual,
-        child: Builder(
-            builder: (anchor) => InkWell(
-                key: const ValueKey('chat-title'),
-                onTap: () => revealTitle(anchor),
-                onLongPress: () =>
-                    setState(() => _developerMode = !_developerMode),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text(title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w600)),
-                  if (showAssistant && assistant != null)
-                    ConstrainedText('${assistant.emoji} ${assistant.name}',
-                        maxLines: 1,
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context)
-                            .textTheme
-                            .labelSmall
-                            ?.copyWith(color: cs.onSurfaceVariant)),
-                ]))));
+      message: title,
+      triggerMode: TooltipTriggerMode.manual,
+      child: Builder(
+        builder: (anchor) => InkWell(
+          key: const ValueKey('chat-title'),
+          onTap: () => revealTitle(anchor),
+          onLongPress: () => setState(() => _developerMode = !_developerMode),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w600),
+              ),
+              if (showAssistant && assistant != null)
+                ConstrainedText(
+                  '${assistant.emoji} ${assistant.name}',
+                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.labelSmall
+                      ?.copyWith(color: cs.onSurfaceVariant),
+                ),
+              if (wide && conversation != null)
+                ConstrainedText(
+                  statusText,
+                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontFamily: 'monospace',
+                  ).copyWith(color: cs.onSurfaceVariant),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
     // A drawer adds a local history entry, not another chat route.
     final back = ModalRoute.of(context)?.impliesAppBarDismissal == true;
-    final newTopic = IconButton(
-        icon: const Icon(CupertinoIcons.square_pencil),
-        tooltip: l.topicSelectionNewTopic,
-        onPressed: () => _newTopic(assistant));
+    final jumpButton = IconButton(
+      key: const ValueKey('chat-jump'),
+      icon: const Icon(Icons.menu_book_outlined),
+      tooltip: l.chatJumpTitle,
+      onPressed: () => _showChatJumpPanel(wide: wide),
+    );
     void toggleTemporary() {
       if (conversation != null) {
         ref
             .read(conversationsProvider.notifier)
             .toggleTemporary(
               conversation.id,
-              conversationVisible: ChatTabVisibility.of(context) &&
-                  RootRouteVisibilityScope.of(context) && _appIsResumed,
+              conversationVisible:
+                  ChatTabVisibility.of(context) &&
+                  RootRouteVisibilityScope.of(context) &&
+                  _appIsResumed,
             );
       }
     }
+
     final temporaryIcon = SvgPicture.asset(
       'assets/icons/phosphor/detective_${isTemporary ? 'fill' : 'regular'}.svg',
       width: 24,
@@ -793,151 +2307,225 @@ extension _ChatPageUiExt on _ChatPageState {
       excludeFromSemantics: true,
     );
 
-    final left = pill(Row(mainAxisSize: MainAxisSize.min, children: [
-      if (back)
-        IconButton(
-            icon: const Icon(Icons.arrow_back),
-            tooltip: l.actionBack,
-            onPressed: () => Navigator.pop(context)),
-      if (wide)
-        Semantics(
-          expanded: _railVisible,
-          child: IconButton(
-            key: const ValueKey('chat-toggle-rail'),
-            icon: const Icon(CupertinoIcons.person_crop_circle),
-            isSelected: _railVisible,
-            tooltip: l.chatAssistants,
-            onPressed: () => setState(() => _railVisible = !_railVisible),
-          ),
-        ),
-      IconButton(
-          isSelected: wide ? _topicsVisible : null,
-          icon: const Icon(Icons.menu),
-          tooltip: l.chatTopics,
-          onPressed: _toggleNavigation),
-      if (!wide) ...[divider, newTopic],
-    ]));
-    final status =
-        conversation == null ? null : _buildContextStatusLine(conversation.id);
-    final right = pill(Row(mainAxisSize: MainAxisSize.min, children: [
-      IconButton(
-        key: const ValueKey('chat-temporary-toggle'),
-        isSelected: isTemporary,
-        icon: temporaryIcon,
-        tooltip: isTemporary ? l.conversationKeep : l.conversationTemporary,
-        onPressed: conversation == null ? null : toggleTemporary,
-      ),
-      if (wide) newTopic,
-      divider,
-      if (conversation == null)
-        PopupMenuButton<String>(
-          key: const ValueKey('chat-more'),
-          tooltip: l.assistantMoreActions,
-          iconColor: cs.primary,
-          icon: const Icon(Icons.more_horiz),
-          onSelected: (action) {
-            if (action == 'search') {
-              setState(() {
-                _isSearching = true;
-                _searchMode = SearchMode.current;
-              });
-            }
-          },
-          itemBuilder: (_) => [
-            PopupMenuItem<String>(
-              value: 'search',
-              child: Row(children: [
-                const Icon(Icons.search, size: 20),
-                const SizedBox(width: 12),
-                Flexible(child: ConstrainedText(l.chatSearchMessages,
-                    maxLines: 1)),
-              ]),
+    final left = pill(
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (back)
+            IconButton(
+              icon: const Icon(Icons.arrow_back),
+              tooltip: l.actionBack,
+              onPressed: () => Navigator.pop(context),
             ),
-          ],
-        )
-      else
-        IconButton(
-          key: const ValueKey('chat-more'),
-          tooltip: l.assistantMoreActions,
-          icon: const Icon(Icons.more_horiz, size: 24),
-          onPressed: () => showContextualActionMenu(
-                  context: context,
-                  title: l.chatManageTopics,
-                  status: status,
-                  actions: [
-                    ContextualAction(
-                      icon: Icons.search,
-                      label: l.chatSearchMessages,
-                      onPressed: () => setState(() {
+          if (wide)
+            Semantics(
+              expanded: _railVisible,
+              child: IconButton(
+                key: const ValueKey('chat-toggle-rail'),
+                icon: const Icon(CupertinoIcons.person_crop_circle),
+                isSelected: _railVisible,
+                tooltip: l.chatAssistants,
+                onPressed: () => setState(() => _railVisible = !_railVisible),
+              ),
+            ),
+          IconButton(
+            isSelected: wide ? _topicsVisible : null,
+            icon: const Icon(Icons.menu),
+            tooltip: l.chatTopics,
+            onPressed: _toggleNavigation,
+          ),
+          divider,
+          jumpButton,
+        ],
+      ),
+    );
+    final status = conversation == null
+        ? null
+        : _buildContextStatusLine(conversation.id);
+    final right = Builder(
+      builder: (_) {
+        final showWideSearch = wideTitleFits(headerWidth);
+        return pill(
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (showWideSearch)
+                IconButton(
+                  key: const ValueKey('chat-wide-search'),
+                  tooltip: l.chatSearchMessages,
+                  icon: const Icon(Icons.search),
+                  onPressed: () => setState(() {
+                    _isSearching = true;
+                    _searchMode = SearchMode.current;
+                  }),
+                ),
+              IconButton(
+                key: const ValueKey('chat-temporary-toggle'),
+                isSelected: isTemporary,
+                icon: temporaryIcon,
+                tooltip: isTemporary
+                    ? l.conversationKeep
+                    : l.conversationTemporary,
+                onPressed: conversation == null ? null : toggleTemporary,
+              ),
+              if (conversation == null)
+                PopupMenuButton<String>(
+                  key: const ValueKey('chat-more'),
+                  tooltip: l.assistantMoreActions,
+                  iconColor: cs.primary,
+                  icon: const Icon(Icons.more_horiz),
+                  onSelected: (action) {
+                    if (action == 'new') {
+                      _newTopic(assistant);
+                    } else if (action == 'search') {
+                      setState(() {
                         _isSearching = true;
                         _searchMode = SearchMode.current;
-                      }),
+                      });
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem<String>(
+                      value: 'new',
+                      child: Row(
+                        children: [
+                          const Icon(CupertinoIcons.square_pencil, size: 20),
+                          const SizedBox(width: 12),
+                          Flexible(
+                            child: ConstrainedText(
+                              l.topicSelectionNewTopic,
+                              maxLines: 1,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    ContextualAction(
-                      icon: Icons.edit_outlined,
-                      label: l.chatEditConversationTitle,
-                      onPressed: () => _showRenameConversationDialog(conversation),
-                    ),
-                    ContextualAction(
-                      icon: conversation.isPinned
-                          ? Icons.push_pin_outlined
-                          : Icons.push_pin,
-                      label: conversation.isPinned
-                          ? l.conversationUnpin
-                          : l.conversationPin,
-                      onPressed: () => ref
-                          .read(conversationsProvider.notifier)
-                          .togglePin(conversation.id),
-                    ),
-                    ContextualAction(
-                      icon: Icons.delete_outline,
-                      label: l.actionDelete,
-                      destructive: true,
-                      onPressed: () => _confirmDeleteConversation(conversation),
+                    PopupMenuItem<String>(
+                      value: 'search',
+                      child: Row(
+                        children: [
+                          const Icon(Icons.search, size: 20),
+                          const SizedBox(width: 12),
+                          Flexible(
+                            child: ConstrainedText(
+                              l.chatSearchMessages,
+                              maxLines: 1,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
+                )
+              else
+                IconButton(
+                  key: const ValueKey('chat-more'),
+                  tooltip: l.assistantMoreActions,
+                  icon: const Icon(Icons.more_horiz, size: 24),
+                  onPressed: () => showContextualActionMenu(
+                    context: context,
+                    title: l.chatManageTopics,
+                    status: status,
+                    actions: [
+                      ContextualAction(
+                        icon: CupertinoIcons.square_pencil,
+                        label: l.topicSelectionNewTopic,
+                        onPressed: () => _newTopic(assistant),
+                      ),
+                      ContextualAction(
+                        icon: Icons.search,
+                        label: l.chatSearchMessages,
+                        onPressed: () => setState(() {
+                          _isSearching = true;
+                          _searchMode = SearchMode.current;
+                        }),
+                      ),
+                      ContextualAction(
+                        icon: Icons.edit_outlined,
+                        label: l.chatEditConversationTitle,
+                        onPressed: () =>
+                            _showRenameConversationDialog(conversation),
+                      ),
+                      ContextualAction(
+                        icon: conversation.isPinned
+                            ? Icons.push_pin_outlined
+                            : Icons.push_pin,
+                        label: conversation.isPinned
+                            ? l.conversationUnpin
+                            : l.conversationPin,
+                        onPressed: () => ref
+                            .read(conversationsProvider.notifier)
+                            .togglePin(conversation.id),
+                      ),
+                      ContextualAction(
+                        icon: Icons.delete_outline,
+                        label: l.actionDelete,
+                        destructive: true,
+                        onPressed: () =>
+                            _confirmDeleteConversation(conversation),
+                      ),
+                    ],
+                  ),
                 ),
-        ),
-    ]));
+            ],
+          ),
+        );
+      },
+    );
     return IconButtonTheme(
-        data: IconButtonThemeData(
-            style: IconButton.styleFrom(
-                foregroundColor: cs.primary,
-                iconSize: 19,
-                minimumSize: const Size(46, 44),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap)),
-        child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            child: LayoutBuilder(builder: (context, constraints) {
-              final side = wide
-                  ? 193.0
-                  : back
-                      ? 145.0
-                      : 97.0;
-              final stacked = constraints.maxWidth < side * 2 + 76;
-              return Column(mainAxisSize: MainAxisSize.min, children: [
+      data: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          foregroundColor: cs.primary,
+          iconSize: 19,
+          minimumSize: const Size(46, 44),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            headerWidth = constraints.maxWidth;
+            final side = wide
+                ? 193.0
+                : back
+                ? 145.0
+                : 97.0;
+            final stacked = constraints.maxWidth < side * 2 + 76;
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
                 if (stacked) ...[
                   Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      children: [left, right]),
+                    alignment: WrapAlignment.spaceBetween,
+                    children: [left, right],
+                  ),
                   titleWidget,
                 ] else
-                  Row(children: [
-                    SizedBox(
+                  Row(
+                    children: [
+                      SizedBox(
                         width: side,
                         child: Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: left)),
-                    Expanded(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: left,
+                        ),
+                      ),
+                      Expanded(
                         child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                            child: titleWidget)),
-                    SizedBox(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          child: titleWidget,
+                        ),
+                      ),
+                      SizedBox(
                         width: side,
                         child: Align(
-                            alignment: AlignmentDirectional.centerEnd,
-                            child: right)),
-                  ]),
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: right,
+                        ),
+                      ),
+                    ],
+                  ),
                 if (isTemporary)
                   TemporaryCountdownCapsule(
                     key: ValueKey(conversation!.id),
@@ -950,8 +2538,12 @@ extension _ChatPageUiExt on _ChatPageState {
                     animateOnMount: activatedTemporary,
                     animateOnChange: true,
                   ),
-              ]);
-            })));
+              ],
+            );
+          },
+        ),
+      ),
+    );
   }
 
   void _showRenameConversationDialog(Conversation conversation) {
@@ -970,8 +2562,11 @@ extension _ChatPageUiExt on _ChatPageState {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: ConstrainedText(l.conversationDeleteTitle, maxLines: 1),
-        content: Text(l.conversationDeleteNamed(
-            conversation.title.isEmpty ? l.conversationNew : conversation.title)),
+        content: Text(
+          l.conversationDeleteNamed(
+            conversation.title.isEmpty ? l.conversationNew : conversation.title,
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -980,14 +2575,16 @@ extension _ChatPageUiExt on _ChatPageState {
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             style: TextButton.styleFrom(
-                foregroundColor: Theme.of(dialogContext).colorScheme.error),
+              foregroundColor: Theme.of(dialogContext).colorScheme.error,
+            ),
             child: ConstrainedText(l.actionDelete, maxLines: 1),
           ),
         ],
       ),
     );
     if (confirmed == true && mounted) {
-      await ref.read(conversationsProvider.notifier)
+      await ref
+          .read(conversationsProvider.notifier)
           .deleteConversation(conversation.id);
     }
   }
@@ -1011,8 +2608,8 @@ extension _ChatPageUiExt on _ChatPageState {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      color:
-          Theme.of(context).colorScheme.errorContainer.withValues(alpha: 0.3),
+      color: Theme.of(context).colorScheme.errorContainer
+          .withValues(alpha: 0.3),
       child: Row(
         children: [
           Icon(
@@ -1101,11 +2698,13 @@ extension _ChatPageUiExt on _ChatPageState {
           if (snapshot != null) return snapshot;
         }
       }
-      final parts = mergeConsecutiveTextSegments(
-              _chatSegments[message.id] ?? const <MessageSegment>[])
-          .whereType<TextSegment>()
-          .map((s) => s.liveTextFragments?.join() ?? s.text)
-          .where((text) => text.trim().isNotEmpty);
+      final parts =
+          mergeConsecutiveTextSegments(
+                _chatSegments[message.id] ?? const <MessageSegment>[],
+              )
+              .whereType<TextSegment>()
+              .map((s) => s.liveTextFragments?.join() ?? s.text)
+              .where((text) => text.trim().isNotEmpty);
       if (parts.isNotEmpty) return parts.join('\n\n');
       return _controller?.messages
               .whereType<TextMessage>()
@@ -1115,10 +2714,11 @@ extension _ChatPageUiExt on _ChatPageState {
           message.text;
     }
 
-    final hasSegments = isAi &&
-        (_chatSegments[message.id]
-                ?.whereType<TextSegment>()
-                .any((s) => s.hasVisibleText) ??
+    final hasSegments =
+        isAi &&
+        (_chatSegments[message.id]?.whereType<TextSegment>().any(
+              (s) => s.hasVisibleText,
+            ) ??
             false);
     return MessageActionRow(
       messageText: message.text,
@@ -1126,8 +2726,11 @@ extension _ChatPageUiExt on _ChatPageState {
       hasSegmentText: hasSegments,
       inlineRetry: isAi && latestRetry() && !hasErrorBubble,
       trailing: isAi && stored != null && _streamingMsgId != message.id
-          ? replyFootnote(context, stored,
-              hasRawData ? () => _showRawDataDialog(context, message.id) : null)
+          ? replyFootnote(
+              context,
+              stored,
+              hasRawData ? () => _showRawDataDialog(context, message.id) : null,
+            )
           : null,
       isAi: isAi,
       showRawData: isAi && hasRawData,
@@ -1143,14 +2746,15 @@ extension _ChatPageUiExt on _ChatPageState {
           ),
         );
       },
-      onRetryOrEdit: stored == null ||
+      onRetryOrEdit:
+          stored == null ||
               _viewingArchive ||
               busy ||
               (isAi && !hasPrompt(index))
           ? null
           : () => isAi
-              ? _confirmRetryOrEdit(message.id)
-              : _startEditMessage(message.id),
+                ? _confirmRetryOrEdit(message.id)
+                : _startEditMessage(message.id),
       // Live text is still held in incremental renderer fragments.
       onSave: isAi && _streamingMsgId != message.id
           ? () => _saveMessageAsMarkdown(context, message)
@@ -1178,7 +2782,8 @@ extension _ChatPageUiExt on _ChatPageState {
     try {
       final plan = buildMessageSavePlan(
         segments: mergeConsecutiveTextSegments(
-            _chatSegments[message.id] ?? const <MessageSegment>[]),
+          _chatSegments[message.id] ?? const <MessageSegment>[],
+        ),
         fallbackText: message.text,
       );
       if (plan == null) {
@@ -1209,8 +2814,7 @@ extension _ChatPageUiExt on _ChatPageState {
   /// 首先选择保存位置；应用文件排在第一项。
   Future<MessageSaveDestination?> _askSaveDestinationDialog(
     BuildContext context,
-  ) =>
-      showMessageSaveDestinationDialog(context);
+  ) => showMessageSaveDestinationDialog(context);
 
   /// 多步工具调用且步骤之间有回话反馈时弹出的选择面板：
   /// "保存完整消息" / "保存最后的消息" / 取消。

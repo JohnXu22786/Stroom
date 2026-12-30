@@ -9,6 +9,7 @@ import 'package:val_latex_flutter/val_latex_flutter.dart';
 
 import 'package:stroom/widgets/science/scientific_diagram.dart';
 import 'package:stroom/l10n/app_localizations.dart';
+
 import 'preview.dart';
 import 'source_selection.dart';
 
@@ -30,43 +31,58 @@ abstract final class MarkdownMath {
   /// `$$…$$` / `\[…\]`: display style, centred in the column; wider than the
   /// column, it starts at the left edge and scrolls sideways.
   static final _drawing = RegExp(
-      r'\\(?:begin\{(?:tikzpicture|axis|document)\}|chemfig|documentclass|usepackage|draw|addplot)');
+    r'\\(?:begin\{(?:tikzpicture|axis|document)\}|chemfig|documentclass|usepackage|draw|addplot)',
+  );
   static bool isDrawing(String tex) => _drawing.hasMatch(tex);
 
   static Widget block(BlockLatexBuildDetails details) => isDrawing(details.tex)
       ? sourceAtom(
           ScientificDiagram(
-              language: 'latex', source: details.tex, streaming: false),
-          tex: details.tex)
+            language: 'latex',
+            source: details.tex,
+            streaming: false,
+          ),
+          tex: details.tex,
+          isDisplayFormula: true,
+        )
       : _interactive(details.tex, details.style, true);
 
   static Widget _interactive(String tex, TextStyle style, bool display) =>
-      sourceAtom(zoomable(tex, style, display), tex: tex);
+      sourceAtom(
+        zoomable(tex, style, display),
+        tex: tex,
+        isDisplayFormula: display,
+      );
 
   static Widget zoomable(String tex, TextStyle style, bool display) => Builder(
-      builder: (context) => Semantics(
-          button: true,
-          label: AppLocalizations.of(context)!.htmlFullscreen,
-          child: InkWell(
-            onTap: () => previewContent(
-                context,
-                (_) => MathFormula(
-                    tex: tex,
-                    style: style.copyWith(fontSize: 24),
-                    display: true,
-                    preview: true)),
-            child: MathFormula(tex: tex, style: style, display: display),
-          )));
+    builder: (context) => Semantics(
+      button: true,
+      label: AppLocalizations.of(context)!.htmlFullscreen,
+      child: InkWell(
+        onTap: () => previewContent(
+          context,
+          (_) => MathFormula(
+            tex: tex,
+            style: style.copyWith(fontSize: 24),
+            display: true,
+            preview: true,
+          ),
+        ),
+        child: MathFormula(tex: tex, style: style, display: display),
+      ),
+    ),
+  );
 }
 
 /// One formula, or — when it does not parse — its source, muted.
 class MathFormula extends StatelessWidget {
-  const MathFormula(
-      {super.key,
-      required this.tex,
-      required this.style,
-      this.display = false,
-      this.preview = false});
+  const MathFormula({
+    super.key,
+    required this.tex,
+    required this.style,
+    this.display = false,
+    this.preview = false,
+  });
   final bool preview;
 
   final String tex;
@@ -109,8 +125,11 @@ class MathFormula extends StatelessWidget {
     if (!display) {
       // The horizontal viewport accepts drags only for oversized expressions.
       math = _InlineBaseline(
-          child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal, child: math));
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: math,
+        ),
+      );
     }
     if (display && !preview) {
       // Centred when it fits; wider than the column, the scroll view takes
@@ -118,7 +137,9 @@ class MathFormula extends StatelessWidget {
       math = _BottomBaseline(
         child: Center(
           child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal, child: math),
+            scrollDirection: Axis.horizontal,
+            child: math,
+          ),
         ),
       );
       // Same breathing room above and below as a paragraph line gives its
@@ -136,12 +157,13 @@ class MathFormula extends StatelessWidget {
 /// parse shows, and what a display formula shows while it is still
 /// streaming in.
 class MathSource extends StatelessWidget {
-  const MathSource(
-      {super.key,
-      required this.source,
-      required this.style,
-      this.display = true,
-      this.trailing});
+  const MathSource({
+    super.key,
+    required this.source,
+    required this.style,
+    this.display = true,
+    this.trailing,
+  });
 
   final String source;
   final TextStyle style;
@@ -154,13 +176,16 @@ class MathSource extends StatelessWidget {
   Widget build(BuildContext context) {
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     final mono = TextStyle(
-        fontFamily: 'monospace',
-        fontSize: (style.fontSize ?? 16) * 0.875,
-        color: muted,
-        height: display ? 1.55 : 1.3);
+      fontFamily: 'monospace',
+      fontSize: (style.fontSize ?? 16) * 0.875,
+      color: muted,
+      height: display ? 1.55 : 1.3,
+    );
     final text = Text.rich(
       TextSpan(
-          text: source.trim(), children: trailing == null ? null : [trailing!]),
+        text: source.trim(),
+        children: trailing == null ? null : [trailing!],
+      ),
       style: mono,
     );
     if (!display) return text;
@@ -186,8 +211,9 @@ class _BottomBaseline extends SingleChildRenderObjectWidget {
 class _RenderBottomBaseline extends RenderProxyBox {
   @override
   double? computeDryBaseline(
-          BoxConstraints constraints, TextBaseline baseline) =>
-      getDryLayout(constraints).height;
+    BoxConstraints constraints,
+    TextBaseline baseline,
+  ) => getDryLayout(constraints).height;
 
   @override
   double? computeDistanceToActualBaseline(TextBaseline baseline) => size.height;
@@ -205,6 +231,7 @@ class _RenderInlineBaseline extends RenderProxyBox {
   // must not force it to lay out. Actual layout uses the child's baseline.
   @override
   double computeDryBaseline(
-          BoxConstraints constraints, TextBaseline baseline) =>
-      getDryLayout(constraints).height;
+    BoxConstraints constraints,
+    TextBaseline baseline,
+  ) => getDryLayout(constraints).height;
 }

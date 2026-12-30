@@ -3,24 +3,44 @@ import 'dart:convert';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, kIsWeb, listEquals, setEquals, visibleForTesting;
+    show
+        defaultTargetPlatform,
+        kIsWeb,
+        listEquals,
+        setEquals,
+        visibleForTesting;
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
+import 'package:gpt_markdown/gpt_markdown.dart'
+    show
+        MdBlockQuote,
+        MdCheckbox,
+        MdCodeBlock,
+        MdNode,
+        MdOrderedList,
+        MdRadio,
+        MdUnorderedList,
+        Plusparse;
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../l10n/app_localizations.dart';
 
-import 'package:flutter/rendering.dart' show ScrollDirection;
+import 'package:flutter/rendering.dart'
+    show RenderBox, RenderParagraph, RenderTable, ScrollDirection;
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:cross_cache/cross_cache.dart';
 import 'package:flutter_chat_core/flutter_chat_core.dart';
 import 'package:flutter_chat_ui/flutter_chat_ui.dart' hide ChatMessage;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import 'chat/render/chat_markdown.dart';
+import 'chat/render/source_atom.dart';
+import 'chat/render/source_selection.dart' show SourceProjection;
 import 'chat/render/intelligent_ui_scope.dart';
 import 'chat/chat_action_surface.dart';
 import 'chat/render/live_markdown_preview.dart';
+
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -31,6 +51,7 @@ import '../widgets/constrained_text.dart';
 import '../widgets/contextual_action_menu.dart';
 import '../widgets/message_attachment_preview.dart';
 import '../widgets/temporary_countdown_capsule.dart';
+import '../widgets/stroom_menu_style.dart';
 import '../widgets/science/scientific_diagram.dart';
 import '../widgets/chat_conversation_state.dart';
 import '../widgets/transform_stretch_overscroll.dart';
@@ -45,7 +66,7 @@ import '../utils/text_manifest.dart';
 import '../models/chat_event.dart';
 import '../models/chat_message.dart';
 import '../models/message_block.dart'
-    show ErrorBlock, ReasoningBlock, ToolCallBlock;
+    show ErrorBlock, MessageBlock, ReasoningBlock, TextBlock, ToolCallBlock;
 import '../models/tool_call.dart' show ToolCallData, ToolCallStatus;
 import '../models/assistant.dart' show Assistant;
 import '../services/app_log_service.dart';
@@ -161,8 +182,11 @@ class ChatPage extends ConsumerStatefulWidget {
   /// pre-filled and matching text highlighted. Used by [MessageSearchPage].
   final String? initialSearchQuery;
 
-  const ChatPage(
-      {super.key, this.initialSearchQuery, this.ensureTopic = false});
+  const ChatPage({
+    super.key,
+    this.initialSearchQuery,
+    this.ensureTopic = false,
+  });
 
   /// The main tab needs a real topic before the first draft can be entered.
   final bool ensureTopic;
@@ -205,7 +229,10 @@ class _ChatPageState extends ConsumerState<ChatPage>
   ({String conversationId, String messageId})? _pendingReplyRead;
 
   bool _replyAvailableInChat(
-      Conversation conversation, String id, FinishingReply? finishing) {
+    Conversation conversation,
+    String id,
+    FinishingReply? finishing,
+  ) {
     final saved = conversation.completedReplyId == id;
     if (!saved && finishing?.messageId != id) return false;
     // Attachments need page history. Text, reasoning and tool cards can
@@ -222,7 +249,8 @@ class _ChatPageState extends ConsumerState<ChatPage>
       return segments.any((segment) => segment is TextSegment);
     }
     return segments.any(
-        (segment) => segment is ReasoningSegment || segment is ToolCallSegment);
+      (segment) => segment is ReasoningSegment || segment is ToolCallSegment,
+    );
   }
 
   // Observe the nested route separately so modal transitions don't rebuild
@@ -243,12 +271,15 @@ class _ChatPageState extends ConsumerState<ChatPage>
           return;
         }
         _pendingReplyRead = null;
-        final finishing =
-            ref.read(finishingReplyProvider(pending.conversationId));
+        final finishing = ref.read(
+          finishingReplyProvider(pending.conversationId),
+        );
         if (finishing?.messageId == pending.messageId) {
           finishing!.acknowledge();
         }
-        ref.read(conversationsProvider.notifier).markReplyRead(
+        ref
+            .read(conversationsProvider.notifier)
+            .markReplyRead(
               pending.conversationId,
               messageId: pending.messageId,
             );
@@ -351,7 +382,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
   /// while the final section continues to grow.
   final Map<String, _CachedStreamingMarkdown> _streamingMarkdownCache = {};
   final Map<String, _StreamingSearchOccurrenceCount>
-      _streamingSearchOccurrenceCache = {};
+  _streamingSearchOccurrenceCache = {};
   final Map<String, LiveMarkdownPreview> _liveMarkdownSearchPreviews = {};
   final Map<String, int> _liveMarkdownAppendCounts = {};
   final Map<String, List<String>> _livePlainTextFragments = {};
@@ -487,6 +518,11 @@ class _ChatPageState extends ConsumerState<ChatPage>
   int _currentMatchIndex = 0;
   final TextEditingController _searchTextController = TextEditingController();
   final Map<String, GlobalKey> _messageKeys = {};
+  final Map<String, Map<int, GlobalKey>> _jumpMarkdownKeys = {};
+  String? _jumpTargetMessageId;
+  Rect? _jumpTargetBlockRect;
+  final GlobalKey _chatContentStackKey = GlobalKey();
+  Timer? _jumpBlockClearTimer;
   final ValueNotifier<int> _streamingBubbleRevision = ValueNotifier(0);
 
   /// In-flight search navigation (may be loading older paginated messages).
@@ -617,6 +653,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
 
   @override
   void dispose() {
+    _jumpBlockClearTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     if (_visibilityRoute != null) {
       _visibilityRouteObserver?.unsubscribe(this);
@@ -624,8 +661,12 @@ class _ChatPageState extends ConsumerState<ChatPage>
     final departingConversationId = _trackedTemporaryConversationId;
     if (departingConversationId != null &&
         _trackedTemporaryConversationVisible == true) {
-      unawaited(_temporaryConversationNotifier
-          ?.setTemporaryConversationVisible(departingConversationId, false));
+      unawaited(
+        _temporaryConversationNotifier?.setTemporaryConversationVisible(
+          departingConversationId,
+          false,
+        ),
+      );
     }
     // 使进行中的加载失效：卡在 0.5 秒最少显示延迟里的加载在延迟结束后
     // 不得再向已 dispose 的控制器插入消息。
@@ -742,9 +783,15 @@ class _ChatPageState extends ConsumerState<ChatPage>
     _routeIsVisible = visible;
     final activeId = ref.read(activeConversationIdProvider);
     if (activeId != null) {
-      unawaited(_temporaryConversationNotifier
-          ?.setTemporaryConversationVisible(activeId, visible && _appIsResumed &&
-              _chatTabVisible && RootRouteVisibilityScope.of(context)));
+      unawaited(
+        _temporaryConversationNotifier?.setTemporaryConversationVisible(
+          activeId,
+          visible &&
+              _appIsResumed &&
+              _chatTabVisible &&
+              RootRouteVisibilityScope.of(context),
+        ),
+      );
     }
     if (mounted) setState(() {});
   }
@@ -755,8 +802,11 @@ class _ChatPageState extends ConsumerState<ChatPage>
     final resumed = state == AppLifecycleState.resumed;
     if (_appIsResumed == resumed) return;
     _appIsResumed = resumed;
-    final visible = resumed && _routeIsVisible &&
-        ChatTabVisibility.of(context) && RootRouteVisibilityScope.of(context);
+    final visible =
+        resumed &&
+        _routeIsVisible &&
+        ChatTabVisibility.of(context) &&
+        RootRouteVisibilityScope.of(context);
     final activeId = ref.read(activeConversationIdProvider);
     final previousId = _trackedTemporaryConversationId;
     _trackedTemporaryConversationId = activeId;
@@ -773,8 +823,11 @@ class _ChatPageState extends ConsumerState<ChatPage>
 
   @override
   Widget build(BuildContext context) {
-    final isChatVisible = _routeIsVisible && ChatTabVisibility.of(context) &&
-        RootRouteVisibilityScope.of(context) && _appIsResumed;
+    final isChatVisible =
+        _routeIsVisible &&
+        ChatTabVisibility.of(context) &&
+        RootRouteVisibilityScope.of(context) &&
+        _appIsResumed;
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final activeId = ref.watch(activeConversationIdProvider);
@@ -787,17 +840,22 @@ class _ChatPageState extends ConsumerState<ChatPage>
         if (!mounted) return;
         final notifier = ref.read(conversationsProvider.notifier);
         if (previousId != null && previousId != activeId) {
-          unawaited(notifier.setTemporaryConversationVisible(previousId, false));
+          unawaited(
+            notifier.setTemporaryConversationVisible(previousId, false),
+          );
         }
         if (activeId != null) {
-          unawaited(notifier.setTemporaryConversationVisible(activeId, isChatVisible));
+          unawaited(
+            notifier.setTemporaryConversationVisible(activeId, isChatVisible),
+          );
         }
       });
     }
     final streamingConvs = ref.watch(streamingConversationsProvider);
     final isStreaming = activeId != null && streamingConvs.contains(activeId);
-    final streamingMsgId =
-        activeId != null ? ref.watch(streamingMsgIdProvider(activeId)) : null;
+    final streamingMsgId = activeId != null
+        ? ref.watch(streamingMsgIdProvider(activeId))
+        : null;
 
     // ── Streaming listeners (per-conversation via family providers) ──
     // Each listener watches its conversation's family instance. When the
@@ -878,7 +936,8 @@ class _ChatPageState extends ConsumerState<ChatPage>
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted ||
             !_canRestoreTopic ||
-            ref.read(activeConversationIdProvider) != activeId) return;
+            ref.read(activeConversationIdProvider) != activeId)
+          return;
         // A restored temporary topic may expire before any explicit switch.
         // Keep its assistant selected so the replacement stays in context.
         ref.read(selectedAssistantIdProvider.notifier).state = assistant.id;
@@ -923,11 +982,15 @@ class _ChatPageState extends ConsumerState<ChatPage>
         if (!mounted ||
             !_canRestoreTopic ||
             _lastCheckedAssistant == assistant.id ||
-            ref.read(activeConversationIdProvider) != activeId) return;
+            ref.read(activeConversationIdProvider) != activeId)
+          return;
         _lastCheckedAssistant = assistant.id;
         // A → B → A can leave two requests for the same assistant in flight.
         final generation = ++_assistantCheckGeneration;
-        unawaited(AssistantEntryUpdate(context, ref,
+        unawaited(
+          AssistantEntryUpdate(
+            context,
+            ref,
             stillSelected: () =>
                 generation == _assistantCheckGeneration && _canRestoreTopic,
             onDeferred: () {
@@ -936,13 +999,17 @@ class _ChatPageState extends ConsumerState<ChatPage>
               if (mounted && generation == _assistantCheckGeneration) {
                 _lastCheckedAssistant = null;
               }
-            }).check(assistant));
+            },
+          ).check(assistant),
+        );
       });
     }
     final scheme = Theme.of(context).colorScheme;
     final canvas = scheme.brightness == Brightness.light
-        ? Color.alphaBlend(scheme.onSurface.withValues(alpha: .025),
-            scheme.surfaceContainerLowest)
+        ? Color.alphaBlend(
+            scheme.onSurface.withValues(alpha: .025),
+            scheme.surfaceContainerLowest,
+          )
         : scheme.surface;
 
     Widget buildPageLayout(
@@ -955,13 +1022,14 @@ class _ChatPageState extends ConsumerState<ChatPage>
         RepaintBoundary(
           key: const ValueKey('chat-page-topbar'),
           child: LayoutBuilder(
-              builder: (ctx, _) => _buildTopBar(
-                    wide: !Scaffold.of(ctx).hasDrawer,
-                    title: title,
-                    conversation: currentConversation,
-                    assistant: assistant,
-                    showAssistant: !shortKeyboardViewport && !viewingArchive,
-                  )),
+            builder: (ctx, _) => _buildTopBar(
+              wide: !Scaffold.of(ctx).hasDrawer,
+              title: title,
+              conversation: currentConversation,
+              assistant: assistant,
+              showAssistant: !shortKeyboardViewport && !viewingArchive,
+            ),
+          ),
         ),
         // ── Search bar ──
         if (_isSearching) _buildSearchBar(),
@@ -1003,6 +1071,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
                       child: TextFieldTapRegion(
                         groupId: chatComposerTapRegionGroupId,
                         child: Stack(
+                          key: _chatContentStackKey,
                           children: [
                             _buildChatWidget(
                               canvas: canvas,
@@ -1035,6 +1104,27 @@ class _ChatPageState extends ConsumerState<ChatPage>
                                     FocusScope.of(context).unfocus(),
                               ),
                             ),
+                            if (_jumpTargetBlockRect case final rect?)
+                              Positioned.fromRect(
+                                rect: rect,
+                                child: IgnorePointer(
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary
+                                          .withValues(alpha: .12),
+                                      border: Border.all(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                        width: 1.5,
+                                      ),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                  ),
+                                ),
+                              ),
                           ],
                         ),
                       ),
@@ -1045,7 +1135,8 @@ class _ChatPageState extends ConsumerState<ChatPage>
                         child: ColoredBox(
                           color: canvas,
                           child: TickerMode(
-                            enabled: TickerMode.of(context) &&
+                            enabled:
+                                TickerMode.of(context) &&
                                 ChatTabVisibility.of(context),
                             child: const ChatConversationStateView(
                               state: ChatConversationState.loading,
@@ -1092,8 +1183,10 @@ class _ChatPageState extends ConsumerState<ChatPage>
               icon: const Icon(Icons.lock_outline),
               onPressed: _toggleNavigation,
               label: ConstrainedText(
-                  AppLocalizations.of(context)!.taskFlowUiAssistantUnavailable,
-                  maxLines: 1))
+                AppLocalizations.of(context)!.taskFlowUiAssistantUnavailable,
+                maxLines: 1,
+              ),
+            )
           : _buildComposer(
               activeId: activeId,
               currentDraftText: currentDraftText,
@@ -1103,11 +1196,11 @@ class _ChatPageState extends ConsumerState<ChatPage>
       // Keep the floating chat header at the full page width while the
       // transcript and composer share a readable center column on desktop.
       Widget centeredConversationContent(Widget child) => Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 864),
-              child: child,
-            ),
-          );
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 864),
+          child: child,
+        ),
+      );
 
       return RepaintBoundary(
         key: const ValueKey('chat-page-layout'),
@@ -1161,22 +1254,27 @@ class _ChatPageState extends ConsumerState<ChatPage>
                     ] else
                       Expanded(
                         child: centeredConversationContent(
-                          LayoutBuilder(builder: (_, remaining) {
-                            // Reserve some space for messages and bound the
-                            // composer by the real height left below the toolbar.
-                            // Keep chatContent stable as the keyboard animates.
-                            final limit = remaining.maxHeight - 40;
-                            return Column(children: [
-                              Expanded(child: chatContent),
-                              ConstrainedBox(
-                                constraints: BoxConstraints(
-                                    maxHeight: limit < 400
-                                        ? limit.clamp(0.0, 400.0)
-                                        : double.infinity),
-                                child: composer,
-                              ),
-                            ]);
-                          }),
+                          LayoutBuilder(
+                            builder: (_, remaining) {
+                              // Reserve some space for messages and bound the
+                              // composer by the real height left below the toolbar.
+                              // Keep chatContent stable as the keyboard animates.
+                              final limit = remaining.maxHeight - 40;
+                              return Column(
+                                children: [
+                                  Expanded(child: chatContent),
+                                  ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      maxHeight: limit < 400
+                                          ? limit.clamp(0.0, 400.0)
+                                          : double.infinity,
+                                    ),
+                                    child: composer,
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
                         ),
                       ),
                   ],
@@ -1188,17 +1286,21 @@ class _ChatPageState extends ConsumerState<ChatPage>
     final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
     // Ordinary keyboard inset changes must not rebuild the message list.
     // Reuse the same subtree until a genuinely constrained layout is needed.
-    late final standardLayout =
-        buildPageLayout(false, scrollConstrainedChrome: false);
+    late final standardLayout = buildPageLayout(
+      false,
+      scrollConstrainedChrome: false,
+    );
     final pageLayout = LayoutBuilder(
       builder: (context, constraints) {
         final shortKeyboardViewport =
             _editingMessageId != null && constraints.maxHeight < 450;
         // The enclosing Scaffold has already removed the keyboard inset.
         // Only the visible height can accommodate the header and composer.
-        final scrollConstrainedChrome = constraints.maxHeight < 290 ||
+        final scrollConstrainedChrome =
+            constraints.maxHeight < 290 ||
             (textScale > 1 && constraints.maxHeight / textScale < 400);
-        final expandedSummary = _showCompactionSummary &&
+        final expandedSummary =
+            _showCompactionSummary &&
             currentConversation?.contextSummary?.isNotEmpty == true;
         if (!shortKeyboardViewport &&
             !scrollConstrainedChrome &&
@@ -1208,7 +1310,8 @@ class _ChatPageState extends ConsumerState<ChatPage>
         return buildPageLayout(
           shortKeyboardViewport,
           scrollConstrainedChrome: scrollConstrainedChrome,
-          headerLimit: expandedSummary ||
+          headerLimit:
+              expandedSummary ||
                   (shortKeyboardViewport && scrollConstrainedChrome)
               ? constraints.maxHeight * (shortKeyboardViewport ? .25 : .4)
               : null,
@@ -1217,8 +1320,9 @@ class _ChatPageState extends ConsumerState<ChatPage>
     );
 
     final pending = _pendingReplyRead;
-    final finishing =
-        activeId == null ? null : ref.watch(finishingReplyProvider(activeId));
+    final finishing = activeId == null
+        ? null
+        : ref.watch(finishingReplyProvider(activeId));
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -1230,7 +1334,8 @@ class _ChatPageState extends ConsumerState<ChatPage>
               conversation: currentConversation?.id,
               // The previous list can still be mounted during a topic switch.
               // Empty topics have no loaded history ID, even on first send.
-              active: !_isInitialChatLoadPending &&
+              active:
+                  !_isInitialChatLoadPending &&
                   (_loadedConversationId == null ||
                       _loadedConversationId == currentConversation?.id),
               temporary: currentConversation?.isTemporary ?? true,
@@ -1245,7 +1350,10 @@ class _ChatPageState extends ConsumerState<ChatPage>
             pending.conversationId == activeId &&
             currentConversation != null &&
             _replyAvailableInChat(
-                currentConversation, pending.messageId, finishing))
+              currentConversation,
+              pending.messageId,
+              finishing,
+            ))
           Positioned(
             left: 0,
             top: 0,

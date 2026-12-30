@@ -13396,6 +13396,43 @@ class AppLocalizationsFr extends AppLocalizations {
   String skillFailedLabel(String name) {
     return 'Échec du chargement · $name';
   }
+
+  @override
+  String get chatJumpTitle => 'Aller à';
+
+  @override
+  String get chatJumpMessages => 'Messages';
+
+  @override
+  String get chatJumpParagraphs => 'Paragraphes';
+
+  @override
+  String get chatJumpAll => 'Tous';
+
+  @override
+  String get chatJumpUser => 'Utilisateur';
+
+  @override
+  String get chatJumpAssistant => 'Assistant';
+
+  @override
+  String get chatJumpFirst => 'Premier message';
+
+  @override
+  String get chatJumpPrevious => 'Message précédent';
+
+  @override
+  String get chatJumpNext => 'Message suivant';
+
+  @override
+  String get chatJumpLast => 'Dernier message';
+
+  @override
+  String get chatJumpLoadFailed =>
+      'Impossible de charger l’historique des messages. Réessayez.';
+
+  @override
+  String get chatNoTextMessage => 'Aucun texte';
 }
 
 /// The translations for French, as used in France (`fr_FR`).
@@ -26789,4 +26826,41 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   String skillFailedLabel(String name) {
     return 'Échec du chargement · $name';
   }
+
+  @override
+  String get chatJumpTitle => 'Aller à';
+
+  @override
+  String get chatJumpMessages => 'Messages';
+
+  @override
+  String get chatJumpParagraphs => 'Paragraphes';
+
+  @override
+  String get chatJumpAll => 'Tous';
+
+  @override
+  String get chatJumpUser => 'Utilisateur';
+
+  @override
+  String get chatJumpAssistant => 'Assistant';
+
+  @override
+  String get chatJumpFirst => 'Premier message';
+
+  @override
+  String get chatJumpPrevious => 'Message précédent';
+
+  @override
+  String get chatJumpNext => 'Message suivant';
+
+  @override
+  String get chatJumpLast => 'Dernier message';
+
+  @override
+  String get chatJumpLoadFailed =>
+      'Impossible de charger l’historique des messages. Réessayez.';
+
+  @override
+  String get chatNoTextMessage => 'Aucun texte';
 }

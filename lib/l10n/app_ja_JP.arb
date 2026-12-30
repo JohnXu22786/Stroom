@@ -7581,5 +7581,17 @@
   "capabilitiesAssistantDisabled": "このアシスタントで無効",
   "capabilitiesDisabledGlobally": "全体で無効",
   "skillLoadedLabel": "スキルを読み込みました · {name}",
-  "skillFailedLabel": "スキルの読み込みに失敗 · {name}"
+  "skillFailedLabel": "スキルの読み込みに失敗 · {name}",
+  "chatJumpTitle": "ジャンプ",
+  "chatJumpMessages": "メッセージ",
+  "chatJumpParagraphs": "段落",
+  "chatJumpAll": "すべて",
+  "chatJumpUser": "ユーザー",
+  "chatJumpAssistant": "アシスタント",
+  "chatJumpFirst": "最初のメッセージ",
+  "chatJumpPrevious": "前のメッセージ",
+  "chatJumpNext": "次のメッセージ",
+  "chatJumpLast": "最後のメッセージ",
+  "chatJumpLoadFailed": "メッセージ履歴を読み込めませんでした。もう一度お試しください。",
+  "chatNoTextMessage": "テキストなし"
 }

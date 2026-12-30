@@ -7581,5 +7581,17 @@
   "capabilitiesAssistantDisabled": "معطّل لهذا المساعد",
   "capabilitiesDisabledGlobally": "معطّل للجميع",
   "skillLoadedLabel": "تم تحميل المهارة · {name}",
-  "skillFailedLabel": "تعذر تحميل المهارة · {name}"
+  "skillFailedLabel": "تعذر تحميل المهارة · {name}",
+  "chatJumpTitle": "انتقال",
+  "chatJumpMessages": "الرسائل",
+  "chatJumpParagraphs": "الفقرات",
+  "chatJumpAll": "الكل",
+  "chatJumpUser": "المستخدم",
+  "chatJumpAssistant": "المساعد",
+  "chatJumpFirst": "الأول",
+  "chatJumpPrevious": "السابق",
+  "chatJumpNext": "التالي",
+  "chatJumpLast": "الأخير",
+  "chatJumpLoadFailed": "تعذر تحميل سجل الرسائل. حاول مرة أخرى.",
+  "chatNoTextMessage": "لا يوجد نص"
 }

@@ -7581,5 +7581,17 @@
   "capabilitiesAssistantDisabled": "Désactivé pour cet assistant",
   "capabilitiesDisabledGlobally": "Désactivé globalement",
   "skillLoadedLabel": "Compétence chargée · {name}",
-  "skillFailedLabel": "Échec du chargement · {name}"
+  "skillFailedLabel": "Échec du chargement · {name}",
+  "chatJumpTitle": "Aller à",
+  "chatJumpMessages": "Messages",
+  "chatJumpParagraphs": "Paragraphes",
+  "chatJumpAll": "Tous",
+  "chatJumpUser": "Utilisateur",
+  "chatJumpAssistant": "Assistant",
+  "chatJumpFirst": "Premier message",
+  "chatJumpPrevious": "Message précédent",
+  "chatJumpNext": "Message suivant",
+  "chatJumpLast": "Dernier message",
+  "chatJumpLoadFailed": "Impossible de charger l’historique des messages. Réessayez.",
+  "chatNoTextMessage": "Aucun texte"
 }

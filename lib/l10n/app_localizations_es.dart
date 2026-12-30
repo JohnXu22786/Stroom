@@ -13362,6 +13362,43 @@ class AppLocalizationsEs extends AppLocalizations {
   String skillFailedLabel(String name) {
     return 'Error al cargar la habilidad · $name';
   }
+
+  @override
+  String get chatJumpTitle => 'Ir a';
+
+  @override
+  String get chatJumpMessages => 'Mensajes';
+
+  @override
+  String get chatJumpParagraphs => 'Párrafos';
+
+  @override
+  String get chatJumpAll => 'Todos';
+
+  @override
+  String get chatJumpUser => 'Usuario';
+
+  @override
+  String get chatJumpAssistant => 'Asistente';
+
+  @override
+  String get chatJumpFirst => 'Primer mensaje';
+
+  @override
+  String get chatJumpPrevious => 'Mensaje anterior';
+
+  @override
+  String get chatJumpNext => 'Mensaje siguiente';
+
+  @override
+  String get chatJumpLast => 'Último mensaje';
+
+  @override
+  String get chatJumpLoadFailed =>
+      'No se pudo cargar el historial de mensajes. Inténtalo de nuevo.';
+
+  @override
+  String get chatNoTextMessage => 'Sin texto';
 }
 
 /// The translations for Spanish Castilian, as used in Spain (`es_ES`).
@@ -26723,4 +26760,41 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   String skillFailedLabel(String name) {
     return 'Error al cargar la habilidad · $name';
   }
+
+  @override
+  String get chatJumpTitle => 'Ir a';
+
+  @override
+  String get chatJumpMessages => 'Mensajes';
+
+  @override
+  String get chatJumpParagraphs => 'Párrafos';
+
+  @override
+  String get chatJumpAll => 'Todos';
+
+  @override
+  String get chatJumpUser => 'Usuario';
+
+  @override
+  String get chatJumpAssistant => 'Asistente';
+
+  @override
+  String get chatJumpFirst => 'Primer mensaje';
+
+  @override
+  String get chatJumpPrevious => 'Mensaje anterior';
+
+  @override
+  String get chatJumpNext => 'Mensaje siguiente';
+
+  @override
+  String get chatJumpLast => 'Último mensaje';
+
+  @override
+  String get chatJumpLoadFailed =>
+      'No se pudo cargar el historial de mensajes. Inténtalo de nuevo.';
+
+  @override
+  String get chatNoTextMessage => 'Sin texto';
 }

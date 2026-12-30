@@ -11,9 +11,12 @@ extension _ChatPageMessagesExt on _ChatPageState {
   /// Round-aware fields repair older blocks that skipped empty thoughts.
   /// Block-only history already contains its intermediate and final replies.
   List<MessageSegment> _restoreSegments(
-      ChatMessage msg, Map<String, List<String>> reasoning) {
+    ChatMessage msg,
+    Map<String, List<String>> reasoning,
+  ) {
     final persisted = msg.blocks;
-    final useRounds = msg.toolCallRoundStarts != null ||
+    final useRounds =
+        msg.toolCallRoundStarts != null ||
         ((msg.toolCalls == null || msg.toolCalls!.isEmpty) &&
             !(persisted?.any((b) => b is ToolCallBlock) ?? false) &&
             (msg.reasoningSections != null || msg.textSections != null));
@@ -25,8 +28,10 @@ extension _ChatPageMessagesExt on _ChatPageState {
             toolCalls: msg.toolCalls ?? [],
             toolCallRoundStarts: msg.toolCallRoundStarts ?? [],
           )..addAll(persisted?.whereType<ErrorBlock>() ?? const []));
-    final thoughts =
-        blocks.whereType<ReasoningBlock>().map((b) => b.text).toList();
+    final thoughts = blocks
+        .whereType<ReasoningBlock>()
+        .map((b) => b.text)
+        .toList();
     final segments = blocksToSegments(blocks);
     if (thoughts.isNotEmpty) {
       reasoning[msg.id] = thoughts;
@@ -40,15 +45,17 @@ extension _ChatPageMessagesExt on _ChatPageState {
         !segments.any((s) => s is ErrorSegment)) {
       final content = msg.content;
       if (content.isEmpty) return segments;
-      final existing =
-          segments.whereType<TextSegment>().map((s) => s.text).join();
+      final existing = segments
+          .whereType<TextSegment>()
+          .map((s) => s.text)
+          .join();
       // Some legacy records store the whole answer in content, others
       // store only its tail. Never append a second copy of a stored reply.
       final tail = content.startsWith(existing)
           ? content.substring(existing.length)
           : existing.endsWith(content)
-              ? ''
-              : content;
+          ? ''
+          : content;
       if (tail.isNotEmpty) segments.add(TextSegment(tail));
     }
     return segments;
@@ -119,8 +126,9 @@ extension _ChatPageMessagesExt on _ChatPageState {
     // empty) snapshot would skip MCP discovery entirely and leave the tool
     // list at built-in-only.
     try {
-      final freshEntriesState =
-          mounted ? ref.read(providerEntriesProvider) : null;
+      final freshEntriesState = mounted
+          ? ref.read(providerEntriesProvider)
+          : null;
       await AppLogService.info(
         'ChatPage',
         '开始初始化 MCP 服务器，当前有 ${freshEntriesState?.entries.length ?? 0} 个供应商配置',
@@ -204,7 +212,8 @@ extension _ChatPageMessagesExt on _ChatPageState {
       // 若延迟放在插入之后，快速加载时新插入的旧消息会先闪现 0.5 秒，
       // 再被锚点拉回，产生可见跳动。先转满 0.5 秒再插入，指示器与内容
       // 就位保持同步，锚点校正的时机也与修复前一致。
-      final remaining = _ChatPageState._loadMoreMinDisplayDuration -
+      final remaining =
+          _ChatPageState._loadMoreMinDisplayDuration -
           DateTime.now().difference(loadStartedAt);
       // Search navigation skips the minimum-display delay so jumping to an
       // old match does not stall 500 ms per loaded batch.
@@ -242,6 +251,8 @@ extension _ChatPageMessagesExt on _ChatPageState {
   }
 
   void _clearConversationView() {
+    _jumpTargetMessageId = null;
+    _jumpTargetBlockRect = null;
     _initialMessageLoadFailed = false;
     // The edit mode and its data-loss warning refer to the previous
     // conversation's messages — stale state would be misleading after the
@@ -274,6 +285,7 @@ extension _ChatPageMessagesExt on _ChatPageState {
     _streamingMsgId = null;
     _isStreamingActive = false;
     _messageKeys.clear();
+    _jumpMarkdownKeys.clear();
     _expandedErrors.clear();
     _loadedUpToIndex = 0;
     _isLoadingMore = false;
@@ -440,8 +452,9 @@ extension _ChatPageMessagesExt on _ChatPageState {
       final savedChatSegments = _isStreamingActive
           ? Map<String, List<MessageSegment>>.from(_chatSegments)
           : null;
-      final savedFinalizedMessages =
-          _isStreamingActive ? Set<String>.from(_finalizedMessages) : null;
+      final savedFinalizedMessages = _isStreamingActive
+          ? Set<String>.from(_finalizedMessages)
+          : null;
       final savedReasoningContents = _isStreamingActive
           ? Map<String, List<String>>.from(_reasoningContents)
           : null;
@@ -571,6 +584,7 @@ extension _ChatPageMessagesExt on _ChatPageState {
       _legacyFullReplyGenerations.clear();
       _streamingMsgId = null;
       _messageKeys.clear();
+      _jumpMarkdownKeys.clear();
       _expandedErrors.clear();
       // 压缩摘要 banner 的展开态是页面级标志：切对话时重置
       // （否则旧对话的展开状态跨对话残留）
@@ -644,10 +658,11 @@ extension _ChatPageMessagesExt on _ChatPageState {
         // without copying the full reply into the controller message.
         final inCtrl =
             _controller?.messages.any((m) => m.id == savedStreamingMsgId) ??
-                false;
+            false;
         if (!inCtrl) {
-          final restoredFullReply =
-              ref.read(chatStreamManagerProvider).fullReplyFor(activeId);
+          final restoredFullReply = ref
+              .read(chatStreamManagerProvider)
+              .fullReplyFor(activeId);
           _controller?.insertMessage(
             Message.text(
               id: savedStreamingMsgId,

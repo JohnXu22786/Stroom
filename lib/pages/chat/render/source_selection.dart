@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:gpt_markdown/plusparse/html_tags.dart' as html;
 import 'package:gpt_markdown/plusparse/definitions.dart';
 import 'package:gpt_markdown/plusparse/scanner.dart'
@@ -9,11 +10,14 @@ import 'package:gpt_markdown/plusparse/scanner.dart'
         codeSpanAt,
         codeSpanContent,
         backtickRunAt;
+
 import 'dart:math' as math;
+
 import 'package:gpt_markdown/plusparse/entities.dart'
     show entityAt, decodeEntities;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+
 import 'source_atom.dart';
 import '../chat_types.dart' show caseInsensitiveMatchOffsets;
 import 'math_syntax.dart';
@@ -23,11 +27,27 @@ import 'table_syntax.dart';
 /// One selection unit, including wide or independently rendered content.
 /// The inner renderer must not register labels, controls or formula glyphs
 /// with the surrounding SelectionArea.
-Widget sourceAtom(Widget child, {String? tex}) => SourceAtom(
-    key: tex == null ? null : ValueKey(tex),
-    selectedText:
-        tex == null ? '\uFFFC' : '\uFFFC\uE350' + _texId(tex) + '\uE351',
-    child: SelectionContainer.disabled(child: child));
+Widget sourceAtom(
+  Widget child, {
+  Key? key,
+  String? tex,
+  String? codeSource,
+  bool isDisplayFormula = false,
+}) => SourceAtom(
+  key:
+      key ??
+      (tex != null
+          ? ValueKey(tex)
+          : codeSource == null
+          ? null
+          : ValueKey('code:$codeSource')),
+  selectedText: tex == null
+      ? '\uFFFC'
+      : '\uFFFC\uE350' + _texId(tex) + '\uE351',
+  codeSource: codeSource,
+  isDisplayFormula: isDisplayFormula,
+  child: SelectionContainer.disabled(child: child),
+);
 
 // Carry the actual TeX through Flutter's plain-text selection transport.
 // The delegate strips the marker before reporting the selection.
@@ -57,7 +77,7 @@ class SourceProjection {
 
   final String original;
   SourceProjection(this.original, {this.streaming = false, this.search = false})
-      : source = streaming && !search ? _selectionText(original) : original {
+    : source = streaming && !search ? _selectionText(original) : original {
     // The renderer trims each standalone Markdown fragment. Preserve
     // those spaces in source coordinates without creating visible offsets.
     void fragment(int start, int end) {
@@ -104,7 +124,7 @@ class SourceProjection {
           start: t.start,
           end: t.end,
           inner: t.start,
-          limit: t.end
+          limit: t.end,
         ));
       }
       cursor = t.end;
@@ -127,13 +147,15 @@ class SourceProjection {
       <({int a, int b, int start, int end, int inner, int limit})>[];
 
   static final _fence = RegExp(
-      r'^[ \t]*((?:>[ \t]*)*)(?:[-+*][ \t]+|\d+[.)][ \t]+)?(`{3,}(?![^\n]*`)|~{3,})[^\n]*',
-      multiLine: true);
+    r'^[ \t]*((?:>[ \t]*)*)(?:[-+*][ \t]+|\d+[.)][ \t]+)?(`{3,}(?![^\n]*`)|~{3,})[^\n]*',
+    multiLine: true,
+  );
   // A rule and a setext underline have no selectable or searchable
   // characters. Inserting directives here would turn them into prose.
   static final _structural = RegExp(
-      r'^[ \t]{0,3}(?:>[ \t]?)*(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,}|=+[ \t]*)\r?$',
-      multiLine: true);
+    r'^[ \t]{0,3}(?:>[ \t]?)*(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,}|=+[ \t]*)\r?$',
+    multiLine: true,
+  );
   bool _displayAt(int start) {
     while (start < source.length &&
         (source[start] == ' ' || source[start] == '\t')) {
@@ -160,23 +182,29 @@ class SourceProjection {
   }
 
   static final _heading = RegExp(
-      r'^(?:(?:[ \t]{0,3}>[ \t]?|[ \t]{0,3}(?:[-+*]|\d+[.)])[ \t]+)+(?:#{1,6}[ \t]+)?|#{1,6}[ \t]+)',
-      multiLine: true);
+    r'^(?:(?:[ \t]{0,3}>[ \t]?|[ \t]{0,3}(?:[-+*]|\d+[.)])[ \t]+)+(?:#{1,6}[ \t]+)?|#{1,6}[ \t]+)',
+    multiLine: true,
+  );
   static final _taskMarker = RegExp(r'(?:\[[xX ]\]|\([xX ]\)) ');
   static final _identifier = RegExp(r'(?<=[A-Za-z0-9])_(?=[A-Za-z0-9])');
 
   final _autoLinks = <({int start, int end})>[];
   late final _hasEmail = source.contains('@');
   static final _autoLink = RegExp(
-      r'(?<![a-z0-9@.+/-])(?:(?:https?://|www\.|mailto:|xmpp:)[^\s<>]+|[a-z0-9._+-]+@[a-z0-9][a-z0-9._-]*\.[a-z0-9-]+)',
-      caseSensitive: false);
+    r'(?<![a-z0-9@.+/-])(?:(?:https?://|www\.|mailto:|xmpp:)[^\s<>]+|[a-z0-9._+-]+@[a-z0-9][a-z0-9._-]*\.[a-z0-9-]+)',
+    caseSensitive: false,
+  );
   // Match gpt_markdown's web host rule (AutolinkMd._isValidDomain).
   // A rejected candidate remains searchable as ordinary prose.
-  static final _host = RegExp(r'^(?:[a-z0-9_-]+\.)*[a-z0-9-]+\.[a-z0-9-]+$',
-      caseSensitive: false);
+  static final _host = RegExp(
+    r'^(?:[a-z0-9_-]+\.)*[a-z0-9-]+\.[a-z0-9-]+$',
+    caseSensitive: false,
+  );
   static bool _linked(String value) {
     final rest = value.replaceFirst(
-        RegExp(r'^[a-z]+:(?://)?', caseSensitive: false), '');
+      RegExp(r'^[a-z]+:(?://)?', caseSensitive: false),
+      '',
+    );
     if (rest.isEmpty) return false;
     if (!rest.contains('@') &&
         RegExp(r'^(?:mailto|xmpp):', caseSensitive: false).hasMatch(value)) {
@@ -219,23 +247,23 @@ class SourceProjection {
     final open = source.startsWith(r'$$', i)
         ? r'$$'
         : source.startsWith(r'\(', i)
-            ? r'\('
-            : source.startsWith(r'\[', i)
-                ? r'\['
-                : null;
+        ? r'\('
+        : source.startsWith(r'\[', i)
+        ? r'\['
+        : null;
     final closer = switch (open) {
       r'$$' => r'$$',
       r'\(' => r'\)',
       r'\[' => r'\]',
-      _ => null
+      _ => null,
     };
     final close = open == r'$$'
         ? displayDollarCloser(source, i + 2)
         : closer != null
-            ? mathDelimiterCloser(source, i + 2, closer)
-            : char == r'$'
-                ? inlineDollarCloser(source, i)
-                : -1;
+        ? mathDelimiterCloser(source, i + 2, closer)
+        : char == r'$'
+        ? inlineDollarCloser(source, i)
+        : -1;
     // Empty and punctuation-only bracket pairs are escaped prose.
     if (char == '\\' &&
         close >= 0 &&
@@ -267,8 +295,9 @@ class SourceProjection {
       if (i < skipUntil) continue;
       if (source[i] == '`') {
         final code = codeSpanAt(source, i, end: end);
-        skipUntil =
-            code == null ? i + backtickRunAt(source, i) : code.close + code.run;
+        skipUntil = code == null
+            ? i + backtickRunAt(source, i)
+            : code.close + code.run;
         continue;
       }
       if (source[i] == r'$' || source[i] == '\\') {
@@ -295,7 +324,8 @@ class SourceProjection {
         if (run.end < end &&
             source[run.end].trim().isNotEmpty &&
             (size + length) % 3 == 0 &&
-            size % 3 != 0) continue;
+            size % 3 != 0)
+          continue;
         if (length >= needed) {
           final stop = run.start + needed;
           return (inner: open.end, limit: stop - size, end: stop);
@@ -321,8 +351,9 @@ class SourceProjection {
   // brackets before testing whether the next bracket closes the label.
   static const _labelChar = r'(?:\\[^\n]|[^\[\]\\\n]|\n(?![ \t]*\r?\n))';
   static const _labelPart = '(?:$_labelChar|\\[$_labelChar*\\])';
-  static final _reference =
-      RegExp('(!?)\\[($_labelPart+)\\](?:\\[($_labelChar*)\\])?');
+  static final _reference = RegExp(
+    '(!?)\\[($_labelPart+)\\](?:\\[($_labelChar*)\\])?',
+  );
   Match? _linkAt(int i) {
     final inline =
         _linkedImage.matchAsPrefix(source, i) ?? _link.matchAsPrefix(source, i);
@@ -337,8 +368,9 @@ class SourceProjection {
   }
 
   static final _angleLink = RegExp(
-      r'<([a-z][a-z0-9+.\-]{1,31}:[^\s<>]+|[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+)>',
-      caseSensitive: false);
+    r'<([a-z][a-z0-9+.\-]{1,31}:[^\s<>]+|[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+)>',
+    caseSensitive: false,
+  );
   final _shortcuts = <Match>[];
   // Highlight directives change a label's raw spelling. Make implicit
   // reference keys explicit first, keeping original selection offsets.
@@ -363,10 +395,12 @@ class SourceProjection {
   }
 
   static final _linkedImage = RegExp(
-      '\\[(!\\[$_labelPart*\\](?:$inlineDestinationPattern|\\[$_labelChar*\\]))'
-      '\\](?:$inlineDestinationPattern|\\[$_labelChar+\\])');
-  static final _link =
-      RegExp('(!?)\\[($_labelPart*)\\]$inlineDestinationPattern');
+    '\\[(!\\[$_labelPart*\\](?:$inlineDestinationPattern|\\[$_labelChar*\\]))'
+    '\\](?:$inlineDestinationPattern|\\[$_labelChar+\\])',
+  );
+  static final _link = RegExp(
+    '(!?)\\[($_labelPart*)\\]$inlineDestinationPattern',
+  );
   static final _break = RegExp(r'\r?\n[ \t]*\r?\n(?:[ \t]*\r?\n)*');
 
   void _atom(int a, int b) {
@@ -389,8 +423,13 @@ class SourceProjection {
   int _codeNext(int i, int end) =>
       math.min(end, _continuation.matchAsPrefix(source, i)?.end ?? i + 1);
 
-  void _read(int start, int end, int depth,
-      {bool inLink = false, bool htmlCode = false}) {
+  void _read(
+    int start,
+    int end,
+    int depth, {
+    bool inLink = false,
+    bool htmlCode = false,
+  }) {
     if (depth > 16) {
       _text(start, end);
       return;
@@ -440,7 +479,7 @@ class SourceProjection {
             start: i,
             end: angle.end,
             inner: i + 1,
-            limit: angle.end - 1
+            limit: angle.end - 1,
           ));
           i = angle.end;
           continue;
@@ -462,8 +501,10 @@ class SourceProjection {
               final url = tag.attributes['src'];
               if (url != null) {
                 final alt = decodeEntities(tag.attributes['alt'] ?? '');
-                (imageLabels[decodeEntities(url)] ??= []).add(
-                    (alt: alt.isEmpty ? null : alt, target: _enclosingUrl));
+                (imageLabels[decodeEntities(url)] ??= []).add((
+                  alt: alt.isEmpty ? null : alt,
+                  target: _enclosingUrl,
+                ));
               }
               _htmlGaps.add((i, tag.end));
               _atom(i, tag.end);
@@ -472,8 +513,12 @@ class SourceProjection {
             }
             final close = tag.isVoid
                 ? null
-                : html.matchingCloseTag(source, tag.name, tag.end,
-                    nested: !html.htmlContentIsRaw(syntax));
+                : html.matchingCloseTag(
+                    source,
+                    tag.name,
+                    tag.end,
+                    nested: !html.htmlContentIsRaw(syntax),
+                  );
             if (close != null && close.end <= end) {
               final a = _output.length;
               if (kind == html.HtmlTagKind.hidden ||
@@ -490,8 +535,12 @@ class SourceProjection {
                   final href = tag.attributes['href'];
                   if (kind == html.HtmlTagKind.link && href != null)
                     _enclosingUrl = decodeEntities(href);
-                  _read(tag.end, close.start, depth + 1,
-                      inLink: inLink || kind == html.HtmlTagKind.link);
+                  _read(
+                    tag.end,
+                    close.start,
+                    depth + 1,
+                    inLink: inLink || kind == html.HtmlTagKind.link,
+                  );
                   _enclosingUrl = previous;
                 }
                 _htmlGaps.add((close.start, close.end));
@@ -501,7 +550,7 @@ class SourceProjection {
                   start: i,
                   end: close.end,
                   inner: tag.end,
-                  limit: close.start
+                  limit: close.start,
                 ));
               }
               i = close.end;
@@ -517,14 +566,9 @@ class SourceProjection {
           final quoteCount = '>'.allMatches(fence[1]!).length;
           final prefix = r'^[ \t]*(?:>[ \t]*){' + quoteCount.toString() + '}';
           final close = RegExp(
-                  prefix +
-                      mark[0] +
-                      '{' +
-                      mark.length.toString() +
-                      r',}[ \t]*\r?$',
-                  multiLine: true)
-              .allMatches(source, fence.end)
-              .firstOrNull;
+            prefix + mark[0] + '{' + mark.length.toString() + r',}[ \t]*\r?$',
+            multiLine: true,
+          ).allMatches(source, fence.end).firstOrNull;
           final stop = math.min(end, close?.end ?? end);
           _atom(i, stop);
           blockEnd = stop;
@@ -549,7 +593,8 @@ class SourceProjection {
             continue;
           }
         }
-        final marker = _structural.matchAsPrefix(source, i) ??
+        final marker =
+            _structural.matchAsPrefix(source, i) ??
             _heading.matchAsPrefix(source, i);
         final task = _taskMarker.matchAsPrefix(source, marker?.end ?? i);
         final after = task?.end ?? marker?.end;
@@ -689,7 +734,7 @@ class SourceProjection {
               start: i,
               end: stop,
               inner: start,
-              limit: cursor
+              limit: cursor,
             ));
           }
           i = stop;
@@ -700,8 +745,8 @@ class SourceProjection {
         final link = _linkAt(i);
         final emphasis =
             link == null && _identifier.matchAsPrefix(source, i) == null
-                ? _emphasis(i, end)
-                : null;
+            ? _emphasis(i, end)
+            : null;
         final stop = link?.end ?? emphasis?.end;
         if (stop != null && stop <= end) {
           if (link != null && link.groupCount == 1) {
@@ -720,20 +765,22 @@ class SourceProjection {
               start: i,
               end: stop,
               inner: inner,
-              limit: limit
+              limit: limit,
             ));
           } else if (link != null && link[1] == '!') {
             final alt = link[2]!;
             final url = link.groupCount == 3
                 ? _references
-                    .link((link[3]?.isNotEmpty ?? false) ? link[3]! : alt)
-                    ?.url
+                      .link((link[3]?.isNotEmpty ?? false) ? link[3]! : alt)
+                      ?.url
                 : parseLinkTarget(
-                        source.substring(i + alt.length + 4, stop - 1))
-                    ?.url;
+                    source.substring(i + alt.length + 4, stop - 1),
+                  )?.url;
             if (url != null)
-              (imageLabels[url] ??= [])
-                  .add((alt: alt.isEmpty ? null : alt, target: _enclosingUrl));
+              (imageLabels[url] ??= []).add((
+                alt: alt.isEmpty ? null : alt,
+                target: _enclosingUrl,
+              ));
             _atom(i, stop);
           } else {
             final a = _output.length;
@@ -752,7 +799,7 @@ class SourceProjection {
               start: i,
               end: stop,
               inner: inner,
-              limit: limit
+              limit: limit,
             ));
           }
           i = stop;
@@ -769,7 +816,7 @@ class SourceProjection {
   List<({int start, int end})> get autoLinks => _autoLinks;
 
   Iterable<({int start, int end, String visible, String before, String after})>
-      matches(String query) sync* {
+  matches(String query) sync* {
     var from = 0;
     for (var to = 1; to <= plain.length; to++) {
       if (to < plain.length && _starts[to] <= _ends[to - 1]) continue;
@@ -793,7 +840,7 @@ class SourceProjection {
           end: b,
           visible: visible,
           before: plain.substring(first, from + start),
-          after: plain.substring(from + end, last)
+          after: plain.substring(from + end, last),
         );
       }
       from = to;
@@ -833,8 +880,12 @@ class SourceProjection {
   /// Layout-only separators differ between the engine's block and inline
   /// paths. Match the nearest occurrence, using the native offset to
   /// disambiguate repeated labels.
-  String selected(int offset, String visible,
-      {int? Function(String, int)? occurrence, int? nativeLength}) {
+  String selected(
+    int offset,
+    String visible, {
+    int? Function(String, int)? occurrence,
+    int? nativeLength,
+  }) {
     // A mixed paragraph has two layout characters per display boundary.
     // A column of standalone blocks has none. Check against the actual
     // selection length before correcting offsets after a mixed paragraph.
@@ -853,8 +904,10 @@ class SourceProjection {
     }
     // Mixed prose and display blocks can share a RichText. Its layout
     // separators are absent from both the atom and its projected offsets.
-    visible =
-        visible.replaceAll(RegExp(r'\n{2,}(?=\uFFFC)|(?<=\uE351)\n{2,}'), '');
+    visible = visible.replaceAll(
+      RegExp(r'\n{2,}(?=\uFFFC)|(?<=\uE351)\n{2,}'),
+      '',
+    );
     // The renderer may insert a double line break between blocks that
     // share one RichText. Keep only the source newline in the projection.
     visible = visible.replaceAll(RegExp(r'\n{2,}'), '\n');
@@ -869,7 +922,8 @@ class SourceProjection {
         final actual = order != null
             ? indexes[order]
             : indexes.reduce(
-                (a, b) => (a - target).abs() <= (b - target).abs() ? a : b);
+                (a, b) => (a - target).abs() <= (b - target).abs() ? a : b,
+              );
         offset = math.max(0, actual - marker.start);
       }
       visible = visible.replaceAll(_texMarker, '\uFFFC');
@@ -877,9 +931,11 @@ class SourceProjection {
     if (plain.startsWith(visible, math.min(offset, plain.length)))
       return slice(offset, offset + visible.length);
     var best = -1;
-    for (var i = plain.indexOf(visible);
-        i >= 0;
-        i = plain.indexOf(visible, i + 1)) {
+    for (
+      var i = plain.indexOf(visible);
+      i >= 0;
+      i = plain.indexOf(visible, i + 1)
+    ) {
       if (best < 0 || (i - offset).abs() < (best - offset).abs()) best = i;
       if (i >= offset) break;
     }
@@ -938,20 +994,26 @@ class _SourceDelegate extends StaticSelectionContainerDelegate {
     if (_projection?.original != source || _projection?.streaming != streaming)
       _projection = SourceProjection(source, streaming: streaming);
     return SelectedContent(
-        plainText: _projection!.selected(start, data.plainText,
-            occurrence: _occurrence, nativeLength: contentLength));
+      plainText: _projection!.selected(
+        start,
+        data.plainText,
+        occurrence: _occurrence,
+        nativeLength: contentLength,
+      ),
+    );
   }
 }
 
 class SourceSelection extends StatefulWidget {
-  const SourceSelection(
-      {super.key,
-      required this.source,
-      required this.child,
-      this.onChanged,
-      this.rawSlice,
-      this.streaming = false,
-      this.raw = false});
+  const SourceSelection({
+    super.key,
+    required this.source,
+    required this.child,
+    this.onChanged,
+    this.rawSlice,
+    this.streaming = false,
+    this.raw = false,
+  });
   final bool streaming;
   final String Function(int, int)? rawSlice;
   final bool raw;
