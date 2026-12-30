@@ -183,7 +183,8 @@ void main() {
     expect(find.text('one.mp4'), findsOneWidget);
     expect(
       find.text(
-        lookupAppLocalizations(const Locale('zh', 'CN')).catcatchSelectResources,
+        lookupAppLocalizations(const Locale('zh', 'CN'))
+            .catcatchSelectResources,
       ),
       findsOneWidget,
     );

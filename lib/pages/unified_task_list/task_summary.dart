@@ -195,8 +195,7 @@ class TaskSummary extends StatelessWidget {
     Color accent,
     TextStyle? secondary,
   ) {
-    final duration =
-        MediaQuery.disableAnimationsOf(context) ||
+    final duration = MediaQuery.disableAnimationsOf(context) ||
             !TickerMode.valuesOf(context).enabled
         ? Duration.zero
         : const Duration(milliseconds: 180);
@@ -316,24 +315,26 @@ class _Badge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-    decoration: BoxDecoration(
-      color: color.withValues(alpha: .1),
-      borderRadius: BorderRadius.circular(16),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Flexible(
-          child: ConstrainedText(
-            label,
-            maxLines: 1,
-            useNaturalWidthLayout: true,
-            style: Theme.of(context).textTheme.labelSmall
-                ?.copyWith(color: color),
-          ),
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: .1),
+          borderRadius: BorderRadius.circular(16),
         ),
-      ],
-    ),
-  );
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: ConstrainedText(
+                label,
+                maxLines: 1,
+                useNaturalWidthLayout: true,
+                style: Theme.of(context)
+                    .textTheme
+                    .labelSmall
+                    ?.copyWith(color: color),
+              ),
+            ),
+          ],
+        ),
+      );
 }
