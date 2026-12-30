@@ -2,6 +2,7 @@ import '../models/chat_message.dart';
 import '../models/message_block.dart';
 import '../models/tool_call.dart';
 import '../utils/token_estimator.dart';
+
 // ============================================================================
 // ContextManager — 上下文管理（工具 prune / 估算）
 // ============================================================================
@@ -186,7 +187,9 @@ String _renderToolResult(ToolCallData tc, [int? toolOutputMaxChars]) {
     return kCompactedToolResultPlaceholder;
   }
   if (tc.status == ToolCallStatus.completed && tc.result != null) {
-    final r = tc.result!;
+    final r = tc.name == 'load_skill' && tc.loadedSkillId != null
+        ? tc.skillContentSnapshot ?? tc.result!
+        : tc.result!;
     final limit = toolOutputMaxChars ?? kToolOutputMaxChars;
     if (limit <= 0) return r;
     return r.runes.length > limit
@@ -233,10 +236,7 @@ List<_PruneTarget>? _collectMessageToolResults(ChatMessage msg) {
     if (kPruneProtectedTools.contains(name)) return;
     if (result == null || result.isEmpty) return;
     if (!seenIds.add(id)) return; // 双写去重
-    targets.add(_PruneTarget(
-      '${msg.id}:$id',
-      estimateTokens(result),
-    ));
+    targets.add(_PruneTarget('${msg.id}:$id', estimateTokens(result)));
   }
 
   // toolCalls 与 blocks 可能同时存在（双写），统一收集（按 id 去重）。

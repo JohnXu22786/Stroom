@@ -7,8 +7,143 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/models/chat_message.dart';
 import 'package:stroom/models/tool_call.dart';
 import 'package:stroom/services/chat_protocol.dart';
+import 'package:stroom/services/skill_tool_service.dart';
+
+String _flattenStrings(Object? value) {
+  if (value is String) return value;
+  if (value is Map) return value.values.map(_flattenStrings).join('\n');
+  if (value is Iterable) return value.map(_flattenStrings).join('\n');
+  return '';
+}
 
 void main() {
+  test('manual skill snapshots keep their original request prefix', () async {
+    const snapshot =
+        '<skill_content id="skill&lt;&amp;" name="Name &amp; more">\n'
+        'Translate &lt;this&gt; safely v1.\n</skill_content>';
+    final firstTurn = ChatMessage(
+      role: 'user',
+      content: 'translate this',
+      referencedSkillIds: const ['skill<&'],
+      referencedSkillNames: const {'skill<&': 'Name & more'},
+      referencedToolNames: const ['read_file'],
+      manualSkillContentSnapshots: const {'skill<&': snapshot},
+    );
+    final firstHistory = [firstTurn];
+    final laterHistory = [
+      firstTurn,
+      ChatMessage(role: 'assistant', content: 'previous answer'),
+      ChatMessage(role: 'user', content: 'What about this one?'),
+    ];
+
+    for (final protocol in [
+      OpenAIProtocol(),
+      AnthropicProtocol(),
+      ResponsesProtocol(),
+    ]) {
+      Future<List<Map<String, dynamic>>> build(
+        List<ChatMessage> history,
+      ) async {
+        final requestHistory = appendSkillSnapshotsToRequestHistory(
+          history,
+          allowedSkillIds: const {'skill<&'},
+          availableToolNames: const {'read_file'},
+        );
+        return (await protocol.buildRequest(history: requestHistory)).messages;
+      }
+
+      final firstRequest = await build(firstHistory);
+      final laterRequest = await build(laterHistory);
+      expect(
+        jsonEncode(laterRequest.take(firstRequest.length).toList()),
+        jsonEncode(firstRequest),
+      );
+      expect(
+        jsonEncode(firstRequest),
+        contains('Translate &lt;this&gt; safely v1.'),
+      );
+      expect(jsonEncode(firstRequest), contains('read_file'));
+      expect(jsonEncode(laterRequest.last), isNot(contains(snapshot)));
+      expect(firstTurn.content, 'translate this');
+
+      final repeatedPreparation = await build(firstHistory);
+      expect(jsonEncode(repeatedPreparation), jsonEncode(firstRequest));
+
+      final revoked = appendSkillSnapshotsToRequestHistory(
+        laterHistory,
+        allowedSkillIds: const {},
+        availableToolNames: const {},
+      );
+      final revokedRequest = await protocol.buildRequest(history: revoked);
+      expect(jsonEncode(revokedRequest.messages), isNot(contains(snapshot)));
+      expect(jsonEncode(revokedRequest.messages), isNot(contains('read_file')));
+    }
+  });
+
+  test('autonomous load_skill output replays from its private tool snapshot', () async {
+    const snapshot =
+        '<skill_content id="meeting" name="Meeting">\nTake notes privately.\n</skill_content>';
+    final toolTurn = ChatMessage(
+      role: 'assistant',
+      content: 'I reviewed the meeting.',
+      toolCalls: const [
+        ToolCallData(
+          id: 'load-1',
+          name: 'load_skill',
+          arguments: {'id': 'meeting'},
+          status: ToolCallStatus.completed,
+          result: 'Skill tool result omitted from chat history.',
+          loadedSkillId: 'meeting',
+          loadedSkillName: 'Meeting',
+          skillContentSnapshot: snapshot,
+        ),
+      ],
+    );
+    final persisted = ChatMessage.fromMap(
+      toolTurn.toMap(includeSkillContentSnapshots: true),
+    );
+    final history = appendSkillSnapshotsToRequestHistory(
+      [persisted, ChatMessage(role: 'user', content: 'Continue.')],
+      allowedSkillIds: const {'meeting'},
+      availableToolNames: const {'load_skill'},
+    );
+
+    for (final protocol in [
+      OpenAIProtocol(),
+      AnthropicProtocol(),
+      ResponsesProtocol(),
+    ]) {
+      final request = await protocol.buildRequest(history: history);
+      expect(_flattenStrings(request.messages), contains(snapshot));
+    }
+    expect(persisted.toolCalls!.single.result, contains('omitted'));
+
+    final unavailable = appendSkillSnapshotsToRequestHistory(
+      [persisted, ChatMessage(role: 'user', content: 'Continue.')],
+      allowedSkillIds: const {},
+      availableToolNames: const {},
+    );
+    for (final protocol in [
+      OpenAIProtocol(),
+      AnthropicProtocol(),
+      ResponsesProtocol(),
+    ]) {
+      final request = await protocol.buildRequest(history: unavailable);
+      expect(_flattenStrings(request.messages), isNot(contains(snapshot)));
+    }
+
+    final redacted = SkillToolService.redactRequestBody(
+      {
+        'messages': [
+          {'content': snapshot},
+        ],
+      },
+      [snapshot, 'Take notes privately.'],
+    );
+    expect(jsonEncode(redacted), isNot(contains('Take notes privately.')));
+    expect(jsonEncode(redacted), contains('[skill content redacted]'));
+  });
+
   test('manual receipts precede text without shifting automatic calls', () {
     const calls = [
       ToolCallData(

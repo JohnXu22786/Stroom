@@ -130,7 +130,8 @@ class Attachment {
         missingOriginal: missingOriginal ?? this.missingOriginal,
         base64Data: base64Data ?? this.base64Data,
         conversationId: conversationId ?? this.conversationId,
-      )..compressedCachePersisted =
+        )
+        ..compressedCachePersisted =
           compressedCachePersisted ?? this.compressedCachePersisted;
 
   @override
@@ -204,9 +205,20 @@ class ChatMessage {
   /// Persisted alongside the message so tool call cards survive page reloads.
   final List<ToolCallData>? toolCalls;
 
-  /// Skill IDs activated while producing this response. Skill bodies are never
-  /// retained here; this metadata supports rendering and permission gating.
+  /// Skill IDs activated while producing this response. Skill bodies are kept
+  /// separately as request snapshots so the visible result stays redacted.
   final List<String> loadedSkillIds;
+
+  /// Explicit skill and tool references attached to this user message.
+  /// These are hints for this request only and never filter tool availability.
+  final List<String> referencedSkillIds;
+  final Map<String, String> referencedSkillNames;
+  final List<String> referencedToolNames;
+
+  /// Escaped skill payloads captured when this user message was sent, keyed by
+  /// stable skill ID. Visible message text remains clean; request construction
+  /// reattaches each snapshot to this exact turn.
+  final Map<String, String> manualSkillContentSnapshots;
 
   /// List of reasoning/thinking section texts, one per reasoning round.
   /// When tool calls create multiple reasoning rounds (multi-step chains),
@@ -252,6 +264,10 @@ class ChatMessage {
     this.rawResponse,
     this.toolCalls,
     List<String> loadedSkillIds = const [],
+    List<String> referencedSkillIds = const [],
+    Map<String, String> referencedSkillNames = const {},
+    List<String> referencedToolNames = const [],
+    Map<String, String> manualSkillContentSnapshots = const {},
     this.reasoningSections,
     this.textSections,
     this.toolCallRoundStarts,
@@ -262,7 +278,13 @@ class ChatMessage {
        _reasoningContent = reasoningContent,
        createdAt = createdAt ?? DateTime.now(),
        attachments = attachments ?? [],
-       loadedSkillIds = loadedSkillIds.toSet().toList();
+       loadedSkillIds = loadedSkillIds.toSet().toList(),
+       referencedSkillIds = referencedSkillIds.toSet().toList(),
+       referencedSkillNames = Map.unmodifiable(referencedSkillNames),
+       referencedToolNames = referencedToolNames.toSet().toList(),
+       manualSkillContentSnapshots = Map.unmodifiable(
+         manualSkillContentSnapshots,
+       );
 
   /// Sanitize a raw data map for JSON serialization.
   ///
@@ -593,8 +615,9 @@ class ChatMessage {
     return true;
   }
 
-  Map<String, dynamic> toMap() {
-    final hasCanonicalSections = (toolCallRoundStarts?.isNotEmpty ?? false) ||
+  Map<String, dynamic> toMap({bool includeSkillContentSnapshots = false}) {
+    final hasCanonicalSections =
+        (toolCallRoundStarts?.isNotEmpty ?? false) ||
         ((toolCalls == null || toolCalls!.isEmpty) &&
             !(blocks?.any((block) => block is ToolCallBlock) ?? false) &&
             ((reasoningSections?.isNotEmpty ?? false) ||
@@ -622,10 +645,13 @@ class ChatMessage {
       if (isStreaming) 'isStreaming': true,
       if (isError) 'isError': true,
       if (savedReasoningContent != null &&
-          !_matchesJoinedSections(reasoningSections, savedReasoningContent,
+          !_matchesJoinedSections(
+            reasoningSections,
+            savedReasoningContent,
               separator: '\n',
               skipEmptySections:
-                  toolCallRoundStarts == null || toolCallRoundStarts!.isEmpty))
+                toolCallRoundStarts == null || toolCallRoundStarts!.isEmpty,
+          ))
         'reasoningContent': savedReasoningContent,
       // Sanitize raw maps to ensure JSON-serializable output.
       // This prevents non-serializable types (Dio ResponseBody, DateTime,
@@ -635,9 +661,24 @@ class ChatMessage {
       if (rawResponse != null) 'rawResponse': _sanitizeRawMap(rawResponse),
       // Persist tool calls if present and non-empty.
       if (toolCalls != null && toolCalls!.isNotEmpty)
-        'toolCalls': toolCalls!.map((tc) => tc.toMap()).toList(),
+        'toolCalls': toolCalls!
+            .map(
+              (tc) => tc.toMap(
+                includeSkillContentSnapshot: includeSkillContentSnapshots,
+              ),
+            )
+            .toList(),
       if (loadedSkillIds.isNotEmpty)
         'loadedSkillIds': loadedSkillIds.toSet().toList(),
+      if (referencedSkillIds.isNotEmpty)
+        'referencedSkillIds': referencedSkillIds.toSet().toList(),
+      if (referencedSkillNames.isNotEmpty)
+        'referencedSkillNames': referencedSkillNames,
+      if (referencedToolNames.isNotEmpty)
+        'referencedToolNames': referencedToolNames.toSet().toList(),
+      if (includeSkillContentSnapshots &&
+          manualSkillContentSnapshots.isNotEmpty)
+        'manualSkillContentSnapshots': manualSkillContentSnapshots,
       // Persist reasoning sections if present and non-empty.
       if (reasoningSections != null && reasoningSections!.isNotEmpty)
         'reasoningSections': reasoningSections!.toList(),
@@ -731,8 +772,10 @@ class ChatMessage {
     if (roundStartsRaw is List) {
       // web 端 JSON 大整数可能以 double 形式反序列化：用 num 兼容
       // （whereType<int> 会过滤掉 double，导致多工具轮次分组退化）
-      toolCallRoundStarts =
-          roundStartsRaw.whereType<num>().map((e) => e.toInt()).toList();
+      toolCallRoundStarts = roundStartsRaw
+          .whereType<num>()
+          .map((e) => e.toInt())
+          .toList();
       if (toolCallRoundStarts.isEmpty) toolCallRoundStarts = null;
     }
     final keepEmptySections = toolCallRoundStarts != null;
@@ -742,8 +785,9 @@ class ChatMessage {
     if (sectionsRaw is List) {
       reasoningSections = sectionsRaw.whereType<String>().toList();
       if (!keepEmptySections) {
-        reasoningSections =
-            reasoningSections.where((s) => s.isNotEmpty).toList();
+        reasoningSections = reasoningSections
+            .where((s) => s.isNotEmpty)
+            .toList();
       }
       if (reasoningSections.isEmpty) reasoningSections = null;
     }
@@ -779,7 +823,8 @@ class ChatMessage {
       isError: map['isError'] is bool ? map['isError'] : false,
       // A wrong-typed optional field should not make Conversation.fromMap
       // discard the entire message while recovering the rest of the history.
-      reasoningContent: map['reasoningContent'] is String &&
+      reasoningContent:
+          map['reasoningContent'] is String &&
               !_matchesJoinedSections(
                 reasoningSections,
                 map['reasoningContent'] as String,
@@ -799,6 +844,28 @@ class ChatMessage {
                   : const <String>[])
               .toSet()
               .toList(),
+      referencedSkillIds:
+          (map['referencedSkillIds'] is List
+                  ? (map['referencedSkillIds'] as List).whereType<String>()
+                  : const <String>[])
+              .toSet()
+              .toList(),
+      referencedSkillNames: map['referencedSkillNames'] is Map
+          ? (map['referencedSkillNames'] as Map).map(
+              (key, value) => MapEntry(key.toString(), value.toString()),
+            )
+          : const <String, String>{},
+      referencedToolNames:
+          (map['referencedToolNames'] is List
+                  ? (map['referencedToolNames'] as List).whereType<String>()
+                  : const <String>[])
+              .toSet()
+              .toList(),
+      manualSkillContentSnapshots: map['manualSkillContentSnapshots'] is Map
+          ? (map['manualSkillContentSnapshots'] as Map).map(
+              (key, value) => MapEntry(key.toString(), value.toString()),
+            )
+          : const <String, String>{},
       reasoningSections: reasoningSections,
       textSections: textSections,
       toolCallRoundStarts: toolCallRoundStarts,
@@ -818,8 +885,10 @@ class ChatMessage {
 
   ChatMessage withRecoveredAttachments(List<Attachment> updated) {
     final remaining = updated.map((file) => file.id).toSet();
-    final removed =
-        attachments.map((file) => file.id).toSet().difference(remaining);
+    final removed = attachments
+        .map((file) => file.id)
+        .toSet()
+        .difference(remaining);
     return copyWith(
       attachments: updated,
       orderedParts: orderedParts
@@ -844,6 +913,10 @@ class ChatMessage {
     Map<String, dynamic>? rawResponse,
     List<ToolCallData>? toolCalls,
     List<String>? loadedSkillIds,
+    List<String>? referencedSkillIds,
+    Map<String, String>? referencedSkillNames,
+    List<String>? referencedToolNames,
+    Map<String, String>? manualSkillContentSnapshots,
     List<String>? reasoningSections,
     List<String>? textSections,
     List<int>? toolCallRoundStarts,
@@ -863,6 +936,11 @@ class ChatMessage {
     rawResponse: stripRawData ? null : rawResponse ?? this.rawResponse,
     toolCalls: toolCalls ?? this.toolCalls,
     loadedSkillIds: loadedSkillIds ?? this.loadedSkillIds,
+    referencedSkillIds: referencedSkillIds ?? this.referencedSkillIds,
+    referencedSkillNames: referencedSkillNames ?? this.referencedSkillNames,
+    referencedToolNames: referencedToolNames ?? this.referencedToolNames,
+    manualSkillContentSnapshots:
+        manualSkillContentSnapshots ?? this.manualSkillContentSnapshots,
     reasoningSections: reasoningSections ?? this.reasoningSections,
     textSections: textSections ?? this.textSections,
     toolCallRoundStarts: toolCallRoundStarts ?? this.toolCallRoundStarts,

@@ -20,12 +20,14 @@ class ToolCallCompleteEvent extends ChatEvent {
   final String result;
   final String? loadedSkillId;
   final String? loadedSkillName;
+  final String? skillContentSnapshot;
   final bool isError;
   ToolCallCompleteEvent(
     this.toolCallId,
     this.result, {
     this.loadedSkillId,
     this.loadedSkillName,
+    this.skillContentSnapshot,
     this.isError = false,
   });
 }

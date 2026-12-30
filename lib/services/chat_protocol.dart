@@ -159,8 +159,9 @@ NeutralToolCall normalizeToolCall(Map<String, dynamic> tc) {
   return NeutralToolCall(
     id: tc['id'] as String? ?? '',
     name: tc['name'] as String? ?? 'unknown',
-    argumentsJson:
-        input is Map ? jsonEncode(input) : (input?.toString() ?? '{}'),
+    argumentsJson: input is Map
+        ? jsonEncode(input)
+        : (input?.toString() ?? '{}'),
   );
 }
 
@@ -213,20 +214,14 @@ class RequestAttachmentBudget {
     final remaining = _remainingBytes!;
     _reservedCurrentBytes = bytes.clamp(0, remaining).toInt();
     _reservedCurrentPayloadBytes = currentPayloadBytes
-        .clamp(
-          0,
-          _reservedCurrentBytes,
-        )
+        .clamp(0, _reservedCurrentBytes)
         .toInt();
     _remainingBytes = remaining - _reservedCurrentBytes;
   }
 
   void allowCurrentBytes() {
     _remainingBytes = (_remainingBytes! + _reservedCurrentPayloadBytes)
-        .clamp(
-          0,
-          _maxBytes,
-        )
+        .clamp(0, _maxBytes)
         .toInt();
     _reservedCurrentBytes = 0;
     _reservedCurrentPayloadBytes = 0;
@@ -670,10 +665,7 @@ Future<AttachmentReadOutcome> readPreloadedAttachmentBase64(
 }) async {
   final preloaded = fileInputs.rawAttachmentOutcomes[attachment];
   if (preloaded == null) {
-    return readAttachmentBase64(
-      attachment,
-      maxAllowedBytes: maxAllowedBytes,
-    );
+    return readAttachmentBase64(attachment, maxAllowedBytes: maxAllowedBytes);
   }
   fileInputs.rawAttachmentOutcomes.remove(attachment);
   if (preloaded.status != AttachmentReadStatus.ok || preloaded.bytes == null) {
@@ -875,7 +867,9 @@ Future<TextAttachmentReadOutcome> readPreloadedTextAttachmentContent(
 }) async {
   if (attachment.missingOriginal) {
     return const TextAttachmentReadOutcome(
-        AttachmentReadStatus.unreadable, null);
+      AttachmentReadStatus.unreadable,
+      null,
+    );
   }
   final preloaded = fileInputs.takeTextAttachmentOutcome(attachment);
   if (preloaded != null) return preloaded;
@@ -893,10 +887,7 @@ Future<TextAttachmentReadOutcome> readPreloadedTextAttachmentContent(
       content,
     );
   } on AttachmentTooLargeException {
-    return const TextAttachmentReadOutcome(
-      AttachmentReadStatus.tooLarge,
-      null,
-    );
+    return const TextAttachmentReadOutcome(AttachmentReadStatus.tooLarge, null);
   }
 }
 
@@ -944,7 +935,8 @@ int fixedRequestTextBodyReserve(
       // Tool calls are expanded into provider-specific JSON objects. Reserve
       // each persisted string and arguments map plus ample per-call structure
       // so an older attachment cannot crowd out a tool result on a later turn.
-      bytes += 256 +
+      bytes +=
+          256 +
           _jsonStringUtf8Length(call.id) +
           _jsonStringUtf8Length(call.name) +
           _jsonStringUtf8Length(jsonEncode(call.arguments));
@@ -987,7 +979,8 @@ Future<CurrentMessageFileInputs> preloadCurrentMessageFileInputs(
 
   var remainingFileBytes = maxFileInputBytes ?? maxUnconfiguredFileInputBytes;
   final maxBodyBytes = maxRequestBodyBytes ?? maxUnconfiguredRequestBodyBytes;
-  final currentMessageReserve = reservedFixedBodyBytes ??
+  final currentMessageReserve =
+      reservedFixedBodyBytes ??
       (currentMessageText == null
           ? 0
           : _jsonStringUtf8Length(currentMessageText) + 64);
@@ -1033,10 +1026,7 @@ Future<CurrentMessageFileInputs> preloadCurrentMessageFileInputs(
         // current-turn payload so history cannot consume either portion.
         final bodyBytes = _jsonStringUtf8Length(renderedText) + 128;
         reservedCurrentAttachmentBodyBytes += bodyBytes
-            .clamp(
-              0,
-              remainingBodyBytes,
-            )
+            .clamp(0, remainingBodyBytes)
             .toInt();
         remainingBodyBytes = bodyBytes >= remainingBodyBytes
             ? 0
@@ -1045,12 +1035,15 @@ Future<CurrentMessageFileInputs> preloadCurrentMessageFileInputs(
       continue;
     }
     if (attachment.fileType == 'image') {
-      final imageBodyCapacity =
-          remainingBodyBytes <= 192 ? 0 : ((remainingBodyBytes - 192) * 3) ~/ 4;
+      final imageBodyCapacity = remainingBodyBytes <= 192
+          ? 0
+          : ((remainingBodyBytes - 192) * 3) ~/ 4;
       final imageLimit = minNonNull(maxImageInputBytes, imageBodyCapacity);
       if (imageLimit == 0) {
-        imageOutcomes[attachment] =
-            const AttachmentReadOutcome(AttachmentReadStatus.tooLarge, null);
+        imageOutcomes[attachment] = const AttachmentReadOutcome(
+          AttachmentReadStatus.tooLarge,
+          null,
+        );
         remainingBodyBytes = 0;
         continue;
       }
@@ -1065,14 +1058,12 @@ Future<CurrentMessageFileInputs> preloadCurrentMessageFileInputs(
       );
       imageOutcomes[attachment] = outcome;
       if (outcome.status == AttachmentReadStatus.ok && outcome.base64 != null) {
-        final bodyBytes = outcome.base64!.length +
+        final bodyBytes =
+            outcome.base64!.length +
             192 +
             _jsonStringUtf8Length(outcome.mimeType ?? attachment.mimeType);
         reservedCurrentAttachmentBodyBytes += bodyBytes
-            .clamp(
-              0,
-              remainingBodyBytes,
-            )
+            .clamp(0, remainingBodyBytes)
             .toInt();
         remainingBodyBytes = bodyBytes >= remainingBodyBytes
             ? 0
@@ -1082,7 +1073,8 @@ Future<CurrentMessageFileInputs> preloadCurrentMessageFileInputs(
       }
       continue;
     }
-    final isFileInput = attachment.fileType != 'image' &&
+    final isFileInput =
+        attachment.fileType != 'image' &&
         attachment.fileType != 'audio' &&
         attachment.fileType != 'video';
     final maxSourceBytes = minNonNull(
@@ -1102,19 +1094,18 @@ Future<CurrentMessageFileInputs> preloadCurrentMessageFileInputs(
         bytes != null &&
         bytes.isNotEmpty) {
       final encodedLength = ((bytes.length + 2) ~/ 3) * 4;
-      final bodyBytes = encodedLength +
+      final bodyBytes =
+          encodedLength +
           192 + // data URI and JSON structure.
           _jsonStringUtf8Length(attachment.fileName) +
           _jsonStringUtf8Length(attachment.mimeType);
       reservedCurrentAttachmentBodyBytes += bodyBytes
-          .clamp(
-            0,
-            remainingBodyBytes,
-          )
+          .clamp(0, remainingBodyBytes)
           .toInt();
       if (isFileInput) reservedFileInputBytes += bytes.length;
-      remainingBodyBytes =
-          bodyBytes >= remainingBodyBytes ? 0 : remainingBodyBytes - bodyBytes;
+      remainingBodyBytes = bodyBytes >= remainingBodyBytes
+          ? 0
+          : remainingBodyBytes - bodyBytes;
       if (isFileInput) {
         remainingFileBytes = bytes.length >= remainingFileBytes
             ? 0
@@ -1175,7 +1166,9 @@ Future<RawAttachmentReadOutcome> readRawAttachmentBytesBounded(
 }) async {
   if (att.missingOriginal) {
     return const RawAttachmentReadOutcome(
-        AttachmentReadStatus.unreadable, null);
+      AttachmentReadStatus.unreadable,
+      null,
+    );
   }
   if (att.base64Data != null && att.base64Data!.isNotEmpty) {
     final sink = _BoundedBase64Sink(maxBytes);
@@ -1268,7 +1261,10 @@ String rebuildToolResultText(ToolCallData tc, {int? maxChars}) {
     return kCompactedToolResultPlaceholder;
   }
   if (tc.status == ToolCallStatus.completed && tc.result != null) {
-    return truncateToolOutput(tc.result!, maxChars: maxChars);
+    final result = tc.name == 'load_skill' && tc.loadedSkillId != null
+        ? tc.skillContentSnapshot ?? tc.result!
+        : tc.result!;
+    return truncateToolOutput(result, maxChars: maxChars);
   }
   return kInterruptedToolResultPlaceholder;
 }
@@ -1362,6 +1358,8 @@ extension RequestTools on ChatMessage {
     if (calls == null || !calls.any((item) => item.presentationOnly)) {
       return calls;
     }
-    return calls.where((item) => !item.presentationOnly).toList(growable: false);
+    return calls
+        .where((item) => !item.presentationOnly)
+        .toList(growable: false);
   }
 }

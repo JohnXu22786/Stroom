@@ -132,7 +132,8 @@ extension ChatServiceStreamingExt on ChatService {
           requestLimit,
           _protocol.name == 'anthropic' ? 'Anthropic' : 'OpenAI',
         );
-        _streamSubscription = retryRateLimitedStream<AIStreamEvent>(
+        _streamSubscription =
+            retryRateLimitedStream<AIStreamEvent>(
           () => _provider!.chatStream(
             apiMessages,
             model: _modelConfig!.modelId,
@@ -203,16 +204,6 @@ extension ChatServiceStreamingExt on ChatService {
   ///
   /// [reasoningParamValues] is a map of paramName -> selectedOptionValue
   /// used when [reasoning] is true. If a param has no selection, it is skipped.
-  String? _assistantPromptForRequest(String skillPrompt) {
-    final skills = skillPrompt.trim();
-    if (skills.isEmpty) return _assistantPrompt;
-    const heading = 'Skills selected for this message:';
-    final section = '$heading\n\n$skills';
-    return _assistantPrompt == null || _assistantPrompt!.trim().isEmpty
-        ? section
-        : '$_assistantPrompt\n\n$section';
-  }
-
   Stream<ChatEvent> sendStreamWithTools(
     String userMessage, {
     required List<ChatMessage> history,
@@ -240,6 +231,21 @@ extension ChatServiceStreamingExt on ChatService {
     _skillContentsForRedaction
       ..clear()
       ..addAll(skillPrompt.trim().isEmpty ? const [] : [skillPrompt.trim()]);
+    final requestHistory = appendSkillSnapshotsToRequestHistory(
+      history,
+      allowedSkillIds: _authorizedSkillIds,
+      availableToolNames: tools.map((tool) => tool.name).toSet(),
+    );
+    for (final message in requestHistory) {
+      _skillContentsForRedaction
+        ..addAll(message.manualSkillContentSnapshots.values)
+        ..addAll(
+          message.toolCalls
+                  ?.map((call) => call.skillContentSnapshot)
+                  .whereType<String>() ??
+              const <String>[],
+        );
+    }
     _reasoningBuffer.clear();
     _contentBuffer.clear();
     _lastReasoningLength = 0;
@@ -298,11 +304,12 @@ extension ChatServiceStreamingExt on ChatService {
         late final ProtocolRequest req;
         try {
           req = await _protocol.buildRequest(
-            history: history,
-            assistantPrompt: _assistantPromptForRequest(skillPrompt),
+            history: requestHistory,
+            assistantPrompt: _assistantPrompt,
             contextSummary: _contextSummary,
             toolOutputMaxChars: toolOutputMaxChars,
-            reservedAdditionalBodyBytes: utf8
+            reservedAdditionalBodyBytes:
+                utf8
                     .encode(
                       jsonEncode({
                         if (toolDefs.isNotEmpty) 'tools': toolDefs,
@@ -426,7 +433,8 @@ extension ChatServiceStreamingExt on ChatService {
           Object? roundStreamError;
           // 上限内的每一轮工具都保持可用（与 AI SDK stepCountIs 语义一致：
           // 所有 step 均携带 tools，达限即停，无额外"收尾轮"）。
-          _streamSubscription = retryRateLimitedStream<AIStreamEvent>(
+          _streamSubscription =
+              retryRateLimitedStream<AIStreamEvent>(
             () => _provider!.chatStream(
               messages,
               model: _modelConfig!.modelId,
@@ -642,8 +650,8 @@ extension ChatServiceStreamingExt on ChatService {
                   neutralCalls[i].id,
                   storedResult,
                   loadedSkillId: skillId,
-                  loadedSkillName:
-                      loadedSkillNamesByCallId[neutralCalls[i].id],
+                  loadedSkillName: loadedSkillNamesByCallId[neutralCalls[i].id],
+                  skillContentSnapshot: skillId == null ? null : executed[i],
                   isError:
                       neutralCalls[i].name == kLoadSkillToolName &&
                       skillId == null,
@@ -756,11 +764,7 @@ extension ChatServiceStreamingExt on ChatService {
   }) async {
     String result;
     try {
-      result = await _executeTool(
-        name,
-        args,
-        onSkillLoaded: onSkillLoaded,
-      );
+      result = await _executeTool(name, args, onSkillLoaded: onSkillLoaded);
     } catch (e) {
       result = 'Error: $e';
     }

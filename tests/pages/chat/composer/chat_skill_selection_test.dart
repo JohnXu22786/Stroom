@@ -48,9 +48,12 @@ void main() {
             GlobalCupertinoLocalizations.delegate,
           ],
           home: Scaffold(
-            body: ChatComposerWidget(
+            body: Align(
+              alignment: Alignment.bottomCenter,
+              child: ChatComposerWidget(
               onSend: (text, attachments) {},
-              onSendWithSkillIds: (text, attachments, skillIds) async => false,
+                onSendWithSkillIds: (text, attachments, skillIds) async =>
+                    false,
               onStop: () {},
               onEnabledToolsChanged: (tools) {},
               onModelSelected: (index) {},
@@ -59,18 +62,25 @@ void main() {
           ),
         ),
       ),
+      ),
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('chat-add')));
+    final input = find.byType(TextField);
+    await tester.tap(input);
+    await tester.enterText(input, '@Review');
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Skills'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Review'));
-    await tester.tap(find.text('Done'));
+    await tester.tap(
+      find.byKey(ValueKey('chat-reference-option-skill-${skill.id}')),
+    );
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('chat-model')), findsOneWidget);
+    final referenceChip = find.byKey(ValueKey('skill-reference-${skill.id}'));
+    expect(referenceChip, findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('chat-add')));
     await tester.pumpAndSettle();
@@ -78,26 +88,27 @@ void main() {
       (widget) => widget is SettingsChip && widget.label == 'Skills',
     );
     expect(tester.widget<SettingsChip>(skillChip).badgeCount, 1);
-    final clearButton = find.byTooltip('Clear selected skills');
-    await tester.ensureVisible(clearButton);
-    await tester.tap(clearButton);
+    await tester.tapAt(const Offset(20, 20));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Clear selected skills'), findsNothing);
+    await tester.tap(
+      find.descendant(of: referenceChip, matching: find.byIcon(Icons.close)),
+    );
+    await tester.pumpAndSettle();
+    expect(referenceChip, findsNothing);
 
-    await tester.tap(find.byKey(const ValueKey('chat-add')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Skills'));
+    await tester.enterText(input, '@Review');
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Review'));
-    await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'Keep this draft');
+    await tester.enterText(input, 'Keep this draft');
     await tester.tap(find.byTooltip('Send'));
     await tester.pumpAndSettle();
     expect(find.text('Keep this draft'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('chat-add')));
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Clear selected skills'), findsOneWidget);
+    expect(referenceChip, findsOneWidget);
   });
 
   testWidgets('late skill send cannot clear a switched conversation draft', (
@@ -141,7 +152,9 @@ void main() {
             builder: (context, setState) {
               updateHost = setState;
               return Scaffold(
-                body: ChatComposerWidget(
+                body: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: ChatComposerWidget(
                   conversationId: conversationId,
                   assistantId: assistantId,
                   skillIds: [skill.id],
@@ -155,6 +168,7 @@ void main() {
                   onEnabledToolsChanged: (tools) {},
                   onModelSelected: (index) {},
                 ),
+                ),
               );
             },
           ),
@@ -163,14 +177,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('chat-add')));
+    final input = find.byType(TextField);
+    await tester.tap(input);
+    await tester.enterText(input, '@Review');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Skills'));
+    await tester.tap(
+      find.byKey(ValueKey('chat-reference-option-skill-${skill.id}')),
+    );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Review'));
-    await tester.tap(find.text('Done'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'first draft');
+    await tester.enterText(input, 'first draft');
     await tester.tap(find.byTooltip('Send'));
     await tester.pump();
     await tester.tap(find.byTooltip('Send'));

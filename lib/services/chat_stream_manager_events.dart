@@ -163,11 +163,13 @@ extension _ChatStreamManagerEventsExt on ChatStreamManager {
         for (var i = 0; i < state.toolCalls.length; i++) {
           if (state.toolCalls[i].id == e.toolCallId) {
             state.toolCalls[i] = state.toolCalls[i].copyWith(
-              status:
-                  e.isError ? ToolCallStatus.error : ToolCallStatus.completed,
+              status: e.isError
+                  ? ToolCallStatus.error
+                  : ToolCallStatus.completed,
               result: e.result,
               loadedSkillId: e.loadedSkillId,
               loadedSkillName: e.loadedSkillName,
+              skillContentSnapshot: e.skillContentSnapshot,
             );
             break;
           }
@@ -179,6 +181,7 @@ extension _ChatStreamManagerEventsExt on ChatStreamManager {
             result: e.result,
             loadedSkillId: e.loadedSkillId,
             loadedSkillName: e.loadedSkillName,
+            skillContentSnapshot: e.skillContentSnapshot,
           ),
         );
         if (e.loadedSkillId != null) state.loadedSkillIds.add(e.loadedSkillId!);
