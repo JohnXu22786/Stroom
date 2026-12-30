@@ -17,11 +17,16 @@ import 'package:stroom/pages/unified_task_list_page.dart';
 import 'package:stroom/providers/background_task_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/providers/task_provider.dart';
+import 'package:stroom/services/notification_service.dart';
 import 'package:stroom/task_flow/models/task_flow_execution.dart';
+import 'package:stroom/task_flow/models/flow_payload.dart';
+import 'package:stroom/task_flow/models/io_type.dart';
+import 'package:stroom/task_flow/services/flow_temporary_artifact_storage.dart';
 import 'package:stroom/task_flow/providers/task_flow_execution_provider.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 const _captureKey = ValueKey('task-list-v3-capture');
+final _selectionRevealKey = GlobalKey();
 final _captureTime = DateTime(2026, 1, 1, 12, 2);
 DateTime _captureNow() => _captureTime;
 
@@ -61,6 +66,7 @@ const _previews = <_Preview>[
     'Recording transcription · checkpoint',
     '录音转写 · 检查点',
   ),
+  _Preview('flow-selection', 'Choose a video source', '选择视频来源'),
 ];
 
 class _PreviewCard {
@@ -201,8 +207,8 @@ _PreviewCard _productionCard(
       final status = preview.id == 'chat'
           ? TaskStatus.completed
           : preview.id == 'audio-separation'
-              ? TaskStatus.paused
-              : TaskStatus.waiting;
+          ? TaskStatus.paused
+          : TaskStatus.waiting;
       return _PreviewCard(
         BackgroundTaskCard(
           task: BackgroundTask(
@@ -254,8 +260,8 @@ _PreviewCard _productionCard(
         createdAt: createdAt,
         error: interrupted
             ? (zh
-                ? '转写文本保存前，任务流已中断。'
-                : 'The flow stopped before the transcript was saved.')
+                  ? '转写文本保存前，任务流已中断。'
+                  : 'The flow stopped before the transcript was saved.')
             : null,
         initialInputs: interrupted
             ? [
@@ -280,7 +286,24 @@ _PreviewCard _productionCard(
                 : (zh ? '转写录音' : 'Transcribe recording'),
             subTaskId: interrupted ? 'transcribe' : 'nested-ocr',
             subTaskType: interrupted ? 'unknown' : 'background',
-            status: interrupted ? TaskStatus.waiting : TaskStatus.running,
+            status: interrupted ? TaskStatus.waiting : TaskStatus.completed,
+            outcome: interrupted
+                ? FlowStepOutcome.pending
+                : FlowStepOutcome.succeeded,
+            result: interrupted
+                ? null
+                : FlowPayload.collection([
+                    FlowPayload.text(
+                      zh
+                          ? '采访转写内容已保存，可在此查看。'
+                          : 'Transcript is ready to review.',
+                    ),
+                    FlowPayload.file(
+                      fileReference: '/preview/Interview transcript.txt',
+                      type: IOType.file,
+                      fileName: zh ? '采访转写.txt' : 'Interview transcript.txt',
+                    ),
+                  ]),
           ),
           if (!interrupted)
             FlowSubTask(
@@ -300,6 +323,33 @@ _PreviewCard _productionCard(
         ),
       );
 
+    case 'flow-selection':
+      return _PreviewCard(
+        TaskFlowCard(
+          execution: TaskFlowExecution(
+            id: 'selection-flow',
+            flowId: 'video-flow',
+            flowName: title,
+            status: FlowExecutionStatus.running,
+            createdAt: createdAt,
+            subTasks: [
+              FlowSubTask(
+                blockTypeKey: 'download',
+                blockLabel: zh ? '下载视频' : 'Download video',
+                subTaskId: 'metadata-linked-child',
+                subTaskType: 'catcatch',
+                outcome: FlowStepOutcome.running,
+              ),
+            ],
+          ),
+          viewState: TaskFlowCardViewState()..initialized = true,
+          initialTaskId: 'selection-child',
+          initialTaskSource: NotificationSource.catCatch,
+          initialTaskRevealKey: _selectionRevealKey,
+          now: _captureNow,
+        ),
+      );
+
     default:
       throw StateError('No production widget for ${preview.id}');
   }
@@ -309,6 +359,7 @@ Widget _app(
   _Preview preview,
   Brightness brightness, {
   Locale locale = const Locale('en', 'US'),
+  double textScale = 1,
 }) {
   final scheme = ColorScheme.fromSeed(
     seedColor: Colors.blue,
@@ -316,12 +367,41 @@ Widget _app(
   );
   final catTasks =
       preview.id == 'group-download' || preview.id == 'catcatch-group'
-          ? _groupTasksFor(preview, locale)
-          : <catcatch.CatCatchTask>[];
+      ? _groupTasksFor(preview, locale)
+      : preview.id == 'flow-selection'
+      ? [
+          catcatch.CatCatchTask(
+            id: 'selection-child',
+            title: preview.titleFor(locale),
+            url: 'https://example.test/workshop',
+            expectedDurationSec: 0,
+            status: catcatch.TaskStatus.running,
+            createdAt: _captureNow(),
+            metadata: {flowTaskExecutionIdKey: 'selection-flow'},
+            steps: [
+              catcatch.StepStatus.running(catcatch.StepType.userSelecting),
+            ],
+            detectedMedia: const [
+              MediaResource(
+                url: 'https://example.test/lecture.mp4',
+                name: 'Lecture HD.mp4',
+                ext: 'mp4',
+              ),
+              MediaResource(
+                url: 'https://example.test/lecture-audio.m4a',
+                name: 'Lecture audio.m4a',
+                ext: 'm4a',
+              ),
+            ],
+          ),
+        ]
+      : <catcatch.CatCatchTask>[];
   final card = _productionCard(preview, locale: locale, groupTasks: catTasks);
   final backgroundTasks = <BackgroundTask>[];
   final executions = <TaskFlowExecution>[];
-  if (preview.id == 'task-flow' || preview.id == 'checkpoint-error') {
+  if (preview.id == 'task-flow' ||
+      preview.id == 'checkpoint-error' ||
+      preview.id == 'flow-selection') {
     // TaskFlowCard reads its mock execution and task stores from providers.
     executions.add((card.widget as TaskFlowCard).execution);
   }
@@ -376,8 +456,8 @@ Widget _app(
       builder: (context, child) => RepaintBoundary(
         key: _captureKey,
         child: MediaQuery(
-          data:
-              MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
           child: child!,
         ),
       ),
@@ -461,13 +541,13 @@ void main() {
         'tests/assets/fonts/NotoSansCJKSC-CaptureSubset.otf',
       ),
     ]) {
-      final fontPath =
-          fileName.startsWith('tests/') ? fileName : '$fontDirectory/$fileName';
+      final fontPath = fileName.startsWith('tests/')
+          ? fileName
+          : '$fontDirectory/$fileName';
       final bytes = File(fontPath).readAsBytesSync();
       await (FontLoader(
         family,
-      )..addFont(Future.value(ByteData.sublistView(bytes))))
-          .load();
+      )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
     }
   });
 
@@ -495,23 +575,15 @@ void main() {
                 await tester.pump(const Duration(milliseconds: 400));
               }
               if (expanded && preview.id == 'task-flow') {
-                expect(find.byType(BackgroundTaskCard), findsOneWidget);
+                expect(find.byType(BackgroundTaskCard), findsNothing);
                 expect(
-                  find.text(
-                    locale.languageCode == 'zh'
-                        ? '工作坊笔记 · 12 页'
-                        : 'Workshop notes · 12 pages',
-                  ),
+                  find.byKey(const ValueKey('task_flow_details_button')),
                   findsOneWidget,
                 );
               }
               if (expanded && preview.id == 'checkpoint-error') {
                 expect(
-                  find.text(
-                    locale.languageCode == 'zh'
-                        ? '已保存的检查点'
-                        : 'Saved checkpoints',
-                  ),
+                  find.byKey(const ValueKey('task_flow_details_button')),
                   findsOneWidget,
                 );
               }
@@ -576,6 +648,95 @@ void main() {
       }
     }
   }
+
+  testWidgets('flow detail page has a rendered reference capture', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(280, 640);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const preview = _Preview(
+      'task-flow',
+      'Record, transcribe and summarize',
+      '录音、转写并总结',
+    );
+    await tester.pumpWidget(_app(preview, Brightness.light, textScale: 1.6));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text(preview.title));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const ValueKey('task_flow_details_button')));
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byKey(_captureKey),
+      matchesGoldenFile(
+        '../../../docs/qa/task_flow_media_selection/flow-details-en-280x640.png',
+      ),
+    );
+  });
+
+  testWidgets('flow media selection has a rendered reference capture', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(280, 640);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const preview = _Preview(
+      'flow-selection',
+      'Choose a video source',
+      '选择视频来源',
+    );
+    await tester.pumpWidget(_app(preview, Brightness.light));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text(preview.title));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(_selectionRevealKey), findsOneWidget);
+    await expectLater(
+      find.byKey(_captureKey),
+      matchesGoldenFile(
+        '../../../docs/qa/task_flow_media_selection/flow-media-selection-en-280x640-1x-light.png',
+      ),
+    );
+  });
+
+  testWidgets('flow file detail has a rendered reference capture', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(280, 640);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const preview = _Preview(
+      'task-flow',
+      'Record, transcribe and summarize',
+      '录音、转写并总结',
+    );
+    await tester.pumpWidget(_app(preview, Brightness.light, textScale: 1.6));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text(preview.title));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const ValueKey('task_flow_details_button')));
+    await tester.pumpAndSettle();
+    await tester.dragFrom(const Offset(140, 550), const Offset(0, -420));
+    await tester.pumpAndSettle();
+    final file = find.textContaining('Interview transcript').first;
+    await tester.ensureVisible(file);
+    await tester.tap(file);
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byKey(_captureKey),
+      matchesGoldenFile(
+        '../../../docs/qa/task_flow_media_selection/flow-file-details-en-280x640.png',
+      ),
+    );
+  });
 
   testWidgets('expanded group actions remain reachable in short landscape', (
     tester,

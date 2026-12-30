@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../catcatch/models/catcatch_task.dart' as catcatch;
@@ -10,6 +11,7 @@ import '../../providers/notification_provider.dart';
 import '../../services/notification_service.dart';
 import '../../task_flow/models/task_flow_execution.dart';
 import '../../task_flow/models/flow_payload.dart';
+import '../../task_flow/models/io_type.dart';
 import '../../task_flow/providers/task_flow_execution_provider.dart';
 import '../../task_flow/services/task_flow_execution_service.dart';
 import '../../task_flow/services/flow_temporary_artifact_storage.dart';
@@ -19,13 +21,13 @@ import '../../task_flow/pages/task_flow_builder_page.dart';
 import '../../task_flow/pages/task_flow_run_page.dart';
 import '../../task_flow/providers/task_flow_provider.dart';
 import 'file_opener.dart';
-import 'background_task_card.dart';
 import 'catcatch_task_card.dart';
-import 'synthesis_task_card.dart';
 import 'task_utils.dart';
 import 'task_summary.dart';
 
 import '../../widgets/constrained_text.dart';
+import '../../widgets/modal_bottom_sheet_constraints.dart';
+
 import 'package:visibility_detector/visibility_detector.dart';
 
 @visibleForTesting
@@ -36,17 +38,21 @@ String flowReferenceDisplayName(String input, int index, {String? fallback}) {
   }
   if (!input.contains('/') && !input.contains(r'\')) {
     final generatedName = RegExp(
-            r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}_|^[a-fA-F0-9]{32,64}$')
-        .hasMatch(input);
+      r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}_|^[a-fA-F0-9]{32,64}$',
+    ).hasMatch(input);
     return generatedName ? (fallback ?? '#${index + 1}') : '#${index + 1}';
   }
-  final name =
-      input.split(RegExp(r'[/\\]')).where((part) => part.isNotEmpty).lastOrNull;
+  final name = input
+      .split(RegExp(r'[/\\]'))
+      .where((part) => part.isNotEmpty)
+      .lastOrNull;
   if (name == null || name.isEmpty) return fallback ?? '#${index + 1}';
   final readableName = name.replaceFirst(
-      RegExp(
-          r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}_'),
-      '');
+    RegExp(
+      r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}_',
+    ),
+    '',
+  );
   if (readableName.isEmpty) return fallback ?? '#${index + 1}';
   final stem = fileNameStem(readableName);
   if (stem.isEmpty || RegExp(r'^[a-fA-F0-9]{32,64}$').hasMatch(stem)) {
@@ -141,7 +147,8 @@ class _TaskFlowCardState extends ConsumerState<TaskFlowCard> {
     _viewState = widget.viewState ?? TaskFlowCardViewState();
     if (!_viewState.initialized) {
       // A restored failed run has no status transition for ref.listen to catch.
-      final initialStatus = ref
+      final initialStatus =
+          ref
               .read(taskFlowExecutionsProvider)
               .where((execution) => execution.id == widget.execution.id)
               .firstOrNull
@@ -162,7 +169,8 @@ class _TaskFlowCardState extends ConsumerState<TaskFlowCard> {
     if (oldWidget.viewState != widget.viewState && widget.viewState != null) {
       _viewState = widget.viewState!;
       if (!_viewState.initialized) {
-        final initialStatus = ref
+        final initialStatus =
+            ref
                 .read(taskFlowExecutionsProvider)
                 .where((execution) => execution.id == widget.execution.id)
                 .firstOrNull
@@ -244,26 +252,32 @@ class _TaskFlowCardState extends ConsumerState<TaskFlowCard> {
       'catcatch',
       catCatchTasks: catcatchTasks,
     );
-    final hasBrowserRecovery = catcatchTasks.any((task) =>
-        childIds.contains(task.id) &&
-        task.metadata[catcatch.CatCatchTask.webViewRecoveryRequiredKey] ==
-            'true');
+    final hasBrowserRecovery = catcatchTasks.any(
+      (task) =>
+          childIds.contains(task.id) &&
+          task.metadata[catcatch.CatCatchTask.webViewRecoveryRequiredKey] ==
+              'true',
+    );
     final inputTaskState = catcatchTasks
         .where((task) => childIds.contains(task.id))
         .map(TaskStateStyle.forDownload)
-        .where((state) =>
-            state == TaskStateStyle.selecting ||
-            state == TaskStateStyle.confirming)
+        .where(
+          (state) =>
+              state == TaskStateStyle.selecting ||
+              state == TaskStateStyle.confirming,
+        )
         .firstOrNull;
-    final canRetry = _canRetry(execution.status) &&
+    final canRetry =
+        _canRetry(execution.status) &&
         ref.watch(taskFlowExecutionRestoreStatusProvider) ==
             FlowExecutionRestoreStatus.ready;
 
-    final state = inputTaskState ??
+    final state =
+        inputTaskState ??
         (hasBrowserRecovery ? TaskStateStyle.waiting : null) ??
         switch (execution.status) {
-          FlowExecutionStatus.running ||
-          FlowExecutionStatus.waiting when execution.queued =>
+          FlowExecutionStatus.running || FlowExecutionStatus.waiting
+              when execution.queued =>
             TaskStateStyle.queued,
           FlowExecutionStatus.running => TaskStateStyle.running,
           FlowExecutionStatus.waiting => TaskStateStyle.waiting,
@@ -285,7 +299,7 @@ class _TaskFlowCardState extends ConsumerState<TaskFlowCard> {
       },
       child: TaskSummary(
         title: execution.flowName,
-        category: strings.taskFlowCardTag,
+        category: null,
         categoryIcon: Icons.account_tree,
         state: state,
         status: switch (state) {
@@ -293,9 +307,10 @@ class _TaskFlowCardState extends ConsumerState<TaskFlowCard> {
           TaskStateStyle.confirming => strings.unifiedTaskWaitingConfirmation,
           TaskStateStyle.waiting when hasBrowserRecovery =>
             strings.browserRecoveryOpenPage,
-          _ => state == TaskStateStyle.queued
-              ? strings.taskFlowCardQueued
-              : _executionLabel(execution.status, strings),
+          _ =>
+            state == TaskStateStyle.queued
+                ? strings.taskFlowCardQueued
+                : _executionLabel(execution.status, strings),
         },
         createdAt: execution.createdAt,
         now: widget.now,
@@ -305,20 +320,35 @@ class _TaskFlowCardState extends ConsumerState<TaskFlowCard> {
           setState(() => _expanded = !_expanded);
           _scheduleVisibilitySync();
         },
-        progress: subTasks.isEmpty ? null : done / subTasks.length,
-        progressLabel: '$done / ${subTasks.length}',
+        progress:
+            subTasks.isEmpty ||
+                execution.status != FlowExecutionStatus.running ||
+                inputTaskState != null ||
+                hasBrowserRecovery
+            ? null
+            : done / subTasks.length,
+        progressLabel:
+            subTasks.isEmpty ||
+                execution.status != FlowExecutionStatus.running ||
+                inputTaskState != null ||
+                hasBrowserRecovery
+            ? null
+            : '$done / ${subTasks.length}',
         metadata: _progressText(subTasks, strings),
         quickAction: canRetry
             ? IconButton(
                 tooltip: strings.taskFlowCardRetryAsNew,
                 onPressed: () =>
                     _ExpandedContent._confirmRetry(context, ref, execution.id),
-                icon: Icon(Icons.refresh,
-                    color: Theme.of(context).colorScheme.primary),
+                icon: Icon(
+                  Icons.refresh,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
               )
             : null,
-        error:
-            execution.error == null ? null : _safeFlowError(execution.error!),
+        error: execution.error == null
+            ? null
+            : _safeFlowError(execution.error!),
         children: [
           if (_expanded) ...[
             const Divider(height: 1, indent: 12, endIndent: 12),
@@ -363,12 +393,16 @@ class _FlowCheckpointDetails extends ConsumerWidget {
   final List<catcatch.CatCatchTask> catcatchTasks;
   final List<BackgroundTask> backgroundTasks;
   final List<SynthesisTask> synthesisTasks;
+  final bool compact;
+  final bool showTitle;
 
   const _FlowCheckpointDetails({
     required this.execution,
     required this.catcatchTasks,
     required this.backgroundTasks,
     required this.synthesisTasks,
+    this.compact = false,
+    this.showTitle = true,
   });
 
   @override
@@ -376,18 +410,32 @@ class _FlowCheckpointDetails extends ConsumerWidget {
     final strings = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final completed = execution.subTasks
-        .where((step) =>
-            step.outcome == FlowStepOutcome.succeeded && step.result != null)
+        .where(
+          (step) =>
+              step.outcome == FlowStepOutcome.succeeded && step.result != null,
+        )
         .toList(growable: false);
-    final lastCompleted = completed.isEmpty ? null : completed.last;
-    final mappedFailure = execution.subTasks
-        .where((step) =>
-            step.childOperations.isNotEmpty &&
-            step.childOperations.any((child) =>
-                child.outcome == FlowStepOutcome.failed ||
-                child.outcome == FlowStepOutcome.pending ||
-                child.outcome == FlowStepOutcome.interrupted))
-        .firstOrNull;
+    if (compact) {
+      final last = completed.lastOrNull;
+      if (last == null) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(48, 4, 12, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              strings.taskFlowCheckpointOutput,
+              style: Theme.of(context).textTheme.labelMedium
+                  ?.copyWith(color: cs.onSurfaceVariant),
+            ),
+            _payloadPreview(context, ref, last, last.result!, null),
+          ],
+        ),
+      );
+    }
+    final mappedSteps = execution.subTasks
+        .where((step) => step.childOperations.isNotEmpty)
+        .toList(growable: false);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
@@ -402,28 +450,16 @@ class _FlowCheckpointDetails extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              strings.taskFlowCheckpointTitle,
-              style: TextStyle(
-                color: cs.onSurface,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            if (lastCompleted != null) ...[
-              const SizedBox(height: 8),
+            if (showTitle)
               Text(
-                strings.taskFlowCheckpointLastSuccess(lastCompleted.blockLabel),
-                style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
+                strings.taskFlowCheckpointTitle,
+                style: TextStyle(
+                  color: cs.onSurface,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-              _payloadRows(
-                context,
-                ref,
-                lastCompleted,
-                lastCompleted.result!,
-                null,
-              ),
-            ] else if (execution.initialInputs.isNotEmpty ||
+            if (execution.initialInputs.isNotEmpty ||
                 execution.inputFileName != null ||
                 execution.inputText.isNotEmpty) ...[
               const SizedBox(height: 8),
@@ -445,8 +481,9 @@ class _FlowCheckpointDetails extends ConsumerWidget {
                     style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
                   ),
                 ),
-              for (final (i, input)
-                  in _allInputs(execution.initialInputs).indexed)
+              for (final (i, input) in _allInputs(
+                execution.initialInputs,
+              ).indexed)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
@@ -459,18 +496,32 @@ class _FlowCheckpointDetails extends ConsumerWidget {
                   ),
                 ),
             ],
-            if (mappedFailure != null) ...[
+            for (final step in completed) ...[
+              const SizedBox(height: 8),
+              Text(
+                strings.taskFlowCheckpointLastSuccess(step.blockLabel),
+                style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
+              ),
+              _payloadRows(context, ref, step, step.result!, null),
+            ],
+            for (final step in mappedSteps) ...[
               const SizedBox(height: 10),
               Text(
-                strings.taskFlowCheckpointMappedStep(mappedFailure.blockLabel),
+                strings.taskFlowCheckpointMappedStep(step.blockLabel),
                 style: TextStyle(
                   color: cs.onSurface,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              for (final child in mappedFailure.childOperations)
-                _childRow(context, ref, mappedFailure, child),
+              for (final child in step.childOperations)
+                _childRow(
+                  context,
+                  ref,
+                  step,
+                  child,
+                  showResult: step.result?.items == null,
+                ),
             ],
           ],
         ),
@@ -478,12 +529,54 @@ class _FlowCheckpointDetails extends ConsumerWidget {
     );
   }
 
+  Widget _payloadPreview(
+    BuildContext context,
+    WidgetRef ref,
+    FlowSubTask step,
+    FlowPayload payload,
+    FlowChildOperation? child,
+  ) {
+    final strings = AppLocalizations.of(context)!;
+    if (payload.items case final items?) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final (index, item) in items.take(2).indexed)
+            _payloadPreview(
+              context,
+              ref,
+              step,
+              item,
+              child ?? _childForOutput(step, index),
+            ),
+          if (items.length > 2)
+            Text(
+              strings.taskFlowCardCountLabel(
+                items.length - 2,
+                strings.taskFlowCheckpointOutput,
+              ),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+        ],
+      );
+    }
+    if (payload.isFile) return _payloadRows(context, ref, step, payload, child);
+    final value = payload.text.trim();
+    if (value.isEmpty) return const SizedBox.shrink();
+    return Text(
+      _safeFlowError(value),
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+    );
+  }
+
   Widget _childRow(
     BuildContext context,
     WidgetRef ref,
     FlowSubTask step,
-    FlowChildOperation child,
-  ) {
+    FlowChildOperation child, {
+    bool showResult = true,
+  }) {
     final strings = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final source = _safeSource(
@@ -521,7 +614,7 @@ class _FlowCheckpointDetails extends ConsumerWidget {
                 style: TextStyle(color: cs.error, fontSize: 11),
               ),
             ),
-          if (child.result != null)
+          if (showResult && child.result != null)
             Padding(
               padding: const EdgeInsets.only(left: 26),
               child: _payloadRows(context, ref, step, child.result!, child),
@@ -547,12 +640,7 @@ class _FlowCheckpointDetails extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
-                _collectionItemLabel(
-                  step,
-                  i,
-                  child,
-                  strings,
-                ),
+                _collectionItemLabel(step, i, child, strings),
                 style: TextStyle(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                   fontSize: 11,
@@ -603,7 +691,7 @@ class _FlowCheckpointDetails extends ConsumerWidget {
             child?.sourceIndex ?? 0,
             fallback: strings.taskFlowCheckpointUnknownFile,
           );
-    final typeLabel = payload.mimeType ?? payload.type.name;
+    final typeLabel = _payloadTypeLabel(payload.type, strings);
     return FutureBuilder<bool>(
       future: _isAvailable(ref, step, child, payload),
       builder: (context, snapshot) {
@@ -612,27 +700,49 @@ class _FlowCheckpointDetails extends ConsumerWidget {
           padding: const EdgeInsets.only(top: 4),
           child: Row(
             children: [
-              Icon(Icons.insert_drive_file_outlined,
-                  size: 16, color: cs.onSurfaceVariant),
+              Icon(
+                Icons.insert_drive_file_outlined,
+                size: 16,
+                color: cs.onSurfaceVariant,
+              ),
               const SizedBox(width: 6),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ConstrainedText(displayName,
-                        style: TextStyle(color: cs.onSurface, fontSize: 12),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis),
-                    Text(
-                      available
-                          ? typeLabel
-                          : strings.taskFlowCheckpointUnavailable(typeLabel),
-                      style: TextStyle(
-                        color: available ? cs.onSurfaceVariant : cs.error,
-                        fontSize: 10,
-                      ),
+                child: InkWell(
+                  onTap: () => _showPayloadDetails(
+                    context,
+                    step,
+                    child,
+                    displayName,
+                    payload,
+                    typeLabel,
+                    available,
+                  ),
+                  borderRadius: BorderRadius.circular(6),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ConstrainedText(
+                          displayName,
+                          style: TextStyle(color: cs.onSurface, fontSize: 12),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          available
+                              ? typeLabel
+                              : strings.taskFlowCheckpointUnavailable(
+                                  typeLabel,
+                                ),
+                          style: TextStyle(
+                            color: available ? cs.onSurfaceVariant : cs.error,
+                            fontSize: 10,
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
               if (available)
@@ -649,6 +759,168 @@ class _FlowCheckpointDetails extends ConsumerWidget {
                   child: CircularProgressIndicator(strokeWidth: 1.5),
                 ),
             ],
+          ),
+        );
+      },
+    );
+  }
+
+  String _payloadTypeLabel(IOType type, AppLocalizations strings) =>
+      switch (type) {
+        IOType.text => strings.taskFlowIoTypeText,
+        IOType.audio => strings.taskFlowIoTypeAudio,
+        IOType.video => strings.taskFlowIoTypeVideo,
+        IOType.image => strings.taskFlowIoTypeImage,
+        IOType.url => strings.taskFlowIoTypeLink,
+        IOType.file => strings.taskFlowIoTypeFile,
+        IOType.any => strings.taskFlowIoTypeAny,
+      };
+
+  void _showPayloadDetails(
+    BuildContext context,
+    FlowSubTask step,
+    FlowChildOperation? child,
+    String displayName,
+    FlowPayload payload,
+    String typeLabel,
+    bool available,
+  ) {
+    final strings = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
+    final stages = child == null
+        ? <(FlowSubTask, FlowChildOperation)>[]
+        : [
+            for (final candidateStep in execution.subTasks)
+              for (final candidate in candidateStep.childOperations)
+                if (child.taskId != null
+                    ? candidate.taskId == child.taskId
+                    : candidate.sourceIndex == child.sourceIndex &&
+                          candidate.input == child.input)
+                  (candidateStep, candidate),
+          ];
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      constraints: modalBottomSheetWidthConstraints(context),
+      builder: (context) {
+        final screenHeight = MediaQuery.sizeOf(context).height;
+        final availableHeight = screenHeight * 0.8;
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: 640,
+              maxHeight: availableHeight < 640 ? availableHeight : 640,
+            ),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                4,
+                16,
+                20 + MediaQuery.viewInsetsOf(context).bottom,
+              ),
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          displayName,
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: strings.taskFlowCardCancel,
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: const Icon(Icons.close),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    step.blockLabel,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  Text(
+                    _stepLabel(child?.outcome ?? step.outcome, strings),
+                    style: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(color: cs.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    available
+                        ? typeLabel
+                        : strings.taskFlowCheckpointUnavailable(typeLabel),
+                  ),
+                  if (payload.text.trim().isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      _safeFlowError(payload.text),
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ],
+                  if (stages.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    Text(
+                      strings.taskFlowDetailsProgress,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    for (final (stage, operation) in stages) ...[
+                      const SizedBox(height: 8),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _statusIcon(operation.outcome, cs),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(stage.blockLabel),
+                                Text(
+                                  _stepLabel(operation.outcome, strings),
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: _stepState(operation.outcome)
+                                            .color(cs),
+                                      ),
+                                ),
+                                if (operation.error?.trim().isNotEmpty == true)
+                                  Text(
+                                    _safeFlowError(operation.error!),
+                                    style: TextStyle(color: cs.error),
+                                  ),
+                                if (operation.result != null)
+                                  Text(
+                                    operation.result!.fileName ??
+                                        (operation.result!.isFile
+                                            ? strings.taskFlowCheckpointOutput
+                                            : _safeFlowError(
+                                                operation.result!.text,
+                                              )),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ] else if (child?.error?.trim().isNotEmpty == true) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      _safeFlowError(child!.error!),
+                      style: TextStyle(color: cs.error),
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ),
         );
       },
@@ -673,16 +945,16 @@ class _FlowCheckpointDetails extends ConsumerWidget {
           );
   }
 
-  FlowChildOperation? _childForOutput(
-    FlowSubTask step,
-    int itemIndex,
-  ) {
-    final completed = step.childOperations
-        .where((operation) =>
-            operation.outcome == FlowStepOutcome.succeeded &&
-            operation.result != null)
-        .toList()
-      ..sort((a, b) => a.sourceIndex.compareTo(b.sourceIndex));
+  FlowChildOperation? _childForOutput(FlowSubTask step, int itemIndex) {
+    final completed =
+        step.childOperations
+            .where(
+              (operation) =>
+                  operation.outcome == FlowStepOutcome.succeeded &&
+                  operation.result != null,
+            )
+            .toList()
+          ..sort((a, b) => a.sourceIndex.compareTo(b.sourceIndex));
     return itemIndex < completed.length ? completed[itemIndex] : null;
   }
 
@@ -698,16 +970,13 @@ class _FlowCheckpointDetails extends ConsumerWidget {
     }
     return ref
         .read(taskFlowExecutionServiceProvider)
-        .checkpointArtifactIsReadable(
-          execution.id,
-          _blockId(step),
-          payload,
-        );
+        .checkpointArtifactIsReadable(execution.id, _blockId(step), payload);
   }
 
   String _blockId(FlowSubTask step) {
-    final index =
-        execution.subTasks.indexWhere((candidate) => candidate.id == step.id);
+    final index = execution.subTasks.indexWhere(
+      (candidate) => candidate.id == step.id,
+    );
     final blocks = execution.snapshot?.flow.blocks;
     return blocks != null && index >= 0 && index < blocks.length
         ? blocks[index].id
@@ -720,12 +989,15 @@ class _FlowCheckpointDetails extends ConsumerWidget {
     String reference,
   ) {
     final taskId = child?.taskId ?? step.subTaskId;
-    return catcatchTasks.any((task) =>
-            task.id == taskId && task.downloadedFilePath == reference) ||
-        backgroundTasks.any((task) =>
-            task.id == taskId && task.downloadedFilePath == reference) ||
-        synthesisTasks.any((task) =>
-            task.id == taskId && task.downloadedFilePath == reference);
+    return catcatchTasks.any(
+          (task) => task.id == taskId && task.downloadedFilePath == reference,
+        ) ||
+        backgroundTasks.any(
+          (task) => task.id == taskId && task.downloadedFilePath == reference,
+        ) ||
+        synthesisTasks.any(
+          (task) => task.id == taskId && task.downloadedFilePath == reference,
+        );
   }
 
   Future<void> _open(
@@ -740,9 +1012,11 @@ class _FlowCheckpointDetails extends ConsumerWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(strings.taskFlowCheckpointMissingFile(
-              payload.fileName ?? strings.taskFlowCheckpointUnknownFile,
-            )),
+            content: Text(
+              strings.taskFlowCheckpointMissingFile(
+                payload.fileName ?? strings.taskFlowCheckpointUnknownFile,
+              ),
+            ),
           ),
         );
       }
@@ -752,19 +1026,22 @@ class _FlowCheckpointDetails extends ConsumerWidget {
   }
 
   List<FlowRunInput> _allInputs(List<FlowRunInput> inputs) => [
-        for (final input in inputs)
-          if (input.childInputs.isEmpty)
-            input
-          else
-            ..._allInputs(input.childInputs),
-      ];
+    for (final input in inputs)
+      if (input.childInputs.isEmpty)
+        input
+      else
+        ..._allInputs(input.childInputs),
+  ];
 
   String _inputLabel(FlowRunInput input, int index, {String? fallback}) {
     final name = input.fileName;
     return name?.trim().isNotEmpty == true
         ? name!
-        : _safeSource(input.text, input.sourceIndex ?? index,
-            fallback: fallback);
+        : _safeSource(
+            input.text,
+            input.sourceIndex ?? index,
+            fallback: fallback,
+          );
   }
 
   String _safeSource(String input, int index, {String? fallback}) {
@@ -799,11 +1076,13 @@ class _ExpandedContent extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final cs = Theme.of(context).colorScheme;
     final strings = AppLocalizations.of(context)!;
-    final restoreReady = ref.watch(taskFlowExecutionRestoreStatusProvider) ==
+    final restoreReady =
+        ref.watch(taskFlowExecutionRestoreStatusProvider) ==
         FlowExecutionRestoreStatus.ready;
     final executions = ref.watch(taskFlowExecutionsProvider);
     final execution = executions.where((e) => e.id == executionId).firstOrNull;
-    final hasBatchWork = execution != null &&
+    final hasBatchWork =
+        execution != null &&
         hasUnfinishedFlowBatchMember(execution, executions);
 
     final catcatchTasks = ref.watch(catcatchTasksProvider);
@@ -812,19 +1091,6 @@ class _ExpandedContent extends ConsumerWidget {
 
     return Column(
       children: [
-        if (execution != null &&
-            (execution.subTasks.any((step) => step.result != null) ||
-                execution.subTasks
-                    .any((step) => step.childOperations.isNotEmpty) ||
-                execution.initialInputs.isNotEmpty ||
-                execution.inputFileName != null ||
-                execution.inputText.isNotEmpty))
-          _FlowCheckpointDetails(
-            execution: execution,
-            catcatchTasks: catcatchTasks,
-            backgroundTasks: backgroundTasks,
-            synthesisTasks: synthesisTasks,
-          ),
         for (int i = 0; i < subTasks.length; i++) ...[
           if (i > 0) const Divider(height: 1, indent: 48, endIndent: 12),
           KeyedSubtree(
@@ -832,13 +1098,55 @@ class _ExpandedContent extends ConsumerWidget {
             child: _buildSubTaskCard(
               subTasks[i],
               catcatchTasks,
-              backgroundTasks,
-              synthesisTasks,
               cs,
               strings,
+              initialTaskRevealKey:
+                  _isInitialFlowStep(
+                    subTasks[i],
+                    catcatchTasks,
+                    backgroundTasks,
+                    synthesisTasks,
+                  )
+                  ? initialTaskRevealKey
+                  : null,
             ),
           ),
         ],
+        if (execution != null && execution.subTasks.isNotEmpty)
+          if (execution.subTasks.any(
+            (step) =>
+                step.outcome == FlowStepOutcome.succeeded &&
+                step.result != null,
+          ))
+            _FlowCheckpointDetails(
+              execution: execution,
+              catcatchTasks: catcatchTasks,
+              backgroundTasks: backgroundTasks,
+              synthesisTasks: synthesisTasks,
+              compact: true,
+            ),
+        if (execution != null && execution.subTasks.isNotEmpty)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(
+              start: 12,
+              end: 12,
+              top: 8,
+            ),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                key: const ValueKey('task_flow_details_button'),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        TaskFlowDetailsPage(executionId: executionId),
+                  ),
+                ),
+                icon: const Icon(Icons.open_in_new, size: 18),
+                label: Text(strings.taskFlowDetails),
+              ),
+            ),
+          ),
         const Divider(height: 1, indent: 12, endIndent: 12),
         Align(
           alignment: Alignment.centerRight,
@@ -858,7 +1166,8 @@ class _ExpandedContent extends ConsumerWidget {
                           .pauseExecution(executionId),
                     ),
                     style: TextButton.styleFrom(
-                        foregroundColor: TaskStateStyle.paused.color(cs)),
+                      foregroundColor: TaskStateStyle.paused.color(cs),
+                    ),
                     icon: const Icon(Icons.pause, size: 18),
                     label: ConstrainedText(
                       strings.taskFlowCardPause,
@@ -933,31 +1242,37 @@ class _ExpandedContent extends ConsumerWidget {
                         _confirmDelete(context, ref, executionId);
                       } else if (value == 'cancelBatch' && hasBatchWork) {
                         _control(
-                            context,
-                            () => ref
-                                .read(taskFlowExecutionServiceProvider)
-                                .cancelBatch(execution.batchId!));
+                          context,
+                          () => ref
+                              .read(taskFlowExecutionServiceProvider)
+                              .cancelBatch(execution.batchId!),
+                        );
                       }
                     },
                     itemBuilder: (_) => [
                       if (hasBatchWork)
                         PopupMenuItem(
-                            value: 'cancelBatch',
-                            child: ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: Icon(Icons.stop, color: cs.error),
-                              title: Text(strings.taskFlowCardCancelBatch,
-                                  style: TextStyle(color: cs.error)),
-                            )),
-                      PopupMenuItem(
-                          value: 'remove',
+                          value: 'cancelBatch',
                           child: ListTile(
                             contentPadding: EdgeInsets.zero,
-                            leading:
-                                Icon(Icons.delete_outline, color: cs.error),
-                            title: Text(strings.taskFlowCardDelete,
-                                style: TextStyle(color: cs.error)),
-                          )),
+                            leading: Icon(Icons.stop, color: cs.error),
+                            title: Text(
+                              strings.taskFlowCardCancelBatch,
+                              style: TextStyle(color: cs.error),
+                            ),
+                          ),
+                        ),
+                      PopupMenuItem(
+                        value: 'remove',
+                        child: ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(Icons.delete_outline, color: cs.error),
+                          title: Text(
+                            strings.taskFlowCardDelete,
+                            style: TextStyle(color: cs.error),
+                          ),
+                        ),
+                      ),
                     ],
                   )
                 else ...[
@@ -1000,7 +1315,7 @@ class _ExpandedContent extends ConsumerWidget {
                       minimumSize: const Size(48, 48),
                     ),
                   ),
-                ]
+                ],
               ],
             ),
           ),
@@ -1027,7 +1342,10 @@ class _ExpandedContent extends ConsumerWidget {
   }
 
   static void _confirmRetry(
-      BuildContext context, WidgetRef ref, String executionId) {
+    BuildContext context,
+    WidgetRef ref,
+    String executionId,
+  ) {
     final strings = AppLocalizations.of(context)!;
     final execution = ref
         .read(taskFlowExecutionsProvider)
@@ -1146,7 +1464,8 @@ class _ExpandedContent extends ConsumerWidget {
         .where((e) => e.id == execId)
         .firstOrNull;
     final isRunning = execution != null && !execution.isTerminal;
-    final cancelsBatch = execution != null &&
+    final cancelsBatch =
+        execution != null &&
         hasUnfinishedFlowBatchMember(
           execution,
           ref.read(taskFlowExecutionsProvider),
@@ -1167,10 +1486,10 @@ class _ExpandedContent extends ConsumerWidget {
           cancelsBatch
               ? strings.taskFlowCardDeleteBatchConfirm
               : isRunning
-                  ? strings.taskFlowCardDeleteRunningConfirm
-                  : execution != null && execution.subTasks.isNotEmpty
-                      ? strings.taskFlowCardDeleteRecordConfirm
-                      : strings.taskFlowCardDeleteConfirm,
+              ? strings.taskFlowCardDeleteRunningConfirm
+              : execution != null && execution.subTasks.isNotEmpty
+              ? strings.taskFlowCardDeleteRecordConfirm
+              : strings.taskFlowCardDeleteConfirm,
         ),
         actions: [
           TextButton(
@@ -1222,8 +1541,9 @@ class _ExpandedContent extends ConsumerWidget {
                   )) {
                     continue;
                   }
-                  final latest =
-                      snapshot.where((e) => e.id == execId).firstOrNull;
+                  final latest = snapshot
+                      .where((e) => e.id == execId)
+                      .firstOrNull;
                   if (latest != null && !latest.isTerminal) {
                     throw StateError(strings.taskFlowCardStillRunning);
                   }
@@ -1275,27 +1595,94 @@ class _ExpandedContent extends ConsumerWidget {
   Widget _buildSubTaskCard(
     FlowSubTask subTask,
     List<catcatch.CatCatchTask> catcatchTasks,
-    List<BackgroundTask> backgroundTasks,
-    List<SynthesisTask> synthesisTasks,
     ColorScheme cs,
-    AppLocalizations strings,
-  ) {
+    AppLocalizations strings, {
+    GlobalKey? initialTaskRevealKey,
+  }) {
     if ([
       FlowStepOutcome.skipped,
       FlowStepOutcome.cancelled,
     ].contains(subTask.outcome)) {
-      return _buildFallbackCard(subTask, cs, strings);
+      return _buildFallbackCardWithReveal(
+        subTask,
+        cs,
+        strings,
+        initialTaskRevealKey,
+      );
     }
-    final Widget card = switch (subTask.subTaskType) {
-      'catcatch' => _buildCatCatchCard(subTask, catcatchTasks, cs, strings),
-      'background' =>
-        _buildBackgroundCard(subTask, backgroundTasks, cs, strings),
-      'synthesis' ||
-      'tts' =>
-        _buildSynthesisCard(subTask, synthesisTasks, cs, strings),
-      _ => _buildFallbackCard(subTask, cs, strings),
+    if (subTask.subTaskType == 'catcatch') {
+      final linkedIds = flowSubTaskTaskIds(subTask);
+      final inlineAction = catcatchTasks.any(
+        (task) =>
+            (linkedIds.contains(task.id) ||
+                (task.metadata[flowTaskExecutionIdKey] == executionId &&
+                    flowHasSingleMatchingStep(
+                      subTasks,
+                      'catcatch',
+                      subTask.blockTypeKey,
+                    ))) &&
+            _needsInlineCatCatchAction(task),
+      );
+      if (inlineAction) {
+        return _buildCatCatchCard(subTask, catcatchTasks, cs, strings);
+      }
+    }
+    return _buildFallbackCardWithReveal(
+      subTask,
+      cs,
+      strings,
+      initialTaskRevealKey,
+    );
+  }
+
+  Widget _buildFallbackCardWithReveal(
+    FlowSubTask subTask,
+    ColorScheme cs,
+    AppLocalizations strings,
+    GlobalKey? revealKey,
+  ) => KeyedSubtree(
+    key: revealKey,
+    child: _buildFallbackCard(subTask, cs, strings),
+  );
+
+  bool _isInitialFlowStep(
+    FlowSubTask step,
+    List<catcatch.CatCatchTask> catcatchTasks,
+    List<BackgroundTask> backgroundTasks,
+    List<SynthesisTask> synthesisTasks,
+  ) {
+    final targetId = initialTaskId;
+    if (targetId == null) return false;
+    if (flowSubTaskTaskIds(step).contains(targetId)) return true;
+    return switch (initialTaskSource) {
+      NotificationSource.catCatch => catcatchTasks.any(
+        (task) =>
+            task.id == targetId &&
+            task.metadata[flowTaskExecutionIdKey] == executionId &&
+            flowHasSingleMatchingStep(subTasks, 'catcatch', step.blockTypeKey),
+      ),
+      NotificationSource.backgroundTask => backgroundTasks.any(
+        (task) =>
+            task.id == targetId &&
+            task.flowExecutionId == executionId &&
+            flowSubTaskMatchesType(step, 'background'),
+      ),
+      NotificationSource.synthesis => synthesisTasks.any(
+        (task) =>
+            task.id == targetId &&
+            task.customParams?[flowTaskExecutionIdKey] == executionId &&
+            flowSubTaskMatchesType(step, 'synthesis'),
+      ),
+      _ => false,
     };
-    return card;
+  }
+
+  bool _needsInlineCatCatchAction(catcatch.CatCatchTask task) {
+    final state = TaskStateStyle.forDownload(task);
+    return state == TaskStateStyle.selecting ||
+        state == TaskStateStyle.confirming ||
+        task.metadata[catcatch.CatCatchTask.webViewRecoveryRequiredKey] ==
+            'true';
   }
 
   Widget _buildCatCatchCard(
@@ -1314,7 +1701,8 @@ class _ExpandedContent extends ConsumerWidget {
       if (hasUniqueCatCatchStep)
         ...tasks
             .where(
-                (task) => task.metadata[flowTaskExecutionIdKey] == executionId)
+              (task) => task.metadata[flowTaskExecutionIdKey] == executionId,
+            )
             .map((task) => task.id),
     }.toList(growable: false);
     if (childIds.isNotEmpty) {
@@ -1324,7 +1712,7 @@ class _ExpandedContent extends ConsumerWidget {
         if (child == null) continue;
         final needsBrowserRecovery =
             child.metadata[catcatch.CatCatchTask.webViewRecoveryRequiredKey] ==
-                'true';
+            'true';
         children.add(
           KeyedSubtree(
             key: _isInitialTask(child.id, NotificationSource.catCatch)
@@ -1335,18 +1723,19 @@ class _ExpandedContent extends ConsumerWidget {
               task: child,
               isUnread: false,
               isFlowManaged: true,
+              inlineFlowAction: _needsInlineCatCatchAction(child),
               taskListViewportHeight: taskListViewportHeight,
               viewState: catCatchCardViewStates.putIfAbsent(
                 child.id,
                 () => CatCatchTaskCardViewState()
                   ..initialized =
                       _isInitialTask(child.id, NotificationSource.catCatch) ||
-                          child.status == catcatch.TaskStatus.running ||
-                          needsBrowserRecovery
+                      child.status == catcatch.TaskStatus.running ||
+                      needsBrowserRecovery
                   ..expanded =
                       _isInitialTask(child.id, NotificationSource.catCatch) ||
-                          child.status == catcatch.TaskStatus.running ||
-                          needsBrowserRecovery,
+                      child.status == catcatch.TaskStatus.running ||
+                      needsBrowserRecovery,
               ),
               now: now,
             ),
@@ -1354,19 +1743,21 @@ class _ExpandedContent extends ConsumerWidget {
         );
       }
       if (children.isNotEmpty) {
-        return Column(children: [
-          for (final (i, child) in children.indexed) ...[
-            if (i > 0) const Divider(height: 1, indent: 48, endIndent: 12),
-            child,
-          ]
-        ]);
+        return Column(
+          children: [
+            for (final (i, child) in children.indexed) ...[
+              if (i > 0) const Divider(height: 1, indent: 48, endIndent: 12),
+              child,
+            ],
+          ],
+        );
       }
     }
     final task = tasks.where((t) => t.id == subTask.subTaskId).firstOrNull;
     if (task != null) {
       final needsBrowserRecovery =
           task.metadata[catcatch.CatCatchTask.webViewRecoveryRequiredKey] ==
-              'true';
+          'true';
       return KeyedSubtree(
         key: _isInitialTask(task.id, NotificationSource.catCatch)
             ? initialTaskRevealKey
@@ -1376,102 +1767,25 @@ class _ExpandedContent extends ConsumerWidget {
           task: task,
           isUnread: false,
           isFlowManaged: true,
+          inlineFlowAction: _needsInlineCatCatchAction(task),
           taskListViewportHeight: taskListViewportHeight,
           viewState: catCatchCardViewStates.putIfAbsent(
             task.id,
             () => CatCatchTaskCardViewState()
               ..initialized =
                   _isInitialTask(task.id, NotificationSource.catCatch) ||
-                      task.status == catcatch.TaskStatus.running ||
-                      needsBrowserRecovery
+                  task.status == catcatch.TaskStatus.running ||
+                  needsBrowserRecovery
               ..expanded =
                   _isInitialTask(task.id, NotificationSource.catCatch) ||
-                      task.status == catcatch.TaskStatus.running ||
-                      needsBrowserRecovery,
+                  task.status == catcatch.TaskStatus.running ||
+                  needsBrowserRecovery,
           ),
           now: now,
         ),
       );
     }
     return _buildFallbackCard(subTask, cs, strings);
-  }
-
-  Widget _buildBackgroundCard(
-    FlowSubTask subTask,
-    List<BackgroundTask> tasks,
-    ColorScheme cs,
-    AppLocalizations strings,
-  ) {
-    final matchingBackgroundSteps = subTasks
-        .where((step) =>
-            flowSubTaskMatchesType(step, 'background') &&
-            step.blockTypeKey == subTask.blockTypeKey)
-        .toList(growable: false);
-    final stepTaskIds = flowSubTaskTaskIds(subTask);
-    final linkedTasks = tasks
-        .where((task) =>
-            stepTaskIds.contains(task.id) ||
-            (matchingBackgroundSteps.length == 1 &&
-                task.flowExecutionId == executionId &&
-                task.type.name == subTask.blockTypeKey))
-        .toList(growable: false);
-    if (linkedTasks.isEmpty) return _buildFallbackCard(subTask, cs, strings);
-    return Column(
-      children: [
-        for (final task in linkedTasks)
-          KeyedSubtree(
-            key: _isInitialTask(task.id, NotificationSource.backgroundTask)
-                ? initialTaskRevealKey
-                : null,
-            child: BackgroundTaskCard(
-              key: ValueKey('bg_${task.id}'),
-              task: task,
-              isUnread: false,
-              isFlowManaged: true,
-              flowBlockTypeKey: subTask.blockTypeKey,
-              now: now,
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _buildSynthesisCard(
-    FlowSubTask subTask,
-    List<SynthesisTask> tasks,
-    ColorScheme cs,
-    AppLocalizations strings,
-  ) {
-    final matchingSynthesisSteps = subTasks
-        .where((step) =>
-            flowSubTaskMatchesType(step, 'synthesis') &&
-            step.blockTypeKey == subTask.blockTypeKey)
-        .toList(growable: false);
-    final stepTaskIds = flowSubTaskTaskIds(subTask);
-    final linkedTasks = tasks
-        .where((task) =>
-            stepTaskIds.contains(task.id) ||
-            (matchingSynthesisSteps.length == 1 &&
-                task.customParams?[flowTaskExecutionIdKey] == executionId))
-        .toList(growable: false);
-    if (linkedTasks.isEmpty) return _buildFallbackCard(subTask, cs, strings);
-    return Column(
-      children: [
-        for (final task in linkedTasks)
-          KeyedSubtree(
-            key: _isInitialTask(task.id, NotificationSource.synthesis)
-                ? initialTaskRevealKey
-                : null,
-            child: SynthesisTaskCard(
-              key: ValueKey('synth_${task.id}'),
-              task: task,
-              isUnread: false,
-              isFlowManaged: true,
-              now: now,
-            ),
-          ),
-      ],
-    );
   }
 
   Widget _buildFallbackCard(
@@ -1487,20 +1801,24 @@ class _ExpandedContent extends ConsumerWidget {
             _statusIcon(subTask.outcome, cs),
             const SizedBox(width: 8),
             Expanded(
-                child: Text(subTask.blockLabel,
-                    style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: cs.onSurface))),
+              child: Text(
+                subTask.blockLabel,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: cs.onSurface,
+                ),
+              ),
+            ),
             const SizedBox(width: 8),
             ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: constraints.maxWidth * 0.4,
-              ),
+              constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.4),
               child: ConstrainedText(
                 _stepLabel(subTask.outcome, strings),
                 style: TextStyle(
-                    fontSize: 12, color: _stepState(subTask.outcome).color(cs)),
+                  fontSize: 12,
+                  color: _stepState(subTask.outcome).color(cs),
+                ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -1512,22 +1830,165 @@ class _ExpandedContent extends ConsumerWidget {
   }
 }
 
+/// Full record view for one live task-flow execution.
+class TaskFlowDetailsPage extends ConsumerWidget {
+  const TaskFlowDetailsPage({super.key, required this.executionId});
+
+  final String executionId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = AppLocalizations.of(context)!;
+    final execution = ref.watch(
+      taskFlowExecutionsProvider.select(
+        (items) => items.where((item) => item.id == executionId).firstOrNull,
+      ),
+    );
+    final catcatchTasks = ref.watch(catcatchTasksProvider);
+    final backgroundTasks = ref.watch(backgroundTasksProvider);
+    final synthesisTasks = ref.watch(taskListProvider);
+    if (execution == null) {
+      return Scaffold(
+        appBar: AppBar(title: Text(strings.taskFlowDetails)),
+        body: Center(child: Text(strings.taskFlowDetailsUnavailable)),
+      );
+    }
+    final cs = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(
+        scrolledUnderElevation: 0,
+        title: Text(strings.taskFlowDetails),
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Text(
+                execution.flowName,
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                strings.taskFlowTechnicalStatus(
+                  _executionLabel(execution.status, strings),
+                ),
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: cs.onSurfaceVariant),
+              ),
+              if (execution.error?.trim().isNotEmpty == true)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    _safeFlowError(execution.error!),
+                    style: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(color: cs.error),
+                  ),
+                ),
+              const SizedBox(height: 16),
+              Text(
+                strings.taskFlowDetailsProgress,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              for (final step in execution.subTasks) ...[
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: _statusIcon(step.outcome, cs),
+                  title: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(step.blockLabel),
+                      Text(
+                        _stepLabel(step.outcome, strings),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: _stepState(step.outcome).color(cs),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              if (execution.subTasks.any((step) => step.result != null) ||
+                  execution.subTasks.any(
+                    (step) => step.childOperations.isNotEmpty,
+                  ) ||
+                  execution.initialInputs.isNotEmpty ||
+                  execution.inputFileName != null ||
+                  execution.inputText.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(
+                  strings.taskFlowDetailsFiles,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                _FlowCheckpointDetails(
+                  execution: execution,
+                  catcatchTasks: catcatchTasks,
+                  backgroundTasks: backgroundTasks,
+                  synthesisTasks: synthesisTasks,
+                  showTitle: false,
+                ),
+              ],
+              const SizedBox(height: 12),
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                title: Text(strings.taskFlowTechnicalDetails),
+                children: [
+                  SelectableText(
+                    strings.taskFlowTechnicalIds(
+                      execution.id,
+                      execution.flowId,
+                    ),
+                  ),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      onPressed: () async {
+                        await Clipboard.setData(
+                          ClipboardData(
+                            text:
+                                '${strings.taskFlowTechnicalIds(execution.id, execution.flowId)}\n${strings.taskFlowTechnicalStatus(_executionLabel(execution.status, strings))}',
+                          ),
+                        );
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(strings.taskFlowDetailsCopied),
+                            ),
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.copy, size: 18),
+                      label: Text(strings.taskFlowDetailsCopySafe),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 bool _canRetry(FlowExecutionStatus status) => const [
-      FlowExecutionStatus.failed,
-      FlowExecutionStatus.interrupted,
-      FlowExecutionStatus.cancelled,
-    ].contains(status);
+  FlowExecutionStatus.failed,
+  FlowExecutionStatus.interrupted,
+  FlowExecutionStatus.cancelled,
+].contains(status);
 
 TaskStateStyle _stepState(FlowStepOutcome outcome) => switch (outcome) {
-      FlowStepOutcome.pending => TaskStateStyle.waiting,
-      FlowStepOutcome.running => TaskStateStyle.running,
-      FlowStepOutcome.paused => TaskStateStyle.paused,
-      FlowStepOutcome.succeeded => TaskStateStyle.completed,
-      FlowStepOutcome.failed => TaskStateStyle.failed,
-      FlowStepOutcome.skipped => TaskStateStyle.skipped,
-      FlowStepOutcome.cancelled => TaskStateStyle.cancelled,
-      FlowStepOutcome.interrupted => TaskStateStyle.interrupted,
-    };
+  FlowStepOutcome.pending => TaskStateStyle.waiting,
+  FlowStepOutcome.running => TaskStateStyle.running,
+  FlowStepOutcome.paused => TaskStateStyle.paused,
+  FlowStepOutcome.succeeded => TaskStateStyle.completed,
+  FlowStepOutcome.failed => TaskStateStyle.failed,
+  FlowStepOutcome.skipped => TaskStateStyle.skipped,
+  FlowStepOutcome.cancelled => TaskStateStyle.cancelled,
+  FlowStepOutcome.interrupted => TaskStateStyle.interrupted,
+};
 
 Widget _statusIcon(FlowStepOutcome outcome, ColorScheme cs) {
   final state = _stepState(outcome);

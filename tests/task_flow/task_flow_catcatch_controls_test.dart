@@ -67,6 +67,8 @@ Future<_Downloads> _pump(
   WidgetTester tester,
   CatCatchTask task, {
   bool flowManaged = true,
+  bool inlineFlowAction = false,
+  CatCatchTaskCardViewState? viewState,
   double textScale = 1,
   bool darkTheme = false,
   bool disableAnimations = false,
@@ -104,6 +106,8 @@ Future<_Downloads> _pump(
                 builder: (context, ref, _) => CatCatchTaskCard(
                       task: ref.watch(catcatchTasksProvider).single,
                       isFlowManaged: flowManaged,
+                      inlineFlowAction: inlineFlowAction,
+                      viewState: viewState,
                     )),
           )))));
   await tester.pump();
@@ -163,6 +167,28 @@ void main() {
 
   const one = MediaResource(url: 'https://x/one.mp4', name: 'one', ext: 'mp4');
   const two = MediaResource(url: 'https://x/two.mp4', name: 'two', ext: 'mp4');
+  testWidgets('flow media selection keeps required controls inline', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _task([one, two]),
+      inlineFlowAction: true,
+      viewState: CatCatchTaskCardViewState()..initialized = true,
+    );
+    expect(find.byKey(const Key('catcatch_task_resource_viewport')),
+        findsOneWidget);
+    expect(find.byType(ListView), findsNothing);
+    expect(find.byKey(const Key('catcatch_selection_title')), findsNothing);
+    expect(find.text('one.mp4'), findsOneWidget);
+    expect(
+      find.text(
+        lookupAppLocalizations(const Locale('zh', 'CN')).catcatchSelectResources,
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('100 percent progress label stays on one line at 3x scale',
       (tester) async {
     tester.view.physicalSize = const Size(960, 1920);
@@ -542,7 +568,7 @@ void main() {
       resourceViewport.height,
       lessThan(taskListViewport.height * 2 / 3 - 40),
     );
-    expect(find.text('请选择要下载的资源').hitTestable(), findsOneWidget);
+    expect(find.text('选择资源').hitTestable(), findsOneWidget);
   });
 
   testWidgets(
@@ -559,7 +585,7 @@ void main() {
     final task = _task(media);
     await _pump(tester, task);
 
-    final action = find.text('请选择要下载的资源');
+    final action = find.text('选择资源');
     final actionRect = tester.getRect(action);
     final scrollViewFinder =
         find.byKey(const Key('catcatch_resource_scroll_view'));

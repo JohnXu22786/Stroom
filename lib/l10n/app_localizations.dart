@@ -70,7 +70,7 @@ import 'app_localizations_zh.dart';
 /// property.
 abstract class AppLocalizations {
   AppLocalizations(String locale)
-      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -93,11 +93,11 @@ abstract class AppLocalizations {
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
-    delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-  ];
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
@@ -4655,19 +4655,19 @@ abstract class AppLocalizations {
   /// No description provided for @taskFlowCardRetryAsNew.
   ///
   /// In en, this message translates to:
-  /// **'Retry as new execution'**
+  /// **'Run again'**
   String get taskFlowCardRetryAsNew;
 
   /// No description provided for @taskFlowCheckpointTitle.
   ///
   /// In en, this message translates to:
-  /// **'Saved checkpoints'**
+  /// **'Files and saved results'**
   String get taskFlowCheckpointTitle;
 
   /// No description provided for @taskFlowCheckpointLastSuccess.
   ///
   /// In en, this message translates to:
-  /// **'Last successful step: {step}'**
+  /// **'Step result: {step}'**
   String taskFlowCheckpointLastSuccess(String step);
 
   /// No description provided for @taskFlowCheckpointInitialInput.
@@ -4703,7 +4703,7 @@ abstract class AppLocalizations {
   /// No description provided for @taskFlowCheckpointMissingFile.
   ///
   /// In en, this message translates to:
-  /// **'Saved checkpoint “{name}” is unavailable. You can retry as a new execution.'**
+  /// **'Saved file “{name}” is unavailable. You can retry as a new execution.'**
   String taskFlowCheckpointMissingFile(String name);
 
   /// No description provided for @taskFlowCheckpointUnknownFile.
@@ -4711,6 +4711,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'file'**
   String get taskFlowCheckpointUnknownFile;
+
+  /// No description provided for @taskFlowDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get taskFlowDetails;
+
+  /// No description provided for @taskFlowDetailsUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This task record is no longer available.'**
+  String get taskFlowDetailsUnavailable;
+
+  /// No description provided for @taskFlowDetailsProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Steps and item results'**
+  String get taskFlowDetailsProgress;
+
+  /// No description provided for @taskFlowDetailsFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Inputs and saved files'**
+  String get taskFlowDetailsFiles;
+
+  /// No description provided for @taskFlowTechnicalDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Technical details'**
+  String get taskFlowTechnicalDetails;
+
+  /// No description provided for @taskFlowTechnicalIds.
+  ///
+  /// In en, this message translates to:
+  /// **'Execution ID: {executionId}\nFlow ID: {flowId}'**
+  String taskFlowTechnicalIds(String executionId, String flowId);
+
+  /// No description provided for @taskFlowTechnicalStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Status: {status}'**
+  String taskFlowTechnicalStatus(String status);
+
+  /// No description provided for @taskFlowDetailsCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Safe details copied'**
+  String get taskFlowDetailsCopied;
+
+  /// No description provided for @taskFlowDetailsCopySafe.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy safe details'**
+  String get taskFlowDetailsCopySafe;
 
   /// No description provided for @taskFlowCardDeleteRecord.
   ///
@@ -5367,7 +5421,7 @@ abstract class AppLocalizations {
   /// No description provided for @catcatchSelectResources.
   ///
   /// In en, this message translates to:
-  /// **'Select resources to download'**
+  /// **'Select resources'**
   String get catcatchSelectResources;
 
   /// No description provided for @catcatchPossibleSplit.
@@ -21232,16 +21286,16 @@ class _AppLocalizationsDelegate
 
   @override
   bool isSupported(Locale locale) => <String>[
-        'ar',
-        'de',
-        'en',
-        'es',
-        'fr',
-        'ja',
-        'ko',
-        'pt',
-        'zh',
-      ].contains(locale.languageCode);
+    'ar',
+    'de',
+    'en',
+    'es',
+    'fr',
+    'ja',
+    'ko',
+    'pt',
+    'zh',
+  ].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;

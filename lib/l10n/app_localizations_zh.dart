@@ -2593,21 +2593,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get taskFlowCardContinueExecution => '继续此执行';
 
   @override
-  String get taskFlowCardRetryAsNew => '作为新执行重试';
+  String get taskFlowCardRetryAsNew => '重新运行';
 
   @override
-  String get taskFlowCheckpointTitle => '已保存的检查点';
+  String get taskFlowCheckpointTitle => '文件和已保存的结果';
 
   @override
   String taskFlowCheckpointLastSuccess(String step) {
-    return '最近成功步骤：$step';
+    return '步骤结果：$step';
   }
 
   @override
   String get taskFlowCheckpointInitialInput => '起始输入';
 
   @override
-  String get taskFlowCheckpointOutput => '已保存产物';
+  String get taskFlowCheckpointOutput => '已保存的结果';
 
   @override
   String taskFlowCheckpointMappedStep(String step) {
@@ -2626,11 +2626,42 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String taskFlowCheckpointMissingFile(String name) {
-    return '已保存的检查点“$name”不可用。您可以作为新执行重试。';
+    return '已保存的文件“$name”不可用。您可以作为新执行重试。';
   }
 
   @override
   String get taskFlowCheckpointUnknownFile => '文件';
+
+  @override
+  String get taskFlowDetails => '详情';
+
+  @override
+  String get taskFlowDetailsUnavailable => '此任务记录已不可用。';
+
+  @override
+  String get taskFlowDetailsProgress => '步骤和项目结果';
+
+  @override
+  String get taskFlowDetailsFiles => '输入和已保存文件';
+
+  @override
+  String get taskFlowTechnicalDetails => '技术信息';
+
+  @override
+  String taskFlowTechnicalIds(String executionId, String flowId) {
+    return '执行 ID：$executionId\n流程 ID：$flowId';
+  }
+
+  @override
+  String taskFlowTechnicalStatus(String status) {
+    return '状态：$status';
+  }
+
+  @override
+  String get taskFlowDetailsCopied => '已复制安全信息';
+
+  @override
+  String get taskFlowDetailsCopySafe => '复制安全信息';
 
   @override
   String get taskFlowCardDeleteRecord => '删除任务流记录';
@@ -3017,7 +3048,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get catcatchSelectResources => '请选择要下载的资源';
+  String get catcatchSelectResources => '选择资源';
 
   @override
   String get catcatchPossibleSplit => '⚠ 疑似音视频分离';
@@ -14721,21 +14752,21 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get taskFlowCardContinueExecution => '继续此执行';
 
   @override
-  String get taskFlowCardRetryAsNew => '作为新执行重试';
+  String get taskFlowCardRetryAsNew => '重新运行';
 
   @override
-  String get taskFlowCheckpointTitle => '已保存的检查点';
+  String get taskFlowCheckpointTitle => '文件和已保存的结果';
 
   @override
   String taskFlowCheckpointLastSuccess(String step) {
-    return '最近成功步骤：$step';
+    return '步骤结果：$step';
   }
 
   @override
   String get taskFlowCheckpointInitialInput => '起始输入';
 
   @override
-  String get taskFlowCheckpointOutput => '已保存产物';
+  String get taskFlowCheckpointOutput => '已保存的结果';
 
   @override
   String taskFlowCheckpointMappedStep(String step) {
@@ -14754,7 +14785,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String taskFlowCheckpointMissingFile(String name) {
-    return '已保存的检查点“$name”不可用。您可以作为新执行重试。';
+    return '已保存的文件“$name”不可用。您可以作为新执行重试。';
   }
 
   @override
@@ -15145,7 +15176,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   }
 
   @override
-  String get catcatchSelectResources => '请选择要下载的资源';
+  String get catcatchSelectResources => '选择资源';
 
   @override
   String get catcatchPossibleSplit => '⚠ 疑似音视频分离';
@@ -21736,6 +21767,18 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String notificationTaskFailedBody(String title, String error) {
     return '$title 失败：$error';
   }
+
+  @override
+  String notificationGroupSummary(
+    String typeLabel,
+    int completedCount,
+    int failedCount,
+  ) {
+    return '$typeLabel：完成 $completedCount 项，失败 $failedCount 项';
+  }
+
+  @override
+  String get notificationTaskFlowInterrupted => '此流程已中断，需要手动恢复。';
 
   @override
   String get notificationUnknownError => '未知错误';
