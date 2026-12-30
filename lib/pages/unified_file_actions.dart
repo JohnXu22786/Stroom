@@ -350,9 +350,7 @@ abstract final class UnifiedFileActions {
     String? expectedVersion,
     bool Function()? canOpen,
   }) async {
-    final record = (await TextManifest.library.records())
-        .where((entry) => entry.id == path)
-        .firstOrNull;
+    final record = await TextManifest.library.recordAt(path);
     if (record == null ||
         !(context.mounted && (canOpen?.call() ?? true)) ||
         (expectedVersion != null && record.fileVersion != expectedVersion)) {

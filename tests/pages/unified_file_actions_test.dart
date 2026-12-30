@@ -2,11 +2,13 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:file_picker_platform_interface/file_picker_platform_interface.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:stroom/l10n/app_localizations.dart';
+import 'package:stroom/catcatch/models/media_kind.dart';
 import 'package:stroom/pages/gallery_viewer_page.dart';
 import 'package:stroom/pages/ocr_page.dart';
 import 'package:stroom/pages/text_preview_edit_page.dart';
@@ -14,11 +16,12 @@ import 'package:stroom/pages/text_storage_shared.dart';
 import 'package:stroom/pages/tts_create_page.dart';
 import 'package:stroom/pages/unified_file_actions.dart';
 import 'package:stroom/services/directory_mode.dart';
+import 'package:stroom/services/directory_library.dart';
 import 'package:stroom/utils/file_manifest.dart';
 import 'package:stroom/utils/image_manifest.dart';
 import 'package:stroom/utils/text_manifest.dart';
 
-import '../support/directory_fixtures.dart';
+import '../support/directory_fixtures.dart' show useTestDirectories;
 import '../fake_file_picker.dart';
 
 class _TextImportPicker extends FilePickerPlatform {
@@ -218,6 +221,80 @@ void main() {
     expect(find.byType(TextPreviewEditPage), findsNothing);
     expect(changes, 1);
   });
+
+  testWidgets('typed Open reads one selected text path without listing library',
+      (
+    tester,
+  ) async {
+    final record = await TextManifest.library.save(
+      '',
+      'selected',
+      'txt',
+      Uint8List.fromList(utf8.encode('selected text')),
+    );
+    final store = await TextManifest.library.store;
+    for (var i = 0; i < 80; i++) {
+      await store.write('unrelated-$i.txt', Uint8List(1), exact: true);
+    }
+    var textScans = 0;
+    DirectoryLibrary.beforeRecordsScanForTesting = (root) {
+      if (root == 'texts') textScans++;
+    };
+    addTearDown(() => DirectoryLibrary.beforeRecordsScanForTesting = null);
+    await tester.pumpWidget(_app(path: record.id, onChanged: () async {}));
+    await tester.pumpAndSettle();
+    textScans = 0;
+
+    await tester.tap(find.byKey(const ValueKey('typed-open')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TextPreviewEditPage), findsOneWidget);
+    expect(
+        tester
+            .widget<TextPreviewEditPage>(
+              find.byType(TextPreviewEditPage),
+            )
+            .initialContent,
+        'selected text');
+    expect(textScans, 0);
+
+    Navigator.of(tester.element(find.byType(TextPreviewEditPage))).pop();
+    await tester.pumpAndSettle();
+    await store.write('malformed.txt', Uint8List.fromList([0xff]));
+    await tester
+        .pumpWidget(_app(path: 'malformed.txt', onChanged: () async {}));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('typed-open')));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextPreviewEditPage), findsNothing);
+  });
+
+  testWidgets('typed Open rejects a newly audio-classified text companion',
+      (tester) async {
+    final store = await TextManifest.library.store;
+    await store.write(
+      'clip.avi.txt',
+      Uint8List.fromList(utf8.encode('audio source text')),
+      exact: true,
+    );
+    var probes = 0;
+    DirectoryLibrary.audioProbeOverrideForTesting = (_) async {
+      probes++;
+      return CatCatchMediaKind.audio;
+    };
+    addTearDown(() => DirectoryLibrary.audioProbeOverrideForTesting = null);
+    await tester.pumpWidget(
+      _app(path: 'clip.avi.txt', onChanged: () async {}),
+    );
+    await tester.pumpAndSettle();
+    await store.write('clip.avi', Uint8List.fromList([1]), exact: true);
+
+    await tester.tap(find.byKey(const ValueKey('typed-open')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TextPreviewEditPage), findsNothing);
+    expect(probes, 1);
+  }, skip: kIsWeb);
 
   testWidgets('text import preserves dotfiles and rejects invalid UTF-8', (
     tester,

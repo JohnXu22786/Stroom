@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -8,12 +9,68 @@ import 'package:path/path.dart' as p;
 import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/services/storage_service.dart';
 import 'package:stroom/services/directory_library.dart';
+import 'package:stroom/catcatch/models/media_kind.dart';
 import 'package:stroom/utils/directory_store.dart';
 import 'package:stroom/utils/directory_file_kind.dart';
 import 'package:stroom/utils/file_manifest.dart';
 import 'package:stroom/utils/image_manifest.dart';
 import 'package:stroom/utils/text_manifest.dart';
 import 'package:stroom/utils/video_manifest.dart';
+
+class _FailingRecordDirectoryStore extends DirectoryStore {
+  // DirectoryStore requires its named native constructor here.
+  // ignore: use_super_parameters
+  _FailingRecordDirectoryStore(
+    String root, {
+    required String documentsPath,
+    required this.failPath,
+    required this.recordStatStarted,
+    required this.resumeRecordStatFailure,
+  }) : super.native(root, documentsPath: documentsPath);
+
+  final String failPath;
+  final Completer<void> recordStatStarted;
+  final Completer<void> resumeRecordStatFailure;
+  bool _failRecordStat = false;
+
+  @override
+  Future<({String path, String version})> writeAvailableWithVersion(
+    String path,
+    Uint8List bytes,
+    DateTime modified, {
+    bool reserveCompanion = false,
+  }) async {
+    final written = await super.writeAvailableWithVersion(path, bytes, modified,
+        reserveCompanion: reserveCompanion);
+    if (written.path == failPath) _failRecordStat = true;
+    return written;
+  }
+
+  @override
+  Future<DirectoryFileStat> stat(String path) async {
+    if (_failRecordStat && path == failPath) {
+      _failRecordStat = false;
+      recordStatStarted.complete();
+      await resumeRecordStatFailure.future;
+      throw DirectoryEntryUnavailable(path);
+    }
+    return super.stat(path);
+  }
+}
+
+class _SyntheticMediaStore extends DirectoryStore {
+  _SyntheticMediaStore(String base)
+      : super.native('files', documentsPath: base);
+
+  @override
+  bool get canReuseNativeProbes => true;
+
+  @override
+  Future<String?> nativePath(String path) async => 'synthetic/$path';
+
+  @override
+  Future<String> nativeProbeVersion(String nativePath) async => '1:1:1';
+}
 
 void main() {
   late Directory base;
@@ -28,6 +85,7 @@ void main() {
   });
 
   tearDown(() async {
+    DirectoryLibrary.audioProbeOverrideForTesting = null;
     DirectoryMode.enabled = false;
     DirectoryMode.unified = false;
     DirectoryMode.open = null;
@@ -37,6 +95,355 @@ void main() {
       await base.delete(recursive: true);
     }
   });
+
+  test('large media lists reuse recent probes and evict the oldest', () async {
+    final store = _SyntheticMediaStore(base.path);
+    final paths = List.generate(513, (index) => 'clip-$index.avi');
+    var probes = 0;
+    DirectoryLibrary.audioProbeOverrideForTesting = (_) async {
+      probes++;
+      return CatCatchMediaKind.audio;
+    };
+    final classify = DirectoryLibrary.audioOnlySharedContainerPathsForPaths;
+    expect(await classify(store, paths), hasLength(513));
+    expect(probes, 513);
+    expect(await classify(store, paths.skip(1)), hasLength(512));
+    expect(probes, 513);
+    expect(await classify(store, [paths.first]), {paths.first});
+    expect(probes, 514);
+  }, skip: kIsWeb);
+
+  test('ambiguous media probes reuse only matching file versions', () async {
+    final store = await DirectoryMode.store('files');
+    await store.write('clip.avi', Uint8List.fromList([1]));
+    var probes = 0;
+    DirectoryLibrary.audioProbeOverrideForTesting = (_) async {
+      probes++;
+      return CatCatchMediaKind.audio;
+    };
+
+    expect(
+      await DirectoryLibrary.audioOnlySharedContainerPathsForPaths(
+        store,
+        ['clip.avi', 'ordinary.txt'],
+      ),
+      {'clip.avi'},
+    );
+    expect(
+      await DirectoryLibrary.audioOnlySharedContainerPathsForPaths(
+        store,
+        ['clip.avi', 'ordinary.txt'],
+      ),
+      {'clip.avi'},
+    );
+    expect(probes, Platform.isWindows ? 2 : 1);
+    await store.write('note.txt', Uint8List.fromList([1]));
+    final move = await store.planMutation('note.txt', 'other.txt',
+        copy: false, protectedSources: const {});
+    await move.commit(replace: false);
+    await DirectoryLibrary.audioOnlySharedContainerPathsForPaths(
+        store, ['clip.avi']);
+    expect(probes, Platform.isWindows ? 3 : 1);
+
+    await store.write('clip.avi', Uint8List.fromList([1, 2]), replace: true);
+    await DirectoryLibrary.audioOnlySharedContainerPathsForPaths(
+      store,
+      ['clip.avi'],
+    );
+    expect(probes, Platform.isWindows ? 4 : 2);
+  }, skip: kIsWeb);
+
+  test('external writes invalidate same-version media probes', () async {
+    final store = await DirectoryMode.store('files');
+    await store.write('clip.avi', Uint8List.fromList([1]));
+    final nativePath = (await store.nativePath('clip.avi'))!;
+    final originalModified = (await store.stat('clip.avi')).modified;
+    final originalVersion = await store.version('clip.avi');
+    var probes = 0;
+    DirectoryLibrary.audioProbeOverrideForTesting = (_) async {
+      probes++;
+      return probes == 1 ? CatCatchMediaKind.audio : CatCatchMediaKind.video;
+    };
+
+    expect(
+      await DirectoryLibrary.audioOnlySharedContainerPathsForPaths(
+        store,
+        ['clip.avi'],
+      ),
+      {'clip.avi'},
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await File(nativePath).writeAsBytes([2]);
+    await File(nativePath).setLastModified(originalModified);
+    expect(await store.version('clip.avi'), originalVersion);
+
+    expect(
+      await DirectoryLibrary.audioOnlySharedContainerPathsForPaths(
+        store,
+        ['clip.avi'],
+      ),
+      isEmpty,
+    );
+    expect(probes, 2);
+  }, skip: kIsWeb);
+
+  test('direct store writes invalidate same-version media probes', () async {
+    final store = await DirectoryMode.store('files');
+    await store.write('clip.avi', Uint8List.fromList([1]));
+    final nativePath = (await store.nativePath('clip.avi'))!;
+    final originalModified = (await store.stat('clip.avi')).modified;
+    final originalVersion = await store.version('clip.avi');
+    var probes = 0;
+    DirectoryLibrary.audioProbeOverrideForTesting = (_) async {
+      probes++;
+      return probes == 1 ? CatCatchMediaKind.audio : CatCatchMediaKind.video;
+    };
+
+    expect(
+      await DirectoryLibrary.audioOnlySharedContainerPathsForPaths(
+        store,
+        ['clip.avi'],
+      ),
+      {'clip.avi'},
+    );
+    await store.write('clip.avi', Uint8List.fromList([2]), replace: true);
+    await File(nativePath).setLastModified(originalModified);
+    expect(await store.version('clip.avi'), originalVersion);
+
+    expect(
+      await DirectoryLibrary.audioOnlySharedContainerPathsForPaths(
+        store,
+        ['clip.avi'],
+      ),
+      isEmpty,
+    );
+    expect(probes, 2);
+  }, skip: kIsWeb);
+
+  test('failed ambiguous media probes are retried instead of cached', () async {
+    final store = await DirectoryMode.store('files');
+    await store.write('clip.avi', Uint8List.fromList([1]));
+    var probes = 0;
+    DirectoryLibrary.audioProbeOverrideForTesting = (_) async {
+      probes++;
+      if (probes == 1) throw const FileSystemException('probe failed');
+      return CatCatchMediaKind.audio;
+    };
+
+    expect(
+      await DirectoryLibrary.audioOnlySharedContainerPathsForPaths(
+        store,
+        ['clip.avi'],
+      ),
+      isEmpty,
+    );
+    expect(
+      await DirectoryLibrary.audioOnlySharedContainerPathsForPaths(
+        store,
+        ['clip.avi'],
+      ),
+      {'clip.avi'},
+    );
+    expect(probes, 2);
+  }, skip: kIsWeb);
+
+  test('in-place media replacement invalidates a same-version probe', () async {
+    final store = await DirectoryMode.store('files');
+    await store.write('clip.avi', Uint8List.fromList([1]));
+    final nativePath = (await store.nativePath('clip.avi'))!;
+    final originalModified = (await store.stat('clip.avi')).modified;
+    var probes = 0;
+    DirectoryLibrary.audioProbeOverrideForTesting = (_) async {
+      probes++;
+      return CatCatchMediaKind.audio;
+    };
+
+    await DirectoryLibrary.audioOnlySharedContainerPathsForPaths(
+      store,
+      ['clip.avi'],
+    );
+    final originalVersion = await store.version('clip.avi');
+
+    await FileManifest.library.replace(
+      'clip.avi',
+      '',
+      'clip',
+      'avi',
+      Uint8List.fromList([2]),
+    );
+    await File(nativePath).setLastModified(originalModified);
+    expect(await store.version('clip.avi'), originalVersion);
+
+    await DirectoryLibrary.audioOnlySharedContainerPathsForPaths(
+      store,
+      ['clip.avi'],
+    );
+
+    expect(probes, 2);
+  }, skip: kIsWeb);
+
+  test('in-flight media probe cannot repopulate cache after replacement',
+      () async {
+    final store = await DirectoryMode.store('files');
+    await store.write('clip.avi', Uint8List.fromList([1]));
+    final nativePath = (await store.nativePath('clip.avi'))!;
+    final originalModified = (await store.stat('clip.avi')).modified;
+    final originalVersion = await store.version('clip.avi');
+    final probeStarted = Completer<void>();
+    final firstProbe = Completer<CatCatchMediaKind>();
+    var probes = 0;
+    DirectoryLibrary.audioProbeOverrideForTesting = (_) {
+      probes++;
+      if (probes == 1) {
+        probeStarted.complete();
+        return firstProbe.future;
+      }
+      return Future.value(CatCatchMediaKind.video);
+    };
+
+    final inFlight = DirectoryLibrary.audioOnlySharedContainerPathsForPaths(
+      store,
+      ['clip.avi'],
+    );
+    await probeStarted.future;
+    await FileManifest.library.replace(
+      'clip.avi',
+      '',
+      'clip',
+      'avi',
+      Uint8List.fromList([2]),
+    );
+    await File(nativePath).setLastModified(originalModified);
+    expect(await store.version('clip.avi'), originalVersion);
+
+    firstProbe.complete(CatCatchMediaKind.audio);
+    expect(await inFlight, isEmpty);
+    expect(
+      await DirectoryLibrary.audioOnlySharedContainerPathsForPaths(
+        store,
+        ['clip.avi'],
+      ),
+      isEmpty,
+    );
+    expect(probes, 2);
+  }, skip: kIsWeb);
+
+  test('save cleanup invalidates probes that started after the write',
+      () async {
+    final store = DirectoryStore.native('files', documentsPath: base.path);
+    final recordStatStarted = Completer<void>();
+    final resumeRecordStatFailure = Completer<void>();
+    DirectoryMode.open = (root) => _FailingRecordDirectoryStore(
+          root,
+          documentsPath: base.path,
+          failPath: 'clip.avi',
+          recordStatStarted: recordStatStarted,
+          resumeRecordStatFailure: resumeRecordStatFailure,
+        );
+    final probeStarted = Completer<void>();
+    final firstProbe = Completer<CatCatchMediaKind>();
+    var probes = 0;
+    DirectoryLibrary.audioProbeOverrideForTesting = (_) {
+      probes++;
+      if (probes == 1) {
+        probeStarted.complete();
+        return firstProbe.future;
+      }
+      return Future.value(CatCatchMediaKind.video);
+    };
+
+    final failedSave = FileManifest.library.save(
+      '',
+      'clip',
+      'avi',
+      Uint8List.fromList([2]),
+    );
+    await recordStatStarted.future;
+    final originalModified = (await store.stat('clip.avi')).modified;
+    final originalVersion = await store.version('clip.avi');
+    final inFlight = DirectoryLibrary.audioOnlySharedContainerPathsForPaths(
+      store,
+      ['clip.avi'],
+    );
+    await probeStarted.future;
+    resumeRecordStatFailure.complete();
+    await expectLater(failedSave, throwsA(isA<DirectoryEntryUnavailable>()));
+    await store.writeCreatedWithVersion(
+      'clip.avi',
+      Uint8List.fromList([3]),
+      originalModified,
+    );
+
+    firstProbe.complete(CatCatchMediaKind.audio);
+    expect(await inFlight, isEmpty);
+    expect(
+      await DirectoryLibrary.audioOnlySharedContainerPathsForPaths(
+        store,
+        ['clip.avi'],
+      ),
+      isEmpty,
+    );
+    expect(await store.version('clip.avi'), originalVersion);
+    expect(probes, 2);
+  }, skip: kIsWeb);
+
+  test('failed directory changes invalidate probes after rollback', () async {
+    final store = await DirectoryMode.store('files');
+    await store.write('clip.avi', Uint8List.fromList([1]));
+    final originalModified = (await store.stat('clip.avi')).modified;
+    final originalVersion = await store.version('clip.avi');
+    final temporaryMediaWritten = Completer<void>();
+    final resumeRollback = Completer<void>();
+    final probeStarted = Completer<void>();
+    final firstProbe = Completer<CatCatchMediaKind>();
+    var probes = 0;
+    DirectoryLibrary.audioProbeOverrideForTesting = (_) {
+      probes++;
+      if (probes == 1) {
+        probeStarted.complete();
+        return firstProbe.future;
+      }
+      return Future.value(CatCatchMediaKind.video);
+    };
+
+    final failedChange = DirectoryMode.change(
+      'files',
+      'clip.avi',
+      'clip.avi',
+      () async {
+        await store.write('clip.avi', Uint8List.fromList([2]), replace: true);
+        temporaryMediaWritten.complete();
+        await resumeRollback.future;
+        await store.delete('clip.avi', fileOnly: true);
+        await store.writeCreatedWithVersion(
+          'clip.avi',
+          Uint8List.fromList([1]),
+          originalModified,
+        );
+        throw StateError('simulated publication rollback');
+      },
+    );
+    await temporaryMediaWritten.future;
+    final inFlight = DirectoryLibrary.audioOnlySharedContainerPathsForPaths(
+      store,
+      ['clip.avi'],
+    );
+    await probeStarted.future;
+    resumeRollback.complete();
+    await expectLater(failedChange, throwsA(isA<StateError>()));
+    expect(await store.version('clip.avi'), originalVersion);
+
+    firstProbe.complete(CatCatchMediaKind.audio);
+    expect(await inFlight, isEmpty);
+    expect(
+      await DirectoryLibrary.audioOnlySharedContainerPathsForPaths(
+        store,
+        ['clip.avi'],
+      ),
+      isEmpty,
+    );
+    expect(probes, 2);
+  }, skip: kIsWeb);
 
   test(
     'typed libraries share files while filtering records by extension',
