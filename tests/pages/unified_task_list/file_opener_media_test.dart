@@ -17,27 +17,17 @@ import 'package:stroom/utils/web_file_store.dart';
 
 void main() {
   useTestDirectories();
-  testWidgets('unrecognized MOV reports the unsupported mobile fallback', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      const MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(body: SizedBox.shrink()),
-      ),
+  test('unknown MOV uses its extension-based video fallback', () async {
+    final temp = await Directory.systemTemp.createTemp('unrecognized_mov_');
+    addTearDown(() => temp.delete(recursive: true));
+    final file = File(p.join(temp.path, 'broken.mov'));
+    await file.writeAsBytes([1, 2, 3]);
+
+    expect(await fileOpenKind(file.path), FileOpenKind.video);
+    expect(
+      await fileOpenKind(p.join(temp.path, 'unavailable.mov')),
+      FileOpenKind.video,
     );
-    await tester.pumpAndSettle();
-    final context = tester.element(find.byType(Scaffold));
-    await tester.runAsync(() async {
-      final store = await DirectoryMode.store('files');
-      await store.write('broken.mov', Uint8List.fromList([1, 2, 3]));
-      final path = (await store.nativePath('broken.mov'))!;
-      expect(await fileOpenKind(path), FileOpenKind.system);
-      if (context.mounted) await openFile(path, context);
-    });
-    await tester.pumpAndSettle();
-    expect(find.text('No app can open this file type.'), findsOneWidget);
   }, skip: kIsWeb);
 
   testWidgets('system opener failures do not look like stale files', (

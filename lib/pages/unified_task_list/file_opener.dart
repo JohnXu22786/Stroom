@@ -170,10 +170,13 @@ Future<FileOpenKind> fileOpenKind(String filePath, {bool? isWeb}) async {
     // The native probe reads the saved file with dart:io. On web, route these
     // ambiguous containers to the browser video player instead.
     if (isWebPlatform) return FileOpenKind.video;
-    final kind = await catCatchMediaKindFromPath(filePath);
-    if (kind == CatCatchMediaKind.audio) return FileOpenKind.audio;
-    if (kind == CatCatchMediaKind.video) return FileOpenKind.video;
-    return FileOpenKind.system;
+    try {
+      final kind = await catCatchMediaKindFromPath(filePath);
+      if (kind == CatCatchMediaKind.audio) return FileOpenKind.audio;
+    } catch (_) {
+      // Keep the extension-based video fallback when probing is unavailable.
+    }
+    return FileOpenKind.video;
   }
   if (_videoExtensions.contains(ext)) return FileOpenKind.video;
   if (_audioExtensions.contains(ext)) return FileOpenKind.audio;
