@@ -182,9 +182,8 @@ void main() {
       expect(isPendingRestartInMemory, isTrue);
       expect(await hasPendingUpdateRestart(), isTrue);
 
-      // The test binding starts in the resumed state; transition through
-      // paused so the resumed observer callback is delivered.
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      // Deliver a valid lifecycle transition through inactive before resume.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
 
       var dialogShown = false;
