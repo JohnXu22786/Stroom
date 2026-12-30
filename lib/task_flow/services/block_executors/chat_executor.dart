@@ -54,8 +54,9 @@ Future<String> chatOutputTitle(
   if ((isTemporaryArtifact || isFileInput) &&
       fileName?.trim().isNotEmpty != true) {
     final artifactName = p.basename(input);
-    final hasLegacyReadableSuffix =
-        RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}_.+').hasMatch(artifactName);
+    final hasLegacyReadableSuffix = RegExp(
+            r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}_.+')
+        .hasMatch(artifactName);
     final readableName = isTemporaryArtifact
         ? hasLegacyReadableSuffix
             ? readableFlowInputName(input, fallbackName: fallbackName)
@@ -79,8 +80,7 @@ Future<String> chatOutputTitle(
     }
   }
   final t = input.trim();
-  final short =
-      t.isEmpty ? fallbackName : truncateFlowName(t, 20);
+  final short = t.isEmpty ? fallbackName : truncateFlowName(t, 20);
   return '${titlePrefix}_$short';
 }
 

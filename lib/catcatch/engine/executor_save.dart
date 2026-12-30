@@ -745,7 +745,8 @@ String buildDownloadDisplayFileName(
   Map<String, String> taskMetadata,
 ) {
   final pageTitle = taskMetadata['pageTitle'];
-  final baseName = pageTitle?.trim().isNotEmpty == true ? pageTitle! : media.name;
+  final baseName =
+      pageTitle?.trim().isNotEmpty == true ? pageTitle! : media.name;
   final extension = utf8.encode(media.ext).length <= 32 && media.ext.isNotEmpty
       ? '.${media.ext}'
       : '';

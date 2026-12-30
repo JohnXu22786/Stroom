@@ -62,8 +62,7 @@ class FlowPayload {
     this.type = IOType.text,
     this.fileName,
     this.preserveFileName = false,
-  })
-      : fileReference = null,
+  })  : fileReference = null,
         mimeType = null,
         temporaryArtifact = null,
         items = null;

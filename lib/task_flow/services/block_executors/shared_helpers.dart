@@ -19,12 +19,71 @@ String fileNameStem(String value) {
   }
   if (dot == 0 && separator < 0) return value;
   const knownExtensions = {
-    '3g2', '3gp', 'aac', 'aiff', 'alac', 'amr', 'ape', 'asf', 'avi', 'bmp',
-    'caf', 'csv', 'doc', 'docx', 'ev1', 'f4v', 'flac', 'flv', 'gif', 'hlv', 'jpeg', 'jpg',
-    'm2ts', 'm3u', 'm3u8', 'm4a', 'm4s', 'm4v', 'md', 'midi', 'mid', 'mka', 'mkv', 'mov',
-    'mp3', 'mp4', 'mpeg', 'mpg', 'mpd', 'mts', 'mxf', 'ogg', 'ogv', 'opus', 'pdf',
-    'pcm', 'png', 'ppt', 'pptx', 'rm', 'rst', 'rtf', 'svg', 'ts', 'txt', 'vob',
-    'wav', 'weba', 'webm', 'webp', 'wmv', 'xls', 'xlsx', 'yaml', 'yml',
+    '3g2',
+    '3gp',
+    'aac',
+    'aiff',
+    'alac',
+    'amr',
+    'ape',
+    'asf',
+    'avi',
+    'bmp',
+    'caf',
+    'csv',
+    'doc',
+    'docx',
+    'ev1',
+    'f4v',
+    'flac',
+    'flv',
+    'gif',
+    'hlv',
+    'jpeg',
+    'jpg',
+    'm2ts',
+    'm3u',
+    'm3u8',
+    'm4a',
+    'm4s',
+    'm4v',
+    'md',
+    'midi',
+    'mid',
+    'mka',
+    'mkv',
+    'mov',
+    'mp3',
+    'mp4',
+    'mpeg',
+    'mpg',
+    'mpd',
+    'mts',
+    'mxf',
+    'ogg',
+    'ogv',
+    'opus',
+    'pdf',
+    'pcm',
+    'png',
+    'ppt',
+    'pptx',
+    'rm',
+    'rst',
+    'rtf',
+    'svg',
+    'ts',
+    'txt',
+    'vob',
+    'wav',
+    'weba',
+    'webm',
+    'webp',
+    'wmv',
+    'xls',
+    'xlsx',
+    'yaml',
+    'yml',
   };
   final extension = value.substring(dot + 1).toLowerCase();
   if (!knownExtensions.contains(extension) && lookupMimeType(value) == null) {
@@ -45,11 +104,13 @@ String readableFlowInputName(
   final sourceName = hasExplicitName ? fileName! : p.basename(inputPath);
   var name = fileNameStem(sourceName);
   if (!hasExplicitName) {
-    name = name.replaceFirst(RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}_'), '');
+    name = name.replaceFirst(
+        RegExp(
+            r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}_'),
+        '');
   }
   if (name.isEmpty ||
-      (!hasExplicitName &&
-          RegExp(r'^[a-fA-F0-9]{32,64}$').hasMatch(name))) {
+      (!hasExplicitName && RegExp(r'^[a-fA-F0-9]{32,64}$').hasMatch(name))) {
     return fallbackName;
   }
   return name;
@@ -62,7 +123,10 @@ String readableFlowInputFileName(
 }) {
   if (fileName?.trim().isNotEmpty == true) return fileName!;
   var name = p.basename(inputPath);
-  name = name.replaceFirst(RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}_'), '');
+  name = name.replaceFirst(
+      RegExp(
+          r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}_'),
+      '');
   final stem = fileNameStem(name);
   if (name.trim().isEmpty ||
       stem.isEmpty ||

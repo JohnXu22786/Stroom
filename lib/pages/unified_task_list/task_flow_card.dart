@@ -32,16 +32,18 @@ String flowReferenceDisplayName(String input, int index, {String? fallback}) {
     return '${uri.scheme}://${uri.host}${uri.hasPort ? ':${uri.port}' : ''}';
   }
   if (!input.contains('/') && !input.contains(r'\')) {
-    final generatedName = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}_|^[a-fA-F0-9]{32,64}$')
+    final generatedName = RegExp(
+            r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}_|^[a-fA-F0-9]{32,64}$')
         .hasMatch(input);
     return generatedName ? (fallback ?? '#${index + 1}') : '#${index + 1}';
   }
-  final name = input
-      .split(RegExp(r'[/\\]'))
-      .where((part) => part.isNotEmpty)
-      .lastOrNull;
+  final name =
+      input.split(RegExp(r'[/\\]')).where((part) => part.isNotEmpty).lastOrNull;
   if (name == null || name.isEmpty) return fallback ?? '#${index + 1}';
-  final readableName = name.replaceFirst(RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}_'), '');
+  final readableName = name.replaceFirst(
+      RegExp(
+          r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}_'),
+      '');
   if (readableName.isEmpty) return fallback ?? '#${index + 1}';
   final stem = fileNameStem(readableName);
   if (stem.isEmpty || RegExp(r'^[a-fA-F0-9]{32,64}$').hasMatch(stem)) {

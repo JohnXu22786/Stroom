@@ -205,7 +205,10 @@ void main() {
       expect(fileName.endsWith('.mp4'), isTrue);
       expect(utf8.encode(fileName).length, lessThanOrEqualTo(180));
       expect(
-        utf8.encode(fileName).length + 1 + 48 + utf8.encode('.catcatch_tmp').length,
+        utf8.encode(fileName).length +
+            1 +
+            48 +
+            utf8.encode('.catcatch_tmp').length,
         lessThanOrEqualTo(255),
       );
     });

@@ -276,7 +276,8 @@ void main() {
 
   test('chat attachments recover readable names from legacy flow references',
       () async {
-    final source = await File('${directory.path}/12345678-1234-1234-1234-123456789abc_My clip.mp4')
+    final source = await File(
+            '${directory.path}/12345678-1234-1234-1234-123456789abc_My clip.mp4')
         .writeAsBytes([0, 0, 0, 24, 102, 116, 121, 112]);
     final message = await prepareFlowChatMessage(
       FlowPayload.file(fileReference: source.path, type: IOType.video),
@@ -426,7 +427,9 @@ void main() {
       Uint8List.fromList([0x49, 0x44, 0x33, 4, 0, 0]),
     );
     final copy = File('${directory.path}/$storagePath');
-    expect(await chatOutputTitle(copy.path, fileName: 'meeting.mp3', isFileInput: true),
+    expect(
+        await chatOutputTitle(copy.path,
+            fileName: 'meeting.mp3', isFileInput: true),
         '助手回复_meeting');
   });
 

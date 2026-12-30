@@ -136,7 +136,9 @@ void main() {
       );
     });
 
-    test('ASR payload name retains a matching record name without explicit metadata', () {
+    test(
+        'ASR payload name retains a matching record name without explicit metadata',
+        () {
       expect(
         asrInputFileNameFromRecords(
           '/storage/audio/d41d8cd98f00b204e9800998ecf8427e.mp3',
@@ -455,7 +457,8 @@ void main() {
       expect(fileNameStem('clip.m4s'), 'clip');
       expect(fileNameStem('recording.pcm'), 'recording');
       expect(fileNameStem('release.2025'), 'release.2025');
-      expect(truncateFlowName(List.filled(19, 'a').join() + '😀x', 20), List.filled(19, 'a').join() + '😀');
+      expect(truncateFlowName(List.filled(19, 'a').join() + '😀x', 20),
+          List.filled(19, 'a').join() + '😀');
       expect(fileNameStem('.mp3'), '.mp3');
       expect(
         flowOutputFileNameFromStem('Artist/Album: Live', '/tmp/speech.wav',
@@ -473,8 +476,7 @@ void main() {
         '  Meeting  .wav',
       );
       expect(
-        flowOutputFileNameFromStem('', '/tmp/speech.wav',
-            fallbackName: 'Text'),
+        flowOutputFileNameFromStem('', '/tmp/speech.wav', fallbackName: 'Text'),
         'Text.wav',
       );
     });

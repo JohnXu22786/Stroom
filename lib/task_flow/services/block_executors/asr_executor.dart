@@ -123,7 +123,6 @@ Future<String> executeAsrBlock({
     taskId: taskId,
   );
 
-
   final selected = resolveProviderModel(
     providerEntries,
     'asr',
