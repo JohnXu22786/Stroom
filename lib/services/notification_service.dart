@@ -371,6 +371,27 @@ class NotificationService {
         occurredAt: occurredAt,
       );
 
+  /// Emits a terminal event for a persisted synthesis task.
+  Future<void> showSynthesisTaskNotification({
+    required String taskId,
+    required String title,
+    required String typeLabel,
+    required bool success,
+    String? error,
+    DateTime? occurredAt,
+  }) =>
+      showNotification(
+        source: NotificationSource.synthesis,
+        targetId: taskId,
+        eventId:
+            '$taskId:${success ? "completed" : "failed"}:${occurredAt?.microsecondsSinceEpoch ?? DateTime.now().microsecondsSinceEpoch}',
+        title: title,
+        typeLabel: typeLabel,
+        success: success,
+        error: error,
+        occurredAt: occurredAt,
+      );
+
   /// Shared notification entry point for typed event producers.
   ///
   /// [eventId] must be stable for one run/result and unique for later runs.

@@ -34,7 +34,11 @@ class NotificationInboxNotifier
 
   Future<void> _mutationQueue = Future<void>.value();
 
-  Future<void> load({Set<String>? validTaskIds}) => _enqueue(() async {
+  Future<void> load({
+    Set<String>? validTaskIds,
+    Map<NotificationSource, Set<String>>? validTargetsBySource,
+  }) =>
+      _enqueue(() async {
         final prefs = await SharedPreferences.getInstance();
         final encoded = prefs.getString(_notificationInboxKey);
         final restored = <NotificationPayload>[];
@@ -51,9 +55,8 @@ class NotificationInboxNotifier
                   );
                   if (payload.eventId.isEmpty ||
                       !eventIds.add(payload.identityKey) ||
-                      (validTaskIds != null &&
-                          payload.source == NotificationSource.backgroundTask &&
-                          !validTaskIds.contains(payload.taskId))) {
+                      !_hasValidTarget(
+                          payload, validTaskIds, validTargetsBySource)) {
                     continue;
                   }
                   restored.add(payload);
@@ -70,6 +73,36 @@ class NotificationInboxNotifier
         if (state.length != (encoded == null ? 0 : _decodedRowCount(encoded))) {
           await _persist(state);
         }
+      });
+
+  bool _hasValidTarget(
+    NotificationPayload payload,
+    Set<String>? validTaskIds,
+    Map<NotificationSource, Set<String>>? validTargetsBySource,
+  ) {
+    final sourceTargets = validTargetsBySource?[payload.source];
+    if (sourceTargets != null) return sourceTargets.contains(payload.targetId);
+    return payload.source != NotificationSource.backgroundTask ||
+        validTaskIds == null ||
+        validTaskIds.contains(payload.targetId);
+  }
+
+  Future<void> retainTargetsBySource(
+    Map<NotificationSource, Set<String>> validTargets,
+  ) =>
+      _enqueue(() async {
+        final removed = state.where((item) {
+          final ids = validTargets[item.source];
+          return ids != null && !ids.contains(item.targetId);
+        }).toList(growable: false);
+        if (removed.isEmpty) return;
+        final removedKeys = removed.map((item) => item.identityKey).toSet();
+        final next = state
+            .where((item) => !removedKeys.contains(item.identityKey))
+            .toList(growable: false);
+        await _persist(next);
+        state = List.unmodifiable(next);
+        await _cancelSystemNotifications(removed);
       });
 
   Future<bool> add(NotificationPayload payload) async {

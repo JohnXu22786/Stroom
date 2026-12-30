@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../catcatch/models/media_resource.dart';
 import '../../catcatch/models/catcatch_step_detail_localizer.dart';
 import '../../l10n/app_localizations.dart';
+import '../../providers/notification_provider.dart';
+import '../../services/notification_service.dart';
 import '../../catcatch/providers/catcatch_provider.dart';
 import '../../catcatch/models/catcatch_task.dart' as catcatch;
 import '../../task_flow/services/task_flow_execution_service.dart';
@@ -266,7 +269,17 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
       nested: widget.isFlowManaged,
       isUnread: widget.isUnread,
       expanded: _expanded,
-      onToggle: () => setState(() => _expanded = !_expanded),
+      onToggle: () {
+        setState(() => _expanded = !_expanded);
+        if (!_expanded) return;
+        final inbox = ref.read(notificationInboxProvider.notifier);
+        for (final event in ref.read(notificationInboxProvider)) {
+          if (event.source == NotificationSource.catCatch &&
+              event.targetId == task.id) {
+            unawaited(inbox.markRead(event.eventId, source: event.source));
+          }
+        }
+      },
       progress: progress ? task.progress / 100 : null,
       progressLabel: '${task.progress}%',
       error: task.status == catcatch.TaskStatus.failed ? failure : null,

@@ -709,12 +709,12 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
     };
     final filteredByFlow = allTasks.where((item) {
       if (item.isTaskFlow) return true; // always show flow cards
+      if (item.id == widget.initialTaskId) return true;
       if (item.isCatCatch && item.catCatchTask!.groupParentId != null) {
         return false;
       }
       // A notification may deep-link to a nested step. Pin that one card
       // on this route, retaining the parent flow's action restrictions.
-      if (item.isBackground && item.id == widget.initialTaskId) return true;
       return !flowSubTaskIds.contains(item.id);
     }).toList();
 
@@ -1336,7 +1336,9 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
               taskListViewportHeight: viewportHeight,
               viewState: _catCatchCardViewStates.putIfAbsent(
                 t.id,
-                CatCatchTaskCardViewState.new,
+                () => CatCatchTaskCardViewState()
+                  ..initialized = t.id == widget.initialTaskId
+                  ..expanded = t.id == widget.initialTaskId,
               ),
             );
           }
@@ -1374,7 +1376,9 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
             isUnread: isUnread,
             viewState: _synthesisCardViewStates.putIfAbsent(
               t.id,
-              SynthesisTaskCardViewState.new,
+              () => SynthesisTaskCardViewState()
+                ..initialized = t.id == widget.initialTaskId
+                ..expanded = t.id == widget.initialTaskId,
             ),
           );
         }

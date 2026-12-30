@@ -294,6 +294,40 @@ void main() {
         ['conversation:task-a:completed']);
   });
 
+  test('source-scoped pruning removes deleted synthesis and CatCatch targets',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final inbox = container.read(notificationInboxProvider.notifier);
+    await inbox.add(NotificationPayload(
+      eventId: 'tts-run-1',
+      source: NotificationSource.synthesis,
+      targetId: 'tts-task',
+      type: NotificationType.taskCompleted,
+      title: 'Speech',
+      typeLabel: 'TTS',
+    ));
+    await inbox.add(NotificationPayload(
+      eventId: 'download-run-1',
+      source: NotificationSource.catCatch,
+      targetId: 'download-task',
+      type: NotificationType.taskFailed,
+      title: 'Download',
+      typeLabel: 'CatCatch',
+    ));
+
+    await inbox.retainTargetsBySource({
+      NotificationSource.synthesis: {'another-task'},
+      NotificationSource.catCatch: {'download-task'},
+    });
+
+    expect(
+      container.read(notificationInboxProvider).map((event) => event.eventId),
+      ['download-run-1'],
+    );
+  });
+
   test('legacy payloads restore as background task identities', () async {
     SharedPreferences.setMockInitialValues({
       'in_app_notification_events_v1': jsonEncode([

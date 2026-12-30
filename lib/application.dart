@@ -22,7 +22,8 @@ import 'providers/locale_provider.dart';
 import 'providers/update_provider.dart';
 import 'providers/notification_provider.dart';
 import 'providers/background_task_provider.dart';
-import 'providers/task_provider.dart' show TaskStatus;
+import 'catcatch/providers/catcatch_provider.dart';
+import 'providers/task_provider.dart';
 import 'services/app_log_service.dart';
 import 'services/background_service.dart';
 import 'services/desktop_app_service.dart';
@@ -143,7 +144,12 @@ class _ApplicationState extends ConsumerState<Application>
   }
 
   Future<bool> _openSystemNotification(NotificationTapTarget target) async {
-    if (!mounted || target.source != NotificationSource.backgroundTask) {
+    if (!mounted ||
+        !{
+          NotificationSource.backgroundTask,
+          NotificationSource.synthesis,
+          NotificationSource.catCatch,
+        }.contains(target.source)) {
       return false;
     }
     final accepted = Completer<bool>();
@@ -472,6 +478,24 @@ class _ApplicationState extends ConsumerState<Application>
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(backgroundTasksProvider, (_, tasks) {
+      unawaited(
+          ref.read(notificationInboxProvider.notifier).retainTargetsBySource({
+        NotificationSource.backgroundTask: tasks.map((task) => task.id).toSet(),
+      }));
+    });
+    ref.listen(taskListProvider, (_, tasks) {
+      unawaited(
+          ref.read(notificationInboxProvider.notifier).retainTargetsBySource({
+        NotificationSource.synthesis: tasks.map((task) => task.id).toSet(),
+      }));
+    });
+    ref.listen(catcatchTasksProvider, (_, tasks) {
+      unawaited(
+          ref.read(notificationInboxProvider.notifier).retainTargetsBySource({
+        NotificationSource.catCatch: tasks.map((task) => task.id).toSet(),
+      }));
+    });
     ref.listen(backgroundTasksProvider, (previous, tasks) {
       if (ref.read(notificationInboxProvider).isEmpty) return;
       if (previous != null &&

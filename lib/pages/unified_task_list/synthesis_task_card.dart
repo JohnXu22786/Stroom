@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers/task_provider.dart';
+import '../../providers/notification_provider.dart';
+import '../../services/notification_service.dart';
 import '../../l10n/app_localizations.dart';
 import '../tts_create_page.dart';
 import 'task_utils.dart';
@@ -119,7 +123,17 @@ class _SynthesisTaskCardState extends ConsumerState<SynthesisTaskCard> {
       nested: widget.isFlowManaged,
       isUnread: widget.isUnread,
       expanded: _expanded,
-      onToggle: () => setState(() => _expanded = !_expanded),
+      onToggle: () {
+        setState(() => _expanded = !_expanded);
+        if (!_expanded) return;
+        final inbox = ref.read(notificationInboxProvider.notifier);
+        for (final event in ref.read(notificationInboxProvider)) {
+          if (event.source == NotificationSource.synthesis &&
+              event.targetId == task.id) {
+            unawaited(inbox.markRead(event.eventId, source: event.source));
+          }
+        }
+      },
       error: !_expanded && task.status == TaskStatus.failed ? task.error : null,
       quickAction: action != null && task.status != TaskStatus.running
           ? IconButton(

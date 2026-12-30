@@ -7,6 +7,7 @@ import '../../models/ocr_batch_execution.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/background_task_provider.dart';
 import '../../providers/notification_provider.dart';
+import '../../services/notification_service.dart';
 import '../../providers/task_provider.dart';
 import '../../providers/text_provider.dart';
 import '../../services/ocr_result_saver.dart';
@@ -172,8 +173,11 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
         if (!_expanded) return;
         final inbox = ref.read(notificationInboxProvider.notifier);
         for (final event in ref.read(notificationInboxProvider)) {
-          if (event.taskId == task.id) {
-            unawaited(inbox.markRead(event.eventId).catchError((Object error) {
+          if (event.source == NotificationSource.backgroundTask &&
+              event.taskId == task.id) {
+            unawaited(inbox
+                .markRead(event.eventId, source: event.source)
+                .catchError((Object error) {
               debugPrint('Cannot mark task notification read: $error');
             }));
           }
