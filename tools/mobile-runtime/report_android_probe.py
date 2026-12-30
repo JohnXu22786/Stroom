@@ -14,8 +14,10 @@ ERROR_LINE = re.compile(
     re.I,
 )
 METRIC = re.compile(
-    r"MOBILE_NODE_RUNTIME_METRICS platform=TargetPlatform\.android "
-    r"first_start_to_probe_ms=(\d+)"
+    r"MOBILE_NODE_RUNTIME_METRICS platform=(TargetPlatform\.(?:android|iOS)) "
+    r"first_start_to_probe_ms=(\d+) warm_echo_p95_ms=(\d+) "
+    r"resident_before_bytes=(\d+) resident_after_bytes=(\d+) "
+    r"resident_delta_bytes=(-?\d+)"
 )
 HTTP_429 = re.compile(
     r"(?i)(?:\bMCP_PACKAGE_RATE_LIMIT\b|\bHTTP(?:/[0-9]+(?:\.[0-9]+)?)?[ \t]+429\b|"
@@ -130,13 +132,10 @@ def main() -> int:
         for line in lines:
             match = METRIC.search(line)
             if match:
-                print(
-                    "MOBILE_NODE_RUNTIME_METRICS platform=TargetPlatform.android "
-                    f"first_start_to_probe_ms={match.group(1)}"
-                )
+                print(match.group(0))
                 return 0
         print(
-            "::error title=Android runtime metrics missing::"
+            "::error title=Mobile runtime metrics missing::"
             "The integration test passed without its expected startup metric."
         )
         return 1

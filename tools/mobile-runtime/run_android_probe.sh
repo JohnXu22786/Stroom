@@ -28,7 +28,8 @@ if [ "$result" -ne 0 ]; then
   exit "$result"
 fi
 
-if ! python3 tools/mobile-runtime/report_android_probe.py metrics "$log"; then
+if ! python3 tools/mobile-runtime/report_android_probe.py metrics "$log" \
+  | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"; then
   exit 1
 fi
 

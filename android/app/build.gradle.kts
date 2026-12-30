@@ -6,20 +6,27 @@ plugins {
 
 import java.util.Properties
 import java.io.FileInputStream
+import java.util.Base64
 
 // The Android CI smoke test runs on an x86_64 emulator. Keep release builds
 // arm64-only, while allowing CI to select the emulator ABI explicitly.
 val ciAndroidAbi = System.getenv("STROOM_CI_ANDROID_ABI")
-val nodeMobileEnabled = providers.gradleProperty("stroomNodeMobile")
-    .orElse(providers.environmentVariable("STROOM_NODE_MOBILE"))
-    .map { it.equals("true", ignoreCase = true) || it == "1" }
-    .getOrElse(false)
-
-gradle.taskGraph.whenReady {
-    if (nodeMobileEnabled && allTasks.any { it.name.contains("Release", ignoreCase = true) }) {
-        throw GradleException("Node Mobile is limited to development builds and cannot be packaged for release.")
-    }
+val releaseBuildRequested = gradle.startParameter.taskNames.any {
+    it.contains("Release", ignoreCase = true)
 }
+val flutterNodeDefine = providers.gradleProperty("dart-defines").orNull
+    ?.split(',')
+    ?.mapNotNull { encoded ->
+        runCatching { String(Base64.getDecoder().decode(encoded)) }.getOrNull()
+    }
+    ?.firstOrNull { it.startsWith("STROOM_NODE_MOBILE=") }
+    ?.substringAfter('=')
+val nodeMobileSetting = providers.gradleProperty("stroomNodeMobile").orNull
+    ?: providers.environmentVariable("STROOM_NODE_MOBILE").orNull
+    ?: flutterNodeDefine
+val nodeMobileEnabled = nodeMobileSetting?.let {
+    it.equals("true", ignoreCase = true) || it == "1"
+} ?: releaseBuildRequested
 
 val keystoreProps = Properties()
 val keystorePropsFile = rootProject.file("key.properties")

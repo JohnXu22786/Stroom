@@ -29,7 +29,7 @@ class MobileMcpPackagePanel extends StatelessWidget {
           Text(package, style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: 8),
           const Text(
-              '仅供移动端开发测试，部分依赖可能不兼容。安装不会启用配置组，请在安装后手动开启。更新遵循指定版本，同名包由多个配置共用。'),
+              '移动端本地 Node.js 运行时按需启动。部分依赖可能不兼容；安装不会启用配置组，请在安装后手动开启。更新遵循指定版本，同名包由多个配置共用。'),
           const SizedBox(height: 8),
           _PackageActions(
               key: ValueKey(package), spec: package, manage: manage),

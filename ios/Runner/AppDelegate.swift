@@ -1,6 +1,7 @@
 import Flutter
 import UIKit
 import BackgroundTasks
+import Darwin
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -43,6 +44,21 @@ import BackgroundTasks
     )
     channel.setMethodCallHandler { call, result in
       switch call.method {
+      case "memoryBytes":
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(
+          MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size
+        )
+        let status = withUnsafeMutablePointer(to: &info) { pointer in
+          pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+            task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+          }
+        }
+        guard status == KERN_SUCCESS else {
+          result(FlutterError(code: "memory_unavailable", message: "Could not read process memory", details: nil))
+          return
+        }
+        result(Int64(info.resident_size))
       case "start":
         guard let args = call.arguments as? [String: Any],
               let scriptPath = args["scriptPath"] as? String,

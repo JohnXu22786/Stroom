@@ -19,9 +19,13 @@ on:
       - lib/services/mobile_mcp_packages.dart
       - lib/pages/mobile_mcp_package_panel.dart
       - tests/services/mobile_node_protocol_test.dart
+      - test/pages/mobile_mcp_package_panel_test.dart
       - lib/services/mobile_node_runtime.dart
       - assets/mobile-node/**
       - tools/mobile-runtime/**
+      - docs/mobile-node-runtime-host.md
+      - docs/roadmap/v0.7-mcp.md
+      - .github/workflows/release.yml
       - pubspec.yaml
       - pubspec.lock
   push:
@@ -42,9 +46,13 @@ on:
       - lib/services/mobile_mcp_packages.dart
       - lib/pages/mobile_mcp_package_panel.dart
       - tests/services/mobile_node_protocol_test.dart
+      - test/pages/mobile_mcp_package_panel_test.dart
       - lib/services/mobile_node_runtime.dart
       - assets/mobile-node/**
       - tools/mobile-runtime/**
+      - docs/mobile-node-runtime-host.md
+      - docs/roadmap/v0.7-mcp.md
+      - .github/workflows/release.yml
       - pubspec.yaml
       - pubspec.lock
   workflow_dispatch:
@@ -166,6 +174,87 @@ jobs:
           test -n "$device"
           xcrun simctl boot "$device" 2>/dev/null || true
           xcrun simctl bootstatus "$device" -b
-          flutter test -d "$device" integration_test/mobile/mobile_node_runtime_test.dart --dart-define=STROOM_NODE_MOBILE=true --reporter expanded
+          log="$RUNNER_TEMP/mobile-node-ios-test.log"
+          flutter test -d "$device" integration_test/mobile/mobile_node_runtime_test.dart --dart-define=STROOM_NODE_MOBILE=true --reporter expanded | tee "$log"
+          python3 tools/mobile-runtime/report_android_probe.py metrics "$log" | tee -a "$GITHUB_STEP_SUMMARY"
           app=build/ios/iphonesimulator/Runner.app
           du -sh "$app" ios/.node-mobile/NodeMobile.framework/NodeMobile
+
+  android-arm64-release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.44.9
+          cache: true
+          pub-cache: true
+      - name: Install Android NDK and CMake pins
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+        run: |
+          sdkmanager=/usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager
+          "$sdkmanager" --licenses < <(yes)
+          "$sdkmanager" 'platforms;android-36' 'ndk;29.0.14206865' 'cmake;3.22.1'
+      - run: flutter pub get
+      - name: Stage checksum-verified Node Android arm64 library
+        run: python3 tools/mobile-runtime/stage_node_mobile.py android --android-abis arm64-v8a
+      - name: Build default ARM64 release
+        run: flutter build apk --release --target-platform android-arm64
+      - run: cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/android-node-enabled.apk"
+      - name: Build opt-out ARM64 release
+        run: flutter build apk --release --target-platform android-arm64 --dart-define=STROOM_NODE_MOBILE=false
+      - name: Verify runtime contents and report sizes
+        run: |
+          python3 tools/mobile-runtime/verify_release_artifacts.py android \
+            "$RUNNER_TEMP/android-node-enabled.apk" \
+            build/app/outputs/flutter-apk/app-release.apk | tee -a "$GITHUB_STEP_SUMMARY"
+          enabled=$(stat -c '%s' "$RUNNER_TEMP/android-node-enabled.apk")
+          disabled=$(stat -c '%s' build/app/outputs/flutter-apk/app-release.apk)
+          printf '\nAPK size: enabled=%s bytes disabled=%s bytes delta=%s bytes\n' \
+            "$enabled" "$disabled" "$((enabled - disabled))" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  ios-arm64-release:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.44.9
+          cache: true
+          pub-cache: true
+      - run: flutter pub get
+      - name: Stage checksum-verified Node iOS arm64 device framework
+        run: python3 tools/mobile-runtime/stage_node_mobile.py ios-device
+      - name: Build default arm64 release without signing
+        run: flutter build ios --release --no-codesign
+      - run: cp -R build/ios/iphoneos/Runner.app "$RUNNER_TEMP/ios-node-enabled.app"
+      - name: Build opt-out arm64 release without signing
+        run: flutter build ios --release --no-codesign --dart-define=STROOM_NODE_MOBILE=false
+      - name: Verify runtime contents and report sizes
+        run: |
+          enabled="$RUNNER_TEMP/ios-node-enabled.app"
+          disabled=build/ios/iphoneos/Runner.app
+          binary="$enabled/Frameworks/NodeMobile.framework/NodeMobile"
+          lipo -verify_arch arm64 "$binary"
+          python3 tools/mobile-runtime/verify_release_artifacts.py ios "$enabled" "$disabled" | tee -a "$GITHUB_STEP_SUMMARY"
+          enabled_size=$(du -sk "$enabled" | awk '{print $1 * 1024}')
+          disabled_size=$(du -sk "$disabled" | awk '{print $1 * 1024}')
+          printf '\niOS app size: enabled=%s bytes disabled=%s bytes delta=%s bytes\n' \
+            "$enabled_size" "$disabled_size" "$((enabled_size - disabled_size))" | tee -a "$GITHUB_STEP_SUMMARY"

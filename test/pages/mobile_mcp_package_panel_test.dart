@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +7,25 @@ import 'package:stroom/pages/mobile_mcp_package_panel.dart';
 import 'package:stroom/services/mobile_mcp_packages.dart';
 
 void main() {
+  test('package status reads local files without starting the runtime',
+      () async {
+    final root = await Directory.systemTemp.createTemp('stroom-node-status-');
+    addTearDown(() => root.delete(recursive: true));
+    final package = Directory('${root.path}/@team/server');
+    await package.create(recursive: true);
+    await File('${package.path}/package.json')
+        .writeAsString('{"name":"@team/server","version":"1.2.3"}');
+    await File('${package.path}/index.js').writeAsString('echo');
+
+    final installed =
+        await readMobilePackageStatus(root, '@team/server@latest');
+    expect(installed.version, '1.2.3');
+    expect(installed.bytes, greaterThan(0));
+    final missing = await readMobilePackageStatus(root, 'missing');
+    expect(missing.version, isNull);
+    expect(missing.bytes, 0);
+  });
+
   test('only accepts a registry package after the supported npx options', () {
     expect(
         mobilePackageSpec('npx', ['-y', '@team/server@1.2.3', '--port', '3']),

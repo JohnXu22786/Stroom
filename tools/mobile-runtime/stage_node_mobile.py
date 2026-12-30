@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Download and stage the pinned Node Mobile 26.15.1 development runtime."""
+"""Download and stage the pinned Node Mobile 26.15.1 runtime."""
 
 from __future__ import annotations
 
@@ -26,6 +26,11 @@ ARTIFACTS = {
         "e1b3bdfce9171c69efad3fd6785cecd6c4161ed709a7684a41c50a1d123f2b7c",
     ),
     "ios-simulator": (
+        "https://github.com/RockinChaos/nodejs-mobile/releases/download/v26.15.1/"
+        "nodejs-mobile-v26.15.1-ios.zip",
+        "7f455d3ad057fe6d02daf9241590b21568e1910138e5805b73f05f7dfd431a61",
+    ),
+    "ios-device": (
         "https://github.com/RockinChaos/nodejs-mobile/releases/download/v26.15.1/"
         "nodejs-mobile-v26.15.1-ios.zip",
         "7f455d3ad057fe6d02daf9241590b21568e1910138e5805b73f05f7dfd431a61",
@@ -122,7 +127,12 @@ def main() -> int:
                     (license_root / name).write_bytes(archive.read(name))
                 print(f"Staged Android ABI slices: {', '.join(abis)}")
             else:
-                source = "NodeMobile.xcframework/ios-arm64_x86_64-simulator/NodeMobile.framework/"
+                variant = (
+                    "ios-arm64/NodeMobile.framework/"
+                    if args.platform == "ios-device"
+                    else "ios-arm64_x86_64-simulator/NodeMobile.framework/"
+                )
+                source = f"NodeMobile.xcframework/{variant}"
                 output = ROOT / "ios/.node-mobile/NodeMobile.framework"
                 if output.exists():
                     shutil.rmtree(output)
@@ -140,7 +150,11 @@ def main() -> int:
                 )
                 for name in ("LICENSE", "LICENSE-nodejs-mobile"):
                     (output.parent / name).write_bytes(archive.read(name))
-                print("Staged iOS Simulator universal framework (arm64 + x86_64)")
+                print(
+                    "Staged iOS device framework (arm64)"
+                    if args.platform == "ios-device"
+                    else "Staged iOS Simulator universal framework (arm64 + x86_64)"
+                )
     return 0
 
 

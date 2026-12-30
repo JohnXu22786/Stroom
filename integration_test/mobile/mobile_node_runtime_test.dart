@@ -22,9 +22,17 @@ void main() {
     expect(
       runtime.isSupported,
       isTrue,
-      reason: 'This integration test requires the opt-in mobile runtime build.',
+      reason: 'This integration test requires the mobile runtime build.',
     );
     expect(identical(runtime, MobileNodeRuntime.shared), isTrue);
+    expect(runtime.isRunning, isFalse,
+        reason: 'Creating the runtime must not launch Node before demand.');
+    expect(await manageMobilePackage('status', 'missing'),
+        (version: null, bytes: 0));
+    expect(runtime.isRunning, isFalse,
+        reason: 'Checking installed packages must not launch Node.');
+    final residentBefore = await runtime.residentMemoryBytes();
+    expect(residentBefore, greaterThan(0));
     final started = DateTime.now();
     try {
       _stage('startup');
@@ -34,6 +42,26 @@ void main() {
       final unicode = 'Stroom 学习 🙂';
       expect((await runtime.echo(unicode))['value'], unicode);
       final firstStartMs = DateTime.now().difference(started).inMilliseconds;
+      final warmLatencies = <int>[];
+      for (var iteration = 0; iteration < 10; iteration++) {
+        final warmStarted = DateTime.now();
+        expect((await runtime.echo(unicode))['value'], unicode);
+        warmLatencies
+            .add(DateTime.now().difference(warmStarted).inMilliseconds);
+      }
+      warmLatencies.sort();
+      final warmP95Ms = warmLatencies[(warmLatencies.length * 0.95).ceil() - 1];
+      final residentAfter = await runtime.residentMemoryBytes();
+      final residentDelta = residentAfter - residentBefore;
+      expect(firstStartMs, lessThan(90000),
+          reason: 'Cold runtime startup must stay within the CI probe budget.');
+      expect(warmP95Ms, lessThan(2000),
+          reason:
+              'Warm local echo calls must stay within the CI probe budget.');
+      expect(residentAfter, greaterThan(0));
+      expect(residentDelta, lessThan(1024 * 1024 * 1024),
+          reason:
+              'Node startup must stay within the 1 GiB resident-memory budget.');
 
       final packageRoot = await runtime.packageRoot;
       final fixture = File('${packageRoot.path}/mobile-mcp-fixture.cjs');
@@ -96,7 +124,9 @@ process.stdin.on('data', chunk => {
       await _verifyImportedPackage(runtime);
       debugPrint(
         'MOBILE_NODE_RUNTIME_METRICS platform=$defaultTargetPlatform '
-        'first_start_to_probe_ms=$firstStartMs',
+        'first_start_to_probe_ms=$firstStartMs warm_echo_p95_ms=$warmP95Ms '
+        'resident_before_bytes=$residentBefore resident_after_bytes=$residentAfter '
+        'resident_delta_bytes=$residentDelta',
       );
     } finally {
       _stage('shutdown');

@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
@@ -45,10 +49,12 @@ String? mobilePackageSpec(String? command, List<String> args) {
 Future<MobilePackageStatus> manageMobilePackage(
     String action, String spec) async {
   final support = await getApplicationSupportDirectory();
+  final root = Directory(path.join(support.path, 'mcp-packages'));
+  if (action == 'status') return readMobilePackageStatus(root, spec);
   await _runtime.start();
   final result = await _runtime.request('package.manage', {
     'action': action,
-    'root': path.join(support.path, 'mcp-packages'),
+    'root': root.path,
     'spec': spec,
   });
   if (result
@@ -57,4 +63,28 @@ Future<MobilePackageStatus> manageMobilePackage(
     return (version: version, bytes: bytes);
   }
   throw const FormatException('无效的 npm 包状态');
+}
+
+@visibleForTesting
+Future<MobilePackageStatus> readMobilePackageStatus(
+    Directory root, String spec) async {
+  final separator = spec.indexOf('@', 1);
+  final name = separator < 0 ? spec : spec.substring(0, separator);
+  final package = Directory(path.join(root.path, name));
+  final manifest = File(path.join(package.path, 'package.json'));
+  if (!await manifest.exists()) return (version: null, bytes: 0);
+  final decoded = jsonDecode(await manifest.readAsString());
+  if (decoded is! Map<String, dynamic> || decoded['name'] != name) {
+    throw const FormatException('Invalid installed npm package manifest');
+  }
+  final version = decoded['version'];
+  if (version is! String) {
+    throw const FormatException('Invalid installed npm package version');
+  }
+  var bytes = 0;
+  await for (final entity
+      in package.list(recursive: true, followLinks: false)) {
+    if (entity is File) bytes += await entity.length();
+  }
+  return (version: version, bytes: bytes);
 }

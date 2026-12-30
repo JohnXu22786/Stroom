@@ -9,10 +9,23 @@ sys.path.insert(
     str(Path(__file__).resolve().parents[2] / "tools" / "mobile-runtime"),
 )
 
-from report_android_probe import ERROR_LINE, failure_details, is_http_429, sanitize
+from report_android_probe import ERROR_LINE, METRIC, failure_details, is_http_429, sanitize
 
 
 class AndroidProbeDiagnosticSanitizationTest(unittest.TestCase):
+    def test_runtime_metrics_include_latency_and_memory_for_both_simulators(self) -> None:
+        for platform in ("TargetPlatform.android", "TargetPlatform.iOS"):
+            with self.subTest(platform=platform):
+                line = (
+                    f"MOBILE_NODE_RUNTIME_METRICS platform={platform} "
+                    "first_start_to_probe_ms=1234 warm_echo_p95_ms=12 "
+                    "resident_before_bytes=100 resident_after_bytes=200 "
+                    "resident_delta_bytes=100"
+                )
+                match = METRIC.search(line)
+                self.assertIsNotNone(match)
+                self.assertEqual(match.group(0), line)
+
     def test_preserves_probe_details_across_verbose_gradle_noise(self) -> None:
         noise = "D8: exception " + "dex " * 4000
         details = failure_details([
