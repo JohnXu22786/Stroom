@@ -7624,5 +7624,15 @@
   "chatJumpNext": "Next message",
   "chatJumpLast": "Last message",
   "chatJumpLoadFailed": "Could not load message history. Try again.",
-  "chatNoTextMessage": "No text"
+  "chatNoTextMessage": "No text",
+  "homeToolsGridView": "Grid view",
+  "homeToolsListView": "List view",
+  "homeOcrDescription": "Read text from photos and scans",
+  "homeAsrDescription": "Transcribe audio recordings",
+  "homeWebDownloadDescription": "Download video or audio from a web page",
+  "homeAudioSeparationDescription": "Extract the soundtrack from a video",
+  "homeTtsDescription": "Read written text aloud",
+  "homeChartsDescription": "Build diagrams with Mermaid",
+  "homeMathDescription": "Plot functions on a graph",
+  "homeAnkiDescription": "Review cards with spaced repetition"
 }

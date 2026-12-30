@@ -8,6 +8,7 @@ import '../l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'home_shared.dart';
 
@@ -71,12 +72,47 @@ class _HomePageState extends ConsumerState<HomePage> {
   bool _chatOpened = false;
   final _openMediaSelectionDialogs = <String>{};
   final _dismissedMediaSelectionDialogs = <String>{};
+  static const _toolsListPreferenceKey = 'home_tools_list_view';
+  bool _toolsListView = false;
+  int _toolsViewRevision = 0;
+  Future<void> _toolsViewSave = Future<void>.value();
 
   @override
   void initState() {
     super.initState();
+    _restoreToolsView();
     // 备份由 Application._runPostStartupTasks 在启动后自动触发。
     // 生命周期取消备份由 Application.didChangeAppLifecycleState 统一处理。
+  }
+
+  Future<void> _restoreToolsView() async {
+    final revision = _toolsViewRevision;
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final saved = preferences.getBool(_toolsListPreferenceKey) ?? false;
+      if (!mounted || revision != _toolsViewRevision) return;
+      setState(() => _toolsListView = saved);
+    } catch (_) {
+      // Keep the default grid when local preferences are unavailable.
+    }
+  }
+
+  void _setToolsListView(bool listView) {
+    _toolsViewRevision++;
+    if (_toolsListView != listView) {
+      setState(() => _toolsListView = listView);
+    }
+    final revision = _toolsViewRevision;
+    _toolsViewSave = _toolsViewSave.then((_) async {
+      try {
+        final preferences = await SharedPreferences.getInstance();
+        if (revision == _toolsViewRevision) {
+          await preferences.setBool(_toolsListPreferenceKey, listView);
+        }
+      } catch (_) {
+        // The in-memory selection remains usable when persistence fails.
+      }
+    });
   }
 
   /// Resets the chat tab's nested navigator to its root route

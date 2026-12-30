@@ -13279,6 +13279,37 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get chatNoTextMessage => 'لا يوجد نص';
+
+  @override
+  String get homeToolsGridView => 'عرض شبكي';
+
+  @override
+  String get homeToolsListView => 'عرض قائمة';
+
+  @override
+  String get homeOcrDescription =>
+      'استخراج النص من الصور والمستندات الممسوحة ضوئيًا';
+
+  @override
+  String get homeAsrDescription => 'نسخ التسجيلات الصوتية إلى نص';
+
+  @override
+  String get homeWebDownloadDescription => 'تنزيل الفيديو أو الصوت من صفحة ويب';
+
+  @override
+  String get homeAudioSeparationDescription => 'استخراج المسار الصوتي من فيديو';
+
+  @override
+  String get homeTtsDescription => 'قراءة النص المكتوب بصوت عالٍ';
+
+  @override
+  String get homeChartsDescription => 'إنشاء مخططات باستخدام Mermaid';
+
+  @override
+  String get homeMathDescription => 'رسم الدوال على مخطط';
+
+  @override
+  String get homeAnkiDescription => 'مراجعة البطاقات بالتكرار المتباعد';
 }
 
 /// The translations for Arabic, as used in Saudi Arabia (`ar_SA`).
@@ -26555,4 +26586,35 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get chatNoTextMessage => 'لا يوجد نص';
+
+  @override
+  String get homeToolsGridView => 'عرض شبكي';
+
+  @override
+  String get homeToolsListView => 'عرض قائمة';
+
+  @override
+  String get homeOcrDescription =>
+      'استخراج النص من الصور والمستندات الممسوحة ضوئيًا';
+
+  @override
+  String get homeAsrDescription => 'نسخ التسجيلات الصوتية إلى نص';
+
+  @override
+  String get homeWebDownloadDescription => 'تنزيل الفيديو أو الصوت من صفحة ويب';
+
+  @override
+  String get homeAudioSeparationDescription => 'استخراج المسار الصوتي من فيديو';
+
+  @override
+  String get homeTtsDescription => 'قراءة النص المكتوب بصوت عالٍ';
+
+  @override
+  String get homeChartsDescription => 'إنشاء مخططات باستخدام Mermaid';
+
+  @override
+  String get homeMathDescription => 'رسم الدوال على مخطط';
+
+  @override
+  String get homeAnkiDescription => 'مراجعة البطاقات بالتكرار المتباعد';
 }

@@ -12840,6 +12840,36 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get chatNoTextMessage => 'テキストなし';
+
+  @override
+  String get homeToolsGridView => 'グリッド表示';
+
+  @override
+  String get homeToolsListView => 'リスト表示';
+
+  @override
+  String get homeOcrDescription => '写真やスキャン画像から文字を抽出';
+
+  @override
+  String get homeAsrDescription => '音声を文字に書き起こす';
+
+  @override
+  String get homeWebDownloadDescription => 'ウェブページの動画や音声をダウンロード';
+
+  @override
+  String get homeAudioSeparationDescription => '動画から音声トラックを抽出';
+
+  @override
+  String get homeTtsDescription => '入力した文章を読み上げ';
+
+  @override
+  String get homeChartsDescription => 'Mermaidで図を作成';
+
+  @override
+  String get homeMathDescription => '関数グラフを描画';
+
+  @override
+  String get homeAnkiDescription => '間隔反復でカードを復習';
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -25677,4 +25707,34 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get chatNoTextMessage => 'テキストなし';
+
+  @override
+  String get homeToolsGridView => 'グリッド表示';
+
+  @override
+  String get homeToolsListView => 'リスト表示';
+
+  @override
+  String get homeOcrDescription => '写真やスキャン画像から文字を抽出';
+
+  @override
+  String get homeAsrDescription => '音声を文字に書き起こす';
+
+  @override
+  String get homeWebDownloadDescription => 'ウェブページの動画や音声をダウンロード';
+
+  @override
+  String get homeAudioSeparationDescription => '動画から音声トラックを抽出';
+
+  @override
+  String get homeTtsDescription => '入力した文章を読み上げ';
+
+  @override
+  String get homeChartsDescription => 'Mermaidで図を作成';
+
+  @override
+  String get homeMathDescription => '関数グラフを描画';
+
+  @override
+  String get homeAnkiDescription => '間隔反復でカードを復習';
 }

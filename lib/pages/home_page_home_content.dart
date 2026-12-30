@@ -133,7 +133,7 @@ extension _HomePageHomeContentExt on _HomePageState {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(children: [
+                Row(textDirection: TextDirection.ltr, children: [
                   Icon(Icons.auto_awesome, color: theme.colorScheme.primary),
                   const SizedBox(width: 8),
                   Expanded(
@@ -141,6 +141,8 @@ extension _HomePageHomeContentExt on _HomePageState {
                           maxLines: 1,
                           style: theme.textTheme.headlineSmall
                               ?.copyWith(fontWeight: FontWeight.bold))),
+                  const SizedBox(width: 8),
+                  _buildToolsViewToggle(),
                 ]),
                 SizedBox(height: gap),
                 LayoutBuilder(builder: (context, constraints) {
@@ -189,51 +191,106 @@ extension _HomePageHomeContentExt on _HomePageState {
     );
   }
 
+  Widget _buildToolsViewToggle() {
+    final strings = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final icons = [Icons.grid_view_rounded, Icons.format_list_bulleted_rounded];
+    final labels = [strings.homeToolsGridView, strings.homeToolsListView];
+    return Material(
+      color: theme.colorScheme.surfaceContainer,
+      borderRadius: BorderRadius.circular(24),
+      child: Padding(
+        padding: const EdgeInsets.all(3),
+        child: Row(textDirection: TextDirection.ltr,
+            mainAxisSize: MainAxisSize.min, children: [
+          for (var index = 0; index < 2; index++)
+            Semantics(
+              button: true,
+              selected: _toolsListView == (index == 1),
+              label: labels[index],
+              child: Tooltip(
+                message: labels[index],
+                child: InkWell(
+                  key: ValueKey(index == 0
+                      ? 'home-tools-grid-view'
+                      : 'home-tools-list-view'),
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: () => _setToolsListView(index == 1),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: _toolsListView == (index == 1)
+                          ? theme.colorScheme.onSurface.withValues(alpha: 0.11)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Icon(icons[index],
+                        size: 20,
+                        color: theme.colorScheme.onSurfaceVariant),
+                  ),
+                ),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+
   // Keep a single scrollable so drags starting on tools scroll the whole page.
   Widget _buildTools(int columns,
       {required bool wide, required bool compact, required double cellWidth}) {
     final strings = AppLocalizations.of(context)!;
     final tools = [
-      (Icons.text_snippet, strings.homeOcrTitle, Colors.teal, const OcrPage()),
+      (Icons.text_snippet, strings.homeOcrTitle, strings.homeOcrDescription,
+        Colors.teal, const OcrPage()),
       (
         Icons.multitrack_audio,
         strings.homeAsrTitle,
+        strings.homeAsrDescription,
         Colors.deepPurple,
         const AsrPage()
       ),
       (
         Icons.language,
         strings.homeWebDownloadTitle,
+        strings.homeWebDownloadDescription,
         Colors.purple,
         const CatCatchPage()
       ),
       (
         Icons.music_note,
         strings.homeAudioSeparationTitle,
+        strings.homeAudioSeparationDescription,
         Colors.indigo,
         const AudioSeparationPage()
       ),
       (
         Icons.record_voice_over,
         strings.homeTtsTitle,
+        strings.homeTtsDescription,
         Colors.cyan,
         const TTSCreatePage()
       ),
       (
         Icons.account_tree,
         strings.homeChartsTitle,
+        strings.homeChartsDescription,
         Colors.orange,
         const MermaidChartPage()
       ),
       (
         Icons.functions,
         strings.homeMathTitle,
+        strings.homeMathDescription,
         Colors.blue,
         const MathDrawingPage()
       ),
       (
         Icons.auto_stories,
         strings.homeAnkiTitle,
+        strings.homeAnkiDescription,
         Colors.blueGrey,
         const AnkiDroidPage()
       ),
@@ -243,6 +300,28 @@ extension _HomePageHomeContentExt on _HomePageState {
         ? theme.colorScheme.surfaceContainer
         : theme.colorScheme.surfaceContainerLowest;
     final radius = BorderRadius.circular(16);
+    if (_toolsListView) {
+      return Material(
+        color: surface,
+        borderRadius: radius,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Column(
+            children: [
+              for (var index = 0; index < tools.length; index++) ...[
+                if (index > 0)
+                  Divider(
+                    height: 1,
+                    indent: 48,
+                    color: theme.colorScheme.outlineVariant.withValues(alpha: 0.55),
+                  ),
+                _buildToolListRow(tools[index], wide: wide),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
     // Reserve at least three scaled ems beside the icon. If the rail
     // leaves less room, stack the contents without changing the columns.
     final em = MediaQuery.textScalerOf(context)
@@ -250,7 +329,7 @@ extension _HomePageHomeContentExt on _HomePageState {
     const horizontalInsets = 2 * (6 + 8) + 36 + 8;
     final inline = compact && cellWidth >= horizontalInsets + 3 * em;
     Widget tile(int index) {
-      final (icon, label, accent, page) = tools[index];
+      final (icon, label, _, accent, page) = tools[index];
       final color = theme.brightness == Brightness.dark
           ? accent.shade200
           : accent.shade800;
@@ -325,6 +404,53 @@ extension _HomePageHomeContentExt on _HomePageState {
             padding: const EdgeInsets.symmetric(vertical: 8), child: grid));
   }
 
+  Widget _buildToolListRow(
+      (IconData, String, String, MaterialColor, Widget) tool,
+      {required bool wide}) {
+    final (icon, label, description, accent, page) = tool;
+    final theme = Theme.of(context);
+    final color = theme.brightness == Brightness.dark
+        ? accent.shade200
+        : accent.shade800;
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: () => Navigator.push(
+          context, MaterialPageRoute(builder: (_) => page)),
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: wide ? 9 : 8, horizontal: 2),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, color: color, size: 20),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(label,
+                    softWrap: true,
+                    style: theme.textTheme.labelLarge
+                        ?.copyWith(color: theme.colorScheme.onSurface)),
+                const SizedBox(height: 1),
+                Text(description,
+                    softWrap: true,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant)),
+              ],
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+
   Widget _buildTaskFlowCard(BuildContext context,
       {required bool showShortcuts}) {
     final theme = Theme.of(context);
@@ -339,7 +465,7 @@ extension _HomePageHomeContentExt on _HomePageState {
         constraints: const BoxConstraints(minHeight: 60),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Row(children: [
-          Icon(Icons.account_tree, size: 22, color: cs.onPrimaryContainer),
+          Icon(Icons.account_tree, size: 22, color: cs.onSurfaceVariant),
           const SizedBox(width: 10),
           Expanded(
             child: Wrap(
@@ -351,23 +477,31 @@ extension _HomePageHomeContentExt on _HomePageState {
                   AppLocalizations.of(context)!.homeTaskFlowTitle,
                   maxLines: 2,
                   style: theme.textTheme.titleMedium?.copyWith(
-                      color: cs.onPrimaryContainer,
+                      color: cs.onSurface,
                       fontWeight: FontWeight.bold),
                 ),
-                ConstrainedText('${flows.length}',
-                    maxLines: 1,
-                    style: theme.textTheme.titleMedium
-                        ?.copyWith(color: cs.onPrimaryContainer)),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: cs.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: ConstrainedText('${flows.length}',
+                      maxLines: 1,
+                      style: theme.textTheme.labelMedium
+                          ?.copyWith(color: cs.onSurfaceVariant)),
+                ),
               ],
             ),
           ),
           const SizedBox(width: 4),
-          Icon(Icons.chevron_right, color: cs.onPrimaryContainer, size: 20),
+          Icon(Icons.chevron_right, color: cs.onSurfaceVariant, size: 20),
         ]),
       ),
     );
     return Material(
-      color: cs.primaryContainer,
+      color: cs.surfaceContainer,
       borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: !showShortcuts || shortcuts.isEmpty
@@ -379,7 +513,7 @@ extension _HomePageHomeContentExt on _HomePageState {
                     height: 1,
                     indent: 16,
                     endIndent: 16,
-                    color: cs.onPrimaryContainer.withValues(alpha: 0.12)),
+                    color: cs.outlineVariant.withValues(alpha: 0.55)),
                 InkWell(
                   onTap: () => Navigator.push(
                       context,
@@ -394,9 +528,9 @@ extension _HomePageHomeContentExt on _HomePageState {
                             child: ConstrainedText(flow.name,
                                 maxLines: 1,
                                 style: theme.textTheme.bodyMedium
-                                    ?.copyWith(color: cs.onPrimaryContainer))),
+                                    ?.copyWith(color: cs.onSurfaceVariant))),
                         Icon(Icons.play_arrow,
-                            size: 20, color: cs.onPrimaryContainer),
+                            size: 20, color: cs.onSurfaceVariant),
                       ])),
                 ),
               ],

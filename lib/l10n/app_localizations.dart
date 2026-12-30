@@ -21899,6 +21899,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No text'**
   String get chatNoTextMessage;
+
+  /// No description provided for @homeToolsGridView.
+  ///
+  /// In en, this message translates to:
+  /// **'Grid view'**
+  String get homeToolsGridView;
+
+  /// No description provided for @homeToolsListView.
+  ///
+  /// In en, this message translates to:
+  /// **'List view'**
+  String get homeToolsListView;
+
+  /// No description provided for @homeOcrDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Read text from photos and scans'**
+  String get homeOcrDescription;
+
+  /// No description provided for @homeAsrDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribe audio recordings'**
+  String get homeAsrDescription;
+
+  /// No description provided for @homeWebDownloadDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Download video or audio from a web page'**
+  String get homeWebDownloadDescription;
+
+  /// No description provided for @homeAudioSeparationDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Extract the soundtrack from a video'**
+  String get homeAudioSeparationDescription;
+
+  /// No description provided for @homeTtsDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Read written text aloud'**
+  String get homeTtsDescription;
+
+  /// No description provided for @homeChartsDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Build diagrams with Mermaid'**
+  String get homeChartsDescription;
+
+  /// No description provided for @homeMathDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Plot functions on a graph'**
+  String get homeMathDescription;
+
+  /// No description provided for @homeAnkiDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Review cards with spaced repetition'**
+  String get homeAnkiDescription;
 }
 
 class _AppLocalizationsDelegate

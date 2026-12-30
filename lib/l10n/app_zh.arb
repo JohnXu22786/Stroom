@@ -7610,5 +7610,15 @@
   "chatJumpNext": "下一条消息",
   "chatJumpLast": "最后一条消息",
   "chatJumpLoadFailed": "无法加载消息记录，请重试。",
-  "chatNoTextMessage": "无文本"
+  "chatNoTextMessage": "无文本",
+  "homeToolsGridView": "网格视图",
+  "homeToolsListView": "列表视图",
+  "homeOcrDescription": "从图片和扫描件中提取文字",
+  "homeAsrDescription": "将音频转录为文字",
+  "homeWebDownloadDescription": "下载网页中的音视频",
+  "homeAudioSeparationDescription": "从视频中提取音轨",
+  "homeTtsDescription": "将文字转换为语音",
+  "homeChartsDescription": "使用 Mermaid 创建图表",
+  "homeMathDescription": "绘制数学函数曲线",
+  "homeAnkiDescription": "通过间隔重复辅助记忆"
 }

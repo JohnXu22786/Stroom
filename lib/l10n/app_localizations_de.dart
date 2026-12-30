@@ -13371,6 +13371,39 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get chatNoTextMessage => 'Kein Text';
+
+  @override
+  String get homeToolsGridView => 'Rasteransicht';
+
+  @override
+  String get homeToolsListView => 'Listenansicht';
+
+  @override
+  String get homeOcrDescription => 'Text aus Fotos und Scans lesen';
+
+  @override
+  String get homeAsrDescription => 'Audioaufnahmen transkribieren';
+
+  @override
+  String get homeWebDownloadDescription =>
+      'Videos oder Audios von Webseiten laden';
+
+  @override
+  String get homeAudioSeparationDescription =>
+      'Tonspur aus einem Video extrahieren';
+
+  @override
+  String get homeTtsDescription => 'Geschriebenen Text vorlesen';
+
+  @override
+  String get homeChartsDescription => 'Diagramme mit Mermaid erstellen';
+
+  @override
+  String get homeMathDescription => 'Funktionen im Diagramm darstellen';
+
+  @override
+  String get homeAnkiDescription =>
+      'Karteikarten mit Wiederholungsabständen lernen';
 }
 
 /// The translations for German, as used in Germany (`de_DE`).
@@ -26739,4 +26772,37 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
 
   @override
   String get chatNoTextMessage => 'Kein Text';
+
+  @override
+  String get homeToolsGridView => 'Rasteransicht';
+
+  @override
+  String get homeToolsListView => 'Listenansicht';
+
+  @override
+  String get homeOcrDescription => 'Text aus Fotos und Scans lesen';
+
+  @override
+  String get homeAsrDescription => 'Audioaufnahmen transkribieren';
+
+  @override
+  String get homeWebDownloadDescription =>
+      'Videos oder Audios von Webseiten laden';
+
+  @override
+  String get homeAudioSeparationDescription =>
+      'Tonspur aus einem Video extrahieren';
+
+  @override
+  String get homeTtsDescription => 'Geschriebenen Text vorlesen';
+
+  @override
+  String get homeChartsDescription => 'Diagramme mit Mermaid erstellen';
+
+  @override
+  String get homeMathDescription => 'Funktionen im Diagramm darstellen';
+
+  @override
+  String get homeAnkiDescription =>
+      'Karteikarten mit Wiederholungsabständen lernen';
 }

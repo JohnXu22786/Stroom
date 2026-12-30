@@ -13368,6 +13368,39 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get chatNoTextMessage => 'Sem texto';
+
+  @override
+  String get homeToolsGridView => 'Vista em grade';
+
+  @override
+  String get homeToolsListView => 'Vista em lista';
+
+  @override
+  String get homeOcrDescription =>
+      'Extraia texto de fotos e documentos digitalizados';
+
+  @override
+  String get homeAsrDescription => 'Transcreva gravações de áudio';
+
+  @override
+  String get homeWebDownloadDescription =>
+      'Baixe vídeos ou áudios de uma página da web';
+
+  @override
+  String get homeAudioSeparationDescription =>
+      'Extraia a faixa de áudio de um vídeo';
+
+  @override
+  String get homeTtsDescription => 'Leia textos em voz alta';
+
+  @override
+  String get homeChartsDescription => 'Crie diagramas com Mermaid';
+
+  @override
+  String get homeMathDescription => 'Trace funções em um gráfico';
+
+  @override
+  String get homeAnkiDescription => 'Revise cartões com repetição espaçada';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -26734,4 +26767,37 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get chatNoTextMessage => 'Sem texto';
+
+  @override
+  String get homeToolsGridView => 'Vista em grade';
+
+  @override
+  String get homeToolsListView => 'Vista em lista';
+
+  @override
+  String get homeOcrDescription =>
+      'Extraia texto de fotos e documentos digitalizados';
+
+  @override
+  String get homeAsrDescription => 'Transcreva gravações de áudio';
+
+  @override
+  String get homeWebDownloadDescription =>
+      'Baixe vídeos ou áudios de uma página da web';
+
+  @override
+  String get homeAudioSeparationDescription =>
+      'Extraia a faixa de áudio de um vídeo';
+
+  @override
+  String get homeTtsDescription => 'Leia textos em voz alta';
+
+  @override
+  String get homeChartsDescription => 'Crie diagramas com Mermaid';
+
+  @override
+  String get homeMathDescription => 'Trace funções em um gráfico';
+
+  @override
+  String get homeAnkiDescription => 'Revise cartões com repetição espaçada';
 }

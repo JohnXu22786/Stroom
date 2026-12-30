@@ -7593,5 +7593,15 @@
   "chatJumpNext": "التالي",
   "chatJumpLast": "الأخير",
   "chatJumpLoadFailed": "تعذر تحميل سجل الرسائل. حاول مرة أخرى.",
-  "chatNoTextMessage": "لا يوجد نص"
+  "chatNoTextMessage": "لا يوجد نص",
+  "homeToolsGridView": "عرض شبكي",
+  "homeToolsListView": "عرض قائمة",
+  "homeOcrDescription": "استخراج النص من الصور والمستندات الممسوحة ضوئيًا",
+  "homeAsrDescription": "نسخ التسجيلات الصوتية إلى نص",
+  "homeWebDownloadDescription": "تنزيل الفيديو أو الصوت من صفحة ويب",
+  "homeAudioSeparationDescription": "استخراج المسار الصوتي من فيديو",
+  "homeTtsDescription": "قراءة النص المكتوب بصوت عالٍ",
+  "homeChartsDescription": "إنشاء مخططات باستخدام Mermaid",
+  "homeMathDescription": "رسم الدوال على مخطط",
+  "homeAnkiDescription": "مراجعة البطاقات بالتكرار المتباعد"
 }

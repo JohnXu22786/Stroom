@@ -13399,6 +13399,39 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get chatNoTextMessage => 'Sin texto';
+
+  @override
+  String get homeToolsGridView => 'Vista de cuadrícula';
+
+  @override
+  String get homeToolsListView => 'Vista de lista';
+
+  @override
+  String get homeOcrDescription =>
+      'Extrae texto de fotos y documentos escaneados';
+
+  @override
+  String get homeAsrDescription => 'Transcribe grabaciones de audio';
+
+  @override
+  String get homeWebDownloadDescription =>
+      'Descarga vídeos o audio de una página web';
+
+  @override
+  String get homeAudioSeparationDescription =>
+      'Extrae la pista de audio de un vídeo';
+
+  @override
+  String get homeTtsDescription => 'Lee texto en voz alta';
+
+  @override
+  String get homeChartsDescription => 'Crea diagramas con Mermaid';
+
+  @override
+  String get homeMathDescription => 'Representa funciones en una gráfica';
+
+  @override
+  String get homeAnkiDescription => 'Repasa tarjetas con repetición espaciada';
 }
 
 /// The translations for Spanish Castilian, as used in Spain (`es_ES`).
@@ -26797,4 +26830,37 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
 
   @override
   String get chatNoTextMessage => 'Sin texto';
+
+  @override
+  String get homeToolsGridView => 'Vista de cuadrícula';
+
+  @override
+  String get homeToolsListView => 'Vista de lista';
+
+  @override
+  String get homeOcrDescription =>
+      'Extrae texto de fotos y documentos escaneados';
+
+  @override
+  String get homeAsrDescription => 'Transcribe grabaciones de audio';
+
+  @override
+  String get homeWebDownloadDescription =>
+      'Descarga vídeos o audio de una página web';
+
+  @override
+  String get homeAudioSeparationDescription =>
+      'Extrae la pista de audio de un vídeo';
+
+  @override
+  String get homeTtsDescription => 'Lee texto en voz alta';
+
+  @override
+  String get homeChartsDescription => 'Crea diagramas con Mermaid';
+
+  @override
+  String get homeMathDescription => 'Representa funciones en una gráfica';
+
+  @override
+  String get homeAnkiDescription => 'Repasa tarjetas con repetición espaciada';
 }
