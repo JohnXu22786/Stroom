@@ -663,6 +663,15 @@ void main() {
     expect(
         find.byKey(const ValueKey('catcatch_shared-child-id')), findsOneWidget);
     expect(find.byKey(const ValueKey('bg_shared-child-id')), findsOneWidget);
+    expect(
+      tester
+          .widget<CatCatchTaskCard>(
+            find.byKey(const ValueKey('catcatch_shared-child-id')),
+          )
+          .viewState!
+          .expanded,
+      isFalse,
+    );
     expect(tester.takeException(), isNull);
   });
 

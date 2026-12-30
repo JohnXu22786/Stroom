@@ -1198,7 +1198,9 @@ class _ExpandedContent extends ConsumerWidget {
       'catcatch' => _buildCatCatchCard(subTask, catcatchTasks, cs, strings),
       'background' =>
         _buildBackgroundCard(subTask, backgroundTasks, cs, strings),
-      'synthesis' => _buildSynthesisCard(subTask, synthesisTasks, cs, strings),
+      'synthesis' ||
+      'tts' =>
+        _buildSynthesisCard(subTask, synthesisTasks, cs, strings),
       _ => _buildFallbackCard(subTask, cs, strings),
     };
     return card;
@@ -1242,10 +1244,12 @@ class _ExpandedContent extends ConsumerWidget {
               viewState: catCatchCardViewStates.putIfAbsent(
                 child.id,
                 () => CatCatchTaskCardViewState()
-                  ..initialized = child.id == initialTaskId ||
-                      child.status == catcatch.TaskStatus.running
-                  ..expanded = child.id == initialTaskId ||
-                      child.status == catcatch.TaskStatus.running,
+                  ..initialized =
+                      _isInitialTask(child.id, NotificationSource.catCatch) ||
+                          child.status == catcatch.TaskStatus.running
+                  ..expanded =
+                      _isInitialTask(child.id, NotificationSource.catCatch) ||
+                          child.status == catcatch.TaskStatus.running,
               ),
               now: now,
             ),
@@ -1276,10 +1280,12 @@ class _ExpandedContent extends ConsumerWidget {
           viewState: catCatchCardViewStates.putIfAbsent(
             task.id,
             () => CatCatchTaskCardViewState()
-              ..initialized = task.id == initialTaskId ||
-                  task.status == catcatch.TaskStatus.running
-              ..expanded = task.id == initialTaskId ||
-                  task.status == catcatch.TaskStatus.running,
+              ..initialized =
+                  _isInitialTask(task.id, NotificationSource.catCatch) ||
+                      task.status == catcatch.TaskStatus.running
+              ..expanded =
+                  _isInitialTask(task.id, NotificationSource.catCatch) ||
+                      task.status == catcatch.TaskStatus.running,
           ),
           now: now,
         ),

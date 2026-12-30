@@ -20,9 +20,13 @@ import '../../widgets/constrained_text.dart';
 // =============================================================================
 
 bool flowSubTaskMatchesType(FlowSubTask step, String taskType) =>
-    taskType == 'background'
-        ? step.subTaskType == 'background' || step.subTaskType == 'chat'
-        : step.subTaskType == taskType;
+    switch (taskType) {
+      'background' =>
+        step.subTaskType == 'background' || step.subTaskType == 'chat',
+      'synthesis' =>
+        step.subTaskType == 'synthesis' || step.subTaskType == 'tts',
+      _ => step.subTaskType == taskType,
+    };
 
 Set<String> flowSubTaskTaskIds(FlowSubTask step) => {
       if (step.subTaskId.isNotEmpty) step.subTaskId,
@@ -504,6 +508,7 @@ Future<void> removeFlowChildTasksPersisted(
                 .whereType<String>(),
           );
         case 'synthesis':
+        case 'tts':
           if (subTask.subTaskId.startsWith('pending_')) continue;
           synthesisToRemove.add(subTask.subTaskId);
         default:
@@ -579,6 +584,7 @@ void removeFlowSubTaskTasksCore(
           }
         }
       case 'synthesis':
+      case 'tts':
         if (st.subTaskId.startsWith('pending_')) continue;
         removeSynthesis(st.subTaskId);
       default: // 'background' (including legacy 'chat' records)
