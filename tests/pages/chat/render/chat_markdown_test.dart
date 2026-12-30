@@ -23,12 +23,16 @@ import 'package:stroom/pages/chat/render/source_selection.dart';
 Widget host(String data, {bool streaming = false, ChatSearch? search}) =>
     MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
-        home: Scaffold(
+        home: MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: Scaffold(
             body: SizedBox(
                 width: 340,
                 child: SingleChildScrollView(
                     child: ChatMarkdown(
-                        data: data, streaming: streaming, search: search)))));
+                        data: data, streaming: streaming, search: search))),
+          ),
+        ));
 
 void main() {
   const reference =
@@ -680,6 +684,85 @@ void main() {
     expect(preview.displayFragments.first, 'start');
     expect(preview.exceedsBudget, isTrue);
   });
+  test('preview cadence does not downgrade equal-length Markdown early', () {
+    final preview = LiveMarkdownPreview('');
+    for (var i = 0; i < 100; i++) {
+      preview.append('a', sequence: i);
+    }
+    expect(preview.length, 100);
+    expect(preview.exceedsBudget, isFalse);
+  });
+  test('streaming cursor is opt-in for prepared source', () {
+    final plain = ChatMarkdown.prepareSource('hello', streaming: true);
+    expect(plain, isNot(contains('\uE000')));
+    final withCursor = ChatMarkdown.prepareSource(
+      'hello',
+      streaming: true,
+      showCursor: true,
+    );
+    expect(withCursor, contains('\uE000'));
+  });
+  testWidgets('streaming Markdown table renders one breathing cursor', (
+    tester,
+  ) async {
+    await tester.pumpWidget(host('| A |\n|---|\n| B |', streaming: true));
+    await tester.pump();
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget.runtimeType.toString() == '_StreamingCursor',
+      ),
+      findsOneWidget,
+    );
+    final cursor = find.byWidgetPredicate(
+      (widget) => widget.runtimeType.toString() == '_StreamingCursor',
+    );
+    expect(
+      tester.getRect(cursor).bottom,
+      lessThan(tester.getRect(find.byIcon(Icons.copy)).top),
+    );
+  });
+  testWidgets('open streaming code keeps the cursor outside copied source', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      host('```dart\nfinal answer = 42;', streaming: true),
+    );
+    await tester.pump();
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget.runtimeType.toString() == '_StreamingCursor',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<GptMarkdown>(find.byType(GptMarkdown)).data,
+      isNot(contains('\uE000')),
+    );
+  });
+  testWidgets('pending display math keeps the cursor outside its source', (
+    tester,
+  ) async {
+    await tester.pumpWidget(host(r'$$x+1', streaming: true));
+    await tester.pump();
+    expect(find.byType(MathSource), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget.runtimeType.toString() == '_StreamingCursor',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<GptMarkdown>(find.byType(GptMarkdown)).data,
+      isNot(contains('\uE000')),
+    );
+  });
+  testWidgets('unchanged Markdown reuses its parsed child', (tester) async {
+    await tester.pumpWidget(host('stable reply'));
+    final first = tester.widget<GptMarkdown>(find.byType(GptMarkdown));
+    await tester.pumpWidget(host('stable reply'));
+    final second = tester.widget<GptMarkdown>(find.byType(GptMarkdown));
+    expect(identical(first, second), isTrue);
+  });
   testWidgets('preview copy sends literal Markdown to system clipboard',
       (tester) async {
     await tester.pumpWidget(host('test'));
@@ -850,9 +933,11 @@ void main() {
     }
     await tester.pumpWidget(MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
-        home: Scaffold(
-            body: ChatMarkdown(
-                data: '', livePreview: preview, streaming: true))));
+        home: MediaQuery(
+            data: const MediaQueryData(disableAnimations: true),
+            child: Scaffold(
+                body: ChatMarkdown(
+                    data: '', livePreview: preview, streaming: true)))));
     await tester.pumpAndSettle();
     expect(preview.exceedsBudget, isFalse);
     expect(find.byType(GptMarkdown), findsOneWidget);
@@ -1805,4 +1890,28 @@ void main() {
     expect(find.byType(MathFormula), findsOneWidget);
     expect(find.byIcon(Icons.fullscreen), findsOneWidget);
   });
+  testWidgets('rounded block selections follow the visible card corners',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      home: Scaffold(
+        body: SelectionArea(
+          child: ChatMarkdown(data: '```text\nhello\n```'),
+        ),
+      ),
+    ));
+
+    final atom = tester.widget<SourceAtom>(find.byType(SourceAtom).first);
+    expect(atom.selectionBorderRadius, BorderRadius.circular(8));
+
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      home: Scaffold(
+        body: SelectionArea(child: ChatMarkdown(data: r'$x$')),
+      ),
+    ));
+    final formulaAtom = tester.widget<SourceAtom>(find.byType(SourceAtom).first);
+    expect(formulaAtom.selectionBorderRadius, isNull);
+  });
+
 }

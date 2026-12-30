@@ -299,6 +299,7 @@ extension _ChatPageUiExt on _ChatPageState {
                         Row(
                           children: [
                             PopupMenuButton<int>(
+                              clipBehavior: Clip.antiAlias,
                               tooltip: l.chatJumpMessages,
                               initialValue: roleFilter,
                               onSelected: selectRoleFilter,
@@ -488,6 +489,11 @@ extension _ChatPageUiExt on _ChatPageState {
                                           : l.chatNoTextMessage;
                                       return ListTile(
                                         dense: true,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
+                                        ),
                                         selected:
                                             message.id == selectedMessageId ||
                                             message.id == _jumpTargetMessageId,
@@ -2493,6 +2499,7 @@ extension _ChatPageUiExt on _ChatPageState {
       child: Builder(
         builder: (anchor) => InkWell(
           key: const ValueKey('chat-title'),
+          borderRadius: BorderRadius.circular(12),
           onTap: () => revealTitle(anchor),
           onLongPress: () => setState(() => _developerMode = !_developerMode),
           child: ConstrainedBox(
@@ -2612,6 +2619,7 @@ extension _ChatPageUiExt on _ChatPageState {
           ),
           if (conversation == null)
             PopupMenuButton<String>(
+              clipBehavior: Clip.antiAlias,
               key: const ValueKey('chat-more'),
               tooltip: l.assistantMoreActions,
               iconColor: cs.primary,

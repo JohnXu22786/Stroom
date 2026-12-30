@@ -225,7 +225,8 @@ void showModelPanel({
                                 elevation: elevation,
                                 color: Colors.transparent,
                                 shadowColor: Colors.black26,
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(12),
+                                clipBehavior: Clip.antiAlias,
                                 child: child,
                               );
                             },
@@ -239,6 +240,7 @@ void showModelPanel({
                             padding: const EdgeInsets.only(bottom: 4),
                             child: Card(
                               elevation: 0,
+                              clipBehavior: Clip.antiAlias,
                               color: isSelected
                                   ? cs.primaryContainer
                                   : cs.surfaceContainerHighest.withValues(
@@ -442,6 +444,9 @@ void showToolsPanel({
                                     ),
                               borderRadius: BorderRadius.circular(8),
                               child: SwitchListTile(
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
                                 dense: true,
                                 // M3 ListTile 默认 contentPadding 为
                                 // start 16 / end 24，导致开关比文字更远离

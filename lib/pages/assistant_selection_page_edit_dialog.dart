@@ -150,7 +150,7 @@ Future<void> showAssistantFullEditDialog(
     ...effectiveSkillIds,
     ...assistant.skillIds.where(lockedSkillIds.contains),
     ...preservedMissingIds,
-  }.toList();
+  }.where((id) => !BuiltinSkills.contains(id)).toList();
   final nameController = TextEditingController(text: assistant.name);
   final promptController = TextEditingController(text: assistant.prompt);
   String selectedEmoji = assistant.emoji;

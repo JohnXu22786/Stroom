@@ -2,7 +2,7 @@
 /// same update/size budget as incremental Markdown streaming.
 class LiveMarkdownPreview {
   static const int _maxFragments = 32;
-  static const int _maxUpdates = 64;
+  static const int _maxUpdates = 400;
   static const int maxLength = 16 * 1024;
   static const int previewHalfLength = maxLength ~/ 2;
   static const String _omissionMarker = '\n…\n';
@@ -42,8 +42,7 @@ class LiveMarkdownPreview {
       );
   }
 
-  // The new Markdown engine caches settled blocks between appends.
-  // Use the update-count fallback only for a single growing paragraph.
+  // Keep the safety ceiling independent of the faster UI publication cadence.
   bool get exceedsBudget =>
       length > maxLength ||
       (updates > _maxUpdates && !fragments.any((s) => s.contains('\n')));

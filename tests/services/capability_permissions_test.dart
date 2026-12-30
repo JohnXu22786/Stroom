@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/models/assistant.dart';
 import 'package:stroom/providers/provider_config.dart';
+import 'package:stroom/services/builtin_skills.dart';
 import 'package:stroom/services/capability_permissions.dart';
 import 'package:stroom/services/skill_library.dart';
 
@@ -51,6 +52,7 @@ void main() {
         legacy.id,
         added.id,
         kIntelligentUiCapabilityId,
+        kChemicalStructureSkillId,
       });
       final off = (await store.read()).copyWith(skillsEnabled: false);
       await store.write(off);

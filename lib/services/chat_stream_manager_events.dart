@@ -1,6 +1,38 @@
 part of 'chat_stream_manager.dart';
 
 extension _ChatStreamManagerEventsExt on ChatStreamManager {
+  void _flushTextDelta(_ConversationStreamState state, String convId) {
+    state.textFlushTimer?.cancel();
+    state.textFlushTimer = null;
+    final textDelta = state.takeTextDelta();
+    if (textDelta.isEmpty) return;
+    state.lastTextUpdate = DateTime.now();
+    _pushToProvider(
+      convId,
+      streamingTextAppendProvider,
+      StreamingTextAppend(
+        sequence: state.nextTextUpdateSequence,
+        chunkIndex: state.currentTextChunkIndex,
+        text: textDelta,
+        hasMarkdownSyntax: state.currentChunkHasMarkdownSyntax,
+      ),
+    );
+  }
+
+  void _scheduleTextFlush(_ConversationStreamState state, String convId) {
+    if (state.textFlushTimer != null) return;
+    final remaining = ChatStreamManager._textThrottle -
+        DateTime.now().difference(state.lastTextUpdate);
+    state.textFlushTimer = Timer(
+      remaining.isNegative ? Duration.zero : remaining,
+      () {
+        state.textFlushTimer = null;
+        if (!identical(_streams[convId], state)) return;
+        _flushTextDelta(state, convId);
+      },
+    );
+  }
+
   /// Dispatches a single stream [event] into [state], updating the
   /// per-conversation accumulators and pushing throttled provider updates.
   void _handleStreamEvent(
@@ -15,25 +47,15 @@ extension _ChatStreamManagerEventsExt on ChatStreamManager {
           _pushToProvider(convId, streamingHasFirstTokenProvider, true);
         }
         if (!e.alreadyAccumulated) state.appendText(e.text);
-        // 节流：最长200ms更新一次 provider
+        // Flush the first text immediately, then coalesce with a short
+        // cadence and a trailing timer so a quiet tail is still visible.
         final now = DateTime.now();
-        if (now.difference(state.lastTextUpdate) >=
+        if (state._currentTextAppendCount == 0 ||
+            now.difference(state.lastTextUpdate) >=
             ChatStreamManager._textThrottle) {
-          state.lastTextUpdate = now;
-          final hasMarkdownSyntax = state.currentChunkHasMarkdownSyntax;
-          final textDelta = state.takeTextDelta();
-          if (textDelta.isNotEmpty) {
-            _pushToProvider(
-              convId,
-              streamingTextAppendProvider,
-              StreamingTextAppend(
-                sequence: state.nextTextUpdateSequence,
-                chunkIndex: state.currentTextChunkIndex,
-                text: textDelta,
-                hasMarkdownSyntax: hasMarkdownSyntax,
-              ),
-            );
-          }
+          _flushTextDelta(state, convId);
+        } else {
+          _scheduleTextFlush(state, convId);
         }
 
       case GeneratedImageEvent e:
@@ -59,20 +81,11 @@ extension _ChatStreamManagerEventsExt on ChatStreamManager {
         // Drain the last visible text delta before sealing this round. The
         // service waits for this event before building the tool-chain message
         // or requesting the next round.
-        final pendingText = state.takeTextDelta();
-        if (pendingText.isNotEmpty) {
-          final hasMarkdownSyntax = state.currentChunkHasMarkdownSyntax;
-          _pushToProvider(
-            convId,
-            streamingTextAppendProvider,
-            StreamingTextAppend(
-              sequence: state.nextTextUpdateSequence,
-              chunkIndex: state.currentTextChunkIndex,
-              text: pendingText,
-              hasMarkdownSyntax: hasMarkdownSyntax,
-            ),
-          );
-          if (hasMarkdownSyntax) {
+        final hadPendingText = state._pendingTextDelta.isNotEmpty;
+        final pendingHadMarkdown = state.currentChunkHasMarkdownSyntax;
+        _flushTextDelta(state, convId);
+        if (hadPendingText) {
+          if (pendingHadMarkdown) {
             // The text-section snapshot includes this drained tail. Publish
             // the delta first so the live segment cannot append it twice.
             _pushToProvider(
@@ -106,6 +119,7 @@ extension _ChatStreamManagerEventsExt on ChatStreamManager {
         e.onDelivered?.call();
 
       case ToolCallStartEvent e:
+        _flushTextDelta(state, convId);
         final toolCallData = ToolCallData(
           id: e.toolCall.id,
           name: e.toolCall.name,

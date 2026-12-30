@@ -1083,6 +1083,9 @@ class _ChatPageState extends ConsumerState<ChatPage>
                   ),
                 )
               : Stack(
+                  // The offstage transcript otherwise reports zero width while
+                  // positioning, collapsing the loading overlay with it.
+                  fit: StackFit.expand,
                   children: [
                     Visibility(
                       // While the initial positioning pass runs the list is

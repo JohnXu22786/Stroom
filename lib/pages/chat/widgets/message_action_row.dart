@@ -165,6 +165,7 @@ class MessageActionRow extends StatelessWidget {
         constraints: modalBottomSheetWidthConstraints(context),
         useSafeArea: true,
         isScrollControlled: true,
+        clipBehavior: Clip.antiAlias,
         builder: (context) => ConstrainedBox(
               constraints: BoxConstraints(
                   maxHeight:

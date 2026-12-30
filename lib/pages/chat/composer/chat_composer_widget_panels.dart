@@ -520,6 +520,7 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(24),
                     ),
+                    clipBehavior: Clip.antiAlias,
                     constraints: BoxConstraints(
                       maxWidth: width,
                       maxHeight: (constraints.maxHeight * .72).clamp(

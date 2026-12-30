@@ -322,6 +322,7 @@ class _PreviewState extends State<_Preview> {
                         onPressed: _fullscreen,
                       ),
                       PopupMenuButton<String>(
+                        clipBehavior: Clip.antiAlias,
                         tooltip: MaterialLocalizations.of(context).showMenuTooltip,
                         icon: const Icon(Icons.more_horiz, size: 22),
                         onSelected: (action) {

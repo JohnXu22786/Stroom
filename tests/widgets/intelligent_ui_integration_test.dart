@@ -36,6 +36,51 @@ void main() {
     );
   });
 
+  testWidgets('OpenUI adds one gap only between visible blocks', (
+    tester,
+  ) async {
+    Future<void> show(String text, {bool streaming = false}) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: IntelligentUiScope(
+                scopeId: 'gap',
+                enabled: true,
+                onSubmit: (_) {},
+                child: ChatMarkdown(data: text, streaming: streaming),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    final cards = find.byType(IntelligentUiBlock);
+    final markdown = find.byType(ChatMarkdown);
+    await show('Before\n\n$block\n\n### After');
+    final card = tester.getRect(cards);
+    expect(card.top - tester.getRect(markdown.at(1)).bottom, 16);
+    expect(tester.getRect(markdown.last).top - card.bottom, 16);
+
+    await show('$block\n\n$block');
+    final first = tester.getRect(cards.first);
+    final last = tester.getRect(cards.last);
+    expect(last.top - first.bottom, 16);
+    expect(tester.getRect(markdown).top, first.top);
+    expect(tester.getRect(markdown).bottom, last.bottom);
+
+    await show(block);
+    expect(tester.getRect(markdown), tester.getRect(cards));
+    await show('Before\n\n```openui\n$program', streaming: true);
+    expect(
+      tester.getRect(cards).top - tester.getRect(markdown.last).bottom,
+      16,
+    );
+  });
+
   testWidgets(
     'only activated answers get interactive islands, stable across appended prose',
     (tester) async {

@@ -1111,6 +1111,79 @@ void main() {
     },
   );
 
+  testWidgets('chat selection and provider rows use rounded ink shapes', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(id: 'u1', role: 'user', content: 'A question'),
+          ChatMessage(
+            id: 'a1',
+            role: 'assistant',
+            content: '# First response\n\nA paragraph with a formula \$x^2\$.',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final titleInk = tester.widget<InkWell>(
+      find.byKey(const ValueKey('chat-title')),
+    );
+    expect(titleInk.borderRadius, BorderRadius.circular(12));
+
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(
+      tester.element(find.byType(ChatPage)),
+    )!;
+    await tester.tap(find.text(strings.chatJumpParagraphs));
+    await tester.pumpAndSettle();
+    final paragraph = tester.widget<ListTile>(
+      find.byKey(const ValueKey('chat-jump-block-0')),
+    );
+    expect(paragraph.shape, isA<RoundedRectangleBorder>());
+    expect(
+      (paragraph.shape! as RoundedRectangleBorder).borderRadius,
+      BorderRadius.circular(12),
+    );
+
+    await tester.tapAt(const Offset(790, 990));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(strings.chatJumpMessages));
+    await tester.pumpAndSettle();
+    final message = tester.widget<ListTile>(
+      find.byType(ListTile).hitTestable().first,
+    );
+    expect(message.selectedTileColor, isNotNull);
+    expect(message.shape, isA<RoundedRectangleBorder>());
+    expect(
+      (message.shape! as RoundedRectangleBorder).borderRadius,
+      BorderRadius.circular(12),
+    );
+
+    await tester.tapAt(const Offset(790, 990));
+    await tester.pumpAndSettle();
+    await revealComposerToolbar(tester);
+    await tester.tap(find.byKey(const ValueKey('chat-model')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(strings.chatAllProviders));
+    await tester.pumpAndSettle();
+    final provider = tester.widget<ListTile>(
+      find.ancestor(of: find.text('DeepSeek'), matching: find.byType(ListTile)),
+    );
+    expect(provider.shape, isA<RoundedRectangleBorder>());
+    expect(
+      (provider.shape! as RoundedRectangleBorder).borderRadius,
+      BorderRadius.circular(12),
+    );
+  });
+
   testWidgets(
     'separate model configurations sharing an API ID can be starred and selected',
     (tester) async {
@@ -2802,12 +2875,14 @@ void main() {
       ),
     );
     await tester.pumpWidget(markdown('```dart\nfinal answer = 4;'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
     final codeState = tester.state(find.byType(CodeBlockSourceView));
     await tester.pumpWidget(
       markdown('```dart\nfinal answer = 42;\nprint(answer);'),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(
       identical(codeState, tester.state(find.byType(CodeBlockSourceView))),
       isTrue,
@@ -2828,7 +2903,8 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
     final source = tester.widget<SourceAtom>(find.byType(SourceAtom));
     expect(source.isDisplayFormula, isTrue);
     expect(source.codeSource, 'x + 1');

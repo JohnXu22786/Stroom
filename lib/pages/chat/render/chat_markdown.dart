@@ -27,6 +27,8 @@ import 'table_syntax.dart';
 
 typedef ChatSearch = ({String query, int start, int current});
 
+const _streamingCursorSentinel = '\uE000\uE001\uE002\uE003';
+
 /// dsh-Go's message preparation and gpt_markdown rendering for both the
 /// transcript and Select text. Selection offsets always use the raw input.
 class ChatMarkdown extends StatefulWidget {
@@ -77,9 +79,74 @@ class ChatMarkdown extends StatefulWidget {
     );
   }
 
-  static String prepareSource(String text, {bool streaming = false}) {
+  static String prepareSource(
+    String text, {
+    bool streaming = false,
+    bool showCursor = false,
+    String? cursorSentinel,
+  }) {
     final source = boldTableHeaders(normalizeMath(text, streaming: streaming));
-    return streaming ? repairStreamingMarkdown(source) : source;
+    if (!streaming) return source;
+    final repaired = repairStreamingMarkdown(source);
+    return showCursor
+        ? _withCursor(repaired, cursorSentinel ?? cursorSentinelFor(text))
+        : repaired;
+  }
+
+  static String cursorSentinelFor(String text) {
+    var sentinel = _streamingCursorSentinel;
+    while (text.contains(sentinel)) {
+      sentinel += '\uE004';
+    }
+    return sentinel;
+  }
+
+  static String _withCursor(String text, String sentinel) {
+    // Leave open code/math fences intact; the caller puts the cursor after
+    // the opaque block instead of making it part of copied source.
+    if (openStreamingFence(text) != null) return text;
+    final last = text.substring(text.lastIndexOf('\n') + 1).trim();
+    if (RegExp(r'^(?:>\s*)?(?:`{3,}|~{3,})\s*$').hasMatch(last) ||
+        last.endsWith(r'\]')) {
+      return '$text\n$sentinel';
+    }
+    if (last.length > 1 && last.startsWith('|') && last.endsWith('|')) {
+      final pipe = text.lastIndexOf('|');
+      return '${text.substring(0, pipe).trimRight()} $sentinel '
+          '${text.substring(pipe)}';
+    }
+    return '$text$sentinel';
+  }
+
+  static final _defaultCursorPatterns = [
+    InlinePattern(
+      pattern: RegExp(RegExp.escape(_streamingCursorSentinel)),
+      builder: (context, match, style) => _cursorSpan(style),
+    ),
+  ];
+
+  static List<InlinePattern> _patternsForCursor(String sentinel) =>
+      sentinel == _streamingCursorSentinel
+          ? _defaultCursorPatterns
+          : [
+              InlinePattern(
+                pattern: RegExp(RegExp.escape(sentinel)),
+                builder: (context, match, style) => _cursorSpan(style),
+              ),
+            ];
+
+  static WidgetSpan _cursorSpan(TextStyle style) {
+    final fontSize = style.fontSize ?? 16;
+    final height = fontSize * (style.height ?? 1.6) * 0.66;
+    return WidgetSpan(
+      alignment: PlaceholderAlignment.middle,
+      child: Padding(
+        padding: const EdgeInsets.only(left: 2),
+        child: SelectionContainer.disabled(
+          child: RepaintBoundary(child: _StreamingCursor(height: height)),
+        ),
+      ),
+    );
   }
 
   static final _themes = Expando<GptMarkdownThemeData>('chatMarkdown');
@@ -97,6 +164,14 @@ class ChatMarkdown extends StatefulWidget {
     ),
     overflow: TableOverflow.scroll,
   );
+  static TableStyle _fallbackTableStyleFor(ColorScheme colors) =>
+      _tableStyleFor(colors).copyWith(
+        // The package's HTML renderer paints header and stripe fills as full
+        // row rectangles, outside its rounded outline. Keep the outline and
+        // header hierarchy when spans require that renderer.
+        headerBackground: Colors.transparent,
+        headerTextStyle: const TextStyle(fontWeight: FontWeight.w600),
+      );
   static GptMarkdownThemeData _buildTheme(ThemeData theme) {
     final colors = theme.colorScheme;
     TextStyle heading(double size, {double height = 1.45}) => TextStyle(
@@ -149,7 +224,7 @@ class ChatMarkdown extends StatefulWidget {
           decorationThickness: .6,
         ),
         hr: HrStyle(thickness: .5, color: colors.outlineVariant),
-        table: _tableStyleFor(colors),
+        table: _fallbackTableStyleFor(colors),
       ),
     );
   }
@@ -160,6 +235,10 @@ class ChatMarkdown extends StatefulWidget {
 
 class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
   final _selectionOwners = <Object>{};
+  final _sealedBlockWidgets = <String, Widget>{};
+  Object? _sealedBlockEnvironment;
+  Object? _blockCacheKey;
+  Widget? _blockCache;
   LiveMarkdownPreview? _live;
   String Function(int, int)? _frozenSlice;
   LiveMarkdownPreview? get _preview => widget.livePreview ?? _live;
@@ -190,6 +269,13 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
   @override
   void didUpdateWidget(ChatMarkdown oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if ((oldWidget.streaming || oldWidget.incremental) &&
+        !widget.streaming &&
+        !widget.incremental) {
+      _sealedBlockWidgets.clear();
+      _blockCacheKey = null;
+      _blockCache = null;
+    }
     if (!widget.incremental ||
         _live == null ||
         oldWidget.incrementalKey != widget.incrementalKey ||
@@ -272,6 +358,7 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
         ),
         key: blockKey,
         codeSource: code,
+        selectionBorderRadius: BorderRadius.circular(8),
       );
     }
     return sourceAtom(
@@ -288,6 +375,7 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
             ),
       key: blockKey,
       codeSource: code,
+      selectionBorderRadius: BorderRadius.circular(8),
     );
   }
 
@@ -297,6 +385,7 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
     int start = 0,
     ValueChanged<int>? onMatchEnd,
     bool clipTable = false,
+    bool showCursor = true,
   }) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
@@ -304,7 +393,19 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
         ? theme.textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant)
         : theme.textTheme.bodyLarge?.copyWith(color: colors.onSurface);
     final search = widget.search;
-    var prepared = ChatMarkdown.prepareSource(text, streaming: _streaming);
+    final cursorRequested =
+        showCursor && _streaming && search == null;
+    final cursorSentinel = cursorRequested
+        ? ChatMarkdown.cursorSentinelFor(text)
+        : null;
+    var prepared = ChatMarkdown.prepareSource(
+      text,
+      streaming: _streaming,
+      showCursor: cursorSentinel != null,
+      cursorSentinel: cursorSentinel,
+    );
+    final cursorOutsideFence =
+        cursorSentinel != null && !prepared.contains(cursorSentinel);
     final directives = <InlineDirective>[];
     final autoHighlights = <int, List<(int, int, bool)>>{};
     var autoIndex = 0;
@@ -411,7 +512,7 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
     final repeatedImage =
         (text.contains('![') || text.toLowerCase().contains('<img')) &&
         labels.values.any((alts) => alts.length > 1);
-    return GptMarkdownTheme(
+    final markdown = GptMarkdownTheme(
       gptThemeData: ChatMarkdown._themeFor(theme),
       child: GptMarkdown(
         prepared,
@@ -425,6 +526,9 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
         style: style,
         followLinkColor: false,
         isStreaming: false,
+        inlinePatterns: cursorSentinel == null || cursorOutsideFence
+            ? null
+            : ChatMarkdown._patternsForCursor(cursorSentinel),
         textDirection: Directionality.of(context),
         inlineDirectives: directives.isEmpty ? null : directives,
         inlineLinkBuilder: autoHighlights.isEmpty
@@ -530,15 +634,55 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
         blockLatexBuilder: MarkdownMath.block,
       ),
     );
+    if (!cursorOutsideFence) return markdown;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        markdown,
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Text.rich(
+            TextSpan(
+              children: [ChatMarkdown._cursorSpan(style ?? const TextStyle())],
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   MdTable? _singleTable(String source, List<InlineDirective> directives) {
+    if (RegExp(r'<\s*table\b', caseSensitive: false).hasMatch(source)) {
+      return null;
+    }
     final masked = directives.isEmpty
         ? source
         : maskInlineDirectives(source, directives);
-    final tables = Plusparse.parse(masked).children
-        .whereType<MdTable>()
-        .toList();
+    final tables = <MdTable>[];
+    void visit(List<MdNode> nodes) {
+      for (final node in nodes) {
+        switch (node) {
+          case MdTable():
+            tables.add(node);
+          case MdBlockQuote(:final children):
+          case MdHeading(:final children):
+          case MdParagraph(:final children):
+          case MdCheckbox(:final children):
+          case MdRadio(:final children):
+            visit(children);
+          case MdUnorderedList(:final items):
+          case MdOrderedList(:final items):
+            for (final item in items) {
+              visit(item.children);
+            }
+          default:
+            break;
+        }
+      }
+    }
+
+    visit(Plusparse.parse(masked).children);
     return tables.length == 1 ? tables.single : null;
   }
 
@@ -646,6 +790,7 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
     String prefix,
     int start,
     ValueChanged<int> onMatchEnd,
+    {bool showCursor = false}
   ) {
     final l = AppLocalizations.of(context)!;
     return Column(
@@ -658,6 +803,7 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
           start: start,
           onMatchEnd: onMatchEnd,
           clipTable: true,
+          showCursor: showCursor,
         ),
         Wrap(
           children: [
@@ -687,6 +833,15 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
   @override
   Widget build(BuildContext context) {
     final plain = _frozen != null ? _frozenPlain : widget.plainText;
+    final renderedPlain =
+        plain != null && _frozenPlain == null && _streaming && _selectionOwners.isEmpty
+        ? TextSpan(
+            children: [
+              plain,
+              ChatMarkdown._cursorSpan(plain.style ?? const TextStyle()),
+            ],
+          )
+        : plain;
     final text = _frozen ?? _data;
     final raw = _frozen != null
         ? _frozenRaw
@@ -747,6 +902,7 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
           }
           markdown(text.length, live: _streaming);
           sharedBody = Column(
+            spacing: 16,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: children,
@@ -757,7 +913,8 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
     final body =
         sharedBody ??
         (plain != null
-            ? Text.rich(plain, style: Theme.of(context).textTheme.bodyMedium)
+            ? Text.rich(renderedPlain!,
+                style: Theme.of(context).textTheme.bodyMedium)
             : raw
             ? Text(text)
             : _blocks(context, text));
@@ -773,7 +930,7 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
       if (active) {
         _frozenStreaming = _streaming;
         _frozen = text;
-        _frozenPlain = plain;
+        _frozenPlain = renderedPlain;
         _frozenRaw = raw;
         _frozenSlice = slice;
       } else {
@@ -813,31 +970,96 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
   }
 
   Widget _blocks(BuildContext context, String text) {
+    final theme = Theme.of(context);
+    final environment = (
+      theme,
+      Localizations.localeOf(context),
+      Directionality.of(context),
+      MediaQuery.textScalerOf(context),
+    );
+    if (_sealedBlockEnvironment != environment) {
+      _sealedBlockEnvironment = environment;
+      _sealedBlockWidgets.clear();
+      _blockCacheKey = null;
+      _blockCache = null;
+    }
     final blocks = <Widget>[];
     final search = widget.search;
+    final cacheKey = (
+      text,
+      _streaming,
+      widget.secondary,
+      widget.selectable,
+      environment,
+    );
+    if (search == null &&
+        _selectionOwners.isEmpty &&
+        _blockCacheKey == cacheKey &&
+        _blockCache != null) {
+      return _blockCache!;
+    }
     var ordinal = search?.start ?? 0;
     void advance(int end) => ordinal = end;
 
     var cursor = 0;
     _codeBlockIndex = 0;
     late final prefix = referencePrefix(text);
+    var cursorInTrailingTable = false;
+    final canReuse = _streaming &&
+        search == null &&
+        text.contains('|') &&
+        !text.contains('[') &&
+        !text.contains(']') &&
+        !text.contains('```') &&
+        !text.contains('~~~') &&
+        !codeIndent.hasMatch(text);
+    Widget reuse(String key, Widget Function() create) {
+      final cached = _sealedBlockWidgets[key];
+      if (cached != null) return cached;
+      final created = create();
+      if (_sealedBlockWidgets.length >= 64) {
+        _sealedBlockWidgets.remove(_sealedBlockWidgets.keys.first);
+      }
+      _sealedBlockWidgets[key] = created;
+      return created;
+    }
     for (final table in chatBlockRanges(text, streaming: _streaming)) {
+      cursorInTrailingTable = false;
       final before = text.substring(cursor, table.start);
-      if (before.trim().isNotEmpty)
-        blocks.add(
-          _body(context, prefix + before, start: ordinal, onMatchEnd: advance),
+      if (before.trim().isNotEmpty) {
+        Widget beforeWidget() => _body(
+          context,
+          prefix + before,
+          start: ordinal,
+          onMatchEnd: advance,
+          showCursor: false,
         );
+        blocks.add(canReuse ? reuse('text:$before', beforeWidget) : beforeWidget());
+      }
       final raw = text.substring(table.start, table.end);
       cursor = table.end;
       if (table.code) {
         blocks.add(_code(context, '', raw.replaceAll(codeIndent, ''), true));
         continue;
       }
-      blocks.add(
-        Padding(
-          padding: const EdgeInsets.only(top: 12, bottom: 4),
-          child: _table(context, raw, prefix, ordinal, advance),
+      final isTrailingTable = text.substring(table.end).trim().isEmpty;
+      cursorInTrailingTable = isTrailingTable;
+      Widget tableWidget() => Padding(
+        padding: const EdgeInsets.only(top: 12, bottom: 4),
+        child: _table(
+          context,
+          raw,
+          prefix,
+          ordinal,
+          advance,
+          showCursor: isTrailingTable,
         ),
+      );
+      final stableTable = canReuse && text.substring(table.end).startsWith('\n\n');
+      blocks.add(
+        stableTable
+            ? reuse('table:$raw:$isTrailingTable', tableWidget)
+            : tableWidget(),
       );
     }
     final rest = text.substring(cursor);
@@ -845,18 +1067,82 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
       blocks.add(
         _body(context, cursor == 0 ? rest : prefix + rest, start: ordinal),
       );
-    return blocks.length == 1
+    else if (_streaming && blocks.isNotEmpty && !cursorInTrailingTable) {
+      blocks.add(
+        Text.rich(
+          TextSpan(children: [ChatMarkdown._cursorSpan(const TextStyle())]),
+        ),
+      );
+    }
+    final built = blocks.length == 1
         ? blocks.first
         : Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: blocks,
           );
+    if (search == null && _selectionOwners.isEmpty) {
+      _blockCacheKey = cacheKey;
+      _blockCache = built;
+    }
+    return built;
   }
 }
 
 class ReadingSelectionStarted extends Notification {
   VoidCallback? onEnd;
+}
+
+class _StreamingCursor extends StatefulWidget {
+  const _StreamingCursor({required this.height});
+  final double height;
+
+  @override
+  State<_StreamingCursor> createState() => _StreamingCursorState();
+}
+
+class _StreamingCursorState extends State<_StreamingCursor>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 1),
+  );
+  late final Animation<double> _opacity = _controller.drive(
+    Tween(begin: 1.0, end: 0.25).chain(
+      CurveTween(curve: Easing.standard),
+    ),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller
+        ..stop()
+        ..value = 0;
+    } else if (!_controller.isAnimating) {
+      _controller.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: _opacity,
+    child: Container(
+      width: 2.5,
+      height: widget.height,
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.primary,
+        borderRadius: const BorderRadius.all(Radius.circular(1.5)),
+      ),
+    ),
+  );
 }
 
 // A selected bubble can be recycled without an explicit selection-clear event.

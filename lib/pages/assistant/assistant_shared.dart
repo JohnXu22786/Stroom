@@ -323,6 +323,7 @@ class AssistantEditorFields extends StatelessWidget {
                     Card(
                       margin: EdgeInsets.zero,
                       elevation: 0,
+                      clipBehavior: Clip.antiAlias,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                         side: BorderSide.none,

@@ -54,6 +54,10 @@ void main() {
       await openPanel(tester);
 
       // Panel should show title and models
+      expect(
+        tester.widget<Card>(find.byType(Card).first).clipBehavior,
+        Clip.antiAlias,
+      );
       expect(find.text('选择模型'), findsOneWidget);
       expect(find.text('GPT-4o'), findsOneWidget);
       expect(find.text('Claude 3'), findsOneWidget);
@@ -309,6 +313,13 @@ void main() {
 
       await openPanel(tester);
 
+      final toolRow = tester.widget<SwitchListTile>(
+        find.byType(SwitchListTile).first,
+      );
+      expect(
+        toolRow.shape,
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      );
       expect(find.text('可用工具'), findsOneWidget);
       expect(find.text('calculator'), findsOneWidget);
       expect(find.text('web_search'), findsOneWidget);
