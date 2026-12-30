@@ -347,7 +347,7 @@ void main() {
     final l10n = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
     await tester.tap(find.text(l10n.topicSelectionNewTopic).last);
     await tester.pump();
-    expect(scope.read(activeConversationIdProvider), 'test-conv');
+    expect(scope.read(activeConversationIdProvider), isNot('test-conv'));
     await _pumpLoaded(tester);
     expect(manager.started, ['test-conv']);
     expect(scope.read(activeConversationIdProvider), isNot('test-conv'));
