@@ -272,6 +272,7 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
         ),
         key: blockKey,
         codeSource: code,
+        selectionBorderRadius: BorderRadius.circular(8),
       );
     }
     return sourceAtom(
@@ -288,6 +289,7 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
             ),
       key: blockKey,
       codeSource: code,
+      selectionBorderRadius: BorderRadius.circular(8),
     );
   }
 

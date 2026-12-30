@@ -33,6 +33,7 @@ Widget sourceAtom(
   String? tex,
   String? codeSource,
   bool isDisplayFormula = false,
+  BorderRadius? selectionBorderRadius,
 }) => SourceAtom(
   key:
       key ??
@@ -46,6 +47,7 @@ Widget sourceAtom(
       : '\uFFFC\uE350' + _texId(tex) + '\uE351',
   codeSource: codeSource,
   isDisplayFormula: isDisplayFormula,
+  selectionBorderRadius: selectionBorderRadius,
   child: SelectionContainer.disabled(child: child),
 );
 

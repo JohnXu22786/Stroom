@@ -1805,4 +1805,28 @@ void main() {
     expect(find.byType(MathFormula), findsOneWidget);
     expect(find.byIcon(Icons.fullscreen), findsOneWidget);
   });
+  testWidgets('rounded block selections follow the visible card corners',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      home: Scaffold(
+        body: SelectionArea(
+          child: ChatMarkdown(data: '```text\nhello\n```'),
+        ),
+      ),
+    ));
+
+    final atom = tester.widget<SourceAtom>(find.byType(SourceAtom).first);
+    expect(atom.selectionBorderRadius, BorderRadius.circular(8));
+
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      home: Scaffold(
+        body: SelectionArea(child: ChatMarkdown(data: r'$x$')),
+      ),
+    ));
+    final formulaAtom = tester.widget<SourceAtom>(find.byType(SourceAtom).first);
+    expect(formulaAtom.selectionBorderRadius, isNull);
+  });
+
 }
