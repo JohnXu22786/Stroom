@@ -60,6 +60,8 @@ val nodeMobilePreparationTask = nodeMobileStageTask ?: nodeMobileCleanupTask
 tasks.configureEach {
     val needsMobileRuntime = name == "preBuild" ||
         name.startsWith("externalNativeBuild") ||
+        name.startsWith("configureCMake") ||
+        name.startsWith("buildCMake") ||
         (name.startsWith("merge") && name.endsWith("Assets")) ||
         name.startsWith("compileFlutterBuild")
     if (nodeMobilePreparationTask != null && needsMobileRuntime) {
