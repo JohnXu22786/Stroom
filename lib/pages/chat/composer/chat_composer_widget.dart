@@ -466,6 +466,65 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     return output.toString();
   }
 
+  int _serializedEditorOffset(int editorOffset) {
+    final safeOffset = editorOffset
+        .clamp(0, _textController.text.length)
+        .toInt();
+    return _serializeEditorRange(0, safeOffset).length;
+  }
+
+  TextSelection _serializedEditorSelection(TextSelection selection) {
+    if (!selection.isValid) {
+      return TextSelection.collapsed(offset: _serializedEditorText.length);
+    }
+    return TextSelection(
+      baseOffset: _serializedEditorOffset(selection.baseOffset),
+      extentOffset: _serializedEditorOffset(selection.extentOffset),
+      affinity: selection.affinity,
+      isDirectional: selection.isDirectional,
+    );
+  }
+
+  TextSelection _editorSelectionFromSerialized(
+    TextSelection selection,
+    String text,
+    List<InlineMessageReference> references,
+  ) {
+    if (!selection.isValid) {
+      return TextSelection.collapsed(offset: _textController.text.length);
+    }
+
+    int mapOffset(int offset) {
+      final safeOffset = offset.clamp(0, text.length).toInt();
+      var removedLength = 0;
+      for (final reference in references) {
+        if (reference.start < 0 ||
+            reference.end > text.length ||
+            reference.end <= reference.start ||
+            text.substring(reference.start, reference.end) !=
+                reference.displayText) {
+          continue;
+        }
+        if (safeOffset <= reference.start) break;
+        final internalStart = reference.start - removedLength;
+        if (safeOffset < reference.end) {
+          final beforeDistance = safeOffset - reference.start;
+          final afterDistance = reference.end - safeOffset;
+          return internalStart + (beforeDistance < afterDistance ? 0 : 1);
+        }
+        removedLength += reference.end - reference.start - 1;
+      }
+      return safeOffset - removedLength;
+    }
+
+    return TextSelection(
+      baseOffset: mapOffset(selection.baseOffset),
+      extentOffset: mapOffset(selection.extentOffset),
+      affinity: selection.affinity,
+      isDirectional: selection.isDirectional,
+    );
+  }
+
   void _cutInlineSelection() {
     final selection = _textController.selection;
     if (!selection.isValid || selection.isCollapsed) return;
@@ -558,8 +617,18 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     _inlineReferences.removeWhere(
       (reference) => removedIds.contains(reference.id),
     );
+    final wasRestoringEditorSnapshot = _restoringEditorSnapshot;
+    _restoringEditorSnapshot = true;
+    try {
+      _textController.value = TextEditingValue(
+        text: text,
+        selection: selection,
+      );
+    } finally {
+      _restoringEditorSnapshot = wasRestoringEditorSnapshot;
+    }
     _previousInlineText = text;
-    _textController.value = TextEditingValue(text: text, selection: selection);
+    _previousInlineSelection = _textController.selection;
     _scheduleDraftSave();
   }
 
@@ -676,6 +745,20 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     if (notifyController) _textController.value = _textController.value;
   }
 
+  void _restoreEditorTextWithReferences(
+    String text,
+    List<InlineMessageReference> references,
+  ) {
+    final wasRestoringEditorSnapshot = _restoringEditorSnapshot;
+    _restoringEditorSnapshot = true;
+    try {
+      _textController.text = text;
+      _restoreInlineReferenceState(references);
+    } finally {
+      _restoringEditorSnapshot = wasRestoringEditorSnapshot;
+    }
+  }
+
   _InlineEditorSnapshot _captureInlineEditorSnapshot() => (
     text: _textController.text,
     selection: _textController.selection,
@@ -748,7 +831,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   List<InlineMessageReference> get _inlineReferenceSnapshot {
     final leadingTrim =
         _serializedEditorText.length - _serializedEditorText.trimLeft().length;
-    return _untrimmedInlineReferenceRanges
+    return _draftInlineReferenceSnapshot
         .map(
           (reference) => InlineMessageReference(
             id: reference.id,
@@ -761,6 +844,12 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
         .where((reference) => reference.start >= 0)
         .toList(growable: false);
   }
+
+  /// Draft text is stored untrimmed, so its occurrence offsets must stay in
+  /// that coordinate space. Send callbacks use [_inlineReferenceSnapshot]
+  /// because their text argument is trimmed before dispatch.
+  List<InlineMessageReference> get _draftInlineReferenceSnapshot =>
+      _untrimmedInlineReferenceRanges;
 
   List<InlineMessageReference> get _untrimmedInlineReferenceRanges {
     final current = _textController.text;
@@ -871,6 +960,31 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
         replacementEnd,
         display,
       );
+      final referenceDelta =
+          display.length - (replacementEnd - replacementStart);
+      final removedSkillIds = <String>{};
+      final removedToolNames = <String>{};
+      final retainedReferences = <_ComposerInlineReference>[];
+      for (final reference in _inlineReferences) {
+        if (replacementEnd <= reference.start) {
+          retainedReferences.add((
+            id: reference.id,
+            name: reference.name,
+            skill: reference.skill,
+            start: reference.start + referenceDelta,
+            end: reference.end + referenceDelta,
+          ));
+        } else if (replacementStart >= reference.end) {
+          retainedReferences.add(reference);
+        } else if (reference.skill) {
+          removedSkillIds.add(reference.id);
+        } else {
+          removedToolNames.add(reference.id);
+        }
+      }
+      _inlineReferences
+        ..clear()
+        ..addAll(retainedReferences);
       _inlineReferences.add((
         id: item.id,
         name: item.name,
@@ -878,6 +992,21 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
         start: replacementStart,
         end: replacementStart + 1,
       ));
+      _selectedSkillIds = _selectedSkillIds.where((id) {
+        return !removedSkillIds.contains(id) ||
+            _inlineReferences.any(
+              (reference) => reference.skill && reference.id == id,
+            );
+      }).toList();
+      _selectedToolNames = _selectedToolNames
+          .where(
+            (name) =>
+                !removedToolNames.contains(name) ||
+                _inlineReferences.any(
+                  (reference) => !reference.skill && reference.id == name,
+                ),
+          )
+          .toList();
       _previousInlineText = text;
       _previousInlineSelection = TextSelection.collapsed(
         offset: replacementStart + 1,
@@ -895,6 +1024,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
 
   void _syncMentionPanelFromController() {
     if (!mounted ||
+        _restoringEditorSnapshot ||
         (_textController.value.composing.isValid &&
             !_textController.value.composing.isCollapsed)) {
       return;
@@ -1055,6 +1185,11 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   /// saves when the text hasn't actually changed.
   String _lastSavedDraft = '';
 
+  /// Tracks the persisted occurrence metadata as well as its readable text.
+  /// Replacing literal `@name` text with an inline token leaves serialized
+  /// text unchanged, but still needs a draft write to retain the reference.
+  String _lastSavedDraftInlineReferenceSignature = '[]';
+
   /// Tracks the last saved attachment-draft signature (per-attachment
   /// id/hash/type), so attachment changes also trigger a draft save even
   /// when the text is unchanged.
@@ -1108,10 +1243,13 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
 
     // Restore draft text for the current conversation, if any
     if (widget.initialDraftText.isNotEmpty) {
-      _textController.text = widget.initialDraftText;
       _lastSavedDraft = widget.initialDraftText;
-      _restoreInlineReferenceState(widget.initialDraftInlineReferences);
+      _restoreEditorTextWithReferences(
+        widget.initialDraftText,
+        widget.initialDraftInlineReferences,
+      );
     }
+    _lastSavedDraftInlineReferenceSignature = _draftInlineReferenceSignature();
     _lastHadText = _textController.text.trim().isNotEmpty;
 
     // Restore the conversation's unsent attachment draft (if any).
@@ -1135,6 +1273,8 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
         widget.editingInlineReferences,
         mergeSelections: true,
       );
+      _lastSavedDraftInlineReferenceSignature =
+          _draftInlineReferenceSignature();
       _lastSavedDraft = widget.editingMessageText!;
       _lastHadText = widget.editingMessageText!.trim().isNotEmpty;
       _loadEditingAttachments(widget.editingMessageAttachments);
@@ -1352,8 +1492,25 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     if (!selection.isValid) return false;
     final start = selection.start;
     final end = selection.end;
+    if (start != end) {
+      final overlappingReferences = _inlineReferences
+          .where((reference) => start < reference.end && end > reference.start)
+          .toList();
+      if (overlappingReferences.isEmpty) return false;
+      var deleteStart = start;
+      var deleteEnd = end;
+      for (final reference in overlappingReferences) {
+        if (reference.start < deleteStart) deleteStart = reference.start;
+        if (reference.end > deleteEnd) deleteEnd = reference.end;
+      }
+      _textController.value = TextEditingValue(
+        text: _textController.text.replaceRange(deleteStart, deleteEnd, ''),
+        selection: TextSelection.collapsed(offset: deleteStart),
+      );
+      _onTextChanged(_textController.text);
+      return true;
+    }
     final ref = _inlineReferences.where((candidate) {
-      if (start != end) return start < candidate.end && end > candidate.start;
       if (key == LogicalKeyboardKey.backspace) {
         return start > candidate.start && start <= candidate.end;
       }
@@ -1396,7 +1553,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
       _selectedSkillIds = const [];
       _selectedToolNames = const [];
       if (oldWidget.conversationId == widget.conversationId) {
-        _inlineReferences.clear();
+        _replaceReferencesWithPlainText(List.of(_inlineReferences));
       }
       _undoStack.clear();
       _redoStack.clear();
@@ -1476,6 +1633,8 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
           widget.editingInlineReferences,
           mergeSelections: true,
         );
+        _lastSavedDraftInlineReferenceSignature =
+            _draftInlineReferenceSignature();
         _lastSavedDraft = widget.editingMessageText!;
         _lastHadText = widget.editingMessageText!.trim().isNotEmpty;
         // Auto-focus the text field so keyboard appears on mobile
@@ -1498,6 +1657,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
         _selectedSkillContentSnapshots.clear();
         _lastSavedDraft = '';
         _lastSavedDraftAttSignature = const [];
+        _lastSavedDraftInlineReferenceSignature = '[]';
         _lastHadText = false;
         _discardPendingEditReplacements(
           oldWidget.editingMessageAttachments,
@@ -1506,10 +1666,13 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
         _editSessionConversationId = null;
         _clearPendingAttachments();
         _disarmEditWarning();
-        if (widget.initialDraftText.isNotEmpty) {
-          _textController.text = widget.initialDraftText;
-          _lastSavedDraft = widget.initialDraftText;
-        }
+        _restoreEditorTextWithReferences(
+          widget.initialDraftText,
+          widget.initialDraftInlineReferences,
+        );
+        _lastSavedDraft = widget.initialDraftText;
+        _lastSavedDraftInlineReferenceSignature =
+            _draftInlineReferenceSignature();
         _lastHadText = _textController.text.trim().isNotEmpty;
         _restoreDraftAttachments(widget.initialDraftAttachments);
         _lastSavedDraftAttSignature = _draftAttSignature();
@@ -1562,7 +1725,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
         final oldConvId = oldWidget.conversationId;
         final oldTextSnapshot = _serializedEditorText;
         final oldAttsSnapshot = _draftAttachmentSnapshot(oldWidget);
-        final oldInlineReferences = _inlineReferenceSnapshot;
+        final oldInlineReferences = _draftInlineReferenceSnapshot;
         _inlineReferences.clear();
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (oldConvId == null) return;
@@ -1584,16 +1747,14 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
         });
 
         // Restore draft for the new conversation
-        if (widget.initialDraftText.isNotEmpty) {
-          _textController.text = widget.initialDraftText;
-          _restoreInlineReferenceState(widget.initialDraftInlineReferences);
-          _lastSavedDraft = widget.initialDraftText;
-          _lastHadText = widget.initialDraftText.trim().isNotEmpty;
-        } else {
-          _textController.clear();
-          _lastSavedDraft = '';
-          _lastHadText = false;
-        }
+        _restoreEditorTextWithReferences(
+          widget.initialDraftText,
+          widget.initialDraftInlineReferences,
+        );
+        _lastSavedDraft = widget.initialDraftText;
+        _lastSavedDraftInlineReferenceSignature =
+            _draftInlineReferenceSignature();
+        _lastHadText = widget.initialDraftText.trim().isNotEmpty;
         // 附件草稿同样按对话隔离：切走时已保存旧对话快照，切回时
         // 加载新对话的草稿附件（替换当前 pending）。
         _restoreDraftAttachments(widget.initialDraftAttachments);

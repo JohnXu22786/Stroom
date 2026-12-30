@@ -27,6 +27,16 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
           )
           .toList();
 
+  /// Stable signature for occurrence metadata that can change while its
+  /// serialized `@name` text stays the same.
+  String _draftInlineReferenceSignature([
+    List<InlineMessageReference>? references,
+  ]) => jsonEncode(
+    (references ?? _draftInlineReferenceSnapshot)
+        .map((reference) => reference.toMap())
+        .toList(),
+  );
+
   /// 生成待保存的附件草稿快照（深拷贝，与 pending 列表无引用共享）。
   ///
   /// 仅图片附件携带 base64Data，且必须是"已压缩完成/小图"的可直接
@@ -64,10 +74,15 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
     // 持久化，重进对话后草稿区出现陈旧的编辑文本。
     if (w.editingMessageId != null) return;
     // If neither the text nor the attachments changed since last save, skip
+    final draftInlineReferences = _draftInlineReferenceSnapshot;
+    final inlineReferenceSignature = _draftInlineReferenceSignature(
+      draftInlineReferences,
+    );
     if (w == widget &&
         _lastSavedDraft == _serializedEditorText &&
         _lastSavedDraftAttSignature.toString() ==
-            _draftAttSignature().toString()) {
+            _draftAttSignature().toString() &&
+        _lastSavedDraftInlineReferenceSignature == inlineReferenceSignature) {
       return;
     }
     final textToSave = _serializedEditorText;
@@ -75,10 +90,11 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
       convId,
       textToSave,
       draftAttachments: _draftAttachmentSnapshot(),
-      draftInlineReferences: _inlineReferenceSnapshot,
+      draftInlineReferences: draftInlineReferences,
     );
     _lastSavedDraft = textToSave;
     _lastSavedDraftAttSignature = _draftAttSignature();
+    _lastSavedDraftInlineReferenceSignature = inlineReferenceSignature;
   }
 
   /// Capture the draft while this State is still alive, then update Riverpod
@@ -87,18 +103,23 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   void _saveDraftAfterDispose(ChatComposerWidget w) {
     final convId = w.conversationId;
     if (convId == null || w.editingMessageId != null) return;
+    final draftInlineReferences = _draftInlineReferenceSnapshot;
+    final inlineReferenceSignature = _draftInlineReferenceSignature(
+      draftInlineReferences,
+    );
     if (_lastSavedDraft == _serializedEditorText &&
         _lastSavedDraftAttSignature.toString() ==
-            _draftAttSignature().toString()) {
+            _draftAttSignature().toString() &&
+        _lastSavedDraftInlineReferenceSignature == inlineReferenceSignature) {
       return;
     }
 
     final textToSave = _serializedEditorText;
     final draftAttachments = _draftAttachmentSnapshot(w);
-    final draftInlineReferences = _inlineReferenceSnapshot;
     final attachmentSignature = _draftAttSignature(draftAttachments);
     _lastSavedDraft = textToSave;
     _lastSavedDraftAttSignature = attachmentSignature;
+    _lastSavedDraftInlineReferenceSignature = inlineReferenceSignature;
 
     scheduleMicrotask(() {
       try {
@@ -138,20 +159,26 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
     final textToSave = _serializedEditorText;
     final draftAttachments = _draftAttachmentSnapshot(w);
     final attachmentSignature = _draftAttSignature(draftAttachments);
+    final draftInlineReferences = _draftInlineReferenceSnapshot;
+    final inlineReferenceSignature = _draftInlineReferenceSignature(
+      draftInlineReferences,
+    );
     final saved = await _conversationsNotifier.saveDraftAndWait(
       convId,
       textToSave,
       draftAttachments: draftAttachments,
-      draftInlineReferences: _inlineReferenceSnapshot,
+      draftInlineReferences: draftInlineReferences,
     );
     if (saved &&
         mounted &&
         widget.conversationId == convId &&
         widget.editingMessageId == null &&
         _serializedEditorText == textToSave &&
-        _draftAttSignature().toString() == attachmentSignature.toString()) {
+        _draftAttSignature().toString() == attachmentSignature.toString() &&
+        _draftInlineReferenceSignature() == inlineReferenceSignature) {
       _lastSavedDraft = textToSave;
       _lastSavedDraftAttSignature = attachmentSignature;
+      _lastSavedDraftInlineReferenceSignature = inlineReferenceSignature;
     }
     return saved;
   }
@@ -411,6 +438,7 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
       _draftTimer?.cancel();
       _lastSavedDraft = '';
       _lastSavedDraftAttSignature = const [];
+      _lastSavedDraftInlineReferenceSignature = '[]';
       return;
     }
 
@@ -476,6 +504,7 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
           );
       _lastSavedDraft = '';
       _lastSavedDraftAttSignature = const [];
+      _lastSavedDraftInlineReferenceSignature = '[]';
     }
   }
 
@@ -499,6 +528,33 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
     _removedEditAttachments.clear();
   }
 
+  void _restoreFullscreenEditorValue(TextEditingValue value) {
+    final references = _mapInlineReferencesThroughEdit(
+      _serializedEditorText,
+      value.text,
+      _untrimmedInlineReferenceRanges,
+    );
+    final wasRestoringEditorSnapshot = _restoringEditorSnapshot;
+    _restoringEditorSnapshot = true;
+    try {
+      _textController.value = value;
+      _restoreInlineReferenceState(references);
+      _textController.value = TextEditingValue(
+        text: _textController.text,
+        selection: _editorSelectionFromSerialized(
+          value.selection,
+          value.text,
+          references,
+        ),
+      );
+    } finally {
+      _restoringEditorSnapshot = wasRestoringEditorSnapshot;
+    }
+    _previousInlineText = _textController.text;
+    _previousInlineSelection = _textController.selection;
+    _onTextChanged(value.text);
+  }
+
   void _showComposerFullscreenEditor() {
     // The editor lives on the root navigator and can outlive a temporary
     // topic. Preserve its text for copying without writing to a new topic.
@@ -506,7 +562,7 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
     final invalidation = _fullscreenInvalidation = Completer<void>();
     final initialValue = TextEditingValue(
       text: _serializedEditorText,
-      selection: TextSelection.collapsed(offset: _serializedEditorText.length),
+      selection: _serializedEditorSelection(_textController.selection),
     );
     // No new image edits can start while this modal is open.
     final pending = _savingImages.isEmpty
@@ -520,28 +576,12 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
         initialValue: initialValue,
         onClose: (value) {
           if (!mounted) return;
-          final oldText = _serializedEditorText;
-          final references = _mapInlineReferencesThroughEdit(
-            oldText,
-            value.text,
-            _untrimmedInlineReferenceRanges,
-          );
           // Preserve content back to the main input field
           // instead of discarding it.
-          _textController.value = value;
-          _restoreInlineReferenceState(references);
-          // Trigger draft save since setting text programmatically
-          // does not fire onChanged.
-          _onTextChanged(value.text);
+          _restoreFullscreenEditorValue(value);
         },
         onSend: (value) {
           if (!mounted) return;
-          final oldText = _serializedEditorText;
-          final references = _mapInlineReferencesThroughEdit(
-            oldText,
-            value.text,
-            _untrimmedInlineReferenceRanges,
-          );
           // 流式守卫（_handleSubmitted 内）可能提前 return：
           // 先把对话框文本回写主输入框，守卫拦截时不丢输入
           // （否则用户刚编辑的文本永久丢失，保留的是打开
@@ -549,9 +589,7 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
           // 需显式调用 _onTextChanged（与关闭按钮路径一致）
           // 以调度防抖草稿保存。
           if (_textController.value != value) {
-            _textController.value = value;
-            _restoreInlineReferenceState(references);
-            _onTextChanged(value.text);
+            _restoreFullscreenEditorValue(value);
           }
           _handleSubmitted(_serializedEditorText);
         },

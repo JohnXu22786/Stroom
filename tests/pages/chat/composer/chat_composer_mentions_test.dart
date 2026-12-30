@@ -79,6 +79,14 @@ Widget _composerApp({
   List<String> editingReferencedSkillIds = const [],
   Map<String, String> editingReferencedSkillNames = const {},
   List<InlineMessageReference> editingInlineReferences = const [],
+  Future<bool> Function(
+    String,
+    List<Attachment>,
+    List<String>,
+    List<String>,
+    List<InlineMessageReference>,
+  )?
+  onSendWithReferences,
 }) => ProviderScope(
   overrides: [
     streamingConversationsProvider.overrideWith((ref) => const {}),
@@ -120,13 +128,9 @@ Widget _composerApp({
           editingReferencedSkillNames: editingReferencedSkillNames,
           editingInlineReferences: editingInlineReferences,
           onSend: (text, attachments) async {},
-          onSendWithReferences: (
-            text,
-            attachments,
-            skills,
-            tools,
-            references,
-          ) async => true,
+          onSendWithReferences:
+              onSendWithReferences ??
+              (text, attachments, skills, tools, references) async => true,
           onStop: () {},
           onEnabledToolsChanged: (_) {},
           modelNames: const ['model-a'],
@@ -213,7 +217,10 @@ void main() {
         find.byKey(const ValueKey('chat-composer-surface')),
       );
       expect(panelRect.bottom, lessThanOrEqualTo(composerRect.top - 7));
-      await _captureIfRequested(tester, 'mentions-${brightness.name}-panel.png');
+      await _captureIfRequested(
+        tester,
+        'mentions-${brightness.name}-panel.png',
+      );
 
       await tester.enterText(input, 'Translate @search');
       await tester.pump();
@@ -316,6 +323,64 @@ void main() {
     expect(find.byKey(const ValueKey('chat-reference-panel')), findsNothing);
     expect(tester.widget<TextField>(input).controller!.text, '@');
   });
+
+  testWidgets('inserting a reference before another preserves both ranges', (
+    tester,
+  ) async {
+    String? sentText;
+    List<InlineMessageReference>? sentReferences;
+    await tester.pumpWidget(
+      _composerApp(
+        brightness: Brightness.light,
+        initialText: '@read',
+        onSendWithReferences:
+            (text, attachments, skills, tools, references) async {
+              sentText = text;
+              sentReferences = references;
+              return true;
+            },
+      ),
+    );
+    final input = find.byType(TextField).first;
+    await tester.tap(input);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('read_file'));
+    await tester.pumpAndSettle();
+
+    final field = tester.widget<TextField>(input);
+    final controller = field.controller!;
+    expect(controller.text, '\uFFFC');
+    controller.value = const TextEditingValue(
+      text: '@Wri\uFFFC',
+      selection: TextSelection.collapsed(offset: 4),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Writing Polish'));
+    await tester.pumpAndSettle();
+
+    expect(controller.text, '\uFFFC\uFFFC');
+    final spans = controller
+        .buildTextSpan(
+          context: tester.element(input),
+          style: field.style,
+          withComposing: true,
+        )
+        .children!
+        .whereType<WidgetSpan>();
+    expect(spans, hasLength(2));
+
+    await tester.tap(find.byTooltip('Send'));
+    await tester.pumpAndSettle();
+    expect(sentText, '@Writing Polish@read_file');
+    expect(sentReferences, hasLength(2));
+    expect(sentReferences![0].id, 'skill-polish');
+    expect(sentReferences![0].start, 0);
+    expect(sentReferences![0].end, 15);
+    expect(sentReferences![1].id, 'read_file');
+    expect(sentReferences![1].start, 15);
+    expect(sentReferences![1].end, 25);
+  });
+
   testWidgets('only the selected same-name occurrence is styled', (
     tester,
   ) async {
@@ -415,6 +480,58 @@ void main() {
     },
   );
 
+  testWidgets('deleting a selection removes its text and every mention', (
+    tester,
+  ) async {
+    const text = 'left @Writing Polish middle @Writing Polish right';
+    await tester.pumpWidget(
+      _composerApp(
+        brightness: Brightness.light,
+        initialText: text,
+        initialDraftInlineReferences: const [
+          InlineMessageReference(
+            id: 'skill-polish',
+            name: 'Writing Polish',
+            skill: true,
+            start: 5,
+            end: 20,
+          ),
+          InlineMessageReference(
+            id: 'skill-polish',
+            name: 'Writing Polish',
+            skill: true,
+            start: 28,
+            end: 43,
+          ),
+        ],
+      ),
+    );
+
+    final input = find.byType(TextField).first;
+    final field = tester.widget<TextField>(input);
+    final controller = field.controller!;
+    expect(controller.text, 'left \uFFFC middle \uFFFC right');
+    await tester.tap(input);
+    controller.selection = const TextSelection(baseOffset: 1, extentOffset: 15);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+    await tester.pump();
+
+    expect(controller.text, 'l right');
+    expect(
+      controller
+              .buildTextSpan(
+                context: tester.element(input),
+                style: field.style,
+                withComposing: true,
+              )
+              .children
+              ?.whereType<WidgetSpan>() ??
+          const <WidgetSpan>[],
+      isEmpty,
+    );
+  });
+
   testWidgets(
     'fullscreen edits keep reference identity after earlier text moves',
     (tester) async {
@@ -488,4 +605,65 @@ void main() {
       expect(span.children!.last, isA<WidgetSpan>());
     },
   );
+
+  testWidgets('legacy reference labels restore and send as inline references', (
+    tester,
+  ) async {
+    const legacyText = 'Use ✧ Writing Polish with ⚒ read_file';
+    final sentReferences = <InlineMessageReference>[];
+    await tester.pumpWidget(
+      _composerApp(
+        brightness: Brightness.light,
+        initialText: legacyText,
+        initialDraftInlineReferences: [
+          InlineMessageReference(
+            id: 'skill-polish',
+            name: 'Writing Polish',
+            skill: true,
+            start: legacyText.indexOf('✧ Writing Polish'),
+            end:
+                legacyText.indexOf('✧ Writing Polish') +
+                '✧ Writing Polish'.length,
+          ),
+          InlineMessageReference(
+            id: 'read_file',
+            name: 'read_file',
+            skill: false,
+            start: legacyText.indexOf('⚒ read_file'),
+            end: legacyText.indexOf('⚒ read_file') + '⚒ read_file'.length,
+          ),
+        ],
+        onSendWithReferences: (text, attachments, skills, tools, references) {
+          expect(text, 'Use @Writing Polish with @read_file');
+          sentReferences.addAll(references);
+          return Future.value(true);
+        },
+      ),
+    );
+
+    final input = find.byType(TextField).first;
+    final field = tester.widget<TextField>(input);
+    final controller = field.controller!;
+    expect(controller.text, 'Use \uFFFC with \uFFFC');
+    expect(
+      controller
+          .buildTextSpan(
+            context: tester.element(input),
+            style: field.style,
+            withComposing: true,
+          )
+          .children!
+          .whereType<WidgetSpan>(),
+      hasLength(2),
+    );
+
+    await tester.tap(find.byTooltip('Send'));
+    await tester.pumpAndSettle();
+    expect(sentReferences.map((reference) => reference.id), [
+      'skill-polish',
+      'read_file',
+    ]);
+    expect(sentReferences.map((reference) => reference.start), [4, 25]);
+    expect(sentReferences.map((reference) => reference.end), [19, 35]);
+  });
 }
