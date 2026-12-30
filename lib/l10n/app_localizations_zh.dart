@@ -12490,7 +12490,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatJumpMessages => '消息';
 
   @override
-  String get chatJumpParagraphs => '段落';
+  String get chatJumpParagraphs => '目录';
+
+  @override
+  String get chatJumpNoHeadings => '这条消息没有标题';
 
   @override
   String get chatJumpAll => '全部';
@@ -25037,7 +25040,10 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get chatJumpMessages => '消息';
 
   @override
-  String get chatJumpParagraphs => '段落';
+  String get chatJumpParagraphs => '目录';
+
+  @override
+  String get chatJumpNoHeadings => '这条消息没有标题';
 
   @override
   String get chatJumpAll => '全部';

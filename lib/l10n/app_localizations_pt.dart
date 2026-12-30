@@ -13345,7 +13345,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get chatJumpMessages => 'Mensagens';
 
   @override
-  String get chatJumpParagraphs => 'Parágrafos';
+  String get chatJumpParagraphs => 'Títulos';
+
+  @override
+  String get chatJumpNoHeadings => 'Esta mensagem não tem títulos';
 
   @override
   String get chatJumpAll => 'Todos';
@@ -26792,7 +26795,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get chatJumpMessages => 'Mensagens';
 
   @override
-  String get chatJumpParagraphs => 'Parágrafos';
+  String get chatJumpParagraphs => 'Títulos';
+
+  @override
+  String get chatJumpNoHeadings => 'Esta mensagem não tem títulos';
 
   @override
   String get chatJumpAll => 'Todos';

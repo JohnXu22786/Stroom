@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderMetaData, RenderParagraph;
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:stroom/l10n/app_localizations.dart';
@@ -135,6 +136,27 @@ class ChatMarkdown extends StatefulWidget {
               ),
             ];
 
+  static final _cursorMarker = Object();
+
+  /// A live cursor and real inline objects both appear as U+FFFC. Only
+  /// remove the final placeholder when its render subtree contains our cursor.
+  static String outlineText(RenderParagraph paragraph) {
+    final text = paragraph.text.toPlainText();
+    if (!text.endsWith('\uFFFC')) return text;
+    var hasCursor = false;
+    void visit(RenderObject child) {
+      if (child is RenderMetaData && identical(child.metaData, _cursorMarker)) {
+        hasCursor = true;
+      } else if (!hasCursor) {
+        child.visitChildren(visit);
+      }
+    }
+
+    final last = paragraph.lastChild;
+    if (last != null) visit(last);
+    return hasCursor ? text.substring(0, text.length - 1) : text;
+  }
+
   static WidgetSpan _cursorSpan(TextStyle style) {
     final fontSize = style.fontSize ?? 16;
     final height = fontSize * (style.height ?? 1.6) * 0.66;
@@ -143,7 +165,10 @@ class ChatMarkdown extends StatefulWidget {
       child: Padding(
         padding: const EdgeInsets.only(left: 2),
         child: SelectionContainer.disabled(
-          child: RepaintBoundary(child: _StreamingCursor(height: height)),
+          child: MetaData(
+            metaData: _cursorMarker,
+            child: RepaintBoundary(child: _StreamingCursor(height: height)),
+          ),
         ),
       ),
     );

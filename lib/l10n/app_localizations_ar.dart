@@ -13257,7 +13257,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get chatJumpMessages => 'الرسائل';
 
   @override
-  String get chatJumpParagraphs => 'الفقرات';
+  String get chatJumpParagraphs => 'العناوين';
+
+  @override
+  String get chatJumpNoHeadings => 'هذه الرسالة لا تحتوي على عناوين';
 
   @override
   String get chatJumpAll => 'الكل';
@@ -26611,7 +26614,10 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String get chatJumpMessages => 'الرسائل';
 
   @override
-  String get chatJumpParagraphs => 'الفقرات';
+  String get chatJumpParagraphs => 'العناوين';
+
+  @override
+  String get chatJumpNoHeadings => 'هذه الرسالة لا تحتوي على عناوين';
 
   @override
   String get chatJumpAll => 'الكل';

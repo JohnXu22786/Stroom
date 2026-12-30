@@ -13179,7 +13179,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatJumpMessages => 'Messages';
 
   @override
-  String get chatJumpParagraphs => 'Paragraphs';
+  String get chatJumpParagraphs => 'Headings';
+
+  @override
+  String get chatJumpNoHeadings => 'This message has no headings';
 
   @override
   String get chatJumpAll => 'All';
@@ -26319,7 +26322,10 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String get chatJumpMessages => 'Messages';
 
   @override
-  String get chatJumpParagraphs => 'Paragraphs';
+  String get chatJumpParagraphs => 'Headings';
+
+  @override
+  String get chatJumpNoHeadings => 'This message has no headings';
 
   @override
   String get chatJumpAll => 'All';

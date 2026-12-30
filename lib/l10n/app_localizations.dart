@@ -21855,8 +21855,14 @@ abstract class AppLocalizations {
   /// No description provided for @chatJumpParagraphs.
   ///
   /// In en, this message translates to:
-  /// **'Paragraphs'**
+  /// **'Headings'**
   String get chatJumpParagraphs;
+
+  /// No description provided for @chatJumpNoHeadings.
+  ///
+  /// In en, this message translates to:
+  /// **'This message has no headings'**
+  String get chatJumpNoHeadings;
 
   /// No description provided for @chatJumpAll.
   ///
