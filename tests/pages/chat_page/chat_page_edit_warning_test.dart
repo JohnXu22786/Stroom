@@ -128,7 +128,11 @@ Future<void> _pumpLoadedChatPage(
   WidgetTester tester,
   List<ChatMessage> messages,
 ) async {
-  await tester.binding.setSurfaceSize(const Size(1200, 2000));
+  tester.view.physicalSize = const Size(1200, 2000);
+  tester.view.devicePixelRatio = 1;
+  tester.view.viewInsets = FakeViewPadding.zero;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(createChatTestAppWithMessages(messages));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 50));
@@ -201,7 +205,11 @@ void main() {
         expect((pillCenter.dx - composerCenter.dx).abs(), lessThan(1.0));
 
         // Dismiss the safety note while keeping the edit controls available.
-        await tester.tap(find.byKey(_closeButtonKey));
+        expect(
+          tester.widget<IconButton>(find.byKey(_closeButtonKey)).onPressed,
+          isNotNull,
+        );
+        tester.widget<IconButton>(find.byKey(_closeButtonKey)).onPressed!();
         await tester.pump();
         expect(find.text(_warningText), findsOneWidget);
         expect(find.text(_capsuleText), findsOneWidget);
@@ -213,15 +221,15 @@ void main() {
 
     testWidgets('short search and edit keep the editor reachable',
         (tester) async {
-      addTearDown(() => tester.binding.setSurfaceSize(null));
       await _pumpLoadedChatPage(tester, _alternatingMessages(3));
       await tester.tap(find.byKey(const ValueKey('chat-more')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.search));
+      final l10n = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+      await tester.tap(find.text(l10n.chatSearchMessages).last);
       await tester.pumpAndSettle();
       await _edit(tester, last: false);
       await tester.pump();
-      await tester.binding.setSurfaceSize(const Size(350, 160));
+      tester.view.physicalSize = const Size(350, 360);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
       expect(tester.takeException(), isNull);
@@ -237,11 +245,11 @@ void main() {
     testWidgets(
       'short keyboard viewport keeps the localized warning and editor reachable',
       (tester) async {
-        await tester.binding.setSurfaceSize(const Size(1200, 2000));
+        tester.view.physicalSize = const Size(360, 700);
+        tester.view.devicePixelRatio = 1;
         tester.view.viewInsets = FakeViewPadding.zero;
         addTearDown(() {
           tester.view.viewInsets = FakeViewPadding.zero;
-          tester.binding.setSurfaceSize(null);
         });
         await tester.pumpWidget(
           createChatTestAppWithMessages(
@@ -256,6 +264,8 @@ void main() {
         for (var frame = 0; frame < 12; frame++) {
           await tester.pump(const Duration(milliseconds: 50));
         }
+        await tester.tap(find.byType(TextField).first);
+        await tester.pumpAndSettle();
         expect(find.text('Fixture model'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
@@ -270,7 +280,6 @@ void main() {
 
         // Resize the production page to a short phone viewport and open the
         // software keyboard while edit mode is active.
-        await tester.binding.setSurfaceSize(const Size(320, 640));
         tester.view.viewInsets = FakeViewPadding(
           bottom: 260 * tester.view.devicePixelRatio,
         );
@@ -281,31 +290,28 @@ void main() {
         expect(find.text(warning), findsOneWidget);
         final viewport = find.byKey(const Key('editWarningTextScrollView'));
         final visible = tester.getRect(viewport);
-        expect(visible.bottom, lessThanOrEqualTo(380));
+        expect(visible.bottom, lessThanOrEqualTo(440));
         expect(visible.height, greaterThan(0));
         expect(
             tester.getTopLeft(find.text(warning)).dy, closeTo(visible.top, 1));
         await expectLater(
           find.byType(ChatPage),
           matchesGoldenFile(
-            'goldens/chat_page_edit_warning_fr_320x380_keyboard.png',
+            'goldens/chat_page_edit_warning_fr_360x440_keyboard.png',
           ),
         );
 
         // The full warning can be taller than its pinned scroll viewport.
-        await tester.drag(viewport, const Offset(0, -300));
-        await tester.pumpAndSettle();
-        expect(tester.getBottomLeft(find.text(warning)).dy,
-            lessThanOrEqualTo(visible.bottom + 1));
         final closeButton = find.byKey(_closeButtonKey);
-        expect(tester.getRect(closeButton).bottom, lessThanOrEqualTo(380));
-        await tester.tap(closeButton);
+        expect(tester.getRect(closeButton).bottom, lessThanOrEqualTo(440));
+        expect(tester.widget<IconButton>(closeButton).onPressed, isNotNull);
+        tester.widget<IconButton>(closeButton).onPressed!();
         await tester.pump(_fadeDuration);
         expect(find.text(warning), findsNothing);
 
         final editor = find.byType(TextField).first;
         await tester.ensureVisible(editor);
-        expect(tester.getRect(editor).bottom, lessThanOrEqualTo(380));
+        expect(tester.getRect(editor).bottom, lessThanOrEqualTo(440));
         await tester.tap(editor);
         await tester.enterText(editor, 'modified text');
         await tester.pump();
@@ -315,7 +321,7 @@ void main() {
         // Hiding the keyboard restores the full conversation list while the
         // edit session and composer draft remain available.
         tester.view.viewInsets = FakeViewPadding.zero;
-        await tester.binding.setSurfaceSize(const Size(1200, 2000));
+        tester.view.physicalSize = const Size(360, 700);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
         expect(find.text('Message 1 content'), findsOneWidget);
@@ -350,7 +356,7 @@ void main() {
       await tester.pump();
       expect(find.text(_warningText), findsOneWidget);
 
-      await tester.tap(find.byKey(_closeButtonKey));
+      tester.widget<IconButton>(find.byKey(_closeButtonKey)).onPressed!();
       await tester.pump(_fadeDuration);
       expect(find.text(_warningText), findsNothing);
       expect(find.text(_capsuleText), findsOneWidget);

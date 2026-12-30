@@ -2124,7 +2124,16 @@ extension _ChatPageUiExt on _ChatPageState {
                 ? cs.surfaceContainerLowest
                 : cs.surfaceContainerHigh,
             borderRadius: BorderRadius.circular(28),
-            child: child,
+            child: IconButtonTheme(
+              data: IconButtonThemeData(
+                style: IconButton.styleFrom(
+                  minimumSize: const Size.square(44),
+                  padding: EdgeInsets.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
+              child: child,
+            ),
           ),
         );
     void revealTitle(BuildContext anchor) {

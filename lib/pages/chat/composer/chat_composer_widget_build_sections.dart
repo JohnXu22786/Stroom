@@ -584,18 +584,18 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                               Tooltip(
                                 message:
                                     AppLocalizations.of(context)!.actionClose,
-                                child: GestureDetector(
-                                  onTap: _dismissEditWarning,
-                                  // Small padding around the close icon (see the
-                                  // capsule's comment).
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(2),
-                                    child: Icon(
-                                      Icons.close,
-                                      key: const Key('editWarningCloseButton'),
-                                      size: 16,
-                                      color: cs.onSurfaceVariant,
-                                    ),
+                                child: IconButton(
+                                  key: const Key('editWarningCloseButton'),
+                                  onPressed: _dismissEditWarning,
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints.tightFor(
+                                    width: 40,
+                                    height: 40,
+                                  ),
+                                  icon: Icon(
+                                    Icons.close,
+                                    size: 16,
+                                    color: cs.onSurfaceVariant,
                                   ),
                                 ),
                               ),
