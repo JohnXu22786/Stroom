@@ -44,7 +44,252 @@ class _RefreshHarnessState extends ConsumerState<_RefreshHarness> {
   Widget build(BuildContext context) => const Scaffold(body: SizedBox());
 }
 
+class _ScanCursorFixture {
+  const _ScanCursorFixture(this.documents, this.cursor);
+
+  final Directory documents;
+  final DirectorySnapshotScanCursor cursor;
+
+  Future<void> dispose() async {
+    await cursor.dispose();
+    await documents.delete(recursive: true);
+  }
+}
+
+class _PagedSnapshotStore extends Fake implements DirectoryStore {
+  _PagedSnapshotStore({
+    required this.cursor,
+    required this.entryCount,
+    this.gatedCalls = const {},
+    this.throwCalls = const {},
+  });
+
+  final DirectorySnapshotScanCursor cursor;
+  final int entryCount;
+  final Map<int, Completer<void>> gatedCalls;
+  final Set<int> throwCalls;
+  int scanPageCalls = 0;
+  int activeScanPageCalls = 0;
+  int maximumConcurrentScanPageCalls = 0;
+  int completedSweeps = 0;
+  int _entriesScanned = 0;
+  int watchCalls = 0;
+
+  @override
+  Stream<FileSystemEvent>? watch() {
+    watchCalls++;
+    return null;
+  }
+
+  @override
+  Future<DirectorySnapshotPage> scanSnapshotPage({
+    DirectorySnapshotScanCursor? cursor,
+    int maxEntries = 256,
+  }) async {
+    final pageNumber = ++scanPageCalls;
+    activeScanPageCalls++;
+    if (activeScanPageCalls > maximumConcurrentScanPageCalls) {
+      maximumConcurrentScanPageCalls = activeScanPageCalls;
+    }
+    try {
+      await gatedCalls[pageNumber]?.future;
+      if (throwCalls.contains(pageNumber)) {
+        throw StateError('simulated snapshot page failure');
+      }
+      if (cursor == null) _entriesScanned = 0;
+      final remaining = entryCount - _entriesScanned;
+      _entriesScanned += remaining < maxEntries ? remaining : maxEntries;
+      final done = _entriesScanned >= entryCount;
+      if (done) completedSweeps++;
+      return DirectorySnapshotPage(
+        snapshot: (files: const {}, folders: const {}),
+        cursor: done ? null : this.cursor,
+      );
+    } finally {
+      activeScanPageCalls--;
+    }
+  }
+}
+
+Future<_ScanCursorFixture> _createScanCursorFixture() async {
+  final documents = await Directory.systemTemp.createTemp(
+    'stroom-refresh-scan-',
+  );
+  final root = Directory('${documents.path}/texts');
+  await root.create();
+  await File('${root.path}/seed.txt').writeAsString('seed');
+  final page = await DirectoryStore.native(
+    'texts',
+    documentsPath: documents.path,
+  ).scanSnapshotPage(maxEntries: 1);
+  final cursor = page.cursor;
+  if (cursor == null) {
+    await documents.delete(recursive: true);
+    throw StateError('expected a continuation cursor for the scan fixture');
+  }
+  return _ScanCursorFixture(documents, cursor);
+}
+
 void main() {
+  testWidgets(
+    'large metadata sweeps progress without watchers or per-page timer waits',
+    (tester) async {
+      for (final entryCount in [10000, 30000]) {
+        final fixture = (await tester.runAsync(_createScanCursorFixture))!;
+        final store = _PagedSnapshotStore(
+          cursor: fixture.cursor,
+          entryCount: entryCount,
+        );
+        DirectoryMode.open = (_) => store;
+        try {
+          await tester.pumpWidget(
+            ProviderScope(
+              child: MaterialApp(
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                locale: const Locale('en'),
+                home: _RefreshHarness(load: () async {}),
+              ),
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 1));
+
+          final pagesPerSweep = (entryCount + 255) ~/ 256;
+          expect(store.watchCalls, greaterThan(0));
+          expect(store.completedSweeps, 1);
+          expect(store.scanPageCalls, pagesPerSweep);
+          expect(store.maximumConcurrentScanPageCalls, 1);
+
+          // The null watch result must keep the two-second fallback sweep.
+          await tester.pump(const Duration(seconds: 2));
+          expect(store.completedSweeps, 2);
+          expect(store.scanPageCalls, pagesPerSweep * 2);
+        } finally {
+          await tester.pumpWidget(const SizedBox.shrink());
+          DirectoryMode.open = null;
+          await tester.runAsync(fixture.dispose);
+        }
+      }
+    },
+  );
+
+  testWidgets('events during a metadata sweep coalesce without a second scan', (
+    tester,
+  ) async {
+    final fixture = (await tester.runAsync(_createScanCursorFixture))!;
+    final scanGate = Completer<void>();
+    final store = _PagedSnapshotStore(
+      cursor: fixture.cursor,
+      entryCount: 1024,
+      gatedCalls: {1: scanGate},
+    );
+    DirectoryMode.open = (_) => store;
+    var loads = 0;
+    try {
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('en'),
+            home: _RefreshHarness(load: () async => loads++),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(store.scanPageCalls, 1);
+
+      final controller = tester
+          .state<_RefreshHarnessState>(find.byType(_RefreshHarness))
+          ._controller;
+      // ignore: invalid_use_of_visible_for_testing_member
+      controller.notifyNativeEventForTesting('first.txt');
+      // ignore: invalid_use_of_visible_for_testing_member
+      controller.notifyNativeEventForTesting('second.txt');
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(loads, 2);
+      expect(store.scanPageCalls, 1);
+      expect(store.maximumConcurrentScanPageCalls, 1);
+
+      scanGate.complete();
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(store.completedSweeps, 1);
+      expect(store.scanPageCalls, 4);
+      expect(store.maximumConcurrentScanPageCalls, 1);
+    } finally {
+      if (!scanGate.isCompleted) scanGate.complete();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      DirectoryMode.open = null;
+      await tester.runAsync(fixture.dispose);
+    }
+  });
+
+  testWidgets(
+    'reactivation restarts after stale scan errors and disposal stops scans',
+    (tester) async {
+      final fixture = (await tester.runAsync(_createScanCursorFixture))!;
+      final failingPageGate = Completer<void>();
+      final disposalPageGate = Completer<void>();
+      final store = _PagedSnapshotStore(
+        cursor: fixture.cursor,
+        entryCount: 512,
+        gatedCalls: {2: failingPageGate, 5: disposalPageGate},
+        throwCalls: {2},
+      );
+      DirectoryMode.open = (_) => store;
+      try {
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              locale: const Locale('en'),
+              home: _RefreshHarness(load: () async {}),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 1));
+        expect(store.scanPageCalls, 2);
+
+        final controller = tester
+            .state<_RefreshHarnessState>(find.byType(_RefreshHarness))
+            ._controller;
+        controller.setTabActive(false);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        controller.setTabActive(true);
+        tester.binding
+            .handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        expect(store.scanPageCalls, 2);
+
+        failingPageGate.complete();
+        await tester.pump(const Duration(milliseconds: 1));
+        expect(find.byType(SnackBar), findsNothing);
+        expect(store.completedSweeps, 1);
+        expect(store.scanPageCalls, 4);
+
+        await tester.pump(const Duration(seconds: 2));
+        expect(store.scanPageCalls, 5);
+        await tester.pumpWidget(const SizedBox.shrink());
+        disposalPageGate.complete();
+        await tester.pump(const Duration(milliseconds: 1));
+        await tester.pump(const Duration(seconds: 3));
+
+        expect(store.scanPageCalls, 5);
+        expect(store.maximumConcurrentScanPageCalls, 1);
+        expect(tester.takeException(), isNull);
+      } finally {
+        if (!failingPageGate.isCompleted) failingPageGate.complete();
+        if (!disposalPageGate.isCompleted) disposalPageGate.complete();
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        DirectoryMode.open = null;
+        await tester.runAsync(fixture.dispose);
+      }
+    },
+  );
+
   testWidgets('refresh failure keeps retry available after another failure', (
     tester,
   ) async {
@@ -166,6 +411,7 @@ void main() {
       'shared.txt',
       () async {},
     );
+    // ignore: invalid_use_of_visible_for_testing_member
     controller.notifyNativeEventForTesting('shared.txt');
     // Both notifications enter the same trailing debounce.
     await tester.pump(const Duration(milliseconds: 700));
@@ -194,6 +440,7 @@ void main() {
     final controller = tester
         .state<_RefreshHarnessState>(find.byType(_RefreshHarness))
         ._controller;
+    // ignore: invalid_use_of_visible_for_testing_member
     controller.notifyNativeEventForTesting('shared.txt');
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();

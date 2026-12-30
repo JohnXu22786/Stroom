@@ -274,6 +274,35 @@ void main() {
     });
   }
 
+  test('large AVI samples can be saved into the verified video gallery',
+      () async {
+    const sampleCount = 4097;
+    final sample = await aviFirstSampleChunk('video_only.avi');
+    final source = File(p.join(root.path, 'source', 'large-video.avi'));
+    await source.parent.create(recursive: true);
+    await source.writeAsBytes(await aviWithMovieChunks(
+      'video_only.avi',
+      [for (var i = 0; i < sampleCount; i++) ...sample],
+    ));
+    final task = CatCatchTask(
+      id: 'download',
+      url: 'https://example.com/large-video.avi',
+      expectedDurationSec: 0,
+      createdAt: DateTime(2026),
+    );
+
+    final saved = await executeSave(
+      task: task,
+      steps: StepType.values.map(StepStatus.pending).toList(),
+      sourcePath: source.path,
+      onUpdate: (_) {},
+    );
+
+    expect(p.extension(saved), '.avi');
+    expect(await VideoManifest.loadRecords(), hasLength(1));
+    expect(await FileManifest.loadRecords(), isEmpty);
+  });
+
   test('original MPEG with MPG suffix enters the video gallery', () async {
     final (saved, task) = await saveUntypedFixture(
       'video_only.mpeg',
