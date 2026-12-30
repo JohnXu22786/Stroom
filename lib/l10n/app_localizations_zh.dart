@@ -12512,6 +12512,36 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get chatNoTextMessage => '无文本';
+
+  @override
+  String get homeToolsGridView => '网格视图';
+
+  @override
+  String get homeToolsListView => '列表视图';
+
+  @override
+  String get homeOcrDescription => '从图片和扫描件中提取文字';
+
+  @override
+  String get homeAsrDescription => '将音频转录为文字';
+
+  @override
+  String get homeWebDownloadDescription => '下载网页中的音视频';
+
+  @override
+  String get homeAudioSeparationDescription => '从视频中提取音轨';
+
+  @override
+  String get homeTtsDescription => '将文字转换为语音';
+
+  @override
+  String get homeChartsDescription => '使用 Mermaid 创建图表';
+
+  @override
+  String get homeMathDescription => '绘制数学函数曲线';
+
+  @override
+  String get homeAnkiDescription => '通过间隔重复辅助记忆';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -24984,4 +25014,34 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get chatNoTextMessage => '无文本';
+
+  @override
+  String get homeToolsGridView => '网格视图';
+
+  @override
+  String get homeToolsListView => '列表视图';
+
+  @override
+  String get homeOcrDescription => '从图片和扫描件中提取文字';
+
+  @override
+  String get homeAsrDescription => '将音频转录为文字';
+
+  @override
+  String get homeWebDownloadDescription => '下载网页中的音视频';
+
+  @override
+  String get homeAudioSeparationDescription => '从视频中提取音轨';
+
+  @override
+  String get homeTtsDescription => '将文字转换为语音';
+
+  @override
+  String get homeChartsDescription => '使用 Mermaid 创建图表';
+
+  @override
+  String get homeMathDescription => '绘制数学函数曲线';
+
+  @override
+  String get homeAnkiDescription => '通过间隔重复辅助记忆';
 }

@@ -7593,5 +7593,15 @@
   "chatJumpNext": "Message suivant",
   "chatJumpLast": "Dernier message",
   "chatJumpLoadFailed": "Impossible de charger l’historique des messages. Réessayez.",
-  "chatNoTextMessage": "Aucun texte"
+  "chatNoTextMessage": "Aucun texte",
+  "homeToolsGridView": "Vue en grille",
+  "homeToolsListView": "Vue en liste",
+  "homeOcrDescription": "Extraire le texte des photos et des documents numérisés",
+  "homeAsrDescription": "Transcrire des enregistrements audio",
+  "homeWebDownloadDescription": "Télécharger des vidéos ou de l’audio depuis une page web",
+  "homeAudioSeparationDescription": "Extraire la piste audio d’une vidéo",
+  "homeTtsDescription": "Lire le texte à voix haute",
+  "homeChartsDescription": "Créer des diagrammes avec Mermaid",
+  "homeMathDescription": "Tracer des fonctions sur un graphique",
+  "homeAnkiDescription": "Réviser avec la répétition espacée"
 }

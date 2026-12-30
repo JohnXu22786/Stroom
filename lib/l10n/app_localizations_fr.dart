@@ -13433,6 +13433,39 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get chatNoTextMessage => 'Aucun texte';
+
+  @override
+  String get homeToolsGridView => 'Vue en grille';
+
+  @override
+  String get homeToolsListView => 'Vue en liste';
+
+  @override
+  String get homeOcrDescription =>
+      'Extraire le texte des photos et des documents numérisés';
+
+  @override
+  String get homeAsrDescription => 'Transcrire des enregistrements audio';
+
+  @override
+  String get homeWebDownloadDescription =>
+      'Télécharger des vidéos ou de l’audio depuis une page web';
+
+  @override
+  String get homeAudioSeparationDescription =>
+      'Extraire la piste audio d’une vidéo';
+
+  @override
+  String get homeTtsDescription => 'Lire le texte à voix haute';
+
+  @override
+  String get homeChartsDescription => 'Créer des diagrammes avec Mermaid';
+
+  @override
+  String get homeMathDescription => 'Tracer des fonctions sur un graphique';
+
+  @override
+  String get homeAnkiDescription => 'Réviser avec la répétition espacée';
 }
 
 /// The translations for French, as used in France (`fr_FR`).
@@ -26863,4 +26896,37 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
 
   @override
   String get chatNoTextMessage => 'Aucun texte';
+
+  @override
+  String get homeToolsGridView => 'Vue en grille';
+
+  @override
+  String get homeToolsListView => 'Vue en liste';
+
+  @override
+  String get homeOcrDescription =>
+      'Extraire le texte des photos et des documents numérisés';
+
+  @override
+  String get homeAsrDescription => 'Transcrire des enregistrements audio';
+
+  @override
+  String get homeWebDownloadDescription =>
+      'Télécharger des vidéos ou de l’audio depuis une page web';
+
+  @override
+  String get homeAudioSeparationDescription =>
+      'Extraire la piste audio d’une vidéo';
+
+  @override
+  String get homeTtsDescription => 'Lire le texte à voix haute';
+
+  @override
+  String get homeChartsDescription => 'Créer des diagrammes avec Mermaid';
+
+  @override
+  String get homeMathDescription => 'Tracer des fonctions sur un graphique';
+
+  @override
+  String get homeAnkiDescription => 'Réviser avec la répétition espacée';
 }

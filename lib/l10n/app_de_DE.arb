@@ -7593,5 +7593,15 @@
   "chatJumpNext": "Weiter",
   "chatJumpLast": "Letzter",
   "chatJumpLoadFailed": "Der Nachrichtenverlauf konnte nicht geladen werden. Bitte erneut versuchen.",
-  "chatNoTextMessage": "Kein Text"
+  "chatNoTextMessage": "Kein Text",
+  "homeToolsGridView": "Rasteransicht",
+  "homeToolsListView": "Listenansicht",
+  "homeOcrDescription": "Text aus Fotos und Scans lesen",
+  "homeAsrDescription": "Audioaufnahmen transkribieren",
+  "homeWebDownloadDescription": "Videos oder Audios von Webseiten laden",
+  "homeAudioSeparationDescription": "Tonspur aus einem Video extrahieren",
+  "homeTtsDescription": "Geschriebenen Text vorlesen",
+  "homeChartsDescription": "Diagramme mit Mermaid erstellen",
+  "homeMathDescription": "Funktionen im Diagramm darstellen",
+  "homeAnkiDescription": "Karteikarten mit Wiederholungsabständen lernen"
 }

@@ -12832,6 +12832,36 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get chatNoTextMessage => '텍스트 없음';
+
+  @override
+  String get homeToolsGridView => '격자 보기';
+
+  @override
+  String get homeToolsListView => '목록 보기';
+
+  @override
+  String get homeOcrDescription => '사진과 스캔본에서 텍스트 추출';
+
+  @override
+  String get homeAsrDescription => '음성 녹음을 텍스트로 변환';
+
+  @override
+  String get homeWebDownloadDescription => '웹 페이지에서 동영상 또는 오디오 다운로드';
+
+  @override
+  String get homeAudioSeparationDescription => '동영상에서 오디오 트랙 추출';
+
+  @override
+  String get homeTtsDescription => '작성한 텍스트를 소리 내어 읽기';
+
+  @override
+  String get homeChartsDescription => 'Mermaid로 다이어그램 만들기';
+
+  @override
+  String get homeMathDescription => '그래프에 함수 그리기';
+
+  @override
+  String get homeAnkiDescription => '간격 반복으로 카드 복습';
 }
 
 /// The translations for Korean, as used in Republic of Korea (`ko_KR`).
@@ -25661,4 +25691,34 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get chatNoTextMessage => '텍스트 없음';
+
+  @override
+  String get homeToolsGridView => '격자 보기';
+
+  @override
+  String get homeToolsListView => '목록 보기';
+
+  @override
+  String get homeOcrDescription => '사진과 스캔본에서 텍스트 추출';
+
+  @override
+  String get homeAsrDescription => '음성 녹음을 텍스트로 변환';
+
+  @override
+  String get homeWebDownloadDescription => '웹 페이지에서 동영상 또는 오디오 다운로드';
+
+  @override
+  String get homeAudioSeparationDescription => '동영상에서 오디오 트랙 추출';
+
+  @override
+  String get homeTtsDescription => '작성한 텍스트를 소리 내어 읽기';
+
+  @override
+  String get homeChartsDescription => 'Mermaid로 다이어그램 만들기';
+
+  @override
+  String get homeMathDescription => '그래프에 함수 그리기';
+
+  @override
+  String get homeAnkiDescription => '간격 반복으로 카드 복습';
 }

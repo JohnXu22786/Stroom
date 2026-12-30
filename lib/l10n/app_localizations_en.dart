@@ -13201,6 +13201,38 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatNoTextMessage => 'No text';
+
+  @override
+  String get homeToolsGridView => 'Grid view';
+
+  @override
+  String get homeToolsListView => 'List view';
+
+  @override
+  String get homeOcrDescription => 'Read text from photos and scans';
+
+  @override
+  String get homeAsrDescription => 'Transcribe audio recordings';
+
+  @override
+  String get homeWebDownloadDescription =>
+      'Download video or audio from a web page';
+
+  @override
+  String get homeAudioSeparationDescription =>
+      'Extract the soundtrack from a video';
+
+  @override
+  String get homeTtsDescription => 'Read written text aloud';
+
+  @override
+  String get homeChartsDescription => 'Build diagrams with Mermaid';
+
+  @override
+  String get homeMathDescription => 'Plot functions on a graph';
+
+  @override
+  String get homeAnkiDescription => 'Review cards with spaced repetition';
 }
 
 /// The translations for English, as used in the United States (`en_US`).
@@ -26261,4 +26293,36 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get chatNoTextMessage => 'No text';
+
+  @override
+  String get homeToolsGridView => 'Grid view';
+
+  @override
+  String get homeToolsListView => 'List view';
+
+  @override
+  String get homeOcrDescription => 'Read text from photos and scans';
+
+  @override
+  String get homeAsrDescription => 'Transcribe audio recordings';
+
+  @override
+  String get homeWebDownloadDescription =>
+      'Download video or audio from a web page';
+
+  @override
+  String get homeAudioSeparationDescription =>
+      'Extract the soundtrack from a video';
+
+  @override
+  String get homeTtsDescription => 'Read written text aloud';
+
+  @override
+  String get homeChartsDescription => 'Build diagrams with Mermaid';
+
+  @override
+  String get homeMathDescription => 'Plot functions on a graph';
+
+  @override
+  String get homeAnkiDescription => 'Review cards with spaced repetition';
 }

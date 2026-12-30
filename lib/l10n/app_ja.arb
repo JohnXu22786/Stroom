@@ -7593,5 +7593,15 @@
   "chatJumpNext": "次のメッセージ",
   "chatJumpLast": "最後のメッセージ",
   "chatJumpLoadFailed": "メッセージ履歴を読み込めませんでした。もう一度お試しください。",
-  "chatNoTextMessage": "テキストなし"
+  "chatNoTextMessage": "テキストなし",
+  "homeToolsGridView": "グリッド表示",
+  "homeToolsListView": "リスト表示",
+  "homeOcrDescription": "写真やスキャン画像から文字を抽出",
+  "homeAsrDescription": "音声を文字に書き起こす",
+  "homeWebDownloadDescription": "ウェブページの動画や音声をダウンロード",
+  "homeAudioSeparationDescription": "動画から音声トラックを抽出",
+  "homeTtsDescription": "入力した文章を読み上げ",
+  "homeChartsDescription": "Mermaidで図を作成",
+  "homeMathDescription": "関数グラフを描画",
+  "homeAnkiDescription": "間隔反復でカードを復習"
 }
