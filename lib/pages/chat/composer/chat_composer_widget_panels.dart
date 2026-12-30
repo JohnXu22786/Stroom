@@ -7,7 +7,8 @@ class _ComposerPanelRoute extends DialogRoute<void> {
       {required super.context,
       required super.builder,
       required super.themes,
-      required super.barrierColor});
+      required super.barrierColor,
+      super.requestFocus});
 
   VoidCallback? remeasure;
 
@@ -161,6 +162,8 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
     route = _ComposerPanelRoute(
         context: context,
         themes: InheritedTheme.capture(from: context, to: navigator.context),
+        // Composer panels must not take focus from the composing field.
+        requestFocus: false,
         barrierColor: transparent
             ? Colors.transparent
             : Theme.of(context).colorScheme.scrim.withValues(alpha: .12),

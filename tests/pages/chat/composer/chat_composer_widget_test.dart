@@ -104,6 +104,90 @@ void main() {
     expect(find.byType(Dialog), findsNothing);
   });
 
+  testWidgets('floating composer panels preserve IME focus and draft', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 2000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+    addTearDown(() => tester.view.viewInsets = FakeViewPadding.zero);
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(
+            body: ChatComposerWidget(
+              onSend: (text, attachments) {},
+              onStop: () {},
+              onModelSelected: (_) {},
+              onEnabledToolsChanged: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final input = find.byType(TextField).first;
+    await tester.tap(input);
+    await tester.enterText(input, 'draft text');
+    await tester.pumpAndSettle();
+    final editable = tester.widget<EditableText>(
+      find.byType(EditableText).first,
+    );
+    final focusNode = editable.focusNode;
+    editable.controller.selection = const TextSelection(
+      baseOffset: 1,
+      extentOffset: 5,
+    );
+    expect(focusNode.hasFocus, isTrue);
+    expect(tester.view.viewInsets.bottom, 280);
+
+    await tester.tap(find.byKey(const ValueKey('chat-model')));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(focusNode.hasFocus, isTrue);
+    expect(tester.view.viewInsets.bottom, 280);
+    expect(find.text('draft text'), findsOneWidget);
+    expect(
+      tester
+          .widget<EditableText>(find.byType(EditableText).first)
+          .controller
+          .selection,
+      const TextSelection(baseOffset: 1, extentOffset: 5),
+    );
+
+    await tester.tapAt(const Offset(400, 80));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+    expect(focusNode.hasFocus, isTrue);
+    expect(tester.view.viewInsets.bottom, 280);
+    expect(
+      tester
+          .widget<EditableText>(find.byType(EditableText).first)
+          .controller
+          .text,
+      'draft text',
+    );
+    expect(
+      tester
+          .widget<EditableText>(find.byType(EditableText).first)
+          .controller
+          .selection,
+      const TextSelection(baseOffset: 1, extentOffset: 5),
+    );
+
+    focusNode.unfocus();
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-model')));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(focusNode.hasFocus, isFalse);
+    expect(tester.view.viewInsets.bottom, 0);
+  });
+
   test('edited-image failure localization preserves exception detail', () {
     const details = 'disk write detail';
     final english = lookupAppLocalizations(const Locale('en', 'US'));
