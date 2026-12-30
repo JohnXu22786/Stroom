@@ -4,6 +4,8 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:uuid/uuid.dart';
 
+import 'google_desktop_clients.dart';
+
 /// Whether this OAuth flow can use the app's embedded browser. OpenAI SIWC and
 /// Google Desktop OAuth require a system-managed tab or browser. Device grants and native
 /// provider integrations have their own dedicated UX.
@@ -587,7 +589,14 @@ class LlmOAuthAuthorizationAttempt {
     required String clientId,
     required String scope,
   }) {
-    _validateLoopbackRedirect(redirectUri, '/auth/callback');
+    if (clientId == GoogleDesktopClients.ultraId &&
+        endpoint == Uri.https('accounts.google.com', '/o/oauth2/v2/auth') &&
+        scope.split(' ').contains('https://www.googleapis.com/auth/generative-language.peruserquota')) {
+      _validateLoopbackRedirect(redirectUri, GoogleDesktopClients.ultraCallbackPath,
+          port: GoogleDesktopClients.ultraCallbackPort);
+    } else {
+      _validateLoopbackRedirect(redirectUri, '/auth/callback');
+    }
     if (endpoint.scheme != 'https' || endpoint.host.isEmpty ||
         endpoint.userInfo.isNotEmpty || endpoint.hasQuery || endpoint.hasFragment ||
         clientId.trim().isEmpty || scope.trim().isEmpty) {

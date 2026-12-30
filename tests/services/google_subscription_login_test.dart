@@ -2,11 +2,58 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stroom/services/google_desktop_clients.dart';
+import 'package:stroom/services/llm_connector_service.dart';
+import 'package:stroom/services/llm_oauth_flow.dart';
 import 'package:stroom/services/personal_code_assist.dart';
 import 'package:stroom/services/personal_google_ultra.dart';
 import 'package:stroom/services/ultra_token_proof.dart';
 
 void main() {
+  test('Ultra uses its registered loopback only', () {
+    final adapter = PersonalGoogleUltra(GoogleDesktopClients.ultraId, Dio(), '', 'version');
+    LlmOAuthAuthorizationAttempt start(Uri redirect) => LlmOAuthAuthorizationAttempt.personal(
+      redirectUri: redirect,
+      endpoint: adapter.authorizationEndpoint,
+      clientId: adapter.clientId,
+      scope: adapter.scope,
+    );
+    final redirect = Uri.parse('http://127.0.0.1:8787/oauth2callback');
+    final params = start(redirect).authorizationUri.queryParameters;
+    expect(params['redirect_uri'], redirect.toString());
+    expect(params['access_type'], 'offline');
+    expect(params['code_challenge_method'], 'S256');
+    for (final invalid in [redirect.replace(port: 8788), redirect.replace(path: '/auth/callback'),
+        redirect.replace(host: 'example.org')]) {
+      expect(() => start(invalid), throwsA(isA<LlmOAuthFlowException>()));
+    }
+  });
+
+  test('Ultra accepts only the pinned desktop registration', () async {
+    final http = Dio();
+    var id = 'unrecognized';
+    final fixture = 'GOCSPX-${List.filled(24, 'x').join()}';
+    http.interceptors.add(InterceptorsWrapper(onRequest: (request, handler) {
+      expect(request.uri, Uri.https('portal.nousresearch.com',
+          '/api/oauth/gemini-auth/desktop-config'));
+      expect(request.followRedirects, isFalse);
+      expect(request.headers.containsKey('Authorization'), isFalse);
+      expect(request.data, isNull);
+      handler.resolve(Response<ResponseBody>(
+        requestOptions: request,
+        statusCode: 200,
+        data: ResponseBody.fromString(jsonEncode({
+          'client_id': id, 'client_secret': fixture,
+        }), 200),
+      ));
+    }));
+    await expectLater(UltraTokenProof.registration(http),
+        throwsA(isA<LlmAccountConnectorException>()));
+    id = GoogleDesktopClients.ultraId;
+    expect(id, isNotEmpty);
+    expect(await UltraTokenProof.registration(http), fixture);
+  });
+
   test('only interactive Gemini enrollment requests a managed project', () async {
     final http = Dio();
     var enrolled = false;
