@@ -75,7 +75,7 @@ class _HomeBottomNavigationBar extends StatelessWidget {
                 width: .5,
               ),
             ),
-            clipBehavior: Clip.none,
+            clipBehavior: Clip.antiAlias,
             child: SizedBox(
               height: 56,
               child: Semantics(

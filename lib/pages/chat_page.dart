@@ -13,6 +13,7 @@ import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:gpt_markdown/gpt_markdown.dart'
     show
+        HtmlTagSyntax,
         MdBlockQuote,
         MdBold,
         MdCheckbox,
@@ -36,13 +37,19 @@ import 'package:gpt_markdown/gpt_markdown.dart'
         MdText,
         MdUnderline,
         MdUnorderedList,
+        MarkdownHtml,
         Plusparse;
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../l10n/app_localizations.dart';
 
 import 'package:flutter/rendering.dart'
-    show RenderBox, RenderParagraph, RenderTable, ScrollDirection;
+    show
+        RenderBox,
+        RenderParagraph,
+        RenderTable,
+        ScrollCacheExtent,
+        ScrollDirection;
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:cross_cache/cross_cache.dart';
@@ -551,7 +558,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
 
   final _shellKey = GlobalKey<ScaffoldState>();
   bool _assistantPreviewVisible = false;
-  bool _compactSidebarShowsNames = false;
+  final _compactSidebarShowsNames = ValueNotifier(false);
   bool? _lastCompactSidebarLayout;
   bool _railVisible = true;
   bool _topicsVisible = true;
@@ -672,6 +679,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
 
   @override
   void dispose() {
+    _compactSidebarShowsNames.dispose();
     _jumpBlockClearTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     if (_visibilityRoute != null) {
@@ -1041,13 +1049,17 @@ class _ChatPageState extends ConsumerState<ChatPage>
         RepaintBoundary(
           key: const ValueKey('chat-page-topbar'),
           child: LayoutBuilder(
-            builder: (ctx, _) => _buildTopBar(
-              wide: !Scaffold.of(ctx).hasDrawer,
-              title: title,
-              conversation: currentConversation,
-              assistant: assistant,
-              showAssistant: !shortKeyboardViewport && !viewingArchive,
-            ),
+            builder: (ctx, constraints) {
+              final desktop = !Scaffold.of(ctx).hasDrawer;
+              return _buildTopBar(
+                desktop: desktop,
+                wide: desktop && constraints.maxWidth >= 600,
+                title: title,
+                conversation: currentConversation,
+                assistant: assistant,
+                showAssistant: !shortKeyboardViewport && !viewingArchive,
+              );
+            },
           ),
         ),
         // ── Search bar ──

@@ -6,6 +6,7 @@ import 'package:stroom/pages/chat/composer/chat_setting_panels.dart';
 import 'package:stroom/models/tool_call.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/widgets/constrained_text.dart';
+
 import '../../../qa/round14_qa_font_loader.dart';
 
 const _round14McpTitleCaptureKey = ValueKey('round14-mcp-title-scaled-capture');
@@ -99,8 +100,9 @@ void main() {
       expect(selectedIndex, 1);
     });
 
-    testWidgets('model panel reorder uses the adjusted onReorderItem index',
-        (tester) async {
+    testWidgets('model panel reorder uses the adjusted onReorderItem index', (
+      tester,
+    ) async {
       // 回归测试：onReorderItem 的 newIndex 已经是移除后的索引，
       // 处理器不能再做 `if (newIndex > oldIndex) newIndex--`，
       // 否则向下拖动一格会变成无效操作。
@@ -148,8 +150,9 @@ void main() {
       expect(reordered, ['Claude 3', 'Gemini', 'GPT-4o']);
     });
 
-    testWidgets('selected model follow reorder logic is correct',
-        (tester) async {
+    testWidgets('selected model follow reorder logic is correct', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         MaterialApp(
           locale: const Locale('zh', 'CN'),
@@ -258,8 +261,9 @@ void main() {
       );
     });
 
-    testWidgets('tools panel shows available MCP tools with switches',
-        (tester) async {
+    testWidgets('tools panel shows available MCP tools with switches', (
+      tester,
+    ) async {
       final tools = [
         ToolDefinition(
           name: 'calculator',
@@ -407,8 +411,9 @@ void main() {
     // These tests verify that when the tool list has many items (exceeding
     // the viewport), the panel is scrollable so the user can access all tools.
 
-    testWidgets('tools panel is scrollable when many tools exceed viewport',
-        (tester) async {
+    testWidgets('tools panel is scrollable when many tools exceed viewport', (
+      tester,
+    ) async {
       // Use a small screen to force the panel to need scrolling
       await tester.binding.setSurfaceSize(const Size(400, 500));
 
@@ -471,8 +476,9 @@ void main() {
       expect(find.text('tool_29'), findsOneWidget);
     }, timeout: const Timeout(Duration(seconds: 10)));
 
-    testWidgets('tools panel scroll preserves toggle state during scroll',
-        (tester) async {
+    testWidgets('tools panel scroll preserves toggle state during scroll', (
+      tester,
+    ) async {
       await tester.binding.setSurfaceSize(const Size(400, 500));
 
       final manyTools = List<ToolDefinition>.generate(
@@ -540,8 +546,9 @@ void main() {
   });
 
   group('ReasoningPanel tests (old API - with effort)', () {
-    testWidgets('option chips appear when reasoning and effort are enabled',
-        (tester) async {
+    testWidgets('effort uses the in-panel slider and selected value', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         MaterialApp(
           locale: const Locale('zh', 'CN'),
@@ -584,14 +591,15 @@ void main() {
 
       await openPanel(tester);
 
-      // Effort options should appear when effort is enabled
-      expect(find.text('low'), findsOneWidget);
+      expect(find.byType(Slider), findsOneWidget);
       expect(find.text('medium'), findsOneWidget);
-      expect(find.text('high'), findsOneWidget);
+      expect(find.text('low'), findsNothing);
+      expect(find.text('high'), findsNothing);
     });
 
-    testWidgets('option chips hidden when reasoning is disabled',
-        (tester) async {
+    testWidgets('option chips hidden when reasoning is disabled', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         MaterialApp(
           locale: const Locale('zh', 'CN'),
@@ -695,16 +703,14 @@ void main() {
       expect(toggleValue, false);
     });
 
-    testWidgets('reasoning panel is scrollable when content exceeds viewport',
-        (tester) async {
+    testWidgets('reasoning panel is scrollable when content exceeds viewport', (
+      tester,
+    ) async {
       // Use a small screen to force the panel content to need scrolling
       await tester.binding.setSurfaceSize(const Size(400, 300));
 
-      // Use many options to guarantee overflow
-      final manyOptions = List<String>.generate(
-        50,
-        (i) => 'option_$i',
-      );
+      // Additional reasoning options stay in this panel and remain scrollable.
+      final manyOptions = List<String>.generate(50, (i) => 'option_$i');
 
       await tester.pumpWidget(
         MaterialApp(
@@ -724,14 +730,16 @@ void main() {
                     showReasoningPanel(
                       context: context,
                       reasoningEnabled: true,
-                      reasoningEffortEnabled: true,
-                      reasoningParamSelections: {
-                        'reasoning_effort': 'option_0'
-                      },
+                      reasoningEffortEnabled: false,
+                      reasoningParamSelections: {'budget_tokens': 'option_0'},
                       reasoningParams: [
                         ReasoningParam(
                           paramName: 'reasoning_effort',
                           isEffortParam: true,
+                          options: ['low', 'medium', 'high'],
+                        ),
+                        ReasoningParam(
+                          paramName: 'budget_tokens',
                           options: manyOptions,
                         ),
                       ],
@@ -770,83 +778,79 @@ void main() {
     }, timeout: const Timeout(Duration(seconds: 10)));
   });
 
-  group('CustomReasoningParamsPanel scroll tests', () {
+  group('CustomParamsPanel scroll tests', () {
     testWidgets(
-        'custom params panel is scrollable when many params exceed viewport',
-        (tester) async {
-      await tester.binding.setSurfaceSize(const Size(400, 500));
+      'custom params panel is scrollable when many params exceed viewport',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(400, 500));
 
-      final manyParams = List<ReasoningParam>.generate(
-        20,
-        (i) => ReasoningParam(
-          paramName: 'param_$i',
-          enabled: true,
-          options: ['option_a', 'option_b'],
-        ),
-      );
+        final manyParams = List<CustomParam>.generate(
+          20,
+          (i) => CustomParam(
+            paramName: 'param_$i',
+            options: ['option_a', 'option_b'],
+          ),
+        );
 
-      await tester.pumpWidget(
-        MaterialApp(
-          locale: const Locale('zh', 'CN'),
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          home: Scaffold(
-            body: Builder(
-              builder: (context) {
-                return ElevatedButton(
-                  onPressed: () {
-                    showCustomReasoningParamsPanel(
-                      context: context,
-                      reasoningEnabled: true,
-                      reasoningParamSelections: {},
-                      reasoningParams: manyParams,
-                      onReasoningParamChanged: (_, __) {},
-                      onCustomParamToggle: (_, __) {},
-                    );
-                  },
-                  child: const Text('Open'),
-                );
-              },
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('zh', 'CN'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            home: Scaffold(
+              body: Builder(
+                builder: (context) {
+                  return ElevatedButton(
+                    onPressed: () {
+                      showCustomParamsPanel(
+                        context: context,
+                        customParams: manyParams,
+                        onCustomParamChanged: (_, __) {},
+                        onCustomParamToggle: (_, __) {},
+                      );
+                    },
+                    child: const Text('Open'),
+                  );
+                },
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      await openPanel(tester);
+        await openPanel(tester);
 
-      // First param should be visible
-      expect(find.text('param_0'), findsOneWidget);
-      // Last param should NOT be visible initially
-      expect(find.text('param_19'), findsNothing);
+        // First param should be visible
+        expect(find.text('param_0'), findsOneWidget);
+        // Last param should NOT be visible initially
+        expect(find.text('param_19'), findsNothing);
 
-      // Scroll down to reveal the last param
-      await tester.dragUntilVisible(
-        find.text('param_19'),
-        find.byType(ListView),
-        const Offset(0, -200),
-      );
-      await tester.pumpAndSettle();
+        // Scroll down to reveal the last param
+        await tester.dragUntilVisible(
+          find.text('param_19'),
+          find.byType(ListView),
+          const Offset(0, -200),
+        );
+        await tester.pumpAndSettle();
 
-      // Last param should now be visible
-      expect(find.text('param_19'), findsOneWidget);
-    }, timeout: const Timeout(Duration(seconds: 10)));
+        // Last param should now be visible
+        expect(find.text('param_19'), findsOneWidget);
+      },
+      timeout: const Timeout(Duration(seconds: 10)),
+    );
 
-    testWidgets('custom params panel toggles still work after scroll',
-        (tester) async {
+    testWidgets('custom params panel toggles still work after scroll', (
+      tester,
+    ) async {
       await tester.binding.setSurfaceSize(const Size(400, 500));
 
-      final params = List<ReasoningParam>.generate(
+      final params = List<CustomParam>.generate(
         10,
-        (i) => ReasoningParam(
-          paramName: 'param_$i',
-          enabled: true,
-          options: ['opt_a', 'opt_b'],
-        ),
+        (i) => CustomParam(paramName: 'param_$i', options: ['opt_a', 'opt_b']),
       );
 
       String? changedName;
@@ -866,12 +870,10 @@ void main() {
               builder: (context) {
                 return ElevatedButton(
                   onPressed: () {
-                    showCustomReasoningParamsPanel(
+                    showCustomParamsPanel(
                       context: context,
-                      reasoningEnabled: true,
-                      reasoningParamSelections: {},
-                      reasoningParams: params,
-                      onReasoningParamChanged: (name, value) {
+                      customParams: params,
+                      onCustomParamChanged: (name, value) {
                         changedName = name;
                       },
                       onCustomParamToggle: (_, __) {},
@@ -914,127 +916,148 @@ void main() {
     // 参数）的开关行使用对称 16 的内边距。这里锁定所有开关行均为
     // 16：文字到左边缘 == 开关到右边缘，且各面板一致。
 
-    testWidgets('tools panel: switch and title are equidistant from tile edges',
-        (tester) async {
-      final tools = [
-        ToolDefinition(
-          name: 'web_search',
-          description: 'Searches the web',
-          parameters: {},
-        ),
-      ];
+    testWidgets(
+      'tools panel: switch and title are equidistant from tile edges',
+      (tester) async {
+        final tools = [
+          ToolDefinition(
+            name: 'web_search',
+            description: 'Searches the web',
+            parameters: {},
+          ),
+        ];
 
-      await tester.pumpWidget(
-        MaterialApp(
-          locale: const Locale('zh', 'CN'),
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          home: Scaffold(
-            body: Builder(
-              builder: (context) {
-                return ElevatedButton(
-                  onPressed: () {
-                    showToolsPanel(
-                      context: context,
-                      tools: tools,
-                      enabledTools: {'web_search'},
-                      onToolToggle: (_, __) {},
-                    );
-                  },
-                  child: const Text('Open'),
-                );
-              },
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('zh', 'CN'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            home: Scaffold(
+              body: Builder(
+                builder: (context) {
+                  return ElevatedButton(
+                    onPressed: () {
+                      showToolsPanel(
+                        context: context,
+                        tools: tools,
+                        enabledTools: {'web_search'},
+                        onToolToggle: (_, __) {},
+                      );
+                    },
+                    child: const Text('Open'),
+                  );
+                },
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      await openPanel(tester);
+        await openPanel(tester);
 
-      final tile = tester.getRect(find.byType(SwitchListTile));
-      final title = tester.getRect(find.text('web_search'));
-      final switchBox = tester.getRect(find.byType(Switch));
+        final tile = tester.getRect(find.byType(SwitchListTile));
+        final title = tester.getRect(find.text('web_search'));
+        final switchBox = tester.getRect(find.byType(Switch));
 
-      final titleLeftInset = title.left - tile.left;
-      final switchRightInset = tile.right - switchBox.right;
+        final titleLeftInset = title.left - tile.left;
+        final switchRightInset = tile.right - switchBox.right;
 
-      expect(titleLeftInset, closeTo(16, 0.1),
-          reason: 'title should sit 16px from the tile left edge');
-      expect(switchRightInset, closeTo(16, 0.1),
-          reason: 'switch should sit 16px from the tile right edge');
-      expect(switchRightInset, closeTo(titleLeftInset, 0.1),
-          reason: 'switch and text must be equidistant from the edges');
-    });
+        expect(
+          titleLeftInset,
+          closeTo(16, 0.1),
+          reason: 'title should sit 16px from the tile left edge',
+        );
+        expect(
+          switchRightInset,
+          closeTo(16, 0.1),
+          reason: 'switch should sit 16px from the tile right edge',
+        );
+        expect(
+          switchRightInset,
+          closeTo(titleLeftInset, 0.1),
+          reason: 'switch and text must be equidistant from the edges',
+        );
+      },
+    );
 
     testWidgets(
-        'reasoning panel: switch and label are equidistant from row edges',
-        (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          locale: const Locale('zh', 'CN'),
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          home: Scaffold(
-            body: Builder(
-              builder: (context) {
-                return ElevatedButton(
-                  onPressed: () {
-                    showReasoningPanel(
-                      context: context,
-                      reasoningEnabled: true,
-                      reasoningEffortEnabled: true,
-                      reasoningParamSelections: {'effort': 'high'},
-                      reasoningParams: [
-                        ReasoningParam(
-                          paramName: 'effort',
-                          options: ['high', 'low'],
-                          isEffortParam: true,
-                        ),
-                      ],
-                      onReasoningToggle: (_) {},
-                      onReasoningEffortToggle: (_) {},
-                      onReasoningParamChanged: (_, __) {},
-                    );
-                  },
-                  child: const Text('Open'),
-                );
-              },
+      'reasoning panel: switch and label are equidistant from row edges',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('zh', 'CN'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            home: Scaffold(
+              body: Builder(
+                builder: (context) {
+                  return ElevatedButton(
+                    onPressed: () {
+                      showReasoningPanel(
+                        context: context,
+                        reasoningEnabled: true,
+                        reasoningEffortEnabled: true,
+                        reasoningParamSelections: {'effort': 'high'},
+                        reasoningParams: [
+                          ReasoningParam(
+                            paramName: 'effort',
+                            options: ['high', 'low'],
+                            isEffortParam: true,
+                          ),
+                        ],
+                        onReasoningToggle: (_) {},
+                        onReasoningEffortToggle: (_) {},
+                        onReasoningParamChanged: (_, __) {},
+                      );
+                    },
+                    child: const Text('Open'),
+                  );
+                },
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      await openPanel(tester);
+        await openPanel(tester);
 
-      // The nearest Container ancestor of the '推理' label is its switch row.
-      final rowFinder = find
-          .ancestor(of: find.text('推理'), matching: find.byType(Container))
-          .first;
-      final row = tester.getRect(rowFinder);
-      final label = tester.getRect(find.text('推理'));
-      final switchBox = tester.getRect(
-        find.descendant(of: rowFinder, matching: find.byType(Switch)),
-      );
+        // The nearest Container ancestor of the '推理' label is its switch row.
+        final rowFinder = find
+            .ancestor(of: find.text('推理'), matching: find.byType(Container))
+            .first;
+        final row = tester.getRect(rowFinder);
+        final label = tester.getRect(find.text('推理'));
+        final switchBox = tester.getRect(
+          find.descendant(of: rowFinder, matching: find.byType(Switch)),
+        );
 
-      final labelLeftInset = label.left - row.left;
-      final switchRightInset = row.right - switchBox.right;
+        final labelLeftInset = label.left - row.left;
+        final switchRightInset = row.right - switchBox.right;
 
-      expect(labelLeftInset, closeTo(16, 0.1),
-          reason: 'label should sit 16px from the row left edge');
-      expect(switchRightInset, closeTo(16, 0.1),
-          reason: 'switch should sit 16px from the row right edge');
-      expect(switchRightInset, closeTo(labelLeftInset, 0.1),
-          reason: 'switch and text must be equidistant from the edges');
-    });
+        expect(
+          labelLeftInset,
+          closeTo(16, 0.1),
+          reason: 'label should sit 16px from the row left edge',
+        );
+        expect(
+          switchRightInset,
+          closeTo(16, 0.1),
+          reason: 'switch should sit 16px from the row right edge',
+        );
+        expect(
+          switchRightInset,
+          closeTo(labelLeftInset, 0.1),
+          reason: 'switch and text must be equidistant from the edges',
+        );
+      },
+    );
   });
 }

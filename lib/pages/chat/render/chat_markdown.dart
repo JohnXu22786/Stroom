@@ -45,11 +45,15 @@ class ChatMarkdown extends StatefulWidget {
     this.fullTextOnInvalidation,
     this.search,
     this.secondary = false,
+    this.sharedSelection = false,
   });
   final String data;
   final TextSpan? plainText;
   final LiveMarkdownPreview? livePreview;
   final bool streaming, selectable, incremental, secondary;
+  // This fragment is rendered inside a parent SourceSelection that owns the
+  // source coordinates for several Markdown and Intelligent UI children.
+  final bool sharedSelection;
   final Object? incrementalKey;
   final int? incrementalSequence;
   final int incrementalInitialUpdateCount;
@@ -699,6 +703,7 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
           );
     // Isolate OpenUI before Markdown repair can turn a truncated fence into
     // a closed one. Keep each surrounding text run on the native selection path.
+    Widget? sharedBody;
     if (!raw &&
         plain == null &&
         widget.search == null &&
@@ -719,6 +724,7 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
                   streaming: live,
                   selectable: widget.selectable,
                   secondary: widget.secondary,
+                  sharedSelection: true,
                 ),
               );
             }
@@ -740,7 +746,7 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
             offset = fence.end;
           }
           markdown(text.length, live: _streaming);
-          return Column(
+          sharedBody = Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: children,
@@ -748,12 +754,14 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
         }
       }
     }
-    final body = plain != null
-        ? Text.rich(plain, style: Theme.of(context).textTheme.bodyMedium)
-        : raw
-        ? Text(text)
-        : _blocks(context, text);
-    if (!widget.selectable) return body;
+    final body =
+        sharedBody ??
+        (plain != null
+            ? Text.rich(plain, style: Theme.of(context).textTheme.bodyMedium)
+            : raw
+            ? Text(text)
+            : _blocks(context, text));
+    if (widget.sharedSelection || !widget.selectable) return body;
     void select(Object owner, bool selected) {
       if (selected) {
         _selectionOwners.add(owner);
@@ -797,6 +805,7 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
         raw: raw || plain != null,
         rawSlice: slice,
         streaming: _streaming,
+        preferVisible: sharedBody != null,
         onChanged: (active) => select(this, active),
         child: body,
       ),
