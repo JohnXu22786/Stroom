@@ -244,6 +244,8 @@ void main() {
         'temperature': '0.25',
       });
 
+      await tester.tap(find.byType(TextField).first);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Model B'));
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.sort));
@@ -390,6 +392,8 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        await tester.tap(find.byType(TextField).first);
+        await tester.pumpAndSettle();
         await tester.tap(find.text('shared').first);
         await tester.pumpAndSettle();
         await tester.tap(find.byIcon(Icons.sort));
@@ -499,6 +503,8 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        await tester.tap(find.byType(TextField).first);
+        await tester.pumpAndSettle();
         await tester.tap(find.text('shared').first);
         await tester.pumpAndSettle();
         await tester.tap(find.byIcon(Icons.sort));
@@ -593,6 +599,8 @@ void main() {
         expect(container.read(reasoningEnabledProvider), isTrue);
         expect(container.read(reasoningEffortProvider), 'high');
 
+        await tester.tap(find.byType(TextField).first);
+        await tester.pumpAndSettle();
         await tester.tap(find.text('beta'));
         await tester.pumpAndSettle();
         await tester.tap(find.byIcon(Icons.sort));
@@ -764,6 +772,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        await tester.tap(find.byType(TextField).first);
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Shared name'));
         await tester.pumpAndSettle();
         await tester.tap(find.byIcon(Icons.sort));

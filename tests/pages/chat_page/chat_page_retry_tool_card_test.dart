@@ -342,9 +342,10 @@ void main() {
         matching: find.byType(IconButton)));
     send.onPressed!();
     await tester.tap(find.byKey(const ValueKey('chat-more')));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     final l10n = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
-    await tester.tap(find.text(l10n.topicSelectionNewTopic));
+    await tester.tap(find.text(l10n.topicSelectionNewTopic).last);
     await tester.pump();
     expect(scope.read(activeConversationIdProvider), 'test-conv');
     await _pumpLoaded(tester);

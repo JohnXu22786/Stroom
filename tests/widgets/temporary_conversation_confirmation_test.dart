@@ -59,8 +59,13 @@ void main() {
 
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('one hour'), findsOneWidget);
-      expect(find.textContaining('restarts the timer'), findsOneWidget);
+      final explanation = AppLocalizations.of(
+        tester.element(find.byType(AlertDialog)),
+      )!
+          .conversationTemporaryExplanation;
+      expect(find.text(explanation), findsOneWidget);
+      expect(
+          find.textContaining('starts only after you leave'), findsOneWidget);
       expect(
         find.textContaining('Turn off temporary mode to keep it'),
         findsOneWidget,
