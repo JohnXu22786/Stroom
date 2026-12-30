@@ -10,14 +10,62 @@ import java.io.FileInputStream
 // The Android CI smoke test runs on an x86_64 emulator. Keep release builds
 // arm64-only, while allowing CI to select the emulator ABI explicitly.
 val ciAndroidAbi = System.getenv("STROOM_CI_ANDROID_ABI")
-val nodeMobileEnabled = providers.gradleProperty("stroomNodeMobile")
-    .orElse(providers.environmentVariable("STROOM_NODE_MOBILE"))
-    .map { it.equals("true", ignoreCase = true) || it == "1" }
-    .getOrElse(false)
+val releaseBuildRequested = gradle.startParameter.taskNames.any {
+    it.contains("Release", ignoreCase = true)
+}
+val repositoryRoot = rootProject.projectDir.parentFile
+val buildConfigScript = repositoryRoot.resolve("tools/mobile-runtime/node_mobile_build_config.py")
+val nodeMobileEnabled = providers.exec {
+    commandLine(
+        "python3",
+        buildConfigScript.absolutePath,
+        "--configuration",
+        if (releaseBuildRequested) "Release" else "Debug",
+        "--dart-defines",
+        providers.gradleProperty("dart-defines").orNull.orEmpty(),
+        "--environment",
+        providers.environmentVariable("STROOM_NODE_MOBILE").orNull.orEmpty(),
+        "--gradle-property",
+        providers.gradleProperty("stroomNodeMobile").orNull.orEmpty(),
+    )
+}.standardOutput.asText.map { it.trim().toBooleanStrict() }.get()
 
-gradle.taskGraph.whenReady {
-    if (nodeMobileEnabled && allTasks.any { it.name.contains("Release", ignoreCase = true) }) {
-        throw GradleException("Node Mobile is limited to development builds and cannot be packaged for release.")
+val nodeMobileStageTask = if (nodeMobileEnabled) {
+    tasks.register<Exec>("stageNodeMobileRuntime") {
+        val requestedAbi = ciAndroidAbi?.takeIf { it in setOf("arm64-v8a", "x86_64") }
+            ?: "arm64-v8a"
+        workingDir(repositoryRoot)
+        commandLine(
+            "python3",
+            repositoryRoot.resolve("tools/mobile-runtime/stage_node_mobile.py").absolutePath,
+            "android",
+            "--android-abis",
+            requestedAbi,
+        )
+    }
+} else {
+    null
+}
+val nodeMobileCleanupTask = if (!nodeMobileEnabled) {
+    tasks.register("removeNodeMobileGeneratedBundle") {
+        doLast {
+            repositoryRoot.resolve("assets/mobile-node/packages.bundle.cjs").delete()
+        }
+    }
+} else {
+    null
+}
+val nodeMobilePreparationTask = nodeMobileStageTask ?: nodeMobileCleanupTask
+
+tasks.configureEach {
+    val needsMobileRuntime = name == "preBuild" ||
+        name.startsWith("externalNativeBuild") ||
+        name.startsWith("configureCMake") ||
+        name.startsWith("buildCMake") ||
+        (name.startsWith("merge") && name.endsWith("Assets")) ||
+        name.startsWith("compileFlutterBuild")
+    if (nodeMobilePreparationTask != null && needsMobileRuntime) {
+        dependsOn(nodeMobilePreparationTask)
     }
 }
 

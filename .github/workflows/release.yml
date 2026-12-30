@@ -271,12 +271,21 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@v4
+        with:
+          path: .dart_tool/mobile-node-cache
+          key: mobile-node-runtime-${{ runner.os }}-26.15.1
       - uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          flutter-version: 3.44.9
           cache: true
           pub-cache: true
-      - run: flutter create --platforms=ios .
       - run: flutter pub get
       - name: Clean SwiftPM cache and artifacts
         run: |
@@ -288,6 +297,8 @@ jobs:
       - name: Configure CocoaPods
         run: |
           pod repo add trunk https://github.com/CocoaPods/Specs.git 2>/dev/null || true
+      - name: Pass build tools to Xcode phases
+        run: echo "FLUTTER_XCODE_PATH=$PATH" >> "$GITHUB_ENV"
       - name: Build unsigned iOS app
         run: flutter build ios --release --no-codesign --dart-define=APP_VERSION=${{ needs.prepare-version.outputs.app_version }} --dart-define=APP_RELEASE_TIME=${{ needs.prepare-version.outputs.release_time }} --dart-define=APP_RELEASE_NOTES_B64=${{ needs.prepare-version.outputs.release_notes_b64 }}
       - name: Create unsigned IPA (Payload/Runner.app → zip)
@@ -307,13 +318,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@v4
+        with:
+          path: .dart_tool/mobile-node-cache
+          key: mobile-node-runtime-${{ runner.os }}-26.15.1
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          flutter-version: 3.44.9
           cache: true
           pub-cache: true
       - uses: actions/cache@v4

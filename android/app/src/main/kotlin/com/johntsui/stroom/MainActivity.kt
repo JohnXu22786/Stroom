@@ -76,6 +76,11 @@ class MainActivity : FlutterActivity() {
         ).setMethodCallHandler { call, result ->
             try {
                 when (call.method) {
+                    "memoryBytes" -> {
+                        val memoryInfo = android.os.Debug.MemoryInfo()
+                        android.os.Debug.getMemoryInfo(memoryInfo)
+                        result.success(memoryInfo.totalPss.toLong() * 1024L)
+                    }
                     "start" -> {
                         val scriptPath = call.argument<String>("scriptPath")
                             ?: throw IllegalArgumentException("Missing broker path")

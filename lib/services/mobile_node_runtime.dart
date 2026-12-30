@@ -17,11 +17,11 @@ typedef MobileNodeLauncher = Future<void> Function({
   required String token,
 });
 
-/// Opt-in bridge to the pinned Node Mobile development runtime.
+/// Lazy bridge to the pinned Node Mobile runtime on Android and iOS.
 ///
-/// The default app build does not load or package Node Mobile. Enable it only
-/// for development/simulator builds with `--dart-define=STROOM_NODE_MOBILE=true`
-/// and the matching native build setting.
+/// Release builds include the native runtime by default. Debug builds leave it
+/// out unless enabled with `--dart-define=STROOM_NODE_MOBILE=true`. Any mobile
+/// build can opt out with `--dart-define=STROOM_NODE_MOBILE=false`.
 class MobileNodeRuntime {
   static final MobileNodeRuntime shared = MobileNodeRuntime._();
 
@@ -66,7 +66,10 @@ class MobileNodeRuntime {
         _requestTimeout = requestTimeout;
 
   static const _channelName = 'com.johntsui.stroom/node_runtime';
-  static const _enabled = bool.fromEnvironment('STROOM_NODE_MOBILE');
+  static const _enabled = bool.fromEnvironment(
+    'STROOM_NODE_MOBILE',
+    defaultValue: kReleaseMode,
+  );
   static const _maxFrameBytes = 1024 * 1024;
   static const _maxInFlightRequests = 64;
   static const _handshakeTimeout = Duration(seconds: 3);
@@ -108,6 +111,10 @@ class MobileNodeRuntime {
               defaultTargetPlatform == TargetPlatform.iOS));
   bool get isRunning => _started && _connected;
   Stream<MobileNodeEvent> get events => _events.stream;
+
+  @visibleForTesting
+  Future<int> residentMemoryBytes() async =>
+      await _channel.invokeMethod<int>('memoryBytes') ?? 0;
 
   /// Stable app-private root used by the mobile MCP package installer.
   Future<Directory> get packageRoot async {

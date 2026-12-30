@@ -393,6 +393,8 @@ jobs:
           cache: true
           pub-cache: true
       - run: flutter pub get
+      - name: Pass build tools to Xcode phases
+        run: echo "FLUTTER_XCODE_PATH=$PATH" >> "$GITHUB_ENV"
       - run: flutter build ios --simulator --debug --no-codesign
       - name: Boot an available iOS simulator
         shell: bash
