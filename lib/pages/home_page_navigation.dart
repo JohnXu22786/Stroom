@@ -2,10 +2,15 @@ part of 'home_page.dart';
 
 /// Both navigation layouts share the same destination icon state.
 class _HomeDestinationIcon extends StatelessWidget {
-  const _HomeDestinationIcon({required this.page, required this.selected});
+  const _HomeDestinationIcon({
+    required this.page,
+    required this.selected,
+    this.compact = false,
+  });
 
   final AppPage page;
   final bool selected;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -25,11 +30,11 @@ class _HomeDestinationIcon extends StatelessWidget {
     );
     return AnimatedContainer(
       duration: reduceMotion ? Duration.zero : duration,
-      width: 66,
-      height: 40,
+      width: compact ? 62 : 66,
+      height: compact ? 38 : 40,
       decoration: BoxDecoration(
         color: selected ? colors.surfaceContainerHighest : Colors.transparent,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(compact ? 19 : 20),
       ),
       child: Center(
         child: reduceMotion
@@ -54,70 +59,84 @@ class _HomeBottomNavigationBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     return Material(
-      color: Colors.transparent,
+      color: Theme.of(context).scaffoldBackgroundColor,
       child: SafeArea(
         top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-          child: Material(
-            color: colors.brightness == Brightness.light
-                ? colors.surfaceContainerLowest
-                : colors.surfaceContainerHigh,
-            elevation: 3,
-            shadowColor: colors.shadow.withValues(alpha: .09),
-            surfaceTintColor: Colors.transparent,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(28),
-              side: BorderSide(
-                color: colors.outlineVariant.withValues(alpha: .36),
-                width: .5,
-              ),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: SizedBox(
-              height: 56,
-              child: Semantics(
-                key: const ValueKey('home-bottom-navigation'),
-                role: SemanticsRole.tabBar,
-                explicitChildNodes: true,
-                container: true,
-                child: Row(
-                  children: [
-                    for (var index = 0; index < labels.length; index++)
-                      Expanded(
-                        child: Semantics(
-                          role: SemanticsRole.tab,
-                          label: labels[index],
-                          selected: selectedIndex == index,
-                          button: true,
-                          onTap: () => onDestinationSelected(index),
-                          excludeSemantics: true,
-                          child: InkResponse(
-                            containedInkWell: false,
-                            highlightShape: BoxShape.circle,
-                            highlightColor: Colors.transparent,
-                            radius: 36,
-                            onTap: () => onDestinationSelected(index),
-                            child: Center(
-                              child: _HomeDestinationIcon(
-                                page: AppPage.values[index],
-                                selected: selectedIndex == index,
+        child: SizedBox(
+          height: 56,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final maxWidth =
+                  _homeBottomNavigationMaxWidth(constraints.maxWidth);
+              return Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: maxWidth),
+                  child: Semantics(
+                    key: const ValueKey('home-bottom-navigation'),
+                    role: SemanticsRole.tabBar,
+                    explicitChildNodes: true,
+                    container: true,
+                    child: Row(
+                      children: [
+                        for (var index = 0; index < labels.length; index++)
+                          Expanded(
+                            child: Semantics(
+                              role: SemanticsRole.tab,
+                              label: labels[index],
+                              selected: selectedIndex == index,
+                              button: true,
+                              onTap: () => onDestinationSelected(index),
+                              excludeSemantics: true,
+                              child: InkResponse(
+                                containedInkWell: false,
+                                highlightShape: BoxShape.circle,
+                                highlightColor: Colors.transparent,
+                                radius: 36,
+                                onTap: () => onDestinationSelected(index),
+                                child: Center(
+                                  child: _HomeDestinationIcon(
+                                    page: AppPage.values[index],
+                                    selected: selectedIndex == index,
+                                    compact: true,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      ),
-                  ],
+                      ],
+                    ),
+                  ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
         ),
       ),
     );
   }
+}
+
+double _homeBottomNavigationMaxWidth(double availableWidth) {
+  const stops = <(double, double)>[
+    (360, 288),
+    (430, 320),
+    (600, 344),
+    (800, 400),
+    (1024, 448),
+    (1280, 480),
+  ];
+  if (availableWidth <= stops.first.$1) return stops.first.$2;
+  for (var index = 1; index < stops.length; index++) {
+    final (width, maxWidth) = stops[index];
+    if (availableWidth <= width) {
+      final (previousWidth, previousMaxWidth) = stops[index - 1];
+      final progress =
+          (availableWidth - previousWidth) / (width - previousWidth);
+      return previousMaxWidth + (maxWidth - previousMaxWidth) * progress;
+    }
+  }
+  return stops.last.$2;
 }
 
 extension _HomePageNavigationExt on _HomePageState {

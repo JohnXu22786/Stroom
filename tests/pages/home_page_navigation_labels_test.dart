@@ -15,7 +15,8 @@ void main() {
               ? 'assets/icons/mingcute/$name.svg'
               : 'assets/icons/phosphor/$name.svg'));
 
-  void expectDestination(WidgetTester tester, String name, bool selected) {
+  void expectDestination(WidgetTester tester, String name, bool selected,
+      {bool compact = false}) {
     final svg = icon('${name}_${selected ? 'fill' : 'regular'}');
     expect(svg, findsOneWidget);
     final colors = Theme.of(tester.element(svg)).colorScheme;
@@ -25,11 +26,13 @@ void main() {
             BlendMode.srcIn));
     final pill =
         find.ancestor(of: svg, matching: find.byType(AnimatedContainer)).first;
-    expect(tester.getSize(pill), const Size(66, 40));
+    expect(tester.getSize(pill), compact ? const Size(62, 38) : const Size(66, 40));
     final decoration =
         tester.widget<AnimatedContainer>(pill).decoration! as BoxDecoration;
     expect(decoration.color,
         selected ? colors.surfaceContainerHighest : Colors.transparent);
+    expect(decoration.borderRadius,
+        BorderRadius.circular(compact ? 19 : 20));
   }
 
   Future<void> pumpNavigation(WidgetTester tester, Size size,
@@ -83,7 +86,7 @@ void main() {
     tester.view.physicalSize = const Size(390, 844);
     await tester.pump();
     expect(find.byType(NavigationRail), findsNothing);
-    expectDestination(tester, 'files', true);
+    expectDestination(tester, 'files', true, compact: true);
     await tester.tap(icon('home_regular'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
@@ -123,25 +126,17 @@ void main() {
     final row = find.descendant(of: navigation, matching: find.byType(Row));
     expect(tester.getSize(row).height, 56);
     final navigationRect = tester.getRect(navigation);
-    expect(navigationRect.left, 12);
-    expect(navigationRect.right, 378);
-    expect(navigationRect.bottom, 812);
+    expect(navigationRect.left, closeTo(44.14, .02));
+    expect(navigationRect.right, closeTo(345.86, .02));
+    expect(navigationRect.bottom, 820);
     final navigationMaterial = find
         .ancestor(of: navigation, matching: find.byType(Material))
         .first;
-    expect(tester.getSize(navigationMaterial), const Size(366, 56));
     final navigationSurface = tester.widget<Material>(navigationMaterial);
-    expect(navigationSurface.elevation, 3);
-    expect(navigationSurface.clipBehavior, Clip.antiAlias);
     expect(
       navigationSurface.color,
-      Theme.of(tester.element(navigation))
-          .colorScheme
-          .surfaceContainerLowest,
+      Theme.of(tester.element(navigation)).scaffoldBackgroundColor,
     );
-    final shape = navigationSurface.shape! as RoundedRectangleBorder;
-    expect(shape.borderRadius, BorderRadius.circular(28));
-    expect(shape.side.width, .5);
 
     final destinations = find.descendant(
       of: row,
@@ -164,10 +159,7 @@ void main() {
     final scaledRow =
         find.descendant(of: scaledNavigation, matching: find.byType(Row));
     expect(tester.getSize(scaledRow).height, 56);
-    final scaledSurface = tester.widget<Material>(find
-        .ancestor(of: scaledNavigation, matching: find.byType(Material))
-        .first);
-    expect(scaledSurface.color, isNot(Colors.transparent));
+    expect(tester.getRect(scaledNavigation).width, 288);
     expect(
       find.descendant(of: scaledRow, matching: find.byType(InkResponse)),
       findsNWidgets(4),
@@ -178,9 +170,9 @@ void main() {
     final shortPortraitNavigation =
         find.byKey(const ValueKey('home-bottom-navigation'));
     final shortPortraitRect = tester.getRect(shortPortraitNavigation);
-    expect(shortPortraitRect.left, 12);
-    expect(shortPortraitRect.right, 375);
-    expect(shortPortraitRect.bottom, 484);
+    expect(shortPortraitRect.left, closeTo(43.33, .02));
+    expect(shortPortraitRect.right, closeTo(343.67, .02));
+    expect(shortPortraitRect.bottom, 492);
     final shortPortraitRow = find.descendant(
       of: shortPortraitNavigation,
       matching: find.byType(Row),
@@ -213,7 +205,35 @@ void main() {
     }
   });
 
-  testWidgets('dark bottom navigation separates from the page surface', (
+  testWidgets('navigation width follows the approved piecewise interpolation',
+      (tester) async {
+    await pumpNavigation(tester, const Size(360, 1000));
+    final navigation = find.byKey(const ValueKey('home-bottom-navigation'));
+    final cases = <(double, double)>[
+      (280, 280),
+      (360, 288),
+      (395, 304),
+      (430, 320),
+      (515, 332),
+      (600, 344),
+      (700, 372),
+      (800, 400),
+      (912, 424),
+      (1024, 448),
+      (1152, 464),
+      (1280, 480),
+      (1440, 480),
+    ];
+    for (final (width, expectedWidth) in cases) {
+      tester.view.physicalSize = Size(width, width + 400);
+      await tester.pump();
+      expect(tester.getRect(navigation).width, closeTo(expectedWidth, .02));
+      expect(tester.getRect(navigation).center.dx, closeTo(width / 2, .02));
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('dark bottom navigation keeps the page surface continuous', (
     tester,
   ) async {
     await pumpNavigation(tester, const Size(320, 640), reduced: true);
@@ -223,10 +243,8 @@ void main() {
         .first;
     final colors = Theme.of(tester.element(navigation)).colorScheme;
     expect(colors.brightness, Brightness.dark);
-    expect(
-      tester.widget<Material>(navigationMaterial).color,
-      colors.surfaceContainerHigh,
-    );
+    expect(tester.widget<Material>(navigationMaterial).color,
+        Theme.of(tester.element(navigation)).scaffoldBackgroundColor);
     expect(tester.takeException(), isNull);
   });
 
