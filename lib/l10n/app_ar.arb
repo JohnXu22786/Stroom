@@ -7555,11 +7555,37 @@
   "settingsDestinationDataPrivacy": "البيانات والخصوصية",
   "settingsDestinationAbout": "حول Stroom",
   "providerSearchServicesAndTools": "البحث في الخدمات والأدوات",
+  "@providerSearchServicesAndTools": {
+    "placeholders": {}
+  },
   "providerClearSearch": "مسح البحث",
+  "@providerClearSearch": {
+    "placeholders": {}
+  },
   "providerManageGroups": "إدارة المجموعات",
+  "@providerManageGroups": {
+    "placeholders": {}
+  },
   "providerSearchGroupSummary": "عدد الأدوات {count} · البحث على الويب وخدمات البحث",
+  "@providerSearchGroupSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "providerMcpGroupSummary": "عدد الخدمات {count}",
+  "@providerMcpGroupSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "providerTodoToolTitle": "المهام",
+  "@providerTodoToolTitle": {
+    "placeholders": {}
+  },
   "capabilitiesPageTitle": "الإمكانات",
   "capabilitiesSkillsTab": "المهارات",
   "capabilitiesToolsTab": "الأدوات",
@@ -7575,13 +7601,34 @@
   "capabilitiesRestoreGlobal": "استعادة الإعدادات العامة",
   "capabilitiesResetAssistant": "استعادة أذونات المساعد الافتراضية",
   "capabilitiesAssistantUsage": "عدد المساعدين {count}",
+  "@capabilitiesAssistantUsage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "capabilitiesAssistantScope": "المساعدون",
   "capabilitiesAssistantFollowGlobal": "يتبع الإعدادات العامة",
   "capabilitiesAssistantEnabled": "مفعّل لهذا المساعد",
   "capabilitiesAssistantDisabled": "معطّل لهذا المساعد",
   "capabilitiesDisabledGlobally": "معطّل للجميع",
   "skillLoadedLabel": "تم تحميل المهارة · {name}",
+  "@skillLoadedLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "skillFailedLabel": "تعذر تحميل المهارة · {name}",
+  "@skillFailedLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "chatJumpTitle": "انتقال",
   "chatJumpMessages": "الرسائل",
   "chatJumpParagraphs": "الفقرات",
