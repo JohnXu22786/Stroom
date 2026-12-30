@@ -5,6 +5,7 @@ import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/assistant/skill_picker.dart';
 import 'package:stroom/services/skill_library.dart';
 import 'package:stroom/services/intelligent_ui_skill.dart';
+import 'package:stroom/services/builtin_skills.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -62,7 +63,7 @@ void main() {
     expect(result, [allowed.id]);
   });
 
-  testWidgets('built-in Intelligent UI can be manually selected', (
+  testWidgets('built-in skills can be manually selected only in the composer', (
     tester,
   ) async {
     // ignore: invalid_use_of_visible_for_testing_member
@@ -81,7 +82,9 @@ void main() {
                   result = await SkillPicker.show(
                     context,
                     const [],
-                    allowedIds: result == null ? {kIntelligentUiSkillId} : null,
+                    allowedIds: result == null
+                        ? {kIntelligentUiSkillId, kChemicalStructureSkillId}
+                        : null,
                   );
                 },
                 child: const Text('Open picker'),
@@ -95,15 +98,18 @@ void main() {
     await tester.tap(find.text('Open picker'));
     await tester.pumpAndSettle();
     expect(find.text(kIntelligentUiSkillName), findsOneWidget);
-    await tester.tap(find.byType(CheckboxListTile).first);
+    await tester.tap(find.text(kIntelligentUiSkillName));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Chemical Structure Drawing'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
 
-    expect(result, [kIntelligentUiSkillId]);
+    expect(result, [kIntelligentUiSkillId, kChemicalStructureSkillId]);
     await tester.tap(find.text("Open picker"));
     await tester.pumpAndSettle();
     expect(find.text(kIntelligentUiSkillName), findsNothing);
+    expect(find.text('Chemical Structure Drawing'), findsNothing);
   });
 
   testWidgets('locked IDs stay visible and cannot be changed', (tester) async {

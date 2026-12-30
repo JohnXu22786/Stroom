@@ -4,7 +4,7 @@ import '../models/local_skill.dart';
 import '../models/chat_message.dart';
 import '../models/tool_call.dart';
 import 'skill_library.dart';
-import 'intelligent_ui_skill.dart';
+import 'builtin_skills.dart';
 
 const String kLoadSkillToolName = 'load_skill';
 
@@ -164,31 +164,28 @@ class SkillToolService {
   );
 
   static Future<List<LocalSkill>> availableSkills() async => [
-    ...(await SkillLibrary.instance.list()).where(
-      (skill) => skill.id != kIntelligentUiSkillId,
-    ),
-    IntelligentUiSkill.listing,
+    ...await SkillLibrary.instance.list(),
+    ...BuiltinSkills.listings,
   ];
 
   static Future<List<LocalSkillDescriptor>> availableSkillCatalog() async => [
-    ...(await SkillLibrary.instance.catalog()).where(
-      (skill) => skill.id != kIntelligentUiSkillId,
-    ),
-    LocalSkillDescriptor(
-      id: IntelligentUiSkill.listing.id,
-      name: IntelligentUiSkill.listing.name,
-      description: IntelligentUiSkill.listing.description,
-    ),
+    ...await SkillLibrary.instance.catalog(),
+    for (final skill in BuiltinSkills.listings)
+      LocalSkillDescriptor(
+        id: skill.id,
+        name: skill.name,
+        description: skill.description,
+      ),
   ];
 
   static Future<LocalSkill?> skillById(String id) async {
-    if (id == kIntelligentUiSkillId) return IntelligentUiSkill.listing;
+    final builtin = BuiltinSkills.lookup(id);
+    if (builtin != null) return builtin;
     return SkillLibrary.instance.getById(id);
   }
 
-  static String bodyFor(LocalSkill skill) => skill.id == kIntelligentUiSkillId
-      ? IntelligentUiSkill.loadInstructions()
-      : skill.body;
+  static String bodyFor(LocalSkill skill) =>
+      BuiltinSkills.instructions(skill.id) ?? skill.body;
 
   static Future<String> loadSkill(
     String id, {
@@ -197,12 +194,12 @@ class SkillToolService {
     required Set<String> loadedIds,
     Future<List<LocalSkill>> Function()? listSkills,
   }) async => (await loadSkillResult(
-        id,
-        allowedIds: allowedIds,
-        manualIds: manualIds,
-        loadedIds: loadedIds,
-        listSkills: listSkills,
-      )).content;
+    id,
+    allowedIds: allowedIds,
+    manualIds: manualIds,
+    loadedIds: loadedIds,
+    listSkills: listSkills,
+  )).content;
 
   static Future<SkillLoadResult> loadSkillResult(
     String id, {
@@ -229,11 +226,12 @@ class SkillToolService {
         loaded: false,
       );
     }
-    if (id == kIntelligentUiSkillId) {
+    final builtin = BuiltinSkills.lookup(id);
+    if (builtin != null) {
       return SkillLoadResult(
-        IntelligentUiSkill.loadInstructions(),
+        bodyFor(builtin),
         loaded: true,
-        name: kIntelligentUiSkillName,
+        name: builtin.name,
       );
     }
     final skills = await (listSkills ?? SkillLibrary.instance.list)();
@@ -319,8 +317,8 @@ class SkillToolRequestBudget {
             return;
           }
           final allowedNow = isSkillAllowed == null
-                  ? allowedIds.contains(id)
-                  : await isSkillAllowed!(id);
+              ? allowedIds.contains(id)
+              : await isSkillAllowed!(id);
           if (!allowedNow) {
             result.complete('Skill is not available to this assistant.');
             return;

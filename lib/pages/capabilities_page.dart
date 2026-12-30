@@ -7,12 +7,20 @@ import '../models/local_skill.dart';
 import '../providers/assistant_provider.dart';
 import '../providers/capability_permissions_provider.dart';
 import '../providers/provider_config.dart';
+import '../services/builtin_skills.dart';
 import '../services/capability_permissions.dart';
 import '../services/skill_library.dart';
+import '../widgets/constrained_text.dart';
 import 'assistant_capabilities_dialog.dart';
 import 'assistant/skill_picker.dart';
 import 'mcp_server_config_page.dart';
 import 'tools_pane.dart';
+
+IconData _skillIcon(LocalSkill skill) => switch (skill.id) {
+  kIntelligentUiCapabilityId => Icons.dashboard_customize_outlined,
+  kChemicalStructureSkillId => Icons.science_outlined,
+  _ => Icons.menu_book_outlined,
+};
 
 class CapabilitiesPage extends ConsumerStatefulWidget {
   const CapabilitiesPage({super.key, this.initialTools = false, this.onBack});
@@ -66,7 +74,7 @@ class _CapabilitiesPageState extends ConsumerState<CapabilitiesPage>
       setState(() {
         _skills = results[0] as List<LocalSkill>;
         _permissions = results[1] as CapabilityPermissions;
-        if (_selectedSkillId != kIntelligentUiCapabilityId &&
+        if (!BuiltinSkills.contains(_selectedSkillId) &&
             !_skills.any((skill) => skill.id == _selectedSkillId)) {
           _selectedSkillId = kIntelligentUiCapabilityId;
         }
@@ -106,7 +114,7 @@ class _CapabilitiesPageState extends ConsumerState<CapabilitiesPage>
     final skill = await SkillPicker.create(context);
     if (skill == null || !mounted) return;
     await _load();
-    if (!mounted) return;
+    if (!mounted || !_skills.any((item) => item.id == skill.id)) return;
     setState(() => _selectedSkillId = skill.id);
     ref.read(capabilityPermissionsRevisionProvider.notifier).state++;
   }
@@ -127,8 +135,8 @@ class _CapabilitiesPageState extends ConsumerState<CapabilitiesPage>
     }
   }
 
-  LocalSkill? _skillFor(String id) =>
-      _skills.where((skill) => skill.id == id).firstOrNull;
+  LocalSkill _skillFor(String id) =>
+      BuiltinSkills.lookup(id) ?? _skills.firstWhere((skill) => skill.id == id);
 
   void _openSkill(String id, {required bool wide}) {
     setState(() => _selectedSkillId = id);
@@ -401,12 +409,15 @@ class _CapabilitiesPageState extends ConsumerState<CapabilitiesPage>
   }) {
     final cs = Theme.of(context).colorScheme;
     final query = _search.text.trim().toLowerCase();
-    final showBuiltIn =
-        query.isEmpty ||
-        'intelligent ui'.contains(query) ||
-        strings.capabilitiesIntelligentUiDescription.toLowerCase().contains(
-          query,
-        );
+    String description(LocalSkill skill) => skill.id == kIntelligentUiCapabilityId
+        ? strings.capabilitiesIntelligentUiDescription
+        : skill.description;
+    final builtIns = BuiltinSkills.listings.where(
+      (skill) =>
+          query.isEmpty ||
+          skill.name.toLowerCase().contains(query) ||
+          description(skill).toLowerCase().contains(query),
+    );
 
     return ListView(
       key: const Key('capabilities-skills-list'),
@@ -447,29 +458,24 @@ class _CapabilitiesPageState extends ConsumerState<CapabilitiesPage>
           ),
         ),
         const SizedBox(height: 20),
-        if (showBuiltIn) ...[
+        if (builtIns.isNotEmpty) ...[
           _section(strings.capabilitiesBuiltInSection),
-          _skillCard(
-            selected: wide && _selectedSkillId == kIntelligentUiCapabilityId,
-            onTap: () => _openSkill(kIntelligentUiCapabilityId, wide: wide),
-            child: ListTile(
-              leading: Icon(
-                Icons.dashboard_customize_outlined,
-                color: cs.primary,
-              ),
-              title: const Text('Intelligent UI'),
-              subtitle: Text(strings.capabilitiesIntelligentUiDescription),
-              trailing: Switch(
-                value: _permissions.allowsSkill(kIntelligentUiCapabilityId),
-                onChanged: !_permissions.skillsEnabled
-                    ? null
-                    : (enabled) => _setSkillGlobalEnabled(
-                        kIntelligentUiCapabilityId,
-                        enabled,
-                      ),
+          for (final skill in builtIns)
+            _skillCard(
+              selected: wide && _selectedSkillId == skill.id,
+              onTap: () => _openSkill(skill.id, wide: wide),
+              child: ListTile(
+                leading: Icon(_skillIcon(skill), color: cs.primary),
+                title: Text(skill.name),
+                subtitle: ConstrainedText(description(skill), maxLines: 2),
+                trailing: Switch(
+                  value: _permissions.allowsSkill(skill.id),
+                  onChanged: !_permissions.skillsEnabled
+                      ? null
+                      : (enabled) => _setSkillGlobalEnabled(skill.id, enabled),
+                ),
               ),
             ),
-          ),
           const SizedBox(height: 20),
         ],
         _section(strings.capabilitiesMySkillsSection),
@@ -518,7 +524,7 @@ class _SkillDetailScreen extends StatefulWidget {
     required this.onAction,
   });
 
-  final LocalSkill? skill;
+  final LocalSkill skill;
   final CapabilityPermissions permissions;
   final Future<bool> Function(bool) onGlobalChanged;
   final Future<void> Function(String, LocalSkill) onAction;
@@ -528,14 +534,14 @@ class _SkillDetailScreen extends StatefulWidget {
 }
 
 class _SkillDetailScreenState extends State<_SkillDetailScreen> {
-  late LocalSkill? _skill = widget.skill;
+  late LocalSkill _skill = widget.skill;
   late CapabilityPermissions _permissions = widget.permissions;
 
   Future<bool> _changeGlobal(bool enabled) async {
     final saved = await widget.onGlobalChanged(enabled);
     if (!saved || !mounted) return saved;
     final disabled = Set<String>.from(_permissions.disabledSkillIds);
-    final id = _skill?.id ?? kIntelligentUiCapabilityId;
+    final id = _skill.id;
     enabled ? disabled.remove(id) : disabled.add(id);
     setState(() {
       _permissions = _permissions.copyWith(disabledSkillIds: disabled);
@@ -545,7 +551,7 @@ class _SkillDetailScreenState extends State<_SkillDetailScreen> {
 
   Future<void> _runAction(String action) async {
     final skill = _skill;
-    if (skill == null) return;
+    if (BuiltinSkills.contains(skill.id)) return;
     await widget.onAction(action, skill);
     if (!mounted) return;
     final skills = await SkillLibrary.instance.list();
@@ -562,9 +568,9 @@ class _SkillDetailScreenState extends State<_SkillDetailScreen> {
     final strings = AppLocalizations.of(context)!;
     return Scaffold(
       appBar: AppBar(
-        title: Text(_skill?.name ?? 'Intelligent UI'),
+        title: ConstrainedText(_skill.name, maxLines: 1),
         actions: [
-          if (_skill != null)
+          if (!BuiltinSkills.contains(_skill.id))
             PopupMenuButton<String>(
               tooltip: strings.skillPickerOptions,
               onSelected: _runAction,
@@ -606,21 +612,20 @@ class _CapabilityDetailPane extends ConsumerWidget {
     required this.onAction,
   });
 
-  final LocalSkill? skill;
+  final LocalSkill skill;
   final CapabilityPermissions permissions;
   final bool wide;
   final Future<bool> Function(bool) onGlobalChanged;
   final Future<void> Function(String, LocalSkill) onAction;
 
-  String get _id => skill?.id ?? kIntelligentUiCapabilityId;
-  String get _title => skill?.name ?? 'Intelligent UI';
+  String get _id => skill.id;
+  bool get _builtIn => BuiltinSkills.contains(_id);
+  bool get _defaultAll => _builtIn || skill.defaultAllAssistants;
 
   bool _assistantAllows(Assistant assistant) {
     if (!permissions.allowsSkill(_id)) return false;
     if (assistant.deniedSkillIds.contains(_id)) return false;
-    return skill == null ||
-        skill!.defaultAllAssistants ||
-        assistant.skillIds.contains(_id);
+    return _defaultAll || assistant.skillIds.contains(_id);
   }
 
   Future<void> _changeAssistant(
@@ -633,14 +638,12 @@ class _CapabilityDetailPane extends ConsumerWidget {
     final deniedSkillIds = Set<String>.from(assistant.deniedSkillIds);
     if (enabled) {
       deniedSkillIds.remove(_id);
-      if (skill != null &&
-          !skill!.defaultAllAssistants &&
-          !skillIds.contains(_id)) {
+      if (!_defaultAll && !skillIds.contains(_id)) {
         skillIds.add(_id);
       }
     } else {
       deniedSkillIds.add(_id);
-      if (skill != null && !skill!.defaultAllAssistants) {
+      if (!_defaultAll) {
         skillIds.remove(_id);
       }
     }
@@ -670,7 +673,7 @@ class _CapabilityDetailPane extends ConsumerWidget {
     final assistants = ref.watch(assistantProvider);
     final enabledCount = assistants.where(_assistantAllows).length;
     final isGlobalEnabled = permissions.allowsSkill(_id);
-    final title = _title;
+    final title = skill.name;
 
     return ListView(
       key: wide ? const Key('capabilities-detail-pane') : null,
@@ -692,10 +695,10 @@ class _CapabilityDetailPane extends ConsumerWidget {
                   ),
                 ),
               ),
-              if (skill != null)
+              if (!_builtIn)
                 PopupMenuButton<String>(
                   tooltip: strings.skillPickerOptions,
-                  onSelected: (action) => onAction(action, skill!),
+                  onSelected: (action) => onAction(action, skill),
                   itemBuilder: (_) => [
                     PopupMenuItem(
                       value: 'edit',
@@ -721,20 +724,18 @@ class _CapabilityDetailPane extends ConsumerWidget {
           clipBehavior: Clip.antiAlias,
           child: SwitchListTile(
             secondary: Icon(
-              skill == null
-                  ? Icons.dashboard_customize_outlined
-                  : Icons.menu_book_outlined,
+              _skillIcon(skill),
               color: theme.colorScheme.primary,
             ),
             title: Text(strings.capabilitiesGlobalSkills),
-            subtitle: skill == null
+            subtitle: _builtIn
                 ? null
                 : Text(strings.capabilitiesNewSkillsDefaultAll),
             value: isGlobalEnabled,
             onChanged: permissions.skillsEnabled ? onGlobalChanged : null,
           ),
         ),
-        if (skill != null) ...[
+        if (_id != kIntelligentUiCapabilityId) ...[
           const SizedBox(height: 20),
           _section(context, strings.skillInstructionsLabel),
           Card(
@@ -745,11 +746,11 @@ class _CapabilityDetailPane extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (skill!.description.isNotEmpty) ...[
-                    Text(skill!.description),
-                    if (skill!.body.isNotEmpty) const SizedBox(height: 12),
+                  if (skill.description.isNotEmpty) ...[
+                    Text(skill.description),
+                    if (skill.body.isNotEmpty) const SizedBox(height: 12),
                   ],
-                  Text(skill!.body),
+                  if (skill.body.isNotEmpty) Text(skill.body),
                 ],
               ),
             ),
@@ -808,7 +809,7 @@ class _CapabilityDetailPane extends ConsumerWidget {
     if (assistant.deniedSkillIds.contains(_id)) {
       return strings.capabilitiesAssistantDisabled;
     }
-    if (skill != null && !skill!.defaultAllAssistants) {
+    if (!_defaultAll) {
       return assistant.skillIds.contains(_id)
           ? strings.capabilitiesAssistantEnabled
           : strings.capabilitiesAssistantDisabled;

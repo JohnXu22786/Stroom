@@ -14,6 +14,7 @@ import '../providers/temporary_conversation_settings_provider.dart';
 import '../providers/provider_config.dart';
 import '../providers/provider_config_display_names.dart';
 import '../providers/update_provider.dart';
+import '../services/builtin_skills.dart';
 import '../services/chat_adapter.dart'
     show AvailableModel, availableLlmModels, resolveModelRef;
 import '../utils/app_version.dart';
@@ -287,7 +288,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       const Icon(Icons.chevron_right),
       () => const CapabilitiesPage(),
       searchText:
-          'MCP Intelligent UI ${s.capabilitiesSkillsTab} ${s.capabilitiesToolsTab} ${s.providerBuiltinTools} ${s.providerManageServicesDescription}',
+          'MCP ${BuiltinSkills.listings.map((skill) => skill.name).join(' ')} ${s.capabilitiesSkillsTab} ${s.capabilitiesToolsTab} ${s.providerBuiltinTools} ${s.providerManageServicesDescription}',
     ),
     _SettingsDestination(
       'data',
