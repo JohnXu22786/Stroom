@@ -5739,6 +5739,15 @@
       }
     }
   },
+  "notificationGroupSummary": "{typeLabel}：完成 {completedCount} 项，失败 {failedCount} 项",
+  "@notificationGroupSummary": {
+    "placeholders": {
+      "typeLabel": { "type": "String" },
+      "completedCount": { "type": "int" },
+      "failedCount": { "type": "int" }
+    }
+  },
+  "notificationTaskFlowInterrupted": "此流程已中断，需要手动恢复。",
   "notificationUnknownError": "未知错误",
   "desktopTrayTooltip": "Stroom 正在后台运行",
   "desktopTrayOpen": "打开 Stroom",

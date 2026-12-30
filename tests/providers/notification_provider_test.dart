@@ -416,6 +416,66 @@ void main() {
     expect(remaining.source, NotificationSource.conversation);
   });
 
+  test('a new run replaces the stale event for its source and target',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final inbox = container.read(notificationInboxProvider.notifier);
+    await inbox.add(NotificationPayload(
+      eventId: 'flow-1:failed:1',
+      source: NotificationSource.taskFlow,
+      targetId: 'flow-1',
+      type: NotificationType.taskFailed,
+      title: 'TaskFlow failed',
+      typeLabel: 'TaskFlow',
+      createdAt: DateTime.utc(2026, 2, 1),
+    ));
+    await inbox.add(NotificationPayload(
+      eventId: 'flow-1:completed:2',
+      source: NotificationSource.taskFlow,
+      targetId: 'flow-1',
+      type: NotificationType.taskCompleted,
+      title: 'TaskFlow completed',
+      typeLabel: 'TaskFlow',
+      createdAt: DateTime.utc(2026, 2, 2),
+    ));
+
+    final remaining = container.read(notificationInboxProvider);
+    expect(remaining, hasLength(1));
+    expect(remaining.single.eventId, 'flow-1:completed:2');
+  });
+
+  test('removing a visible target clears its events by source and target',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final inbox = container.read(notificationInboxProvider.notifier);
+    await inbox.add(NotificationPayload(
+      eventId: 'flow-1:failed:1',
+      source: NotificationSource.taskFlow,
+      targetId: 'flow-1',
+      type: NotificationType.taskFailed,
+      title: 'TaskFlow failed',
+      typeLabel: 'TaskFlow',
+    ));
+    await inbox.add(NotificationPayload(
+      eventId: 'other:failed:1',
+      source: NotificationSource.backgroundTask,
+      targetId: 'flow-1',
+      type: NotificationType.taskFailed,
+      title: 'Background task failed',
+      typeLabel: 'OCR',
+    ));
+
+    await inbox.removeTarget(NotificationSource.taskFlow, 'flow-1');
+
+    final remaining = container.read(notificationInboxProvider);
+    expect(remaining, hasLength(1));
+    expect(remaining.single.source, NotificationSource.backgroundTask);
+  });
+
   test('restoration enforces the 100 item inbox bound', () async {
     final rows = List.generate(
       105,

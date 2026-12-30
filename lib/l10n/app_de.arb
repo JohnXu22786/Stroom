@@ -5737,6 +5737,15 @@
       }
     }
   },
+  "notificationGroupSummary": "{typeLabel}: {completedCount} abgeschlossen, {failedCount} fehlgeschlagen",
+  "@notificationGroupSummary": {
+    "placeholders": {
+      "typeLabel": { "type": "String" },
+      "completedCount": { "type": "int" },
+      "failedCount": { "type": "int" }
+    }
+  },
+  "notificationTaskFlowInterrupted": "Dieser Ablauf wurde unterbrochen und muss manuell wiederhergestellt werden.",
   "notificationUnknownError": "Unbekannter Fehler",
   "desktopTrayTooltip": "Stroom wird im Hintergrund ausgeführt",
   "desktopTrayOpen": "Stroom öffnen",

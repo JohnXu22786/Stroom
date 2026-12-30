@@ -5739,6 +5739,15 @@
       }
     }
   },
+  "notificationGroupSummary": "{typeLabel}: {completedCount} completed, {failedCount} failed",
+  "@notificationGroupSummary": {
+    "placeholders": {
+      "typeLabel": { "type": "String" },
+      "completedCount": { "type": "int" },
+      "failedCount": { "type": "int" }
+    }
+  },
+  "notificationTaskFlowInterrupted": "This flow was interrupted and needs manual recovery.",
   "notificationUnknownError": "Unknown error",
   "desktopTrayTooltip": "Stroom is running in the background",
   "desktopTrayOpen": "Open Stroom",

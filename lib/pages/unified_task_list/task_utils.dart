@@ -126,10 +126,13 @@ Map<NotificationSource, Set<String>> validTaskNotificationTargets({
     NotificationSource.synthesis: synthesisTasks.map((task) => task.id).toSet(),
     NotificationSource.catCatch: catCatchTasks
         .where((task) =>
-            !task.isGroupTask &&
-            (task.groupParentId == null || flowCatCatchIds.contains(task.id)))
+            task.isGroupTask ||
+            task.groupParentId == null ||
+            flowCatCatchIds.contains(task.id))
         .map((task) => task.id)
         .toSet(),
+    NotificationSource.taskFlow:
+        flowExecutions.map((execution) => execution.id).toSet(),
   };
 }
 

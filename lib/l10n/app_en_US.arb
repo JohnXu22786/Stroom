@@ -7407,5 +7407,20 @@
   "notificationInboxNewItems": "New notifications",
   "notificationSettingsInAppSection": "In-app notifications",
   "notificationSettingsInAppTitle": "Show task updates in Stroom",
-  "notificationSettingsInAppDescription": "Keep task updates in the app as an island, floating ball, and unread list."
+  "notificationSettingsInAppDescription": "Keep task updates in the app as an island, floating ball, and unread list.",
+  "notificationGroupSummary": "{typeLabel}: {completedCount} completed, {failedCount} failed",
+  "@notificationGroupSummary": {
+    "placeholders": {
+      "typeLabel": {
+        "type": "String"
+      },
+      "completedCount": {
+        "type": "int"
+      },
+      "failedCount": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationTaskFlowInterrupted": "This flow was interrupted and needs manual recovery."
 }

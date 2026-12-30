@@ -5739,6 +5739,15 @@
       }
     }
   },
+  "notificationGroupSummary": "{typeLabel}: {completedCount} concluídas, {failedCount} com falha",
+  "@notificationGroupSummary": {
+    "placeholders": {
+      "typeLabel": { "type": "String" },
+      "completedCount": { "type": "int" },
+      "failedCount": { "type": "int" }
+    }
+  },
+  "notificationTaskFlowInterrupted": "Este fluxo foi interrompido e precisa de recuperação manual.",
   "notificationUnknownError": "Erro desconhecido",
   "desktopTrayTooltip": "O Stroom está em execução em segundo plano",
   "desktopTrayOpen": "Abrir Stroom",

@@ -163,6 +163,24 @@ class NotificationInboxNotifier
         await _cancelSystemNotifications(removed);
       });
 
+  Future<void> removeTarget(
+    NotificationSource source,
+    String targetId,
+  ) =>
+      _enqueue(() async {
+        final removed = state
+            .where((item) => item.source == source && item.targetId == targetId)
+            .toList(growable: false);
+        if (removed.isEmpty) return;
+        final removedKeys = removed.map((item) => item.identityKey).toSet();
+        final next = state
+            .where((item) => !removedKeys.contains(item.identityKey))
+            .toList(growable: false);
+        await _persist(next);
+        state = List.unmodifiable(next);
+        await _cancelSystemNotifications(removed);
+      });
+
   Future<bool> add(NotificationPayload payload) async {
     var accepted = false;
     await _enqueue(() async {
@@ -170,11 +188,22 @@ class NotificationInboxNotifier
           state.any((item) => item.identityKey == payload.identityKey)) {
         return;
       }
+      final replaced = state
+          .where((item) =>
+              item.source == payload.source &&
+              item.targetId == payload.targetId &&
+              item.eventId != payload.eventId)
+          .toList(growable: false);
+      final replacedKeys = replaced.map((item) => item.identityKey).toSet();
       final next = List<NotificationPayload>.unmodifiable(
-        _newestFirst([payload, ...state]).take(100),
+        _newestFirst([
+          payload,
+          ...state.where((item) => !replacedKeys.contains(item.identityKey)),
+        ]).take(100),
       );
       await _persist(next);
       state = next;
+      await _cancelSystemNotifications(replaced);
       accepted = true;
     });
     return accepted;

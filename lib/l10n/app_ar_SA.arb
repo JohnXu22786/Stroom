@@ -7407,5 +7407,20 @@
   "notificationInboxNewItems": "إشعارات جديدة",
   "notificationSettingsInAppSection": "إشعارات داخل التطبيق",
   "notificationSettingsInAppTitle": "عرض تحديثات المهام في Stroom",
-  "notificationSettingsInAppDescription": "عرض تحديثات المهام داخل التطبيق كجزيرة وفقاعة عائمة وقائمة غير مقروءة."
+  "notificationSettingsInAppDescription": "عرض تحديثات المهام داخل التطبيق كجزيرة وفقاعة عائمة وقائمة غير مقروءة.",
+  "notificationGroupSummary": "{typeLabel}: اكتمل {completedCount}، فشل {failedCount}",
+  "@notificationGroupSummary": {
+    "placeholders": {
+      "typeLabel": {
+        "type": "String"
+      },
+      "completedCount": {
+        "type": "int"
+      },
+      "failedCount": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationTaskFlowInterrupted": "توقف هذا التدفق ويلزم استرداده يدويًا."
 }

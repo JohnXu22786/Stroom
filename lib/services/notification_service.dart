@@ -55,6 +55,12 @@ class NotificationService {
   NotificationTapTarget? _pendingNotificationTap;
   NotificationNavigationResolver? _notificationTapHandler;
   bool _pendingTapDelivery = false;
+  FutureOr<NotificationEventResult> Function(
+    NotificationPayload payload,
+    bool announce,
+  )? _notificationEventHandler;
+  final List<NotificationPayload> _pendingSilentEvents = [];
+  bool _pendingSilentEventFlushRunning = false;
 
   /// Keeps service strings in sync with the app's selected locale.
   void updateLocaleOverride(Locale? locale) => _localeOverride = locale;
@@ -125,7 +131,56 @@ class NotificationService {
   FutureOr<NotificationEventResult> Function(
     NotificationPayload payload,
     bool announce,
-  )? onNotificationEvent;
+  )? get onNotificationEvent => _notificationEventHandler;
+
+  set onNotificationEvent(
+    FutureOr<NotificationEventResult> Function(
+      NotificationPayload payload,
+      bool announce,
+    )? handler,
+  ) {
+    _notificationEventHandler = handler;
+    if (handler != null && _pendingSilentEvents.isNotEmpty) {
+      unawaited(_flushPendingSilentEvents());
+    }
+  }
+
+  void _queuePendingSilentEvent(NotificationPayload payload) {
+    if (_pendingSilentEvents
+        .any((item) => item.identityKey == payload.identityKey)) {
+      return;
+    }
+    if (_pendingSilentEvents.length >= 100) _pendingSilentEvents.removeAt(0);
+    _pendingSilentEvents.add(payload);
+  }
+
+  Future<void> _flushPendingSilentEvents() async {
+    if (_pendingSilentEventFlushRunning) return;
+    _pendingSilentEventFlushRunning = true;
+    try {
+      while (_pendingSilentEvents.isNotEmpty) {
+        final handler = _notificationEventHandler;
+        if (handler == null) return;
+        final payload = _pendingSilentEvents.removeAt(0);
+        try {
+          await handler(payload, false);
+        } catch (error) {
+          debugPrint(
+            '[NotificationService] Could not persist a restored notice: $error',
+          );
+        }
+      }
+    } finally {
+      _pendingSilentEventFlushRunning = false;
+      if (_notificationEventHandler != null &&
+          _pendingSilentEvents.isNotEmpty) {
+        unawaited(_flushPendingSilentEvents());
+      }
+    }
+  }
+
+  Future<void> Function(NotificationSource source, String targetId)?
+      onNotificationTargetReplaced;
 
   /// Returns true only while the matching terminal task result is expanded
   /// and intersects the visible task list.
@@ -412,6 +467,7 @@ class NotificationService {
     required bool success,
     String? error,
     DateTime? occurredAt,
+    bool silent = false,
   }) async {
     final inAppEnabled = await isInAppEnabled;
     final systemEnabled = await isEnabled;
@@ -432,14 +488,35 @@ class NotificationService {
       createdAt: eventTime,
     );
 
+    if (silent) {
+      if (inAppEnabled) {
+        final handler = _notificationEventHandler;
+        if (handler == null) {
+          _queuePendingSilentEvent(payload);
+        } else {
+          await handler(payload, false);
+        }
+      }
+      return;
+    }
+
     final foreground =
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     if (foreground && isTaskResultVisible?.call(source, targetId) == true) {
+      try {
+        await onNotificationTargetReplaced?.call(source, targetId);
+      } catch (error) {
+        debugPrint(
+          '[NotificationService] Could not clear visible target notification: $error',
+        );
+      }
+      await cancelSystemNotificationsForTarget(source, targetId);
       return;
     }
     if (inAppEnabled) {
-      final result = await onNotificationEvent?.call(payload, foreground) ??
-          NotificationEventResult.persistenceFailed;
+      final result =
+          await _notificationEventHandler?.call(payload, foreground) ??
+              NotificationEventResult.persistenceFailed;
       if (result == NotificationEventResult.duplicate) {
         if (!foreground && systemEnabled)
           await _showSystemNotification(payload);
@@ -502,6 +579,7 @@ class NotificationService {
       // reuse an ID that is still present in the system notification tray.
       final notificationId = await _reserveNotificationId();
       reservedNotificationId = notificationId;
+      final replacedNotificationIds = <int>{};
       final claimed = await _updateSystemNotificationEventMap<bool>(
         (eventIds) {
           if (eventIds.containsKey(payload.identityKey) ||
@@ -509,14 +587,45 @@ class NotificationService {
                   eventIds.containsKey(payload.eventId))) {
             return false;
           }
+          final targetKey = _systemNotificationTargetKey(payload);
+          final previousId = eventIds.remove(targetKey);
+          if (previousId != null) replacedNotificationIds.add(previousId);
+          final legacyPrefix = '${payload.source.name}:${payload.targetId}:';
+          final legacyIds = eventIds.entries
+              .where((entry) => entry.key.startsWith(legacyPrefix))
+              .map((entry) => entry.value)
+              .toSet();
+          if (payload.source == NotificationSource.backgroundTask) {
+            legacyIds.addAll(eventIds.entries
+                .where((entry) =>
+                    entry.key.startsWith(
+                        'backgroundTask:backgroundTask:${payload.targetId}:') ||
+                    entry.key.startsWith('${payload.targetId}:'))
+                .map((entry) => entry.value));
+          }
+          replacedNotificationIds.addAll(legacyIds);
+          eventIds.removeWhere(
+            (key, id) => replacedNotificationIds.contains(id),
+          );
           eventIds[payload.identityKey] = notificationId;
-          while (eventIds.length > 100) {
-            eventIds.remove(eventIds.keys.first);
+          eventIds[targetKey] = notificationId;
+          while (
+              eventIds.keys.where((key) => !key.startsWith('@target:')).length >
+                  100) {
+            final oldestEventKey =
+                eventIds.keys.firstWhere((key) => !key.startsWith('@target:'));
+            final oldId = eventIds.remove(oldestEventKey);
+            eventIds.removeWhere(
+              (key, id) => key.startsWith('@target:') && id == oldId,
+            );
           }
           return true;
         },
       );
       if (!claimed) return;
+      for (final oldId in replacedNotificationIds) {
+        await _plugin!.cancel(id: oldId);
+      }
       await _plugin!.show(
         id: notificationId,
         title: title,
@@ -536,7 +645,11 @@ class NotificationService {
       try {
         await _updateSystemNotificationEventMap<void>((eventIds) {
           if (eventIds[payload.identityKey] == reservedNotificationId) {
-            eventIds.remove(payload.identityKey);
+            _removeSystemNotificationIdentity(
+              eventIds,
+              payload.source,
+              payload.eventId,
+            );
           }
         });
       } catch (_) {
@@ -600,14 +713,58 @@ class NotificationService {
   ) async {
     final notificationId = await _updateSystemNotificationEventMap<int?>(
       (eventIds) =>
-          eventIds.remove('${source.name}:$eventId') ??
-          (source == NotificationSource.backgroundTask
-              ? eventIds.remove(eventId)
-              : null),
+          _removeSystemNotificationIdentity(eventIds, source, eventId),
     );
     if (notificationId == null || _plugin == null || !_initialized) return;
     await _plugin!.cancel(id: notificationId);
   }
+
+  Future<void> cancelSystemNotificationsForTarget(
+    NotificationSource source,
+    String targetId,
+  ) async {
+    final notificationIds = await _updateSystemNotificationEventMap<Set<int>>(
+      (eventIds) {
+        final keys = <String>{
+          '@target:${source.name}:$targetId',
+          ...eventIds.keys.where(
+            (key) => key.startsWith('${source.name}:$targetId:'),
+          ),
+          if (source == NotificationSource.backgroundTask)
+            ...eventIds.keys.where((key) =>
+                key.startsWith('backgroundTask:backgroundTask:$targetId:') ||
+                key.startsWith('$targetId:')),
+        };
+        final ids = keys.map(eventIds.remove).whereType<int>().toSet();
+        eventIds.removeWhere((_, id) => ids.contains(id));
+        return ids;
+      },
+    );
+    if (_plugin == null || !_initialized) return;
+    for (final id in notificationIds) {
+      await _plugin!.cancel(id: id);
+    }
+  }
+
+  int? _removeSystemNotificationIdentity(
+    Map<String, int> eventIds,
+    NotificationSource source,
+    String eventId,
+  ) {
+    final notificationId = eventIds.remove('${source.name}:$eventId') ??
+        (source == NotificationSource.backgroundTask
+            ? eventIds.remove(eventId)
+            : null);
+    if (notificationId != null) {
+      eventIds.removeWhere(
+        (key, id) => key.startsWith('@target:') && id == notificationId,
+      );
+    }
+    return notificationId;
+  }
+
+  String _systemNotificationTargetKey(NotificationPayload payload) =>
+      '@target:${payload.source.name}:${payload.targetId}';
 
   Future<T> _updateSystemNotificationEventMap<T>(
     T Function(Map<String, int> eventIds) update,

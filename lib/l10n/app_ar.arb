@@ -5739,6 +5739,15 @@
       }
     }
   },
+  "notificationGroupSummary": "{typeLabel}: اكتمل {completedCount}، فشل {failedCount}",
+  "@notificationGroupSummary": {
+    "placeholders": {
+      "typeLabel": { "type": "String" },
+      "completedCount": { "type": "int" },
+      "failedCount": { "type": "int" }
+    }
+  },
+  "notificationTaskFlowInterrupted": "توقف هذا التدفق ويلزم استرداده يدويًا.",
   "notificationUnknownError": "خطأ غير معروف",
   "desktopTrayTooltip": "يعمل Stroom في الخلفية",
   "desktopTrayOpen": "فتح Stroom",

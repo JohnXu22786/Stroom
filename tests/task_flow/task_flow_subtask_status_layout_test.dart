@@ -6,11 +6,16 @@ import 'package:stroom/pages/unified_task_list/task_flow_card.dart';
 import 'package:stroom/task_flow/models/task_flow_execution.dart';
 import 'package:stroom/task_flow/providers/task_flow_execution_provider.dart';
 import 'package:stroom/widgets/constrained_text.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 void main() {
   testWidgets('fallback subtask status reveals only when its slot clips it', (
     tester,
   ) async {
+    final detector = VisibilityDetectorController.instance;
+    final updateInterval = detector.updateInterval;
+    detector.updateInterval = Duration.zero;
+    addTearDown(() => detector.updateInterval = updateInterval);
     tester.view.physicalSize = const Size(280, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(() {

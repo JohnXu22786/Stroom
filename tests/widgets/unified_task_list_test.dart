@@ -15,6 +15,7 @@ import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/catcatch/models/catcatch_task.dart' as catcatch;
 import 'package:stroom/catcatch/models/media_resource.dart';
 import 'package:stroom/catcatch/providers/catcatch_provider.dart';
+import 'package:stroom/pages/browser_page.dart';
 import 'package:stroom/pages/unified_task_list/background_task_card.dart';
 import 'package:stroom/pages/unified_task_list/catcatch_task_card.dart';
 import 'package:stroom/pages/unified_task_list/task_flow_card.dart';
@@ -725,11 +726,21 @@ void main() {
         _createFailedTask(id: 'flow-child').copyWith(
           metadata: const {'_flowTaskExecutionId': 'parent'},
         ),
+        _createFailedTask(id: 'group-parent').copyWith(metadata: {
+          catcatch.CatCatchTask.groupTaskKey: 'true',
+          catcatch.CatCatchTask.groupChildIdsKey: '["group-child"]',
+        }),
+        _createFailedTask(id: 'group-child').copyWith(metadata: {
+          catcatch.CatCatchTask.groupParentIdKey: 'group-parent',
+        }),
       ],
     );
     expect(targets[NotificationSource.catCatch], contains('flow-child'));
+    expect(targets[NotificationSource.catCatch], contains('group-parent'));
+    expect(targets[NotificationSource.catCatch], isNot(contains('group-child')));
     expect(targets[NotificationSource.backgroundTask], contains('flow-child'));
     expect(targets[NotificationSource.synthesis], contains('flow-synthesis'));
+    expect(targets[NotificationSource.taskFlow], contains('parent'));
   });
 
   testWidgets('flow-owned audio jobs stay under one flow step', (tester) async {
@@ -1391,6 +1402,83 @@ void main() {
     expect(find.text('Open recovery page'), findsNWidgets(2));
   });
 
+  testWidgets('restored browser recovery expands linked flow children',
+      (tester) async {
+    const flowId = 'restored-recovery-flow';
+    final flowNotifier = _InMemoryTaskFlowExecutionNotifier();
+    flowNotifier.state = [
+      TaskFlowExecution(
+        id: flowId,
+        flowId: 'test-flow',
+        flowName: 'Recover media page',
+        status: FlowExecutionStatus.paused,
+        createdAt: DateTime(2025, 6, 1),
+        subTasks: [
+          FlowSubTask(
+            blockTypeKey: 'catcatch',
+            blockLabel: 'Download batch',
+            subTaskId: '',
+            subTaskType: 'catcatch',
+            childOperations: const [
+              FlowChildOperation(
+                sourceIndex: 0,
+                input: 'https://example.com/first',
+                durationSec: 0,
+                taskId: 'recover-child-operation',
+              ),
+            ],
+          ),
+          FlowSubTask(
+            blockTypeKey: 'catcatch',
+            blockLabel: 'Download',
+            subTaskId: 'recover-subtask',
+            subTaskType: 'catcatch',
+          ),
+        ],
+      ),
+    ];
+    final recoveryMetadata = {
+      '_flowTaskExecutionId': flowId,
+      catcatch.CatCatchTask.webViewRecoveryRequiredKey: 'true',
+    };
+
+    await pumpPage(
+      tester,
+      [
+        _createPausedTask(id: 'recover-child-operation')
+            .copyWith(metadata: recoveryMetadata),
+        _createPausedTask(id: 'recover-subtask')
+            .copyWith(metadata: recoveryMetadata),
+      ],
+      flowNotifier: flowNotifier,
+      locale: const Locale('en', 'US'),
+    );
+
+    expect(find.byType(BrowserPage), findsNothing);
+    expect(
+      tester
+          .widget<TaskFlowCard>(find.byKey(const ValueKey(flowId)))
+          .viewState!
+          .expanded,
+      isTrue,
+    );
+    for (final taskId in ['recover-child-operation', 'recover-subtask']) {
+      expect(
+        tester
+            .widget<CatCatchTaskCard>(
+              find.byKey(ValueKey('catcatch_$taskId')),
+            )
+            .viewState!
+            .expanded,
+        isTrue,
+      );
+    }
+    expect(
+      find.widgetWithText(TextButton, 'Open recovery page'),
+      findsNWidgets(2),
+    );
+  });
+
   testWidgets('source-scoped notification deep links survive colliding IDs',
       (tester) async {
     await pumpPageWithBackground(
@@ -1419,8 +1507,203 @@ void main() {
     expect(find.text('Background result'), findsNothing);
   });
 
+  testWidgets('TaskFlow notification deep links select the root execution',
+      (tester) async {
+    final flowNotifier = _InMemoryTaskFlowExecutionNotifier()
+      ..state = [_createCompletedFlowExecution(id: 'same-task-id')];
+    await pumpPageWithBackground(
+      tester,
+      [
+        BackgroundTask(
+          id: 'same-task-id',
+          type: BackgroundTaskType.ocr,
+          status: TaskStatus.completed,
+          title: 'Standalone result',
+        ),
+      ],
+      flowNotifier: flowNotifier,
+      initialTaskId: 'same-task-id',
+      initialTaskSource: NotificationSource.taskFlow,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('已完成OCR任务'), findsOneWidget);
+    expect(find.text('Standalone result'), findsNothing);
+  });
+
+  testWidgets('a visible TaskFlow deep link expands and acknowledges its root',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final visibilityController = VisibilityDetectorController.instance;
+    final originalVisibilityInterval = visibilityController.updateInterval;
+    visibilityController.updateInterval = Duration.zero;
+    addTearDown(
+        () => visibilityController.updateInterval = originalVisibilityInterval);
+
+    final flow = _createCompletedFlowExecution(id: 'visible-flow').copyWith(
+      subTasks: [
+        FlowSubTask(
+          id: 'visible-flow-step',
+          blockTypeKey: 'custom',
+          blockLabel: 'Completed root step',
+          subTaskId: 'same-child-id',
+          subTaskType: 'unknown',
+          status: TaskStatus.completed,
+          outcome: FlowStepOutcome.succeeded,
+        ),
+      ],
+    );
+    final flowNotifier = _InMemoryTaskFlowExecutionNotifier()..state = [flow];
+    final container = ProviderContainer(overrides: [
+      catcatchTasksProvider.overrideWith((ref) {
+        return CatCatchNotifier(ref)..state = [];
+      }),
+      taskListProvider.overrideWith((ref) {
+        return TaskListNotifier(ref)..state = [];
+      }),
+      backgroundTasksProvider.overrideWith((ref) {
+        return BackgroundTaskNotifier()..state = [];
+      }),
+      taskFlowExecutionsProvider.overrideWith((ref) => flowNotifier),
+      taskListLastReadProvider.overrideWith((ref) => DateTime.now()),
+    ]);
+    addTearDown(container.dispose);
+    const payload = NotificationPayload(
+      eventId: 'visible-flow:completed:1',
+      source: NotificationSource.taskFlow,
+      targetId: 'visible-flow',
+      type: NotificationType.taskCompleted,
+      title: 'Flow complete',
+      typeLabel: 'TaskFlow',
+    );
+    await container.read(notificationInboxProvider.notifier).add(payload);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: UnifiedTaskListPage(
+            initialTaskId: 'visible-flow',
+            initialTaskSource: NotificationSource.taskFlow,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 1));
+
+    expect(find.text('Completed root step'), findsOneWidget,
+        reason: 'the typed destination opens its collapsed root execution');
+    expect(
+      container.read(visibleTaskResultTargetsProvider),
+      contains(notificationTargetVisibilityKey(
+        NotificationSource.taskFlow,
+        'visible-flow',
+      )),
+    );
+    await tester.pump(const Duration(milliseconds: 10));
+    expect(container.read(notificationInboxProvider), isEmpty,
+        reason: 'a visible expanded root acknowledges its notification');
+  });
+
+  testWidgets('a visible CatCatch group root acknowledges its notification',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final visibilityController = VisibilityDetectorController.instance;
+    final originalVisibilityInterval = visibilityController.updateInterval;
+    visibilityController.updateInterval = Duration.zero;
+    addTearDown(
+        () => visibilityController.updateInterval = originalVisibilityInterval);
+
+    final group = _createFailedTask(id: 'visible-group').copyWith(metadata: {
+      catcatch.CatCatchTask.groupTaskKey: 'true',
+      catcatch.CatCatchTask.groupChildIdsKey: '["visible-group-child"]',
+    });
+    final child = _createFailedTask(id: 'visible-group-child').copyWith(
+      metadata: {catcatch.CatCatchTask.groupParentIdKey: 'visible-group'},
+    );
+    final container = ProviderContainer(overrides: [
+      catcatchTasksProvider.overrideWith((ref) {
+        return CatCatchNotifier(ref)..state = [group, child];
+      }),
+      taskListProvider.overrideWith((ref) {
+        return TaskListNotifier(ref)..state = [];
+      }),
+      backgroundTasksProvider.overrideWith((ref) {
+        return BackgroundTaskNotifier()..state = [];
+      }),
+      taskFlowExecutionsProvider.overrideWith(
+        (ref) => _InMemoryTaskFlowExecutionNotifier()..state = [],
+      ),
+      taskListLastReadProvider.overrideWith((ref) => DateTime.now()),
+    ]);
+    addTearDown(container.dispose);
+    const payload = NotificationPayload(
+      eventId: 'visible-group:failed:1',
+      source: NotificationSource.catCatch,
+      targetId: 'visible-group',
+      type: NotificationType.taskFailed,
+      title: 'CatCatch group failed',
+      typeLabel: 'CatCatch',
+    );
+    await container.read(notificationInboxProvider.notifier).add(payload);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: UnifiedTaskListPage(
+            initialTaskId: 'visible-group',
+            initialTaskSource: NotificationSource.catCatch,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 1));
+
+    expect(find.byType(CatCatchTaskGroupCard), findsOneWidget);
+    expect(
+      container.read(visibleTaskResultTargetsProvider),
+      contains(notificationTargetVisibilityKey(
+        NotificationSource.catCatch,
+        'visible-group',
+      )),
+    );
+    await tester.pump(const Duration(milliseconds: 10));
+    expect(container.read(notificationInboxProvider), isEmpty,
+        reason: 'a visible expanded group acknowledges its notification');
+  });
+
+  testWidgets('CatCatch group notifications select the parent group card',
+      (tester) async {
+    final group = _createFailedTask(id: 'group-parent').copyWith(metadata: {
+      catcatch.CatCatchTask.groupTaskKey: 'true',
+      catcatch.CatCatchTask.groupChildIdsKey: '["group-child"]',
+    });
+    final child = _createFailedTask(id: 'group-child').copyWith(metadata: {
+      catcatch.CatCatchTask.groupParentIdKey: 'group-parent',
+    });
+    await pumpPage(
+      tester,
+      [group, child],
+      initialTaskId: 'group-parent',
+      initialTaskSource: NotificationSource.catCatch,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CatCatchTaskGroupCard), findsOneWidget);
+    expect(find.textContaining(group.title), findsOneWidget);
+    expect(find.textContaining(child.title), findsOneWidget);
+  });
+
   testWidgets('visible expanded result state suppresses only its reminder',
       (tester) async {
+    NotificationService().resetNotificationSettingQueueForTesting();
     SharedPreferences.setMockInitialValues({
       'notifications_enabled': true,
       'in_app_notifications_enabled': true,

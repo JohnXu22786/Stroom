@@ -7407,5 +7407,14 @@
   "notificationInboxNewItems": "Novas notificações",
   "notificationSettingsInAppSection": "Notificações no aplicativo",
   "notificationSettingsInAppTitle": "Mostrar atualizações no Stroom",
-  "notificationSettingsInAppDescription": "Mostrar atualizações no app como ilha, bola flutuante e lista não lida."
+  "notificationSettingsInAppDescription": "Mostrar atualizações no app como ilha, bola flutuante e lista não lida.",
+  "notificationGroupSummary": "{typeLabel}: {completedCount} concluídas, {failedCount} com falha",
+  "notificationTaskFlowInterrupted": "Este fluxo foi interrompido e precisa de recuperação manual.",
+  "@notificationGroupSummary": {
+    "placeholders": {
+      "typeLabel": { "type": "String" },
+      "completedCount": { "type": "int" },
+      "failedCount": { "type": "int" }
+    }
+  }
 }
