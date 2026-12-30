@@ -114,11 +114,10 @@ class DirectoryLibrary<T extends FileRecord> {
   }
 
   Future<List<T>> records() => _run((s) async {
-        final snapshot = await s.scanSnapshot();
-        final files = snapshot.files;
+        final files = await s.scanFiles();
         final kind = DirectoryMode.unified ? _kind : null;
         if (kind != null && kind != DirectoryFileKind.image) {
-          final audioPaths = await _audioPathsFor(s, snapshot);
+          final audioPaths = await _audioPathsFor(s, files.keys);
           return [
             for (final file in files.entries)
               if (_matchesKind(file.key, kind, audioPaths) &&
@@ -144,13 +143,15 @@ class DirectoryLibrary<T extends FileRecord> {
 
   static Future<Set<String>> _audioPathsFor(
     DirectoryStore store,
-    DirectorySnapshot snapshot,
+    Iterable<String> paths,
   ) async {
-    final audioPaths = snapshot.files.keys
+    final audioPaths = paths
         .where((path) =>
             DirectoryFileKindClassifier.matches(path, DirectoryFileKind.audio))
         .toSet();
-    audioPaths.addAll(await audioOnlySharedContainerPaths(store, snapshot));
+    audioPaths.addAll(
+      await audioOnlySharedContainerPathsForPaths(store, paths),
+    );
     return audioPaths;
   }
 
@@ -517,7 +518,10 @@ class DirectoryLibrary<T extends FileRecord> {
         _kind != null &&
         effectiveAudioPaths == null) {
       final s = await store;
-      effectiveAudioPaths = await _audioPathsFor(s, await s.scanSnapshot());
+      effectiveAudioPaths = await _audioPathsFor(
+        s,
+        (await s.scanSnapshot()).files.keys,
+      );
     }
     final resolvedAudioPaths = effectiveAudioPaths ?? const <String>{};
     if (DirectoryMode.unified && !folder && _kind != null) {
@@ -608,7 +612,7 @@ class DirectoryLibrary<T extends FileRecord> {
     final files = snapshot.files;
     final audioPaths = suppliedAudioPaths ??
         (kind != DirectoryFileKind.image
-            ? await _audioPathsFor(s, snapshot)
+            ? await _audioPathsFor(s, files.keys)
             : <String>{});
     while (pending.isNotEmpty) {
       final current = pending.removeLast();

@@ -2711,6 +2711,104 @@ void main() {
     expect(await existingAudio.readAsBytes(), [7]);
   });
 
+  test('legacy preflight protects audio-only AVI from a video restore target',
+      () async {
+    DirectoryMode.unified = true;
+    DirectoryMode.enabled = true;
+    final fixture =
+        await File('tests/fixtures/catcatch/audio_only.avi').readAsBytes();
+    final liveAudio = File('$workDir/files/clip.avi');
+    final liveCompanion = File('$workDir/files/clip.avi.txt');
+    await liveAudio.parent.create(recursive: true);
+    await liveAudio.writeAsBytes(fixture);
+    await liveCompanion.writeAsBytes([7]);
+    const videoOnly = BackupSelection(
+      chatRecordsAndAttachments: false,
+      settings: false,
+      pictures: false,
+      audio: false,
+      videos: true,
+      texts: false,
+      tasks: false,
+      ankiData: false,
+      browserCookies: false,
+    );
+
+    await expectLater(
+      BackupService.validateLegacySharedNamespaceTargetsForTesting(
+        [(subDir: 'videos', fileName: 'clip.avi')],
+        videoOnly,
+      ),
+      throwsA(isA<DataManagementPreflightException>()),
+    );
+    expect(await liveAudio.readAsBytes(), fixture);
+    expect(await liveCompanion.readAsBytes(), [7]);
+  });
+
+  test('legacy selective video restore protects an audio-only AVI', () async {
+    DirectoryMode.unified = true;
+    DirectoryMode.enabled = true;
+    final fixture =
+        await File('tests/fixtures/catcatch/audio_only.avi').readAsBytes();
+    final liveAudio = File('$workDir/files/clip.avi');
+    final liveCompanion = File('$workDir/files/clip.avi.txt');
+    await liveAudio.parent.create(recursive: true);
+    await liveAudio.writeAsBytes(fixture);
+    await liveCompanion.writeAsBytes([7]);
+    final archive = buildV2Archive(
+      videoRecords: [
+        {
+          'id': 'video-id',
+          'name': 'clip',
+          'hash': 'videohash',
+          'format': 'avi',
+          'createdAt': DateTime(2026).toIso8601String(),
+          'size': 1,
+          'folder': '',
+        },
+      ],
+      dataParts: [DataParts.videos],
+      files: {
+        'videos/videohash.avi': Uint8List.fromList([2])
+      },
+    );
+    final zipPath =
+        await writeArchive(archive, 'unselected_audio_only_avi.zip');
+    const videoOnly = BackupSelection(
+      chatRecordsAndAttachments: false,
+      settings: false,
+      pictures: false,
+      audio: false,
+      videos: true,
+      texts: false,
+      tasks: false,
+      ankiData: false,
+      browserCookies: false,
+    );
+
+    await expectLater(
+      BackupService.restoreBackup(
+        zipPath,
+        selection: videoOnly,
+        skipMissingCategories: true,
+      ),
+      throwsA(isA<DataManagementPreflightException>()),
+    );
+    expect(await liveAudio.readAsBytes(), fixture);
+    expect(await liveCompanion.readAsBytes(), [7]);
+
+    await expectLater(
+      BackupService.restoreFromBytesForTest(
+        await File(zipPath).readAsBytes(),
+        selection: videoOnly,
+        skipMissingCategories: true,
+      ),
+      throwsA(isA<DataManagementPreflightException>()),
+    );
+    expect(await liveAudio.readAsBytes(), fixture);
+    expect(await liveCompanion.readAsBytes(), [7]);
+  });
+
   test('legacy conversion detects unselected live file ancestor conflicts',
       () async {
     DirectoryMode.unified = true;

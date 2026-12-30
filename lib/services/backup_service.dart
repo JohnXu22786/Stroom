@@ -6842,14 +6842,16 @@ class BackupService {
     bool targetIsAncestorOrSelf(String path) =>
         _legacyRestorePathPrefixes(path).any(sharedTargetKeys.contains);
 
+    late final DirectoryStore store;
     final DirectorySnapshot live;
     try {
+      store = await DirectoryMode.store('files');
       live = await (debugLegacyRestoreSnapshotForTesting?.call() ??
-          (await DirectoryMode.store('files')).scanSnapshot());
+          store.scanSnapshot());
     } catch (error) {
       throw StartupDataValidationUnavailable.storage(error);
     }
-    final audioPaths = _unifiedAudioPaths(live.files.keys);
+    final audioPaths = await _unifiedAudioPathsFor(store, live.files.keys);
     for (final path in live.files.keys) {
       final selected = _unifiedSelectionIncludesPath(path, selection,
               audioPaths: audioPaths) ||
@@ -6934,6 +6936,18 @@ class BackupService {
   ) {
     _legacyRestoreTargetKeys(entries);
   }
+
+  @visibleForTesting
+  static Future<void> validateLegacySharedNamespaceTargetsForTesting(
+    Iterable<({String subDir, String fileName})> entries,
+    BackupSelection selection,
+  ) =>
+      _validateLegacySharedNamespaceTargets(
+        entries,
+        const [],
+        selection,
+        const {},
+      );
 
   static Map<String, String> _legacyRestoreTargetKeys(
     Iterable<({String subDir, String fileName})> entries,
