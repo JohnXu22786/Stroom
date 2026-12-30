@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart'
         setEquals,
         visibleForTesting;
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
+import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/material.dart';
 import 'package:gpt_markdown/gpt_markdown.dart'
     show
@@ -173,6 +174,64 @@ class _KeyboardAwareScrollController extends ScrollController {
   void jumpTo(double value) {
     if (swallowScrolls) return;
     super.jumpTo(value);
+  }
+}
+
+class _ChatMessageTapUnfocus extends StatefulWidget {
+  const _ChatMessageTapUnfocus({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_ChatMessageTapUnfocus> createState() => _ChatMessageTapUnfocusState();
+}
+
+class _ChatMessageTapUnfocusState extends State<_ChatMessageTapUnfocus> {
+  final Map<int, Offset> _pointerDowns = {};
+  final Set<int> _scrolledPointers = {};
+
+  void _handlePointerDown(PointerDownEvent event) {
+    _pointerDowns[event.pointer] = event.position;
+    _scrolledPointers.remove(event.pointer);
+  }
+
+  void _handlePointerMove(PointerMoveEvent event) {
+    final down = _pointerDowns[event.pointer];
+    if (down != null && (event.position - down).distance > kTouchSlop) {
+      _scrolledPointers.add(event.pointer);
+    }
+  }
+
+  void _handlePointerUp(PointerUpEvent event) {
+    final down = _pointerDowns.remove(event.pointer);
+    final wasScroll = _scrolledPointers.remove(event.pointer);
+    if (down == null ||
+        wasScroll ||
+        (event.position - down).distance > kTouchSlop) {
+      return;
+    }
+
+    final focusedContext = FocusManager.instance.primaryFocus?.context;
+    if (focusedContext?.findAncestorWidgetOfExactType<ChatComposerWidget>() !=
+        null) {
+      FocusManager.instance.primaryFocus?.unfocus();
+    }
+  }
+
+  void _handlePointerCancel(PointerCancelEvent event) {
+    _pointerDowns.remove(event.pointer);
+    _scrolledPointers.remove(event.pointer);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      onPointerDown: _handlePointerDown,
+      onPointerMove: _handlePointerMove,
+      onPointerUp: _handlePointerUp,
+      onPointerCancel: _handlePointerCancel,
+      child: widget.child,
+    );
   }
 }
 
@@ -1065,71 +1124,70 @@ class _ChatPageState extends ConsumerState<ChatPage>
                       // pass itself is never visible to the user.
                       visible: !_pendingInitialScrollAdjustment,
                       maintainState: true,
-                      // The message list is part of the composer's tap
-                      // region group ([chatComposerTapRegionGroupId]): with
-                      // the app-wide tap-outside blur, touching the list to
-                      // scroll while composing must NOT unfocus the
-                      // composer — the keyboard stays up while the user
-                      // reads/scrolls (dismissed via the keyboard's own
-                      // close key or the page's keyboard-dismiss button).
+                      // Keep the message list in the composer's tap region
+                      // so a pointer-down does not dismiss the keyboard
+                      // before Flutter can tell a tap from a scroll. A
+                      // completed tap blurs the composer; a drag keeps focus.
                       child: TextFieldTapRegion(
                         groupId: chatComposerTapRegionGroupId,
-                        child: Stack(
-                          key: _chatContentStackKey,
-                          children: [
-                            _buildChatWidget(
-                              canvas: canvas,
-                              isDark: isDark,
-                              isStreaming: isStreaming,
-                              streamingMsgId: streamingMsgId,
-                              activeId: activeId,
-                              controller: controller,
-                            ),
-                            // ── Overlay buttons (scroll-to-bottom +
-                            // keyboard-dismiss) ──
-                            // A self-contained widget: it owns BOTH
-                            // buttons' visibility state (keyboard state
-                            // via its own WidgetsBindingObserver reading
-                            // the view insets; scroll-button state
-                            // recomputed from the current list metrics).
-                            // Keyboard transitions and at-bottom flips
-                            // therefore rebuild ONLY this small overlay
-                            // — never the message list (whose markdown
-                            // messages re-parse on every rebuild, which
-                            // dropped frames during the keyboard
-                            // animation).
-                            Positioned.fill(
-                              child: ChatOverlayButtons(
-                                scrollController: _chatScrollController,
-                                metricsTick: _overlayMetricsTick,
+                        child: _ChatMessageTapUnfocus(
+                          child: Stack(
+                            key: _chatContentStackKey,
+                            children: [
+                              _buildChatWidget(
+                                canvas: canvas,
                                 isDark: isDark,
-                                onScrollToBottomTap: _onScrollToBottomTap,
-                                onKeyboardDismissTap: () =>
-                                    FocusScope.of(context).unfocus(),
+                                isStreaming: isStreaming,
+                                streamingMsgId: streamingMsgId,
+                                activeId: activeId,
+                                controller: controller,
                               ),
-                            ),
-                            if (_jumpTargetBlockRect case final rect?)
-                              Positioned.fromRect(
-                                rect: rect,
-                                child: IgnorePointer(
-                                  child: DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .primary
-                                          .withValues(alpha: .12),
-                                      border: Border.all(
+                              // ── Overlay buttons (scroll-to-bottom +
+                              // keyboard-dismiss) ──
+                              // A self-contained widget: it owns BOTH
+                              // buttons' visibility state (keyboard state
+                              // via its own WidgetsBindingObserver reading
+                              // the view insets; scroll-button state
+                              // recomputed from the current list metrics).
+                              // Keyboard transitions and at-bottom flips
+                              // therefore rebuild ONLY this small overlay
+                              // — never the message list (whose markdown
+                              // messages re-parse on every rebuild, which
+                              // dropped frames during the keyboard
+                              // animation).
+                              Positioned.fill(
+                                child: ChatOverlayButtons(
+                                  scrollController: _chatScrollController,
+                                  metricsTick: _overlayMetricsTick,
+                                  isDark: isDark,
+                                  onScrollToBottomTap: _onScrollToBottomTap,
+                                  onKeyboardDismissTap: () =>
+                                      FocusScope.of(context).unfocus(),
+                                ),
+                              ),
+                              if (_jumpTargetBlockRect case final rect?)
+                                Positioned.fromRect(
+                                  rect: rect,
+                                  child: IgnorePointer(
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
                                         color: Theme.of(context)
                                             .colorScheme
-                                            .primary,
-                                        width: 1.5,
+                                            .primary
+                                            .withValues(alpha: .12),
+                                        border: Border.all(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary,
+                                          width: 1.5,
+                                        ),
+                                        borderRadius: BorderRadius.circular(6),
                                       ),
-                                      borderRadius: BorderRadius.circular(6),
                                     ),
                                   ),
                                 ),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),

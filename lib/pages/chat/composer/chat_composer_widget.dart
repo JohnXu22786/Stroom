@@ -899,65 +899,65 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
           width: constraints.hasBoundedWidth ? constraints.maxWidth : null,
           child: Material(
             type: MaterialType.transparency,
-            // The whole composer is part of the composer's tap region group
-            // ([chatComposerTapRegionGroupId], shared with the message list): with
-            // the app-wide tap-outside blur, tapping the composer's OWN controls
-            // (attach / model chip / send / edit capsule) must not unfocus the
-            // input — the keyboard stays up while the user adjusts the composer,
-            // exactly like it stays up while reading/scrolls the list.
+            // The visible composer surface is part of the composer's tap
+            // region group ([chatComposerTapRegionGroupId], shared with the
+            // message list), so its controls keep focus while the user adjusts
+            // the composer. The outer margin remains outside the group.
             child: FocusScope(
               node: _composerFocusScopeNode,
               child: Focus(
                 skipTraversal: true,
-                child: TextFieldTapRegion(
-                  groupId: chatComposerTapRegionGroupId,
-                  child: Container(
-                    key: const ValueKey('chat-composer-surface'),
-                    margin: EdgeInsets.fromLTRB(
-                      constraints.maxWidth < 360 ? 8 : 12,
-                      expanded ? (shortHeightViewport ? 4 : 6) : 2,
-                      constraints.maxWidth < 360 ? 8 : 12,
-                      8,
-                    ),
-                    padding: expanded
-                        ? EdgeInsets.all(shortHeightViewport ? 4 : 6)
-                        : const EdgeInsets.symmetric(
-                            horizontal: 4,
-                            vertical: 2,
-                          ),
-                    decoration: BoxDecoration(
-                      color: cs.brightness == Brightness.light
-                          ? cs.surfaceContainerLowest
-                          : cs.surfaceContainerHigh,
-                      borderRadius: BorderRadius.circular(28),
-                      border: Border.all(
-                        color: cs.outlineVariant.withValues(alpha: .36),
-                        width: .5,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: cs.shadow.withValues(alpha: .09),
-                          blurRadius: 12,
-                          offset: const Offset(0, 3),
+                child: Container(
+                  margin: EdgeInsets.fromLTRB(
+                    constraints.maxWidth < 360 ? 8 : 12,
+                    expanded ? (shortHeightViewport ? 4 : 6) : 2,
+                    constraints.maxWidth < 360 ? 8 : 12,
+                    8,
+                  ),
+                  child: TextFieldTapRegion(
+                    groupId: chatComposerTapRegionGroupId,
+                    child: Container(
+                      key: const ValueKey('chat-composer-surface'),
+                      padding: expanded
+                          ? EdgeInsets.all(shortHeightViewport ? 4 : 6)
+                          : const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 2,
+                            ),
+                      decoration: BoxDecoration(
+                        color: cs.brightness == Brightness.light
+                            ? cs.surfaceContainerLowest
+                            : cs.surfaceContainerHigh,
+                        borderRadius: BorderRadius.circular(28),
+                        border: Border.all(
+                          color: cs.outlineVariant.withValues(alpha: .36),
+                          width: .5,
                         ),
-                      ],
+                        boxShadow: [
+                          BoxShadow(
+                            color: cs.shadow.withValues(alpha: .09),
+                            blurRadius: 12,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: pinEditWarning
+                          ? Column(
+                              mainAxisSize: MainAxisSize.max,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // Keep the decision-critical text in the visible area
+                                // while keyboard focus scrolls the editable controls.
+                                _buildEditWarningPill(
+                                  cs: cs,
+                                  fadingOut: _editWarningFadingOut,
+                                  maxTextHeight: warningTextMaxHeight,
+                                ),
+                                Expanded(child: composerContentViewport),
+                              ],
+                            )
+                          : composerContentViewport,
                     ),
-                    child: pinEditWarning
-                        ? Column(
-                            mainAxisSize: MainAxisSize.max,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              // Keep the decision-critical text in the visible area
-                              // while keyboard focus scrolls the editable controls.
-                              _buildEditWarningPill(
-                                cs: cs,
-                                fadingOut: _editWarningFadingOut,
-                                maxTextHeight: warningTextMaxHeight,
-                              ),
-                              Expanded(child: composerContentViewport),
-                            ],
-                          )
-                        : composerContentViewport,
                   ),
                 ),
               ),

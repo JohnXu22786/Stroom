@@ -2,16 +2,13 @@ import 'package:visibility_detector/visibility_detector.dart';
 // Chat page tests for the app-wide tap-outside blur ([TapOutsideUnfocus]).
 //
 // The app root overrides `EditableTextTapOutsideIntent` so tapping outside a
-// focused text field blurs it on every platform. The chat page deliberately
-// keeps the keyboard while the user reads/scrolls the message list, so the
-// list is grouped with the composer ([TextFieldTapRegion] + shared
-// [chatComposerTapRegionGroupId]) — a tap on the list is treated as INSIDE
-// the composer's tap region and must NOT blur it.
+// focused text field blurs it on every platform. The chat page keeps the
+// keyboard while the user scrolls the message list. Taps on messages blur the
+// composer after pointer-up, while scroll gestures keep focus.
 //
 // Behaviors protected:
-//  1. Tapping the message list while composing keeps the composer focused
-//     (the grouping survives — without it the app-wide override would blur
-//     the composer and close the keyboard on list touch).
+//  1. Tapping the message list blurs the composer, while scrolling keeps it
+//     focused.
 //  2. Tapping a non-editing top-bar control (outside the group) blurs the
 //     composer — the app-wide blur still applies outside the chat message area.
 //  3. Tapping the conversation title opens the rename dialog and saves edits.
@@ -208,8 +205,7 @@ void main() {
     });
 
     testWidgets(
-        'tapping the message list while composing keeps the composer '
-        'focused (the list is grouped with the composer)', (tester) async {
+        'message taps blur, while scrolling keeps composer focus', (tester) async {
       await withPlatform(tester, TargetPlatform.android, () async {
         await pumpChat(tester);
 
@@ -219,16 +215,39 @@ void main() {
         expect(composerFocused(tester), isTrue,
             reason: 'precondition: the composer input is focused');
 
-        // Tap a message in the list — inside the composer's tap-region
-        // group, so the app-wide tap-outside blur must NOT fire. The list
-        // widget's center is used (message content renders via markdown,
-        // so find.text cannot address a bubble).
+        // A completed tap on the transcript should dismiss the keyboard.
         await tester.tap(find.byType(ChatAnimatedList));
         await tester.pump();
+        expect(composerFocused(tester), isFalse,
+            reason: 'tapping the transcript should blur the composer');
+
+        await tester.tap(find.byType(TextField));
+        await tester.pump();
+        expect(composerFocused(tester), isTrue);
+
+        await tester.drag(find.byType(ChatAnimatedList), const Offset(0, -120));
+        await tester.pump();
         expect(composerFocused(tester), isTrue,
-            reason: 'tapping the message list while composing must not blur '
-                'the composer (the keyboard stays while the user '
-                'reads/scrolls the list)');
+            reason: 'a transcript scroll must leave the composer focused');
+      });
+    });
+
+    testWidgets('composer margin counts as outside the visible surface', (
+      tester,
+    ) async {
+      await withPlatform(tester, TargetPlatform.android, () async {
+        await pumpChat(tester);
+        await tester.tap(find.byType(TextField));
+        await tester.pump();
+        expect(composerFocused(tester), isTrue);
+
+        final surface = tester.getRect(
+          find.byKey(const ValueKey('chat-composer-surface')),
+        );
+        await tester.tapAt(Offset(surface.left - 4, surface.top + 10));
+        await tester.pump();
+        expect(composerFocused(tester), isFalse,
+            reason: 'the gap beside the visible composer should blur it');
       });
     });
 
