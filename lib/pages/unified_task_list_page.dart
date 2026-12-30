@@ -386,6 +386,7 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
       NotificationSource.synthesis =>
         !item.isBackground && !item.isCatCatch && !item.isTaskFlow,
       NotificationSource.catCatch => item.isCatCatch,
+      NotificationSource.taskFlow => item.isTaskFlow,
       _ => false,
     };
   }

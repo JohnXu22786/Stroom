@@ -167,6 +167,8 @@ class _InMemoryTaskFlowExecutionNotifier extends TaskFlowExecutionNotifier {
 Future<void> pumpPage(WidgetTester tester, List<catcatch.CatCatchTask> tasks,
     {Locale locale = const Locale('zh', 'CN'),
     Key? key,
+    String? initialTaskId,
+    NotificationSource? initialTaskSource,
     void Function(CatCatchNotifier)? onCatCatchNotifier}) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -189,7 +191,10 @@ Future<void> pumpPage(WidgetTester tester, List<catcatch.CatCatchTask> tasks,
         locale: locale,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: UnifiedTaskListPage(),
+        home: UnifiedTaskListPage(
+          initialTaskId: initialTaskId,
+          initialTaskSource: initialTaskSource,
+        ),
       ),
     ),
   );
@@ -499,6 +504,52 @@ void main() {
 
     expect(find.text('Synthesis result'), findsOneWidget);
     expect(find.text('Background result'), findsNothing);
+  });
+
+  testWidgets('TaskFlow notification deep links select the root execution',
+      (tester) async {
+    final flowNotifier = _InMemoryTaskFlowExecutionNotifier()
+      ..state = [_createCompletedFlowExecution(id: 'same-task-id')];
+    await pumpPageWithBackground(
+      tester,
+      [
+        BackgroundTask(
+          id: 'same-task-id',
+          type: BackgroundTaskType.ocr,
+          status: TaskStatus.completed,
+          title: 'Standalone result',
+        ),
+      ],
+      flowNotifier: flowNotifier,
+      initialTaskId: 'same-task-id',
+      initialTaskSource: NotificationSource.taskFlow,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('已完成OCR任务'), findsOneWidget);
+    expect(find.text('Standalone result'), findsNothing);
+  });
+
+  testWidgets('CatCatch group notifications select the parent group card',
+      (tester) async {
+    final group = _createFailedTask(id: 'group-parent').copyWith(metadata: {
+      catcatch.CatCatchTask.groupTaskKey: 'true',
+      catcatch.CatCatchTask.groupChildIdsKey: '["group-child"]',
+    });
+    final child = _createFailedTask(id: 'group-child').copyWith(metadata: {
+      catcatch.CatCatchTask.groupParentIdKey: 'group-parent',
+    });
+    await pumpPage(
+      tester,
+      [group, child],
+      initialTaskId: 'group-parent',
+      initialTaskSource: NotificationSource.catCatch,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CatCatchTaskGroupCard), findsOneWidget);
+    expect(find.textContaining(group.title), findsOneWidget);
+    expect(find.textContaining(child.title), findsOneWidget);
   });
 
   testWidgets('visible expanded result state suppresses only its reminder',

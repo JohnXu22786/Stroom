@@ -6216,6 +6216,15 @@
       }
     }
   },
+  "notificationGroupSummary": "{typeLabel}: 完了 {completedCount} 件、失敗 {failedCount} 件",
+  "@notificationGroupSummary": {
+    "placeholders": {
+      "typeLabel": { "type": "String" },
+      "completedCount": { "type": "int" },
+      "failedCount": { "type": "int" }
+    }
+  },
+  "notificationTaskFlowInterrupted": "このフローは中断されました。手動で復旧してください。",
   "@ttsErrorSynthesisFailed": {
     "placeholders": {
       "details": {

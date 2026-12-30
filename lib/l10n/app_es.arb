@@ -6216,6 +6216,15 @@
       }
     }
   },
+  "notificationGroupSummary": "{typeLabel}: {completedCount} completadas, {failedCount} fallidas",
+  "@notificationGroupSummary": {
+    "placeholders": {
+      "typeLabel": { "type": "String" },
+      "completedCount": { "type": "int" },
+      "failedCount": { "type": "int" }
+    }
+  },
+  "notificationTaskFlowInterrupted": "Este flujo se interrumpió y necesita recuperación manual.",
   "@ttsErrorSynthesisFailed": {
     "placeholders": {
       "details": {

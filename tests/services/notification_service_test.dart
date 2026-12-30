@@ -151,6 +151,105 @@ void main() {
     );
   });
 
+  test('a newer run replaces its OS alert when in-app delivery is disabled',
+      () async {
+    SharedPreferences.setMockInitialValues({
+      'notifications_enabled': true,
+      'in_app_notifications_enabled': false,
+      'system_notification_event_ids_v1':
+          jsonEncode({'catCatch:group:failed:0': 777}),
+    });
+    final service = NotificationService();
+    await service.initialize();
+
+    for (final eventId in ['group:failed:1', 'group:completed:2']) {
+      await service.showNotification(
+        source: NotificationSource.catCatch,
+        targetId: 'group',
+        eventId: eventId,
+        title: 'CatCatch group summary',
+        typeLabel: 'CatCatch',
+        success: eventId.contains('completed'),
+      );
+    }
+
+    expect(shownIds, hasLength(2));
+    expect(cancelledIds, [777, shownIds.first]);
+    final prefs = await SharedPreferences.getInstance();
+    final eventIds = jsonDecode(
+      prefs.getString('system_notification_event_ids_v1')!,
+    ) as Map;
+    expect(eventIds['catCatch:group:completed:2'], shownIds.last);
+    expect(eventIds['@target:catCatch:group'], shownIds.last);
+    expect(eventIds.containsKey('catCatch:group:failed:0'), isFalse);
+    expect(eventIds.containsKey('catCatch:group:failed:1'), isFalse);
+  });
+
+  test('a visible new result clears prior in-app and OS notifications',
+      () async {
+    TestWidgetsFlutterBinding.ensureInitialized()
+        .handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    SharedPreferences.setMockInitialValues({
+      'notifications_enabled': true,
+      'in_app_notifications_enabled': false,
+    });
+    final service = NotificationService();
+    await service.initialize();
+    await service.showNotification(
+      source: NotificationSource.taskFlow,
+      targetId: 'visible-flow',
+      eventId: 'visible-flow:failed:1',
+      title: 'Old failure',
+      typeLabel: 'TaskFlow',
+      success: false,
+    );
+    final clearedTargets = <String>[];
+    service.isTaskResultVisible = (source, targetId) =>
+        source == NotificationSource.taskFlow && targetId == 'visible-flow';
+    service.onNotificationTargetReplaced = (source, targetId) async {
+      clearedTargets.add('${source.name}:$targetId');
+    };
+    TestWidgetsFlutterBinding.ensureInitialized()
+        .handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+
+    await service.showNotification(
+      source: NotificationSource.taskFlow,
+      targetId: 'visible-flow',
+      eventId: 'visible-flow:completed:2',
+      title: 'New result already visible',
+      typeLabel: 'TaskFlow',
+      success: true,
+    );
+
+    expect(shownIds, hasLength(1));
+    expect(cancelledIds, [shownIds.single]);
+    expect(clearedTargets, ['taskFlow:visible-flow']);
+  });
+
+  test('background target replacement reads legacy prefixed event keys',
+      () async {
+    SharedPreferences.setMockInitialValues({
+      'notifications_enabled': true,
+      'in_app_notifications_enabled': false,
+      'system_notification_event_ids_v1': jsonEncode({
+        'backgroundTask:backgroundTask:retry-task:failed': 778,
+      }),
+    });
+    final service = NotificationService();
+    await service.initialize();
+
+    await service.showNotification(
+      source: NotificationSource.backgroundTask,
+      targetId: 'retry-task',
+      eventId: 'backgroundTask:retry-task:completed',
+      title: 'Task completed',
+      typeLabel: 'OCR',
+      success: true,
+    );
+
+    expect(cancelledIds, [778]);
+  });
+
   test(
     'notification IDs continue past persisted IDs after a process restart',
     () async {

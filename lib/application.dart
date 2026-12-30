@@ -145,6 +145,11 @@ class _ApplicationState extends ConsumerState<Application>
     notifications.isTaskResultVisible = (source, targetId) => ref
         .read(visibleTaskResultTargetsProvider)
         .contains(notificationTargetVisibilityKey(source, targetId));
+    notifications.onNotificationTargetReplaced = (source, targetId) =>
+        ref.read(notificationInboxProvider.notifier).removeTarget(
+              source,
+              targetId,
+            );
     notifications.onNotificationTap = _openSystemNotification;
   }
 
@@ -155,6 +160,7 @@ class _ApplicationState extends ConsumerState<Application>
           NotificationSource.backgroundTask,
           NotificationSource.synthesis,
           NotificationSource.catCatch,
+          NotificationSource.taskFlow,
         }.contains(target.source) ||
         !_hasNotificationTarget(target)) {
       return false;
@@ -220,12 +226,15 @@ class _ApplicationState extends ConsumerState<Application>
       NotificationSource.catCatch: ref
           .read(catcatchTasksProvider)
           .where((task) =>
-              !task.isGroupTask &&
               task.groupParentId == null &&
               task.metadata[flowTaskExecutionIdKey]?.isNotEmpty != true &&
               task.metadata[flowTemporaryExecutionIdKey]?.isNotEmpty != true &&
               !flowTaskIds.contains(task.id))
           .map((task) => task.id)
+          .toSet(),
+      NotificationSource.taskFlow: ref
+          .read(taskFlowExecutionsProvider)
+          .map((execution) => execution.id)
           .toSet(),
     };
   }
@@ -296,6 +305,7 @@ class _ApplicationState extends ConsumerState<Application>
   void dispose() {
     NotificationService()
       ..onNotificationEvent = null
+      ..onNotificationTargetReplaced = null
       ..onNotificationTap = null
       ..isTaskResultVisible = null;
     _macOSMenuService?.dispose();

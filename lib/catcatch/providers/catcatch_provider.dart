@@ -536,6 +536,9 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
       {String? error, bool clearError = false}) {
     final index = state.lastIndexWhere((task) => task.id == parentId);
     if (index < 0) return;
+    final previous = state[index];
+    final wasTerminal = previous.status == TaskStatus.completed ||
+        previous.status == TaskStatus.failed;
     state = [
       for (var i = 0; i < state.length; i++)
         if (i == index)
@@ -549,6 +552,32 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
         else
           state[i],
     ];
+    if (!wasTerminal &&
+        (status == TaskStatus.completed || status == TaskStatus.failed)) {
+      final children = _groupChildren(state[index]);
+      final failedCount =
+          children.where((child) => child.status == TaskStatus.failed).length;
+      final completedCount = children
+          .where((child) => child.status == TaskStatus.completed)
+          .length;
+      final strings = appLocalizationsForLocale(ref.read(localeProvider));
+      unawaited(NotificationService()
+          .showNotification(
+            source: NotificationSource.catCatch,
+            targetId: parentId,
+            eventId:
+                '$parentId:${status.name}:${state[index].completedAt?.microsecondsSinceEpoch ?? DateTime.now().microsecondsSinceEpoch}',
+            title: strings.notificationGroupSummary(
+              strings.taskFlowBlockCatCatch,
+              completedCount,
+              failedCount,
+            ),
+            typeLabel: strings.taskFlowBlockCatCatch,
+            success: failedCount == 0,
+            occurredAt: state[index].completedAt,
+          )
+          .catchError((Object _) {}));
+    }
     unawaited(_persistTasks());
   }
 
