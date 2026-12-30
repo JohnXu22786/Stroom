@@ -1074,9 +1074,14 @@ void main() {
   });
 
   group('TTSCreatePage - submission snapshot', () {
-    Future<void> submit(WidgetTester tester, {bool moving = false}) async {
+    Future<void> submit(WidgetTester tester,
+        {bool moving = false, bool deleting = false}) async {
       DirectoryMode.enabled = moving;
-      addTearDown(() => DirectoryMode.enabled = false);
+      DirectoryMode.unified = moving;
+      addTearDown(() {
+        DirectoryMode.enabled = false;
+        DirectoryMode.unified = false;
+      });
       final store = _GatedSynthesisConfigStore();
       SharedPreferencesStorePlatform.instance = store;
       final entry = ProviderEntry(
@@ -1147,7 +1152,7 @@ void main() {
       final release = Completer<void>();
       final move = moving
           ? DirectoryMode.change(
-              'tts_audio', 'old', 'new', () => release.future)
+              'tts_audio', 'old', deleting ? null : 'new', () => release.future)
           : null;
       store.releaseWrite.complete();
       if (moving) {
@@ -1163,9 +1168,10 @@ void main() {
       expect(container.read(taskListProvider), hasLength(1));
       if (moving) {
         final saved = container.read(taskListProvider).single;
-        expect(saved.folder, 'new');
-        expect(saved.replaceRecordId, 'new/audio.wav');
-        expect(SynthesisTask.fromMap(saved.toMap()).folder, 'new');
+        expect(saved.folder, deleting ? '' : 'new');
+        expect(saved.replaceRecordId, deleting ? isNull : 'new/audio.wav');
+        expect(
+            SynthesisTask.fromMap(saved.toMap()).folder, deleting ? '' : 'new');
       }
       expect(
           container.read(taskListProvider).single.modelConfig.modelId, 'tts-1');
@@ -1175,6 +1181,9 @@ void main() {
         (tester) => submit(tester));
     testWidgets('TTS submission tracks a destination move during settings save',
         (tester) => submit(tester, moving: true));
+    testWidgets(
+        'TTS submission clears a deleted destination during settings save',
+        (tester) => submit(tester, moving: true, deleting: true));
   });
 
   group('TTSCreatePage - clear action', () {

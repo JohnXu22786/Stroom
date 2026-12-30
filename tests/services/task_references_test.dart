@@ -169,6 +169,21 @@ void main() {
         ['new', 'new/sub']);
   });
 
+  test('unified file references preserve root and folder boundaries', () {
+    final row = <String, dynamic>{
+      'downloadedFilePath': 'files/older/result.txt',
+      'unrelatedPath': 'videos/old/result.mp4',
+      'resultFolder': 'old/sub',
+    };
+
+    expect(TaskReferences('files', 'old', 'new').background(row), isTrue);
+    expect(row, {
+      'downloadedFilePath': 'files/older/result.txt',
+      'unrelatedPath': 'videos/old/result.mp4',
+      'resultFolder': 'new/sub',
+    });
+  });
+
   test('destination root rewrite is scoped to matching old root paths', () {
     final row = <String, dynamic>{
       'resultFolder': 'old/sub',
@@ -465,6 +480,58 @@ void main() {
         throwsStateError);
     expect(await library.read(saved.id), bytes);
     expect(await (await library.store).version(saved.id), saved.fileVersion);
+  });
+
+  test('text edit updates a typed unified output version only on exact match',
+      () async {
+    DirectoryMode.unified = true;
+    addTearDown(() => DirectoryMode.unified = false);
+    final notifier = BackgroundTaskNotifier();
+    addTearDown(() async {
+      notifier.dispose();
+      await notifier.pendingPersistence;
+    });
+    await notifier.restoreFromPersistence();
+    final current =
+        notifier.addTask(type: BackgroundTaskType.ocr, title: 'typed');
+    notifier.completeTask(current,
+        downloadedFilePath: 'files/report.txt', outputVersion: 'before');
+    final stale =
+        notifier.addTask(type: BackgroundTaskType.ocr, title: 'stale');
+    notifier.completeTask(stale,
+        downloadedFilePath: 'files/report.txt', outputVersion: 'not-before');
+    String? nativeId;
+    if (!kIsWeb) {
+      nativeId =
+          notifier.addTask(type: BackgroundTaskType.ocr, title: 'native');
+      notifier.completeTask(nativeId,
+          downloadedFilePath:
+              '${docs.path}${Platform.pathSeparator}files${Platform.pathSeparator}report.txt',
+          outputVersion: 'before');
+    }
+
+    await notifier.updateReferences(TaskReferences(
+        'texts', 'report.txt', 'report.txt',
+        documentsPath: kIsWeb ? null : docs.path,
+        edit: (before: 'before', after: 'after')));
+
+    expect(notifier.taskById(current)!.outputVersion, 'after');
+    expect(notifier.taskById(stale)!.outputVersion, 'not-before');
+    if (nativeId != null) {
+      expect(notifier.taskById(nativeId)!.outputVersion, 'after');
+    }
+    DirectoryMode.unified = false;
+    final unrelatedFilesOutput = <String, dynamic>{
+      'downloadedFilePath': 'files/report.txt',
+      'outputVersion': 'before',
+    };
+    expect(
+        TaskReferences('texts', 'report.txt', 'report.txt',
+                documentsPath: kIsWeb ? null : docs.path,
+                edit: (before: 'before', after: 'after'))
+            .background(unrelatedFilesOutput),
+        isFalse);
+    expect(unrelatedFilesOutput['outputVersion'], 'before');
   });
 
   test('queued retry folder uses the committed destination', () async {

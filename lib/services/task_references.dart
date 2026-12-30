@@ -154,15 +154,16 @@ class TaskReferences {
     final version = edit;
     if (version != null) {
       final path = map['downloadedFilePath'];
+      final relativePath = from.replaceAll('/', p.separator);
+      final legacyPath = 'texts/$from';
+      final unifiedPath = DirectoryMode.unified &&
+          (path == 'files/$from' ||
+              (documentsPath != null &&
+                  path == p.join(documentsPath!, 'files', relativePath)));
+      final nativeLegacyPath = documentsPath != null &&
+          path == p.join(documentsPath!, 'texts', relativePath);
       if (map['outputVersion'] != version.before ||
-          (path != 'texts/$from' &&
-              (documentsPath == null ||
-                  path !=
-                      p.join(
-                        documentsPath!,
-                        'texts',
-                        from.replaceAll('/', p.separator),
-                      )))) {
+          (path != legacyPath && !unifiedPath && !nativeLegacyPath)) {
         return false;
       }
       map['outputVersion'] = version.after;

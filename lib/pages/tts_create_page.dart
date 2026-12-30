@@ -145,11 +145,16 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
         widget.replaceRecordId ?? widget.retryTask?.replaceRecordId;
 
     _folderChanges = DirectoryMode.changes.listen((event) {
-      if (event.root != 'tts_audio' || !mounted) return;
+      if (!mounted) return;
       final change = TaskReferences(event.root, event.from, event.to);
-      final folder = change.relative(event.root, _saveFolder) ?? '';
-      _replaceRecordId = change.relative(event.root, _replaceRecordId);
-      if (folder != _saveFolder) setState(() => _saveFolder = folder);
+      final folder = change.relative('tts_audio', _saveFolder) ?? '';
+      final replaceRecordId = change.relative('tts_audio', _replaceRecordId);
+      if (folder != _saveFolder || replaceRecordId != _replaceRecordId) {
+        setState(() {
+          _saveFolder = folder;
+          _replaceRecordId = replaceRecordId;
+        });
+      }
     });
 
     _textController.addListener(_onTextChanged);
