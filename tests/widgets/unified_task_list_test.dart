@@ -1164,6 +1164,71 @@ void main() {
     );
   });
 
+  testWidgets('ambiguous CatCatch metadata does not reopen an unrelated flow',
+      (tester) async {
+    final flowNotifier = _InMemoryTaskFlowExecutionNotifier();
+    flowNotifier.state = [
+      TaskFlowExecution(
+        id: 'ambiguous-flow',
+        flowId: 'test-flow',
+        flowName: 'Multiple downloads',
+        status: FlowExecutionStatus.waiting,
+        createdAt: DateTime(2025, 6, 1),
+        subTasks: [
+          FlowSubTask(
+            id: 'download-one',
+            blockTypeKey: 'catcatch',
+            blockLabel: 'First download',
+            subTaskId: 'pending-one',
+            subTaskType: 'catcatch',
+          ),
+          FlowSubTask(
+            id: 'download-two',
+            blockTypeKey: 'catcatch',
+            blockLabel: 'Second download',
+            subTaskId: 'pending-two',
+            subTaskType: 'catcatch',
+          ),
+        ],
+      ),
+    ];
+    final initial = _createRunningTask(id: 'ambiguous-child').copyWith(
+      metadata: const {'_flowTaskExecutionId': 'ambiguous-flow'},
+    );
+    late CatCatchNotifier catCatchNotifier;
+    await pumpPage(
+      tester,
+      [initial],
+      flowNotifier: flowNotifier,
+      locale: const Locale('en', 'US'),
+      onCatCatchNotifier: (value) => catCatchNotifier = value,
+    );
+    catCatchNotifier.state = [
+      initial.copyWith(
+        steps: [catcatch.StepStatus.running(catcatch.StepType.userSelecting)],
+        detectedMedia: const [
+          MediaResource(
+            url: 'https://example.com/selected.mp4',
+            name: 'selected',
+            ext: 'mp4',
+          ),
+        ],
+      ),
+    ];
+    await tester.pumpAndSettle();
+
+    expect(find.text('selected.mp4'), findsOneWidget);
+    expect(
+      tester
+          .widget<TaskFlowCard>(
+            find.byKey(const ValueKey('ambiguous-flow')),
+          )
+          .viewState!
+          .expanded,
+      isFalse,
+    );
+  });
+
   testWidgets('source-scoped notification deep links survive colliding IDs',
       (tester) async {
     await pumpPageWithBackground(

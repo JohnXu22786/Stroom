@@ -708,12 +708,11 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
                 _catCatchInputMode(previousTask) != inputMode)) {
           _catCatchCardViewStates[task.id]?.expanded = true;
           for (final execution in ref.read(taskFlowExecutionsProvider)) {
-            if (execution.subTasks.any((step) =>
-                step.subTaskType == 'catcatch' &&
-                (task.metadata[flowTaskExecutionIdKey] == execution.id ||
-                    step.subTaskId == task.id ||
-                    step.childOperations
-                        .any((operation) => operation.taskId == task.id)))) {
+            if (flowOwnedTaskIds(
+              [execution],
+              'catcatch',
+              catCatchTasks: [task],
+            ).contains(task.id)) {
               final flowViewState = _taskFlowCardViewStates[execution.id];
               if (flowViewState != null) {
                 flowViewState.expanded = true;
