@@ -323,8 +323,10 @@ class _NotificationFlowOverlayState
       setState(() {
         _mode = _OverlayMode.banner;
         _newItemsCount = 0;
-        _visibleIds =
-            ref.read(notificationInboxProvider).map((e) => e.eventId).toSet();
+        _visibleIds = ref
+            .read(notificationInboxProvider)
+            .map((e) => e.identityKey)
+            .toSet();
       });
       return;
     }
@@ -350,7 +352,7 @@ class _NotificationFlowOverlayState
       _dragOffset = Offset.zero;
       _newItemsCount = 0;
       _visibleIds =
-          ref.read(notificationInboxProvider).map((e) => e.eventId).toSet();
+          ref.read(notificationInboxProvider).map((e) => e.identityKey).toSet();
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_morphActive || !_morphToBanner) return;
@@ -602,6 +604,11 @@ class _NotificationFlowOverlayState
   Future<void> _openTask(NotificationPayload payload, [Widget? retry]) async {
     if (_openingAction || _previewActive) return;
     _openingAction = true;
+    if (payload.source != NotificationSource.backgroundTask && retry == null) {
+      await _openTypedTarget(payload);
+      _openingAction = false;
+      return;
+    }
     final navigator = widget.navigatorKey.currentState;
     if (navigator == null) {
       _openingAction = false;
@@ -616,7 +623,7 @@ class _NotificationFlowOverlayState
       );
       await ref
           .read(notificationInboxProvider.notifier)
-          .markRead(payload.eventId);
+          .markRead(payload.eventId, source: payload.source);
       if (mounted && ref.read(notificationInboxProvider).isNotEmpty) {
         setState(() => _mode = _OverlayMode.ball);
       }
@@ -631,6 +638,11 @@ class _NotificationFlowOverlayState
   Future<void> _openResult(NotificationPayload payload, String path) async {
     if (_openingAction || _previewActive) return;
     _openingAction = true;
+    if (payload.source != NotificationSource.backgroundTask) {
+      await _openTypedTarget(payload);
+      _openingAction = false;
+      return;
+    }
     try {
       final target = widget.navigatorKey.currentState?.overlay?.context;
       if (target == null || !await openFile(path, target) || !mounted) {
@@ -639,7 +651,7 @@ class _NotificationFlowOverlayState
       }
       await ref
           .read(notificationInboxProvider.notifier)
-          .markRead(payload.eventId);
+          .markRead(payload.eventId, source: payload.source);
       if (mounted && ref.read(notificationInboxProvider).isNotEmpty) {
         setState(() => _mode = _OverlayMode.ball);
       }
@@ -647,6 +659,32 @@ class _NotificationFlowOverlayState
       _showActionError();
     } finally {
       _openingAction = false;
+    }
+  }
+
+  Future<void> _openTypedTarget(NotificationPayload payload) async {
+    try {
+      final accepted = await NotificationService().resolveNotificationTarget(
+        NotificationTapTarget(
+          eventId: payload.eventId,
+          source: payload.source,
+          targetId: payload.targetId,
+          resultId: payload.resultId,
+        ),
+      );
+      if (!accepted) {
+        _showActionError();
+        return;
+      }
+      await ref.read(notificationInboxProvider.notifier).markRead(
+            payload.eventId,
+            source: payload.source,
+          );
+      if (mounted && ref.read(notificationInboxProvider).isNotEmpty) {
+        setState(() => _mode = _OverlayMode.ball);
+      }
+    } catch (_) {
+      _showActionError();
     }
   }
 
@@ -664,7 +702,7 @@ class _NotificationFlowOverlayState
     try {
       await ref
           .read(notificationInboxProvider.notifier)
-          .markRead(payload.eventId);
+          .markRead(payload.eventId, source: payload.source);
     } catch (_) {
       _showActionError();
     }
@@ -1329,8 +1367,8 @@ class _NotificationFlowOverlayState
         math.max(160.0, height));
     final barHeight = math.min(64.0, panelHeight * .30);
     final list = [
-      ...items.where((e) => _visibleIds.contains(e.eventId)),
-      ...items.where((e) => !_visibleIds.contains(e.eventId))
+      ...items.where((e) => _visibleIds.contains(e.identityKey)),
+      ...items.where((e) => !_visibleIds.contains(e.identityKey))
     ];
     final collapse = IconButton(
         onPressed: _collapseBanner,
@@ -1394,7 +1432,7 @@ class _NotificationFlowOverlayState
                 TextButton.icon(
                     onPressed: () {
                       setState(() {
-                        _visibleIds = items.map((e) => e.eventId).toSet();
+                        _visibleIds = items.map((e) => e.identityKey).toSet();
                         _newItemsCount = 0;
                       });
                       if (_bannerScroll.hasClients) _bannerScroll.jumpTo(0);
@@ -1403,18 +1441,18 @@ class _NotificationFlowOverlayState
                     label: Text(strings.notificationInboxNewItems)),
               for (final item in list)
                 _NotificationRow(
-                  key: ValueKey(item.eventId),
+                  key: ValueKey(item.identityKey),
                   payload: item,
                   isPreview: _previewActive,
                   collapse: single ? collapse : null,
                   hideHeader: hideCollapseHeader &&
                       items.length < 3 &&
-                      item.eventId == items.first.eventId,
+                      item.identityKey == items.first.identityKey,
                   animateStatus: !hideCollapseHeader,
                   measureHeaderKey: items.length < 3 &&
                           !_morphActive &&
                           _mode == _OverlayMode.banner &&
-                          item.eventId == items.first.eventId
+                          item.identityKey == items.first.identityKey
                       ? _collapseHeaderMeasureKey
                       : null,
                   onOpenTask: () => _openTask(item),
@@ -1534,7 +1572,7 @@ class _NotificationRow extends ConsumerWidget {
               : strings.notificationInboxOpenResult),
     );
     final read = TextButton(
-        key: ValueKey('notification-read-${payload.eventId}'),
+        key: ValueKey('notification-read-${payload.identityKey}'),
         onPressed: onRead,
         child: Text(strings.notificationInboxRead));
     return InkWell(
@@ -1618,7 +1656,7 @@ class _StatusIcon extends StatelessWidget {
       );
     }
     return TweenAnimationBuilder<double>(
-      key: ValueKey(payload.eventId),
+      key: ValueKey(payload.identityKey),
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
           : const Duration(milliseconds: 650),

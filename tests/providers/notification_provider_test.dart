@@ -272,4 +272,109 @@ void main() {
       isNot(contains('task-a:completed:100')),
     );
   });
+
+  test('background pruning preserves typed non-background events', () async {
+    SharedPreferences.setMockInitialValues({});
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final inbox = container.read(notificationInboxProvider.notifier);
+    await inbox.add(_notification('backgroundTask:task-a:completed', 'task-a'));
+    await inbox.add(NotificationPayload(
+      eventId: 'conversation:task-a:completed',
+      source: NotificationSource.conversation,
+      targetId: 'task-a',
+      type: NotificationType.taskCompleted,
+      title: 'Conversation finished',
+      typeLabel: 'Conversation',
+    ));
+
+    await inbox.retainTaskIds({'some-other-background-task'});
+
+    expect(container.read(notificationInboxProvider).map((e) => e.eventId),
+        ['conversation:task-a:completed']);
+  });
+
+  test('legacy payloads restore as background task identities', () async {
+    SharedPreferences.setMockInitialValues({
+      'in_app_notification_events_v1': jsonEncode([
+        {
+          'eventId': 'legacy:completed:1',
+          'taskId': 'legacy',
+          'type': 'taskCompleted',
+          'title': 'Legacy task',
+          'typeLabel': 'OCR',
+          'createdAt': 1000,
+        }
+      ]),
+    });
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    await container.read(notificationInboxProvider.notifier).load(
+      validTaskIds: {'legacy'},
+    );
+
+    final restored = container.read(notificationInboxProvider).single;
+    expect(restored.source, NotificationSource.backgroundTask);
+    expect(restored.targetId, 'legacy');
+    expect(restored.taskId, 'legacy');
+    final legacyTap = NotificationTapTarget.fromJson({
+      'eventId': 'legacy:completed:1',
+      'taskId': 'legacy',
+    });
+    expect(legacyTap.source, NotificationSource.backgroundTask);
+    expect(legacyTap.targetId, 'legacy');
+  });
+
+  test('colliding event IDs remain source scoped for reads', () async {
+    SharedPreferences.setMockInitialValues({});
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final inbox = container.read(notificationInboxProvider.notifier);
+    await inbox.add(_notification('same-event', 'task-a'));
+    await inbox.add(NotificationPayload(
+      eventId: 'same-event',
+      source: NotificationSource.conversation,
+      targetId: 'task-a',
+      type: NotificationType.taskCompleted,
+      title: 'Conversation',
+      typeLabel: 'Conversation',
+    ));
+
+    expect(container.read(notificationInboxProvider), hasLength(2));
+    await inbox.markRead('same-event',
+        source: NotificationSource.backgroundTask);
+
+    final remaining = container.read(notificationInboxProvider).single;
+    expect(remaining.source, NotificationSource.conversation);
+  });
+
+  test('restoration enforces the 100 item inbox bound', () async {
+    final rows = List.generate(
+      105,
+      (index) => NotificationPayload(
+        eventId: 'task-$index:completed:$index',
+        taskId: 'task-$index',
+        type: NotificationType.taskCompleted,
+        title: 'Task $index',
+        typeLabel: 'OCR',
+        createdAt: DateTime.utc(2026, 2, 1).add(Duration(milliseconds: index)),
+      ).toJson(),
+    );
+    SharedPreferences.setMockInitialValues({
+      'in_app_notification_events_v1': jsonEncode(rows),
+    });
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    await container.read(notificationInboxProvider.notifier).load();
+
+    final restored = container.read(notificationInboxProvider);
+    expect(restored, hasLength(100));
+    expect(restored.first.taskId, 'task-104');
+    final prefs = await SharedPreferences.getInstance();
+    final persisted = jsonDecode(
+      prefs.getString('in_app_notification_events_v1')!,
+    ) as List;
+    expect(persisted, hasLength(100));
+  });
 }
