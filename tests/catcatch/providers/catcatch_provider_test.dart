@@ -483,6 +483,8 @@ void main() {
         expect(payload.completedCount, 29);
         expect(payload.failedCount, 1);
       } finally {
+        // The summary arrives before the last group snapshots reach disk.
+        await notifier.waitForTaskSnapshotWritesForTesting();
         service.onNotificationEvent = null;
         SharedPreferences.setMockInitialValues({});
       }

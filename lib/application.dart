@@ -642,7 +642,9 @@ class _ApplicationState extends ConsumerState<Application>
           .expand((flow) => flow.subTasks)
           .map((step) => step.subTaskId)
           .toSet();
-      if (previousTaskIds == null || !setEquals(previousTaskIds, taskIds)) {
+      if (!_sameTaskIds(previous, flows, (flow) => flow.id) ||
+          previousTaskIds == null ||
+          !setEquals(previousTaskIds, taskIds)) {
         _retainNotificationTargets();
       }
     });
