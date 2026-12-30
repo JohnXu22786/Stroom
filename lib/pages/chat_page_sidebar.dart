@@ -98,27 +98,27 @@ extension _ChatNavigation on _ChatPageState {
       final compact = constraints.maxWidth < 640;
       final previousCompact = _lastCompactSidebarLayout;
       _lastCompactSidebarLayout = compact;
-      if (previousCompact == true && !compact && _compactSidebarShowsNames) {
+      if (previousCompact == true && !compact && _compactSidebarShowsNames.value) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted ||
               _lastCompactSidebarLayout != false ||
-              !_compactSidebarShowsNames) {
+              !_compactSidebarShowsNames.value) {
             return;
           }
-          setState(() => _compactSidebarShowsNames = false);
+          _compactSidebarShowsNames.value = false;
         });
       }
       final panelWidth = (constraints.maxWidth - 32).clamp(200.0, 340.0);
-      Widget sidebar() {
+      Widget sidebar({bool expanded = false}) {
         final child = _ChatSidebar(
           rail: compact || _railVisible,
           topics: compact || _topicsVisible,
           compact: compact,
           topicWidth: (constraints.maxWidth * .28).clamp(220.0, 280.0),
-          compactShowNames: _compactSidebarShowsNames,
+          compactShowNames: expanded,
           compactDrawerWidth: panelWidth,
           onNamesChanged: (visible) =>
-              setState(() => _compactSidebarShowsNames = visible),
+              _compactSidebarShowsNames.value = visible,
           assistant: assistant,
           onAssistant: _switchAssistant,
           onPreview: (visible) {
@@ -193,9 +193,7 @@ extension _ChatNavigation on _ChatPageState {
         // Retry the visibility probe once it closes on the same topic.
         onDrawerChanged: (open) {
           if (!mounted) return;
-          setState(() {
-            if (!open) _compactSidebarShowsNames = false;
-          });
+          if (!open) _compactSidebarShowsNames.value = false;
           if (!open && _pendingReplyRead != null) setState(() {});
         },
         resizeToAvoidBottomInset: false,
@@ -204,7 +202,10 @@ extension _ChatNavigation on _ChatPageState {
             ? Drawer(
                 width: panelWidth,
                 shape: const RoundedRectangleBorder(),
-                child: sidebar())
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: _compactSidebarShowsNames,
+                  builder: (_, expanded, child) => sidebar(expanded: expanded),
+                ))
             : null,
         body: Row(children: [
           if (!compact && (_railVisible || _topicsVisible)) sidebar(),
@@ -393,7 +394,9 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
 
   void _installNamesHistory() {
     if (_namesHistoryEntry != null) return;
-    _namesHistoryEntry = LocalHistoryEntry(onRemove: () {
+    // Match DrawerController: this nested back step has no app-bar button.
+    // Otherwise every toggle invalidates the entire route on the next frame.
+    _namesHistoryEntry = LocalHistoryEntry(impliesAppBarDismissal: false, onRemove: () {
       _namesHistoryEntry = null;
       _removeNamesDismissLayer();
       if (mounted && !_disposing && widget.compactShowNames) {
@@ -552,7 +555,7 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
     final running = ref.watch(streamingConversationsProvider);
     final assistant = widget.assistant;
     final all = ref.watch(conversationsProvider);
-    final topics = pinnedFirstStable(all
+    final topics = names ? const <Conversation>[] : pinnedFirstStable(all
         .where((c) => c.assistantId == assistant?.id || c.assistantId == null)
         .toList());
     final loading = ref.watch(conversationsInitialLoadProvider).isLoading ||
@@ -589,7 +592,7 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
     final query = activeSearch.text.trim().toLowerCase();
     final matches =
         assistants.where((a) => a.name.toLowerCase().contains(query)).toList();
-    final filtered = topics
+    final filtered = query.isEmpty ? topics : topics
         .where((c) => topicName(c).toLowerCase().contains(query))
         .toList();
     void toggleNames() {
@@ -642,6 +645,223 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                     )),
               ));
         });
+    Widget panelList() {
+      final prefix = <Widget>[
+        if (!searching)
+          _navigationAction(
+            key: const ValueKey('chat-sidebar-search'),
+            icon: const Icon(Icons.search_rounded, size: 18),
+            label: l.conversationSearch,
+            backgroundColor: cs.surface,
+            onPressed: () {
+              setState(() {
+                if (showNames) {
+                  _assistantSearching = true;
+                } else {
+                  _topicSearching = true;
+                }
+              });
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (!mounted || names != showNames) return;
+                (showNames
+                        ? _assistantSearchFocus
+                        : _topicSearchFocus)
+                    .requestFocus();
+              });
+            },
+          )
+        else
+          TextField(
+              key: ValueKey(showNames),
+              controller: activeSearch,
+              focusNode: showNames
+                  ? _assistantSearchFocus
+                  : _topicSearchFocus,
+              statesController: activeHintStates,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                  isDense: true,
+                  suffixIcon: IconButton(
+                      icon: const Icon(Icons.close_rounded),
+                      tooltip: l.searchClose,
+                      onPressed: () => setState(() {
+                            (showNames
+                                    ? _assistantSearchFocus
+                                    : _topicSearchFocus)
+                                .unfocus();
+                            activeSearch.clear();
+                            if (showNames) {
+                              _assistantSearching = false;
+                            } else {
+                              _topicSearching = false;
+                            }
+                          })),
+                  hint: ConstrainedInputHint(
+                      l.conversationSearch,
+                      statesController: activeHintStates),
+                  filled: true,
+                  fillColor: cs.surface,
+                  border: OutlineInputBorder(
+                      borderSide: BorderSide.none,
+                      borderRadius:
+                          BorderRadius.circular(14)))),
+        if (!showNames) ...[
+          const SizedBox(height: 4),
+          _navigationAction(
+            key: const ValueKey('chat-sidebar-new-topic'),
+            icon: Icon(CupertinoIcons.square_pencil,
+                color: cs.primary, size: 19),
+            label: l.topicSelectionNewTopic,
+            backgroundColor: Colors.transparent,
+            onPressed: widget.onNew,
+          ),
+        ],
+        const SizedBox(height: 8),
+        if (loading)
+          Text(l.chatLoadingConversation)
+        else if (showNames) ...[
+          if (matches.isEmpty)
+            Text(assistants.isEmpty
+                ? l.assistantEmptyState
+                : l.batchDlgNoMatches),
+          for (final a in matches)
+            CallbackShortcuts(
+              bindings: {
+                const SingleActivator(
+                    LogicalKeyboardKey.contextMenu): () =>
+                    _openAssistantActions(a, l),
+                const SingleActivator(LogicalKeyboardKey.f10,
+                    shift: true): () =>
+                    _openAssistantActions(a, l),
+              },
+              child: GestureDetector(
+                onSecondaryTap: () =>
+                    _openAssistantActions(a, l),
+                child: ListTile(
+                  dense: true,
+                  contentPadding: const EdgeInsetsDirectional.only(
+                      start: 8, end: 4),
+                  horizontalTitleGap: 8,
+                  minLeadingWidth: 32,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                  selected: assistant?.id == a.id,
+                  selectedTileColor: cs.primaryContainer,
+                  leading: _emoji(a, size: 32, fontSize: 24),
+                  title: ConstrainedText(a.name, maxLines: 2),
+                  subtitle: ConstrainedText(
+                      recent[a.id] == null
+                          ? withHistory.contains(a.id)
+                              ? l.topicSelectionNewTopic
+                              : l.topicSelectionEmptyTitle
+                          : topicName(recent[a.id]!),
+                      maxLines: 1),
+                  trailing: SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: IconButton(
+                      tooltip: l.assistantMoreActions,
+                      icon: const Icon(Icons.more_vert),
+                      onPressed: () =>
+                          _openAssistantActions(a, l),
+                    ),
+                  ),
+                  onTap: () {
+                    toggleNames();
+                    widget.onAssistant(a);
+                  },
+                  onLongPress: () => widget.onEdit(a),
+                ),
+              ),
+            )
+        ] else ...[
+          if (filtered.isEmpty)
+            Text(
+                topics.isEmpty
+                    ? l.topicSelectionEmptyTitle
+                    : l.conversationNoMatches,
+                style: Theme.of(context).textTheme.bodySmall),
+        ],
+      ];
+      final count = loading || showNames ? 0 : filtered.length;
+      return ListView.builder(
+        key: PageStorageKey<String>(showNames
+            ? 'chat-sidebar-assistant-names'
+            : 'chat-sidebar-topics'),
+        primary: false,
+        // Keep about two rows ahead without laying out a long offscreen tail
+        // when restoring the list during the reverse transition.
+        scrollCacheExtent: const ScrollCacheExtent.pixels(96),
+        itemCount: prefix.length + count,
+        itemBuilder: (context, index) {
+          if (index < prefix.length) return prefix[index];
+          final i = index - prefix.length;
+          final c = filtered[i];
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (i == 0 ||
+                  section(c) != section(filtered[i - 1]))
+                Padding(
+                    padding:
+                        const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                    child: ConstrainedText(section(c),
+                        maxLines: 1,
+                        style: Theme.of(context)
+                            .textTheme
+                            .labelSmall
+                            ?.copyWith(
+                                color: cs.onSurfaceVariant))),
+              CallbackShortcuts(
+                bindings: {
+                  const SingleActivator(
+                      LogicalKeyboardKey.contextMenu): () =>
+                      _openTopicActions(context, c, l),
+                  const SingleActivator(LogicalKeyboardKey.f10,
+                      shift: true): () =>
+                      _openTopicActions(context, c, l),
+                },
+                child: GestureDetector(
+                  onSecondaryTap: () =>
+                      _openTopicActions(context, c, l),
+                  child: ListTile(
+                    dense: true,
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 12),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                    selected: active == c.id,
+                    selectedTileColor:
+                        cs.surfaceContainerHighest,
+                    selectedColor: cs.onSurface,
+                    title: ConstrainedText(
+                        c.title.isEmpty
+                            ? l.conversationNew
+                            : c.title,
+                        maxLines: 1,
+                        style: TextStyle(
+                            fontWeight: active == c.id
+                                ? FontWeight.bold
+                                : FontWeight.normal)),
+                    onTap: () => widget.onTopic(c),
+                    onLongPress: () =>
+                        _openTopicActions(context, c, l),
+                    trailing: c.isPinned
+                        ? const Icon(Icons.push_pin_outlined,
+                            size: 16)
+                        : c.isUnread(
+                                isRunning: running.contains(c.id))
+                            ? const Icon(Icons.circle, size: 8)
+                            : null,
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      );
+    }
+
     final body = Material(
         color:
             Color.alphaBlend(cs.onSurface.withValues(alpha: .025), cs.surface),
@@ -717,239 +937,7 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                             icon: const Icon(Icons.close_rounded, size: 18))
                       ]),
                       Expanded(
-                          child: AnimatedSwitcher(
-                              duration: MediaQuery.disableAnimationsOf(context)
-                                  ? Duration.zero
-                                  : const Duration(milliseconds: 200),
-                              reverseDuration:
-                                  MediaQuery.disableAnimationsOf(context)
-                                      ? Duration.zero
-                                      : const Duration(milliseconds: 180),
-                              switchInCurve: Curves.easeOutCubic,
-                              switchOutCurve: Curves.easeInCubic,
-                              transitionBuilder: (child, animation) {
-                                final activeKey = PageStorageKey<String>(
-                                    showNames
-                                        ? 'chat-sidebar-assistant-names'
-                                        : 'chat-sidebar-topics');
-                                final activeChild = child.key == activeKey;
-                                return IgnorePointer(
-                                  ignoring: !activeChild,
-                                  child: ExcludeSemantics(
-                                    excluding: !activeChild,
-                                    child: FadeTransition(
-                                      opacity: animation,
-                                      child: SlideTransition(
-                                          position: Tween<Offset>(
-                                            begin: Offset(
-                                                showNames ? .06 : -.06, 0),
-                                            end: Offset.zero,
-                                          ).animate(animation),
-                                          child: child),
-                                    ),
-                                  ),
-                                );
-                              },
-                              child: ListView(
-                                  key: PageStorageKey<String>(showNames
-                                      ? 'chat-sidebar-assistant-names'
-                                      : 'chat-sidebar-topics'),
-                                  primary: false,
-                                  children: [
-                        if (!searching)
-                          _navigationAction(
-                            key: const ValueKey('chat-sidebar-search'),
-                            icon: const Icon(Icons.search_rounded, size: 18),
-                            label: l.conversationSearch,
-                            backgroundColor: cs.surface,
-                            onPressed: () {
-                              setState(() {
-                                if (showNames) {
-                                  _assistantSearching = true;
-                                } else {
-                                  _topicSearching = true;
-                                }
-                              });
-                              WidgetsBinding.instance.addPostFrameCallback((_) {
-                                if (!mounted || names != showNames) return;
-                                (showNames
-                                        ? _assistantSearchFocus
-                                        : _topicSearchFocus)
-                                    .requestFocus();
-                              });
-                            },
-                          )
-                        else
-                          TextField(
-                              key: ValueKey(showNames),
-                              controller: activeSearch,
-                              focusNode: showNames
-                                  ? _assistantSearchFocus
-                                  : _topicSearchFocus,
-                              statesController: activeHintStates,
-                              onChanged: (_) => setState(() {}),
-                              decoration: InputDecoration(
-                                  isDense: true,
-                                  suffixIcon: IconButton(
-                                      icon: const Icon(Icons.close_rounded),
-                                      tooltip: l.searchClose,
-                                      onPressed: () => setState(() {
-                                            (showNames
-                                                    ? _assistantSearchFocus
-                                                    : _topicSearchFocus)
-                                                .unfocus();
-                                            activeSearch.clear();
-                                            if (showNames) {
-                                              _assistantSearching = false;
-                                            } else {
-                                              _topicSearching = false;
-                                            }
-                                          })),
-                                  hint: ConstrainedInputHint(
-                                      l.conversationSearch,
-                                      statesController: activeHintStates),
-                                  filled: true,
-                                  fillColor: cs.surface,
-                                  border: OutlineInputBorder(
-                                      borderSide: BorderSide.none,
-                                      borderRadius:
-                                          BorderRadius.circular(14)))),
-                        if (!showNames) ...[
-                          const SizedBox(height: 4),
-                          _navigationAction(
-                            key: const ValueKey('chat-sidebar-new-topic'),
-                            icon: Icon(CupertinoIcons.square_pencil,
-                                color: cs.primary, size: 19),
-                            label: l.topicSelectionNewTopic,
-                            backgroundColor: Colors.transparent,
-                            onPressed: widget.onNew,
-                          ),
-                        ],
-                        const SizedBox(height: 8),
-                        if (loading)
-                          Text(l.chatLoadingConversation)
-                        else if (showNames) ...[
-                          if (matches.isEmpty)
-                            Text(assistants.isEmpty
-                                ? l.assistantEmptyState
-                                : l.batchDlgNoMatches),
-                          for (final a in matches)
-                            CallbackShortcuts(
-                              bindings: {
-                                const SingleActivator(
-                                    LogicalKeyboardKey.contextMenu): () =>
-                                    _openAssistantActions(a, l),
-                                const SingleActivator(LogicalKeyboardKey.f10,
-                                    shift: true): () =>
-                                    _openAssistantActions(a, l),
-                              },
-                              child: GestureDetector(
-                                onSecondaryTap: () =>
-                                    _openAssistantActions(a, l),
-                                child: ListTile(
-                                  dense: true,
-                                  contentPadding: const EdgeInsetsDirectional.only(
-                                      start: 8, end: 4),
-                                  horizontalTitleGap: 8,
-                                  minLeadingWidth: 32,
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12)),
-                                  selected: assistant?.id == a.id,
-                                  selectedTileColor: cs.primaryContainer,
-                                  leading: _emoji(a, size: 32, fontSize: 24),
-                                  title: ConstrainedText(a.name, maxLines: 2),
-                                  subtitle: ConstrainedText(
-                                      recent[a.id] == null
-                                          ? withHistory.contains(a.id)
-                                              ? l.topicSelectionNewTopic
-                                              : l.topicSelectionEmptyTitle
-                                          : topicName(recent[a.id]!),
-                                      maxLines: 1),
-                                  trailing: SizedBox(
-                                    width: 44,
-                                    height: 44,
-                                    child: IconButton(
-                                      tooltip: l.assistantMoreActions,
-                                      icon: const Icon(Icons.more_vert),
-                                      onPressed: () =>
-                                          _openAssistantActions(a, l),
-                                    ),
-                                  ),
-                                  onTap: () {
-                                    toggleNames();
-                                    widget.onAssistant(a);
-                                  },
-                                  onLongPress: () => widget.onEdit(a),
-                                ),
-                              ),
-                            )
-                        ] else ...[
-                          if (filtered.isEmpty)
-                            Text(
-                                topics.isEmpty
-                                    ? l.topicSelectionEmptyTitle
-                                    : l.conversationNoMatches,
-                                style: Theme.of(context).textTheme.bodySmall),
-                          for (final (i, c) in filtered.indexed) ...[
-                            if (i == 0 ||
-                                section(c) != section(filtered[i - 1]))
-                              Padding(
-                                  padding:
-                                      const EdgeInsets.fromLTRB(12, 12, 12, 4),
-                                  child: ConstrainedText(section(c),
-                                      maxLines: 1,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .labelSmall
-                                          ?.copyWith(
-                                              color: cs.onSurfaceVariant))),
-                            CallbackShortcuts(
-                              bindings: {
-                                const SingleActivator(
-                                    LogicalKeyboardKey.contextMenu): () =>
-                                    _openTopicActions(context, c, l),
-                                const SingleActivator(LogicalKeyboardKey.f10,
-                                    shift: true): () =>
-                                    _openTopicActions(context, c, l),
-                              },
-                              child: GestureDetector(
-                                onSecondaryTap: () =>
-                                    _openTopicActions(context, c, l),
-                                child: ListTile(
-                                  dense: true,
-                                  contentPadding:
-                                      const EdgeInsets.symmetric(horizontal: 12),
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12)),
-                                  selected: active == c.id,
-                                  selectedTileColor:
-                                      cs.surfaceContainerHighest,
-                                  selectedColor: cs.onSurface,
-                                  title: ConstrainedText(
-                                      c.title.isEmpty
-                                          ? l.conversationNew
-                                          : c.title,
-                                      maxLines: 1,
-                                      style: TextStyle(
-                                          fontWeight: active == c.id
-                                              ? FontWeight.bold
-                                              : FontWeight.normal)),
-                                  onTap: () => widget.onTopic(c),
-                                  onLongPress: () =>
-                                      _openTopicActions(context, c, l),
-                                  trailing: c.isPinned
-                                      ? const Icon(Icons.push_pin_outlined,
-                                          size: 16)
-                                      : c.isUnread(
-                                              isRunning: running.contains(c.id))
-                                          ? const Icon(Icons.circle, size: 8)
-                                          : null,
-                                ),
-                              ),
-                            ),
-                          ]
-                        ]
-                      ]))),
+                          child: panelList()),
                       Row(children: [
                         if (showNames)
                           IconButton(
@@ -971,11 +959,15 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                       ])
                     ])))
         ]));
-    final panel = IconButtonTheme(
-        data: IconButtonThemeData(
-            style: IconButton.styleFrom(
-                iconSize: 20, foregroundColor: cs.primary)),
-        child: body);
+    final panel = _SidebarPanelMotion(
+        names: showNames,
+        animate: widget.topics && !MediaQuery.disableAnimationsOf(context),
+        background: Color.alphaBlend(cs.onSurface.withValues(alpha: .025), cs.surface),
+        child: IconButtonTheme(
+            data: IconButtonThemeData(
+                style: IconButton.styleFrom(
+                    iconSize: 20, foregroundColor: cs.primary)),
+            child: body));
     // Keep the dismiss scrim inside this route's overlay order. A standalone
     // OverlayEntry can sit above later dialogs and intercept their actions.
     final namesDismissPortal = OverlayPortal(
@@ -1016,6 +1008,109 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
       width: (widget.rail ? 64.0 : 0) +
           (widget.topics || showNames ? widget.topicWidth : 0),
       child: namesDismissPortal,
+    );
+  }
+}
+
+/// Both layouts keep their final width. Slide an opaque panel over the topics so
+/// unrelated lines of text never overlap. Zero is topics, one is assistants.
+class _SidebarPanelMotion extends StatefulWidget {
+  const _SidebarPanelMotion({
+    required this.names,
+    required this.animate,
+    required this.background,
+    required this.child,
+  });
+  final bool names;
+  final bool animate;
+  final Color background;
+  final Widget child;
+
+  @override
+  State<_SidebarPanelMotion> createState() => _SidebarPanelMotionState();
+}
+
+class _SidebarPanelMotionState extends State<_SidebarPanelMotion>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 200),
+    value: widget.names ? 1 : 0,
+  )..addStatusListener(_settled);
+  Widget? _outgoing;
+
+  void _settled(AnimationStatus status) {
+    if (!status.isAnimating && _outgoing != null) {
+      setState(() => _outgoing = null);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _SidebarPanelMotion oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A standalone rail cannot lay out a full panel in its 64px slot.
+    if (!widget.animate || !oldWidget.animate) {
+      _outgoing = null;
+      _controller.value = widget.names ? 1 : 0;
+    } else if (oldWidget.names != widget.names) {
+      _outgoing = oldWidget.child;
+      if (widget.names) {
+        _controller.forward();
+      } else {
+        _controller.reverse();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final direction = Directionality.of(context) == TextDirection.ltr ? 1 : -1;
+    return ColoredBox(
+      color: widget.background,
+      child: ClipRect(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            for (final names in [false, true])
+              if (names == widget.names || _outgoing != null)
+                KeyedSubtree(
+                  key: ValueKey(names ? 'sidebar-names-layer' : 'sidebar-topics-layer'),
+                  child: ExcludeFocus(
+                    excluding: names != widget.names,
+                    child: ExcludeSemantics(
+                      excluding: names != widget.names,
+                      child: AnimatedBuilder(
+                        animation: _controller,
+                        // Absorb only the translated outgoing bounds. A tap on a
+                        // departing assistant must not open a topic behind it.
+                        child: AbsorbPointer(
+                          absorbing: names != widget.names,
+                          child: RepaintBoundary(
+                            child: names == widget.names
+                                ? widget.child
+                                : _outgoing,
+                          ),
+                        ),
+                        builder: (context, child) {
+                          final t = Curves.fastOutSlowIn.transform(_controller.value);
+                          return FractionalTranslation(
+                            translation: Offset(direction * (names ? 1 - t : -.18 * t), 0),
+                            child: names ? child : Opacity(opacity: 1 - .25 * t, child: child),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+          ],
+        ),
+      ),
     );
   }
 }

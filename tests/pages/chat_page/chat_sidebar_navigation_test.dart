@@ -15,6 +15,16 @@ Future<void> openAssistantNames(WidgetTester tester) async {
   await tester.tap(find.byIcon(Icons.menu));
   await tester.pumpAndSettle();
   await tester.tap(find.byIcon(CupertinoIcons.sidebar_left).first);
+  await tester.pump();
+  // Reduced motion must remove the old layer on the very first frame.
+  expect(
+    find.byKey(const PageStorageKey<String>('chat-sidebar-topics')),
+    findsNothing,
+  );
+  expect(
+    find.byKey(const PageStorageKey<String>('chat-sidebar-assistant-names')),
+    findsOneWidget,
+  );
   await tester.pumpAndSettle();
 }
 
@@ -34,6 +44,39 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Writing'), findsOneWidget);
+  });
+
+  testWidgets('assistant panel transition reverses from its current position', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(chat_shell.shell());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(CupertinoIcons.sidebar_left).first);
+    await tester.pump();
+    final list = find.byKey(
+      const PageStorageKey<String>('chat-sidebar-assistant-names'),
+    );
+    final start = tester.getTopLeft(list).dx;
+    await tester.pump(const Duration(milliseconds: 83));
+    final middle = tester.getTopLeft(list).dx;
+    expect(middle, inExclusiveRange(0, start));
+    final closeNames = find.byIcon(Icons.expand_less).hitTestable();
+    expect(closeNames, findsOneWidget);
+    await tester.tap(closeNames);
+    await tester.pump();
+    expect(tester.getTopLeft(list).dx, closeTo(middle, 0.1));
+    await tester.pump(const Duration(milliseconds: 32));
+    expect(tester.getTopLeft(list).dx, greaterThan(middle));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Old notes'), findsOneWidget);
+    expect(find.text('Writing'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('new topic action is shown below search at touch size', (

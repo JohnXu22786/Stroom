@@ -26,7 +26,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../l10n/app_localizations.dart';
 
 import 'package:flutter/rendering.dart'
-    show RenderBox, RenderParagraph, RenderTable, ScrollDirection;
+    show RenderBox, RenderParagraph, RenderTable, ScrollCacheExtent, ScrollDirection;
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:cross_cache/cross_cache.dart';
@@ -532,7 +532,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
 
   final _shellKey = GlobalKey<ScaffoldState>();
   bool _assistantPreviewVisible = false;
-  bool _compactSidebarShowsNames = false;
+  final _compactSidebarShowsNames = ValueNotifier(false);
   bool? _lastCompactSidebarLayout;
   bool _railVisible = true;
   bool _topicsVisible = true;
@@ -653,6 +653,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
 
   @override
   void dispose() {
+    _compactSidebarShowsNames.dispose();
     _jumpBlockClearTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     if (_visibilityRoute != null) {
