@@ -5789,6 +5789,8 @@
   "providerPresetQueritApiKeyHint": "Erhalte einen API-Schlüssel (Bearer-Token) auf der Querit-Website.",
   "providerPresetSearxngDescription": "Eine selbst gehostete Metasuchmaschine, die Suchquellen datenschutzorientiert zusammenführt.",
   "providerPresetSearxngApiKeyHint": "Lege die URL deiner SearXNG-Instanz fest (zum Beispiel http://your-instance:8080); ein API-Schlüssel ist optional.",
+  "ttsOverwriteFormatMismatch": "Das Format der erzeugten Audiodatei stimmt nicht mit der Originaldatei überein. Wähle „Speichern unter“, um beide Aufnahmen zu behalten.",
+  "ttsOverwriteSourceChanged": "Die Originalaufnahme wurde während der erneuten Erstellung geändert. Versuche es erneut oder wähle „Speichern unter“.",
   "ttsErrorSynthesisFailed": "Sprachsynthese fehlgeschlagen: {details}",
   "@ttsErrorSynthesisFailed": {
     "placeholders": {

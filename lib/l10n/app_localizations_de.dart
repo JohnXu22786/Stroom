@@ -10480,6 +10480,12 @@ class AppLocalizationsDe extends AppLocalizations {
       'Lege die URL deiner SearXNG-Instanz fest (zum Beispiel http://your-instance:8080); ein API-Schlüssel ist optional.';
 
   @override
+  String get ttsOverwriteFormatMismatch => 'Das Format der erzeugten Audiodatei stimmt nicht mit der Originaldatei überein. Wähle „Speichern unter“, um beide Aufnahmen zu behalten.';
+
+  @override
+  String get ttsOverwriteSourceChanged => 'Die Originalaufnahme wurde während der erneuten Erstellung geändert. Versuche es erneut oder wähle „Speichern unter“.';
+
+  @override
   String ttsErrorSynthesisFailed(String details) {
     return 'Sprachsynthese fehlgeschlagen: $details';
   }
@@ -23021,6 +23027,12 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   @override
   String get providerPresetSearxngApiKeyHint =>
       'Lege die URL deiner SearXNG-Instanz fest (zum Beispiel http://your-instance:8080); ein API-Schlüssel ist optional.';
+
+  @override
+  String get ttsOverwriteFormatMismatch => 'Das Format der erzeugten Audiodatei stimmt nicht mit der Originaldatei überein. Wähle „Speichern unter“, um beide Aufnahmen zu behalten.';
+
+  @override
+  String get ttsOverwriteSourceChanged => 'Die Originalaufnahme wurde während der erneuten Erstellung geändert. Versuche es erneut oder wähle „Speichern unter“.';
 
   @override
   String ttsErrorSynthesisFailed(String details) {

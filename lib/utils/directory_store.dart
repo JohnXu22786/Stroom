@@ -623,6 +623,10 @@ class DirectoryStore {
     required String source,
     required String before,
     required Future<void> Function(String) prepare,
+    Uint8List? expectedBytes,
+    String? guardPath,
+    String? guardVersion,
+    Uint8List? guardBytes,
   }) async {
     // An unrelated async write would let IndexedDB auto-commit the
     // directory transaction. Prepare first and verify the source in it.
@@ -638,6 +642,10 @@ class DirectoryStore {
         exact: true,
         modified: modified,
         expected: (source: source, version: before),
+        expectedBytes: expectedBytes,
+        guardPath: guardPath,
+        guardVersion: guardVersion,
+        guardBytes: guardBytes,
       );
     }
     return _write(
@@ -647,6 +655,10 @@ class DirectoryStore {
       exact: true,
       prepare: prepare,
       expected: (source: source, version: before),
+      expectedBytes: expectedBytes,
+      guardPath: guardPath,
+      guardVersion: guardVersion,
+      guardBytes: guardBytes,
     );
   }
 
@@ -705,6 +717,9 @@ class DirectoryStore {
     required bool exact,
     DateTime? modified,
     Uint8List? expectedBytes,
+    String? guardPath,
+    String? guardVersion,
+    Uint8List? guardBytes,
     bool reserveCompanion = false,
     bool standalone = false,
     ({String source, String version})? expected,
@@ -716,15 +731,28 @@ class DirectoryStore {
     Future<Uint8List> Function(String targetPath)? webReceipt,
   }) =>
       _run((s) async {
-        Future<void> verify() async {
-          if (expected == null) return;
-          await s.require(expected.source, folder: false);
-          final stat = await s.stat(expected.source);
+        Future<void> verifyFile(
+          String source,
+          String version,
+          Uint8List? content,
+        ) async {
+          await s.require(source, folder: false);
+          final stat = await s.stat(source);
           if ('${stat.size}:${stat.modified.microsecondsSinceEpoch}' !=
-                  expected.version ||
-              (expectedBytes != null &&
-                  !await _matchesContent(s, expected.source, expectedBytes))) {
-            throw DirectoryEntryUnavailable(expected.source);
+                  version ||
+              (content != null && !await _matchesContent(s, source, content))) {
+            throw DirectoryEntryUnavailable(source);
+          }
+        }
+
+        Future<void> verify() async {
+          if (expected != null) {
+            await verifyFile(expected.source, expected.version, expectedBytes);
+          }
+          if (guardPath != null) {
+            final version = guardVersion;
+            if (version == null) throw StateError('Missing guard version');
+            await verifyFile(guardPath, version, guardBytes);
           }
         }
 
@@ -749,7 +777,7 @@ class DirectoryStore {
           // Keep large attachments as Blobs so a bounded read can check
           // the size without first materializing the entire file.
           final file = blobs.createLibraryFile(payload, modified: modified);
-          if (expected != null) await verify();
+          if (expected != null || guardPath != null) await verify();
           if (publishWithoutReplacement) {
             if (webReceiptKey != null && webReceipt != null) {
               await s.addWithReceipt(

@@ -9794,6 +9794,12 @@ class AppLocalizationsZh extends AppLocalizations {
       '请设置 SearXNG 实例 URL（如 http://your-instance:8080）；API Key 可选。';
 
   @override
+  String get ttsOverwriteFormatMismatch => '生成的音频格式与原文件不匹配。请选择“另存为”以保留两份录音。';
+
+  @override
+  String get ttsOverwriteSourceChanged => '重新生成期间原录音已更改。请重试，或选择“另存为”。';
+
+  @override
   String ttsErrorSynthesisFailed(String details) {
     return 'TTS 合成失败：$details';
   }
@@ -21505,6 +21511,12 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   @override
   String get providerPresetSearxngApiKeyHint =>
       '请设置 SearXNG 实例 URL（如 http://your-instance:8080）；API Key 可选。';
+
+  @override
+  String get ttsOverwriteFormatMismatch => '生成的音频格式与原文件不匹配。请选择“另存为”以保留两份录音。';
+
+  @override
+  String get ttsOverwriteSourceChanged => '重新生成期间原录音已更改。请重试，或选择“另存为”。';
 
   @override
   String ttsErrorSynthesisFailed(String details) {

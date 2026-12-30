@@ -5791,6 +5791,8 @@
   "providerPresetQueritApiKeyHint": "请在 Querit 官网获取 API Key（Bearer Token）。",
   "providerPresetSearxngDescription": "自托管的元搜索引擎，可聚合多种搜索源并注重隐私保护。",
   "providerPresetSearxngApiKeyHint": "请设置 SearXNG 实例 URL（如 http://your-instance:8080）；API Key 可选。",
+  "ttsOverwriteFormatMismatch": "生成的音频格式与原文件不匹配。请选择“另存为”以保留两份录音。",
+  "ttsOverwriteSourceChanged": "重新生成期间原录音已更改。请重试，或选择“另存为”。",
   "ttsErrorSynthesisFailed": "TTS 合成失败：{details}",
   "@ttsErrorSynthesisFailed": {
     "placeholders": {
