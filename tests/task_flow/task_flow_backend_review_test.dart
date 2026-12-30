@@ -85,6 +85,7 @@ class _ManualDownloads extends CatCatchNotifier {
       {String videoFolder = '',
       String audioFolder = '',
       String? taskId,
+      String? flowExecutionId,
       bool flowManagedSelection = false,
       bool deferSingleResourceSelection = false}) {
     final id = taskId!;
