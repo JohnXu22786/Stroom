@@ -14,6 +14,14 @@ void main() {
     dio = Dio()..interceptors.add(InterceptorsWrapper(onRequest: (request, handler) {
       calls.add(request);
       final data = switch (request.uri.path) {
+        '/oauth/device/authorization' => {
+          'deviceCode': 'social', 'verificationUriComplete': login,
+          'expiresInMilliseconds': 300000, 'intervalInMilliseconds': 1000,
+        },
+        '/oauth/device/poll' => calls.length == 2
+            ? {'status': 'authorization_pending'}
+            : {'accessToken': 'access', 'refreshToken': 'refresh',
+               'profileArn': 'arn:aws:codewhisperer:eu-central-1:123456789012:profile/EU'},
         '/client/register' => {'clientId': 'id', 'clientSecret': 'secret'},
         '/device_authorization' => {
           'deviceCode': 'device', 'userCode': 'ABCD',
@@ -29,6 +37,37 @@ void main() {
       };
       handler.resolve(Response(requestOptions: request, statusCode: 200, data: data));
     }));
+  });
+
+  for (final provider in ['google', 'github']) {
+    test('Kiro $provider waits for approval and uses the granted profile', () async {
+      login = 'https://kiro.dev/device?user_code=ABCD';
+      final grant = await AmazonQDeviceGrant.begin(dio, 'us-east-1', socialProvider: provider);
+      expect(grant.login.toString(), login);
+      expect(grant.userCode, isEmpty);
+      final result = await grant.complete(CancelToken());
+      expect(calls.first.data, {
+        'clientId': 'kiro-cli', 'loginProvider': provider == 'google' ? 'Google' : 'Github',
+      });
+      expect(calls.take(3).every((r) => !r.followRedirects &&
+          r.uri.host == 'prod.us-east-1.auth.desktop.kiro.dev'), isTrue);
+      expect(calls[2].data, {'clientId': 'kiro-cli', 'deviceCode': 'social'});
+      expect(calls.last.uri.host, 'q.eu-central-1.amazonaws.com');
+      expect(result.bundle['authMethod'], 'imported');
+      expect(result.bundle['refresh_token'], 'refresh');
+      expect(result.bundle.containsKey('deviceCode'), isFalse);
+      expect(result.bundle.containsKey('clientSecret'), isFalse);
+    });
+  }
+
+  test('Kiro rejects mixed login methods and unrelated verification sites', () async {
+    await expectLater(AmazonQDeviceGrant.begin(dio, 'us-east-1', socialProvider: 'google',
+        startUrl: 'https://org.awsapps.com/start'), throwsFormatException);
+    expect(calls, isEmpty);
+    login = 'https://kiro.dev.example.org/device';
+    await expectLater(AmazonQDeviceGrant.begin(dio, 'us-east-1', socialProvider: 'github'),
+        throwsFormatException);
+    expect(calls, hasLength(1));
   });
 
   test('rejects a custom IdC origin before registration', () async {

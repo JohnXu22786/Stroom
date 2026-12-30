@@ -11,6 +11,8 @@ final class AmazonQDeviceGrant {
   final String _region;
   final String _oidc;
   final bool _organization;
+  final bool _social;
+  static const _socialHost = 'prod.us-east-1.auth.desktop.kiro.dev';
   final Map<String, String> _client;
   final String _code;
   final int _interval;
@@ -19,7 +21,7 @@ final class AmazonQDeviceGrant {
   final DateTime expiresAt;
 
   AmazonQDeviceGrant._(this._dio, this._region, this._oidc, this._organization, this._client, this._code,
-      this._interval, this.userCode, this.login, this.expiresAt);
+      this._interval, this.userCode, this.login, this.expiresAt, {bool social = false}) : _social = social;
 
   static String _required(Map data, String key) {
     final value = data[key];
@@ -47,9 +49,54 @@ final class AmazonQDeviceGrant {
     return data;
   }
 
-  static Future<AmazonQDeviceGrant> begin(Dio dio, Object? region, {Object? startUrl, Object? oidcRegion}) async {
+  static Future<Map> _socialRequest(Dio dio, String action, Map<String, String> fields,
+      [CancelToken? cancel]) async {
+    final response = await dio.postUri<Object?>(
+      Uri.https(_socialHost, '/oauth/device/$action'),
+      data: {'clientId': 'kiro-cli', ...fields},
+      cancelToken: cancel,
+      options: Options(
+        contentType: Headers.jsonContentType,
+        followRedirects: false,
+        validateStatus: (status) => status == 200 || (action == 'poll' && status == 400),
+      ),
+    );
+    final data = response.data;
+    if (data is! Map) throw const FormatException();
+    final progress = data['error'] ?? data['status'];
+    if (action == 'poll' && const {'authorization_pending', 'slow_down'}.contains(progress)) {
+      return {'error': progress};
+    }
+    if (response.statusCode != 200 || data['error'] != null) throw const FormatException();
+    return data;
+  }
+
+  static Future<AmazonQDeviceGrant> begin(Dio dio, Object? region,
+      {Object? startUrl, Object? oidcRegion, Object? socialProvider}) async {
     if (region is! String || !AmazonQConnector.supportedProfileRegions.contains(region)) {
       throw const FormatException();
+    }
+    if (socialProvider != null) {
+      if (startUrl != null || oidcRegion != null ||
+          !const {'google', 'github'}.contains(socialProvider)) {
+        throw const FormatException();
+      }
+      final data = await _socialRequest(dio, 'authorization', {
+        'loginProvider': socialProvider == 'google' ? 'Google' : 'Github',
+      });
+      final uri = Uri.parse(_required(data, 'verificationUriComplete'));
+      final lifetime = data['expiresInMilliseconds'] ?? 300000;
+      final delay = data['intervalInMilliseconds'] ?? 5000;
+      if (uri.scheme != 'https' || uri.port != 443 || uri.userInfo.isNotEmpty ||
+          !(uri.host == 'kiro.dev' || uri.host.endsWith('.kiro.dev')) ||
+          lifetime is! int || lifetime <= 0 || lifetime > 3600000 ||
+          delay is! int || delay <= 0 || delay >= lifetime) {
+        throw const FormatException();
+      }
+      return AmazonQDeviceGrant._(dio, region, '', false, const {},
+          _required(data, 'deviceCode'), (delay + 999) ~/ 1000,
+          data['userCode'] == null ? '' : _required(data, 'userCode'), uri,
+          DateTime.now().toUtc().add(Duration(milliseconds: lifetime)), social: true);
     }
     final organization = startUrl != null;
     if (organization && (startUrl is! String ||
@@ -93,7 +140,9 @@ final class AmazonQDeviceGrant {
         cancel.whenCancel.then<void>((_) {}),
       ]);
       if (cancel.isCancelled || !DateTime.now().isBefore(expiresAt)) break;
-      final data = await _request(_dio, _oidc, '/token', {
+      final data = _social
+          ? await _socialRequest(_dio, 'poll', {'deviceCode': _code}, cancel)
+          : await _request(_dio, _oidc, '/token', {
         ..._client,
         'deviceCode': _code,
         'grantType': 'urn:ietf:params:oauth:grant-type:device_code',
@@ -103,18 +152,21 @@ final class AmazonQDeviceGrant {
         interval += 5;
         continue;
       }
-      final ttl = data['expiresIn'];
+      if (cancel.isCancelled || !DateTime.now().isBefore(expiresAt)) break;
+      final ttl = data['expiresIn'] ?? (_social ? 3600 : null);
       if (data['error'] != null || ttl is! int || ttl <= 0) break;
       final token = _required(data, 'accessToken');
       final bundle = <String, dynamic>{
         ..._client,
-        'oidcRegion': _oidc,
-        'authMethod': _organization ? 'idc' : 'builder-id',
+        if (!_social) 'oidcRegion': _oidc,
+        'authMethod': _social ? 'imported' : (_organization ? 'idc' : 'builder-id'),
         'access_token': token,
         'refresh_token': _required(data, 'refreshToken'),
         'expires_at': DateTime.now().toUtc().add(Duration(seconds: ttl)).toIso8601String(),
       };
-      final profile = await _findProfile(token, cancel);
+      final profile = _social && data['profileArn'] != null
+          ? _required(data, 'profileArn')
+          : await _findProfile(token, cancel);
       if (cancel.isCancelled) break;
       if (profile != null) bundle['profileArn'] = profile;
       final response = await _dio.getUri<Object?>(
