@@ -73,6 +73,7 @@ class LibraryRefreshController with WidgetsBindingObserver {
   DirectorySnapshot? _metadataSnapshot;
   DirectorySnapshotScanCursor? _metadataScanCursor;
   bool _metadataReconcileInFlight = false;
+  bool _metadataNotifyDifferencePending = false;
   Timer? _debounce;
   Timer? _metadataDebounce;
   Timer? _reconcile;
@@ -109,10 +110,6 @@ class LibraryRefreshController with WidgetsBindingObserver {
         _scheduleRefresh();
       }
     });
-    _reconcile = Timer.periodic(
-      const Duration(seconds: 2),
-      (_) => unawaited(_reconcileMetadata(generation)),
-    );
     for (final root in roots) {
       unawaited(_watch(root, generation));
     }
@@ -218,56 +215,96 @@ class LibraryRefreshController with WidgetsBindingObserver {
     int generation, {
     bool notifyDifference = true,
   }) async {
-    if (!_active ||
-        !_foreground ||
-        !_started ||
-        _disposed ||
-        generation != _monitorGeneration ||
-        roots.length != 1) {
+    if (!_canReconcileMetadata(generation)) return;
+    _reconcile?.cancel();
+    _reconcile = null;
+    if (_metadataReconcileInFlight) {
+      if (notifyDifference) _metadataNotifyDifferencePending = true;
       return;
     }
-    if (_metadataReconcileInFlight) return;
     _metadataReconcileInFlight = true;
     try {
-      final page = await (await DirectoryMode.store(roots.single))
-          .scanSnapshotPage(cursor: _metadataScanCursor, maxEntries: 256);
-      if (!_active ||
-          !_foreground ||
-          !_started ||
-          _disposed ||
-          generation != _monitorGeneration) {
-        await page.cursor?.dispose();
-        return;
-      }
-      _metadataScanCursor = page.cursor;
-      if (page.cursor != null) return;
-      final previous = _metadataSnapshot;
-      final previousNativeGeneration = _metadataSnapshotNativeChangeGeneration;
-      final current = page.snapshot;
-      _metadataSnapshot = current;
-      _metadataSnapshotNativeChangeGeneration = _nativeChangeGeneration;
-      final nativeDifferenceWasLoaded =
-          _nativeChangeGeneration > previousNativeGeneration &&
-              _loadedNativeChangeGeneration >= _nativeChangeGeneration;
-      if (previous != null &&
-          (!mapEquals(previous.files, current.files) ||
-              !setEquals(previous.folders, current.folders)) &&
-          !nativeDifferenceWasLoaded) {
-        if (notifyDifference) _scheduleRefresh(external: true);
-      } else if (previous == null &&
-          (_successfulLoadGeneration > 0 || _refreshing)) {
-        // The initial provider load may have finished before this first full
-        // baseline. Load again so changes encountered late in a large scan are
-        // not silently adopted as the baseline on Web.
-        unawaited(refresh());
+      while (_canReconcileMetadata(generation)) {
+        final page = await (await DirectoryMode.store(roots.single))
+            .scanSnapshotPage(cursor: _metadataScanCursor, maxEntries: 256);
+        if (!_canReconcileMetadata(generation)) {
+          await page.cursor?.dispose();
+          return;
+        }
+        _metadataScanCursor = page.cursor;
+        if (page.cursor == null) {
+          final shouldNotifyDifference =
+              notifyDifference || _metadataNotifyDifferencePending;
+          _metadataNotifyDifferencePending = false;
+          _finishMetadataSweep(page.snapshot, shouldNotifyDifference);
+          return;
+        }
+
+        // Let input, lifecycle and tab changes run between bounded pages. The
+        // periodic reconciliation timer still controls the pause between full
+        // sweeps, so large libraries do not turn into a tight scan loop.
+        await Future<void>.delayed(Duration.zero);
       }
     } catch (error) {
       final cursor = _metadataScanCursor;
       _metadataScanCursor = null;
       await cursor?.dispose();
-      _showRefreshFailure(error);
+      if (_canReconcileMetadata(generation)) _showRefreshFailure(error);
     } finally {
       _metadataReconcileInFlight = false;
+      final currentGeneration = _monitorGeneration;
+      if (generation == currentGeneration &&
+          _canReconcileMetadata(currentGeneration)) {
+        _scheduleMetadataReconcile(currentGeneration);
+      } else if (_canReconcileMetadata(currentGeneration)) {
+        // A tab or lifecycle restart can arrive while the previous page is
+        // still resolving. Its start-time capture sees the in-flight guard;
+        // retry now that the stale page has released it.
+        unawaited(_captureMetadataSnapshot(currentGeneration));
+      }
+    }
+  }
+
+  void _scheduleMetadataReconcile(int generation) {
+    _reconcile?.cancel();
+    _reconcile = Timer(const Duration(seconds: 2), () {
+      _reconcile = null;
+      if (_canReconcileMetadata(generation)) {
+        unawaited(_reconcileMetadata(generation));
+      }
+    });
+  }
+
+  bool _canReconcileMetadata(int generation) =>
+      _active &&
+      _foreground &&
+      _started &&
+      !_disposed &&
+      generation == _monitorGeneration &&
+      roots.length == 1;
+
+  void _finishMetadataSweep(
+    DirectorySnapshot current,
+    bool notifyDifference,
+  ) {
+    final previous = _metadataSnapshot;
+    final previousNativeGeneration = _metadataSnapshotNativeChangeGeneration;
+    _metadataSnapshot = current;
+    _metadataSnapshotNativeChangeGeneration = _nativeChangeGeneration;
+    final nativeDifferenceWasLoaded =
+        _nativeChangeGeneration > previousNativeGeneration &&
+            _loadedNativeChangeGeneration >= _nativeChangeGeneration;
+    if (previous != null &&
+        (!mapEquals(previous.files, current.files) ||
+            !setEquals(previous.folders, current.folders)) &&
+        !nativeDifferenceWasLoaded) {
+      if (notifyDifference) _scheduleRefresh(external: true);
+    } else if (previous == null &&
+        (_successfulLoadGeneration > 0 || _refreshing)) {
+      // The initial provider load may have finished before this first full
+      // baseline. Load again so changes encountered late in a large scan are
+      // not silently adopted as the baseline on Web.
+      unawaited(refresh());
     }
   }
 
@@ -382,6 +419,7 @@ class LibraryRefreshController with WidgetsBindingObserver {
     _monitorGeneration++;
     _debounce?.cancel();
     _metadataDebounce?.cancel();
+    _metadataNotifyDifferencePending = false;
     final scanCursor = _metadataScanCursor;
     _metadataScanCursor = null;
     if (scanCursor != null) unawaited(scanCursor.dispose());
