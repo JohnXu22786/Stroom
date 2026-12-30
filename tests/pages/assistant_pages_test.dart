@@ -202,6 +202,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(
+      tester.widget<Card>(find.byType(Card).first).clipBehavior,
+      Clip.antiAlias,
+    );
     await tester.tap(find.text('Skills'));
     await tester.pumpAndSettle();
     expect(find.text('Paper review'), findsOneWidget);

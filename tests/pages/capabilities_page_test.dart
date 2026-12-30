@@ -38,6 +38,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('capabilities-detail-pane')), findsOneWidget);
+    final interactiveCards = tester.widgetList<Card>(
+      find.ancestor(
+        of: find.byType(SwitchListTile),
+        matching: find.byType(Card),
+      ),
+    );
+    expect(interactiveCards, isNotEmpty);
+    expect(
+      interactiveCards.every((card) => card.clipBehavior == Clip.antiAlias),
+      isTrue,
+    );
     expect(find.text('Intelligent UI'), findsWidgets);
     expect(find.textContaining('Create interactive charts'), findsOneWidget);
     expect(find.text('Review Checklist'), findsOneWidget);
