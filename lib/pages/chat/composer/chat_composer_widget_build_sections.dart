@@ -643,6 +643,7 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                 onTap: _focusNode.requestFocus,
                 child: Center(
                   child: TextField(
+                    key: _inputTextFieldKey,
                     controller: _textController,
                     focusNode: _focusNode,
                     readOnly: _sendingSkillMessage,
@@ -671,6 +672,7 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
       );
     }
     return TextField(
+      key: _inputTextFieldKey,
       controller: _textController,
       focusNode: _focusNode,
       readOnly: _sendingSkillMessage,

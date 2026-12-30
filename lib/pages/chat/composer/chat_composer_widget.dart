@@ -187,6 +187,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   late final ConversationsNotifier _conversationsNotifier;
   final _savingImages = <String, ({Completer<void> token, Uint8List bytes})>{};
   final _textController = TextEditingController();
+  final _inputTextFieldKey = GlobalKey();
   final _focusNode = FocusNode();
   final _composerFocusScopeNode = FocusScopeNode(debugLabel: 'chat composer');
   final _addButtonFocusNode = FocusNode(debugLabel: 'chat composer add');
