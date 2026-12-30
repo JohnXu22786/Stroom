@@ -477,6 +477,11 @@ abstract interface class AiGatewayAccountManagement {
     String? secret,
     bool traeCallbackIssued = false,
   });
+  Future<AiGatewayAccount> linkCredentialReference({
+    required String accountId,
+    required String credentialRef,
+    required bool allowDifferentOrigin,
+  });
   Future<void> deleteAccount(String accountId);
   Future<void> saveModelGroup(AiGatewayModelGroup group);
   Future<void> deleteModelGroup(String groupId);

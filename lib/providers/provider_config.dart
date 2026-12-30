@@ -3,6 +3,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:uuid/uuid.dart';
 import '../ai_gateway/ai_gateway.dart';
 import '../models/mcp.dart';
 import '../models/mcp_provider_group.dart';
@@ -11,6 +12,7 @@ import '../models/tts_models.dart';
 import '../services/llm_account_migration_service.dart';
 import '../services/llm_model_group_provider.dart';
 import '../services/llm_credential_store.dart';
+import '../services/provider_credential_resolution.dart';
 import '../services/provider_model_migration.dart';
 import '../services/data_migration_service.dart';
 
@@ -316,6 +318,7 @@ final providerEntriesProvider =
 });
 
 class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
+  static const _credentialIndexKey = 'provider_credential_accounts';
   final LlmCredentialStore _credentialStore;
   final Future<AiGatewayFacade> Function() _gatewayFactory;
   bool _providerEntriesSourceUnreadable = false;
@@ -324,6 +327,7 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
   int _providerEntriesSourceConflictGeneration = 0;
   final Map<String, String> _conflictedEntryUpdateFingerprints = {};
   String? _loadedProviderEntriesSourceJson;
+  static Future<void> _credentialIndexTail = Future<void>.value();
 
   ProviderEntriesNotifier({
     LlmCredentialStore? credentialStore,
@@ -692,10 +696,18 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
   }
 
   Future<void> _hydrateLlmCredentials(List<ProviderEntry> entries) async {
-    for (final entry in entries.where((entry) => entry.type == 'llm')) {
+    for (final entry in entries) {
       for (final config in entry.configs) {
         final reference = config.credentialRef;
         if (reference == null) continue;
+        if (entry.type != 'llm') {
+          final origin = _providerOrigin(config.host);
+          if (origin == null ||
+              origin != config.typeConfig['credentialOrigin'] ||
+              !await _credentialReferenceUsable(config, entries: entries)) {
+            continue;
+          }
+        }
         try {
           config.key = await _credentialStore.read(reference) ?? '';
         } on LlmCredentialStoreException {
@@ -704,6 +716,689 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
         }
       }
     }
+  }
+
+  /// Saves an OCR/ASR/TTS credential in secure storage before publishing its
+  /// reference in preferences. A failed preference write restores the prior
+  /// secure value so the configuration never points at a missing secret.
+  Future<ProviderConfigItem> saveServiceCredential({
+    required String entryId,
+    required ProviderConfigItem config,
+    required String secret,
+    required String connectorType,
+    required bool allowUntrustedDestination,
+  }) async {
+    if (secret.isEmpty) throw ArgumentError.value(secret, 'secret');
+    final current = _findEntry(entryId);
+    if (!const {'ocr', 'asr', 'tts'}.contains(current.type)) {
+      throw StateError('Credentials can only be saved for OCR, ASR, or TTS.');
+    }
+    final updated = config.copy();
+    final reference =
+        updated.credentialRef ?? 'provider_credential_${const Uuid().v4()}';
+    if (connectorType.trim().isEmpty) {
+      throw ArgumentError.value(connectorType, 'connectorType');
+    }
+    final currentConnector =
+        updated.typeConfig['credentialConnector'] as String?;
+    if (updated.credentialRef != null && currentConnector != null &&
+        currentConnector.toLowerCase() != connectorType.trim().toLowerCase()) {
+      throw StateError('A shared credential cannot change connector type.');
+    }
+    final origin = _providerOrigin(updated.host);
+    if (origin == null) throw const FormatException('Invalid service URL.');
+    if (!allowUntrustedDestination) {
+      throw StateError('Explicit approval is required for this destination.');
+    }
+    final previous = await _credentialStore.read(reference);
+    if (previous != null &&
+        previous != secret &&
+        await _hasOtherCredentialOwner(reference, entryId, updated.id)) {
+      throw StateError(
+        'This credential is shared. Use the explicit rotation action.',
+      );
+    }
+    final previousIndex = _readCredentialIndex(
+      (await SharedPreferences.getInstance()).getString(_credentialIndexKey),
+    )[reference];
+    await _credentialStore.write(reference, secret);
+    try {
+      await _registerCredential(reference, connectorType, origin);
+      updated.credentialRef = reference;
+      updated.key = '';
+      updated.typeConfig = {
+        ...updated.typeConfig,
+        'credentialOrigin': origin,
+        'credentialConnector': connectorType.trim().toLowerCase(),
+        'credentialConnectorType': connectorType.trim().toLowerCase(),
+        'credentialOwnerType':
+            updated.typeConfig['credentialOwnerType'] ?? 'service',
+      };
+      await _replaceConfig(current, updated);
+      return updated;
+    } catch (_) {
+      await _setCredentialIndex(reference, previousIndex);
+      if (previous == null) {
+        await _credentialStore.delete(reference);
+      } else {
+        await _credentialStore.write(reference, previous);
+      }
+      rethrow;
+    }
+  }
+
+  /// Explicitly rotates a service-owned secret. Shared references require an
+  /// explicit confirmation because every linked consumer sees the new key.
+  Future<void> rotateServiceCredential({
+    required String entryId,
+    required String configId,
+    required String secret,
+    required bool confirmSharedRotation,
+  }) async {
+    if (secret.isEmpty) throw ArgumentError.value(secret, 'secret');
+    final entry = _findEntry(entryId);
+    final config = entry.configs
+        .where((candidate) => candidate.id == configId)
+        .firstOrNull;
+    final reference = config?.credentialRef;
+    if (config == null || reference == null ||
+        config.typeConfig['credentialOwnerType'] != 'service' ||
+        !await _credentialReferenceUsable(config)) {
+      throw StateError('Service credential is unavailable.');
+    }
+    if (await _hasOtherCredentialOwner(reference, entryId, configId) &&
+        !confirmSharedRotation) {
+      throw StateError(
+        'Explicit confirmation is required to rotate a shared credential.',
+      );
+    }
+    final previous = await _credentialStore.read(reference);
+    if (previous == null) throw StateError('Credential is unavailable.');
+    try {
+      await _credentialStore.write(reference, secret);
+      if (await _credentialStore.read(reference) != secret) {
+        throw StateError('Credential rotation could not be verified.');
+      }
+    } catch (_) {
+      await _credentialStore.write(reference, previous);
+      rethrow;
+    }
+  }
+
+  Future<bool> _hasOtherCredentialOwner(
+    String reference,
+    String currentEntryId,
+    String currentConfigId,
+  ) async {
+    final hasServiceOwner = state.entries.any(
+      (entry) => entry.configs.any(
+        (config) => config.credentialRef == reference &&
+            (entry.id != currentEntryId || config.id != currentConfigId),
+      ),
+    );
+    if (hasServiceOwner) return true;
+    final gateway = await _gatewayFactory();
+    return (await gateway.accountManagement.listAccounts())
+        .any((account) => account.credentialRef == reference);
+  }
+
+  /// Adds a new service credential and config atomically. The user-entered
+  /// provider label remains presentation data; connector identity is explicit.
+  Future<ProviderConfigItem> addServiceCredential({
+    required String entryId,
+    required ProviderConfigItem config,
+    required String connectorType,
+    required String secret,
+    required bool allowUntrustedDestination,
+  }) async {
+    if (secret.isEmpty || connectorType.trim().isEmpty) {
+      throw ArgumentError('A connector type and credential are required.');
+    }
+    final entry = _findEntry(entryId);
+    if (!const {'ocr', 'asr', 'tts'}.contains(entry.type) ||
+        entry.configs.any((item) => item.id == config.id)) {
+      throw StateError('Cannot add this provider configuration.');
+    }
+    final origin = _providerOrigin(config.host);
+    if (origin == null) throw const FormatException('Invalid service URL.');
+    if (!allowUntrustedDestination) {
+      throw StateError('Explicit approval is required for this destination.');
+    }
+    final reference = 'provider_credential_${const Uuid().v4()}';
+    final previousIndex = _readCredentialIndex(
+      (await SharedPreferences.getInstance()).getString(_credentialIndexKey),
+    )[reference];
+    await _credentialStore.write(reference, secret);
+    try {
+      await _registerCredential(reference, connectorType, origin);
+      final saved = config.copy()
+        ..credentialRef = reference
+        ..key = ''
+        ..typeConfig = {
+          ...config.typeConfig,
+          'credentialOrigin': origin,
+          'credentialConnector': connectorType.trim().toLowerCase(),
+          'credentialConnectorType': connectorType.trim().toLowerCase(),
+          'credentialOwnerType': 'service',
+        };
+      await update(
+        entryId,
+        ProviderEntry(
+          id: entry.id,
+          type: entry.type,
+          name: entry.name,
+          enabled: entry.enabled,
+          legacyFields: entry.legacyFields,
+          configs: [...entry.configs, saved],
+        ),
+        requirePersistence: true,
+      );
+      return saved;
+    } catch (_) {
+      await _setCredentialIndex(reference, previousIndex);
+      await _credentialStore.delete(reference);
+      rethrow;
+    }
+  }
+
+  /// Shares a credential reference with another supported service. The target
+  /// origin is captured at link time and must be explicitly approved when it
+  /// differs from the source origin. OAuth and non-key credentials are never
+  /// shared by this API.
+  Future<ProviderConfigItem> linkServiceCredential({
+    required String entryId,
+    required ProviderConfigItem config,
+    required String sourceReference,
+    required String sourceConnector,
+    required String targetConnectorType,
+    required bool allowDifferentOrigin,
+  }) async {
+    final entry = _findEntry(entryId);
+    if (!const {'ocr', 'asr', 'tts'}.contains(entry.type)) {
+      throw StateError('Credentials can only be linked to OCR, ASR, or TTS.');
+    }
+    if (sourceConnector.trim().toLowerCase() !=
+        targetConnectorType.trim().toLowerCase()) {
+      throw StateError('Credential connector types do not match.');
+    }
+    final origin = _providerOrigin(config.host);
+    if (origin == null) throw const FormatException('Invalid service URL.');
+    final account = await _findApiKeyAccount(sourceReference, sourceConnector);
+    final sourceOrigin = _providerOrigin(_accountOrigin(account));
+    if (sourceOrigin == null) {
+      throw StateError('Credential origin is unavailable.');
+    }
+    if (origin != sourceOrigin && !allowDifferentOrigin) {
+      throw StateError('Explicit approval is required for this destination.');
+    }
+    if (await _credentialStore.read(sourceReference) == null) {
+      throw StateError('Credential is unavailable.');
+    }
+    final updated = config.copy();
+    updated.credentialRef = sourceReference;
+    updated.key = '';
+    updated.typeConfig = {
+      ...updated.typeConfig,
+      'credentialOrigin': origin,
+      'credentialConnector': sourceConnector.trim().toLowerCase(),
+      'credentialConnectorType': sourceConnector.trim().toLowerCase(),
+      'credentialOwnerType': 'account',
+    };
+    await _replaceConfig(entry, updated);
+    return updated;
+  }
+
+  /// Lists compatible, ready LLM accounts for the add-service reuse picker.
+  /// The result contains account metadata only; secrets stay in secure storage.
+  Future<List<AiGatewayAccount>> eligibleServiceCredentialAccounts({
+    required String entryId,
+    required ProviderConfigItem target,
+    required String targetConnectorType,
+  }) async {
+    final entry = _findEntry(entryId);
+    if (!const {'ocr', 'asr', 'tts'}.contains(entry.type)) return const [];
+    final gateway = await _gatewayFactory();
+    final attached = entry.configs
+        .map((config) => config.credentialRef)
+        .toSet();
+    final eligible = <AiGatewayAccount>[];
+    for (final account in await gateway.accountManagement.listAccounts()) {
+      final reference = account.credentialRef;
+      if (account.authType != 'api_key' ||
+          account.status != AiGatewayAccountStatus.ready ||
+          reference == null ||
+          attached.contains(reference) ||
+          account.connectorType.toLowerCase() !=
+              targetConnectorType.trim().toLowerCase()) {
+        continue;
+      }
+      // A stale ready status can outlive deletion from secure storage. Keep
+      // these unavailable references out of the picker itself.
+      if (await _credentialStore.read(reference) == null) continue;
+      eligible.add(account);
+    }
+    return eligible;
+  }
+
+  /// Links a service to a credential already used by another service. Only
+  /// API-key references of the exact same connector type are accepted.
+  Future<ProviderConfigItem> linkServiceToService({
+    required String entryId,
+    required ProviderConfigItem config,
+    required String sourceEntryId,
+    required String sourceConfigId,
+    required bool allowDifferentOrigin,
+  }) async {
+    final targetEntry = _findEntry(entryId);
+    final sourceEntry = _findEntry(sourceEntryId);
+    if (!const {'ocr', 'asr', 'tts'}.contains(targetEntry.type) ||
+        !const {'ocr', 'asr', 'tts'}.contains(sourceEntry.type)) {
+      throw StateError('Credentials can only be linked between services.');
+    }
+    final source = sourceEntry.configs
+        .where((item) => item.id == sourceConfigId)
+        .firstOrNull;
+    if (source == null ||
+        source.credentialRef == null ||
+        source.enabled == false) {
+      throw StateError('Source credential is unavailable.');
+    }
+    final sourceConnector = source.typeConfig['credentialConnector'] as String?;
+    final targetConnector =
+        config.typeConfig['credentialConnectorType'] as String?;
+    if (sourceConnector == null ||
+        targetConnector == null ||
+        sourceConnector.toLowerCase() != targetConnector.toLowerCase()) {
+      throw StateError('Credential connector types do not match.');
+    }
+    final sourceOrigin = _providerOrigin(source.host);
+    final targetOrigin = _providerOrigin(config.host);
+    if (sourceOrigin == null || targetOrigin == null) {
+      throw const FormatException('Invalid service URL.');
+    }
+    if (source.typeConfig['credentialOrigin'] != sourceOrigin) {
+      throw StateError(
+        'Source credential is not approved for its destination.',
+      );
+    }
+    if (!await _credentialReferenceUsable(source)) {
+      throw StateError('Source credential is unavailable.');
+    }
+    if (sourceOrigin != targetOrigin && !allowDifferentOrigin) {
+      throw StateError('Explicit approval is required for this destination.');
+    }
+    if (await _credentialStore.read(source.credentialRef!) == null) {
+      throw StateError('Credential is unavailable.');
+    }
+    final updated = config.copy()
+      ..credentialRef = source.credentialRef
+      ..key = ''
+      ..typeConfig = {
+        ...config.typeConfig,
+        'credentialOrigin': targetOrigin,
+        'credentialConnector': sourceConnector.toLowerCase(),
+        'credentialConnectorType': sourceConnector.toLowerCase(),
+        'credentialOwnerType': source.typeConfig['credentialOwnerType'],
+      };
+    await _replaceConfig(targetEntry, updated);
+    return updated;
+  }
+
+  /// Links a secure service key to an existing, compatible LLM API-key
+  /// account. The Gateway validates connector and origin again at save time.
+  Future<AiGatewayAccount> linkServiceCredentialToLlmAccount({
+    required String accountId,
+    required String sourceEntryId,
+    required String sourceConfigId,
+    required bool allowDifferentOrigin,
+  }) async {
+    final sourceEntry = _findEntry(sourceEntryId);
+    if (!const {'ocr', 'asr', 'tts'}.contains(sourceEntry.type)) {
+      throw StateError('Only service credentials can be linked to LLM.');
+    }
+    final source = sourceEntry.configs
+        .where((config) => config.id == sourceConfigId)
+        .firstOrNull;
+    final reference = source?.credentialRef;
+    if (source == null || reference == null || !source.enabled ||
+        _providerOrigin(source.host) == null) {
+      throw StateError('Source credential is unavailable.');
+    }
+    if (!await _credentialReferenceUsable(source)) {
+      throw StateError('Source credential is unavailable.');
+    }
+    final gateway = await _gatewayFactory();
+    final accounts = await gateway.accountManagement.listAccounts();
+    final account = accounts.where((item) => item.id == accountId).firstOrNull;
+    if (account == null || account.authType != 'api_key' ||
+        account.connectorType.toLowerCase() !=
+            (source.typeConfig['credentialConnector'] as String? ?? '')) {
+      throw StateError('Compatible LLM account was not found.');
+    }
+    return gateway.accountManagement.linkCredentialReference(
+      accountId: accountId,
+      credentialRef: reference,
+      allowDifferentOrigin: allowDifferentOrigin,
+    );
+  }
+
+  /// Resolves the key only into an ephemeral config used by a service call.
+  /// Persisted entries retain only credentialRef and the approved origin.
+  Future<ProviderConfigItem> resolveServiceCredential(
+    String entryId,
+    String configId,
+  ) async {
+    final entry = _findEntry(entryId);
+    final config = entry.configs
+        .where((item) => item.id == configId)
+        .firstOrNull;
+    if (config == null) throw StateError('Provider configuration not found.');
+    final reference = config.credentialRef;
+    if (reference == null) return config.copy();
+    final origin = _providerOrigin(config.host);
+    if (origin == null ||
+        config.typeConfig['credentialOrigin'] != origin ||
+        config.typeConfig['credentialConnector'] == null) {
+      throw StateError('Credential is not approved for this destination.');
+    }
+    if (!await _credentialReferenceUsable(config)) {
+      throw StateError('Linked credential is unavailable.');
+    }
+    final secret = await resolveProviderCredential(
+      reference: reference,
+      host: config.host,
+      approvedOrigin: config.typeConfig['credentialOrigin'] as String,
+      connectorType: config.typeConfig['credentialConnector'] as String,
+      ownerType: config.typeConfig['credentialOwnerType'] as String? ?? '',
+      credentialStore: _credentialStore,
+      gatewayFactory: _gatewayFactory,
+    );
+    return config.copy()..key = secret;
+  }
+
+  Future<ProviderConfigItem> resolveServiceConfig(
+    ProviderConfigItem config,
+  ) async {
+    final entry = state.entries
+        .where((entry) => entry.configs.any((item) => item.id == config.id))
+        .firstOrNull;
+    if (entry == null) throw StateError('Provider configuration not found.');
+    return resolveServiceCredential(entry.id, config.id);
+  }
+
+  /// Detaches one service without deleting the shared secure credential.
+  Future<void> detachServiceCredential(String entryId, String configId) async {
+    final entry = _findEntry(entryId);
+    final config = entry.configs
+        .where((item) => item.id == configId)
+        .firstOrNull;
+    if (config == null) throw StateError('Provider configuration not found.');
+    final typeConfig = Map<String, dynamic>.from(config.typeConfig)
+      ..remove('credentialOrigin')
+      ..remove('credentialConnector');
+    final updated = config.copy()
+      ..credentialRef = null
+      ..key = ''
+      ..typeConfig = typeConfig;
+    await _replaceConfig(entry, updated);
+  }
+
+  /// Returns service configurations that still reference a credential.
+  List<({String entryId, String entryType, String configId, String name})>
+  credentialImpact(String reference) => [
+    for (final entry in state.entries)
+      for (final config in entry.configs)
+        if (config.credentialRef == reference)
+          (
+            entryId: entry.id,
+            entryType: entry.type,
+            configId: config.id,
+            name: config.providerName,
+          ),
+  ];
+
+  /// Removes only an unreferenced credential, on explicit caller request.
+  Future<void> deleteUnusedCredential(String reference) async {
+    if (credentialImpact(reference).isNotEmpty) {
+      throw StateError('Credential is still linked to a service.');
+    }
+    final gateway = await _gatewayFactory();
+    if ((await gateway.accountManagement.listAccounts()).any(
+      (account) => account.credentialRef == reference,
+    )) {
+      throw StateError('Credential is still linked to an account.');
+    }
+    final prefs = await SharedPreferences.getInstance();
+    final previous = _readCredentialIndex(
+      prefs.getString(_credentialIndexKey),
+    )[reference];
+    try {
+      await _setCredentialIndex(reference, null);
+      await _credentialStore.delete(reference);
+    } catch (_) {
+      await _setCredentialIndex(reference, previous);
+      rethrow;
+    }
+  }
+
+  Future<List<({String reference, String connectorType, String origin})>>
+  unusedServiceCredentials() async {
+    final linked = {
+      for (final entry in state.entries)
+        for (final config in entry.configs)
+          if (config.credentialRef != null) config.credentialRef!,
+    };
+    final gateway = await _gatewayFactory();
+    linked.addAll(
+      (await gateway.accountManagement.listAccounts())
+          .map((account) => account.credentialRef)
+          .whereType<String>(),
+    );
+    final index = _readCredentialIndex(
+      (await SharedPreferences.getInstance()).getString(_credentialIndexKey),
+    );
+    return [
+      for (final entry in index.entries)
+        if (!linked.contains(entry.key) &&
+            await _credentialStore.read(entry.key) != null)
+          (
+            reference: entry.key,
+            connectorType: entry.value['connectorType'] as String,
+            origin: entry.value['origin'] as String,
+          ),
+    ];
+  }
+
+  Future<ProviderConfigItem> linkStoredServiceCredential({
+    required String entryId,
+    required ProviderConfigItem config,
+    required String connectorType,
+    required String credentialReference,
+    required bool allowDifferentOrigin,
+  }) async {
+    final entry = _findEntry(entryId);
+    if (!const {'ocr', 'asr', 'tts'}.contains(entry.type)) {
+      throw StateError('Credentials can only be linked to OCR, ASR, or TTS.');
+    }
+    final index = _readCredentialIndex(
+      (await SharedPreferences.getInstance()).getString(_credentialIndexKey),
+    );
+    final metadata = index[credentialReference];
+    final targetOrigin = _providerOrigin(config.host);
+    if (metadata == null || targetOrigin == null ||
+        metadata['connectorType'] != connectorType.trim().toLowerCase() ||
+        (metadata['origin'] != targetOrigin && !allowDifferentOrigin) ||
+        await _credentialStore.read(credentialReference) == null) {
+      throw StateError('Compatible stored credential was not found.');
+    }
+    final updated = config.copy()
+      ..credentialRef = credentialReference
+      ..key = ''
+      ..typeConfig = {
+        ...config.typeConfig,
+        'credentialOrigin': targetOrigin,
+        'credentialConnector': metadata['connectorType'],
+        'credentialConnectorType': metadata['connectorType'],
+        'credentialOwnerType': 'service',
+      };
+    await _replaceConfig(entry, updated);
+    return updated;
+  }
+
+  Future<void> _registerCredential(
+    String reference,
+    String connectorType,
+    String origin,
+  ) async {
+    await _setCredentialIndex(reference, {
+      'connectorType': connectorType.trim().toLowerCase(),
+      'origin': origin,
+    });
+  }
+
+  Map<String, Map<String, dynamic>> _readCredentialIndex(String? raw) {
+    if (raw == null) return {};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return {};
+      return {
+        for (final entry in decoded.entries)
+          if (entry.key is String && entry.value is Map)
+            entry.key as String: Map<String, dynamic>.from(entry.value as Map),
+      };
+    } catch (_) {
+      throw StateError('Credential index cannot be read safely.');
+    }
+  }
+
+  Future<void> _setCredentialIndex(
+    String reference,
+    Map<String, dynamic>? metadata,
+  ) async {
+    final run = _credentialIndexTail.then((_) async {
+      final prefs = await SharedPreferences.getInstance();
+      final index = _readCredentialIndex(prefs.getString(_credentialIndexKey));
+      if (metadata == null) {
+        index.remove(reference);
+      } else {
+        index[reference] = Map<String, dynamic>.from(metadata);
+      }
+      if (index.isEmpty) {
+        await prefs.remove(_credentialIndexKey);
+        return;
+      }
+      final encoded = jsonEncode(index);
+      if (!await prefs.setString(_credentialIndexKey, encoded) ||
+          prefs.getString(_credentialIndexKey) != encoded) {
+        throw StateError('Credential index could not be saved.');
+      }
+    });
+    _credentialIndexTail = run.then<void>(
+      (_) {},
+      onError: (Object error, StackTrace stackTrace) {},
+    );
+    await run;
+  }
+
+  ProviderEntry _findEntry(String id) {
+    final entry = state.entries.where((item) => item.id == id).firstOrNull;
+    if (entry == null) throw StateError('Provider entry not found.');
+    return entry;
+  }
+
+  Future<void> _replaceConfig(ProviderEntry entry, ProviderConfigItem config) {
+    if (!entry.configs.any((current) => current.id == config.id)) {
+      throw StateError('Provider configuration was removed before saving.');
+    }
+    final updatedEntry = ProviderEntry(
+      id: entry.id,
+      type: entry.type,
+      name: entry.name,
+      enabled: entry.enabled,
+      legacyFields: entry.legacyFields,
+      configs: [
+        for (final current in entry.configs)
+          if (current.id == config.id) config else current,
+      ],
+    );
+    return update(entry.id, updatedEntry, requirePersistence: true);
+  }
+
+  Future<AiGatewayAccount> _findApiKeyAccount(
+    String reference,
+    String connector,
+  ) async {
+    final gateway = await _gatewayFactory();
+    final accounts = await gateway.accountManagement.listAccounts();
+    final matches = accounts.where(
+      (account) =>
+          account.credentialRef == reference &&
+          account.connectorType.toLowerCase() == connector.toLowerCase() &&
+          account.authType == 'api_key',
+    );
+    final account = matches.firstOrNull;
+    if (account == null ||
+        matches.length != 1 ||
+        account.status != AiGatewayAccountStatus.ready) {
+      throw StateError('Compatible account credential was not found.');
+    }
+    return account;
+  }
+
+  Future<bool> _credentialReferenceUsable(
+    ProviderConfigItem config, {
+    List<ProviderEntry>? entries,
+  }) async {
+    final reference = config.credentialRef;
+    final connector = config.typeConfig['credentialConnector'] as String?;
+    if (reference == null || connector == null || connector.isEmpty)
+      return false;
+    if (config.typeConfig['credentialOwnerType'] == 'account') {
+      try {
+        final account = await _findApiKeyAccount(reference, connector);
+        return account.status == AiGatewayAccountStatus.ready;
+      } on StateError {
+        return false;
+      }
+    }
+    final owner = (entries ?? state.entries)
+        .expand(
+          (entry) => entry.configs.map(
+            (candidate) => (entry: entry, config: candidate),
+          ),
+        )
+        .where(
+          (item) =>
+              item.config.credentialRef == reference &&
+              item.entry.type != 'llm' &&
+              item.config.typeConfig['credentialConnector'] == connector &&
+              item.entry.enabled &&
+              item.config.enabled,
+        )
+        .firstOrNull;
+    return owner != null;
+  }
+
+  String _accountOrigin(AiGatewayAccount account) =>
+      account.endpointConfig['baseUrl'] as String? ??
+      account.endpointConfig['url'] as String? ??
+      '';
+
+  String? _providerOrigin(String raw) {
+    final uri = Uri.tryParse(raw.trim());
+    if (uri == null ||
+        !uri.hasAuthority ||
+        (uri.scheme != 'https' && uri.scheme != 'http') ||
+        uri.userInfo.isNotEmpty) {
+      return null;
+    }
+    final port =
+        uri.hasPort &&
+            !((uri.scheme == 'https' && uri.port == 443) ||
+                (uri.scheme == 'http' && uri.port == 80))
+        ? ':${uri.port}'
+        : '';
+    return '${uri.scheme.toLowerCase()}://${uri.host.toLowerCase()}$port';
   }
 
   bool _canServeLegacyProviderEntries(
@@ -848,6 +1543,15 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
         );
       }
       return;
+    }
+    if (updated.type != 'llm') {
+      for (final config in updated.configs) {
+        if (config.credentialRef != null &&
+            _providerOrigin(config.host) !=
+                config.typeConfig['credentialOrigin']) {
+          config.key = '';
+        }
+      }
     }
     final entries = List<ProviderEntry>.from(state.entries);
     entries[index] = updated;

@@ -967,7 +967,7 @@ class ProviderEntry {
         'name': name,
         'configs': configs
             .map((c) => c.toMap(
-                  includeKey: type != 'llm',
+                  includeKey: type != 'llm' && c.credentialRef == null,
                   redactCredentialFields: type == 'llm',
                 ))
             .toList(),

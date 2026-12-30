@@ -2752,6 +2752,18 @@ class _LlmGatewayAccountManagement implements AiGatewayAccountManagement {
     return _gatewayAccount(saved);
   }
 
+  @override
+  Future<AiGatewayAccount> linkCredentialReference({
+    required String accountId,
+    required String credentialRef,
+    required bool allowDifferentOrigin,
+  }) async =>
+      _gatewayAccount(await _accounts.linkCredentialReference(
+        accountId,
+        credentialRef,
+        allowDifferentOrigin: allowDifferentOrigin,
+      ));
+
   Future<AiGatewayAccount> saveAuthorizedOAuthAccount(
     AiGatewayAccount account, {
     required String secret,

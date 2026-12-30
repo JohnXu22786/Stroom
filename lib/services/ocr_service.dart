@@ -18,6 +18,7 @@ import '../utils/http_utils.dart';
 import '../utils/http_timeout.dart';
 import '../utils/ocr_diagnostics.dart';
 import 'app_log_service.dart';
+import 'provider_credential_resolution.dart';
 
 // ============================================================================
 // OCR Config
@@ -33,6 +34,10 @@ class OcrConfig {
   final String? routingLocalModelId;
   final String? routingAccountId;
   final String? routingDisplayName;
+  final String? credentialRef;
+  final String? credentialOrigin;
+  final String? credentialConnector;
+  final String? credentialOwnerType;
 
   /// Type-specific config (temperature, topP, maxTokens, userInstruction, etc.)
   final Map<String, dynamic> typeConfig;
@@ -50,6 +55,10 @@ class OcrConfig {
     this.routingLocalModelId,
     this.routingAccountId,
     this.routingDisplayName,
+    this.credentialRef,
+    this.credentialOrigin,
+    this.credentialConnector,
+    this.credentialOwnerType,
     this.typeConfig = const {},
     this.customParams = const [],
     this.requestSizeBudgetBytes = defaultOcrRequestSizeBudgetBytes,
@@ -89,6 +98,10 @@ class OcrConfig {
     String? routingLocalModelId,
     String? routingAccountId,
     String? routingDisplayName,
+    String? credentialRef,
+    String? credentialOrigin,
+    String? credentialConnector,
+    String? credentialOwnerType,
     Map<String, dynamic>? typeConfig,
     List<CustomParam>? customParams,
     int? requestSizeBudgetBytes,
@@ -102,6 +115,10 @@ class OcrConfig {
         routingLocalModelId: routingLocalModelId ?? this.routingLocalModelId,
         routingAccountId: routingAccountId ?? this.routingAccountId,
         routingDisplayName: routingDisplayName ?? this.routingDisplayName,
+        credentialRef: credentialRef ?? this.credentialRef,
+        credentialOrigin: credentialOrigin ?? this.credentialOrigin,
+        credentialConnector: credentialConnector ?? this.credentialConnector,
+        credentialOwnerType: credentialOwnerType ?? this.credentialOwnerType,
         typeConfig: typeConfig ?? this.typeConfig,
         customParams: customParams ?? this.customParams,
         requestSizeBudgetBytes:
@@ -843,13 +860,28 @@ class OcrService {
     return encodedBytes;
   }
 
-  Options _requestOptions({required int encodedBytes}) => Options(
-        headers: _requestAuthorizationHeaders,
+  Future<Options> _requestOptions({required int encodedBytes}) async {
+    final reference = config.credentialRef;
+    final authorizationHeaders = reference == null
+        ? _requestAuthorizationHeaders
+        : {
+            'Authorization': 'Bearer ${await resolveProviderCredential(
+              reference: reference,
+              host: config.host,
+              approvedOrigin: config.credentialOrigin ?? '',
+              connectorType: config.credentialConnector ?? '',
+              ownerType: config.credentialOwnerType ?? '',
+            )}',
+          };
+    return Options(
+        headers: authorizationHeaders,
+        followRedirects: false,
         sendTimeout: _sendTimeoutOverride ??
             (_usesInjectedDio ? _dio.options.sendTimeout : null) ??
             sendTimeoutForBytes(encodedBytes),
         receiveTimeout: _dio.options.receiveTimeout ?? receiveTimeoutFallback,
       );
+  }
 
   Map<String, dynamic>? get _requestAuthorizationHeaders {
     final hasCallerAuthorization = _dio.options.headers.keys.any(
@@ -882,7 +914,7 @@ class OcrService {
       final response = await _dio.post(
         _chatUrl,
         data: body,
-        options: _requestOptions(encodedBytes: _encodedBodyLength(body)),
+        options: await _requestOptions(encodedBytes: _encodedBodyLength(body)),
         cancelToken: cancelToken,
         onSendProgress: _uploadProgress(onSendProgress, onStage),
       );

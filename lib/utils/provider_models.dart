@@ -55,7 +55,8 @@ List<ProviderModel> flattenProviderModels(
         continue;
       }
       if (!isGroupConfig &&
-          (config.host.trim().isEmpty || config.key.trim().isEmpty)) {
+          (config.host.trim().isEmpty ||
+              (config.key.trim().isEmpty && config.credentialRef == null))) {
         continue;
       }
       for (final model in config.models) {
