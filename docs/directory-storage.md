@@ -45,13 +45,15 @@ permission is required.
 
 ## Library adapter
 
-The four media and text library facades produce transient UI records from
-directory entries. Their IDs and storage paths are exact root-relative paths.
-For new producers, call the facade's `library.save(folder, name, format,
-bytes)` and keep the returned record. Resolve its ID again for native playback
-or Web export. File renames, moves, and deletes publish path changes to task
-references; a null target means deletion. Match the whole path or a
-slash-delimited subtree.
+The media and text library facades produce transient UI records from directory
+entries. In legacy directory mode, each facade reads its own root. After unified
+cutover, `pictures`, `videos`, `texts`, and `tts_audio` route to the shared
+`files` root; `attachments` stays a separate root. Records keep exact
+root-relative IDs and storage paths. For new producers, call the facade's
+`library.save(folder, name, format, bytes)` and keep the returned record.
+Resolve its ID again for native playback or Web export. File renames, moves, and
+deletes publish path changes to task references; a null target means deletion.
+Match the whole path or a slash-delimited subtree.
 
 For audio, optional source text for `lessons/one.wav` lives in
 `lessons/one.wav.txt` as UTF-8. The audio library reserves `.txt` for these
@@ -119,8 +121,11 @@ name and size. Web attachments use IndexedDB Blobs for bounded reads.
 
 ## Refresh, previews and task references
 
-Directory scans are the source of the list shown by each tab. An external
-rename is discovered at refresh. If the old path no longer exists, reselect
+Directory scans are the source of the list shown by each tab. Startup
+integrity validation scans each canonical library root once: unified mode scans
+`files` and `attachments`, while legacy mode scans `pictures`, `videos`,
+`texts`, `tts_audio`, and `attachments` independently. An external rename is
+discovered at refresh. If the old path no longer exists, reselect
 the file in the affected draft or task. A new selection records byte length
 and modification time. A replacement preserving both values cannot be
 distinguished reliably. Image and video thumbnails live in bounded memory

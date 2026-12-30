@@ -34,7 +34,8 @@ existing horizontal overflow appears in its stationary ellipsis state. The
 uses normal motion and records the French 4× dark `TextStoragePage` at 320 × 640
 CSS px; both action labels move through their existing horizontal reveal.
 
-Rebuild and capture them with:
+Rebuild the release fixture and capture all listed screenshots and the reveal
+video with:
 
 ```sh
 python3 tool/qa/capture_text_storage_actions.py
