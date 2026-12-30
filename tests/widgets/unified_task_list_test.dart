@@ -222,6 +222,7 @@ Future<void> expandCompletedCard(WidgetTester tester) async {
 Future<void> pumpPageWithBackground(
   WidgetTester tester,
   List<BackgroundTask> backgroundTasks, {
+  List<catcatch.CatCatchTask> catCatchTasks = const [],
   List<SynthesisTask> synthesisTasks = const [],
   TaskFlowExecutionNotifier? flowNotifier,
   int initialTab = 0,
@@ -236,7 +237,7 @@ Future<void> pumpPageWithBackground(
       overrides: [
         catcatchTasksProvider.overrideWith((ref) {
           final notifier = CatCatchNotifier(ref);
-          notifier.state = [];
+          notifier.state = catCatchTasks;
           return notifier;
         }),
         taskListProvider.overrideWith((ref) {
@@ -610,6 +611,59 @@ void main() {
     );
     expect(card.isFlowManaged, isFalse);
     expect(find.text('Independent OCR'), findsOneWidget);
+  });
+
+  testWidgets('source-scoped flow reveal key targets only its task category',
+      (tester) async {
+    final notifier = _InMemoryTaskFlowExecutionNotifier();
+    notifier.state = [
+      _createCompletedFlowExecution(id: 'colliding-flow').copyWith(
+        subTasks: [
+          FlowSubTask(
+            blockTypeKey: 'catcatch',
+            blockLabel: 'Download',
+            subTaskId: 'catcatch-step',
+            subTaskType: 'catcatch',
+            childOperations: const [
+              FlowChildOperation(
+                sourceIndex: 0,
+                input: 'https://example.com/video',
+                durationSec: 0,
+                taskId: 'shared-child-id',
+              ),
+            ],
+          ),
+          FlowSubTask(
+            blockTypeKey: 'ocr',
+            blockLabel: 'OCR',
+            subTaskId: 'shared-child-id',
+            subTaskType: 'background',
+            status: TaskStatus.completed,
+          ),
+        ],
+      ),
+    ];
+    await pumpPageWithBackground(
+      tester,
+      [
+        BackgroundTask(
+          id: 'shared-child-id',
+          type: BackgroundTaskType.ocr,
+          status: TaskStatus.completed,
+          title: 'Nested OCR',
+        ),
+      ],
+      catCatchTasks: [_createFailedTask(id: 'shared-child-id')],
+      flowNotifier: notifier,
+      initialTaskId: 'shared-child-id',
+      initialTaskSource: NotificationSource.backgroundTask,
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+        find.byKey(const ValueKey('catcatch_shared-child-id')), findsOneWidget);
+    expect(find.byKey(const ValueKey('bg_shared-child-id')), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   test('flow notification target projection retains typed child IDs', () {

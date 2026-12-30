@@ -7,6 +7,7 @@ import '../../catcatch/providers/catcatch_provider.dart';
 import '../../providers/background_task_provider.dart';
 import '../../providers/task_provider.dart';
 import '../../providers/task_provider_shared.dart';
+import '../../services/notification_service.dart';
 import '../../task_flow/models/task_flow_execution.dart';
 import '../../task_flow/models/flow_payload.dart';
 import '../../task_flow/providers/task_flow_execution_provider.dart';
@@ -66,6 +67,7 @@ class TaskFlowCardViewState {
 class TaskFlowCard extends ConsumerStatefulWidget {
   final TaskFlowExecution execution;
   final String? initialTaskId;
+  final NotificationSource? initialTaskSource;
   final GlobalKey? initialTaskRevealKey;
   final bool isUnread;
   final double? taskListViewportHeight;
@@ -76,6 +78,7 @@ class TaskFlowCard extends ConsumerStatefulWidget {
     super.key,
     required this.execution,
     this.initialTaskId,
+    this.initialTaskSource,
     this.initialTaskRevealKey,
     this.isUnread = false,
     this.taskListViewportHeight,
@@ -233,6 +236,7 @@ class _TaskFlowCardState extends ConsumerState<TaskFlowCard> {
             executionId: execution.id,
             executionStatus: execution.status,
             initialTaskId: widget.initialTaskId,
+            initialTaskSource: widget.initialTaskSource,
             initialTaskRevealKey: widget.initialTaskRevealKey,
             taskListViewportHeight: widget.taskListViewportHeight,
             catCatchCardViewStates: _catCatchCardViewStates,
@@ -681,6 +685,7 @@ class _ExpandedContent extends ConsumerWidget {
   final String executionId;
   final FlowExecutionStatus executionStatus;
   final String? initialTaskId;
+  final NotificationSource? initialTaskSource;
   final GlobalKey? initialTaskRevealKey;
   final double? taskListViewportHeight;
   final Map<String, CatCatchTaskCardViewState> catCatchCardViewStates;
@@ -691,6 +696,7 @@ class _ExpandedContent extends ConsumerWidget {
     required this.executionId,
     required this.executionStatus,
     this.initialTaskId,
+    this.initialTaskSource,
     this.initialTaskRevealKey,
     required this.taskListViewportHeight,
     required this.catCatchCardViewStates,
@@ -910,6 +916,10 @@ class _ExpandedContent extends ConsumerWidget {
       ],
     );
   }
+
+  bool _isInitialTask(String taskId, NotificationSource source) =>
+      initialTaskId == taskId &&
+      (initialTaskSource == null || initialTaskSource == source);
 
   Future<void> _control(
     BuildContext context,
@@ -1191,14 +1201,6 @@ class _ExpandedContent extends ConsumerWidget {
       'synthesis' => _buildSynthesisCard(subTask, synthesisTasks, cs, strings),
       _ => _buildFallbackCard(subTask, cs, strings),
     };
-    if (subTask.subTaskType != 'catcatch' &&
-        subTask.subTaskId == initialTaskId) {
-      if (subTask.subTaskType == 'background' ||
-          subTask.subTaskType == 'synthesis') {
-        return card;
-      }
-      return KeyedSubtree(key: initialTaskRevealKey, child: card);
-    }
     return card;
   }
 
@@ -1228,7 +1230,9 @@ class _ExpandedContent extends ConsumerWidget {
         if (child == null) continue;
         children.add(
           KeyedSubtree(
-            key: child.id == initialTaskId ? initialTaskRevealKey : null,
+            key: _isInitialTask(child.id, NotificationSource.catCatch)
+                ? initialTaskRevealKey
+                : null,
             child: CatCatchTaskCard(
               key: ValueKey('catcatch_${child.id}'),
               task: child,
@@ -1260,7 +1264,9 @@ class _ExpandedContent extends ConsumerWidget {
     final task = tasks.where((t) => t.id == subTask.subTaskId).firstOrNull;
     if (task != null) {
       return KeyedSubtree(
-        key: task.id == initialTaskId ? initialTaskRevealKey : null,
+        key: _isInitialTask(task.id, NotificationSource.catCatch)
+            ? initialTaskRevealKey
+            : null,
         child: CatCatchTaskCard(
           key: ValueKey('catcatch_${task.id}'),
           task: task,
@@ -1306,7 +1312,9 @@ class _ExpandedContent extends ConsumerWidget {
       children: [
         for (final task in linkedTasks)
           KeyedSubtree(
-            key: task.id == initialTaskId ? initialTaskRevealKey : null,
+            key: _isInitialTask(task.id, NotificationSource.backgroundTask)
+                ? initialTaskRevealKey
+                : null,
             child: BackgroundTaskCard(
               key: ValueKey('bg_${task.id}'),
               task: task,
@@ -1343,7 +1351,9 @@ class _ExpandedContent extends ConsumerWidget {
       children: [
         for (final task in linkedTasks)
           KeyedSubtree(
-            key: task.id == initialTaskId ? initialTaskRevealKey : null,
+            key: _isInitialTask(task.id, NotificationSource.synthesis)
+                ? initialTaskRevealKey
+                : null,
             child: SynthesisTaskCard(
               key: ValueKey('synth_${task.id}'),
               task: task,

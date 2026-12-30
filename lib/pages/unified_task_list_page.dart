@@ -1499,6 +1499,8 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
             execution: exec,
             initialTaskId:
                 _matchesInitialTask(item) ? widget.initialTaskId : null,
+            initialTaskSource:
+                _matchesInitialTask(item) ? widget.initialTaskSource : null,
             initialTaskRevealKey:
                 _matchesInitialTask(item) ? _initialTaskRevealKey : null,
             isUnread: exec.createdAt.isAfter(lastRead),
