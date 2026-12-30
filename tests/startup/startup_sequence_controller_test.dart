@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +7,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/providers/locale_provider.dart';
 import 'package:stroom/services/data_migration_service.dart';
+import 'package:stroom/services/data_integrity_checker.dart';
+import 'package:stroom/services/data_safety_manager.dart';
+import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/startup/startup_check_service.dart';
 import 'package:stroom/startup/startup_sequence_controller.dart';
 
@@ -24,6 +28,40 @@ void main() {
     expect(outcome.block, isNull);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.containsKey('attachmentRecoveryVersion'), isFalse);
+  });
+
+  test(
+      'unreadable directory storage blocks startup with localized retry guidance',
+      () async {
+    SharedPreferences.setMockInitialValues({
+      'data_format_versions': jsonEncode(DataParts.currentVersions),
+      'conversations': '[]',
+    });
+    DirectoryMode.enabled = true;
+    DirectoryMode.unified = true;
+    DataIntegrityChecker.debugScanDirectoryForTesting = (root) async {
+      throw FileSystemException('Injected unreadable directory', root);
+    };
+    final strings = appLocalizationsForLocale(const Locale('en', 'US'));
+    final controller = StartupSequenceController(
+      localizations: () => strings,
+      enableDirectoryCutover: false,
+    );
+
+    try {
+      final outcome = await controller.run();
+
+      expect(outcome.block?.reason, StartupBlockReason.validationUnavailable);
+      expect(
+          outcome.blockedMessage, strings.startupSafetyValidationUnavailable);
+      expect(outcome.blockedMessage, contains("data storage"));
+      expect((await DataSafetyManager.loadStatus()).isFrozen, isFalse);
+    } finally {
+      controller.dispose();
+      DataIntegrityChecker.debugScanDirectoryForTesting = null;
+      DirectoryMode.enabled = false;
+      DirectoryMode.unified = false;
+    }
   });
 
   test(

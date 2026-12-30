@@ -10607,7 +10607,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get startupSafetyValidationUnavailable =>
-      'The app could not complete its startup data-safety check, so startup has been blocked to protect your data.\n\nCheck browser settings, then reopen the app.';
+      'The app could not complete its startup data-safety check, so startup has been blocked to protect your data.\n\nCheck access to the app\'s data storage or permissions, then reopen the app.';
 
   @override
   String startupSafetyCheckFailed(String detail) {
@@ -22978,7 +22978,7 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get startupSafetyValidationUnavailable =>
-      'The app could not complete its startup data-safety check, so startup has been blocked to protect your data.\n\nCheck browser settings, then reopen the app.';
+      'The app could not complete its startup data-safety check, so startup has been blocked to protect your data.\n\nCheck access to the app\'s data storage or permissions, then reopen the app.';
 
   @override
   String startupSafetyCheckFailed(String detail) {

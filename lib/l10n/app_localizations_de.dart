@@ -10756,7 +10756,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get startupSafetyValidationUnavailable =>
-      'Die App konnte die Datensicherheitsprüfung beim Start nicht abschließen. Der Start wurde deshalb zum Schutz deiner Daten blockiert.\n\nPrüfe die Browsereinstellungen und öffne die App erneut.';
+      'Die App konnte die Datensicherheitsprüfung beim Start nicht abschließen. Der Start wurde deshalb zum Schutz deiner Daten blockiert.\n\nPrüfe den Zugriff auf den Datenspeicher der App oder die Berechtigungen und öffne die App erneut.';
 
   @override
   String startupSafetyCheckFailed(String detail) {
@@ -23299,7 +23299,7 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
 
   @override
   String get startupSafetyValidationUnavailable =>
-      'Die App konnte die Datensicherheitsprüfung beim Start nicht abschließen. Der Start wurde deshalb zum Schutz deiner Daten blockiert.\n\nPrüfe die Browsereinstellungen und öffne die App erneut.';
+      'Die App konnte die Datensicherheitsprüfung beim Start nicht abschließen. Der Start wurde deshalb zum Schutz deiner Daten blockiert.\n\nPrüfe den Zugriff auf den Datenspeicher der App oder die Berechtigungen und öffne die App erneut.';
 
   @override
   String startupSafetyCheckFailed(String detail) {

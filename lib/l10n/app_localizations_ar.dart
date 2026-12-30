@@ -10726,7 +10726,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get startupSafetyValidationUnavailable =>
-      'تعذّر على التطبيق إكمال فحص أمان بيانات بدء التشغيل، لذلك تم حظر بدء التشغيل لحماية بياناتك.\n\nتحقّق من إعدادات المتصفح، ثم أعد فتح التطبيق.';
+      'تعذّر على التطبيق إكمال فحص أمان بيانات بدء التشغيل، لذلك تم حظر بدء التشغيل لحماية بياناتك.\n\nتحقّق من إمكانية الوصول إلى مساحة بيانات التطبيق أو الأذونات، ثم أعد فتح التطبيق.';
 
   @override
   String startupSafetyCheckFailed(String detail) {
@@ -23226,7 +23226,7 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get startupSafetyValidationUnavailable =>
-      'تعذّر على التطبيق إكمال فحص أمان بيانات بدء التشغيل، لذلك تم حظر بدء التشغيل لحماية بياناتك.\n\nتحقّق من إعدادات المتصفح، ثم أعد فتح التطبيق.';
+      'تعذّر على التطبيق إكمال فحص أمان بيانات بدء التشغيل، لذلك تم حظر بدء التشغيل لحماية بياناتك.\n\nتحقّق من إمكانية الوصول إلى مساحة بيانات التطبيق أو الأذونات، ثم أعد فتح التطبيق.';
 
   @override
   String startupSafetyCheckFailed(String detail) {
