@@ -192,7 +192,28 @@ OpenUiBuilder? _safeBuilders(String typeName) {
   for (final component in _blockedComponents) {
     if (component.typeName == typeName) return null;
   }
-  return openUiCoreBuilders(typeName);
+  final builder = openUiCoreBuilders(typeName);
+  if (builder == null) return null;
+  if (_nonSelectableComponents.contains(typeName)) {
+    return (context, node) =>
+        SelectionContainer.disabled(child: builder(context, node));
+  }
+  return builder;
 }
+
+const _nonSelectableComponents = <String>{
+  'Button',
+  'IconButton',
+  'Pressable',
+  'Input',
+  'TextArea',
+  'Select',
+  'SegmentedControl',
+  'Slider',
+  'Checkbox',
+  'RadioGroup',
+  'DatePicker',
+  'Timer',
+};
 
 final OpenUiLibrary _safeLibrary = intelligentUiFor(_safeBuilders);
