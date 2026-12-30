@@ -779,12 +779,17 @@ class _LlmGatewayOAuthAuthorization
                 LlmOAuthAuthorizationAttempt.claudeCodeClientId;
         final useUltraCallback = account.connectorType == 'google-ultra' &&
             _accounts.defaultPersonalClient('google-ultra') == GoogleDesktopClients.ultraId;
-        final loopback = useClaudeCallback
-            ? await LlmOAuthLoopback.bind('/callback', host: 'localhost', port: 54545)
-            : useUltraCallback
-                ? await LlmOAuthLoopback.bind(GoogleDesktopClients.ultraCallbackPath,
-                    port: GoogleDesktopClients.ultraCallbackPort)
-                : await LlmOAuthLoopback.bind('/auth/callback');
+        final loopback = await (switch (account.connectorType) {
+          'claude' when useClaudeCallback =>
+            LlmOAuthLoopback.bind('/callback', host: 'localhost', port: 54545),
+          'google-ultra' when useUltraCallback => LlmOAuthLoopback.bind(
+              GoogleDesktopClients.ultraCallbackPath, port: GoogleDesktopClients.ultraCallbackPort),
+          'antigravity-personal' =>
+            LlmOAuthLoopback.bind('/oauth-callback', host: 'localhost', port: 51121),
+          'gemini' when configuration['personalClientId'] == null =>
+            LlmOAuthLoopback.bind('/oauth2callback'),
+          _ => LlmOAuthLoopback.bind('/auth/callback'),
+        });
         listener = loopback;
         final closed = Completer<void>();
         cancelBrowser = closed;
