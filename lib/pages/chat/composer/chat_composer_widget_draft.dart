@@ -65,16 +65,17 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
     if (w.editingMessageId != null) return;
     // If neither the text nor the attachments changed since last save, skip
     if (w == widget &&
-        _lastSavedDraft == _textController.text &&
+        _lastSavedDraft == _serializedEditorText &&
         _lastSavedDraftAttSignature.toString() ==
             _draftAttSignature().toString()) {
       return;
     }
-    final textToSave = _textController.text;
+    final textToSave = _serializedEditorText;
     _conversationsNotifier.saveDraft(
       convId,
       textToSave,
       draftAttachments: _draftAttachmentSnapshot(),
+      draftInlineReferences: _inlineReferenceSnapshot,
     );
     _lastSavedDraft = textToSave;
     _lastSavedDraftAttSignature = _draftAttSignature();
@@ -86,14 +87,15 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   void _saveDraftAfterDispose(ChatComposerWidget w) {
     final convId = w.conversationId;
     if (convId == null || w.editingMessageId != null) return;
-    if (_lastSavedDraft == _textController.text &&
+    if (_lastSavedDraft == _serializedEditorText &&
         _lastSavedDraftAttSignature.toString() ==
             _draftAttSignature().toString()) {
       return;
     }
 
-    final textToSave = _textController.text;
+    final textToSave = _serializedEditorText;
     final draftAttachments = _draftAttachmentSnapshot(w);
+    final draftInlineReferences = _inlineReferenceSnapshot;
     final attachmentSignature = _draftAttSignature(draftAttachments);
     _lastSavedDraft = textToSave;
     _lastSavedDraftAttSignature = attachmentSignature;
@@ -106,6 +108,7 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
                 convId,
                 textToSave,
                 draftAttachments: draftAttachments,
+                draftInlineReferences: draftInlineReferences,
               )
               .then((saved) {
                 if (!saved) {
@@ -132,19 +135,20 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
     // Attachments in a composer without a conversation cannot be referenced by
     // a persisted draft, so their files are safe to clean up immediately.
     if (convId == null) return true;
-    final textToSave = _textController.text;
+    final textToSave = _serializedEditorText;
     final draftAttachments = _draftAttachmentSnapshot(w);
     final attachmentSignature = _draftAttSignature(draftAttachments);
     final saved = await _conversationsNotifier.saveDraftAndWait(
       convId,
       textToSave,
       draftAttachments: draftAttachments,
+      draftInlineReferences: _inlineReferenceSnapshot,
     );
     if (saved &&
         mounted &&
         widget.conversationId == convId &&
         widget.editingMessageId == null &&
-        _textController.text == textToSave &&
+        _serializedEditorText == textToSave &&
         _draftAttSignature().toString() == attachmentSignature.toString()) {
       _lastSavedDraft = textToSave;
       _lastSavedDraftAttSignature = attachmentSignature;
@@ -383,13 +387,14 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
           Map.unmodifiable(_skillNames),
           List.unmodifiable(_selectedToolNames),
           Map.unmodifiable(_selectedSkillContentSnapshots),
+          _inlineReferenceSnapshot,
         );
       } else {
-      widget.onEditSend?.call(
-        widget.editingMessageId!,
-        text.trim(),
-        attachments,
-      );
+        widget.onEditSend?.call(
+          widget.editingMessageId!,
+          text.trim(),
+          attachments,
+        );
       }
       for (final a in removed) {
         if (attachments.any((n) => n.hash == a.hash)) continue;
@@ -423,10 +428,11 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
                 [..._pendingAttachments],
                 List.unmodifiable(_selectedSkillIds),
                 List.unmodifiable(_selectedToolNames),
+                _inlineReferenceSnapshot,
               )
             : await widget.onSendWithSkillIds!(text.trim(), [
-          ..._pendingAttachments,
-        ], List.unmodifiable(_selectedSkillIds));
+                ..._pendingAttachments,
+              ], List.unmodifiable(_selectedSkillIds));
       } catch (_) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -462,7 +468,12 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
       _draftTimer?.cancel();
       ref
           .read(conversationsProvider.notifier)
-          .saveDraft(convId, '', draftAttachments: const []);
+          .saveDraft(
+            convId,
+            '',
+            draftAttachments: const [],
+            draftInlineReferences: const [],
+          );
       _lastSavedDraft = '';
       _lastSavedDraftAttSignature = const [];
     }
@@ -493,7 +504,10 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
     // topic. Preserve its text for copying without writing to a new topic.
     if (_fullscreenInvalidation != null) return;
     final invalidation = _fullscreenInvalidation = Completer<void>();
-    final initialValue = _textController.value;
+    final initialValue = TextEditingValue(
+      text: _serializedEditorText,
+      selection: TextSelection.collapsed(offset: _serializedEditorText.length),
+    );
     // No new image edits can start while this modal is open.
     final pending = _savingImages.isEmpty
         ? null
@@ -506,15 +520,28 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
         initialValue: initialValue,
         onClose: (value) {
           if (!mounted) return;
+          final oldText = _serializedEditorText;
+          final references = _mapInlineReferencesThroughEdit(
+            oldText,
+            value.text,
+            _untrimmedInlineReferenceRanges,
+          );
           // Preserve content back to the main input field
           // instead of discarding it.
           _textController.value = value;
+          _restoreInlineReferenceState(references);
           // Trigger draft save since setting text programmatically
           // does not fire onChanged.
           _onTextChanged(value.text);
         },
         onSend: (value) {
           if (!mounted) return;
+          final oldText = _serializedEditorText;
+          final references = _mapInlineReferencesThroughEdit(
+            oldText,
+            value.text,
+            _untrimmedInlineReferenceRanges,
+          );
           // 流式守卫（_handleSubmitted 内）可能提前 return：
           // 先把对话框文本回写主输入框，守卫拦截时不丢输入
           // （否则用户刚编辑的文本永久丢失，保留的是打开
@@ -523,9 +550,10 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
           // 以调度防抖草稿保存。
           if (_textController.value != value) {
             _textController.value = value;
+            _restoreInlineReferenceState(references);
             _onTextChanged(value.text);
           }
-          _handleSubmitted(value.text);
+          _handleSubmitted(_serializedEditorText);
         },
       ),
     ).whenComplete(() {

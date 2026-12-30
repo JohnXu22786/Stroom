@@ -552,6 +552,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
   /// The original attachments of the message being edited.
   List<Attachment>? _editingMessageAttachments;
   List<String> _editingReferencedSkillIds = const [];
+  List<InlineMessageReference> _editingInlineReferences = const [];
   Map<String, String> _editingReferencedSkillNames = const {};
   Map<String, String> _editingManualSkillContentSnapshots = const {};
   List<String> _editingReferencedToolNames = const [];

@@ -176,6 +176,7 @@ extension _ChatPageEditingExt on _ChatPageState {
       _editingMessageText = msg.content;
       _editingMessageAttachments = msg.attachments;
       _editingReferencedSkillIds = msg.referencedSkillIds;
+      _editingInlineReferences = msg.inlineReferences;
       _editingReferencedSkillNames = msg.referencedSkillNames;
       _editingManualSkillContentSnapshots = msg.manualSkillContentSnapshots;
       _editingReferencedToolNames = msg.referencedToolNames;
@@ -198,6 +199,7 @@ extension _ChatPageEditingExt on _ChatPageState {
     Map<String, String> skillNames,
     List<String> toolNames,
     Map<String, String> skillContentSnapshots,
+    List<InlineMessageReference> inlineReferences,
   ) {
     if (!mounted) return;
     // Clear edit state
@@ -206,6 +208,7 @@ extension _ChatPageEditingExt on _ChatPageState {
       _editingMessageText = null;
       _editingMessageAttachments = null;
       _editingReferencedSkillIds = const [];
+      _editingInlineReferences = const [];
       _editingReferencedSkillNames = const {};
       _editingManualSkillContentSnapshots = const {};
       _editingReferencedToolNames = const [];
@@ -220,6 +223,7 @@ extension _ChatPageEditingExt on _ChatPageState {
       toolNames: toolNames,
       skillContentSnapshots: skillContentSnapshots,
       skillNames: skillNames,
+      inlineReferences: inlineReferences,
     );
   }
 
@@ -230,6 +234,7 @@ extension _ChatPageEditingExt on _ChatPageState {
       _editingMessageText = null;
       _editingMessageAttachments = null;
       _editingReferencedSkillIds = const [];
+      _editingInlineReferences = const [];
       _editingReferencedSkillNames = const {};
       _editingManualSkillContentSnapshots = const {};
       _editingReferencedToolNames = const [];
@@ -245,6 +250,7 @@ extension _ChatPageEditingExt on _ChatPageState {
     List<String> toolNames = const [],
     Map<String, String> skillContentSnapshots = const {},
     Map<String, String> skillNames = const {},
+    List<InlineMessageReference> inlineReferences = const [],
   }) async {
     // Re-entrancy guard: prevent concurrent edit operations (e.g.
     // rapid double-tap on "Send" in edit mode).
@@ -280,6 +286,7 @@ extension _ChatPageEditingExt on _ChatPageState {
           manualSkillContentSnapshots: skillContentSnapshots,
           preservedManualSkillNames: skillNames,
           referencedToolNames: toolNames,
+          inlineReferences: inlineReferences,
           onUserMessageCreated: (id) => replacementUserMessageId = id,
           allowDuringHistoryModification: true,
         );

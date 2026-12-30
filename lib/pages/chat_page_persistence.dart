@@ -307,6 +307,7 @@ extension _ChatPagePersistenceExt on _ChatPageState {
     Map<String, String> manualSkillContentSnapshots = const {},
     Map<String, String> preservedManualSkillNames = const {},
     List<String> referencedToolNames = const [],
+    List<InlineMessageReference> inlineReferences = const [],
     void Function(String messageId)? onUserMessageCreated,
     bool allowDuringHistoryModification = false,
   }) async {
@@ -528,6 +529,7 @@ extension _ChatPagePersistenceExt on _ChatPageState {
           referencedSkillIds: manualSkillIds,
           referencedSkillNames: manualSkillNames,
           referencedToolNames: referencedToolNames,
+          inlineReferences: inlineReferences,
           manualSkillContentSnapshots: {
             for (final id in manualSkillIds)
               if (skillContentSnapshots[id] case final String snapshot)

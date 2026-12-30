@@ -392,7 +392,7 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     if (widget.editingMessageId == null && widget.conversationId != null) {
       _conversationsNotifier.updateDraftInMemory(
         widget.conversationId!,
-        _textController.text,
+        _serializedEditorText,
         draftAttachments: _draftAttachmentSnapshot(),
       );
     }

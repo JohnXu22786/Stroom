@@ -180,6 +180,51 @@ class ChatMessagePart {
   }
 }
 
+class InlineMessageReference {
+  final String id;
+  final String name;
+  final bool skill;
+  final int start;
+  final int end;
+
+  /// Plain text representation used by persistence, requests and clipboard.
+  /// The composer renders the matching occurrence as an atomic icon chip.
+  String get displayText => '@$name';
+
+  const InlineMessageReference({
+    required this.id,
+    required this.name,
+    required this.skill,
+    required this.start,
+    required this.end,
+  });
+
+  Map<String, dynamic> toMap() => {
+    'id': id,
+    'name': name,
+    'skill': skill,
+    'start': start,
+    'end': end,
+  };
+
+  static InlineMessageReference? fromMap(dynamic raw) {
+    if (raw is! Map || raw['id'] is! String || raw['name'] is! String ||
+        raw['skill'] is! bool || raw['start'] is! int || raw['end'] is! int) {
+      return null;
+    }
+    final start = raw['start'] as int;
+    final end = raw['end'] as int;
+    if (start < 0 || end <= start) return null;
+    return InlineMessageReference(
+      id: raw['id'] as String,
+      name: raw['name'] as String,
+      skill: raw['skill'] as bool,
+      start: start,
+      end: end,
+    );
+  }
+}
+
 class ChatMessage {
   final String id;
   final String role; // 'user' | 'assistant'
@@ -214,6 +259,7 @@ class ChatMessage {
   final List<String> referencedSkillIds;
   final Map<String, String> referencedSkillNames;
   final List<String> referencedToolNames;
+  final List<InlineMessageReference> inlineReferences;
 
   /// Escaped skill payloads captured when this user message was sent, keyed by
   /// stable skill ID. Visible message text remains clean; request construction
@@ -267,6 +313,7 @@ class ChatMessage {
     List<String> referencedSkillIds = const [],
     Map<String, String> referencedSkillNames = const {},
     List<String> referencedToolNames = const [],
+    List<InlineMessageReference> inlineReferences = const [],
     Map<String, String> manualSkillContentSnapshots = const {},
     this.reasoningSections,
     this.textSections,
@@ -282,6 +329,7 @@ class ChatMessage {
        referencedSkillIds = referencedSkillIds.toSet().toList(),
        referencedSkillNames = Map.unmodifiable(referencedSkillNames),
        referencedToolNames = referencedToolNames.toSet().toList(),
+       inlineReferences = List.unmodifiable(inlineReferences),
        manualSkillContentSnapshots = Map.unmodifiable(
          manualSkillContentSnapshots,
        );
@@ -676,6 +724,8 @@ class ChatMessage {
         'referencedSkillNames': referencedSkillNames,
       if (referencedToolNames.isNotEmpty)
         'referencedToolNames': referencedToolNames.toSet().toList(),
+      if (inlineReferences.isNotEmpty)
+        'inlineReferences': inlineReferences.map((reference) => reference.toMap()).toList(),
       if (includeSkillContentSnapshots &&
           manualSkillContentSnapshots.isNotEmpty)
         'manualSkillContentSnapshots': manualSkillContentSnapshots,
@@ -861,6 +911,12 @@ class ChatMessage {
                   : const <String>[])
               .toSet()
               .toList(),
+      inlineReferences: (map['inlineReferences'] is List
+          ? (map['inlineReferences'] as List)
+              .map(InlineMessageReference.fromMap)
+              .whereType<InlineMessageReference>()
+              .toList()
+          : const <InlineMessageReference>[]),
       manualSkillContentSnapshots: map['manualSkillContentSnapshots'] is Map
           ? (map['manualSkillContentSnapshots'] as Map).map(
               (key, value) => MapEntry(key.toString(), value.toString()),
@@ -916,6 +972,7 @@ class ChatMessage {
     List<String>? referencedSkillIds,
     Map<String, String>? referencedSkillNames,
     List<String>? referencedToolNames,
+    List<InlineMessageReference>? inlineReferences,
     Map<String, String>? manualSkillContentSnapshots,
     List<String>? reasoningSections,
     List<String>? textSections,
@@ -939,6 +996,7 @@ class ChatMessage {
     referencedSkillIds: referencedSkillIds ?? this.referencedSkillIds,
     referencedSkillNames: referencedSkillNames ?? this.referencedSkillNames,
     referencedToolNames: referencedToolNames ?? this.referencedToolNames,
+    inlineReferences: inlineReferences ?? this.inlineReferences,
     manualSkillContentSnapshots:
         manualSkillContentSnapshots ?? this.manualSkillContentSnapshots,
     reasoningSections: reasoningSections ?? this.reasoningSections,

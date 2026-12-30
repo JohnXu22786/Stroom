@@ -734,6 +734,14 @@ extension _ChatPageModelsExt on _ChatPageState {
       skillIds: composerSkillIds,
       initialDraftText: currentDraftText,
       initialDraftAttachments: currentDraftAttachments,
+      initialDraftInlineReferences: activeId == null
+          ? const []
+          : ref
+                  .read(conversationsProvider)
+                  .where((c) => c.id == activeId)
+                  .firstOrNull
+                  ?.draftInlineReferences ??
+              const [],
       onSend: _onMessageSend,
       canSubmit: () =>
           mounted &&
@@ -752,12 +760,13 @@ extension _ChatPageModelsExt on _ChatPageState {
             !result.failed &&
             result.assistantMessage?.isError != true;
       },
-      onSendWithReferences: (text, attachments, skillIds, toolNames) async {
+      onSendWithReferences: (text, attachments, skillIds, toolNames, inlineReferences) async {
         final result = await _onMessageSend(
           text,
           attachments,
           manualSkillIds: skillIds,
           referencedToolNames: toolNames,
+          inlineReferences: inlineReferences,
         );
         return result != null &&
             !result.cancelled &&
@@ -790,6 +799,7 @@ extension _ChatPageModelsExt on _ChatPageState {
       editingMessageText: _editingMessageText,
       editingMessageAttachments: _editingMessageAttachments,
       editingReferencedSkillIds: _editingReferencedSkillIds,
+      editingInlineReferences: _editingInlineReferences,
       editingReferencedSkillNames: _editingReferencedSkillNames,
       editingManualSkillContentSnapshots: _editingManualSkillContentSnapshots,
       editingReferencedToolNames: _editingReferencedToolNames,

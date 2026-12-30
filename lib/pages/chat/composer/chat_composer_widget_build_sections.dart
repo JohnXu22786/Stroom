@@ -348,7 +348,7 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                     _savingImages.isEmpty &&
                     _pendingAttachmentImports.isEmpty &&
                     (hasText || hasAttachments)
-                ? () => _handleSubmitted(_textController.text)
+                ? () => _handleSubmitted(_serializedEditorText)
                 : null,
           ),
       ],
@@ -597,6 +597,7 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                 child: Center(
                   child: TextField(
                     key: _inputTextFieldKey,
+                    contextMenuBuilder: _buildInlineMentionContextMenu,
                     controller: _textController,
                     focusNode: _focusNode,
                     readOnly: _sendingSkillMessage,
@@ -626,6 +627,7 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     }
     return TextField(
       key: _inputTextFieldKey,
+      contextMenuBuilder: _buildInlineMentionContextMenu,
       controller: _textController,
       focusNode: _focusNode,
       readOnly: _sendingSkillMessage,
@@ -690,7 +692,7 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
               onTap: isStreaming
                   ? widget.onStop
                   : enabled
-                  ? () => _handleSubmitted(_textController.text)
+                  ? () => _handleSubmitted(_serializedEditorText)
                   : null,
               child: Center(
                 child: Container(

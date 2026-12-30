@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart'
     show kIsWeb, listEquals, visibleForTesting;
@@ -61,12 +60,122 @@ const chatComposerTapRegionGroupId = ValueKey('chat-composer-tap-region');
   String text,
   int caret,
 ) {
-  if (caret < 0 || caret > text.length) return null;
-  final beforeCaret = text.substring(0, caret);
-  final match = RegExp(r'(?:^|\s)@([\w.-]*)$').firstMatch(beforeCaret);
-  if (match == null) return null;
-  final query = match.group(1) ?? '';
-  return (query: query, start: caret - query.length - 1, end: caret);
+  if (caret <= 0 || caret > text.length) return null;
+  final at = text.lastIndexOf('@', caret - 1);
+  if (at < 0) return null;
+  // Chinese and other non-ASCII text may directly precede a mention. Keep
+  // email addresses and identifier-like embedded @ signs literal.
+  if (at > 0 && RegExp(r'[A-Za-z0-9_.+-]').hasMatch(text[at - 1])) {
+    return null;
+  }
+  final query = text.substring(at + 1, caret);
+  if (!RegExp(r'^[\p{L}\p{N}_.-]*$', unicode: true).hasMatch(query)) {
+    return null;
+  }
+  return (query: query, start: at, end: caret);
+}
+
+typedef _ComposerInlineReference = ({
+  String id,
+  String name,
+  bool skill,
+  int start,
+  int end,
+});
+
+typedef _InlineEditorSnapshot = ({
+  String text,
+  TextSelection selection,
+  List<_ComposerInlineReference> references,
+  List<String> skillIds,
+  List<String> toolNames,
+  Map<String, String> skillNames,
+  Map<String, String> skillSnapshots,
+});
+
+class _InlineMentionController extends TextEditingController {
+  _InlineMentionController(this.references);
+
+  final List<_ComposerInlineReference> Function() references;
+
+  @override
+  TextSpan buildTextSpan({
+    required BuildContext context,
+    TextStyle? style,
+    required bool withComposing,
+  }) {
+    const objectReplacement = '\uFFFC';
+    final value = text;
+    final refs =
+        references()
+            .where(
+              (ref) =>
+                  ref.start >= 0 &&
+                  ref.end == ref.start + 1 &&
+                  ref.end <= value.length &&
+                  value.substring(ref.start, ref.end) == objectReplacement,
+            )
+            .toList()
+          ..sort((a, b) => a.start.compareTo(b.start));
+    if (refs.isEmpty) {
+      return super.buildTextSpan(
+        context: context,
+        style: style,
+        withComposing: withComposing,
+      );
+    }
+    final spans = <InlineSpan>[];
+    var cursor = 0;
+    for (final ref in refs) {
+      if (ref.start < cursor) continue;
+      if (ref.start > cursor)
+        spans.add(TextSpan(text: value.substring(cursor, ref.start)));
+      final color = ref.skill
+          ? Theme.of(context).colorScheme.primary
+          : const Color(0xFF16A893);
+      spans.add(
+        WidgetSpan(
+          alignment: PlaceholderAlignment.middle,
+          child: Container(
+            key: ValueKey('inline-reference-${ref.id}-${ref.start}'),
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: .12),
+              borderRadius: BorderRadius.circular(7),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  ref.skill ? Icons.auto_awesome : Icons.build_outlined,
+                  size: 14,
+                  color: color,
+                ),
+                const SizedBox(width: 3),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 180),
+                  child: Text(
+                    ref.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: color,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      cursor = ref.end;
+    }
+    if (cursor < value.length)
+      spans.add(TextSpan(text: value.substring(cursor)));
+    return TextSpan(style: style, children: spans);
+  }
 }
 
 class ChatComposerWidget extends ConsumerStatefulWidget {
@@ -82,6 +191,7 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
     List<Attachment> attachments,
     List<String> skillIds,
     List<String> toolNames,
+    List<InlineMessageReference> inlineReferences,
   )?
   onSendWithReferences;
 
@@ -110,6 +220,7 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
   /// 恢复）。图片附件带预压缩 base64（发送零等待），文件附件只带
   /// 引用（恢复时重新读取编码）。
   final List<Attachment> initialDraftAttachments;
+  final List<InlineMessageReference> initialDraftInlineReferences;
   final ValueChanged<List<String>>? onModelsReordered;
   final ValueChanged<List<String>>? onModelIdentitiesReordered;
   final List<ReasoningParam> reasoningParams;
@@ -126,6 +237,7 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
   /// in the pending area so the user can see, add, or remove them.
   final List<Attachment>? editingMessageAttachments;
   final List<String> editingReferencedSkillIds;
+  final List<InlineMessageReference> editingInlineReferences;
   final Map<String, String> editingReferencedSkillNames;
   final List<String> editingReferencedToolNames;
   final Map<String, String> editingManualSkillContentSnapshots;
@@ -147,6 +259,7 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
     Map<String, String> skillNames,
     List<String> toolNames,
     Map<String, String> skillContentSnapshots,
+    List<InlineMessageReference> inlineReferences,
   )?
   onEditSendWithReferences;
 
@@ -191,6 +304,7 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
     this.testCameraPicker,
     this.testCameraSessions,
     this.initialDraftAttachments = const [],
+    this.initialDraftInlineReferences = const [],
     this.onModelsReordered,
     this.onModelIdentitiesReordered,
     this.reasoningParams = const [],
@@ -199,6 +313,7 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
     this.editingMessageText,
     this.editingMessageAttachments,
     this.editingReferencedSkillIds = const [],
+    this.editingInlineReferences = const [],
     this.editingReferencedSkillNames = const {},
     this.editingReferencedToolNames = const [],
     this.editingManualSkillContentSnapshots = const {},
@@ -233,7 +348,14 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     with WidgetsBindingObserver {
   late final ConversationsNotifier _conversationsNotifier;
   final _savingImages = <String, ({Completer<void> token, Uint8List bytes})>{};
-  final _textController = TextEditingController();
+  late final _InlineMentionController _textController =
+      _InlineMentionController(() => _inlineReferences);
+  final List<_InlineEditorSnapshot> _undoStack = [];
+  final List<_InlineEditorSnapshot> _redoStack = [];
+  TextSelection _previousInlineSelection = const TextSelection.collapsed(
+    offset: 0,
+  );
+  bool _restoringEditorSnapshot = false;
   final _inputTextFieldKey = GlobalKey();
   final _composerSurfaceKey = GlobalKey(debugLabel: 'chat composer surface');
   final _focusNode = FocusNode();
@@ -259,6 +381,8 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   }
 
   final List<Attachment> _pendingAttachments = [];
+  final List<_ComposerInlineReference> _inlineReferences = [];
+  String _previousInlineText = '';
   List<String> _selectedSkillIds = const [];
   final Map<String, String> _skillNames = {};
   final Map<String, String> _selectedSkillContentSnapshots = {};
@@ -303,6 +427,413 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     });
   }
 
+  static const String _inlineMentionObject = '\uFFFC';
+
+  String get _serializedEditorText {
+    final current = _textController.text;
+    final references = _inlineReferences.toList()
+      ..sort((a, b) => b.start.compareTo(a.start));
+    var result = current;
+    for (final reference in references) {
+      if (reference.start >= 0 &&
+          reference.end <= result.length &&
+          result.substring(reference.start, reference.end) ==
+              _inlineMentionObject) {
+        result = result.replaceRange(
+          reference.start,
+          reference.end,
+          '@${reference.name}',
+        );
+      }
+    }
+    return result;
+  }
+
+  String _serializeEditorRange(int start, int end) {
+    final refs = _inlineReferences.toList()
+      ..sort((a, b) => a.start.compareTo(b.start));
+    final text = _textController.text;
+    final output = StringBuffer();
+    var cursor = start;
+    for (final ref in refs) {
+      if (ref.end <= start || ref.end <= cursor || ref.start >= end) continue;
+      final beforeEnd = ref.start.clamp(cursor, end).toInt();
+      if (beforeEnd > cursor) output.write(text.substring(cursor, beforeEnd));
+      output.write('@${ref.name}');
+      cursor = ref.end.clamp(start, end).toInt();
+    }
+    if (cursor < end) output.write(text.substring(cursor, end));
+    return output.toString();
+  }
+
+  void _cutInlineSelection() {
+    final selection = _textController.selection;
+    if (!selection.isValid || selection.isCollapsed) return;
+    final overlapping = _inlineReferences
+        .where(
+          (reference) =>
+              selection.start < reference.end &&
+              selection.end > reference.start,
+        )
+        .toList();
+    if (overlapping.isEmpty) return;
+    unawaited(
+      Clipboard.setData(
+        ClipboardData(
+          text: _serializeEditorRange(selection.start, selection.end),
+        ),
+      ),
+    );
+    var start = selection.start;
+    var end = selection.end;
+    for (final reference in overlapping) {
+      start = start < reference.start ? start : reference.start;
+      end = end > reference.end ? end : reference.end;
+    }
+    _textController.value = TextEditingValue(
+      text: _textController.text.replaceRange(start, end, ''),
+      selection: TextSelection.collapsed(offset: start),
+    );
+    for (final reference in overlapping) {
+      if (_inlineReferences.any((candidate) => candidate.id == reference.id))
+        continue;
+      if (reference.skill) {
+        _setSelectedSkillIds(
+          _selectedSkillIds.where((id) => id != reference.id).toList(),
+        );
+        _selectedSkillContentSnapshots.remove(reference.id);
+      } else {
+        _setSelectedToolNames(
+          _selectedToolNames.where((name) => name != reference.id).toList(),
+        );
+      }
+    }
+    _onTextChanged(_textController.text);
+  }
+
+  void _replaceReferencesWithPlainText(
+    List<_ComposerInlineReference> references,
+  ) {
+    if (references.isEmpty) return;
+    var text = _textController.text;
+    final oldSelection = _textController.selection;
+    final ascending = references.toList()
+      ..sort((a, b) => a.start.compareTo(b.start));
+    int mapOffset(int offset) {
+      var shift = 0;
+      for (final reference in ascending) {
+        final replacementLength = '@${reference.name}'.length;
+        if (offset <= reference.start) return offset + shift;
+        if (offset < reference.end) {
+          return reference.start + shift + replacementLength;
+        }
+        shift += replacementLength - (reference.end - reference.start);
+      }
+      return offset + shift;
+    }
+
+    final selection = oldSelection.isValid
+        ? TextSelection(
+            baseOffset: mapOffset(oldSelection.baseOffset),
+            extentOffset: mapOffset(oldSelection.extentOffset),
+            affinity: oldSelection.affinity,
+            isDirectional: oldSelection.isDirectional,
+          )
+        : TextSelection.collapsed(offset: text.length);
+    final sorted = references.toList()
+      ..sort((a, b) => b.start.compareTo(a.start));
+    for (final reference in sorted) {
+      if (reference.start >= 0 &&
+          reference.end <= text.length &&
+          text.substring(reference.start, reference.end) ==
+              _inlineMentionObject) {
+        text = text.replaceRange(
+          reference.start,
+          reference.end,
+          '@${reference.name}',
+        );
+      }
+    }
+    final removedIds = references.map((reference) => reference.id).toSet();
+    _inlineReferences.removeWhere(
+      (reference) => removedIds.contains(reference.id),
+    );
+    _previousInlineText = text;
+    _textController.value = TextEditingValue(text: text, selection: selection);
+    _scheduleDraftSave();
+  }
+
+  Widget _buildInlineMentionContextMenu(
+    BuildContext context,
+    EditableTextState editableTextState,
+  ) {
+    final selection = _textController.selection;
+    final intersectsReference =
+        selection.isValid &&
+        !selection.isCollapsed &&
+        _inlineReferences.any(
+          (reference) =>
+              selection.start < reference.end &&
+              selection.end > reference.start,
+        );
+    final items = editableTextState.contextMenuButtonItems.map((item) {
+      if (!intersectsReference ||
+          (item.type != ContextMenuButtonType.copy &&
+              item.type != ContextMenuButtonType.cut)) {
+        return item;
+      }
+      return ContextMenuButtonItem(
+        type: item.type,
+        onPressed: () {
+          unawaited(
+            Clipboard.setData(
+              ClipboardData(
+                text: _serializeEditorRange(selection.start, selection.end),
+              ),
+            ),
+          );
+          if (item.type == ContextMenuButtonType.cut) {
+            _cutInlineSelection();
+          }
+          editableTextState.hideToolbar();
+        },
+      );
+    }).toList();
+    return AdaptiveTextSelectionToolbar.buttonItems(
+      anchors: editableTextState.contextMenuAnchors,
+      buttonItems: items,
+    );
+  }
+
+  void _restoreInlineReferenceState(
+    List<InlineMessageReference> references, {
+    bool notifyController = true,
+    bool mergeSelections = false,
+  }) {
+    var restoredText = _textController.text;
+    final converted = <_ComposerInlineReference>[];
+    var delta = 0;
+    final orderedReferences = references.toList()
+      ..sort((a, b) => a.start.compareTo(b.start));
+    final replacements = <InlineMessageReference>[];
+    for (final reference in orderedReferences) {
+      final start = reference.start;
+      final end = reference.end;
+      if (start < 0 || end > _textController.text.length || end <= start)
+        continue;
+      final token = _textController.text.substring(start, end);
+      final legacyToken = reference.skill
+          ? '✧ ${reference.name}'
+          : '⚒ ${reference.name}';
+      if (token != reference.displayText && token != legacyToken) continue;
+      final internalStart = start - delta;
+      converted.add((
+        id: reference.id,
+        name: reference.name,
+        skill: reference.skill,
+        start: internalStart,
+        end: internalStart + 1,
+      ));
+      replacements.add(reference);
+      delta += end - start - 1;
+    }
+    for (final reference in replacements.reversed) {
+      restoredText = restoredText.replaceRange(
+        reference.start,
+        reference.end,
+        _inlineMentionObject,
+      );
+    }
+    _inlineReferences
+      ..clear()
+      ..addAll(converted);
+    if (restoredText != _textController.text) {
+      _previousInlineText = restoredText;
+      _textController.value = TextEditingValue(
+        text: restoredText,
+        selection: TextSelection.collapsed(offset: restoredText.length),
+      );
+    }
+    _selectedSkillIds = {
+      if (mergeSelections) ..._selectedSkillIds,
+      ..._inlineReferences
+          .where((reference) => reference.skill)
+          .map((reference) => reference.id),
+    }.toList();
+    _selectedToolNames = {
+      if (mergeSelections) ..._selectedToolNames,
+      ..._inlineReferences
+          .where((reference) => !reference.skill)
+          .map((reference) => reference.id),
+    }.toList();
+    for (final reference in _inlineReferences.where(
+      (reference) => reference.skill,
+    )) {
+      _skillNames[reference.id] = reference.name;
+    }
+    _previousInlineText = _textController.text;
+    _previousInlineSelection = _textController.selection;
+    if (notifyController) _textController.value = _textController.value;
+  }
+
+  _InlineEditorSnapshot _captureInlineEditorSnapshot() => (
+    text: _textController.text,
+    selection: _textController.selection,
+    references: List.of(_inlineReferences),
+    skillIds: List.of(_selectedSkillIds),
+    toolNames: List.of(_selectedToolNames),
+    skillNames: Map.of(_skillNames),
+    skillSnapshots: Map.of(_selectedSkillContentSnapshots),
+  );
+
+  void _restoreInlineEditorSnapshot(_InlineEditorSnapshot snapshot) {
+    _restoringEditorSnapshot = true;
+    _inlineReferences
+      ..clear()
+      ..addAll(snapshot.references);
+    _selectedSkillIds = List.of(snapshot.skillIds);
+    _selectedToolNames = List.of(snapshot.toolNames);
+    _skillNames
+      ..clear()
+      ..addAll(snapshot.skillNames);
+    _selectedSkillContentSnapshots
+      ..clear()
+      ..addAll(snapshot.skillSnapshots);
+    _previousInlineText = snapshot.text;
+    _previousInlineSelection = snapshot.selection;
+    _textController.value = TextEditingValue(
+      text: snapshot.text,
+      selection: snapshot.selection,
+    );
+    _restoringEditorSnapshot = false;
+    if (mounted) setState(() {});
+  }
+
+  bool _undoInlineEdit({required bool redo}) {
+    final source = redo ? _redoStack : _undoStack;
+    final destination = redo ? _undoStack : _redoStack;
+    if (source.isEmpty) return false;
+    destination.add(_captureInlineEditorSnapshot());
+    final snapshot = source.removeLast();
+    _restoreInlineEditorSnapshot(snapshot);
+    return true;
+  }
+
+  bool _restoreNativeUndoSnapshot(String nextText) {
+    final undoIndex = _undoStack.lastIndexWhere(
+      (snapshot) => snapshot.text == nextText,
+    );
+    if (undoIndex >= 0) {
+      final current = _captureInlineEditorSnapshot();
+      _redoStack.add(current);
+      final snapshot = _undoStack[undoIndex];
+      _undoStack.removeRange(undoIndex, _undoStack.length);
+      _restoreInlineEditorSnapshot(snapshot);
+      return true;
+    }
+    final redoIndex = _redoStack.lastIndexWhere(
+      (snapshot) => snapshot.text == nextText,
+    );
+    if (redoIndex >= 0) {
+      final current = _captureInlineEditorSnapshot();
+      _undoStack.add(current);
+      final snapshot = _redoStack[redoIndex];
+      _redoStack.removeRange(redoIndex, _redoStack.length);
+      _restoreInlineEditorSnapshot(snapshot);
+      return true;
+    }
+    return false;
+  }
+
+  List<InlineMessageReference> get _inlineReferenceSnapshot {
+    final leadingTrim =
+        _serializedEditorText.length - _serializedEditorText.trimLeft().length;
+    return _untrimmedInlineReferenceRanges
+        .map(
+          (reference) => InlineMessageReference(
+            id: reference.id,
+            name: reference.name,
+            skill: reference.skill,
+            start: reference.start - leadingTrim,
+            end: reference.end - leadingTrim,
+          ),
+        )
+        .where((reference) => reference.start >= 0)
+        .toList(growable: false);
+  }
+
+  List<InlineMessageReference> get _untrimmedInlineReferenceRanges {
+    final current = _textController.text;
+    final refs = _inlineReferences.toList()
+      ..sort((a, b) => a.start.compareTo(b.start));
+    var expansion = 0;
+    final output = <InlineMessageReference>[];
+    for (final reference in refs) {
+      final start = reference.start + expansion;
+      final end = start + '@${reference.name}'.length;
+      if (start >= 0 &&
+          reference.end <= current.length &&
+          current.substring(reference.start, reference.end) ==
+              _inlineMentionObject) {
+        output.add(
+          InlineMessageReference(
+            id: reference.id,
+            name: reference.name,
+            skill: reference.skill,
+            start: start,
+            end: end,
+          ),
+        );
+      }
+      expansion +=
+          '@${reference.name}'.length - (reference.end - reference.start);
+    }
+    return output;
+  }
+
+  List<InlineMessageReference> _mapInlineReferencesThroughEdit(
+    String oldText,
+    String newText,
+    List<InlineMessageReference> references,
+  ) {
+    var prefix = 0;
+    final limit = oldText.length < newText.length
+        ? oldText.length
+        : newText.length;
+    while (prefix < limit &&
+        oldText.codeUnitAt(prefix) == newText.codeUnitAt(prefix)) {
+      prefix++;
+    }
+    var oldSuffix = oldText.length;
+    var newSuffix = newText.length;
+    while (oldSuffix > prefix &&
+        newSuffix > prefix &&
+        oldText.codeUnitAt(oldSuffix - 1) ==
+            newText.codeUnitAt(newSuffix - 1)) {
+      oldSuffix--;
+      newSuffix--;
+    }
+    final delta = newSuffix - oldSuffix;
+    return references
+        .map((reference) {
+          if (oldSuffix <= reference.start) {
+            return InlineMessageReference(
+              id: reference.id,
+              name: reference.name,
+              skill: reference.skill,
+              start: reference.start + delta,
+              end: reference.end + delta,
+            );
+          }
+          return reference;
+        })
+        .where(
+          (reference) =>
+              prefix >= reference.end || oldSuffix <= reference.start,
+        )
+        .toList(growable: false);
+  }
+
   void _setSelectedSkillIds(List<String> ids) {
     if (!mounted) return;
     final selected = ids.toSet().toList();
@@ -319,15 +850,41 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     setState(() => _selectedToolNames = names.toSet().toList());
   }
 
-  void _finishMentionSelection() {
+  void _finishMentionSelection(
+    _ReferenceItem item, {
+    required _InlineEditorSnapshot undoSnapshot,
+  }) {
     final value = _textController.value;
     final start = _mentionStartOffset;
     final end = _mentionEndOffset;
-    if (start != null && end != null && end <= value.text.length) {
-      final text = value.text.replaceRange(start, end, '');
+    final safeCaret = value.selection.isValid
+        ? value.selection.extentOffset.clamp(0, value.text.length)
+        : value.text.length;
+    final replacementStart = start ?? safeCaret;
+    final replacementEnd = end ?? safeCaret;
+    if (replacementEnd <= value.text.length) {
+      _undoStack.add(undoSnapshot);
+      _redoStack.clear();
+      final display = _inlineMentionObject;
+      final text = value.text.replaceRange(
+        replacementStart,
+        replacementEnd,
+        display,
+      );
+      _inlineReferences.add((
+        id: item.id,
+        name: item.name,
+        skill: item.skill,
+        start: replacementStart,
+        end: replacementStart + 1,
+      ));
+      _previousInlineText = text;
+      _previousInlineSelection = TextSelection.collapsed(
+        offset: replacementStart + 1,
+      );
       _textController.value = TextEditingValue(
         text: text,
-        selection: TextSelection.collapsed(offset: start),
+        selection: TextSelection.collapsed(offset: replacementStart + 1),
       );
       _onTextChanged(text);
     }
@@ -531,6 +1088,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     _conversationsNotifier = ref.read(conversationsProvider.notifier);
     _focusNode.addListener(_onComposerFocusChanged);
     _composerFocusScopeNode.addListener(_onComposerFocusChanged);
+    _textController.addListener(_syncInlineReferenceRanges);
     _textController.addListener(_syncMentionPanelFromController);
     if (widget.skillIds.isNotEmpty) {
       unawaited(_loadMentionSkillCatalog());
@@ -552,6 +1110,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     if (widget.initialDraftText.isNotEmpty) {
       _textController.text = widget.initialDraftText;
       _lastSavedDraft = widget.initialDraftText;
+      _restoreInlineReferenceState(widget.initialDraftInlineReferences);
     }
     _lastHadText = _textController.text.trim().isNotEmpty;
 
@@ -572,6 +1131,10 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
         widget.editingManualSkillContentSnapshots,
       );
       _textController.text = widget.editingMessageText!;
+      _restoreInlineReferenceState(
+        widget.editingInlineReferences,
+        mergeSelections: true,
+      );
       _lastSavedDraft = widget.editingMessageText!;
       _lastHadText = widget.editingMessageText!.trim().isNotEmpty;
       _loadEditingAttachments(widget.editingMessageAttachments);
@@ -583,6 +1146,47 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     }
 
     _focusNode.onKeyEvent = (node, event) {
+      if (event is KeyDownEvent &&
+          (HardwareKeyboard.instance.isControlPressed ||
+              HardwareKeyboard.instance.isMetaPressed)) {
+        if (event.logicalKey == LogicalKeyboardKey.keyZ) {
+          return _undoInlineEdit(redo: HardwareKeyboard.instance.isShiftPressed)
+              ? KeyEventResult.handled
+              : KeyEventResult.ignored;
+        }
+        if (event.logicalKey == LogicalKeyboardKey.keyY) {
+          return _undoInlineEdit(redo: true)
+              ? KeyEventResult.handled
+              : KeyEventResult.ignored;
+        }
+      }
+      if (event is KeyDownEvent &&
+          (HardwareKeyboard.instance.isControlPressed ||
+              HardwareKeyboard.instance.isMetaPressed) &&
+          (event.logicalKey == LogicalKeyboardKey.keyX ||
+              event.logicalKey == LogicalKeyboardKey.keyC) &&
+          _textController.selection.isValid &&
+          !_textController.selection.isCollapsed) {
+        final selected = _textController.selection;
+        final overlappingReference = _inlineReferences.any(
+          (reference) =>
+              selected.start < reference.end && selected.end > reference.start,
+        );
+        if (overlappingReference) {
+          unawaited(
+            Clipboard.setData(
+              ClipboardData(
+                text: _serializeEditorRange(selected.start, selected.end),
+              ),
+            ),
+          );
+          if (event.logicalKey == LogicalKeyboardKey.keyC) {
+            return KeyEventResult.handled;
+          }
+          _cutInlineSelection();
+          return KeyEventResult.handled;
+        }
+      }
       if (_mentionPanelOpen && event is KeyDownEvent) {
         if (event.logicalKey == LogicalKeyboardKey.escape) {
           _dismissReferenceChooser();
@@ -603,6 +1207,12 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
             return KeyEventResult.handled;
           }
         }
+      }
+      if (event is KeyDownEvent &&
+          (event.logicalKey == LogicalKeyboardKey.backspace ||
+              event.logicalKey == LogicalKeyboardKey.delete) &&
+          _deleteInlineReferenceForKey(event.logicalKey)) {
+        return KeyEventResult.handled;
       }
       if (event is KeyDownEvent &&
           event.logicalKey == LogicalKeyboardKey.backspace &&
@@ -642,13 +1252,136 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
           final streamingConvs = ref.read(streamingConversationsProvider);
           if (widget.conversationId == null ||
               !streamingConvs.contains(widget.conversationId)) {
-            _handleSubmitted(_textController.text);
+            _handleSubmitted(_serializedEditorText);
           }
           return KeyEventResult.handled;
         }
       }
       return KeyEventResult.ignored;
     };
+  }
+
+  void _syncInlineReferenceRanges() {
+    final next = _textController.text;
+    if (_restoringEditorSnapshot) return;
+    if (next == _previousInlineText) {
+      _previousInlineSelection = _textController.selection;
+      return;
+    }
+    if (_restoreNativeUndoSnapshot(next)) return;
+    _undoStack.add((
+      text: _previousInlineText,
+      selection: _previousInlineSelection,
+      references: List.of(_inlineReferences),
+      skillIds: List.of(_selectedSkillIds),
+      toolNames: List.of(_selectedToolNames),
+      skillNames: Map.of(_skillNames),
+      skillSnapshots: Map.of(_selectedSkillContentSnapshots),
+    ));
+    if (_undoStack.length > 100) _undoStack.removeAt(0);
+    _redoStack.clear();
+    var prefix = 0;
+    final limit = next.length < _previousInlineText.length
+        ? next.length
+        : _previousInlineText.length;
+    while (prefix < limit &&
+        next.codeUnitAt(prefix) == _previousInlineText.codeUnitAt(prefix)) {
+      prefix++;
+    }
+    var oldSuffix = _previousInlineText.length;
+    var newSuffix = next.length;
+    while (oldSuffix > prefix &&
+        newSuffix > prefix &&
+        _previousInlineText.codeUnitAt(oldSuffix - 1) ==
+            next.codeUnitAt(newSuffix - 1)) {
+      oldSuffix--;
+      newSuffix--;
+    }
+    final delta = newSuffix - oldSuffix;
+    var removedReference = false;
+    final removedSkillIds = <String>{};
+    final removedToolNames = <String>{};
+    for (var i = _inlineReferences.length - 1; i >= 0; i--) {
+      final ref = _inlineReferences[i];
+      if (oldSuffix <= ref.start) {
+        _inlineReferences[i] = (
+          id: ref.id,
+          name: ref.name,
+          skill: ref.skill,
+          start: ref.start + delta,
+          end: ref.end + delta,
+        );
+      } else if (prefix >= ref.end) {
+        continue;
+      } else {
+        _inlineReferences.removeAt(i);
+        removedReference = true;
+        if (ref.skill) {
+          removedSkillIds.add(ref.id);
+        } else {
+          removedToolNames.add(ref.id);
+        }
+      }
+    }
+    _selectedSkillIds = _selectedSkillIds.where((id) {
+      final wasRemoved = removedSkillIds.contains(id);
+      final stillReferenced = _inlineReferences.any(
+        (reference) => reference.skill && reference.id == id,
+      );
+      if (wasRemoved && !stillReferenced) {
+        _selectedSkillContentSnapshots.remove(id);
+      }
+      return !wasRemoved || stillReferenced;
+    }).toList();
+    _selectedToolNames = _selectedToolNames
+        .where(
+          (name) =>
+              !removedToolNames.contains(name) ||
+              _inlineReferences.any(
+                (reference) => !reference.skill && reference.id == name,
+              ),
+        )
+        .toList();
+    _previousInlineText = next;
+    _previousInlineSelection = _textController.selection;
+    if (removedReference && mounted) setState(() {});
+  }
+
+  bool _deleteInlineReferenceForKey(LogicalKeyboardKey key) {
+    final selection = _textController.selection;
+    if (!selection.isValid) return false;
+    final start = selection.start;
+    final end = selection.end;
+    final ref = _inlineReferences.where((candidate) {
+      if (start != end) return start < candidate.end && end > candidate.start;
+      if (key == LogicalKeyboardKey.backspace) {
+        return start > candidate.start && start <= candidate.end;
+      }
+      if (key == LogicalKeyboardKey.delete) {
+        return start >= candidate.start && start < candidate.end;
+      }
+      return false;
+    }).firstOrNull;
+    if (ref == null) return false;
+    _textController.value = TextEditingValue(
+      text: _textController.text.replaceRange(ref.start, ref.end, ''),
+      selection: TextSelection.collapsed(offset: ref.start),
+    );
+    final stillReferenced = _inlineReferences.any(
+      (reference) => reference.id == ref.id && reference.skill == ref.skill,
+    );
+    if (!stillReferenced && ref.skill) {
+      _setSelectedSkillIds(
+        _selectedSkillIds.where((value) => value != ref.id).toList(),
+      );
+      _selectedSkillContentSnapshots.remove(ref.id);
+    } else if (!stillReferenced) {
+      _setSelectedToolNames(
+        _selectedToolNames.where((value) => value != ref.id).toList(),
+      );
+    }
+    _onTextChanged(_textController.text);
+    return true;
   }
 
   void _onComposerFocusChanged() {
@@ -662,6 +1395,11 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
         oldWidget.assistantId != widget.assistantId) {
       _selectedSkillIds = const [];
       _selectedToolNames = const [];
+      if (oldWidget.conversationId == widget.conversationId) {
+        _inlineReferences.clear();
+      }
+      _undoStack.clear();
+      _redoStack.clear();
       _skillNames.clear();
       _selectedSkillContentSnapshots.clear();
       _dismissReferenceChooser();
@@ -669,6 +1407,14 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
       _selectedSkillIds = _selectedSkillIds
           .where(widget.skillIds.contains)
           .toList();
+      _replaceReferencesWithPlainText(
+        _inlineReferences
+            .where(
+              (reference) =>
+                  reference.skill && !widget.skillIds.contains(reference.id),
+            )
+            .toList(),
+      );
       _selectedSkillContentSnapshots.removeWhere(
         (id, _) => !widget.skillIds.contains(id),
       );
@@ -699,6 +1445,9 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     // text field with the new message text and pre-populate attachments.
     // If edit was cancelled (editingMessageId became null), clear everything.
     if (oldWidget.editingMessageId != widget.editingMessageId) {
+      _inlineReferences.clear();
+      _undoStack.clear();
+      _redoStack.clear();
       _draftTimer?.cancel();
       if (widget.editingMessageId != null &&
           widget.editingMessageText != null) {
@@ -723,6 +1472,10 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
           ..clear()
           ..addAll(widget.editingManualSkillContentSnapshots);
         _textController.text = widget.editingMessageText!;
+        _restoreInlineReferenceState(
+          widget.editingInlineReferences,
+          mergeSelections: true,
+        );
         _lastSavedDraft = widget.editingMessageText!;
         _lastHadText = widget.editingMessageText!.trim().isNotEmpty;
         // Auto-focus the text field so keyboard appears on mobile
@@ -807,8 +1560,10 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
         // 快照旧内容；且不能在 didUpdateWidget（构建阶段）同步修改
         // provider（Riverpod 调试断言），推迟到帧后执行。
         final oldConvId = oldWidget.conversationId;
-        final oldTextSnapshot = _textController.text;
+        final oldTextSnapshot = _serializedEditorText;
         final oldAttsSnapshot = _draftAttachmentSnapshot(oldWidget);
+        final oldInlineReferences = _inlineReferenceSnapshot;
+        _inlineReferences.clear();
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (oldConvId == null) return;
           try {
@@ -818,6 +1573,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
                   oldConvId,
                   oldTextSnapshot,
                   draftAttachments: oldAttsSnapshot,
+                  draftInlineReferences: oldInlineReferences,
                 );
           } catch (e) {
             // 帧后组件可能已销毁：草稿保存 best-effort
@@ -830,6 +1586,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
         // Restore draft for the new conversation
         if (widget.initialDraftText.isNotEmpty) {
           _textController.text = widget.initialDraftText;
+          _restoreInlineReferenceState(widget.initialDraftInlineReferences);
           _lastSavedDraft = widget.initialDraftText;
           _lastHadText = widget.initialDraftText.trim().isNotEmpty;
         } else {
@@ -951,6 +1708,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     _focusNode.onKeyEvent = null;
     _focusNode.removeListener(_onComposerFocusChanged);
     _composerFocusScopeNode.removeListener(_onComposerFocusChanged);
+    _textController.removeListener(_syncInlineReferenceRanges);
     _textController.removeListener(_syncMentionPanelFromController);
     _textController.dispose();
     _focusNode.dispose();
@@ -1080,28 +1838,6 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
                 _buildEditWarningPill(cs: cs, fadingOut: _editWarningFadingOut),
               if (widget.editingMessageId != null)
                 _buildEditModeCapsule(cs: cs),
-              if (_selectedSkillIds.isNotEmpty || _selectedToolNames.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
-                  child: Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
-                    children: [
-                      for (final id in _selectedSkillIds)
-                        _messageReferenceChip(
-                          id: id,
-                          label: _skillNames[id] ?? id,
-                          skill: true,
-                        ),
-                      for (final name in _selectedToolNames)
-                        _messageReferenceChip(
-                          id: name,
-                          label: name,
-                          skill: false,
-                        ),
-                    ],
-                  ),
-                ),
               // ── Input row ──
               _buildInputRow(
                 cs: cs,
@@ -1219,39 +1955,6 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
         return false;
       },
       child: SizeChangedLayoutNotifier(child: composer),
-    );
-  }
-
-  Widget _messageReferenceChip({
-    required String id,
-    required String label,
-    required bool skill,
-  }) {
-    final cs = Theme.of(context).colorScheme;
-    final color = skill ? cs.primary : const Color(0xFF16A893);
-    return InputChip(
-      key: ValueKey('${skill ? 'skill' : 'tool'}-reference-$id'),
-      avatar: Icon(
-        skill ? Icons.auto_awesome : Icons.build_outlined,
-        size: 16,
-        color: color,
-      ),
-      label: Text(label),
-      labelStyle: TextStyle(color: color),
-      backgroundColor: color.withValues(alpha: .12),
-      side: BorderSide.none,
-      deleteIcon: const Icon(Icons.close, size: 16),
-      onDeleted: () {
-        if (skill) {
-          _setSelectedSkillIds(
-            _selectedSkillIds.where((value) => value != id).toList(),
-          );
-        } else {
-          _setSelectedToolNames(
-            _selectedToolNames.where((value) => value != id).toList(),
-          );
-        }
-      },
     );
   }
 }

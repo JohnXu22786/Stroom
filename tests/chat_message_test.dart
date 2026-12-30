@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/models/chat_message.dart';
 import 'package:stroom/models/tool_call.dart';
+import 'package:stroom/providers/conversation_provider.dart';
 
 void main() {
   group('ChatMessage rawRequest/rawResponse', () {
@@ -362,5 +363,45 @@ void main() {
       expect(msg.textSections, ['text2']);
       expect(msg.reasoningSections, ['r1', 'r3']);
     });
+  });
+  test('inline reference identities and offsets round-trip', () {
+    final message = ChatMessage(
+      role: 'user',
+      content: 'Use @Translate now',
+      inlineReferences: const [
+        InlineMessageReference(
+          id: 'skill-translate',
+          name: 'Translate',
+          skill: true,
+          start: 4,
+          end: 14,
+        ),
+      ],
+    );
+    final restored = ChatMessage.fromMap(message.toMap());
+    expect(restored.inlineReferences, hasLength(1));
+    expect(restored.inlineReferences.single.id, 'skill-translate');
+    expect(restored.inlineReferences.single.start, 4);
+    expect(restored.inlineReferences.single.end, 14);
+  });
+
+  test('conversation drafts preserve inline reference offsets', () {
+    final conversation = Conversation(
+      id: 'draft-ref-conversation',
+      title: 'Draft',
+      draftText: 'Use @Translate',
+      draftInlineReferences: const [
+        InlineMessageReference(
+          id: 'skill-translate',
+          name: 'Translate',
+          skill: true,
+          start: 4,
+          end: 14,
+        ),
+      ],
+    );
+    final restored = Conversation.fromMap(conversation.toMap());
+    expect(restored.draftInlineReferences.single.id, 'skill-translate');
+    expect(restored.draftInlineReferences.single.start, 4);
   });
 }

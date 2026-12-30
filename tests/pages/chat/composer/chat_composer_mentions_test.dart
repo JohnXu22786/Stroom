@@ -73,6 +73,12 @@ Widget _composerApp({
     ),
   ],
   String initialText = '',
+  List<InlineMessageReference> initialDraftInlineReferences = const [],
+  String? editingMessageId,
+  String? editingMessageText,
+  List<String> editingReferencedSkillIds = const [],
+  Map<String, String> editingReferencedSkillNames = const {},
+  List<InlineMessageReference> editingInlineReferences = const [],
 }) => ProviderScope(
   overrides: [
     streamingConversationsProvider.overrideWith((ref) => const {}),
@@ -107,9 +113,20 @@ Widget _composerApp({
           assistantId: 'assistant-test',
           skillIds: skillIds,
           initialDraftText: initialText,
+          initialDraftInlineReferences: initialDraftInlineReferences,
+          editingMessageId: editingMessageId,
+          editingMessageText: editingMessageText,
+          editingReferencedSkillIds: editingReferencedSkillIds,
+          editingReferencedSkillNames: editingReferencedSkillNames,
+          editingInlineReferences: editingInlineReferences,
           onSend: (text, attachments) async {},
-          onSendWithReferences: (text, attachments, skills, tools) async =>
-              true,
+          onSendWithReferences: (
+            text,
+            attachments,
+            skills,
+            tools,
+            references,
+          ) async => true,
           onStop: () {},
           onEnabledToolsChanged: (_) {},
           modelNames: const ['model-a'],
@@ -160,6 +177,7 @@ void main() {
     ));
     expect(composerMentionAt('mail me a@b.com', 15), isNull);
     expect(composerMentionAt('use @ as text', 13), isNull);
+    expect(composerMentionAt('你好@tool', 7), (query: 'tool', start: 2, end: 7));
     expect(composerMentionAt('before @tool after', 10), (
       query: 'to',
       start: 7,
@@ -230,7 +248,7 @@ void main() {
     await _captureIfRequested(tester, 'mentions-mobile-360.png');
   });
 
-  testWidgets('keyboard selection creates removable chips and keeps text', (
+  testWidgets('keyboard selection inserts inline references and keeps text', (
     tester,
   ) async {
     await _loadRealFonts(tester);
@@ -254,10 +272,12 @@ void main() {
 
     expect(
       find.byKey(const ValueKey('skill-reference-skill-polish')),
-      findsOneWidget,
+      findsNothing,
     );
-    expect(find.text('Writing Polish'), findsOneWidget);
-    expect(tester.widget<TextField>(input).controller!.text, 'Translate ');
+    expect(
+      tester.widget<TextField>(input).controller!.text,
+      'Translate \uFFFC',
+    );
 
     await tester.enterText(input, 'Translate @read');
     await tester.pump();
@@ -267,9 +287,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.byKey(const ValueKey('tool-reference-read_file')),
-      findsOneWidget,
+      findsNothing,
     );
-    expect(tester.widget<TextField>(input).controller!.text, 'Translate ');
+    expect(
+      tester.widget<TextField>(input).controller!.text,
+      'Translate \uFFFC',
+    );
     await _captureIfRequested(tester, 'mentions-dark-selected.png');
 
     await tester.enterText(input, 'user@example.com');
@@ -291,4 +314,176 @@ void main() {
     expect(find.byKey(const ValueKey('chat-reference-panel')), findsNothing);
     expect(tester.widget<TextField>(input).controller!.text, '@');
   });
+  testWidgets('only the selected same-name occurrence is styled', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _composerApp(brightness: Brightness.light, initialText: 'Translate @'),
+    );
+    final input = find.byType(TextField).first;
+    await tester.tap(input);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+
+    final field = tester.widget<TextField>(input);
+    final controller = field.controller!;
+    final appended = '${controller.text} and @Writing Polish';
+    await tester.enterText(input, appended);
+    await tester.pump();
+    final span = controller.buildTextSpan(
+      context: tester.element(input),
+      style: field.style,
+      withComposing: true,
+    );
+    final children = span.children!;
+    expect(children, hasLength(3));
+    expect(children[1], isA<WidgetSpan>());
+    expect(children[2], isA<TextSpan>());
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+    expect(controller.text, 'Translate \uFFFC');
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyY);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+    expect(controller.text, appended);
+
+    controller.selection = const TextSelection.collapsed(offset: 10);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+    await tester.pump();
+    expect(controller.text, 'Translate  and @Writing Polish');
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+    expect(controller.text, appended);
+    final restoredSpan = controller.buildTextSpan(
+      context: tester.element(input),
+      style: field.style,
+      withComposing: true,
+    );
+    expect(restoredSpan.children![1], isA<WidgetSpan>());
+  });
+  testWidgets(
+    'deleting one occurrence keeps another occurrence selected for send',
+    (tester) async {
+      const text = '@Writing Polish and @Writing Polish';
+      await tester.pumpWidget(
+        _composerApp(
+          brightness: Brightness.light,
+          initialText: text,
+          initialDraftInlineReferences: const [
+            InlineMessageReference(
+              id: 'skill-polish',
+              name: 'Writing Polish',
+              skill: true,
+              start: 0,
+              end: 15,
+            ),
+            InlineMessageReference(
+              id: 'skill-polish',
+              name: 'Writing Polish',
+              skill: true,
+              start: 20,
+              end: 35,
+            ),
+          ],
+        ),
+      );
+      final input = find.byType(TextField).first;
+      final controller = tester.widget<TextField>(input).controller!;
+      await tester.tap(input);
+      controller.selection = const TextSelection.collapsed(offset: 0);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+      await tester.pump();
+      expect(controller.text, ' and \uFFFC');
+      final span = controller.buildTextSpan(
+        context: tester.element(input),
+        style: tester.widget<TextField>(input).style,
+        withComposing: true,
+      );
+      expect(span.children!.whereType<WidgetSpan>(), hasLength(1));
+    },
+  );
+
+  testWidgets(
+    'fullscreen edits keep reference identity after earlier text moves',
+    (tester) async {
+      await tester.pumpWidget(
+        _composerApp(
+          brightness: Brightness.light,
+          initialText: '@Writing Polish',
+          initialDraftInlineReferences: const [
+            InlineMessageReference(
+              id: 'skill-polish',
+              name: 'Writing Polish',
+              skill: true,
+              start: 0,
+              end: 15,
+            ),
+          ],
+        ),
+      );
+      await tester.tap(find.byIcon(Icons.fullscreen));
+      await tester.pumpAndSettle();
+      final dialogInput = find.byType(TextField).last;
+      await tester.enterText(dialogInput, 'Notes: @Writing Polish');
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.close).last);
+      await tester.pumpAndSettle();
+      final input = find.byType(TextField).first;
+      final field = tester.widget<TextField>(input);
+      expect(field.controller!.text, 'Notes: \uFFFC');
+      final span = field.controller!.buildTextSpan(
+        context: tester.element(input),
+        style: field.style,
+        withComposing: true,
+      );
+      expect(span.children!.whereType<WidgetSpan>(), hasLength(1));
+    },
+  );
+
+  testWidgets(
+    'editing a saved reference restores its identity and inline span',
+    (tester) async {
+      const editedText = 'Translate @Writing Polish';
+      const start = 10;
+      const end = 25;
+      await tester.pumpWidget(
+        _composerApp(
+          brightness: Brightness.light,
+          editingMessageId: 'message-to-edit',
+          editingMessageText: editedText,
+          editingReferencedSkillIds: const ['skill-polish'],
+          editingReferencedSkillNames: const {'skill-polish': 'Writing Polish'},
+          editingInlineReferences: const [
+            InlineMessageReference(
+              id: 'skill-polish',
+              name: 'Writing Polish',
+              skill: true,
+              start: start,
+              end: end,
+            ),
+          ],
+        ),
+      );
+      await tester.pump();
+      final input = find.byType(TextField).first;
+      final field = tester.widget<TextField>(input);
+      final span = field.controller!.buildTextSpan(
+        context: tester.element(input),
+        style: field.style,
+        withComposing: true,
+      );
+      expect(field.controller!.text, 'Translate \uFFFC');
+      expect(span.children!.last, isA<WidgetSpan>());
+    },
+  );
 }
