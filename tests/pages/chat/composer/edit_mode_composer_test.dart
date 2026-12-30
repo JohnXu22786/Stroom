@@ -132,6 +132,32 @@ Widget wrapComposerInApp({
 }
 
 void main() {
+  testWidgets('composer clips its rounded content at narrow short heights', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 340));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      wrapComposerInApp(
+        editingMessageId: 'msg-1',
+        editingMessageText: 'draft',
+        showEditWarningOnEntry: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final surface = find.byKey(const ValueKey('chat-composer-surface'));
+    expect(
+      tester
+          .widget<Container>(
+            find.descendant(of: surface, matching: find.byType(Container)).first,
+          )
+          .clipBehavior,
+      Clip.antiAlias,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   // ═══════════════════════════════════════════════════════════
   // Widget tests: UI rendering
   // ═══════════════════════════════════════════════════════════

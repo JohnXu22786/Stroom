@@ -69,6 +69,10 @@ void main() {
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsOneWidget);
+    expect(
+      tester.widget<Dialog>(find.byType(Dialog)).clipBehavior,
+      Clip.antiAlias,
+    );
     expect(find.byTooltip('Close'), findsOneWidget);
     expect(
       tester.getSize(find.byType(Dialog).first).width,

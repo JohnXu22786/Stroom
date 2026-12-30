@@ -150,6 +150,7 @@ class _ActionDialog extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 448, maxHeight: 640),
         backgroundColor: chatActionSurfaceColor(Theme.of(context).colorScheme),
         surfaceTintColor: Colors.transparent,
+        clipBehavior: Clip.antiAlias,
         child: _ActionList(
           title: title,
           excerpt: excerpt,
