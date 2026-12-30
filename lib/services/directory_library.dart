@@ -269,21 +269,58 @@ class DirectoryLibrary<T extends FileRecord> {
   Future<T> save(String folder, String name, String format, Uint8List bytes,
           {Uint8List? sourceText, bool exact = false}) =>
       _run((s) async {
-        final path =
-            await s.write(pathFor(folder, name, format), bytes, exact: exact);
+        final requestedPath = pathFor(folder, name, format);
+        late final String path;
+        String? version;
+        if (!_audio) {
+          path = DirectoryMode.unified && _kind == DirectoryFileKind.text
+              ? await s.writeStandalone(requestedPath, bytes, exact: exact)
+              : await s.write(requestedPath, bytes, exact: exact);
+        } else if (exact) {
+          path = requestedPath;
+          version = await s.writeCreatedWithVersion(
+            path,
+            bytes,
+            DateTime.now(),
+            reserveCompanion: true,
+          );
+        } else {
+          final created = await s.writeAvailableWithVersion(
+            requestedPath,
+            bytes,
+            DateTime.now(),
+            reserveCompanion: true,
+          );
+          path = created.path;
+          version = created.version;
+        }
         try {
           final result =
               await _record(s, path, sourceText: _audio ? sourceText : null);
           if (_audio) {
             if (sourceText != null) {
-              await s.write('$path.txt', sourceText, exact: true);
+              await s.writeCreatedWithVersion(
+                '$path.txt',
+                sourceText,
+                DateTime.now(),
+                expectedBytes: bytes,
+                expected: (source: path, version: version!),
+              );
             } else {
               await _checkCompanionDestination(s, path);
             }
           }
           return result;
         } catch (_) {
-          await s.delete(path, fileOnly: true);
+          if (version == null) {
+            await s.delete(path, fileOnly: true);
+          } else {
+            try {
+              await s.deleteFileIfVersion(path, version, expectedBytes: bytes);
+            } on DirectoryEntryUnavailable {
+              // A user replacement is preserved.
+            }
+          }
           rethrow;
         }
       });

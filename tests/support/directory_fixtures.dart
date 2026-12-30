@@ -264,17 +264,76 @@ class _WidgetDirectory extends DirectoryStore {
   }
 
   @override
+  Future<String> writeStandalone(String path, Uint8List bytes,
+          {bool exact = false}) =>
+      write(path, bytes, exact: exact);
+
+  String _version(String path) {
+    final info = _file(path).statSync();
+    return '${info.size}:${info.modified.microsecondsSinceEpoch}';
+  }
+
+  @override
+  Future<void> deleteFileIfVersion(String path, String version,
+      {Uint8List? expectedBytes}) async {
+    if (_version(path) != version) throw DirectoryEntryUnavailable(path);
+    _file(path).deleteSync();
+  }
+
+  @override
+  Future<String> writeCreatedWithVersion(
+    String path,
+    Uint8List bytes,
+    DateTime modified, {
+    bool reserveCompanion = false,
+    Uint8List? expectedBytes,
+    ({String source, String version})? expected,
+    Future<void> Function(String stagedPath, String targetPath)? beforeStage,
+    String? webReceiptKey,
+    Future<Uint8List> Function(String targetPath)? webReceipt,
+    Future<void> Function()? afterDestinationCheck,
+  }) async {
+    if (beforeStage != null || webReceiptKey != null || webReceipt != null) {
+      throw UnsupportedError('Use real directories for staging and receipts');
+    }
+    await afterDestinationCheck?.call();
+    if (expected != null && _version(expected.source) != expected.version) {
+      throw DirectoryEntryUnavailable(expected.source);
+    }
+    await write(path, bytes, exact: true, reserveCompanion: reserveCompanion);
+    _file(path).setLastModifiedSync(modified);
+    return _version(path);
+  }
+
+  @override
+  Future<({String path, String version})> writeAvailableWithVersion(
+    String path,
+    Uint8List bytes,
+    DateTime modified, {
+    bool reserveCompanion = false,
+  }) async {
+    final target = await write(path, bytes, reserveCompanion: reserveCompanion);
+    _file(target).setLastModifiedSync(modified);
+    return (path: target, version: _version(target));
+  }
+
+  @override
   Future<String> write(
     String name,
     Uint8List bytes, {
     bool replace = false,
     bool exact = false,
+    bool reserveCompanion = false,
   }) async {
     final original = name;
     var number = 2;
     while (!replace &&
-        FileSystemEntity.typeSync(_path(name)) !=
-            FileSystemEntityType.notFound) {
+        (FileSystemEntity.typeSync(_path(name), followLinks: false) !=
+                FileSystemEntityType.notFound ||
+            (reserveCompanion &&
+                FileSystemEntity.typeSync(_path('$name.txt'),
+                        followLinks: false) !=
+                    FileSystemEntityType.notFound))) {
       if (exact) throw DirectoryConflict(name);
       final dot = original.lastIndexOf('.');
       final end = dot > original.lastIndexOf('/') ? dot : original.length;
