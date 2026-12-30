@@ -65,8 +65,7 @@ import 'chat/dialogs/message_save_destination_dialog.dart'
     show MessageSaveDestination, showMessageSaveDestinationDialog;
 import 'message_search_page.dart';
 import 'assistant_selection_page.dart'
-    show ChatTabVisibility,
-        RootRouteVisibilityScope;
+    show ChatTabVisibility, RootRouteVisibilityScope;
 import 'home_page.dart' show AppPage, selectedPageProvider;
 import 'provider_config_page.dart';
 
@@ -612,8 +611,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
   Widget build(BuildContext context) {
     final activeId = ref.watch(activeConversationIdProvider);
     final conversations = ref.watch(conversationsProvider);
-    final isChatVisible =
-        ChatTabVisibility.of(context) &&
+    final isChatVisible = ChatTabVisibility.of(context) &&
         RootRouteVisibilityScope.of(context) &&
         ModalRoute.isCurrentOf(context) == true &&
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
@@ -636,12 +634,10 @@ class _ChatPageState extends ConsumerState<ChatPage>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final visible = ref.read(visibleChatConversationIdsProvider);
-      final chatVisibleNow =
-          ref.read(selectedPageProvider) == AppPage.chat &&
-              RootRouteVisibilityScope.of(context) &&
-              ModalRoute.isCurrentOf(context) == true &&
-              WidgetsBinding.instance.lifecycleState ==
-                  AppLifecycleState.resumed;
+      final chatVisibleNow = ref.read(selectedPageProvider) == AppPage.chat &&
+          RootRouteVisibilityScope.of(context) &&
+          ModalRoute.isCurrentOf(context) == true &&
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
       final currentId = ref.read(activeConversationIdProvider);
       final currentConversations = ref.read(conversationsProvider);
       final next = <String>{};

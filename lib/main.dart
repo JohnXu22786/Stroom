@@ -169,6 +169,10 @@ final catcatchStartupProvider = FutureProvider<void>((ref) async {
               !flowTaskIds.contains(task.id))
           .map((task) => task.id)
           .toSet(),
+      NotificationSource.conversation: ref
+          .read(conversationsProvider)
+          .map((conversation) => conversation.id)
+          .toSet(),
     },
   );
   ref.read(taskNotificationTargetsReadyProvider.notifier).state = true;

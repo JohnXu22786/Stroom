@@ -1684,13 +1684,13 @@ class _NotificationRow extends ConsumerWidget {
             ? strings.unifiedTaskRetry
             : payload.source == NotificationSource.conversation
                 ? strings.notificationInboxOpenConversation
-            : result == null
-                ? strings.notificationInboxOpenTask
-                : payload.source == NotificationSource.synthesis
-                    ? strings.unifiedTaskPlayAudio
-                    : payload.source == NotificationSource.catCatch
-                        ? strings.unifiedTaskOpenFile
-                        : strings.notificationInboxOpenResult,
+                : result == null
+                    ? strings.notificationInboxOpenTask
+                    : payload.source == NotificationSource.synthesis
+                        ? strings.unifiedTaskPlayAudio
+                        : payload.source == NotificationSource.catCatch
+                            ? strings.unifiedTaskOpenFile
+                            : strings.notificationInboxOpenResult,
       ),
     );
     final read = TextButton(
@@ -1725,7 +1725,8 @@ class _NotificationRow extends ConsumerWidget {
                                             fontWeight: FontWeight.w600))),
                             const SizedBox(height: 3),
                             Text(
-                                payload.source == NotificationSource.conversation
+                                payload.source ==
+                                        NotificationSource.conversation
                                     ? safeConversationTitle
                                     : '${payload.typeLabel} · ${payload.success ? strings.notificationBannerTaskCompletedHeading : strings.notificationBannerTaskFailedHeading}',
                                 style: theme.textTheme.bodySmall?.copyWith(

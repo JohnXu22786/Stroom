@@ -900,5 +900,6 @@ class _ConversationStreamState {
   /// calls on the same conversation.
   Completer<StreamResult>? resultCompleter;
 
-  _ConversationStreamState({required this.convId, required this.generationToken});
+  _ConversationStreamState(
+      {required this.convId, required this.generationToken});
 }

@@ -229,9 +229,9 @@ void main() {
       );
       expect(
         NotificationService().isTaskResultVisible?.call(
-          NotificationSource.conversation,
-          'next-chat',
-        ),
+              NotificationSource.conversation,
+              'next-chat',
+            ),
         isFalse,
       );
     });

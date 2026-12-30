@@ -251,6 +251,44 @@ void main() {
     ]);
   });
 
+  test('load prunes deleted conversation notification targets', () async {
+    final kept = NotificationPayload(
+      eventId: 'kept-reply',
+      source: NotificationSource.conversation,
+      targetId: 'kept-chat',
+      type: NotificationType.taskCompleted,
+      title: 'Assistant replied',
+      typeLabel: 'Chat',
+      createdAt: DateTime.utc(2026, 2, 1),
+    );
+    final deleted = NotificationPayload(
+      eventId: 'deleted-reply',
+      source: NotificationSource.conversation,
+      targetId: 'deleted-chat',
+      type: NotificationType.taskCompleted,
+      title: 'Assistant replied',
+      typeLabel: 'Chat',
+      createdAt: DateTime.utc(2026, 2, 2),
+    );
+    SharedPreferences.setMockInitialValues({
+      'in_app_notification_events_v1':
+          jsonEncode([kept.toJson(), deleted.toJson()]),
+    });
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final inbox = container.read(notificationInboxProvider.notifier);
+
+    await inbox.load(
+      validTargetsBySource: {
+        NotificationSource.conversation: {'kept-chat'},
+      },
+    );
+
+    expect(
+        container.read(notificationInboxProvider).map((item) => item.targetId),
+        ['kept-chat']);
+  });
+
   test('read and deleted tasks are removed from the persisted inbox', () async {
     SharedPreferences.setMockInitialValues({});
     final container = ProviderContainer();

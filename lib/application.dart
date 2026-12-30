@@ -127,21 +127,22 @@ class _ApplicationState extends ConsumerState<Application>
     }
 
     final notifications = NotificationService();
-    notifications.onNotificationEvent = (payload, announce) async {
+    notifications.onNotificationEvent = (payload, _) async {
       if (!mounted) return NotificationEventResult.persistenceFailed;
       try {
         final accepted =
             await ref.read(notificationInboxProvider.notifier).add(payload);
         if (!accepted) return NotificationEventResult.duplicate;
-        if (announce && mounted) {
-          final provider = notificationAnnouncementProvider.notifier;
-          ref.read(provider).state++;
-        }
         return NotificationEventResult.stored;
       } catch (error) {
         debugPrint('[Application] Could not save in-app notification: $error');
         return NotificationEventResult.persistenceFailed;
       }
+    };
+    notifications.onInAppNotification = (payload) {
+      if (!mounted) return;
+      final provider = notificationAnnouncementProvider.notifier;
+      ref.read(provider).state++;
     };
     notifications.isConversationTargetValid = (conversationId) => ref
         .read(conversationsProvider)
@@ -159,8 +160,8 @@ class _ApplicationState extends ConsumerState<Application>
               source,
               targetId,
             );
-    notifications.onNotificationEventDiscarded = (payload) =>
-        ref.read(notificationInboxProvider.notifier).removeEvent(
+    notifications.onNotificationEventDiscarded =
+        (payload) => ref.read(notificationInboxProvider.notifier).removeEvent(
               payload.source,
               payload.eventId,
             );
@@ -359,6 +360,7 @@ class _ApplicationState extends ConsumerState<Application>
       ..onNotificationTargetReplaced = null
       ..onNotificationEventDiscarded = null
       ..onNotificationTap = null
+      ..onInAppNotification = null
       ..isTaskResultVisible = null
       ..isConversationTargetValid = null;
     _macOSMenuService?.dispose();

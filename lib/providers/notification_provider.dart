@@ -191,8 +191,7 @@ class NotificationInboxNotifier
   ) =>
       _enqueue(() async {
         final removed = state
-            .where((item) =>
-                item.source == source && item.eventId == eventId)
+            .where((item) => item.source == source && item.eventId == eventId)
             .toList(growable: false);
         if (removed.isEmpty) return;
         final removedKeys = removed.map((item) => item.identityKey).toSet();

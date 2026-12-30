@@ -2,7 +2,8 @@ part of 'chat_stream_manager_test.dart';
 
 void chatStreamManagerGroup1() {
   group('ChatStreamManager - single conversation streaming', () {
-    test('reasoning and tool calls alone do not send completion notices', () async {
+    test('reasoning and tool calls alone do not send completion notices',
+        () async {
       SharedPreferences.setMockInitialValues({});
       SharedPreferences.setMockInitialValues({
         'conversations': jsonEncode([
@@ -112,7 +113,9 @@ void chatStreamManagerGroup1() {
       final streamStarted = Completer<void>();
       final resumeStream = Completer<void>();
       final provider = _MockProvider(
-        [[AIStreamEvent('Reply')]],
+        [
+          [AIStreamEvent('Reply')]
+        ],
         firstCallStarted: streamStarted,
         waitForYield: resumeStream,
       );

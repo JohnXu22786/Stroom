@@ -456,7 +456,8 @@ void main() {
         isTrue);
   });
 
-  test('conversation completion is suppressed only for the visible chat', () async {
+  test('conversation completion is suppressed only for the visible chat',
+      () async {
     TestWidgetsFlutterBinding.ensureInitialized()
         .handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     final service = NotificationService();
@@ -573,7 +574,8 @@ void main() {
     expect(shownNotifications.single['body'], 'New notifications');
   });
 
-  test('stale stream generation is discarded after inbox persistence', () async {
+  test('stale stream generation is discarded after inbox persistence',
+      () async {
     TestWidgetsFlutterBinding.ensureInitialized()
         .handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     SharedPreferences.setMockInitialValues({
