@@ -79,7 +79,34 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('quick returns reuse the list and idle panels are released', (
+  testWidgets('phone prepares names offstage only while the drawer is open', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(chat_shell.shell());
+    await tester.pumpAndSettle();
+    const key = PageStorageKey<String>('chat-sidebar-assistant-names');
+    final allNames = find.byKey(key, skipOffstage: false);
+    expect(allNames, findsNothing);
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(key), findsNothing);
+    final prepared = tester.element(allNames);
+    await tester.tap(find.byIcon(CupertinoIcons.sidebar_left).first);
+    await tester.pumpAndSettle();
+    expect(tester.element(find.byKey(key)), same(prepared));
+    await tester.tap(find.byIcon(Icons.expand_less));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 10));
+    expect(prepared.mounted, isTrue);
+    await tester.tapAt(const Offset(380, 320));
+    await tester.pumpAndSettle();
+    expect(prepared.mounted, isFalse);
+  });
+
+  testWidgets('long visits reuse the list until memory pressure', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(1000, 800));
@@ -88,6 +115,18 @@ void main() {
     await tester.pumpAndSettle();
     const topics = PageStorageKey<String>('chat-sidebar-topics');
     final original = tester.element(find.byKey(topics));
+    const names = PageStorageKey<String>('chat-sidebar-assistant-names');
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(names, skipOffstage: false), findsNothing);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(900, 500));
+    await mouse.moveTo(
+      tester.getCenter(find.byIcon(CupertinoIcons.sidebar_left).first),
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byKey(names, skipOffstage: false), findsOneWidget);
+    expect(find.byKey(names), findsNothing);
+    await mouse.removePointer();
     await tester.tap(find.byIcon(CupertinoIcons.sidebar_left).first);
     await tester.pumpAndSettle();
     expect(find.byKey(topics), findsNothing);
@@ -98,6 +137,9 @@ void main() {
     await tester.tap(find.byIcon(CupertinoIcons.sidebar_left).first);
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 5));
+    expect(original.mounted, isTrue);
+    tester.binding.handleMemoryPressure();
+    await tester.pump();
     expect(original.mounted, isFalse);
     await tester.tap(find.byIcon(Icons.expand_less));
     await tester.pumpAndSettle();
