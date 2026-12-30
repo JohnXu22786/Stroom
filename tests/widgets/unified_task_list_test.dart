@@ -977,6 +977,72 @@ void main() {
     expect(find.text('selected.mp4'), findsOneWidget);
   });
 
+  testWidgets('new format confirmation reopens a collapsed flow child',
+      (tester) async {
+    final notifier = _InMemoryTaskFlowExecutionNotifier();
+    notifier.state = [
+      TaskFlowExecution(
+        id: 'confirmation-flow',
+        flowId: 'test-flow',
+        flowName: 'Confirm media format',
+        status: FlowExecutionStatus.waiting,
+        createdAt: DateTime(2025, 6, 1),
+        subTasks: [
+          FlowSubTask(
+            blockTypeKey: 'catcatch',
+            blockLabel: 'Download',
+            subTaskId: 'download-step',
+            subTaskType: 'catcatch',
+            childOperations: const [
+              FlowChildOperation(
+                sourceIndex: 0,
+                input: 'https://example.com/video',
+                durationSec: 0,
+                taskId: 'confirm-format',
+              ),
+            ],
+          ),
+        ],
+      ),
+    ];
+    final initial = _createResourceSelectionTask(
+      id: 'confirm-format',
+      createdAt: DateTime(2025, 6, 1),
+    );
+    late CatCatchNotifier catCatchNotifier;
+    await pumpPage(
+      tester,
+      [initial],
+      flowNotifier: notifier,
+      locale: const Locale('en', 'US'),
+      onCatCatchNotifier: (value) => catCatchNotifier = value,
+    );
+    await tester.tap(find.text(initial.title).first);
+    await tester.pumpAndSettle();
+    expect(find.text('selected.mp4'), findsNothing);
+
+    catCatchNotifier.state = [
+      initial.copyWith(
+        metadata: const {
+          'pendingConfirm': 'special_format',
+          'pendingConfirmFormat': 'HLS',
+        },
+      ),
+    ];
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SpecialFormatConfirmation), findsOneWidget);
+    expect(
+      tester
+          .widget<CatCatchTaskCard>(
+            find.byKey(const ValueKey('catcatch_confirm-format')),
+          )
+          .viewState!
+          .expanded,
+      isTrue,
+    );
+  });
+
   testWidgets('source-scoped notification deep links survive colliding IDs',
       (tester) async {
     await pumpPageWithBackground(

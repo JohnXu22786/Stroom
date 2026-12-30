@@ -452,9 +452,16 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
     return null;
   }
 
+  TaskStateStyle? _catCatchInputMode(catcatch.CatCatchTask task) {
+    final state = TaskStateStyle.forDownload(task);
+    return state == TaskStateStyle.selecting ||
+            state == TaskStateStyle.confirming
+        ? state
+        : null;
+  }
+
   bool _needsCatCatchInput(catcatch.CatCatchTask task) =>
-      TaskStateStyle.forDownload(task) == TaskStateStyle.selecting ||
-      TaskStateStyle.forDownload(task) == TaskStateStyle.confirming;
+      _catCatchInputMode(task) != null;
 
   bool _flowNeedsCatCatchInput(
     TaskFlowExecution execution,
@@ -678,8 +685,10 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
         final previousTask = (previous ?? <catcatch.CatCatchTask>[])
             .where((candidate) => candidate.id == task.id)
             .firstOrNull;
-        if (_needsCatCatchInput(task) &&
-            (previousTask == null || !_needsCatCatchInput(previousTask))) {
+        final inputMode = _catCatchInputMode(task);
+        if (inputMode != null &&
+            (previousTask == null ||
+                _catCatchInputMode(previousTask) != inputMode)) {
           _catCatchCardViewStates[task.id]?.expanded = true;
           for (final execution in ref.read(taskFlowExecutionsProvider)) {
             if (execution.subTasks.any((step) =>
