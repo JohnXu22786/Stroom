@@ -30,6 +30,8 @@ class TaskReferences {
   final _undo = <Future<void> Function()>[];
 
   static const _unifiedLibraries = {'texts', 'tts_audio', 'videos', 'pictures'};
+  List<String> get _resolvedRoots =>
+      root == 'files' ? [root, ..._unifiedLibraries] : [root];
 
   /// Applies only the most specific matching mapping to one schema path.
   /// This keeps a parent folder mapping from consuming a more precise mapping
@@ -85,22 +87,24 @@ class TaskReferences {
       final path = relative(root, value);
       return path == null ? null : '$root/$path';
     }
-    if (value.startsWith('$root/')) {
-      final oldPath = value.substring(root.length + 1);
-      if (!_matches(oldPath)) return value;
-      final path = relative(root, oldPath);
+    for (final pathRoot in _resolvedRoots) {
+      if (!value.startsWith('$pathRoot/')) continue;
+      final oldPath = value.substring(pathRoot.length + 1);
+      if (!_matches(oldPath)) continue;
+      final path = relative(pathRoot, oldPath);
       if (path == null) return null;
-      return '${destinationRoot ?? root}/$path';
+      return '${destinationRoot ?? pathRoot}/$path';
     }
     if (documentsPath != null) {
-      final prefix = '${p.join(documentsPath!, root)}${p.separator}';
-      if (value.startsWith(prefix)) {
+      for (final pathRoot in _resolvedRoots) {
+        final prefix = '${p.join(documentsPath!, pathRoot)}${p.separator}';
+        if (!value.startsWith(prefix)) continue;
         final oldPath =
             value.substring(prefix.length).replaceAll(p.separator, '/');
-        if (!_matches(oldPath)) return value;
+        if (!_matches(oldPath)) continue;
         final path = relative(root, oldPath);
         if (path == null) return null;
-        final targetRoot = destinationRoot ?? root;
+        final targetRoot = destinationRoot ?? pathRoot;
         final targetPrefix =
             '${p.join(documentsPath!, targetRoot)}${p.separator}';
         return '$targetPrefix${path.replaceAll('/', p.separator)}';

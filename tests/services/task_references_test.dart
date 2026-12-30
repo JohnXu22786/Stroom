@@ -169,6 +169,89 @@ void main() {
         ['new', 'new/sub']);
   });
 
+  test('unified file changes update typed Web task and workflow paths',
+      () async {
+    DirectoryMode.unified = true;
+    addTearDown(() => DirectoryMode.unified = false);
+    final change = TaskReferences('files', 'old', 'new');
+    final synthesis = <String, dynamic>{
+      'downloadedFilePath': 'texts/old/synthesis.txt',
+    };
+    expect(change.synthesis(synthesis), isTrue);
+    expect(synthesis['downloadedFilePath'], 'texts/new/synthesis.txt');
+
+    final catcatch = <String, dynamic>{
+      'downloadedFilePath': 'videos/old/clip.mp4',
+      'metadata': {'nativeRegisteredPath': 'videos/old/registered.mp4'},
+    };
+    expect(change.catcatch(catcatch), isTrue);
+    expect(catcatch['downloadedFilePath'], 'videos/new/clip.mp4');
+    expect(catcatch['metadata']['nativeRegisteredPath'],
+        'videos/new/registered.mp4');
+
+    final execution = <String, dynamic>{
+      'subTasks': [
+        {
+          'result': {'fileReference': 'pictures/old/image.png'},
+        },
+      ],
+    };
+    expect(change.execution(execution), isTrue);
+    expect(execution['subTasks'][0]['result']['fileReference'],
+        'pictures/new/image.png');
+
+    final notifier = BackgroundTaskNotifier();
+    addTearDown(() async {
+      notifier.dispose();
+      await notifier.pendingPersistence;
+    });
+    await notifier.restoreFromPersistence();
+    await FileManifest.library.createFolder('old');
+    await FileManifest.library.save('old', 'output', 'wav', bytes);
+    final id = notifier.addTask(type: BackgroundTaskType.ocr, title: 'web');
+    notifier.completeTask(id,
+        downloadedFilePath: 'tts_audio/old/output.wav',
+        outputVersion: 'same-file-version');
+    DirectoryMode.prepareChange = (root, from, to) async {
+      final references = TaskReferences(root, from, to,
+          documentsPath: kIsWeb ? null : docs.path);
+      DirectoryMode.rollback = references.rollback;
+      await notifier.updateReferences(references);
+    };
+    await FileManifest.library.renameFolder('old', 'new');
+    expect(
+        notifier.taskById(id)!.downloadedFilePath, 'tts_audio/new/output.wav');
+    await FileManifest.library.delete('new/output.wav');
+    expect(notifier.taskById(id)!.downloadedFilePath, isNull);
+
+    expect(change.resolved('texts/older/synthesis.txt'),
+        'texts/older/synthesis.txt');
+    expect(change.resolved('attachments/old/source.txt'),
+        'attachments/old/source.txt');
+    expect(
+        TaskReferences('files', 'old', null)
+            .resolved('tts_audio/old/output.txt'),
+        isNull);
+    if (!kIsWeb) {
+      final nativePath = [
+        docs.path,
+        'texts',
+        'old',
+        'synthesis.txt',
+      ].join(Platform.pathSeparator);
+      expect(
+        TaskReferences('files', 'old', 'new', documentsPath: docs.path)
+            .resolved(nativePath),
+        [
+          docs.path,
+          'texts',
+          'new',
+          'synthesis.txt',
+        ].join(Platform.pathSeparator),
+      );
+    }
+  });
+
   test('unified file references preserve root and folder boundaries', () {
     final row = <String, dynamic>{
       'downloadedFilePath': 'files/older/result.txt',
