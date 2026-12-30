@@ -5,24 +5,48 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
   Widget _buildPendingAttachmentsRow() {
     final l10n = AppLocalizations.of(context)!;
     final attachmentCount = _pendingAttachments.length;
+    final hasCameraPreview = _cameraCapturePreview != null;
+    final previewOffset = hasCameraPreview ? 1 : 0;
     return Container(
       height: 56 + MediaQuery.textScalerOf(context).scale(40),
       padding: const EdgeInsets.only(left: 12, top: 8),
       child: ReorderableListView.builder(
         scrollDirection: Axis.horizontal,
         buildDefaultDragHandles: false,
-        itemCount: attachmentCount + _pendingAttachmentImports.length,
+        itemCount:
+            attachmentCount + previewOffset + _pendingAttachmentImports.length,
         onReorderItem: (oldIndex, newIndex) {
           if (oldIndex < attachmentCount) {
             _onReorderPendingAttachment(
               oldIndex,
-              newIndex.clamp(0, attachmentCount),
+              (hasCameraPreview && newIndex > attachmentCount
+                      ? newIndex - previewOffset
+                      : newIndex)
+                  .clamp(0, attachmentCount),
             );
           }
         },
         itemBuilder: (ctx, i) {
-          if (i >= attachmentCount) {
-            final pending = _pendingAttachmentImports[i - attachmentCount];
+          if (hasCameraPreview && i == attachmentCount) {
+            return Padding(
+              key: const ValueKey('camera_capture_preview_item'),
+              padding: const EdgeInsets.only(right: 8),
+              child: SizedBox.square(
+                key: _cameraPreviewDestinationKey,
+                dimension: 56,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.memory(
+                    _cameraCapturePreview!,
+                    fit: BoxFit.cover,
+                  ),
+                ),
+              ),
+            );
+          }
+          if (i >= attachmentCount + previewOffset) {
+            final pending =
+                _pendingAttachmentImports[i - attachmentCount - previewOffset];
             final cs = Theme.of(ctx).colorScheme;
             return Container(
               key: ValueKey('pending_import_${pending.id}'),

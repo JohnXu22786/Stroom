@@ -13404,6 +13404,55 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get homeAnkiDescription =>
       'Karteikarten mit Wiederholungsabständen lernen';
+
+  @override
+  String get cameraCaptureSettings => 'Fotoaufnahme';
+
+  @override
+  String get cameraCaptureStroom => 'Stroom-Kamera';
+
+  @override
+  String get cameraCaptureStroomDescription =>
+      'Foto im aktuellen Bildschirm aufnehmen';
+
+  @override
+  String get cameraCaptureSystem => 'Systemkamera';
+
+  @override
+  String get cameraCaptureSystemDescription =>
+      'Die Kamera-App auf deinem Gerät öffnen';
+
+  @override
+  String get cameraCaptureAppliesTo =>
+      'Diese Auswahl gilt für Chat, Galerie und Texterkennung.';
+
+  @override
+  String get inlineCameraUnavailable => 'Kamera nicht verfügbar';
+
+  @override
+  String get inlineCameraOpenSystem => 'Systemkamera öffnen';
+
+  @override
+  String get inlineCameraFlash => 'Blitz';
+
+  @override
+  String get inlineCameraSwitch => 'Kamera wechseln';
+
+  @override
+  String get inlineCameraCloseOptions => 'Kameraoptionen schließen';
+
+  @override
+  String get inlineCameraBack => 'Zurück';
+
+  @override
+  String get inlineCameraTakePhoto => 'Foto aufnehmen';
+
+  @override
+  String get inlineCameraMoreOptions => 'Weitere Kameraoptionen';
+
+  @override
+  String get cameraCaptureSaveFailed =>
+      'Kameraeinstellung konnte nicht gespeichert werden.';
 }
 
 /// The translations for German, as used in Germany (`de_DE`).
@@ -26805,4 +26854,53 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   @override
   String get homeAnkiDescription =>
       'Karteikarten mit Wiederholungsabständen lernen';
+
+  @override
+  String get cameraCaptureSettings => 'Fotoaufnahme';
+
+  @override
+  String get cameraCaptureStroom => 'Stroom-Kamera';
+
+  @override
+  String get cameraCaptureStroomDescription =>
+      'Foto im aktuellen Bildschirm aufnehmen';
+
+  @override
+  String get cameraCaptureSystem => 'Systemkamera';
+
+  @override
+  String get cameraCaptureSystemDescription =>
+      'Die Kamera-App auf deinem Gerät öffnen';
+
+  @override
+  String get cameraCaptureAppliesTo =>
+      'Diese Auswahl gilt für Chat, Galerie und Texterkennung.';
+
+  @override
+  String get inlineCameraUnavailable => 'Kamera nicht verfügbar';
+
+  @override
+  String get inlineCameraOpenSystem => 'Systemkamera öffnen';
+
+  @override
+  String get inlineCameraFlash => 'Blitz';
+
+  @override
+  String get inlineCameraSwitch => 'Kamera wechseln';
+
+  @override
+  String get inlineCameraCloseOptions => 'Kameraoptionen schließen';
+
+  @override
+  String get inlineCameraBack => 'Zurück';
+
+  @override
+  String get inlineCameraTakePhoto => 'Foto aufnehmen';
+
+  @override
+  String get inlineCameraMoreOptions => 'Weitere Kameraoptionen';
+
+  @override
+  String get cameraCaptureSaveFailed =>
+      'Kameraeinstellung konnte nicht gespeichert werden.';
 }

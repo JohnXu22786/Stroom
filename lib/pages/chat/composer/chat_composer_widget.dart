@@ -25,6 +25,7 @@ import 'package:stroom/pages/chat/chat_types.dart';
 import 'package:stroom/widgets/chat_attachment_panel.dart';
 import 'package:stroom/widgets/drag_sort_area.dart' show kDragSortDelay;
 import 'package:stroom/widgets/image_preview_dialog.dart';
+import 'package:stroom/widgets/inline_camera_capture.dart';
 import 'package:stroom/models/tool_call.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/services/chat_protocol.dart';
@@ -82,6 +83,9 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
   final String? assistantId;
   final List<String> skillIds;
   final String initialDraftText;
+  @visibleForTesting
+  final Future<XFile?> Function()? testCameraPicker;
+  final InlineCameraSessionFactory? testCameraSessions;
 
   /// 该对话未发送的附件草稿（按对话隔离，与 [initialDraftText] 一起
   /// 恢复）。图片附件带预压缩 base64（发送零等待），文件附件只带
@@ -150,6 +154,8 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
     this.assistantId,
     this.skillIds = const [],
     this.initialDraftText = '',
+    this.testCameraPicker,
+    this.testCameraSessions,
     this.initialDraftAttachments = const [],
     this.onModelsReordered,
     this.onModelIdentitiesReordered,
@@ -193,6 +199,11 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   final _focusNode = FocusNode();
   final _composerFocusScopeNode = FocusScopeNode(debugLabel: 'chat composer');
   final _addButtonFocusNode = FocusNode(debugLabel: 'chat composer add');
+  final _cameraOriginKey = GlobalKey(debugLabel: 'chat camera origin');
+  final _cameraPreviewDestinationKey = GlobalKey(
+    debugLabel: 'chat camera preview destination',
+  );
+  Uint8List? _cameraCapturePreview;
 
   /// A UI action can only prepare a draft. The user still reviews and sends it.
   void insertUiDraft(String text) {
@@ -831,6 +842,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
         hasText ||
         hasAttachments ||
         _pendingAttachmentImports.isNotEmpty ||
+        _cameraCapturePreview != null ||
         _selectedSkillIds.isNotEmpty ||
         widget.editingMessageId != null;
     final cs = Theme.of(context).colorScheme;
@@ -866,7 +878,9 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // ── Pending attachments row (reorderable) ──
-              if (hasAttachments || _pendingAttachmentImports.isNotEmpty)
+              if (hasAttachments ||
+                  _pendingAttachmentImports.isNotEmpty ||
+                  _cameraCapturePreview != null)
                 _buildPendingAttachmentsRow(),
 
               // Keep the safety note separate from the edit controls so the
@@ -911,53 +925,56 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
                 skipTraversal: true,
                 child: TextFieldTapRegion(
                   groupId: chatComposerTapRegionGroupId,
-                  child: Container(
-                    key: const ValueKey('chat-composer-surface'),
-                    margin: EdgeInsets.fromLTRB(
-                      constraints.maxWidth < 360 ? 8 : 12,
-                      expanded ? (shortHeightViewport ? 4 : 6) : 2,
-                      constraints.maxWidth < 360 ? 8 : 12,
-                      8,
-                    ),
-                    padding: expanded
-                        ? EdgeInsets.all(shortHeightViewport ? 4 : 6)
-                        : const EdgeInsets.symmetric(
-                            horizontal: 4,
-                            vertical: 2,
-                          ),
-                    decoration: BoxDecoration(
-                      color: cs.brightness == Brightness.light
-                          ? cs.surfaceContainerLowest
-                          : cs.surfaceContainerHigh,
-                      borderRadius: BorderRadius.circular(28),
-                      border: Border.all(
-                        color: cs.outlineVariant.withValues(alpha: .36),
-                        width: .5,
+                  child: KeyedSubtree(
+                    key: _cameraOriginKey,
+                    child: Container(
+                      key: const ValueKey('chat-composer-surface'),
+                      margin: EdgeInsets.fromLTRB(
+                        constraints.maxWidth < 360 ? 8 : 12,
+                        expanded ? (shortHeightViewport ? 4 : 6) : 2,
+                        constraints.maxWidth < 360 ? 8 : 12,
+                        8,
                       ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: cs.shadow.withValues(alpha: .09),
-                          blurRadius: 12,
-                          offset: const Offset(0, 3),
+                      padding: expanded
+                          ? EdgeInsets.all(shortHeightViewport ? 4 : 6)
+                          : const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 2,
+                            ),
+                      decoration: BoxDecoration(
+                        color: cs.brightness == Brightness.light
+                            ? cs.surfaceContainerLowest
+                            : cs.surfaceContainerHigh,
+                        borderRadius: BorderRadius.circular(28),
+                        border: Border.all(
+                          color: cs.outlineVariant.withValues(alpha: .36),
+                          width: .5,
                         ),
-                      ],
+                        boxShadow: [
+                          BoxShadow(
+                            color: cs.shadow.withValues(alpha: .09),
+                            blurRadius: 12,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: pinEditWarning
+                          ? Column(
+                              mainAxisSize: MainAxisSize.max,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // Keep the decision-critical text in the visible area
+                                // while keyboard focus scrolls the editable controls.
+                                _buildEditWarningPill(
+                                  cs: cs,
+                                  fadingOut: _editWarningFadingOut,
+                                  maxTextHeight: warningTextMaxHeight,
+                                ),
+                                Expanded(child: composerContentViewport),
+                              ],
+                            )
+                          : composerContentViewport,
                     ),
-                    child: pinEditWarning
-                        ? Column(
-                            mainAxisSize: MainAxisSize.max,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              // Keep the decision-critical text in the visible area
-                              // while keyboard focus scrolls the editable controls.
-                              _buildEditWarningPill(
-                                cs: cs,
-                                fadingOut: _editWarningFadingOut,
-                                maxTextHeight: warningTextMaxHeight,
-                              ),
-                              Expanded(child: composerContentViewport),
-                            ],
-                          )
-                        : composerContentViewport,
                   ),
                 ),
               ),

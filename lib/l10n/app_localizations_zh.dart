@@ -12542,6 +12542,51 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get homeAnkiDescription => '通过间隔重复辅助记忆';
+
+  @override
+  String get cameraCaptureSettings => '照片拍摄';
+
+  @override
+  String get cameraCaptureStroom => 'Stroom 相机';
+
+  @override
+  String get cameraCaptureStroomDescription => '在当前屏幕中拍摄';
+
+  @override
+  String get cameraCaptureSystem => '系统相机';
+
+  @override
+  String get cameraCaptureSystemDescription => '打开设备上的相机应用';
+
+  @override
+  String get cameraCaptureAppliesTo => '此选项适用于聊天、图库和文字识别。';
+
+  @override
+  String get inlineCameraUnavailable => '相机不可用';
+
+  @override
+  String get inlineCameraOpenSystem => '打开系统相机';
+
+  @override
+  String get inlineCameraFlash => '闪光灯';
+
+  @override
+  String get inlineCameraSwitch => '切换相机';
+
+  @override
+  String get inlineCameraCloseOptions => '关闭相机选项';
+
+  @override
+  String get inlineCameraBack => '返回';
+
+  @override
+  String get inlineCameraTakePhoto => '拍照';
+
+  @override
+  String get inlineCameraMoreOptions => '更多相机选项';
+
+  @override
+  String get cameraCaptureSaveFailed => '无法保存相机偏好设置。';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -25044,4 +25089,49 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get homeAnkiDescription => '通过间隔重复辅助记忆';
+
+  @override
+  String get cameraCaptureSettings => '照片拍摄';
+
+  @override
+  String get cameraCaptureStroom => 'Stroom 相机';
+
+  @override
+  String get cameraCaptureStroomDescription => '在当前屏幕中拍摄';
+
+  @override
+  String get cameraCaptureSystem => '系统相机';
+
+  @override
+  String get cameraCaptureSystemDescription => '打开设备上的相机应用';
+
+  @override
+  String get cameraCaptureAppliesTo => '此选项适用于聊天、图库和文字识别。';
+
+  @override
+  String get inlineCameraUnavailable => '相机不可用';
+
+  @override
+  String get inlineCameraOpenSystem => '打开系统相机';
+
+  @override
+  String get inlineCameraFlash => '闪光灯';
+
+  @override
+  String get inlineCameraSwitch => '切换相机';
+
+  @override
+  String get inlineCameraCloseOptions => '关闭相机选项';
+
+  @override
+  String get inlineCameraBack => '返回';
+
+  @override
+  String get inlineCameraTakePhoto => '拍照';
+
+  @override
+  String get inlineCameraMoreOptions => '更多相机选项';
+
+  @override
+  String get cameraCaptureSaveFailed => '无法保存相机偏好设置。';
 }

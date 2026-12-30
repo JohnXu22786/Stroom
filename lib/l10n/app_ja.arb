@@ -7603,5 +7603,20 @@
   "homeTtsDescription": "入力した文章を読み上げ",
   "homeChartsDescription": "Mermaidで図を作成",
   "homeMathDescription": "関数グラフを描画",
-  "homeAnkiDescription": "間隔反復でカードを復習"
+  "homeAnkiDescription": "間隔反復でカードを復習",
+  "cameraCaptureSettings": "写真の撮影",
+  "cameraCaptureStroom": "Stroom カメラ",
+  "cameraCaptureStroomDescription": "現在の画面内で撮影します",
+  "cameraCaptureSystem": "システムカメラ",
+  "cameraCaptureSystemDescription": "端末のカメラアプリを開きます",
+  "cameraCaptureAppliesTo": "この設定はチャット、ギャラリー、テキスト認識に適用されます。",
+  "inlineCameraUnavailable": "カメラを利用できません",
+  "inlineCameraOpenSystem": "システムカメラを開く",
+  "inlineCameraFlash": "フラッシュ",
+  "inlineCameraSwitch": "カメラを切り替え",
+  "inlineCameraCloseOptions": "カメラのオプションを閉じる",
+  "inlineCameraBack": "戻る",
+  "inlineCameraTakePhoto": "写真を撮影",
+  "inlineCameraMoreOptions": "その他のカメラ設定",
+  "cameraCaptureSaveFailed": "カメラ設定を保存できませんでした。"
 }
