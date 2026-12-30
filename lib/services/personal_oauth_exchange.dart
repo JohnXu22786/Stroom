@@ -2,11 +2,13 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 
+import 'google_desktop_clients.dart';
+import 'ultra_token_proof.dart';
 import 'llm_connector_authentication.dart';
 import 'llm_connector_service.dart';
 import 'llm_oauth_flow.dart';
 
-/// Native public clients only. The registration belongs to this application.
+/// Native installed clients with PKCE and an explicit provider registration.
 abstract class PersonalOAuthExchange
     implements
         PersonalInferenceAdapter,
@@ -108,28 +110,39 @@ abstract class PersonalOAuthExchange
       if (provider == 'claude') 'scope': scope,
       if (provider == 'gemini' && grant['client_secret'] is String)
         'client_secret': grant['client_secret'],
-    });
+    }, previous: grant as Map);
   }
 
-  Future<String> _exchange(Map<String, String> fields) async {
+  Future<String> _exchange(Map<String, String> fields, {Map? previous}) async {
     final claude = provider == 'claude';
-    final response = await http.postUri<Object?>(
-      claude
-          ? Uri.https('platform.claude.com', '/v1/oauth/token')
-          : Uri.https('oauth2.googleapis.com', '/token'),
-      data: {
-        if (const {'gemini', 'google-ultra', 'antigravity-personal'}.contains(provider) && desktopClientSecret.isNotEmpty)
-          'client_secret': desktopClientSecret,
-        ...fields,
-      },
-      options: Options(
-        followRedirects: false,
-        validateStatus: (status) => status == 200 || status == 400,
-        contentType: claude
-            ? Headers.jsonContentType
-            : Headers.formUrlEncodedContentType,
-      ),
-    );
+    final ultra = provider == 'google-ultra';
+    final registration = ultra && desktopClientSecret.isEmpty && clientId == GoogleDesktopClients.ultraId
+        ? await UltraTokenProof.registration(http).timeout(const Duration(seconds: 5))
+        : desktopClientSecret;
+    final proof = ultra && (previous == null || previous['proof'] != null)
+        ? UltraTokenProof(previous?['proof'] as Map?) : null;
+    late Response<Object?> response;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      response = await http.postUri<Object?>(
+        claude ? Uri.https('platform.claude.com', '/v1/oauth/token') : UltraTokenProof.endpoint,
+        data: {
+          if (!claude && registration.isNotEmpty) 'client_secret': registration,
+          ...fields,
+        },
+        options: Options(
+          headers: {if (proof != null) 'DPoP': proof.sign()},
+          followRedirects: false,
+          validateStatus: (status) => status == 200 || status == 400 || (proof != null && status == 401),
+          contentType: claude ? Headers.jsonContentType : Headers.formUrlEncodedContentType,
+        ),
+      );
+      if (proof == null) break;
+      final nonce = response.headers.value('DPoP-Nonce');
+      if (nonce == null || nonce.isEmpty || nonce.length > 4096) break;
+      proof.nonce = nonce;
+      final error = response.data;
+      if (!const {400, 401}.contains(response.statusCode) || error is! Map || error['error'] != 'use_dpop_nonce') break;
+    }
     final data = response.data;
     if (fields['grant_type'] == 'refresh_token' &&
         response.statusCode == 400 && data is Map &&
@@ -157,6 +170,7 @@ abstract class PersonalOAuthExchange
       throw const LlmAccountConnectorException();
     }
     return jsonEncode({
+      if (proof != null) 'proof': proof.stored,
       if (refresh != null) 'refresh_token': refresh,
       if (fields.containsKey('client_secret'))
         'client_secret': fields['client_secret'],

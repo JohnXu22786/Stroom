@@ -8,11 +8,7 @@ import 'llm_connector_service.dart';
 import 'personal_oauth_exchange.dart';
 import 'personal_sse.dart';
 
-class PersonalAntigravity extends PersonalCodeAssist implements PersonalLoginInspection {
-  @override
-  Future<PersonalAccess> inspectLogin(String credential, bool Function() current) async =>
-      (await _load(credential, loginActive: current)).access;
-
+class PersonalAntigravity extends PersonalCodeAssist {
   PersonalAntigravity(String id, Dio http, String secret)
       : super(id, http, desktopClientSecret: secret, personalTierIds: const {}, fallbackProject: '');
 
@@ -27,7 +23,11 @@ class PersonalAntigravity extends PersonalCodeAssist implements PersonalLoginIns
 }
 
 class PersonalCodeAssist extends PersonalOAuthExchange
-    implements PersonalProjectGrant {
+    implements PersonalProjectGrant, PersonalLoginInspection {
+  @override
+  Future<PersonalAccess> inspectLogin(String credential, bool Function() current) async =>
+      (await _load(credential, loginActive: current)).access;
+
   PersonalCodeAssist(
     super.clientId,
     super.http, {
@@ -70,7 +70,7 @@ class PersonalCodeAssist extends PersonalOAuthExchange
     if (_antigravity) 'User-Agent': kLlmAntigravityRequestUserAgent,
   };
 
-  Future<({PersonalAccess access, String project, String token})> _load(
+  Future<({PersonalAccess access, String project, String token, String host})> _load(
     String credential, {
     bool Function()? loginActive,
   }) async {
@@ -97,18 +97,30 @@ class PersonalCodeAssist extends PersonalOAuthExchange
     if (identity.statusCode != 200 || subject is! String || subject.isEmpty) {
       throw const LlmAccountConnectorException();
     }
+    var host = _host;
     Future<Map> post(String operation, Map data) async {
-      final res = await inspectResponse(http.postUri<Map>(
-        Uri.https(_host, '/v1internal:$operation'),
-        data: data,
-        options: options,
-      ));
-      if (res.statusCode != 200 ||
-          res.data == null ||
-          res.data!['error'] != null) {
-        throw const LlmAccountConnectorException();
+      final hosts = {host, if (_antigravity) ...[_host, 'daily-cloudcode-pa.googleapis.com']};
+      for (final candidate in hosts) {
+        if (loginActive != null && !loginActive()) throw const LlmAccountConnectorException();
+        try {
+          final res = await inspectResponse(http.postUri<Map>(
+            Uri.https(candidate, '/v1internal:$operation'),
+            data: data,
+            options: options,
+          ));
+          if (res.statusCode != 200 || res.data == null || res.data!['error'] != null) {
+            throw const LlmAccountConnectorException();
+          }
+          host = candidate;
+          return res.data!;
+        } on DioException catch (error) {
+          final retry = const {404, 502, 503, 504}.contains(error.response?.statusCode) ||
+              error.type == DioExceptionType.connectionTimeout ||
+              error.type == DioExceptionType.connectionError;
+          if (!retry || candidate == hosts.last) rethrow;
+        }
       }
-      return res.data!;
+      throw const LlmAccountConnectorException();
     }
 
     if (_antigravity) {
@@ -133,7 +145,7 @@ class PersonalCodeAssist extends PersonalOAuthExchange
         for (final tier in tiers.whereType<Map>()) {
           final id = tier['id'];
           if (id is! String || id.trim().isEmpty) continue;
-          for (var attempt = 0; attempt < 3; attempt++) {
+          for (var attempt = 0; attempt < 5; attempt++) {
             if (attempt > 0) await Future<void>.delayed(const Duration(seconds: 3));
             if (!loginActive()) throw const LlmAccountConnectorException();
             final result = await post('onboardUser', {'tier_id': id, 'metadata': metadata});
@@ -169,13 +181,13 @@ class PersonalCodeAssist extends PersonalOAuthExchange
         ],
       );
       access.validate();
-      return (access: access, project: project, token: token);
+      return (access: access, project: project, token: token, host: host);
     }
     final fallback = grant['fallback_project'] ?? fallbackProject;
     final requested = fallback is String && _validProject.hasMatch(fallback)
         ? fallback
         : null;
-    final profile = await post('loadCodeAssist', {
+    Future<Map> loadGemini() => post('loadCodeAssist', {
       if (requested != null) 'cloudaicompanionProject': requested,
       'metadata': {
         'ideType': 'IDE_UNSPECIFIED',
@@ -183,7 +195,43 @@ class PersonalCodeAssist extends PersonalOAuthExchange
         if (requested != null) 'duetProject': requested,
       },
     });
-    final assigned = profile['cloudaicompanionProject'];
+    var profile = await loadGemini();
+    Object? assignedProject(Map response) {
+      final value = response['cloudaicompanionProject'];
+      return value is Map ? value['id'] : value;
+    }
+    var assigned = assignedProject(profile);
+    if (loginActive != null && requested == null && (assigned == null || assigned == '') &&
+        profile['currentTier'] == null && profile['paidTier'] == null &&
+        (profile['ineligibleTiers'] == null ||
+            (profile['ineligibleTiers'] is List && profile['ineligibleTiers'].isEmpty))) {
+      final allowed = profile['allowedTiers'];
+      if (allowed is List) {
+        for (final tier in allowed.whereType<Map>()) {
+          final id = tier['id'];
+          if (tier['isDefault'] != true || tier['userDefinedCloudaicompanionProject'] == true ||
+              id is! String || id.isEmpty) continue;
+          for (var i = 0; i < 5; i++) {
+            if (i > 0) await Future<void>.delayed(const Duration(seconds: 2));
+            if (!loginActive()) throw const LlmAccountConnectorException();
+            final result = await post('onboardUser', {
+              'tierId': id,
+              'metadata': {'ideType': 'IDE_UNSPECIFIED', 'pluginType': 'GEMINI'},
+            });
+            if (result['done'] == true) {
+              final response = result['response'];
+              if (response is Map) assigned = assignedProject(response);
+              break;
+            }
+          }
+          if (!loginActive()) throw const LlmAccountConnectorException();
+          profile = await loadGemini();
+          final refreshed = assignedProject(profile);
+          if (refreshed is String && refreshed.isNotEmpty) assigned = refreshed;
+          break;
+        }
+      }
+    }
     final project = assigned == null || assigned == '' ? requested : assigned;
     // Google One credits identify the product even if the balance is zero.
     // A configured tier allowlist still applies below.
@@ -243,7 +291,7 @@ class PersonalCodeAssist extends PersonalOAuthExchange
       ],
     );
     access.validate();
-    return (access: access, project: project, token: token);
+    return (access: access, project: project, token: token, host: host);
   }
 
   @override
@@ -266,7 +314,7 @@ class PersonalCodeAssist extends PersonalOAuthExchange
       throw const LlmAccountConnectorException();
     }
     final bytes = personalSse(
-      endpoint: Uri.https(_host, '/v1internal:streamGenerateContent', {
+      endpoint: Uri.https(session.host, '/v1internal:streamGenerateContent', {
         'alt': 'sse',
       }),
       openClient: () => openTurn(_headers(session.token)),

@@ -2296,8 +2296,8 @@ void main() {
       for (final query in ['cookie', 'notion', 'dola', 'v0-1.5-md', 'pplx-auto', 'heavy', 'dola-speed', 'notrack-c']) {
         await tester.enterText(find.byType(TextField).first, query);
         await tester.pumpAndSettle();
-        expect(hint, findsOneWidget);
-        expect(find.textContaining(german ? 'Cookie-Header' : 'Cookie header'), findsOneWidget);
+        expect(hint, findsNothing);
+        expect(find.textContaining(german ? 'Cookie-Header' : 'Cookie header'), findsNothing);
         expect(find.byKey(const ValueKey('llm_notion_cookie')), findsNothing);
         expect(find.byKey(const ValueKey('llm_v0_cookie')), findsNothing);
       }
@@ -2380,7 +2380,7 @@ void main() {
   }
 
   for (final locale in [const Locale('de'), const Locale('ar')]) {
-    testWidgets('Graph consent wraps in the account picker ($locale)', (
+    testWidgets('Graph consent stays out of new accounts ($locale)', (
       tester,
     ) async {
       await tester.binding.setSurfaceSize(const Size(360, 740));
@@ -2421,8 +2421,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 450));
       final notice = find.textContaining(strings.llmRouteWorkAccount);
-      expect(notice, findsOneWidget);
-      expect(tester.widget<Text>(notice).maxLines, isNull);
+      expect(notice, findsNothing);
       expect(find.textContaining('retained conversation'), findsNothing);
       expect(tester.takeException(), isNull);
     });
@@ -2430,7 +2429,7 @@ void main() {
 
   for (final dark in [false, true]) {
     const provider = 'm365-graph';
-    testWidgets('closing picker cancels pending $provider login dark=$dark', (tester) async {
+    testWidgets('search cannot start retired $provider login dark=$dark', (tester) async {
       tester.view.physicalSize = const Size(360,740);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
@@ -2461,29 +2460,11 @@ void main() {
           'work');
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 450));
-      expect(find.textContaining('retained conversation'),findsOneWidget);
+      expect(find.byKey(const ValueKey('llm_graph_work')), findsNothing);
       await tester.enterText(search, 'm365-graph');
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 450));
-      expect(find.byKey(const ValueKey('llm_connector_choice_m365-graph')), findsNothing);
-      FocusManager.instance.primaryFocus?.unfocus();
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 450));
-      final workTitle = find.descendant(
-        of: find.byKey(const ValueKey('llm_graph_work')),
-        matching: find.text('Microsoft 365 Copilot'),
-      );
-      await tester.ensureVisible(workTitle);
-      await tester.pump();
-      await tester.tap(workTitle.hitTestable());
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 450));
-      await tester.tap(find.text('System browser'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 450));
-      expect(auth.observed?.isCancelled, false);
-      await tester.pumpWidget(const SizedBox.shrink());
-      expect(auth.observed?.isCancelled, true);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('llm_graph_work')), findsNothing);
+      expect(auth.observed, isNull);
       auth.hold!.complete();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 450));
@@ -2528,12 +2509,13 @@ void main() {
           matching: find.byType(Scrollable),
         ).first;
         final directOffset = tester.getTopLeft(direct).dy;
-        for (final route in [login, gateway]) {
+        expect(gateway, findsNothing);
+        for (final route in [login]) {
           await tester.scrollUntilVisible(route, 120, scrollable: results);
           await tester.pump();
           final scroll = tester.state<ScrollableState>(results);
           final offset = tester.getTopLeft(route).dy + scroll.position.pixels;
-          if (route == gateway || provider == 'claude') {
+          if (provider == 'claude') {
             expect(directOffset, lessThan(offset));
           }
           expect(route.hitTestable(), findsOneWidget);
@@ -2543,7 +2525,7 @@ void main() {
     }
   }
 
-  for (final provider in ['claude', 'gemini', 'deepseek', 'moonshot']) {
+  for (final provider in ['claude', 'gemini']) {
     testWidgets('closing picker cancels pending $provider login', (tester) async {
       final original = UrlLauncherPlatform.instance;
       addTearDown(() => UrlLauncherPlatform.instance = original);

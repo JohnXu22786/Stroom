@@ -46,6 +46,7 @@ import '../services/zenmux_studio_request.dart';
 import '../services/uc_email_login.dart';
 import '../services/llm_connector_model_catalog.dart';
 import '../services/cloudflare_workers_ai_connector.dart';
+import '../services/core_account_channels.dart';
 import '../services/llm_provider_preset_catalog.dart';
 import '../services/amazon_q_connector.dart';
 import '../services/aws_sigv4.dart';
@@ -373,12 +374,6 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
       builder: (_) => _AccountEditorDialog(
         existingNames: names,
         personalProviders: {
-          if (!kIsWeb && gateway.oauthAuthorization is GraphGrantAvailability &&
-              (gateway.oauthAuthorization as GraphGrantAvailability).supportsGraphGrant)
-            'm365-graph': 'Microsoft 365 Copilot',
-          if (!kIsWeb && gateway.oauthAuthorization is M365WebGrantAvailability &&
-              (gateway.oauthAuthorization as M365WebGrantAvailability).supportsM365WebGrant)
-            'copilot-m365-web': 'Microsoft 365 Copilot Web',
           for (final entry in const {
             'claude': 'Claude',
             'gemini': 'Gemini',
@@ -6823,6 +6818,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
           widget.providerCatalog
               .findProvider(connectorId)!
               .supportedAuthTypes
+              .where((type) => widget.account != null || offersNewAuth(connectorId, type))
               .toList()
             ..sort();
       if (selectedAuthType == null &&
@@ -7078,6 +7074,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     if (widget.account == null) {
       authTypes.removeWhere(
         (type) =>
+            !offersNewAuth(_connectorType, type) ||
             connector.authTypeLimitations.containsKey(type) ||
             (_connectorType == 'claude' && type == 'setup_token') ||
             (_connectorType == 'codex' && type == 'api_key'),
@@ -11465,6 +11462,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
               (provider.id == 'qoder' &&
                   provider.supportedAuthTypes.contains('pat'))));
       final visibleAuthTypes = provider.supportedAuthTypes
+          .where((type) => offersNewAuth(provider.id, type))
           .where(
             (type) =>
                 widget.allowUnavailableAuth ||
@@ -11516,6 +11514,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
 
     var explainedCookie = false;
     bool matchesCookie(String id, String terms, [Iterable<String> models = const []]) {
+      if (!widget.allowUnavailableAuth) return false;
       if (!terms.contains(query) &&
           !(_featuredBrand(id)?.toLowerCase().contains(query) ?? false) &&
           !importLabel.toLowerCase().contains(query) &&
@@ -11710,6 +11709,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
     final personalLabel = l10n?.llmPersonalSubscription ?? '个人订阅';
     final browserLogin = l10n?.llmCliLogin ?? '使用浏览器登录';
     for (final entry in widget.personalProviders.entries) {
+      if (!offersNewAuth(entry.key, 'personal')) continue;
       if (entry.key == 'copilot-m365-web') {
         if ('microsoft 365 copilot m365 web oauth $browserLogin'.toLowerCase().contains(query)) {
           add(entry.value, 'm365-web-oauth', ListTile(
@@ -11754,6 +11754,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
     }
 
     for (final entry in _compatibleDefaults.entries) {
+      if (!widget.allowUnavailableAuth && isGatewayPreset(entry.key)) continue;
       final defaults = entry.value;
       final auth = defaults.auth;
       final name = _shortcutTitle(entry.key, l10n);
@@ -12033,6 +12034,7 @@ class _ConnectorChoiceCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final visibleAuthTypes =
         provider.supportedAuthTypes
+            .where((type) => offersNewAuth(provider.id, type))
             .where(
               (type) =>
                   allowUnavailableAuth ||
@@ -12062,7 +12064,7 @@ class _ConnectorChoiceCard extends StatelessWidget {
     final unavailableReason = unavailableLocalProvider
         ? _localCliUnavailableMessage(l10n)
         : null;
-    final alternative = _localCliAlternative(provider.id);
+    final alternative = allowUnavailableAuth ? _localCliAlternative(provider.id) : null;
     final alternativeLabel = switch (provider.id) {
       'codex-app-server' => l10n?.llmSignInProvider('ChatGPT') ?? '登录 ChatGPT',
       'agy-cli' || 'gemini-cli' => 'Gemini API Key',
