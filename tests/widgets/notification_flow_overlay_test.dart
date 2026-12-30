@@ -482,6 +482,11 @@ void main() {
     expect(find.text('Disable check'), findsNothing);
     expect(
         find.byKey(const ValueKey('notification-surface-morph')), findsNothing);
+    container.read(notificationBannerRequestProvider.notifier).state++;
+    await tester.pump();
+    expect(find.text('Disable check'), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('notification-surface-morph')), findsNothing);
   });
 
   testWidgets('clearing the inbox cancels an opening morph', (tester) async {
@@ -492,7 +497,12 @@ void main() {
     await tester.tap(find.byIcon(Icons.notifications_active));
     await tester.pump(const Duration(milliseconds: 100));
 
-    await container.read(notificationInboxProvider.notifier).markAllRead();
+    // Reload with no surviving tasks to empty the inbox without sharing the
+    // system notification cancellation queue across fake async test zones.
+    await container.read(notificationInboxProvider.notifier).load(
+      validTaskIds: const <String>{},
+    );
+    expect(container.read(notificationInboxProvider), isEmpty);
     await tester.pumpAndSettle();
     expect(find.text('Clear check'), findsNothing);
     expect(

@@ -316,6 +316,16 @@ class _NotificationFlowOverlayState
     _dwellTimer = null;
     _dwellDeadline = null;
     _dwellRemaining = null;
+    // A manual inbox request may have no visible surface to expand from.
+    if (_mode == _OverlayMode.hidden) {
+      setState(() {
+        _mode = _OverlayMode.banner;
+        _newItemsCount = 0;
+        _visibleIds =
+            ref.read(notificationInboxProvider).map((e) => e.eventId).toSet();
+      });
+      return;
+    }
     final media = MediaQuery.of(context);
     final size = media.size;
     final top = media.padding.top + 12;
