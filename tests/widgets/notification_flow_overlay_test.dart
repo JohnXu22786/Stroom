@@ -34,6 +34,7 @@ Future<ProviderContainer> _pumpOverlay(
   Size? viewport,
   double textScale = 1,
   bool disableAnimations = false,
+  TextDirection textDirection = TextDirection.ltr,
   VoidCallback? onBackgroundTap,
   ProviderContainer? providerContainer,
 }) async {
@@ -65,12 +66,15 @@ Future<ProviderContainer> _pumpOverlay(
             textScaler: TextScaler.linear(textScale),
             disableAnimations: disableAnimations,
           ),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              child ?? const SizedBox.shrink(),
-              NotificationFlowOverlay(navigatorKey: navigatorKey),
-            ],
+          child: Directionality(
+            textDirection: textDirection,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                child ?? const SizedBox.shrink(),
+                NotificationFlowOverlay(navigatorKey: navigatorKey),
+              ],
+            ),
           ),
         ),
         home: Scaffold(
@@ -342,9 +346,8 @@ void main() {
     expect(collapsingRect.width, lessThan(tester.view.physicalSize.width - 32));
     expect(find.byKey(const ValueKey('notification-surface-morph')),
         findsOneWidget);
-    expect(find.byIcon(Icons.keyboard_arrow_up), findsOneWidget);
     expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 180));
+    await tester.pump(const Duration(milliseconds: 320));
     expect(
         find.byKey(const ValueKey('notification-surface-morph')), findsNothing);
     expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
@@ -377,6 +380,206 @@ void main() {
     }
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('single and multi collapse keep a continuous header and shape',
+      (tester) async {
+    for (final multi in [false, true]) {
+      final container = await _pumpOverlay(
+        tester,
+        viewport: const Size(360, 720),
+      );
+      await _announce(
+        tester,
+        container,
+        _payload('continuity:1', 'Continuity title'),
+      );
+      if (multi) {
+        await _announce(
+          tester,
+          container,
+          _payload('continuity:2', 'Second continuity title'),
+        );
+      }
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
+      await tester.pumpAndSettle();
+      final sharedTitleText =
+          container.read(notificationInboxProvider).first.title;
+      await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
+      await tester.pump();
+      final sharedTitle = find.descendant(
+        of: find.byKey(const ValueKey('notification-collapse-target')),
+        matching: find.text(sharedTitleText),
+      );
+      expect(sharedTitle, findsOneWidget);
+      var previousTitleCenter = tester.getCenter(sharedTitle);
+
+      var previous = tester.getRect(
+        find.byKey(const ValueKey('notification-surface-morph')),
+      );
+      for (var frame = 0; frame < 12; frame++) {
+        await tester.pump(const Duration(milliseconds: 40));
+        final morph = find.byKey(const ValueKey('notification-surface-morph'));
+        expect(morph, findsOneWidget);
+        final rect = tester.getRect(morph);
+        expect(rect.width, lessThan(previous.width + .1));
+        expect(rect.height, lessThan(previous.height + .1));
+        expect(previous.height - rect.height, lessThan(160));
+        previous = rect;
+
+        final sourceOpacity = tester
+            .widget<Opacity>(
+              find.byKey(const ValueKey('notification-collapse-source')),
+            )
+            .opacity;
+        final targetOpacity = tester
+            .widget<Opacity>(
+              find.byKey(const ValueKey('notification-collapse-target')),
+            )
+            .opacity;
+        expect(sourceOpacity, inInclusiveRange(0, 1));
+        expect(targetOpacity, closeTo(1, .001));
+        final titleCenter = tester.getCenter(sharedTitle);
+        expect((titleCenter - previousTitleCenter).distance, lessThan(30));
+        previousTitleCenter = titleCenter;
+        expect(tester.takeException(), isNull);
+      }
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+    }
+  });
+
+  testWidgets('collapse anchors its header and fades secondary content out',
+      (tester) async {
+    for (final multi in [false, true]) {
+      final container = await _pumpOverlay(
+        tester,
+        viewport: const Size(360, 720),
+      );
+      await _announce(
+        tester,
+        container,
+        _payload('collapse-anchor:1', 'Continuity title'),
+      );
+      if (multi) {
+        await _announce(
+          tester,
+          container,
+          _payload('collapse-anchor:2', 'Second continuity title'),
+        );
+      }
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
+      await tester.pumpAndSettle();
+
+      final titleText = multi ? 'Second continuity title' : 'Continuity title';
+      final sourceTitle = find.text(titleText).first;
+      final sourceTitleLeft = tester.getRect(sourceTitle).left;
+      final sourceTitleY = tester.getCenter(sourceTitle).dy;
+      final sourceAction = find.byKey(
+        ValueKey('notification-read-collapse-anchor:${multi ? 2 : 1}'),
+      );
+      final sourceActionY = tester.getCenter(sourceAction).dy;
+      await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
+      await tester.pump();
+
+      final morph = find.byKey(const ValueKey('notification-surface-morph'));
+      final sourceOpacity = tester
+          .widget<Opacity>(
+            find.byKey(const ValueKey('notification-collapse-source')),
+          )
+          .opacity;
+      expect(sourceOpacity, greaterThan(.9));
+
+      final title = find.text(titleText).last;
+      expect(find.text(titleText), findsAtLeastNWidgets(1));
+      expect((tester.getRect(title).left - sourceTitleLeft).abs(), lessThan(1));
+      expect(tester.getCenter(title).dy, closeTo(sourceTitleY, 2));
+      if (multi) {
+        expect(
+          (tester.getCenter(sourceAction).dy - sourceActionY).abs(),
+          lessThan(4),
+        );
+      }
+
+      var previousOpacity = 1.0;
+      for (var frame = 0; frame < 24; frame++) {
+        await tester.pump(const Duration(milliseconds: 20));
+        final rect = tester.getRect(morph);
+        final status = tester.getRect(
+          find.byKey(const ValueKey('notification-island-status')),
+        );
+        expect(status.left, greaterThanOrEqualTo(rect.left));
+        expect(status.right, lessThanOrEqualTo(rect.right));
+        final opacity = tester
+            .widget<Opacity>(
+              find.byKey(const ValueKey('notification-collapse-source')),
+            )
+            .opacity;
+        expect(opacity, inInclusiveRange(0, 1));
+        expect(opacity, lessThanOrEqualTo(previousOpacity + .001));
+        previousOpacity = opacity;
+        expect(tester.takeException(), isNull);
+      }
+      expect(previousOpacity, lessThan(.001));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+    }
+  });
+
+  testWidgets('RTL collapse keeps the title anchored and status unclipped',
+      (tester) async {
+    final container = await _pumpOverlay(
+      tester,
+      viewport: const Size(360, 720),
+      textDirection: TextDirection.rtl,
+    );
+    await _announce(tester, container, _payload('rtl-collapse:1', 'RTL title'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
+    await tester.pumpAndSettle();
+
+    final sourceTitleRight = tester.getRect(find.text('RTL title').first).right;
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
+    final morph = find.byKey(const ValueKey('notification-surface-morph'));
+    await tester.pump();
+    final title = find.text('RTL title').last;
+    expect((tester.getRect(title).right - sourceTitleRight).abs(), lessThan(8));
+    for (var frame = 0; frame < 24; frame++) {
+      await tester.pump(const Duration(milliseconds: 20));
+      final rect = tester.getRect(morph);
+      final status = tester.getRect(
+        find.byKey(const ValueKey('notification-island-status')),
+      );
+      expect(status.left, greaterThanOrEqualTo(rect.left));
+      expect(status.right, lessThanOrEqualTo(rect.right));
+      expect(tester.takeException(), isNull);
+    }
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+  });
+
+  testWidgets('grouped collapse keeps the inbox heading anchored',
+      (tester) async {
+    final container = await _pumpOverlay(tester);
+    for (var i = 0; i < 3; i++) {
+      await _announce(tester, container, _payload('group:$i', 'Item $i'));
+    }
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
+    await tester.pumpAndSettle();
+    final heading = find.textContaining('Unread notifications');
+    final before = tester.getRect(heading);
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
+    await tester.pump();
+    final after = tester.getRect(find.descendant(
+        of: find.byKey(const ValueKey('notification-collapse-target')),
+        matching: heading));
+    expect(after.left, closeTo(before.left, 2));
+    expect(after.center.dy, closeTo(before.center.dy, 2));
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
 
@@ -653,6 +856,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getCenter(header), top);
     expect(tester.getCenter(footer), bottom);
+    await tester.tap(header);
+    for (var frame = 0; frame < 24; frame++) {
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(tester.takeException(), isNull);
+    }
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -765,7 +975,7 @@ void main() {
     expect(container.read(notificationInboxProvider), hasLength(1));
     await tester.tapAt(const Offset(2, 2));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();

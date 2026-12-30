@@ -66,12 +66,14 @@ class _NotificationFlowOverlayState
   Rect? _morphFrom;
   Rect? _morphTo;
   Rect? _bannerBounds;
+  Rect? _morphHeaderTitleFrom;
   bool _morphToBanner = true;
   bool _morphFromBall = false;
   bool _morphActive = false;
   bool _justCollapsedToIsland = false;
   bool _collapseAfterOpen = false;
   final _bannerMeasureKey = GlobalKey();
+  final _collapseHeaderMeasureKey = GlobalKey();
   bool _draggingBall = false;
   bool _hasBall = false;
   bool _pendingIsland = false;
@@ -382,6 +384,7 @@ class _NotificationFlowOverlayState
     setState(() {
       _morphActive = false;
       _morphItems = null;
+      _morphHeaderTitleFrom = null;
       _mode = toBanner ? _OverlayMode.banner : _OverlayMode.island;
       _justCollapsedToIsland = !toBanner;
       if (toBanner && _collapseAfterOpen) {
@@ -418,6 +421,16 @@ class _NotificationFlowOverlayState
     final islandWidth = math.min(_islandWidth, size.width - 24);
     final currentBanner =
         _bannerMeasureKey.currentContext?.findRenderObject() as RenderBox?;
+    final currentHeader = _collapseHeaderMeasureKey.currentContext
+        ?.findRenderObject() as RenderBox?;
+    final headerTitleRect = currentHeader != null && currentHeader.hasSize
+        ? Rect.fromPoints(
+            currentHeader.localToGlobal(Offset.zero),
+            currentHeader.localToGlobal(
+              Offset(currentHeader.size.width, currentHeader.size.height),
+            ),
+          )
+        : null;
     final bannerBounds = currentBanner != null && currentBanner.hasSize
         ? Rect.fromLTWH(
             (size.width - currentBanner.size.width) / 2,
@@ -433,12 +446,13 @@ class _NotificationFlowOverlayState
           (size.width - islandWidth) / 2, top, islandWidth, _islandHeight);
       _morphToBanner = false;
       _morphActive = true;
+      _morphHeaderTitleFrom = headerTitleRect;
       _mode = _OverlayMode.hidden;
       _dragOffset = Offset.zero;
     });
     _surfaceMorph.duration = _animationDuration == Duration.zero
         ? Duration.zero
-        : const Duration(milliseconds: 350);
+        : const Duration(milliseconds: 480);
     if (_animationDuration == Duration.zero) {
       _surfaceMorph.value = 1;
       _completeSurfaceMorph();
@@ -447,11 +461,24 @@ class _NotificationFlowOverlayState
     }
   }
 
+  double _collapseHeaderAlignmentOffset(TextDirection textDirection) {
+    final title = _morphHeaderTitleFrom;
+    final from = _morphFrom;
+    if (title == null || from == null) return 0;
+    return switch (textDirection) {
+      TextDirection.ltr =>
+        (title.left - (from.left + 52)).clamp(-16.0, 16.0).toDouble(),
+      TextDirection.rtl =>
+        (title.right + 52 - from.right).clamp(-16.0, 16.0).toDouble(),
+    };
+  }
+
   void _cancelSurfaceMorph() {
     if (!_morphActive) return;
     _surfaceMorph.stop();
     _morphActive = false;
     _morphItems = null;
+    _morphHeaderTitleFrom = null;
     _collapseAfterOpen = false;
   }
 
@@ -489,7 +516,14 @@ class _NotificationFlowOverlayState
       child: SizedBox(
         width: bounds.width,
         height: bounds.height,
-        child: _buildBanner(items, strings, colorScheme, size, bottomInset),
+        child: _buildBanner(
+          items,
+          strings,
+          colorScheme,
+          size,
+          bottomInset,
+          hideCollapseHeader: !_morphToBanner,
+        ),
       ),
     );
   }
@@ -663,7 +697,7 @@ class _NotificationFlowOverlayState
     _animationDuration = reduceMotion ? Duration.zero : _flightDuration;
     _surfaceMorph.duration = _animationDuration == Duration.zero
         ? Duration.zero
-        : Duration(milliseconds: _morphToBanner ? 440 : 350);
+        : Duration(milliseconds: _morphToBanner ? 440 : 480);
 
     ref.listen(inAppNotificationsEnabledProvider, (previous, enabled) {
       if (!enabled && !_previewActive) {
@@ -939,15 +973,69 @@ class _NotificationFlowOverlayState
             AnimatedBuilder(
               animation: _surfaceMorph,
               builder: (context, _) {
-                final t = Curves.easeInOutCubicEmphasized
-                    .transform(_surfaceMorph.value);
-                final rect = Rect.lerp(_morphFrom, _morphTo, t)!;
+                final progress = _surfaceMorph.value;
+                const collapseCurve = Cubic(.32, 0, .22, 1);
+                final t = _morphToBanner
+                    ? Curves.easeInOutCubicEmphasized.transform(progress)
+                    : collapseCurve.transform(progress);
+                final heightT =
+                    collapseCurve.transform((progress / .9).clamp(0.0, 1.0));
+                final widthT = collapseCurve
+                    .transform(((progress - .1) / .9).clamp(0.0, 1.0));
+                final rect = _morphToBanner
+                    ? Rect.lerp(_morphFrom, _morphTo, t)!
+                    : Rect.fromCenter(
+                        center: Offset(
+                          _morphFrom!.center.dx +
+                              (_morphTo!.center.dx - _morphFrom!.center.dx) *
+                                  widthT,
+                          _morphFrom!.center.dy +
+                              (_morphTo!.center.dy - _morphFrom!.center.dy) *
+                                  heightT,
+                        ),
+                        width: _morphFrom!.width +
+                            (_morphTo!.width - _morphFrom!.width) * widthT,
+                        height: _morphFrom!.height +
+                            (_morphTo!.height - _morphFrom!.height) * heightT,
+                      );
+                // Follow the first visible title, including the space occupied
+                // by the inbox heading. Larger groups use the heading itself.
+                final titleY = _morphHeaderTitleFrom?.center.dy;
+                final startY = _morphFrom!.top + _islandHeight / 2;
+                final followTitle = titleY != null &&
+                    titleY >= _morphFrom!.top &&
+                    titleY <= _morphFrom!.bottom;
+                final titleOffset = items.length >= 3
+                    ? 2.0 *
+                        (Directionality.of(context) == TextDirection.ltr
+                            ? 1
+                            : -1)
+                    : _collapseHeaderAlignmentOffset(
+                        Directionality.of(context));
+                final headerRect = !_morphToBanner
+                    ? Rect.fromCenter(
+                        center: Offset.lerp(
+                          Offset(_morphFrom!.center.dx + titleOffset,
+                              followTitle ? titleY : startY),
+                          _morphTo!.center,
+                          heightT,
+                        )!,
+                        width: _morphFrom!.width +
+                            (_morphTo!.width - _morphFrom!.width) * widthT,
+                        height: _islandHeight,
+                      )
+                    : rect;
                 final sourceRadius = _morphFromBall ? 28.0 : 32.0;
                 final radius = _morphToBanner
                     ? sourceRadius + (22 - sourceRadius) * t
                     : 22 + (32 - 22) * t;
-                final sourceFade = ((t - .1) / .35).clamp(0.0, 1.0);
-                final bannerFade = ((t - .5) / .5).clamp(0.0, 1.0);
+                final sourceFade = _morphToBanner
+                    ? ((t - .1) / .35).clamp(0.0, 1.0)
+                    : 1 -
+                        Curves.easeInOutCubic
+                            .transform((progress / .4).clamp(0.0, 1.0));
+                final bannerFade =
+                    _morphToBanner ? ((t - .5) / .5).clamp(0.0, 1.0) : 1.0;
                 final sourceColor = _morphToBanner && _morphFromBall
                     ? colorScheme.primaryContainer
                     : colorScheme.surfaceContainerHigh;
@@ -1006,7 +1094,9 @@ class _NotificationFlowOverlayState
                               fit: StackFit.expand,
                               children: [
                                 Opacity(
-                                  opacity: 1 - sourceFade,
+                                  key: const ValueKey(
+                                      'notification-collapse-source'),
+                                  opacity: sourceFade,
                                   child: _buildMorphBanner(
                                     morphItems,
                                     strings,
@@ -1016,11 +1106,27 @@ class _NotificationFlowOverlayState
                                   ),
                                 ),
                                 Opacity(
+                                  key: const ValueKey(
+                                      'notification-collapse-target'),
                                   opacity: bannerFade,
-                                  child: Center(
-                                      child: _buildIsland(
-                                          items, colorScheme, strings,
-                                          animateStatus: false)),
+                                  child: Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      Positioned(
+                                        left: headerRect.left - rect.left,
+                                        top: headerRect.top - rect.top,
+                                        width: headerRect.width,
+                                        height: headerRect.height,
+                                        child: _buildIsland(
+                                          items,
+                                          colorScheme,
+                                          strings,
+                                          animateStatus: false,
+                                          detailOpacity: 1 - sourceFade,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ],
                             ),
@@ -1044,7 +1150,7 @@ class _NotificationFlowOverlayState
 
   Widget _buildIsland(List<NotificationPayload> items, ColorScheme colorScheme,
       AppLocalizations strings,
-      {bool animateStatus = true}) {
+      {bool animateStatus = true, double detailOpacity = 1}) {
     final latest = items.first;
     final statusPayload = items.firstWhere(
       (item) => !item.success,
@@ -1063,6 +1169,7 @@ class _NotificationFlowOverlayState
           return Align(
               alignment: Alignment.centerLeft,
               child: _StatusIcon(
+                key: const ValueKey('notification-island-status'),
                 payload: statusPayload,
                 size: 26,
                 animate: animateStatus,
@@ -1070,12 +1177,20 @@ class _NotificationFlowOverlayState
         }
         return Row(
           children: [
-            _StatusIcon(
-              payload: statusPayload,
-              size: 26,
-              animate: animateStatus,
+            // A grouped heading starts without an icon. Make room as it appears.
+            Opacity(
+              opacity: items.length >= 3 ? detailOpacity : 1,
+              child: Align(
+                widthFactor: items.length >= 3 ? detailOpacity : 1,
+                child: _StatusIcon(
+                  key: const ValueKey('notification-island-status'),
+                  payload: statusPayload,
+                  size: 26,
+                  animate: animateStatus,
+                ),
+              ),
             ),
-            const SizedBox(width: 10),
+            SizedBox(width: items.length >= 3 ? 10 * detailOpacity : 10),
             Expanded(
               child: Text(
                 title,
@@ -1088,15 +1203,19 @@ class _NotificationFlowOverlayState
               ),
             ),
             if (items.length > 1)
-              ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 72),
-                  child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(counter,
-                          style: Theme.of(context).textTheme.labelLarge))),
+              Opacity(
+                  opacity: detailOpacity,
+                  child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 72),
+                      child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(counter,
+                              style: Theme.of(context).textTheme.labelLarge)))),
             const SizedBox(width: 8),
-            Icon(Icons.keyboard_arrow_down,
-                color: colorScheme.onSurfaceVariant),
+            Opacity(
+                opacity: detailOpacity,
+                child: Icon(Icons.keyboard_arrow_down,
+                    color: colorScheme.onSurfaceVariant)),
           ],
         );
       }),
@@ -1195,8 +1314,9 @@ class _NotificationFlowOverlayState
     AppLocalizations strings,
     ColorScheme colorScheme,
     Size size,
-    double bottomInset,
-  ) {
+    double bottomInset, {
+    bool hideCollapseHeader = false,
+  }) {
     final single = items.length == 1;
     final media = MediaQuery.of(context);
     final available =
@@ -1222,9 +1342,12 @@ class _NotificationFlowOverlayState
       Expanded(
           child: FittedBox(
               fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               child: Text(
                   '${strings.notificationInboxHeading}  ${items.length}',
+                  key: !_morphActive && items.length >= 3
+                      ? _collapseHeaderMeasureKey
+                      : null,
                   style: Theme.of(context)
                       .textTheme
                       .titleMedium
@@ -1252,7 +1375,15 @@ class _NotificationFlowOverlayState
           if (!single)
             ConstrainedBox(
                 constraints: BoxConstraints(maxHeight: barHeight),
-                child: header),
+                child: hideCollapseHeader && items.length >= 3
+                    ? Visibility(
+                        visible: false,
+                        maintainState: true,
+                        maintainAnimation: true,
+                        maintainSize: true,
+                        child: header,
+                      )
+                    : header),
           Flexible(
               child: ListView(
             controller: _bannerScroll,
@@ -1276,6 +1407,16 @@ class _NotificationFlowOverlayState
                   payload: item,
                   isPreview: _previewActive,
                   collapse: single ? collapse : null,
+                  hideHeader: hideCollapseHeader &&
+                      items.length < 3 &&
+                      item.eventId == items.first.eventId,
+                  animateStatus: !hideCollapseHeader,
+                  measureHeaderKey: items.length < 3 &&
+                          !_morphActive &&
+                          _mode == _OverlayMode.banner &&
+                          item.eventId == items.first.eventId
+                      ? _collapseHeaderMeasureKey
+                      : null,
                   onOpenTask: () => _openTask(item),
                   onRetry: (page) => _openTask(item, page),
                   onOpenResult: (path) => _openResult(item, path),
@@ -1312,6 +1453,9 @@ class _NotificationRow extends ConsumerWidget {
   final ValueChanged<Widget> onRetry;
   final VoidCallback onRead;
   final Widget? collapse;
+  final bool animateStatus;
+  final bool hideHeader;
+  final GlobalKey? measureHeaderKey;
   const _NotificationRow(
       {super.key,
       required this.payload,
@@ -1320,7 +1464,10 @@ class _NotificationRow extends ConsumerWidget {
       required this.onOpenResult,
       required this.onRetry,
       required this.onRead,
-      this.collapse});
+      this.collapse,
+      required this.animateStatus,
+      this.hideHeader = false,
+      this.measureHeaderKey});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1387,7 +1534,9 @@ class _NotificationRow extends ConsumerWidget {
               : strings.notificationInboxOpenResult),
     );
     final read = TextButton(
-        onPressed: onRead, child: Text(strings.notificationInboxRead));
+        key: ValueKey('notification-read-${payload.eventId}'),
+        onPressed: onRead,
+        child: Text(strings.notificationInboxRead));
     return InkWell(
       onTap: isPreview ? null : onOpenTask,
       child: Padding(
@@ -1396,7 +1545,10 @@ class _NotificationRow extends ConsumerWidget {
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Padding(
                   padding: const EdgeInsets.only(top: 7),
-                  child: _StatusIcon(payload: payload, size: 23)),
+                  child: Visibility.maintain(
+                      visible: !hideHeader,
+                      child: _StatusIcon(
+                          payload: payload, size: 23, animate: animateStatus))),
               const SizedBox(width: 10),
               Expanded(
                   child: Padding(
@@ -1404,9 +1556,13 @@ class _NotificationRow extends ConsumerWidget {
                       child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(payload.title,
-                                style: theme.textTheme.titleMedium
-                                    ?.copyWith(fontWeight: FontWeight.w600)),
+                            Visibility.maintain(
+                                visible: !hideHeader,
+                                child: Text(payload.title,
+                                    key: measureHeaderKey,
+                                    style: theme.textTheme.titleMedium
+                                        ?.copyWith(
+                                            fontWeight: FontWeight.w600))),
                             const SizedBox(height: 3),
                             Text(
                                 '${payload.typeLabel} · ${payload.success ? strings.notificationBannerTaskCompletedHeading : strings.notificationBannerTaskFailedHeading}',
@@ -1444,8 +1600,12 @@ class _StatusIcon extends StatelessWidget {
   final double size;
   final bool animate;
 
-  const _StatusIcon(
-      {required this.payload, required this.size, this.animate = true});
+  const _StatusIcon({
+    super.key,
+    required this.payload,
+    required this.size,
+    this.animate = true,
+  });
 
   @override
   Widget build(BuildContext context) {
