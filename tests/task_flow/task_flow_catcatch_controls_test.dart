@@ -10,6 +10,7 @@ import 'package:stroom/catcatch/models/media_resource.dart';
 import 'package:stroom/catcatch/providers/catcatch_provider.dart';
 import 'package:stroom/pages/unified_task_list/catcatch_task_card.dart';
 import 'package:stroom/task_flow/services/task_flow_execution_service.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 class _FlowActions extends Fake implements TaskFlowExecutionService {
   _FlowActions(this.downloads);
@@ -156,6 +157,10 @@ CatCatchTask _task(List<MediaResource> media, {bool confirmation = false}) =>
     );
 
 void main() {
+  setUpAll(() {
+    VisibilityDetectorController.instance.updateInterval = Duration.zero;
+  });
+
   const one = MediaResource(url: 'https://x/one.mp4', name: 'one', ext: 'mp4');
   const two = MediaResource(url: 'https://x/two.mp4', name: 'two', ext: 'mp4');
   testWidgets('100 percent progress label stays on one line at 3x scale',

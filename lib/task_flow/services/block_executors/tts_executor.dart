@@ -92,6 +92,7 @@ Future<String> executeTtsBlock({
       providerConfig: config,
       modelConfig: model,
       customParams: {
+        flowTaskExecutionIdKey: execId,
         if (voice.isNotEmpty) 'voice': voice,
         'speed': speed,
         if (defaults['volume'] != null) 'volume': defaults['volume'].toString(),

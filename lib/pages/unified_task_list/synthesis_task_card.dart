@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../providers/task_provider.dart';
+import '../../providers/notification_provider.dart';
+import '../../services/notification_service.dart';
 import '../../l10n/app_localizations.dart';
 import '../tts_create_page.dart';
 import 'task_utils.dart';
@@ -43,10 +46,41 @@ class _SynthesisTaskCardState extends ConsumerState<SynthesisTaskCard> {
   late SynthesisTaskCardViewState _viewState;
   bool get _expanded => _viewState.expanded;
   set _expanded(bool value) => _viewState.expanded = value;
+  double _visibleFraction = 0;
+  final Key _visibilityKey = UniqueKey();
+  late ProviderContainer _providerContainer;
+
+  void _scheduleVisibilitySync() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _syncTaskResultVisibility();
+    });
+  }
+
+  void _syncTaskResultVisibility() {
+    final task = widget.task;
+    final terminal =
+        task.status == TaskStatus.completed || task.status == TaskStatus.failed;
+    final visible =
+        !widget.isFlowManaged && terminal && _expanded && _visibleFraction > 0;
+    setTaskResultVisibility(
+      _providerContainer,
+      NotificationSource.synthesis,
+      task.id,
+      visible: visible,
+    );
+    if (visible) {
+      markTaskNotificationsRead(
+        _providerContainer,
+        NotificationSource.synthesis,
+        task.id,
+      );
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    _providerContainer = ProviderScope.containerOf(context, listen: false);
     _viewState = widget.viewState ?? SynthesisTaskCardViewState();
     // Failed tasks used to show their error box in the header unconditionally;
     // expand by default so the error stays visible in the collapsible design.
@@ -55,6 +89,7 @@ class _SynthesisTaskCardState extends ConsumerState<SynthesisTaskCard> {
           widget.task.status == TaskStatus.failed;
       _viewState.initialized = true;
     }
+    _scheduleVisibilitySync();
   }
 
   @override
@@ -73,6 +108,26 @@ class _SynthesisTaskCardState extends ConsumerState<SynthesisTaskCard> {
             widget.task.status == TaskStatus.failed)) {
       setState(() => _expanded = true);
     }
+    _scheduleVisibilitySync();
+  }
+
+  @override
+  void dispose() {
+    final container = _providerContainer;
+    final taskId = widget.task.id;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      try {
+        setTaskResultVisibility(
+          container,
+          NotificationSource.synthesis,
+          taskId,
+          visible: false,
+        );
+      } catch (_) {
+        // The provider scope may end with the card's frame.
+      }
+    });
+    super.dispose();
   }
 
   @override
@@ -106,87 +161,102 @@ class _SynthesisTaskCardState extends ConsumerState<SynthesisTaskCard> {
     };
     final more = !widget.isFlowManaged && task.status != TaskStatus.waiting;
     final pause = TaskStateStyle.paused.color(cs);
-    return TaskSummary(
-      title:
-          task.title.isEmpty ? strings.unifiedTaskUnnamedRecording : task.title,
-      category: strings.unifiedTaskSynthesisTag,
-      categoryIcon: Icons.record_voice_over,
-      categoryColor: cs.tertiary,
-      state: TaskStateStyle.forTask(task.status),
-      status: getStatusLabel(task.status, strings),
-      createdAt: task.createdAt,
-      now: widget.now,
-      nested: widget.isFlowManaged,
-      isUnread: widget.isUnread,
-      expanded: _expanded,
-      onToggle: () => setState(() => _expanded = !_expanded),
-      error: !_expanded && task.status == TaskStatus.failed ? task.error : null,
-      quickAction: action != null && task.status != TaskStatus.running
-          ? IconButton(
-              tooltip: action.$2,
-              onPressed: action.$3,
-              icon: Icon(action.$1, color: cs.primary))
-          : null,
-      children: [
-        if (_expanded) ...[
-          _buildExpandedDetail(context),
-          if (action != null || more) ...[
-            const Divider(height: 1, indent: 12, endIndent: 12),
-            Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Wrap(
-                  alignment: WrapAlignment.end,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    if (action != null)
-                      TextButton.icon(
-                          onPressed: action.$3,
-                          icon: Icon(action.$1, size: 18),
-                          label: ConstrainedText(action.$2, maxLines: 1),
-                          style: TextButton.styleFrom(
-                              foregroundColor: task.status == TaskStatus.running
-                                  ? pause
-                                  : cs.primary)),
-                    if (more)
-                      PopupMenuButton<String>(
-                        icon: const Icon(Icons.more_vert),
-                        onSelected: (value) {
-                          final notifier = ref.read(taskListProvider.notifier);
-                          if (value == 'pause' &&
-                              widget.task.status == TaskStatus.running) {
-                            notifier.pauseTask(task.id);
-                          }
-                          if (value == 'remove') notifier.removeTask(task.id);
-                        },
-                        itemBuilder: (_) => [
-                          if (task.status == TaskStatus.running) ...[
+    return VisibilityDetector(
+      key: _visibilityKey,
+      onVisibilityChanged: (info) {
+        if (!mounted) return;
+        _visibleFraction = info.visibleFraction;
+        _syncTaskResultVisibility();
+      },
+      child: TaskSummary(
+        title: task.title.isEmpty
+            ? strings.unifiedTaskUnnamedRecording
+            : task.title,
+        category: strings.unifiedTaskSynthesisTag,
+        categoryIcon: Icons.record_voice_over,
+        categoryColor: cs.tertiary,
+        state: TaskStateStyle.forTask(task.status),
+        status: getStatusLabel(task.status, strings),
+        createdAt: task.createdAt,
+        now: widget.now,
+        nested: widget.isFlowManaged,
+        isUnread: widget.isUnread,
+        expanded: _expanded,
+        onToggle: () {
+          setState(() => _expanded = !_expanded);
+          _scheduleVisibilitySync();
+        },
+        error:
+            !_expanded && task.status == TaskStatus.failed ? task.error : null,
+        quickAction: action != null && task.status != TaskStatus.running
+            ? IconButton(
+                tooltip: action.$2,
+                onPressed: action.$3,
+                icon: Icon(action.$1, color: cs.primary))
+            : null,
+        children: [
+          if (_expanded) ...[
+            _buildExpandedDetail(context),
+            if (action != null || more) ...[
+              const Divider(height: 1, indent: 12, endIndent: 12),
+              Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (action != null)
+                        TextButton.icon(
+                            onPressed: action.$3,
+                            icon: Icon(action.$1, size: 18),
+                            label: ConstrainedText(action.$2, maxLines: 1),
+                            style: TextButton.styleFrom(
+                                foregroundColor:
+                                    task.status == TaskStatus.running
+                                        ? pause
+                                        : cs.primary)),
+                      if (more)
+                        PopupMenuButton<String>(
+                          icon: const Icon(Icons.more_vert),
+                          onSelected: (value) {
+                            final notifier =
+                                ref.read(taskListProvider.notifier);
+                            if (value == 'pause' &&
+                                widget.task.status == TaskStatus.running) {
+                              notifier.pauseTask(task.id);
+                            }
+                            if (value == 'remove') notifier.removeTask(task.id);
+                          },
+                          itemBuilder: (_) => [
+                            if (task.status == TaskStatus.running) ...[
+                              PopupMenuItem(
+                                  value: 'pause',
+                                  child: ListTile(
+                                      contentPadding: EdgeInsets.zero,
+                                      leading: Icon(Icons.pause, color: pause),
+                                      title: Text(strings.unifiedTaskPause,
+                                          style: TextStyle(color: pause)))),
+                              const PopupMenuDivider(),
+                            ],
                             PopupMenuItem(
-                                value: 'pause',
+                                value: 'remove',
                                 child: ListTile(
                                     contentPadding: EdgeInsets.zero,
-                                    leading: Icon(Icons.pause, color: pause),
-                                    title: Text(strings.unifiedTaskPause,
-                                        style: TextStyle(color: pause)))),
-                            const PopupMenuDivider(),
+                                    leading: Icon(Icons.delete_outline,
+                                        color: cs.error),
+                                    title: Text(
+                                        task.status == TaskStatus.completed
+                                            ? strings.unifiedTaskRemoveFromList
+                                            : strings.unifiedTaskClearTask,
+                                        style: TextStyle(color: cs.error)))),
                           ],
-                          PopupMenuItem(
-                              value: 'remove',
-                              child: ListTile(
-                                  contentPadding: EdgeInsets.zero,
-                                  leading: Icon(Icons.delete_outline,
-                                      color: cs.error),
-                                  title: Text(
-                                      task.status == TaskStatus.completed
-                                          ? strings.unifiedTaskRemoveFromList
-                                          : strings.unifiedTaskClearTask,
-                                      style: TextStyle(color: cs.error)))),
-                        ],
-                      ),
-                  ],
-                )),
+                        ),
+                    ],
+                  )),
+            ],
           ],
         ],
-      ],
+      ),
     );
   }
 

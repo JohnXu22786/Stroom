@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:path/path.dart' as p;
 import '../../services/storage_service.dart';
+import '../../services/notification_service.dart';
 import '../../providers/locale_provider.dart';
 import '../../services/background_service.dart';
 import 'package:uuid/uuid.dart';
@@ -125,12 +126,14 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
       {String videoFolder = '',
       String audioFolder = '',
       String? taskId,
+      String? flowExecutionId,
       bool flowManagedSelection = false,
       bool deferSingleResourceSelection = false}) {
     return _addTask(url, expectedDurationSec,
         videoFolder: videoFolder,
         audioFolder: audioFolder,
         taskId: taskId,
+        flowExecutionId: flowExecutionId,
         flowManagedSelection: flowManagedSelection,
         deferSingleResourceSelection: deferSingleResourceSelection);
   }
@@ -147,6 +150,7 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
         taskId: taskId,
         temporaryExecutionId: executionId,
         temporaryBlockId: blockId,
+        flowExecutionId: executionId,
         flowManagedSelection: flowManagedSelection,
         deferSingleResourceSelection: deferSingleResourceSelection);
   }
@@ -202,6 +206,7 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
       String? taskId,
       String? temporaryExecutionId,
       String? temporaryBlockId,
+      String? flowExecutionId,
       bool flowManagedSelection = false,
       bool deferSingleResourceSelection = false}) {
     final id = taskId ?? const Uuid().v4();
@@ -210,6 +215,7 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
       if (audioFolder.isNotEmpty) 'audioFolder': audioFolder,
       if (temporaryExecutionId != null)
         flowTemporaryExecutionIdKey: temporaryExecutionId,
+      if (flowExecutionId != null) flowTaskExecutionIdKey: flowExecutionId,
       if (temporaryBlockId != null) flowTemporaryBlockIdKey: temporaryBlockId,
       if (flowManagedSelection) CatCatchTask.flowManagedSelectionKey: 'true',
       if (deferSingleResourceSelection) 'deferSingleResourceSelection': 'true',
@@ -1321,7 +1327,8 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
           }
           final index = state.lastIndexWhere((t) => t.id == updated.id);
           if (index >= 0) {
-            final currentStatus = state[index].status;
+            final previous = state[index];
+            final currentStatus = previous.status;
             // 如果外部已将任务暂停，保留暂停状态，不覆盖
             if (currentStatus == TaskStatus.paused &&
                 updated.status == TaskStatus.running) {
@@ -1338,6 +1345,7 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
                   if (i == index) updated else state[i],
               ];
             }
+            _notifyTerminalTask(previous, updated);
           }
           _persistTasks();
         },
@@ -1362,16 +1370,16 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
       // 更新为失败状态
       final index = state.lastIndexWhere((t) => t.id == task.id);
       if (index >= 0) {
+        final previous = state[index];
+        final failed = previous.copyWith(
+          status: TaskStatus.failed,
+          error: e.toString(),
+        );
         state = [
           for (int i = 0; i < state.length; i++)
-            if (i == index)
-              state[i].copyWith(
-                status: TaskStatus.failed,
-                error: e.toString(),
-              )
-            else
-              state[i],
+            if (i == index) failed else state[i],
         ];
+        _notifyTerminalTask(previous, failed);
         _persistTasks();
         _advanceOwningGroupIfTerminal(task.id);
       }
@@ -1461,6 +1469,7 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
               for (int i = 0; i < state.length; i++)
                 if (i == index) next else state[i],
             ];
+            _notifyTerminalTask(current, next);
           }
           _persistTasks();
         },
@@ -1481,16 +1490,16 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
       debugPrint('[CatCatchNotifier] Task retry error: $e');
       final index = state.lastIndexWhere((t) => t.id == task.id);
       if (index >= 0) {
+        final previous = state[index];
+        final failed = previous.copyWith(
+          status: TaskStatus.failed,
+          error: e.toString(),
+        );
         state = [
           for (int i = 0; i < state.length; i++)
-            if (i == index)
-              state[i].copyWith(
-                status: TaskStatus.failed,
-                error: e.toString(),
-              )
-            else
-              state[i],
+            if (i == index) failed else state[i],
         ];
+        _notifyTerminalTask(previous, failed);
         _persistTasks();
         _advanceOwningGroupIfTerminal(task.id);
       }
@@ -1499,6 +1508,33 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
         _cancelTokens.remove(task.id);
       }
     }
+  }
+
+  void _notifyTerminalTask(CatCatchTask previous, CatCatchTask current) {
+    if ((current.status != TaskStatus.completed &&
+            current.status != TaskStatus.failed) ||
+        previous.status == TaskStatus.completed ||
+        previous.status == TaskStatus.failed ||
+        current.isGroupTask ||
+        current.groupParentId != null ||
+        current.metadata[flowTemporaryExecutionIdKey]?.isNotEmpty == true ||
+        current.metadata[flowTaskExecutionIdKey]?.isNotEmpty == true) {
+      return;
+    }
+    unawaited(NotificationService()
+        .showNotification(
+          source: NotificationSource.catCatch,
+          targetId: current.id,
+          eventId:
+              '${current.id}:${current.status.name}:${current.completedAt?.microsecondsSinceEpoch ?? current.statusChangedAt?.microsecondsSinceEpoch ?? DateTime.now().microsecondsSinceEpoch}',
+          title: current.title,
+          typeLabel: appLocalizationsForLocale(ref.read(localeProvider))
+              .taskFlowBlockCatCatch,
+          success: current.status == TaskStatus.completed,
+          error: current.error,
+          occurredAt: current.completedAt ?? current.statusChangedAt,
+        )
+        .catchError((Object _) {}));
   }
 
   // ===========================================================================

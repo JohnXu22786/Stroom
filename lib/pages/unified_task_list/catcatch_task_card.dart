@@ -1,11 +1,15 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../catcatch/models/media_resource.dart';
 import '../../catcatch/models/catcatch_step_detail_localizer.dart';
 import '../../l10n/app_localizations.dart';
+import '../../providers/notification_provider.dart';
+import '../../services/notification_service.dart';
 import '../../catcatch/providers/catcatch_provider.dart';
 import '../../catcatch/models/catcatch_task.dart' as catcatch;
 import '../../task_flow/services/task_flow_execution_service.dart';
@@ -96,6 +100,36 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
   final Set<String> _pendingFlowActions = {};
   Set<String> get _expandedSegments => _viewState.expandedSegments;
   bool _recoveryPageOpened = false;
+  double _visibleFraction = 0;
+  final Key _visibilityKey = UniqueKey();
+  late ProviderContainer _providerContainer;
+
+  void _scheduleVisibilitySync() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _syncTaskResultVisibility();
+    });
+  }
+
+  void _syncTaskResultVisibility() {
+    final task = widget.task;
+    final terminal = task.status == catcatch.TaskStatus.completed ||
+        task.status == catcatch.TaskStatus.failed;
+    final visible =
+        !widget.isFlowManaged && terminal && _expanded && _visibleFraction > 0;
+    setTaskResultVisibility(
+      _providerContainer,
+      NotificationSource.catCatch,
+      task.id,
+      visible: visible,
+    );
+    if (visible) {
+      markTaskNotificationsRead(
+        _providerContainer,
+        NotificationSource.catCatch,
+        task.id,
+      );
+    }
+  }
 
   void _openRecoveryPageWhenReady() {
     if (_recoveryPageOpened ||
@@ -208,11 +242,13 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
   @override
   void initState() {
     super.initState();
+    _providerContainer = ProviderScope.containerOf(context, listen: false);
     _viewState = widget.viewState ?? CatCatchTaskCardViewState();
     if (!_viewState.initialized) {
       _expanded = widget.task.status == catcatch.TaskStatus.running;
       _viewState.initialized = true;
     }
+    _scheduleVisibilitySync();
     _openRecoveryPageWhenReady();
   }
 
@@ -226,7 +262,27 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
         oldWidget.task.status != catcatch.TaskStatus.running) {
       setState(() => _expanded = true);
     }
+    _scheduleVisibilitySync();
     _openRecoveryPageWhenReady();
+  }
+
+  @override
+  void dispose() {
+    final container = _providerContainer;
+    final taskId = widget.task.id;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      try {
+        setTaskResultVisibility(
+          container,
+          NotificationSource.catCatch,
+          taskId,
+          visible: false,
+        );
+      } catch (_) {
+        // The provider scope may end with the card's frame.
+      }
+    });
+    super.dispose();
   }
 
   @override
@@ -254,111 +310,124 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
         (state == TaskStateStyle.paused && task.progress > 0);
     final failure = task.error ??
         task.steps.where((s) => s.failed && s.error != null).firstOrNull?.error;
-    return TaskSummary(
-      title: task.title.isNotEmpty ? task.title : task.url,
-      titleKey: ValueKey('catcatch_task_title_${task.id}'),
-      category: strings.unifiedTaskDownloadTag,
-      categoryIcon: Icons.file_download,
-      state: state,
-      status: status,
-      createdAt: task.createdAt,
-      now: widget.now,
-      nested: widget.isFlowManaged,
-      isUnread: widget.isUnread,
-      expanded: _expanded,
-      onToggle: () => setState(() => _expanded = !_expanded),
-      progress: progress ? task.progress / 100 : null,
-      progressLabel: '${task.progress}%',
-      error: task.status == catcatch.TaskStatus.failed ? failure : null,
-      quickAction: task.status == catcatch.TaskStatus.completed &&
-              task.downloadedFilePath != null
-          ? IconButton(
-              tooltip: strings.unifiedTaskOpenFile,
-              icon: Icon(Icons.folder_open, color: colorScheme.primary),
-              onPressed: () => openFile(task.downloadedFilePath!, context))
-          : null,
-      children: [
-        if (task.metadata[catcatch.CatCatchTask.webViewRecoveryRequiredKey] ==
-            'true')
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  AppLocalizations.of(context)!.catcatchWebViewRecoveryGuidance,
-                  style: TextStyle(color: colorScheme.onSurfaceVariant),
-                ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton.icon(
-                    onPressed: () {
-                      _recoveryPageOpened = true;
-                      _openRecoveryPage();
-                    },
-                    icon: const Icon(Icons.open_in_browser),
-                    label: ConstrainedText(
-                      AppLocalizations.of(context)!.browserRecoveryOpenPage,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        if (_expanded) ...[
-          const Divider(height: 1, indent: 12, endIndent: 12),
-          if (isSelectingMedia)
-            ConstrainedBox(
-              key: const Key('catcatch_task_resource_viewport'),
-              constraints: BoxConstraints(maxHeight: resourceViewportHeight),
+    return VisibilityDetector(
+      key: _visibilityKey,
+      onVisibilityChanged: (info) {
+        if (!mounted) return;
+        _visibleFraction = info.visibleFraction;
+        _syncTaskResultVisibility();
+      },
+      child: TaskSummary(
+        title: task.title.isNotEmpty ? task.title : task.url,
+        titleKey: ValueKey('catcatch_task_title_${task.id}'),
+        category: strings.unifiedTaskDownloadTag,
+        categoryIcon: Icons.file_download,
+        state: state,
+        status: status,
+        createdAt: task.createdAt,
+        now: widget.now,
+        nested: widget.isFlowManaged,
+        isUnread: widget.isUnread,
+        expanded: _expanded,
+        onToggle: () {
+          setState(() => _expanded = !_expanded);
+          _scheduleVisibilitySync();
+        },
+        progress: progress ? task.progress / 100 : null,
+        progressLabel: '${task.progress}%',
+        error: task.status == catcatch.TaskStatus.failed ? failure : null,
+        quickAction: task.status == catcatch.TaskStatus.completed &&
+                task.downloadedFilePath != null
+            ? IconButton(
+                tooltip: strings.unifiedTaskOpenFile,
+                icon: Icon(Icons.folder_open, color: colorScheme.primary),
+                onPressed: () => openFile(task.downloadedFilePath!, context))
+            : null,
+        children: [
+          if (task.metadata[catcatch.CatCatchTask.webViewRecoveryRequiredKey] ==
+              'true')
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
               child: Column(
-                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (_getMediaSelectionData(task)
-                      .selectableMedia
-                      .any((media) => media.isPlaylistSegment))
-                    _buildSegmentCollapseControl(task),
-                  Flexible(
-                    fit: FlexFit.loose,
-                    child: CustomScrollView(
-                      key: const Key('catcatch_resource_scroll_view'),
-                      shrinkWrap: true,
-                      slivers: [
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            child: _buildStepTimeline(task, colorScheme),
-                          ),
-                        ),
-                        if (task.metadata['pendingConfirm'] == 'special_format')
-                          SliverToBoxAdapter(
-                            child: _buildSpecialFormatConfirm(
-                              task,
-                              colorScheme,
-                            ),
-                          ),
-                        ..._buildMediaSelectionSlivers(task, colorScheme),
-                      ],
+                  Text(
+                    AppLocalizations.of(context)!
+                        .catcatchWebViewRecoveryGuidance,
+                    style: TextStyle(color: colorScheme.onSurfaceVariant),
+                  ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: () {
+                        _recoveryPageOpened = true;
+                        _openRecoveryPage();
+                      },
+                      icon: const Icon(Icons.open_in_browser),
+                      label: ConstrainedText(
+                        AppLocalizations.of(context)!.browserRecoveryOpenPage,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ),
-                  _buildMediaSelectionAction(task),
                 ],
               ),
-            )
-          else ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: _buildStepTimeline(task, colorScheme),
             ),
-            if (task.metadata['pendingConfirm'] == 'special_format')
-              _buildSpecialFormatConfirm(task, colorScheme),
+          if (_expanded) ...[
+            const Divider(height: 1, indent: 12, endIndent: 12),
+            if (isSelectingMedia)
+              ConstrainedBox(
+                key: const Key('catcatch_task_resource_viewport'),
+                constraints: BoxConstraints(maxHeight: resourceViewportHeight),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_getMediaSelectionData(task)
+                        .selectableMedia
+                        .any((media) => media.isPlaylistSegment))
+                      _buildSegmentCollapseControl(task),
+                    Flexible(
+                      fit: FlexFit.loose,
+                      child: CustomScrollView(
+                        key: const Key('catcatch_resource_scroll_view'),
+                        shrinkWrap: true,
+                        slivers: [
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              child: _buildStepTimeline(task, colorScheme),
+                            ),
+                          ),
+                          if (task.metadata['pendingConfirm'] ==
+                              'special_format')
+                            SliverToBoxAdapter(
+                              child: _buildSpecialFormatConfirm(
+                                task,
+                                colorScheme,
+                              ),
+                            ),
+                          ..._buildMediaSelectionSlivers(task, colorScheme),
+                        ],
+                      ),
+                    ),
+                    _buildMediaSelectionAction(task),
+                  ],
+                ),
+              )
+            else ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: _buildStepTimeline(task, colorScheme),
+              ),
+              if (task.metadata['pendingConfirm'] == 'special_format')
+                _buildSpecialFormatConfirm(task, colorScheme),
+            ],
+            const Divider(height: 1, indent: 12, endIndent: 12),
+            _buildActionButtons(task, colorScheme),
           ],
-          const Divider(height: 1, indent: 12, endIndent: 12),
-          _buildActionButtons(task, colorScheme),
         ],
-      ],
+      ),
     );
   }
 

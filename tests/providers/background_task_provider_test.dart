@@ -19633,6 +19633,98 @@ void main() {
       }
     });
 
+    test('terminal notifications exclude TaskFlow children and manual cancel',
+        () async {
+      SharedPreferences.setMockInitialValues({
+        'notifications_enabled': true,
+        'in_app_notifications_enabled': true,
+      });
+      final service = NotificationService();
+      final events = <NotificationPayload>[];
+      final observedStandaloneEvents = Completer<void>();
+      service.onNotificationEvent = (payload, _) {
+        events.add(payload);
+        if (events.length == 2 && !observedStandaloneEvents.isCompleted) {
+          observedStandaloneEvents.complete();
+        }
+        return NotificationEventResult.stored;
+      };
+      final notifier = BackgroundTaskNotifier();
+
+      try {
+        final completedId = notifier.addTask(
+          type: BackgroundTaskType.ocr,
+          title: 'Saved OCR result',
+          startImmediately: false,
+          taskId: 'standalone-completed',
+        );
+        notifier.setResult(completedId, 'Saved text');
+        notifier.completeTask(completedId,
+            downloadedFilePath: '/tmp/result.txt');
+
+        final failedId = notifier.addTask(
+          type: BackgroundTaskType.asr,
+          title: 'Final ASR failure',
+          startImmediately: false,
+          taskId: 'standalone-failed',
+        );
+        notifier.failTask(failedId, error: 'Provider request failed');
+
+        final flowId = notifier.addTask(
+          type: BackgroundTaskType.ocr,
+          title: 'Task Flow child',
+          startImmediately: false,
+          taskId: 'flow-ocr-child',
+          flowExecutionId: 'flow-1',
+        );
+        expect(
+          BackgroundTask.fromMap(
+            notifier.taskById(flowId)!.toMap(),
+          ).flowExecutionId,
+          'flow-1',
+          reason: 'flow ownership survives task restoration',
+        );
+        notifier.completeTask(flowId);
+        final chatId = notifier.addTask(
+          type: BackgroundTaskType.chat,
+          title: 'Task Flow chat child',
+          startImmediately: false,
+          taskId: 'flow-chat-child',
+          flowExecutionId: 'flow-1',
+        );
+        notifier.failTask(chatId, error: 'Flow chat failed');
+
+        final cancelledId = notifier.addTask(
+          type: BackgroundTaskType.asr,
+          title: 'Canceled ASR',
+          taskId: 'manual-cancel',
+        );
+        notifier.registerCancellation(cancelledId, () {});
+        notifier.cancelTask(cancelledId);
+
+        await observedStandaloneEvents.future.timeout(
+          const Duration(seconds: 2),
+        );
+        await notifier.pendingPersistence;
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+
+        expect(events.map((event) => event.targetId), [
+          'standalone-completed',
+          'standalone-failed',
+        ]);
+        expect(
+          events.map((event) => event.source),
+          everyElement(NotificationSource.backgroundTask),
+        );
+        expect(events.map((event) => event.success), [true, false]);
+      } finally {
+        service.onNotificationEvent = null;
+        SharedPreferences.setMockInitialValues({});
+        notifier.dispose();
+        await notifier.pendingPersistence;
+      }
+    });
+
     test(
       'batch removal of a running OCR task does not send a failure notification',
       () async {

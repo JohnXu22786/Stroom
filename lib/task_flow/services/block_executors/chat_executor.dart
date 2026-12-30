@@ -484,6 +484,7 @@ Future<String> executeChatBlock({
       type: BackgroundTaskType.chat,
       title: title,
       taskId: taskId,
+      flowExecutionId: execId,
     );
     bgNotifier.updateStep(taskId, 0, running: true);
 

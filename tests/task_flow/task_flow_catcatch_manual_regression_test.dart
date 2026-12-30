@@ -28,6 +28,7 @@ void main() {
     var reads = 0;
     when(() => notifier.addTask(any(), any(),
             taskId: any(named: 'taskId'),
+            flowExecutionId: any(named: 'flowExecutionId'),
             flowManagedSelection: any(named: 'flowManagedSelection')))
         .thenAnswer((invocation) {
       taskId = invocation.namedArguments[#taskId] as String;

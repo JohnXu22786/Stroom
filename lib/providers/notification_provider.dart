@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderContainer;
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -28,16 +29,70 @@ final notificationPreviewProvider = StateProvider<bool>((ref) => false);
 /// A task-list action can ask the app-shell overlay to open its banner.
 final notificationBannerRequestProvider = StateProvider<int>((ref) => 0);
 
+/// Becomes true after startup restores every task source and loads the inbox.
+/// Until then, source pruning and cold-start notification routing wait.
+final taskNotificationTargetsReadyProvider =
+    StateProvider<bool>((ref) => false);
+
+/// Task results that are expanded and actually intersecting the visible list.
+final visibleTaskResultTargetsProvider =
+    StateProvider<Set<String>>((ref) => const <String>{});
+
+String notificationTargetVisibilityKey(
+  NotificationSource source,
+  String targetId,
+) =>
+    '${source.name}:$targetId';
+
+void setTaskResultVisibility(
+  ProviderContainer container,
+  NotificationSource source,
+  String targetId, {
+  required bool visible,
+}) {
+  final key = notificationTargetVisibilityKey(source, targetId);
+  final current = container.read(visibleTaskResultTargetsProvider);
+  final next = Set<String>.of(current);
+  if (visible) {
+    next.add(key);
+  } else {
+    next.remove(key);
+  }
+  if (next.length != current.length || !next.containsAll(current)) {
+    container.read(visibleTaskResultTargetsProvider.notifier).state = next;
+  }
+}
+
+void markTaskNotificationsRead(
+  ProviderContainer container,
+  NotificationSource source,
+  String targetId,
+) {
+  final inbox = container.read(notificationInboxProvider.notifier);
+  for (final event in container.read(notificationInboxProvider)) {
+    if (event.source == source && event.targetId == targetId) {
+      unawaited(inbox
+          .markRead(event.eventId, source: source)
+          .catchError((Object _) {}));
+    }
+  }
+}
+
 class NotificationInboxNotifier
     extends StateNotifier<List<NotificationPayload>> {
   NotificationInboxNotifier() : super(const []);
 
   Future<void> _mutationQueue = Future<void>.value();
 
-  Future<void> load({Set<String>? validTaskIds}) => _enqueue(() async {
+  Future<void> load({
+    Set<String>? validTaskIds,
+    Map<NotificationSource, Set<String>>? validTargetsBySource,
+  }) =>
+      _enqueue(() async {
         final prefs = await SharedPreferences.getInstance();
         final encoded = prefs.getString(_notificationInboxKey);
         final restored = <NotificationPayload>[];
+        final invalidTargets = <NotificationPayload>[];
         final eventIds = <String>{};
         if (encoded != null) {
           try {
@@ -50,10 +105,15 @@ class NotificationInboxNotifier
                     Map<String, dynamic>.from(row),
                   );
                   if (payload.eventId.isEmpty ||
-                      !eventIds.add(payload.identityKey) ||
-                      (validTaskIds != null &&
-                          payload.source == NotificationSource.backgroundTask &&
-                          !validTaskIds.contains(payload.taskId))) {
+                      !eventIds.add(payload.identityKey)) {
+                    continue;
+                  }
+                  if (!_hasValidTarget(
+                    payload,
+                    validTaskIds,
+                    validTargetsBySource,
+                  )) {
+                    invalidTargets.add(payload);
                     continue;
                   }
                   restored.add(payload);
@@ -70,6 +130,37 @@ class NotificationInboxNotifier
         if (state.length != (encoded == null ? 0 : _decodedRowCount(encoded))) {
           await _persist(state);
         }
+        await _cancelSystemNotifications(invalidTargets);
+      });
+
+  bool _hasValidTarget(
+    NotificationPayload payload,
+    Set<String>? validTaskIds,
+    Map<NotificationSource, Set<String>>? validTargetsBySource,
+  ) {
+    final sourceTargets = validTargetsBySource?[payload.source];
+    if (sourceTargets != null) return sourceTargets.contains(payload.targetId);
+    return payload.source != NotificationSource.backgroundTask ||
+        validTaskIds == null ||
+        validTaskIds.contains(payload.targetId);
+  }
+
+  Future<void> retainTargetsBySource(
+    Map<NotificationSource, Set<String>> validTargets,
+  ) =>
+      _enqueue(() async {
+        final removed = state.where((item) {
+          final ids = validTargets[item.source];
+          return ids != null && !ids.contains(item.targetId);
+        }).toList(growable: false);
+        if (removed.isEmpty) return;
+        final removedKeys = removed.map((item) => item.identityKey).toSet();
+        final next = state
+            .where((item) => !removedKeys.contains(item.identityKey))
+            .toList(growable: false);
+        await _persist(next);
+        state = List.unmodifiable(next);
+        await _cancelSystemNotifications(removed);
       });
 
   Future<bool> add(NotificationPayload payload) async {

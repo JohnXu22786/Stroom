@@ -82,6 +82,7 @@ Future<String> executeAsrBlock({
     type: BackgroundTaskType.asr,
     title: title,
     taskId: taskId,
+    flowExecutionId: execId,
   );
 
   final selected = resolveProviderModel(

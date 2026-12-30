@@ -42,6 +42,7 @@ Future<String> _runCompletedUntypedMedia(String path,
   late String taskId;
   when(() => notifier.addTask(any(), any(),
       taskId: any(named: 'taskId'),
+      flowExecutionId: any(named: 'flowExecutionId'),
       flowManagedSelection: any(named: 'flowManagedSelection'),
       deferSingleResourceSelection: true)).thenAnswer((invocation) {
     taskId = invocation.namedArguments[#taskId] as String;
@@ -916,6 +917,7 @@ void main() {
       late String taskId;
       when(() => notifier.addTask(any(), any(),
           taskId: any(named: 'taskId'),
+          flowExecutionId: any(named: 'flowExecutionId'),
           flowManagedSelection: any(named: 'flowManagedSelection'),
           deferSingleResourceSelection: true)).thenAnswer((invocation) {
         taskId = invocation.namedArguments[#taskId] as String;
@@ -981,6 +983,7 @@ void main() {
     var stateReads = 0;
     when(() => notifier.addTask(any(), any(),
         taskId: any(named: 'taskId'),
+        flowExecutionId: any(named: 'flowExecutionId'),
         flowManagedSelection: any(named: 'flowManagedSelection'),
         deferSingleResourceSelection: true)).thenAnswer((invocation) {
       taskId = invocation.namedArguments[#taskId] as String;
@@ -1058,6 +1061,7 @@ void main() {
       MediaResource? selected;
       when(() => notifier.addTask(any(), any(),
           taskId: any(named: 'taskId'),
+          flowExecutionId: any(named: 'flowExecutionId'),
           flowManagedSelection: any(named: 'flowManagedSelection'),
           deferSingleResourceSelection: true)).thenAnswer((invocation) {
         taskId = invocation.namedArguments[#taskId] as String;
@@ -1128,6 +1132,7 @@ void main() {
     late String taskId;
     when(() => notifier.addTask(any(), any(),
         taskId: any(named: 'taskId'),
+        flowExecutionId: any(named: 'flowExecutionId'),
         flowManagedSelection: any(named: 'flowManagedSelection'),
         deferSingleResourceSelection: true)).thenAnswer((invocation) {
       taskId = invocation.namedArguments[#taskId] as String;
@@ -1198,6 +1203,7 @@ void main() {
     late String taskId;
     when(() => notifier.addTask(any(), any(),
         taskId: any(named: 'taskId'),
+        flowExecutionId: any(named: 'flowExecutionId'),
         flowManagedSelection: any(named: 'flowManagedSelection'),
         deferSingleResourceSelection: true)).thenAnswer((invocation) {
       taskId = invocation.namedArguments[#taskId] as String;

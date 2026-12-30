@@ -294,6 +294,74 @@ void main() {
         ['conversation:task-a:completed']);
   });
 
+  test('source-scoped pruning removes deleted synthesis and CatCatch targets',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final inbox = container.read(notificationInboxProvider.notifier);
+    await inbox.add(NotificationPayload(
+      eventId: 'tts-run-1',
+      source: NotificationSource.synthesis,
+      targetId: 'tts-task',
+      type: NotificationType.taskCompleted,
+      title: 'Speech',
+      typeLabel: 'TTS',
+    ));
+    await inbox.add(NotificationPayload(
+      eventId: 'download-run-1',
+      source: NotificationSource.catCatch,
+      targetId: 'download-task',
+      type: NotificationType.taskFailed,
+      title: 'Download',
+      typeLabel: 'CatCatch',
+    ));
+
+    await inbox.retainTargetsBySource({
+      NotificationSource.synthesis: {'another-task'},
+      NotificationSource.catCatch: {'download-task'},
+    });
+
+    expect(
+      container.read(notificationInboxProvider).map((event) => event.eventId),
+      ['download-run-1'],
+    );
+  });
+
+  test('restore drops stale typed targets and cancels their system notice',
+      () async {
+    SharedPreferences.setMockInitialValues({
+      'in_app_notification_events_v1': jsonEncode([
+        {
+          'eventId': 'deleted-download:failed:1',
+          'source': NotificationSource.catCatch.name,
+          'targetId': 'deleted-download',
+          'type': NotificationType.taskFailed.name,
+          'title': 'Download failed',
+          'typeLabel': 'CatCatch',
+          'createdAt': 1000,
+        },
+      ]),
+      'system_notification_event_ids_v1': jsonEncode({
+        '${NotificationSource.catCatch.name}:deleted-download:failed:1': 71,
+      }),
+    });
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    await container.read(notificationInboxProvider.notifier).load(
+      validTargetsBySource: {
+        NotificationSource.backgroundTask: {},
+        NotificationSource.synthesis: {},
+        NotificationSource.catCatch: {},
+      },
+    );
+
+    expect(container.read(notificationInboxProvider), isEmpty);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('system_notification_event_ids_v1'), isNull);
+  });
+
   test('legacy payloads restore as background task identities', () async {
     SharedPreferences.setMockInitialValues({
       'in_app_notification_events_v1': jsonEncode([

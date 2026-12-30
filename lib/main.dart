@@ -20,6 +20,7 @@ import 'pages/unified_task_list/task_session_tracker.dart';
 import 'task_flow/providers/task_flow_provider.dart';
 import 'task_flow/providers/task_flow_execution_provider.dart';
 import 'task_flow/services/task_flow_execution_service.dart';
+import 'task_flow/services/flow_temporary_artifact_storage.dart';
 import 'services/background_service.dart';
 import 'services/desktop_app_service.dart';
 import 'services/macos_menu_service.dart';
@@ -129,10 +130,45 @@ final catcatchStartupProvider = FutureProvider<void>((ref) async {
   // 加载通知设置
   await ref.read(notificationSettingsProvider.notifier).load();
   await ref.read(inAppNotificationsEnabledProvider.notifier).load();
+  final flowTaskIds = ref
+      .read(taskFlowExecutionsProvider)
+      .expand((flow) => flow.subTasks)
+      .map((step) => step.subTaskId)
+      .toSet();
   await ref.read(notificationInboxProvider.notifier).load(
-        validTaskIds:
-            ref.read(backgroundTasksProvider).map((task) => task.id).toSet(),
-      );
+    validTaskIds:
+        ref.read(backgroundTasksProvider).map((task) => task.id).toSet(),
+    validTargetsBySource: {
+      NotificationSource.backgroundTask: ref
+          .read(backgroundTasksProvider)
+          .where((task) =>
+              task.type != BackgroundTaskType.chat &&
+              task.flowExecutionId == null &&
+              !flowTaskIds.contains(task.id))
+          .map((task) => task.id)
+          .toSet(),
+      NotificationSource.synthesis: ref
+          .read(taskListProvider)
+          .where((task) =>
+              task.customParams?[flowTaskExecutionIdKey]?.isNotEmpty != true &&
+              task.customParams?[flowTemporaryExecutionIdKey]?.isNotEmpty !=
+                  true &&
+              !flowTaskIds.contains(task.id))
+          .map((task) => task.id)
+          .toSet(),
+      NotificationSource.catCatch: ref
+          .read(catcatchTasksProvider)
+          .where((task) =>
+              !task.isGroupTask &&
+              task.groupParentId == null &&
+              task.metadata[flowTaskExecutionIdKey]?.isNotEmpty != true &&
+              task.metadata[flowTemporaryExecutionIdKey]?.isNotEmpty != true &&
+              !flowTaskIds.contains(task.id))
+          .map((task) => task.id)
+          .toSet(),
+    },
+  );
+  ref.read(taskNotificationTargetsReadyProvider.notifier).state = true;
   // 记录冷启动（仅完全退出后重新启动算一次）
   final launchTimestamps = await recordAppLaunch();
   ref.read(appLaunchTimestampsProvider.notifier).state = launchTimestamps;

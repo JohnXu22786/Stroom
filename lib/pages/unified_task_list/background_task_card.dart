@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../models/ocr_batch_execution.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/background_task_provider.dart';
 import '../../providers/notification_provider.dart';
+import '../../services/notification_service.dart';
 import '../../providers/task_provider.dart';
 import '../../providers/text_provider.dart';
 import '../../services/ocr_result_saver.dart';
@@ -99,15 +101,47 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
   late BackgroundTaskCardViewState _viewState;
   bool get _expanded => _viewState.expanded;
   set _expanded(bool value) => _viewState.expanded = value;
+  double _visibleFraction = 0;
+  final Key _visibilityKey = UniqueKey();
+  late ProviderContainer _providerContainer;
+
+  void _scheduleVisibilitySync() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _syncTaskResultVisibility();
+    });
+  }
+
+  void _syncTaskResultVisibility() {
+    final task = widget.task;
+    final terminal =
+        task.status == TaskStatus.completed || task.status == TaskStatus.failed;
+    final visible =
+        !widget.isFlowManaged && terminal && _expanded && _visibleFraction > 0;
+    setTaskResultVisibility(
+      _providerContainer,
+      NotificationSource.backgroundTask,
+      task.id,
+      visible: visible,
+    );
+    if (visible) {
+      markTaskNotificationsRead(
+        _providerContainer,
+        NotificationSource.backgroundTask,
+        task.id,
+      );
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    _providerContainer = ProviderScope.containerOf(context, listen: false);
     _viewState = widget.viewState ?? BackgroundTaskCardViewState();
     if (!_viewState.initialized) {
       _expanded = widget.task.status == TaskStatus.running;
       _viewState.initialized = true;
     }
+    _scheduleVisibilitySync();
   }
 
   @override
@@ -128,6 +162,27 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
         oldWidget.task.status != TaskStatus.running) {
       setState(() => _expanded = true);
     }
+    _scheduleVisibilitySync();
+  }
+
+  @override
+  void dispose() {
+    final container = _providerContainer;
+    final taskId = widget.task.id;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      try {
+        setTaskResultVisibility(
+          container,
+          NotificationSource.backgroundTask,
+          taskId,
+          visible: false,
+        );
+      } catch (_) {
+        // A test or app scope may dispose its provider container in the same
+        // frame as the card; the container no longer has visible state then.
+      }
+    });
+    super.dispose();
   }
 
   @override
@@ -145,72 +200,74 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
             .where((step) => step.failed && step.error != null)
             .firstOrNull
             ?.error;
-    return TaskSummary(
-      title:
-          _localizedBackgroundTaskTitle(task, strings, widget.flowBlockTypeKey),
-      category: _taskTypeLabel(task.type, strings),
-      categoryIcon: _taskTypeIcon(task.type),
-      categoryColor: switch (task.type) {
-        BackgroundTaskType.ocr => colorScheme.brightness == Brightness.dark
-            ? const Color(0xff79d6c4)
-            : const Color(0xff006c60),
-        BackgroundTaskType.asr => colorScheme.tertiary,
-        BackgroundTaskType.chat => TaskStateStyle.completed.color(colorScheme),
-        BackgroundTaskType.audioSeparation => colorScheme.primary,
+    return VisibilityDetector(
+      key: _visibilityKey,
+      onVisibilityChanged: (info) {
+        if (!mounted) return;
+        _visibleFraction = info.visibleFraction;
+        _syncTaskResultVisibility();
       },
-      state: TaskStateStyle.forTask(task.status),
-      status: getStatusLabel(task.status, strings),
-      createdAt: task.createdAt,
-      now: widget.now,
-      progress: pages.isEmpty ? null : completed / pages.length,
-      progressLabel: '$completed / ${pages.length}',
-      nested: widget.isFlowManaged,
-      isUnread: widget.isUnread,
-      expanded: _expanded,
-      onToggle: () {
-        setState(() => _expanded = !_expanded);
-        if (!_expanded) return;
-        final inbox = ref.read(notificationInboxProvider.notifier);
-        for (final event in ref.read(notificationInboxProvider)) {
-          if (event.taskId == task.id) {
-            unawaited(inbox.markRead(event.eventId).catchError((Object error) {
-              debugPrint('Cannot mark task notification read: $error');
-            }));
-          }
-        }
-      },
-      error: !_expanded && task.status == TaskStatus.failed ? failure : null,
-      quickAction:
-          task.status == TaskStatus.completed && task.downloadedFilePath != null
-              ? IconButton(
-                  tooltip: strings.unifiedTaskOpenFile,
-                  icon: Icon(Icons.folder_open, color: colorScheme.primary),
-                  onPressed: () => openFile(task.downloadedFilePath!, context))
-              : null,
-      children: [
-        // ── Expanded detail section ──
-        AnimatedCrossFade(
-          firstChild: const SizedBox.shrink(),
-          secondChild: Column(
-            children: [
-              const Divider(height: 1, indent: 12, endIndent: 12),
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: _buildDetailContent(
-                  context,
-                  widget.task,
-                  colorScheme,
-                  ref,
-                  hasRawData,
+      child: TaskSummary(
+        title: _localizedBackgroundTaskTitle(
+            task, strings, widget.flowBlockTypeKey),
+        category: _taskTypeLabel(task.type, strings),
+        categoryIcon: _taskTypeIcon(task.type),
+        categoryColor: switch (task.type) {
+          BackgroundTaskType.ocr => colorScheme.brightness == Brightness.dark
+              ? const Color(0xff79d6c4)
+              : const Color(0xff006c60),
+          BackgroundTaskType.asr => colorScheme.tertiary,
+          BackgroundTaskType.chat =>
+            TaskStateStyle.completed.color(colorScheme),
+          BackgroundTaskType.audioSeparation => colorScheme.primary,
+        },
+        state: TaskStateStyle.forTask(task.status),
+        status: getStatusLabel(task.status, strings),
+        createdAt: task.createdAt,
+        now: widget.now,
+        progress: pages.isEmpty ? null : completed / pages.length,
+        progressLabel: '$completed / ${pages.length}',
+        nested: widget.isFlowManaged,
+        isUnread: widget.isUnread,
+        expanded: _expanded,
+        onToggle: () {
+          setState(() => _expanded = !_expanded);
+          _scheduleVisibilitySync();
+        },
+        error: !_expanded && task.status == TaskStatus.failed ? failure : null,
+        quickAction: task.status == TaskStatus.completed &&
+                task.downloadedFilePath != null
+            ? IconButton(
+                tooltip: strings.unifiedTaskOpenFile,
+                icon: Icon(Icons.folder_open, color: colorScheme.primary),
+                onPressed: () => openFile(task.downloadedFilePath!, context))
+            : null,
+        children: [
+          // ── Expanded detail section ──
+          AnimatedCrossFade(
+            firstChild: const SizedBox.shrink(),
+            secondChild: Column(
+              children: [
+                const Divider(height: 1, indent: 12, endIndent: 12),
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: _buildDetailContent(
+                    context,
+                    widget.task,
+                    colorScheme,
+                    ref,
+                    hasRawData,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
+            crossFadeState: _expanded
+                ? CrossFadeState.showSecond
+                : CrossFadeState.showFirst,
+            duration: const Duration(milliseconds: 200),
           ),
-          crossFadeState:
-              _expanded ? CrossFadeState.showSecond : CrossFadeState.showFirst,
-          duration: const Duration(milliseconds: 200),
-        ),
-      ],
+        ],
+      ),
     );
   }
 

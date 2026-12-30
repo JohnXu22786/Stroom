@@ -337,6 +337,7 @@ Future<String> executeAudioSeparationBlock({
     type: BackgroundTaskType.audioSeparation,
     title: title,
     taskId: taskId,
+    flowExecutionId: execId,
   );
   await _yieldFrame();
 

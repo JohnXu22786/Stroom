@@ -13,6 +13,7 @@ import '../../utils/web_file_store.dart';
 import '../models/flow_payload.dart';
 
 const String flowTemporaryExecutionIdKey = '_flowTemporaryExecutionId';
+const String flowTaskExecutionIdKey = '_flowTaskExecutionId';
 const String flowTemporaryBlockIdKey = '_flowTemporaryBlockId';
 
 /// Durable storage for files owned by one task-flow execution. These files do

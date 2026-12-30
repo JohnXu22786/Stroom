@@ -127,6 +127,11 @@ class NotificationService {
     bool announce,
   )? onNotificationEvent;
 
+  /// Returns true only while the matching terminal task result is expanded
+  /// and intersects the visible task list.
+  bool Function(NotificationSource source, String targetId)?
+      isTaskResultVisible;
+
   set onNotificationTap(
     NotificationNavigationResolver? handler,
   ) {
@@ -263,6 +268,8 @@ class NotificationService {
   /// Detaches the next test from a previous test's async zone.
   @visibleForTesting
   void resetNotificationSettingQueueForTesting() {
+    _systemNotificationEventMapQueue = Future<void>.value();
+    _notificationIdReservationQueue = Future<void>.value();
     _notificationSettingQueue = Future<void>.value();
     _inAppNotificationSettingQueue = Future<void>.value();
   }
@@ -371,6 +378,27 @@ class NotificationService {
         occurredAt: occurredAt,
       );
 
+  /// Emits a terminal event for a persisted synthesis task.
+  Future<void> showSynthesisTaskNotification({
+    required String taskId,
+    required String title,
+    required String typeLabel,
+    required bool success,
+    String? error,
+    DateTime? occurredAt,
+  }) =>
+      showNotification(
+        source: NotificationSource.synthesis,
+        targetId: taskId,
+        eventId:
+            '$taskId:${success ? "completed" : "failed"}:${occurredAt?.microsecondsSinceEpoch ?? DateTime.now().microsecondsSinceEpoch}',
+        title: title,
+        typeLabel: typeLabel,
+        success: success,
+        error: error,
+        occurredAt: occurredAt,
+      );
+
   /// Shared notification entry point for typed event producers.
   ///
   /// [eventId] must be stable for one run/result and unique for later runs.
@@ -406,6 +434,9 @@ class NotificationService {
 
     final foreground =
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    if (foreground && isTaskResultVisible?.call(source, targetId) == true) {
+      return;
+    }
     if (inAppEnabled) {
       final result = await onNotificationEvent?.call(payload, foreground) ??
           NotificationEventResult.persistenceFailed;

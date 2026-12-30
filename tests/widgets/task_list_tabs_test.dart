@@ -9,6 +9,7 @@ import 'package:stroom/pages/unified_task_list_page.dart';
 import 'package:stroom/providers/background_task_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/providers/task_provider.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 // =============================================================================
 // Task creation helpers (same pattern as unified_task_list_test.dart)
@@ -118,6 +119,10 @@ Future<void> pumpTaskListPage(
 // Tests
 // =============================================================================
 void main() {
+  setUpAll(() {
+    VisibilityDetectorController.instance.updateInterval = Duration.zero;
+  });
+
   group('UnifiedTaskListPage - Tabs', () {
     testWidgets('narrow enlarged tabs scroll to the final filter',
         (tester) async {
