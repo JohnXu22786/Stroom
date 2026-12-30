@@ -369,6 +369,129 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
   Future<void> _mutationTail = Future<void>.value();
   Future<void> get ready => _loading;
 
+  /// Lists redacted, enabled service credentials compatible with an LLM
+  /// destination. Connector IDs are canonicalized and origins are validated.
+  Future<List<ProviderCredentialCandidate>> eligibleLlmCredentialCandidates({
+    required String targetConnectorType,
+    required String targetOrigin,
+  }) async {
+    await ready;
+    final connector = _canonicalCredentialConnector(targetConnectorType);
+    final origin = _providerOrigin(targetOrigin);
+    if (connector.isEmpty || origin == null || origin != targetOrigin) {
+      return const [];
+    }
+    final candidates = <String, ProviderCredentialCandidate>{};
+    final owned = <String>{};
+    for (final entry in state.entries) {
+      for (final config in entry.configs) {
+        final reference = config.credentialRef;
+        if (reference != null) owned.add(reference);
+        final sourceOrigin = _providerOrigin(config.host);
+        final sourceConnector =
+            config.typeConfig['credentialConnector'] as String? ?? '';
+        if (!const {'ocr', 'asr', 'tts'}.contains(entry.type) ||
+            !entry.enabled || !config.enabled || reference == null ||
+            sourceOrigin == null ||
+            config.typeConfig['credentialOrigin'] != sourceOrigin ||
+            _canonicalCredentialConnector(sourceConnector) != connector ||
+            !await _credentialReferenceUsable(config) ||
+            (await _credentialStore.read(reference))?.isNotEmpty != true) {
+          continue;
+        }
+        candidates.putIfAbsent(reference, () => ProviderCredentialCandidate(
+          reference: reference,
+          displayName: config.providerName,
+          connectorType: connector,
+          origin: sourceOrigin,
+          source: ProviderCredentialCandidateSource.service,
+          sourceEntryId: entry.id,
+          sourceConfigId: config.id,
+        ));
+      }
+    }
+    final index = _readCredentialIndex(
+      (await SharedPreferences.getInstance()).getString(_credentialIndexKey),
+    );
+    for (final item in index.entries) {
+      final type = item.value['connectorType'];
+      final sourceOrigin = item.value['origin'];
+      if (owned.contains(item.key) || type is! String || sourceOrigin is! String ||
+          _canonicalCredentialConnector(type) != connector ||
+          _providerOrigin(sourceOrigin) != sourceOrigin ||
+          (await _credentialStore.read(item.key))?.isNotEmpty != true) {
+        continue;
+      }
+      candidates.putIfAbsent(item.key, () => ProviderCredentialCandidate(
+        reference: item.key,
+        displayName: item.value['displayName'] as String? ?? 'Saved credential',
+        connectorType: connector,
+        origin: sourceOrigin,
+        source: ProviderCredentialCandidateSource.retained,
+      ));
+    }
+    final result = candidates.values.toList()
+      ..sort((a, b) => a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()));
+    return result;
+  }
+
+  /// Revalidates selection and creates an account holding only the secure ref.
+  Future<AiGatewayAccount> createLlmAccountFromCredentialCandidate({
+    required AiGatewayAccount account,
+    required ProviderCredentialCandidate candidate,
+    required bool allowDifferentOrigin,
+  }) async {
+    await ready;
+    final targetOrigin = _providerOrigin(_accountOrigin(account));
+    if (account.authType != 'api_key' || account.credentialRef != null ||
+        targetOrigin == null ||
+        _canonicalCredentialConnector(account.connectorType) !=
+            _canonicalCredentialConnector(candidate.connectorType) ||
+        _providerOrigin(candidate.origin) != candidate.origin ||
+        (candidate.origin != targetOrigin && !allowDifferentOrigin)) {
+      throw StateError('Compatible LLM credential was not found.');
+    }
+    if (candidate.source == ProviderCredentialCandidateSource.service) {
+      final sourceEntry = _findEntry(candidate.sourceEntryId ?? '');
+      final source = sourceEntry.configs
+          .where((item) => item.id == candidate.sourceConfigId)
+          .firstOrNull;
+      if (!const {'ocr', 'asr', 'tts'}.contains(sourceEntry.type) ||
+          !sourceEntry.enabled || source == null || !source.enabled ||
+          source.credentialRef != candidate.reference ||
+          _canonicalCredentialConnector(
+                source.typeConfig['credentialConnector'] as String? ?? '',
+              ) != _canonicalCredentialConnector(account.connectorType) ||
+          _providerOrigin(source.host) != candidate.origin ||
+          !await _credentialReferenceUsable(source)) {
+        throw StateError('Compatible service credential was not found.');
+      }
+      return createLlmAccountFromServiceCredential(
+        account: account,
+        sourceEntryId: sourceEntry.id,
+        sourceConfigId: source.id,
+        allowDifferentOrigin: allowDifferentOrigin,
+      );
+    }
+    final index = _readCredentialIndex(
+      (await SharedPreferences.getInstance()).getString(_credentialIndexKey),
+    );
+    final metadata = index[candidate.reference];
+    if (candidate.source != ProviderCredentialCandidateSource.retained ||
+        metadata == null || metadata['connectorType'] is! String ||
+        _canonicalCredentialConnector(metadata['connectorType'] as String) !=
+            _canonicalCredentialConnector(account.connectorType) ||
+        metadata['origin'] != candidate.origin ||
+        (await _credentialStore.read(candidate.reference))?.isNotEmpty != true) {
+      throw StateError('Compatible saved credential was not found.');
+    }
+    return (await _gatewayFactory()).accountManagement.createAccountWithCredentialReference(
+      account: account,
+      credentialRef: candidate.reference,
+      allowDifferentOrigin: allowDifferentOrigin,
+    );
+  }
+
   Future<void> _runMutation(Future<void> Function() mutation) {
     final run = _mutationTail.then((_) => mutation());
     // A failed write must not prevent later mutations from being attempted.

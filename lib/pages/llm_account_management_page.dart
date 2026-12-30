@@ -10,6 +10,7 @@ import 'dart:math' as math;
 import 'package:dio/dio.dart' show CancelToken, Dio;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:file_picker/file_picker.dart';
@@ -21,6 +22,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/app_localizations.dart';
 import '../ai_gateway/ai_gateway.dart';
+import '../providers/provider_config.dart'
+    show ProviderCredentialCandidate, providerEntriesProvider;
 import '../services/llm_connector_service.dart';
 import '../services/t3_web_chat.dart' show hasT3SessionCookie;
 import '../services/conol_chat.dart';
@@ -385,6 +388,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
         onSave: (result) => _saveAccountResult(gateway, result),
         providerCatalog: gateway.providerCatalog,
         modelDiscovery: gateway.modelDiscovery,
+        listCredentialCandidates: _listLlmCredentialCandidates,
       ),
     );
     if (saved == null || !mounted) return;
@@ -487,6 +491,24 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
           '账号已保存，但同步失败。请检查设置。');
     }
     return null;
+  }
+
+  Future<List<ProviderCredentialCandidate>> _listLlmCredentialCandidates(
+    String connectorType,
+    String targetOrigin,
+  ) async {
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      final notifier = container.read(providerEntriesProvider.notifier);
+      await notifier.ready;
+      return await notifier.eligibleLlmCredentialCandidates(
+        targetConnectorType: connectorType,
+        targetOrigin: targetOrigin,
+      );
+    } catch (_) {
+      // Standalone gateway embeds can still use the ordinary key-entry flow.
+      return const [];
+    }
   }
 
   bool _sameRejectedWebsite(AiGatewayAccount current, AiGatewayAccount saved) =>
@@ -717,6 +739,15 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
     _AccountEditResult result, {
     bool cleanupCliLoginOnSaveFailure = true,
   }) async {
+    if (result.reusedCredential != null) {
+      final container = ProviderScope.containerOf(context, listen: false);
+      return container.read(providerEntriesProvider.notifier)
+          .createLlmAccountFromCredentialCandidate(
+            account: result.account,
+            candidate: result.reusedCredential!,
+            allowDifferentOrigin: result.allowDifferentOrigin,
+          );
+    }
     if (result.requiresCliLogin &&
         result.account.connectorType == 'devin-cli-agentic') {
       await gateway.localCliAuthentication.login(result.account);
@@ -5193,6 +5224,8 @@ class _AccountEditResult {
   final bool requiresCliLogin;
   final bool traeCallbackIssued;
   final Map<String, int> cookieDeadlines;
+  final ProviderCredentialCandidate? reusedCredential;
+  final bool allowDifferentOrigin;
 
   const _AccountEditResult(
     this.account,
@@ -5203,6 +5236,8 @@ class _AccountEditResult {
     this.requiresCliLogin = false,
     this.traeCallbackIssued = false,
     this.cookieDeadlines = const {},
+    this.reusedCredential,
+    this.allowDifferentOrigin = false,
   });
 }
 
@@ -5214,6 +5249,7 @@ class _AccountEditorDialog extends StatefulWidget {
   final bool hasCredential;
   final AiGatewayProviderCatalog providerCatalog;
   final AiGatewayModelDiscovery modelDiscovery;
+  final Future<List<ProviderCredentialCandidate>> Function(String, String)? listCredentialCandidates;
 
   const _AccountEditorDialog({
     this.personalProviders = const {},
@@ -5223,6 +5259,7 @@ class _AccountEditorDialog extends StatefulWidget {
     this.hasCredential = false,
     required this.providerCatalog,
     required this.modelDiscovery,
+    this.listCredentialCandidates,
   });
 
   @override
@@ -5232,6 +5269,22 @@ class _AccountEditorDialog extends StatefulWidget {
 enum _AccountStep { choose, configure, change, resume }
 
 class _AccountEditorDialogState extends State<_AccountEditorDialog> {
+  ProviderCredentialCandidate? _reusedCredential;
+  String? _reuseLookupKey;
+  Future<List<ProviderCredentialCandidate>>? _reuseLookup;
+
+  Future<List<ProviderCredentialCandidate>>? _credentialCandidates() {
+    final origin = _endpointOrigin;
+    final lookup = widget.listCredentialCandidates;
+    if (widget.account != null || _authType != 'api_key' || origin == null || lookup == null) return null;
+    final key = '$_connectorType|$origin';
+    if (_reuseLookupKey != key) {
+      _reuseLookupKey = key;
+      _reusedCredential = null;
+      _reuseLookup = lookup(_connectorType, origin);
+    }
+    return _reuseLookup;
+  }
   late _AccountStep _step = widget.account == null
       ? _AccountStep.choose
       : _AccountStep.configure;
@@ -8286,6 +8339,46 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 ],
                 if (cookie && _endpoint.text.trim() == dolaBase)
                   const Text('sessionid=…; ttwid=…; s_v_web_id=…; device_id=…'),
+                if (widget.account == null && _authType == 'api_key' &&
+                    widget.listCredentialCandidates != null) ...[
+                  FutureBuilder<List<ProviderCredentialCandidate>>(
+                    future: _credentialCandidates(),
+                    builder: (context, snapshot) {
+                      final candidates = snapshot.data ?? const <ProviderCredentialCandidate>[];
+                      if (snapshot.connectionState != ConnectionState.done || candidates.isEmpty) return const SizedBox.shrink();
+                      return Card(
+                        color: Theme.of(context).colorScheme.surfaceContainerLow,
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Reuse a saved credential', style: Theme.of(context).textTheme.titleSmall),
+                              const Text('The key remains in secure storage and is never displayed.'),
+                              RadioGroup<String>(
+                                groupValue: _reusedCredential?.reference,
+                                onChanged: (value) => setState(() {
+                                  _reusedCredential = value == null ? null : candidates.firstWhere((item) => item.reference == value);
+                                  if (value != null) _credential.clear();
+                                }),
+                                child: Column(children: [
+                                  for (final candidate in candidates)
+                                    RadioListTile<String>(
+                                      contentPadding: EdgeInsets.zero,
+                                      dense: true,
+                                      value: candidate.reference,
+                                      title: Text(candidate.displayName),
+                                      subtitle: Text(candidate.origin),
+                                    ),
+                                ]),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
                 TextField(
                   controller: _credential,
                   focusNode: _credentialFocus,
@@ -8358,6 +8451,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   onChanged: (value) => setState(() {
                     _credentialInputGeneration++;
                     _credentialInputError = null;
+                    _reusedCredential = null;
                     if (value.trim().isEmpty) {
                       _clearImportedVertexCredential();
                     }
@@ -10059,6 +10153,8 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     final draftModels = subscription ? _discoveredModels : parsedModels;
     final draftAccount = widget.account;
     final hadCredential = widget.hasCredential;
+    final reusedCredential = _reusedCredential;
+    var allowDifferentOrigin = false;
     var secret =
         _authType == 'none' ||
             _authType == 'relay' ||
@@ -10228,6 +10324,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         _authType != 'aws_credential_chain' &&
         _authType != 'oauth' &&
         secret.isEmpty &&
+        reusedCredential == null &&
         (!widget.hasCredential || credentialIdentityChanged)) {
       if (widget.account == null && _authType == 'api_key') {
         setState(() => _credentialInputError =
@@ -10243,6 +10340,27 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
             '请输入凭据。',
       );
       return;
+    }
+    if (reusedCredential != null) {
+      final destination = _endpointOrigin;
+      if (destination == null) {
+        setState(() => _credentialInputError = 'Enter a valid HTTPS destination before reusing a credential.');
+        return;
+      }
+      if (destination != reusedCredential.origin) {
+        allowDifferentOrigin = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Confirm credential destination'),
+            content: Text('The selected credential will be sent to $destination. Continue only if you trust this provider.'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(AppLocalizations.of(dialogContext)?.cancel ?? 'Cancel')),
+              FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Continue')),
+            ],
+          ),
+        ) ?? false;
+        if (!allowDifferentOrigin || !mounted) return;
+      }
     }
     if (_usesJsonCredential && secret.isNotEmpty) {
       try {
@@ -10278,6 +10396,8 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     final result = _AccountEditResult(
       account,
       secret,
+      reusedCredential: reusedCredential,
+      allowDifferentOrigin: allowDifferentOrigin,
       cookieDeadlines: cookieDeadlines,
       oauthConfiguration: oauthConfiguration,
       requiresOAuthAuthorization: requiresOAuthAuthorization,
