@@ -18,10 +18,11 @@ import 'providers/background_task_provider.dart';
 import 'providers/notification_provider.dart';
 import 'providers/conversation_provider.dart';
 import 'pages/unified_task_list/task_session_tracker.dart';
+import 'pages/unified_task_list/task_utils.dart'
+    show validTaskNotificationTargets;
 import 'task_flow/providers/task_flow_provider.dart';
 import 'task_flow/providers/task_flow_execution_provider.dart';
 import 'task_flow/services/task_flow_execution_service.dart';
-import 'task_flow/services/flow_temporary_artifact_storage.dart';
 import 'services/background_service.dart';
 import 'services/desktop_app_service.dart';
 import 'services/macos_menu_service.dart';
@@ -132,43 +133,16 @@ final catcatchStartupProvider = FutureProvider<void>((ref) async {
   }
   final lastRead = await loadTaskListLastRead();
   ref.read(taskListLastReadProvider.notifier).state = lastRead;
-  final flowTaskIds = ref
-      .read(taskFlowExecutionsProvider)
-      .expand((flow) => flow.subTasks)
-      .map((step) => step.subTaskId)
-      .toSet();
-  // Conversation notification targets must be restored before inbox pruning.
+  // Restore conversations before validating persisted notification targets.
   await ref.read(conversationsInitialLoadProvider.future);
   await ref.read(notificationInboxProvider.notifier).load(
-    validTaskIds:
-        ref.read(backgroundTasksProvider).map((task) => task.id).toSet(),
     validTargetsBySource: {
-      NotificationSource.backgroundTask: ref
-          .read(backgroundTasksProvider)
-          .where((task) =>
-              task.type != BackgroundTaskType.chat &&
-              task.flowExecutionId == null &&
-              !flowTaskIds.contains(task.id))
-          .map((task) => task.id)
-          .toSet(),
-      NotificationSource.synthesis: ref
-          .read(taskListProvider)
-          .where((task) =>
-              task.customParams?[flowTaskExecutionIdKey]?.isNotEmpty != true &&
-              task.customParams?[flowTemporaryExecutionIdKey]?.isNotEmpty !=
-                  true &&
-              !flowTaskIds.contains(task.id))
-          .map((task) => task.id)
-          .toSet(),
-      NotificationSource.catCatch: ref
-          .read(catcatchTasksProvider)
-          .where((task) =>
-              task.groupParentId == null &&
-              task.metadata[flowTaskExecutionIdKey]?.isNotEmpty != true &&
-              task.metadata[flowTemporaryExecutionIdKey]?.isNotEmpty != true &&
-              !flowTaskIds.contains(task.id))
-          .map((task) => task.id)
-          .toSet(),
+      ...validTaskNotificationTargets(
+        flowExecutions: ref.read(taskFlowExecutionsProvider),
+        backgroundTasks: ref.read(backgroundTasksProvider),
+        synthesisTasks: ref.read(taskListProvider),
+        catCatchTasks: ref.read(catcatchTasksProvider),
+      ),
       NotificationSource.conversation: ref
           .read(conversationsProvider)
           .map((conversation) => conversation.id)

@@ -17,6 +17,8 @@ import 'pages/chat_page.dart';
 import 'pages/files_page.dart';
 import 'pages/settings_page.dart';
 import 'pages/unified_task_list_page.dart';
+import 'pages/unified_task_list/task_utils.dart'
+    show validTaskNotificationTargets;
 import 'providers/theme_provider.dart';
 import 'providers/locale_provider.dart';
 import 'providers/update_provider.dart';
@@ -31,7 +33,6 @@ import 'services/desktop_app_service.dart';
 import 'services/macos_menu_service.dart';
 import 'services/notification_service.dart';
 import 'task_flow/providers/task_flow_execution_provider.dart';
-import 'task_flow/services/flow_temporary_artifact_storage.dart';
 import 'services/snapshot_service.dart';
 import 'widgets/update_dialog.dart';
 import 'widgets/quit_confirmation_dialog.dart';
@@ -235,7 +236,19 @@ class _ApplicationState extends ConsumerState<Application>
       }
     });
     WidgetsBinding.instance.ensureVisualUpdate();
-    return accepted.future;
+    final opened = await accepted.future;
+    // A system tap may target an already visible conversation. No route
+    // change will fire the usual on-visible acknowledgement in that case.
+    final eventId = target.eventId;
+    if (opened &&
+        mounted &&
+        target.source == NotificationSource.conversation &&
+        eventId != null) {
+      await ref
+          .read(notificationInboxProvider.notifier)
+          .markRead(eventId, source: target.source);
+    }
+    return opened;
   }
 
   bool _hasNotificationTarget(NotificationTapTarget target) =>
@@ -248,42 +261,13 @@ class _ApplicationState extends ConsumerState<Application>
       ref.read(visibleChatConversationIdsProvider).contains(conversationId);
 
   Map<NotificationSource, Set<String>> _notificationTargets() {
-    final flowTaskIds = ref
-        .read(taskFlowExecutionsProvider)
-        .expand((flow) => flow.subTasks)
-        .map((step) => step.subTaskId)
-        .toSet();
     return {
-      NotificationSource.backgroundTask: ref
-          .read(backgroundTasksProvider)
-          .where((task) =>
-              task.type != BackgroundTaskType.chat &&
-              task.flowExecutionId == null &&
-              !flowTaskIds.contains(task.id))
-          .map((task) => task.id)
-          .toSet(),
-      NotificationSource.synthesis: ref
-          .read(taskListProvider)
-          .where((task) =>
-              task.customParams?[flowTaskExecutionIdKey]?.isNotEmpty != true &&
-              task.customParams?[flowTemporaryExecutionIdKey]?.isNotEmpty !=
-                  true &&
-              !flowTaskIds.contains(task.id))
-          .map((task) => task.id)
-          .toSet(),
-      NotificationSource.catCatch: ref
-          .read(catcatchTasksProvider)
-          .where((task) =>
-              task.groupParentId == null &&
-              task.metadata[flowTaskExecutionIdKey]?.isNotEmpty != true &&
-              task.metadata[flowTemporaryExecutionIdKey]?.isNotEmpty != true &&
-              !flowTaskIds.contains(task.id))
-          .map((task) => task.id)
-          .toSet(),
-      NotificationSource.taskFlow: ref
-          .read(taskFlowExecutionsProvider)
-          .map((execution) => execution.id)
-          .toSet(),
+      ...validTaskNotificationTargets(
+        flowExecutions: ref.read(taskFlowExecutionsProvider),
+        backgroundTasks: ref.read(backgroundTasksProvider),
+        synthesisTasks: ref.read(taskListProvider),
+        catCatchTasks: ref.read(catcatchTasksProvider),
+      ),
       NotificationSource.conversation: ref
           .read(conversationsProvider)
           .map((conversation) => conversation.id)

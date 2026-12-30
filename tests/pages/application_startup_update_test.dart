@@ -211,6 +211,28 @@ void main() {
         contains('tap-chat'),
       );
 
+      await container.read(notificationInboxProvider.notifier).add(
+            const NotificationPayload(
+              source: NotificationSource.conversation,
+              targetId: 'tap-chat',
+              eventId: 'late-reply',
+              type: NotificationType.taskCompleted,
+              title: 'Reply',
+              typeLabel: 'Chat',
+            ),
+          );
+      final repeat = NotificationService().resolveNotificationTarget(
+        const NotificationTapTarget(
+            source: NotificationSource.conversation,
+            targetId: 'tap-chat',
+            eventId: 'late-reply'),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(await repeat, isTrue);
+      expect(container.read(notificationInboxProvider), isEmpty);
+      expect(find.byType(ChatPage), findsOneWidget);
+
       container.read(activeConversationIdProvider.notifier).state = 'next-chat';
       expect(
         container.read(visibleChatConversationIdsProvider),

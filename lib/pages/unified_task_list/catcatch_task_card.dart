@@ -132,7 +132,8 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
   }
 
   void _openRecoveryPageWhenReady() {
-    if (_recoveryPageOpened ||
+    if (widget.isFlowManaged ||
+        _recoveryPageOpened ||
         widget.task.status != catcatch.TaskStatus.paused ||
         widget.task
                 .metadata[catcatch.CatCatchTask.webViewRecoveryRequiredKey] !=

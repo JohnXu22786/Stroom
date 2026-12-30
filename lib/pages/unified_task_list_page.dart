@@ -14,6 +14,7 @@ import '../services/notification_service.dart';
 import '../task_flow/models/task_flow_execution.dart';
 import '../task_flow/providers/task_flow_execution_provider.dart';
 import '../task_flow/services/task_flow_execution_service.dart';
+import '../task_flow/services/flow_temporary_artifact_storage.dart';
 import 'unified_task_list/catcatch_task_card.dart';
 import 'unified_task_list/synthesis_task_card.dart';
 import 'unified_task_list/background_task_card.dart';
@@ -449,11 +450,67 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
   final Map<String, SynthesisTaskCardViewState> _synthesisCardViewStates = {};
   final Map<String, TaskFlowCardViewState> _taskFlowCardViewStates = {};
   final GlobalKey _initialTaskRevealKey = GlobalKey();
+  final GlobalKey _initialFlowRevealKey = GlobalKey();
   bool _initialTaskRevealScheduled = false;
 
   bool _matchesInitialTask(UnifiedTaskItem item) {
-    if (widget.initialTaskId != item.id) return false;
     final source = widget.initialTaskSource;
+    if (item.isTaskFlow) {
+      final execution = item.taskFlowExecution!;
+      final targetId = widget.initialTaskId;
+      if (targetId == null) return false;
+      if (execution.id == targetId &&
+          (source == null || source == NotificationSource.taskFlow)) {
+        return true;
+      }
+      if (source == null) {
+        return execution.subTasks
+            .any((step) => flowSubTaskTaskIds(step).contains(targetId));
+      }
+      return switch (source) {
+        NotificationSource.catCatch => execution.subTasks.any((step) =>
+                step.subTaskType == 'catcatch' &&
+                flowSubTaskTaskIds(step).contains(targetId)) ||
+            ref.read(catcatchTasksProvider).any((task) =>
+                task.id == targetId &&
+                task.metadata[flowTaskExecutionIdKey] == execution.id &&
+                flowHasSingleMatchingStep(
+                  execution.subTasks,
+                  'catcatch',
+                  'catcatch',
+                )),
+        NotificationSource.backgroundTask ||
+        NotificationSource.synthesis =>
+          execution.subTasks.any((step) =>
+                  flowSubTaskTaskIds(step).contains(targetId) &&
+                  flowSubTaskMatchesType(
+                    step,
+                    source == NotificationSource.synthesis
+                        ? 'synthesis'
+                        : 'background',
+                  )) ||
+              (source == NotificationSource.backgroundTask
+                  ? ref.read(backgroundTasksProvider).any((task) =>
+                      task.id == targetId &&
+                      task.flowExecutionId == execution.id &&
+                      flowHasSingleMatchingStep(
+                        execution.subTasks,
+                        'background',
+                        task.type.name,
+                      ))
+                  : ref.read(taskListProvider).any((task) =>
+                      task.id == targetId &&
+                      task.customParams?[flowTaskExecutionIdKey] ==
+                          execution.id &&
+                      flowHasSingleMatchingStep(
+                        execution.subTasks,
+                        'synthesis',
+                        'tts',
+                      ))),
+        _ => false,
+      };
+    }
+    if (widget.initialTaskId != item.id) return false;
     if (source == null) return true;
     return switch (source) {
       NotificationSource.backgroundTask => item.isBackground,
@@ -463,6 +520,59 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
       NotificationSource.taskFlow => item.isTaskFlow,
       _ => false,
     };
+  }
+
+  FlowSubTask? _flowOwnerForTaskId(
+      Iterable<TaskFlowExecution> executions, String taskId, String taskType,
+      {String? parentExecutionId, String? blockTypeKey}) {
+    for (final execution in executions) {
+      for (final step in execution.subTasks) {
+        if (flowSubTaskMatchesType(step, taskType) &&
+            flowSubTaskTaskIds(step).contains(taskId)) {
+          return step;
+        }
+      }
+      if (parentExecutionId == execution.id &&
+          blockTypeKey != null &&
+          flowHasSingleMatchingStep(
+            execution.subTasks,
+            taskType,
+            blockTypeKey,
+          )) {
+        return execution.subTasks.firstWhere((step) =>
+            flowSubTaskMatchesType(step, taskType) &&
+            step.blockTypeKey == blockTypeKey);
+      }
+    }
+    return null;
+  }
+
+  TaskStateStyle? _catCatchInputMode(catcatch.CatCatchTask task) {
+    if (task.metadata[catcatch.CatCatchTask.webViewRecoveryRequiredKey] ==
+        'true') {
+      return TaskStateStyle.waiting;
+    }
+    final state = TaskStateStyle.forDownload(task);
+    return state == TaskStateStyle.selecting ||
+            state == TaskStateStyle.confirming
+        ? state
+        : null;
+  }
+
+  bool _needsCatCatchInput(catcatch.CatCatchTask task) =>
+      _catCatchInputMode(task) != null;
+
+  bool _flowNeedsCatCatchInput(
+    TaskFlowExecution execution,
+    Iterable<catcatch.CatCatchTask> tasks,
+  ) {
+    final taskIds = flowOwnedTaskIds(
+      [execution],
+      'catcatch',
+      catCatchTasks: tasks,
+    );
+    return tasks
+        .any((task) => taskIds.contains(task.id) && _needsCatCatchInput(task));
   }
 
   String _clearErrorMessage(Object error, AppLocalizations strings) {
@@ -523,16 +633,28 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
                     : e.status == flowStatus),
           )
           .toList();
-      final nestedIds = {
-        for (final execution in executions)
-          for (final subTask in execution.subTasks) subTask.subTaskId,
-      };
+      final nestedCatCatchIds = flowOwnedTaskIds(
+        executions,
+        'catcatch',
+        catCatchTasks: ref.read(catcatchTasksProvider),
+      );
+      final nestedSynthesisIds = flowOwnedTaskIds(
+        executions,
+        'synthesis',
+        synthesisTasks: ref.read(taskListProvider),
+      );
+      final nestedBackgroundIds = flowOwnedTaskIds(
+        executions,
+        'background',
+        backgroundTasks: ref.read(backgroundTasksProvider),
+      );
       final catcatchIds = flowStatus == null
           ? ref
               .read(catcatchTasksProvider)
               .where(
                 (t) =>
-                    t.status.name == status.name && !nestedIds.contains(t.id),
+                    t.status.name == status.name &&
+                    !nestedCatCatchIds.contains(t.id),
               )
               .map((t) => t.id)
               .toList()
@@ -540,14 +662,16 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
       final synthesisIds = flowStatus == null
           ? ref
               .read(taskListProvider)
-              .where((t) => t.status == status && !nestedIds.contains(t.id))
+              .where((t) =>
+                  t.status == status && !nestedSynthesisIds.contains(t.id))
               .map((t) => t.id)
               .toList()
           : <String>[];
       final backgroundIds = flowStatus == null
           ? ref
               .read(backgroundTasksProvider)
-              .where((t) => t.status == status && !nestedIds.contains(t.id))
+              .where((t) =>
+                  t.status == status && !nestedBackgroundIds.contains(t.id))
               .map((t) => t.id)
               .toList()
           : <String>[];
@@ -656,6 +780,34 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
         if (task.status == catcatch.TaskStatus.running &&
             previousStatuses[task.id] != catcatch.TaskStatus.running) {
           _catCatchCardViewStates[task.id]?.expanded = true;
+        }
+        final previousTask = (previous ?? <catcatch.CatCatchTask>[])
+            .where((candidate) => candidate.id == task.id)
+            .firstOrNull;
+        final inputMode = _catCatchInputMode(task);
+        if (inputMode != null &&
+            (previousTask == null ||
+                _catCatchInputMode(previousTask) != inputMode)) {
+          _catCatchCardViewStates[task.id]?.expanded = true;
+          for (final execution in ref.read(taskFlowExecutionsProvider)) {
+            if (flowOwnedTaskIds(
+              [execution],
+              'catcatch',
+              catCatchTasks: [task],
+            ).contains(task.id)) {
+              final flowViewState = _taskFlowCardViewStates[execution.id];
+              if (flowViewState != null) {
+                flowViewState.expanded = true;
+                final childViewState =
+                    flowViewState.catCatchCardViewStates.putIfAbsent(
+                  task.id,
+                  CatCatchTaskCardViewState.new,
+                );
+                childViewState.initialized = true;
+                childViewState.expanded = true;
+              }
+            }
+          }
         }
       }
       final taskIds = tasks.map((task) => task.id).toSet();
@@ -793,25 +945,39 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
         ),
     ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
-    // Filter out tasks that are already nested inside a task flow execution.
-    // These tasks were created by the flow and should only be visible when
-    // expanding the flow card, not as independent top-level items.
-    final flowSubTaskIds = <String>{
-      for (final exec in taskFlowExecutions)
-        for (final st in exec.subTasks) st.subTaskId,
-    };
+    // Keep flow-owned tasks inside their parent, matching IDs by task type.
+    final flowCatCatchIds = flowOwnedTaskIds(
+      taskFlowExecutions,
+      'catcatch',
+      catCatchTasks: catcatchTasks,
+    );
+    final flowBackgroundIds = flowOwnedTaskIds(
+      taskFlowExecutions,
+      'background',
+      backgroundTasks: backgroundTasks,
+    );
+    final flowSynthesisIds = flowOwnedTaskIds(
+      taskFlowExecutions,
+      'synthesis',
+      synthesisTasks: synthesisTasks,
+    );
     final filteredByFlow = allTasks.where((item) {
       if (item.isTaskFlow) return true; // always show flow cards
+      if (item.isCatCatch && item.catCatchTask!.groupParentId != null)
+        return false;
+      final isFlowOwned = item.isCatCatch
+          ? flowCatCatchIds.contains(item.id)
+          : item.isBackground
+              ? flowBackgroundIds.contains(item.id)
+              : flowSynthesisIds.contains(item.id);
+      if (isFlowOwned) {
+        return false;
+      }
       if (_matchesInitialTask(item)) return true;
       if (widget.initialTaskSource != null && item.id == widget.initialTaskId) {
         return false;
       }
-      if (item.isCatCatch && item.catCatchTask!.groupParentId != null) {
-        return false;
-      }
-      // A notification may deep-link to a nested step. Pin that one card
-      // on this route, retaining the parent flow's action restrictions.
-      return !flowSubTaskIds.contains(item.id);
+      return true;
     }).toList();
 
     // Filter tasks based on selected tab
@@ -1350,10 +1516,9 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
     List<UnifiedTaskItem> allTasks,
     int tabIndex,
   ) {
+    final targetIndex = allTasks.indexWhere(_matchesInitialTask);
+    final target = targetIndex < 0 ? null : allTasks[targetIndex];
     if (tabIndex == 0) {
-      final targetId = widget.initialTaskId;
-      if (targetId == null) return allTasks; // 全部 — no filter
-      final targetIndex = allTasks.indexWhere(_matchesInitialTask);
       if (targetIndex <= 0) return allTasks;
       return [
         allTasks[targetIndex],
@@ -1362,7 +1527,11 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
       ];
     }
     final targetTab = TaskTab.values[tabIndex];
-    return allTasks.where((item) => _taskTab(item) == targetTab).toList();
+    final filtered =
+        allTasks.where((item) => _taskTab(item) == targetTab).toList();
+    if (target == null) return filtered;
+    filtered.remove(target);
+    return [target, ...filtered];
   }
 
   Widget _buildEmptyState(BuildContext context) {
@@ -1406,14 +1575,24 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
           card = TaskFlowCard(
             key: ValueKey(item.id),
             execution: exec,
+            initialTaskId:
+                _matchesInitialTask(item) ? widget.initialTaskId : null,
+            initialTaskSource:
+                _matchesInitialTask(item) ? widget.initialTaskSource : null,
+            initialTaskRevealKey:
+                _matchesInitialTask(item) ? _initialTaskRevealKey : null,
             isUnread: exec.createdAt.isAfter(lastRead),
             taskListViewportHeight: viewportHeight,
-            viewState: _taskFlowCardViewStates.putIfAbsent(
-              exec.id,
-              () => TaskFlowCardViewState()
-                ..initialized = _matchesInitialTask(item)
-                ..expanded = _matchesInitialTask(item),
-            ),
+            viewState: _taskFlowCardViewStates.putIfAbsent(exec.id, () {
+              final state = TaskFlowCardViewState();
+              if (_matchesInitialTask(item) ||
+                  _flowNeedsCatCatchInput(
+                      exec, ref.read(catcatchTasksProvider))) {
+                state.expanded = true;
+                state.initialized = true;
+              }
+              return state;
+            }),
           );
         } else if (item.isCatCatch) {
           final t = item.catCatchTask!;
@@ -1428,11 +1607,13 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
             final isUnread = t.createdAt.isAfter(lastRead) ||
                 (t.statusChangedAt?.isAfter(lastRead) ?? false);
             final owner = _matchesInitialTask(item)
-                ? ref
-                    .watch(taskFlowExecutionsProvider)
-                    .expand((flow) => flow.subTasks)
-                    .where((step) => step.subTaskId == t.id)
-                    .firstOrNull
+                ? _flowOwnerForTaskId(
+                    ref.watch(taskFlowExecutionsProvider),
+                    t.id,
+                    'catcatch',
+                    parentExecutionId: t.metadata[flowTaskExecutionIdKey],
+                    blockTypeKey: 'catcatch',
+                  )
                 : null;
             card = CatCatchTaskCard(
               key: ValueKey(item.id),
@@ -1443,8 +1624,10 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
               viewState: _catCatchCardViewStates.putIfAbsent(
                 t.id,
                 () => CatCatchTaskCardViewState()
-                  ..initialized = _matchesInitialTask(item)
-                  ..expanded = _matchesInitialTask(item),
+                  ..initialized =
+                      _matchesInitialTask(item) || _needsCatCatchInput(t)
+                  ..expanded =
+                      _matchesInitialTask(item) || _needsCatCatchInput(t),
               ),
             );
           }
@@ -1453,11 +1636,13 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
           final isUnread = t.createdAt.isAfter(lastRead) ||
               (t.statusChangedAt?.isAfter(lastRead) ?? false);
           final owner = _matchesInitialTask(item)
-              ? ref
-                  .watch(taskFlowExecutionsProvider)
-                  .expand((flow) => flow.subTasks)
-                  .where((step) => step.subTaskId == t.id)
-                  .firstOrNull
+              ? _flowOwnerForTaskId(
+                  ref.watch(taskFlowExecutionsProvider),
+                  t.id,
+                  'background',
+                  parentExecutionId: t.flowExecutionId,
+                  blockTypeKey: t.type.name,
+                )
               : null;
           card = BackgroundTaskCard(
             isFlowManaged: owner != null,
@@ -1477,11 +1662,13 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
           final isUnread = t.createdAt.isAfter(lastRead) ||
               (t.statusChangedAt?.isAfter(lastRead) ?? false);
           final owner = _matchesInitialTask(item)
-              ? ref
-                  .watch(taskFlowExecutionsProvider)
-                  .expand((flow) => flow.subTasks)
-                  .where((step) => step.subTaskId == t.id)
-                  .firstOrNull
+              ? _flowOwnerForTaskId(
+                  ref.watch(taskFlowExecutionsProvider),
+                  t.id,
+                  'synthesis',
+                  parentExecutionId: t.customParams?[flowTaskExecutionIdKey],
+                  blockTypeKey: 'tts',
+                )
               : null;
           card = SynthesisTaskCard(
             key: ValueKey(item.id),
@@ -1506,7 +1693,8 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
         if (!_initialTaskRevealScheduled) {
           _initialTaskRevealScheduled = true;
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            final target = _initialTaskRevealKey.currentContext;
+            final target = _initialTaskRevealKey.currentContext ??
+                _initialFlowRevealKey.currentContext;
             if (target != null && target.mounted) {
               unawaited(
                 Scrollable.ensureVisible(
@@ -1518,7 +1706,7 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
             }
           });
         }
-        return KeyedSubtree(key: _initialTaskRevealKey, child: row);
+        return KeyedSubtree(key: _initialFlowRevealKey, child: row);
       },
     );
   }
