@@ -19,5 +19,12 @@ void main() {
     expect(offersNewAuth('kilocode', 'oauth'), isFalse);
     expect(offersNewAuth('codex-device', 'oauth'), isTrue);
     expect(offersNewAuth('github', 'oauth'), isTrue);
+    expect(offersNewAuth('antigravity', 'oauth'), isFalse);
+    expect(offersNewAuth('antigravity-personal', 'oauth'), isFalse);
+    expect(offersNewAuth('google-ultra', 'oauth'), isFalse);
+    expect(offersNewAuth('github', 'personal'), isFalse);
+    for (final id in ['claude', 'gemini', 'antigravity-personal', 'google-ultra']) {
+      expect(offersNewAuth(id, 'personal'), isTrue);
+    }
   });
 }
