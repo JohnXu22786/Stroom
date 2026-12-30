@@ -10,12 +10,14 @@ class SourceAtom extends StatelessWidget {
     required this.selectedText,
     this.codeSource,
     this.isDisplayFormula = false,
+    this.selectionBorderRadius,
   });
 
   final Widget child;
   final String selectedText;
   final String? codeSource;
   final bool isDisplayFormula;
+  final BorderRadius? selectionBorderRadius;
 
   @override
   Widget build(BuildContext context) {
@@ -30,6 +32,7 @@ class SourceAtom extends StatelessWidget {
         selectedText: selectedText,
         codeSource: codeSource,
         isDisplayFormula: isDisplayFormula,
+        selectionBorderRadius: selectionBorderRadius,
         child: child,
       ),
     );
@@ -43,12 +46,14 @@ class _SourceAtom extends SingleChildRenderObjectWidget {
     required this.selectedText,
     required this.codeSource,
     required this.isDisplayFormula,
+    required this.selectionBorderRadius,
   }) : super(child: child);
 
   final SelectionRegistrar registrar;
   final String selectedText;
   final String? codeSource;
   final bool isDisplayFormula;
+  final BorderRadius? selectionBorderRadius;
   @override
   RenderSourceAtom createRenderObject(BuildContext context) {
     return RenderSourceAtom(
@@ -57,6 +62,7 @@ class _SourceAtom extends SingleChildRenderObjectWidget {
       selectedText,
       codeSource: codeSource,
       isDisplayFormula: isDisplayFormula,
+      selectionBorderRadius: selectionBorderRadius,
     );
   }
 
@@ -67,6 +73,7 @@ class _SourceAtom extends SingleChildRenderObjectWidget {
       ..selectedText = selectedText
       ..codeSource = codeSource
       ..isDisplayFormula = isDisplayFormula
+      ..selectionBorderRadius = selectionBorderRadius
       ..registrar = registrar;
   }
 }
@@ -79,7 +86,9 @@ class RenderSourceAtom extends RenderProxyBox
     this.selectedText, {
     this.codeSource,
     this.isDisplayFormula = false,
-  }) : _selectionColor = selectionColor,
+    BorderRadius? selectionBorderRadius,
+  }) : _selectionBorderRadius = selectionBorderRadius,
+       _selectionColor = selectionColor,
        _geometry = ValueNotifier<SelectionGeometry>(_noSelection) {
     this.registrar = registrar;
     _geometry
@@ -90,6 +99,13 @@ class RenderSourceAtom extends RenderProxyBox
   String selectedText;
   String? codeSource;
   bool isDisplayFormula;
+  BorderRadius? _selectionBorderRadius;
+  BorderRadius? get selectionBorderRadius => _selectionBorderRadius;
+  set selectionBorderRadius(BorderRadius? value) {
+    if (_selectionBorderRadius == value) return;
+    _selectionBorderRadius = value;
+    markNeedsPaint();
+  }
 
   static const SelectionGeometry _noSelection = SelectionGeometry(
     status: SelectionStatus.none,
@@ -338,7 +354,16 @@ class RenderSourceAtom extends RenderProxyBox
     final Paint selectionPaint = Paint()
       ..style = PaintingStyle.fill
       ..color = _selectionColor;
-    context.canvas.drawRect(paintBounds.shift(offset), selectionPaint);
+    final Rect selectionBounds = paintBounds.shift(offset);
+    final BorderRadius? borderRadius = selectionBorderRadius;
+    if (borderRadius == null) {
+      context.canvas.drawRect(selectionBounds, selectionPaint);
+    } else {
+      context.canvas.drawRRect(
+        borderRadius.toRRect(selectionBounds),
+        selectionPaint,
+      );
+    }
 
     // Push the layer links if any.
     if (_startHandle != null) {
