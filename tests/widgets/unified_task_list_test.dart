@@ -15,9 +15,12 @@ import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/catcatch/models/catcatch_task.dart' as catcatch;
 import 'package:stroom/catcatch/models/media_resource.dart';
 import 'package:stroom/catcatch/providers/catcatch_provider.dart';
+import 'package:stroom/pages/browser_page.dart';
 import 'package:stroom/pages/unified_task_list/background_task_card.dart';
 import 'package:stroom/pages/unified_task_list/catcatch_task_card.dart';
 import 'package:stroom/pages/unified_task_list/task_flow_card.dart';
+import 'package:stroom/pages/unified_task_list/task_utils.dart'
+    show flowOwnedTaskIds, validTaskNotificationTargets;
 import 'package:stroom/pages/unified_task_list_page.dart';
 import 'package:stroom/providers/background_task_provider.dart';
 import 'package:stroom/providers/notification_provider.dart';
@@ -167,6 +170,8 @@ class _InMemoryTaskFlowExecutionNotifier extends TaskFlowExecutionNotifier {
 Future<void> pumpPage(WidgetTester tester, List<catcatch.CatCatchTask> tasks,
     {Locale locale = const Locale('zh', 'CN'),
     Key? key,
+    TaskFlowExecutionNotifier? flowNotifier,
+    int initialTab = 0,
     String? initialTaskId,
     NotificationSource? initialTaskSource,
     void Function(CatCatchNotifier)? onCatCatchNotifier}) async {
@@ -186,12 +191,16 @@ Future<void> pumpPage(WidgetTester tester, List<catcatch.CatCatchTask> tasks,
           return notifier;
         }),
         taskListLastReadProvider.overrideWith((ref) => DateTime.now()),
+        taskFlowExecutionsProvider.overrideWith(
+          (ref) => flowNotifier ?? TaskFlowExecutionNotifier(),
+        ),
       ],
       child: MaterialApp(
         locale: locale,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: UnifiedTaskListPage(
+          initialTab: initialTab,
           initialTaskId: initialTaskId,
           initialTaskSource: initialTaskSource,
         ),
@@ -214,8 +223,10 @@ Future<void> expandCompletedCard(WidgetTester tester) async {
 Future<void> pumpPageWithBackground(
   WidgetTester tester,
   List<BackgroundTask> backgroundTasks, {
+  List<catcatch.CatCatchTask> catCatchTasks = const [],
   List<SynthesisTask> synthesisTasks = const [],
   TaskFlowExecutionNotifier? flowNotifier,
+  int initialTab = 0,
   String? initialTaskId,
   NotificationSource? initialTaskSource,
 }) async {
@@ -227,7 +238,7 @@ Future<void> pumpPageWithBackground(
       overrides: [
         catcatchTasksProvider.overrideWith((ref) {
           final notifier = CatCatchNotifier(ref);
-          notifier.state = [];
+          notifier.state = catCatchTasks;
           return notifier;
         }),
         taskListProvider.overrideWith((ref) {
@@ -246,6 +257,7 @@ Future<void> pumpPageWithBackground(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: UnifiedTaskListPage(
+          initialTab: initialTab,
           initialTaskId: initialTaskId,
           initialTaskSource: initialTaskSource,
         ),
@@ -448,6 +460,14 @@ void main() {
     final notifier = _InMemoryTaskFlowExecutionNotifier();
     notifier.state = [
       _createCompletedFlowExecution(id: 'parent').copyWith(subTasks: [
+        for (var index = 0; index < 12; index++)
+          FlowSubTask(
+            blockTypeKey: 'unknown',
+            blockLabel: 'Earlier step $index',
+            subTaskId: 'earlier-step-$index',
+            subTaskType: 'unknown',
+            status: TaskStatus.failed,
+          ),
         FlowSubTask(
           blockTypeKey: 'ocr',
           blockLabel: 'OCR',
@@ -468,14 +488,996 @@ void main() {
         ),
       ],
       flowNotifier: notifier,
+      initialTab: 3,
       initialTaskId: 'target',
     );
     await tester.pumpAndSettle();
-    final card =
-        tester.widget<BackgroundTaskCard>(find.byKey(const ValueKey('target')));
+    expect(find.byKey(const ValueKey('target')), findsNothing);
+    expect(
+      tester
+          .widget<TaskFlowCard>(find.byKey(const ValueKey('parent')))
+          .viewState!
+          .expanded,
+      isTrue,
+    );
+    final card = tester.widget<BackgroundTaskCard>(
+      find.byKey(const ValueKey('bg_target')),
+    );
     expect(card.isFlowManaged, isTrue);
-    expect(card.viewState!.expanded, isTrue);
-    expect(find.byIcon(Icons.refresh), findsNothing);
+    expect(find.text('Nested OCR'), findsOneWidget);
+    expect(
+      tester.getRect(find.byKey(const ValueKey('bg_target'))).bottom,
+      lessThanOrEqualTo(tester.view.physicalSize.height),
+    );
+  });
+
+  testWidgets('child-operation notification reveals only its owning flow',
+      (tester) async {
+    final notifier = _InMemoryTaskFlowExecutionNotifier();
+    notifier.state = [
+      _createCompletedFlowExecution(id: 'parent').copyWith(subTasks: [
+        for (var index = 0; index < 12; index++)
+          FlowSubTask(
+            blockTypeKey: 'unknown',
+            blockLabel: 'Earlier step $index',
+            subTaskId: 'earlier-step-$index',
+            subTaskType: 'unknown',
+            status: TaskStatus.failed,
+          ),
+        FlowSubTask(
+          blockTypeKey: 'catcatch',
+          blockLabel: 'Download',
+          subTaskId: 'parent-step',
+          subTaskType: 'catcatch',
+          childOperations: const [
+            FlowChildOperation(
+              sourceIndex: 0,
+              input: 'https://example.com/video',
+              durationSec: 0,
+              taskId: 'target',
+              outcome: FlowStepOutcome.failed,
+            ),
+          ],
+        ),
+      ]),
+    ];
+    await pumpPage(
+      tester,
+      [_createFailedTask(id: 'target')],
+      flowNotifier: notifier,
+      initialTaskId: 'target',
+      initialTaskSource: NotificationSource.catCatch,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('target')), findsNothing);
+    expect(
+      tester
+          .widget<TaskFlowCard>(find.byKey(const ValueKey('parent')))
+          .viewState!
+          .expanded,
+      isTrue,
+    );
+    final child = tester.widget<CatCatchTaskCard>(
+      find.byKey(const ValueKey('catcatch_target')),
+    );
+    expect(child.isFlowManaged, isTrue);
+    expect(child.viewState!.expanded, isTrue);
+    final childRect =
+        tester.getRect(find.byKey(const ValueKey('catcatch_target')));
+    expect(childRect.top, greaterThanOrEqualTo(0));
+    expect(
+        childRect.bottom, lessThanOrEqualTo(tester.view.physicalSize.height));
+  });
+
+  testWidgets('child ownership does not hide another task type with same ID',
+      (tester) async {
+    final notifier = _InMemoryTaskFlowExecutionNotifier();
+    notifier.state = [
+      _createCompletedFlowExecution(id: 'parent').copyWith(subTasks: [
+        FlowSubTask(
+          blockTypeKey: 'catcatch',
+          blockLabel: 'Download',
+          subTaskId: 'parent-step',
+          subTaskType: 'catcatch',
+          childOperations: const [
+            FlowChildOperation(
+              sourceIndex: 0,
+              input: 'https://example.com/video',
+              durationSec: 0,
+              taskId: 'same-id',
+            ),
+          ],
+        ),
+      ]),
+    ];
+    await pumpPageWithBackground(
+      tester,
+      [
+        BackgroundTask(
+          id: 'same-id',
+          type: BackgroundTaskType.ocr,
+          status: TaskStatus.completed,
+          title: 'Independent OCR',
+        ),
+      ],
+      flowNotifier: notifier,
+      initialTaskId: 'same-id',
+      initialTaskSource: NotificationSource.backgroundTask,
+    );
+    await tester.pumpAndSettle();
+
+    final card = tester.widget<BackgroundTaskCard>(
+      find.byKey(const ValueKey('same-id')),
+    );
+    expect(card.isFlowManaged, isFalse);
+    expect(find.text('Independent OCR'), findsOneWidget);
+  });
+
+  testWidgets('source-scoped flow reveal key targets only its task category',
+      (tester) async {
+    final notifier = _InMemoryTaskFlowExecutionNotifier();
+    notifier.state = [
+      _createCompletedFlowExecution(id: 'colliding-flow').copyWith(
+        subTasks: [
+          FlowSubTask(
+            blockTypeKey: 'catcatch',
+            blockLabel: 'Download',
+            subTaskId: 'catcatch-step',
+            subTaskType: 'catcatch',
+            childOperations: const [
+              FlowChildOperation(
+                sourceIndex: 0,
+                input: 'https://example.com/video',
+                durationSec: 0,
+                taskId: 'shared-child-id',
+              ),
+            ],
+          ),
+          FlowSubTask(
+            blockTypeKey: 'ocr',
+            blockLabel: 'OCR',
+            subTaskId: 'shared-child-id',
+            subTaskType: 'background',
+            status: TaskStatus.completed,
+          ),
+        ],
+      ),
+    ];
+    await pumpPageWithBackground(
+      tester,
+      [
+        BackgroundTask(
+          id: 'shared-child-id',
+          type: BackgroundTaskType.ocr,
+          status: TaskStatus.completed,
+          title: 'Nested OCR',
+        ),
+      ],
+      catCatchTasks: [_createFailedTask(id: 'shared-child-id')],
+      flowNotifier: notifier,
+      initialTaskId: 'shared-child-id',
+      initialTaskSource: NotificationSource.backgroundTask,
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+        find.byKey(const ValueKey('catcatch_shared-child-id')), findsOneWidget);
+    expect(find.byKey(const ValueKey('bg_shared-child-id')), findsOneWidget);
+    expect(
+      tester
+          .widget<CatCatchTaskCard>(
+            find.byKey(const ValueKey('catcatch_shared-child-id')),
+          )
+          .viewState!
+          .expanded,
+      isFalse,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  test('flow notification target projection retains typed child IDs', () {
+    final execution = _createCompletedFlowExecution(id: 'parent').copyWith(
+      subTasks: [
+        FlowSubTask(
+          blockTypeKey: 'catcatch',
+          blockLabel: 'Download',
+          subTaskId: 'catcatch-parent',
+          subTaskType: 'catcatch',
+          childOperations: const [
+            FlowChildOperation(
+              sourceIndex: 0,
+              input: 'https://example.com/video',
+              durationSec: 0,
+              taskId: 'flow-child',
+            ),
+          ],
+        ),
+        FlowSubTask(
+          blockTypeKey: 'chat',
+          blockLabel: 'Chat',
+          subTaskId: 'legacy-chat',
+          subTaskType: 'chat',
+        ),
+      ],
+    );
+
+    expect(flowOwnedTaskIds([execution], 'catcatch'), contains('flow-child'));
+    expect(
+        flowOwnedTaskIds([execution], 'background'), contains('legacy-chat'));
+    expect(flowOwnedTaskIds([execution], 'background'),
+        isNot(contains('flow-child')));
+    final targets = validTaskNotificationTargets(
+      flowExecutions: [execution],
+      backgroundTasks: [
+        BackgroundTask(
+          id: 'flow-child',
+          type: BackgroundTaskType.ocr,
+          status: TaskStatus.completed,
+          title: 'Independent OCR',
+        ),
+      ],
+      synthesisTasks: [
+        _createCompletedSynthTask(id: 'flow-synthesis').copyWith(
+          customParams: const {'_flowTaskExecutionId': 'parent'},
+        ),
+      ],
+      catCatchTasks: [
+        _createFailedTask(id: 'flow-child').copyWith(
+          metadata: const {'_flowTaskExecutionId': 'parent'},
+        ),
+        _createFailedTask(id: 'group-parent').copyWith(metadata: {
+          catcatch.CatCatchTask.groupTaskKey: 'true',
+          catcatch.CatCatchTask.groupChildIdsKey: '["group-child"]',
+        }),
+        _createFailedTask(id: 'group-child').copyWith(metadata: {
+          catcatch.CatCatchTask.groupParentIdKey: 'group-parent',
+        }),
+      ],
+    );
+    expect(targets[NotificationSource.catCatch], contains('flow-child'));
+    expect(targets[NotificationSource.catCatch], contains('group-parent'));
+    expect(
+        targets[NotificationSource.catCatch], isNot(contains('group-child')));
+    expect(targets[NotificationSource.backgroundTask], contains('flow-child'));
+    expect(targets[NotificationSource.synthesis], contains('flow-synthesis'));
+    expect(targets[NotificationSource.taskFlow], contains('parent'));
+  });
+
+  testWidgets('flow-owned audio jobs stay under one flow step', (tester) async {
+    final notifier = _InMemoryTaskFlowExecutionNotifier();
+    notifier.state = [
+      TaskFlowExecution(
+        id: 'audio-flow',
+        flowId: 'test-flow',
+        flowName: 'Separate audio batch',
+        status: FlowExecutionStatus.completed,
+        createdAt: DateTime(2025, 6, 1),
+        subTasks: [
+          FlowSubTask(
+            blockTypeKey: 'audioSeparation',
+            blockLabel: 'Audio separation',
+            subTaskId: 'audio-last',
+            subTaskType: 'background',
+            status: TaskStatus.completed,
+          ),
+        ],
+      ),
+    ];
+    await pumpPageWithBackground(
+      tester,
+      [
+        BackgroundTask(
+          id: 'audio-first',
+          flowExecutionId: 'audio-flow',
+          type: BackgroundTaskType.audioSeparation,
+          status: TaskStatus.completed,
+          title: 'First audio',
+        ),
+        BackgroundTask(
+          id: 'audio-last',
+          flowExecutionId: 'audio-flow',
+          type: BackgroundTaskType.audioSeparation,
+          status: TaskStatus.completed,
+          title: 'Last audio',
+        ),
+        BackgroundTask(
+          id: 'external-audio',
+          type: BackgroundTaskType.audioSeparation,
+          status: TaskStatus.completed,
+          title: 'Independent audio',
+        ),
+      ],
+      flowNotifier: notifier,
+      initialTaskId: 'audio-first',
+      initialTaskSource: NotificationSource.backgroundTask,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('bg_audio-first')), findsOneWidget);
+    expect(find.text('Independent audio'), findsOneWidget);
+    expect(find.byKey(const ValueKey('bg_audio-last')), findsOneWidget);
+    expect(find.byKey(const ValueKey('external-audio')), findsOneWidget);
+  });
+
+  testWidgets('interrupted flow keeps linked audio jobs accessible',
+      (tester) async {
+    final notifier = _InMemoryTaskFlowExecutionNotifier();
+    notifier.state = [
+      TaskFlowExecution(
+        id: 'interrupted-audio-flow',
+        flowId: 'test-flow',
+        flowName: 'Interrupted audio batch',
+        status: FlowExecutionStatus.interrupted,
+        createdAt: DateTime(2025, 6, 1),
+        subTasks: [
+          FlowSubTask(
+            blockTypeKey: 'audioSeparation',
+            blockLabel: 'Audio separation',
+            subTaskId: 'audio-after-resume',
+            subTaskType: 'background',
+            status: TaskStatus.failed,
+            outcome: FlowStepOutcome.interrupted,
+          ),
+        ],
+      ),
+    ];
+    await pumpPageWithBackground(
+      tester,
+      [
+        BackgroundTask(
+          id: 'audio-before-resume',
+          flowExecutionId: 'interrupted-audio-flow',
+          type: BackgroundTaskType.audioSeparation,
+          status: TaskStatus.failed,
+          title: 'Audio before resume',
+        ),
+        BackgroundTask(
+          id: 'audio-after-resume',
+          flowExecutionId: 'interrupted-audio-flow',
+          type: BackgroundTaskType.audioSeparation,
+          status: TaskStatus.failed,
+          title: 'Audio after resume',
+        ),
+        BackgroundTask(
+          id: 'external-audio',
+          type: BackgroundTaskType.audioSeparation,
+          status: TaskStatus.completed,
+          title: 'Independent audio',
+        ),
+      ],
+      flowNotifier: notifier,
+      initialTaskId: 'audio-before-resume',
+      initialTaskSource: NotificationSource.backgroundTask,
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+        find.byKey(const ValueKey('bg_audio-before-resume')), findsOneWidget);
+    expect(find.byKey(const ValueKey('bg_audio-after-resume')), findsOneWidget);
+    expect(find.text('Independent audio'), findsOneWidget);
+  });
+
+  testWidgets('same-type flow steps keep their audio jobs separated',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final notifier = _InMemoryTaskFlowExecutionNotifier();
+    notifier.state = [
+      TaskFlowExecution(
+        id: 'two-audio-steps',
+        flowId: 'test-flow',
+        flowName: 'Two audio steps',
+        status: FlowExecutionStatus.completed,
+        createdAt: DateTime(2025, 6, 1),
+        subTasks: [
+          FlowSubTask(
+            id: 'audio-step-one',
+            blockTypeKey: 'audioSeparation',
+            blockLabel: 'First audio separation',
+            subTaskId: 'audio-one-last',
+            temporaryFileReferenceSubTaskIds: const ['audio-one-first'],
+            subTaskType: 'background',
+            status: TaskStatus.completed,
+            childOperations: const [
+              FlowChildOperation(
+                sourceIndex: 2,
+                input: 'https://example.com/audio-one-child',
+                durationSec: 0,
+                taskId: 'audio-one-child',
+                outcome: FlowStepOutcome.succeeded,
+              ),
+            ],
+          ),
+          FlowSubTask(
+            id: 'audio-step-two',
+            blockTypeKey: 'audioSeparation',
+            blockLabel: 'Second audio separation',
+            subTaskId: 'audio-two-last',
+            temporaryFileReferenceSubTaskIds: const ['audio-two-first'],
+            subTaskType: 'background',
+            status: TaskStatus.completed,
+            childOperations: const [
+              FlowChildOperation(
+                sourceIndex: 2,
+                input: 'https://example.com/audio-two-child',
+                durationSec: 0,
+                taskId: 'audio-two-child',
+                outcome: FlowStepOutcome.succeeded,
+              ),
+            ],
+          ),
+        ],
+      ),
+    ];
+    await pumpPageWithBackground(
+      tester,
+      [
+        for (final id in [
+          'audio-one-first',
+          'audio-one-last',
+          'audio-one-child',
+          'audio-one-unmatched',
+          'audio-two-first',
+          'audio-two-last',
+          'audio-two-child',
+          'audio-two-unmatched',
+        ])
+          BackgroundTask(
+            id: id,
+            flowExecutionId: 'two-audio-steps',
+            type: BackgroundTaskType.audioSeparation,
+            status: TaskStatus.completed,
+            title: id,
+          ),
+        BackgroundTask(
+          id: 'external-audio',
+          type: BackgroundTaskType.audioSeparation,
+          status: TaskStatus.completed,
+          title: 'Independent audio',
+        ),
+      ],
+      flowNotifier: notifier,
+      initialTaskId: 'audio-two-first',
+      initialTaskSource: NotificationSource.backgroundTask,
+    );
+    await tester.pumpAndSettle();
+
+    final firstStep = find.byKey(const ValueKey('flow_step_audio-step-one'));
+    final secondStep = find.byKey(const ValueKey('flow_step_audio-step-two'));
+    for (final id in ['audio-one-first', 'audio-one-last', 'audio-one-child']) {
+      expect(
+        find.descendant(
+          of: firstStep,
+          matching: find.byKey(ValueKey('bg_$id')),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: secondStep,
+          matching: find.byKey(ValueKey('bg_$id')),
+        ),
+        findsNothing,
+      );
+    }
+    for (final id in ['audio-two-first', 'audio-two-last', 'audio-two-child']) {
+      expect(
+        find.descendant(
+          of: secondStep,
+          matching: find.byKey(ValueKey('bg_$id')),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: firstStep,
+          matching: find.byKey(ValueKey('bg_$id')),
+        ),
+        findsNothing,
+      );
+    }
+    expect(find.text('Independent audio'), findsOneWidget);
+    expect(
+      find.ancestor(
+        of: find.byKey(const ValueKey('bg_external-audio')),
+        matching: find.byKey(const ValueKey('two-audio-steps')),
+      ),
+      findsNothing,
+    );
+    for (final id in ['audio-one-unmatched', 'audio-two-unmatched']) {
+      expect(find.byKey(ValueKey(id)), findsOneWidget);
+      expect(
+        find.ancestor(
+          of: find.byKey(ValueKey(id)),
+          matching: find.byKey(const ValueKey('two-audio-steps')),
+        ),
+        findsNothing,
+      );
+    }
+  });
+
+  testWidgets('CatCatch tasks are rendered only under their owning flow step',
+      (tester) async {
+    final notifier = _InMemoryTaskFlowExecutionNotifier();
+    notifier.state = [
+      _createCompletedFlowExecution(id: 'two-download-steps').copyWith(
+        subTasks: [
+          FlowSubTask(
+            id: 'step-one',
+            blockTypeKey: 'catcatch',
+            blockLabel: 'First download',
+            subTaskId: 'download-one',
+            subTaskType: 'catcatch',
+            childOperations: const [
+              FlowChildOperation(
+                sourceIndex: 0,
+                input: 'https://example.com/one',
+                durationSec: 0,
+                taskId: 'download-one',
+              ),
+            ],
+          ),
+          FlowSubTask(
+            id: 'step-two',
+            blockTypeKey: 'catcatch',
+            blockLabel: 'Second download',
+            subTaskId: 'download-two',
+            subTaskType: 'catcatch',
+            childOperations: const [
+              FlowChildOperation(
+                sourceIndex: 0,
+                input: 'https://example.com/two',
+                durationSec: 0,
+                taskId: 'download-two',
+              ),
+            ],
+          ),
+        ],
+      ),
+    ];
+    await pumpPage(
+      tester,
+      [
+        _createFailedTask(id: 'download-one').copyWith(
+          metadata: const {'_flowTaskExecutionId': 'two-download-steps'},
+        ),
+        _createFailedTask(id: 'download-two').copyWith(
+          metadata: const {'_flowTaskExecutionId': 'two-download-steps'},
+        ),
+      ],
+      flowNotifier: notifier,
+      initialTaskId: 'download-two',
+      initialTaskSource: NotificationSource.catCatch,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('catcatch_download-one')), findsOneWidget);
+    expect(find.byKey(const ValueKey('catcatch_download-two')), findsOneWidget);
+  });
+
+  testWidgets('flow opens for a restored media choice', (tester) async {
+    final notifier = _InMemoryTaskFlowExecutionNotifier();
+    notifier.state = [
+      TaskFlowExecution(
+        id: 'waiting-flow',
+        flowId: 'test-flow',
+        flowName: 'Choose a media source',
+        status: FlowExecutionStatus.waiting,
+        createdAt: DateTime(2025, 6, 1),
+        subTasks: [
+          FlowSubTask(
+            blockTypeKey: 'catcatch',
+            blockLabel: 'Download',
+            subTaskId: 'group-step',
+            subTaskType: 'catcatch',
+            childOperations: const [
+              FlowChildOperation(
+                sourceIndex: 0,
+                input: 'https://example.com/video',
+                durationSec: 0,
+                taskId: 'needs-choice',
+              ),
+            ],
+          ),
+        ],
+      ),
+    ];
+    await pumpPage(
+      tester,
+      [
+        _createResourceSelectionTask(
+          id: 'needs-choice',
+          createdAt: DateTime(2025, 6, 1),
+        ),
+      ],
+      flowNotifier: notifier,
+      locale: const Locale('en', 'US'),
+    );
+    await tester.pumpAndSettle();
+
+    final flowCard = tester.widget<TaskFlowCard>(
+      find.byKey(const ValueKey('waiting-flow')),
+    );
+    expect(flowCard.viewState!.expanded, isTrue);
+    expect(find.text('selected.mp4'), findsOneWidget);
+    expect(find.text('Waiting for selection'), findsAtLeastNWidgets(1));
+  });
+
+  testWidgets('new media choice reopens a manually collapsed task',
+      (tester) async {
+    final initial = _createRunningTask(id: 'manual-collapse');
+    late CatCatchNotifier notifier;
+    await pumpPage(
+      tester,
+      [initial],
+      locale: const Locale('en', 'US'),
+      onCatCatchNotifier: (value) => notifier = value,
+    );
+    await tester.tap(find.text(initial.title));
+    await tester.pumpAndSettle();
+    expect(find.text('selected.mp4'), findsNothing);
+
+    notifier.state = [
+      initial.copyWith(
+        steps: [catcatch.StepStatus.running(catcatch.StepType.userSelecting)],
+        detectedMedia: const [
+          MediaResource(
+            url: 'https://example.com/selected.mp4',
+            name: 'selected',
+            ext: 'mp4',
+          ),
+        ],
+      ),
+    ];
+    await tester.pumpAndSettle();
+    expect(find.text('selected.mp4'), findsOneWidget);
+  });
+
+  testWidgets('new flow child choice reopens its collapsed child card',
+      (tester) async {
+    final notifier = _InMemoryTaskFlowExecutionNotifier();
+    notifier.state = [
+      TaskFlowExecution(
+        id: 'waiting-flow',
+        flowId: 'test-flow',
+        flowName: 'Choose a media source',
+        status: FlowExecutionStatus.waiting,
+        createdAt: DateTime(2025, 6, 1),
+        subTasks: [
+          FlowSubTask(
+            blockTypeKey: 'catcatch',
+            blockLabel: 'Download',
+            subTaskId: 'group-step',
+            subTaskType: 'catcatch',
+            childOperations: const [
+              FlowChildOperation(
+                sourceIndex: 0,
+                input: 'https://example.com/video',
+                durationSec: 0,
+                taskId: 'needs-choice',
+              ),
+            ],
+          ),
+        ],
+      ),
+    ];
+    final initial = _createResourceSelectionTask(
+      id: 'needs-choice',
+      createdAt: DateTime(2025, 6, 1),
+    );
+    late CatCatchNotifier catCatchNotifier;
+    await pumpPage(
+      tester,
+      [initial],
+      flowNotifier: notifier,
+      locale: const Locale('en', 'US'),
+      onCatCatchNotifier: (value) => catCatchNotifier = value,
+    );
+    await tester.tap(find.text('needs-choice').first);
+    await tester.pumpAndSettle();
+    expect(find.text('selected.mp4'), findsNothing);
+
+    catCatchNotifier.state = [
+      initial.copyWith(steps: const [], detectedMedia: const [])
+    ];
+    await tester.pumpAndSettle();
+    catCatchNotifier.state = [
+      initial.copyWith(
+        steps: [catcatch.StepStatus.running(catcatch.StepType.userSelecting)],
+      ),
+    ];
+    await tester.pumpAndSettle();
+    expect(find.text('selected.mp4'), findsOneWidget);
+  });
+
+  testWidgets('new format confirmation reopens a collapsed flow child',
+      (tester) async {
+    final notifier = _InMemoryTaskFlowExecutionNotifier();
+    notifier.state = [
+      TaskFlowExecution(
+        id: 'confirmation-flow',
+        flowId: 'test-flow',
+        flowName: 'Confirm media format',
+        status: FlowExecutionStatus.waiting,
+        createdAt: DateTime(2025, 6, 1),
+        subTasks: [
+          FlowSubTask(
+            blockTypeKey: 'catcatch',
+            blockLabel: 'Download',
+            subTaskId: 'download-step',
+            subTaskType: 'catcatch',
+            childOperations: const [
+              FlowChildOperation(
+                sourceIndex: 0,
+                input: 'https://example.com/video',
+                durationSec: 0,
+                taskId: 'confirm-format',
+              ),
+            ],
+          ),
+        ],
+      ),
+    ];
+    final initial = _createResourceSelectionTask(
+      id: 'confirm-format',
+      createdAt: DateTime(2025, 6, 1),
+    );
+    late CatCatchNotifier catCatchNotifier;
+    await pumpPage(
+      tester,
+      [initial],
+      flowNotifier: notifier,
+      locale: const Locale('en', 'US'),
+      onCatCatchNotifier: (value) => catCatchNotifier = value,
+    );
+    await tester.tap(find.text(initial.title).first);
+    await tester.pumpAndSettle();
+    expect(find.text('selected.mp4'), findsNothing);
+
+    catCatchNotifier.state = [
+      initial.copyWith(
+        metadata: const {
+          'pendingConfirm': 'special_format',
+          'pendingConfirmFormat': 'HLS',
+        },
+      ),
+    ];
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SpecialFormatConfirmation), findsOneWidget);
+    expect(
+      tester
+          .widget<CatCatchTaskCard>(
+            find.byKey(const ValueKey('catcatch_confirm-format')),
+          )
+          .viewState!
+          .expanded,
+      isTrue,
+    );
+  });
+
+  testWidgets('ambiguous CatCatch metadata does not reopen an unrelated flow',
+      (tester) async {
+    final flowNotifier = _InMemoryTaskFlowExecutionNotifier();
+    flowNotifier.state = [
+      TaskFlowExecution(
+        id: 'ambiguous-flow',
+        flowId: 'test-flow',
+        flowName: 'Multiple downloads',
+        status: FlowExecutionStatus.waiting,
+        createdAt: DateTime(2025, 6, 1),
+        subTasks: [
+          FlowSubTask(
+            id: 'download-one',
+            blockTypeKey: 'catcatch',
+            blockLabel: 'First download',
+            subTaskId: 'pending-one',
+            subTaskType: 'catcatch',
+          ),
+          FlowSubTask(
+            id: 'download-two',
+            blockTypeKey: 'catcatch',
+            blockLabel: 'Second download',
+            subTaskId: 'pending-two',
+            subTaskType: 'catcatch',
+          ),
+        ],
+      ),
+    ];
+    final initial = _createRunningTask(id: 'ambiguous-child').copyWith(
+      metadata: const {'_flowTaskExecutionId': 'ambiguous-flow'},
+    );
+    late CatCatchNotifier catCatchNotifier;
+    await pumpPage(
+      tester,
+      [initial],
+      flowNotifier: flowNotifier,
+      locale: const Locale('en', 'US'),
+      onCatCatchNotifier: (value) => catCatchNotifier = value,
+    );
+    catCatchNotifier.state = [
+      initial.copyWith(
+        steps: [catcatch.StepStatus.running(catcatch.StepType.userSelecting)],
+        detectedMedia: const [
+          MediaResource(
+            url: 'https://example.com/selected.mp4',
+            name: 'selected',
+            ext: 'mp4',
+          ),
+        ],
+      ),
+    ];
+    await tester.pumpAndSettle();
+
+    expect(find.text('selected.mp4'), findsOneWidget);
+    expect(
+      tester
+          .widget<TaskFlowCard>(
+            find.byKey(const ValueKey('ambiguous-flow')),
+          )
+          .viewState!
+          .expanded,
+      isFalse,
+    );
+  });
+
+  testWidgets('browser recovery request opens its owning flow controls',
+      (tester) async {
+    final flowNotifier = _InMemoryTaskFlowExecutionNotifier();
+    flowNotifier.state = [
+      TaskFlowExecution(
+        id: 'browser-recovery-flow',
+        flowId: 'test-flow',
+        flowName: 'Recover media page',
+        status: FlowExecutionStatus.waiting,
+        createdAt: DateTime(2025, 6, 1),
+        subTasks: [
+          FlowSubTask(
+            blockTypeKey: 'catcatch',
+            blockLabel: 'Download',
+            subTaskId: 'download-step',
+            subTaskType: 'catcatch',
+            childOperations: const [
+              FlowChildOperation(
+                sourceIndex: 0,
+                input: 'https://example.com/video',
+                durationSec: 0,
+                taskId: 'recover-media',
+              ),
+            ],
+          ),
+        ],
+      ),
+    ];
+    final initial = _createRunningTask(id: 'recover-media').copyWith(
+      metadata: const {'_flowTaskExecutionId': 'browser-recovery-flow'},
+    );
+    late CatCatchNotifier catCatchNotifier;
+    await pumpPage(
+      tester,
+      [initial],
+      flowNotifier: flowNotifier,
+      locale: const Locale('en', 'US'),
+      onCatCatchNotifier: (value) => catCatchNotifier = value,
+    );
+    final flowCard = tester.widget<TaskFlowCard>(
+      find.byKey(const ValueKey('browser-recovery-flow')),
+    );
+    expect(flowCard.viewState!.expanded, isFalse);
+
+    catCatchNotifier.state = [
+      initial.copyWith(
+        metadata: const {
+          '_flowTaskExecutionId': 'browser-recovery-flow',
+          catcatch.CatCatchTask.webViewRecoveryRequiredKey: 'true',
+        },
+      ),
+    ];
+    await tester.pumpAndSettle();
+
+    expect(
+      tester
+          .widget<TaskFlowCard>(
+            find.byKey(const ValueKey('browser-recovery-flow')),
+          )
+          .viewState!
+          .expanded,
+      isTrue,
+    );
+    expect(
+      tester
+          .widget<CatCatchTaskCard>(
+            find.byKey(const ValueKey('catcatch_recover-media')),
+          )
+          .viewState!
+          .expanded,
+      isTrue,
+    );
+    expect(
+      find.widgetWithText(TextButton, 'Open recovery page'),
+      findsOneWidget,
+    );
+    expect(find.text('Open recovery page'), findsNWidgets(2));
+  });
+
+  testWidgets('restored browser recovery expands linked flow children',
+      (tester) async {
+    const flowId = 'restored-recovery-flow';
+    final flowNotifier = _InMemoryTaskFlowExecutionNotifier();
+    flowNotifier.state = [
+      TaskFlowExecution(
+        id: flowId,
+        flowId: 'test-flow',
+        flowName: 'Recover media page',
+        status: FlowExecutionStatus.paused,
+        createdAt: DateTime(2025, 6, 1),
+        subTasks: [
+          FlowSubTask(
+            blockTypeKey: 'catcatch',
+            blockLabel: 'Download batch',
+            subTaskId: '',
+            subTaskType: 'catcatch',
+            childOperations: const [
+              FlowChildOperation(
+                sourceIndex: 0,
+                input: 'https://example.com/first',
+                durationSec: 0,
+                taskId: 'recover-child-operation',
+              ),
+            ],
+          ),
+          FlowSubTask(
+            blockTypeKey: 'catcatch',
+            blockLabel: 'Download',
+            subTaskId: 'recover-subtask',
+            subTaskType: 'catcatch',
+          ),
+        ],
+      ),
+    ];
+    final recoveryMetadata = {
+      '_flowTaskExecutionId': flowId,
+      catcatch.CatCatchTask.webViewRecoveryRequiredKey: 'true',
+    };
+
+    await pumpPage(
+      tester,
+      [
+        _createPausedTask(id: 'recover-child-operation')
+            .copyWith(metadata: recoveryMetadata),
+        _createPausedTask(id: 'recover-subtask')
+            .copyWith(metadata: recoveryMetadata),
+      ],
+      flowNotifier: flowNotifier,
+      locale: const Locale('en', 'US'),
+    );
+
+    expect(find.byType(BrowserPage), findsNothing);
+    expect(
+      tester
+          .widget<TaskFlowCard>(find.byKey(const ValueKey(flowId)))
+          .viewState!
+          .expanded,
+      isTrue,
+    );
+    for (final taskId in ['recover-child-operation', 'recover-subtask']) {
+      expect(
+        tester
+            .widget<CatCatchTaskCard>(
+              find.byKey(ValueKey('catcatch_$taskId')),
+            )
+            .viewState!
+            .expanded,
+        isTrue,
+      );
+    }
+    expect(
+      find.widgetWithText(TextButton, 'Open recovery page'),
+      findsNWidgets(2),
+    );
   });
 
   testWidgets('source-scoped notification deep links survive colliding IDs',
