@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
+import 'dart:io' show Platform;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -66,27 +67,6 @@ class DirectoryLibrary<T extends FileRecord> {
           cachedPath == path ||
           (recursive && cachedPath.startsWith('$path/'));
     });
-  }
-
-  static Future<R> _withAudioProbeInvalidation<R>(
-    String root,
-    Iterable<String> paths,
-    Future<R> Function() mutation, {
-    bool recursive = false,
-  }) async {
-    final affectedPaths = paths.toSet().toList(growable: false);
-    void invalidate() {
-      for (final path in affectedPaths) {
-        _invalidateAudioProbeCacheForPath(root, path, recursive: recursive);
-      }
-    }
-
-    invalidate();
-    try {
-      return await mutation();
-    } finally {
-      invalidate();
-    }
   }
 
   static int _beginAudioProbe(String scope) {
@@ -195,7 +175,7 @@ class DirectoryLibrary<T extends FileRecord> {
       try {
         final nativePath = await store.nativePath(path);
         if (nativePath == null) continue;
-        final version = await store.version(path);
+        final version = await store.nativeProbeVersion(nativePath);
         if (_audioProbeWasInvalidated(scope, epoch)) continue;
         final key = '${store.root}\u0000$nativePath\u0000$path\u0000$version';
         final cached = _audioProbeCache.remove(key);
@@ -210,12 +190,14 @@ class DirectoryLibrary<T extends FileRecord> {
         _audioProbeCache.removeWhere((entry, _) => entry.startsWith(prefix));
         final probe = audioProbeOverrideForTesting ?? catCatchMediaKindFromPath;
         final isAudio = await probe(nativePath) == CatCatchMediaKind.audio;
-        final currentVersion = await store.version(path);
+        final currentVersion = await store.nativeProbeVersion(nativePath);
         if (_audioProbeWasInvalidated(scope, epoch) ||
             currentVersion != version) {
           continue;
         }
-        _audioProbeCache[key] = isAudio;
+        // Windows exposes creation time for FileStat.changed. In-place
+        // edits can preserve all three fields while no watcher is active.
+        if (!Platform.isWindows) _audioProbeCache[key] = isAudio;
         while (_audioProbeCache.length > _audioProbeCacheLimit) {
           _audioProbeCache.remove(_audioProbeCache.keys.first);
         }
@@ -409,13 +391,8 @@ class DirectoryLibrary<T extends FileRecord> {
   Future<T> save(String folder, String name, String format, Uint8List bytes,
           {Uint8List? sourceText, bool exact = false}) =>
       _run((s) async {
-        final requestedPath = pathFor(folder, name, format);
-        final path = await _withAudioProbeInvalidation(
-          s.root,
-          [requestedPath],
-          () => s.write(requestedPath, bytes, exact: exact),
-        );
-        _invalidateAudioProbeCacheForPath(s.root, path);
+        final path =
+            await s.write(pathFor(folder, name, format), bytes, exact: exact);
         try {
           final result =
               await _record(s, path, sourceText: _audio ? sourceText : null);
@@ -428,11 +405,7 @@ class DirectoryLibrary<T extends FileRecord> {
           }
           return result;
         } catch (_) {
-          await _withAudioProbeInvalidation(
-            s.root,
-            [path],
-            () => s.delete(path, fileOnly: true),
-          );
+          await s.delete(path, fileOnly: true);
           rethrow;
         }
       });
@@ -495,23 +468,13 @@ class DirectoryLibrary<T extends FileRecord> {
   Future<T> importNativeFile(String source, String folder, String title,
           String format, bool Function() cancelled) =>
       _run((s) async {
-        final requestedPath =
-            pathFor(folder, outputName(title, format), format);
-        final target = await _withAudioProbeInvalidation(
-          s.root,
-          [requestedPath],
-          () => s.importNativeFile(source, requestedPath, cancelled),
-        );
-        _invalidateAudioProbeCacheForPath(s.root, target);
+        final target = await s.importNativeFile(source,
+            pathFor(folder, outputName(title, format), format), cancelled);
         try {
           if (_audio) await _checkCompanionDestination(s, target);
           return await _record(s, target);
         } catch (_) {
-          await _withAudioProbeInvalidation(
-            s.root,
-            [target],
-            () => s.delete(target, fileOnly: true),
-          );
+          await s.delete(target, fileOnly: true);
           rethrow;
         }
       });
@@ -556,28 +519,16 @@ class DirectoryLibrary<T extends FileRecord> {
                 before: old,
                 prepare: (next) => edit(target, old, next));
           } else {
-            await _withAudioProbeInvalidation(
-              s.root,
-              [source, target],
-              () => s.write(target, bytes,
-                  replace: target == source, exact: true),
-            );
+            await s.write(target, bytes,
+                replace: target == source, exact: true);
           }
           if (target != source) {
             try {
               final replacement = await _record(s, target);
-              await _withAudioProbeInvalidation(
-                s.root,
-                [source],
-                () => s.delete(source, fileOnly: true),
-              );
+              await s.delete(source, fileOnly: true);
               return replacement;
             } catch (_) {
-              await _withAudioProbeInvalidation(
-                s.root,
-                [target],
-                () => s.delete(target, fileOnly: true),
-              );
+              await s.delete(target, fileOnly: true);
               rethrow;
             }
           }
@@ -650,15 +601,9 @@ class DirectoryLibrary<T extends FileRecord> {
             }
             await _checkCompanionDestination(s, target);
           }
-          final actual = await _withAudioProbeInvalidation(
-            s.root,
-            [if (!copy) source, target],
-            () => copy
-                ? s.copy(source, target, folder: folder)
-                : s.move(source, target, folder: folder),
-            recursive: folder,
-          );
-          _invalidateAudioProbeCacheForPath(s.root, actual, recursive: folder);
+          final actual = copy
+              ? await s.copy(source, target, folder: folder)
+              : await s.move(source, target, folder: folder);
           try {
             if (companion) {
               if (copy) {
@@ -672,19 +617,9 @@ class DirectoryLibrary<T extends FileRecord> {
             }
           } catch (_) {
             if (copy) {
-              await _withAudioProbeInvalidation(
-                s.root,
-                [actual],
-                () => s.delete(actual, fileOnly: true),
-                recursive: folder,
-              );
+              await s.delete(actual, fileOnly: true);
             } else {
-              await _withAudioProbeInvalidation(
-                s.root,
-                [actual, source],
-                () => s.move(actual, source, folder: false),
-                recursive: folder,
-              );
+              await s.move(actual, source, folder: false);
             }
             rethrow;
           }
@@ -753,12 +688,7 @@ class DirectoryLibrary<T extends FileRecord> {
             await s.delete('$path.txt', fileOnly: true);
           }
           try {
-            await _withAudioProbeInvalidation(
-              s.root,
-              [path],
-              () => s.delete(path, fileOnly: !folder, folderOnly: folder),
-              recursive: folder,
-            );
+            await s.delete(path, fileOnly: !folder, folderOnly: folder);
           } catch (_) {
             if (text != null) await s.restore('$path.txt', text, modified);
             rethrow;

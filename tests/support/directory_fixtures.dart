@@ -237,6 +237,12 @@ class _WidgetDirectory extends DirectoryStore {
   }
 
   @override
+  Future<String> nativeProbeVersion(String nativePath) async {
+    final stat = FileStat.statSync(nativePath);
+    return '${stat.size}:${stat.modified.microsecondsSinceEpoch}:${stat.changed.microsecondsSinceEpoch}';
+  }
+
+  @override
   Future<String?> nativePath(String name) async => _file(name).path;
   @override
   Future<Uint8List> read(String name, {int? maxBytes}) async {

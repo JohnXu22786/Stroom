@@ -105,12 +105,50 @@ void main() {
       ),
       {'clip.avi'},
     );
-    expect(probes, 1);
+    expect(probes, Platform.isWindows ? 2 : 1);
+    await store.write('note.txt', Uint8List.fromList([1]));
+    await DirectoryLibrary.audioOnlySharedContainerPathsForPaths(
+        store, ['clip.avi']);
+    expect(probes, Platform.isWindows ? 3 : 1);
 
     await store.write('clip.avi', Uint8List.fromList([1, 2]), replace: true);
     await DirectoryLibrary.audioOnlySharedContainerPathsForPaths(
       store,
       ['clip.avi'],
+    );
+    expect(probes, Platform.isWindows ? 4 : 2);
+  }, skip: kIsWeb);
+
+  test('external writes invalidate same-version media probes', () async {
+    final store = await DirectoryMode.store('files');
+    await store.write('clip.avi', Uint8List.fromList([1]));
+    final nativePath = (await store.nativePath('clip.avi'))!;
+    final originalModified = (await store.stat('clip.avi')).modified;
+    final originalVersion = await store.version('clip.avi');
+    var probes = 0;
+    DirectoryLibrary.audioProbeOverrideForTesting = (_) async {
+      probes++;
+      return probes == 1 ? CatCatchMediaKind.audio : CatCatchMediaKind.video;
+    };
+
+    expect(
+      await DirectoryLibrary.audioOnlySharedContainerPathsForPaths(
+        store,
+        ['clip.avi'],
+      ),
+      {'clip.avi'},
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await File(nativePath).writeAsBytes([2]);
+    await File(nativePath).setLastModified(originalModified);
+    expect(await store.version('clip.avi'), originalVersion);
+
+    expect(
+      await DirectoryLibrary.audioOnlySharedContainerPathsForPaths(
+        store,
+        ['clip.avi'],
+      ),
+      isEmpty,
     );
     expect(probes, 2);
   }, skip: kIsWeb);

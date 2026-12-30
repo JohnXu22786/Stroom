@@ -119,7 +119,18 @@ class DirectoryStore {
     final directory = _directory;
     if (directory == null) return null;
     try {
-      return Directory(directory).watch(recursive: true);
+      return Directory(directory).watch(recursive: true).map((event) {
+        void invalidate(String? absolute) {
+          final relative = absolute != null && p.isWithin(directory, absolute)
+              ? p.split(p.relative(absolute, from: directory)).join('/')
+              : '';
+          _invalidations.add((root: root, path: relative));
+        }
+
+        invalidate(event.path);
+        if (event is FileSystemMoveEvent) invalidate(event.destination);
+        return event;
+      });
     } on FileSystemException {
       return null;
     }
@@ -214,7 +225,7 @@ class DirectoryStore {
           }
         }
         return target;
-      }, write: true);
+      }, write: true, changedPath: path);
 
   Future<void> clearFolderOwnership(String path, String ownershipToken) =>
       _run((s) async {
@@ -248,7 +259,7 @@ class DirectoryStore {
             // Preserve any unrelated content added to the private marker dir.
           }
         }
-      }, write: true);
+      }, write: true, changedPath: path);
 
   Future<String?> folderOwnershipToken(String path) => _run((s) async {
         if (s.web != null) {
@@ -518,6 +529,16 @@ class DirectoryStore {
   Future<Map<String, DirectoryFileStat>> scanFiles() async =>
       (await scanSnapshot()).files;
 
+  // A native replacement may retain size and mtime. Include metadata
+  // change time even while the file page has no active watcher.
+  Future<String> nativeProbeVersion(String nativePath) async {
+    final stat = await FileStat.stat(nativePath);
+    if (stat.type != FileSystemEntityType.file) {
+      throw DirectoryEntryUnavailable(nativePath);
+    }
+    return '${stat.size}:${stat.modified.microsecondsSinceEpoch}:${stat.changed.microsecondsSinceEpoch}';
+  }
+
   Future<String?> nativePath(String path) => _run((s) async {
         await s.require(path, folder: false);
         return s.web == null ? s.local(path) : null;
@@ -672,7 +693,7 @@ class DirectoryStore {
           );
         }
         return target;
-      }, write: true);
+      }, write: true, changedPath: path);
 
   /// Stream large native downloads directly into the destination's staging
   /// area, without allocating a second copy in memory.
@@ -692,7 +713,7 @@ class DirectoryStore {
           if (cancelled()) throw StateError('Import cancelled');
         });
         return target;
-      }, write: true);
+      }, write: true, changedPath: path);
 
   Future<String> copy(
     String source,
@@ -739,7 +760,7 @@ class DirectoryStore {
           await s.stage(target, (temp) => s.copyTree(source, temp, folder));
         }
         return target;
-      }, write: true);
+      }, write: true, changedPath: path, movedFrom: move ? source : null);
 
   Future<void> delete(
     String path, {
@@ -780,18 +801,31 @@ class DirectoryStore {
         } else {
           await File(s.local(path)).delete();
         }
-      }, write: true);
+      }, write: true, changedPath: path);
 
   // Include name selection in the critical section, even across instances.
   static Future<void>? _pending;
 
-  Future<T> _run<T>(Future<T> Function(_Session) action, {bool write = false}) {
+  Future<T> _run<T>(
+    Future<T> Function(_Session) action, {
+    bool write = false,
+    String changedPath = '',
+    String? movedFrom,
+  }) async {
     if (!write) return _runUntracked(action, write: false);
-    final invalidation = (root: root, path: '');
-    _invalidations.add(invalidation);
-    return _runUntracked(action, write: true).whenComplete(() {
-      _invalidations.add(invalidation);
-    });
+    void invalidate(String path) =>
+        _invalidations.add((root: root, path: path));
+    invalidate(changedPath);
+    if (movedFrom != null) invalidate(movedFrom);
+    try {
+      final result = await _runUntracked(action, write: true);
+      // Name allocation may have selected a numbered destination.
+      if (result is String && result != changedPath) invalidate(result);
+      return result;
+    } finally {
+      invalidate(changedPath);
+      if (movedFrom != null) invalidate(movedFrom);
+    }
   }
 
   Future<T> _runUntracked<T>(
