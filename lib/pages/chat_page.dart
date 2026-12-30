@@ -1015,13 +1015,17 @@ class _ChatPageState extends ConsumerState<ChatPage>
         RepaintBoundary(
           key: const ValueKey('chat-page-topbar'),
           child: LayoutBuilder(
-            builder: (ctx, _) => _buildTopBar(
-              wide: !Scaffold.of(ctx).hasDrawer,
-              title: title,
-              conversation: currentConversation,
-              assistant: assistant,
-              showAssistant: !shortKeyboardViewport && !viewingArchive,
-            ),
+            builder: (ctx, constraints) {
+              final desktop = !Scaffold.of(ctx).hasDrawer;
+              return _buildTopBar(
+                desktop: desktop,
+                wide: desktop && constraints.maxWidth >= 600,
+                title: title,
+                conversation: currentConversation,
+                assistant: assistant,
+                showAssistant: !shortKeyboardViewport && !viewingArchive,
+              );
+            },
           ),
         ),
         // ── Search bar ──

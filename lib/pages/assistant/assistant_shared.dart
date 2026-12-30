@@ -5,6 +5,7 @@ import 'skill_picker.dart';
 import '../../utils/emojis.dart';
 import '../../widgets/constrained_text.dart';
 
+
 /// A small square showing the current emoji. Tapping it opens the emoji
 /// picker panel ([CategorizedEmojiPicker]). Replaces the
 /// always-visible inline picker in the assistant editors so the dialog can
@@ -194,8 +195,7 @@ class AssistantEditorFields extends StatelessWidget {
     this.advancedContent,
   });
 
-  Widget _promptField(BuildContext context, AppLocalizations strings) =>
-      TextField(
+  Widget _promptField(BuildContext context, AppLocalizations strings) => TextField(
         controller: promptController,
         decoration: InputDecoration(
           label: ConstrainedText(
@@ -215,8 +215,7 @@ class AssistantEditorFields extends StatelessWidget {
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide:
-                BorderSide(color: Theme.of(context).colorScheme.primary),
+            borderSide: BorderSide(color: Theme.of(context).colorScheme.primary),
           ),
           alignLabelWithHint: true,
         ),
@@ -300,99 +299,104 @@ class AssistantEditorFields extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ...fields,
-              SizedBox(
-                height: 142,
-                child: _promptField(
-                  context,
-                  AppLocalizations.of(context)!,
-                ),
-              ),
-              if (onSkillIdsChanged != null ||
-                  (defaultModelSummary != null && toolsSummary != null)) ...[
-                const SizedBox(height: 8),
-                ListTile(
-                  contentPadding: const EdgeInsets.only(left: 8, right: 4),
-                  title: Text(
-                    AppLocalizations.of(context)!.assistantCapabilitiesTitle,
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
+                  ...fields,
+                  SizedBox(
+                    height: 142,
+                    child: _promptField(
+                      context,
+                      AppLocalizations.of(context)!,
+                    ),
                   ),
-                  trailing: const Icon(Icons.tune),
-                ),
-                Card(
-                  margin: EdgeInsets.zero,
-                  color: Theme.of(context).colorScheme.surfaceContainerLow,
-                  child: Column(
-                    children: [
-                      if (onSkillIdsChanged != null)
-                        ListTile(
-                          minTileHeight: 54,
-                          title: Text(AppLocalizations.of(context)!
-                              .assistantSkillsTitle),
-                          subtitle: Text(
-                            skillIds.isEmpty
-                                ? AppLocalizations.of(context)!
-                                    .assistantNoDefault
-                                : AppLocalizations.of(context)!
-                                    .assistantSelectedSkillCount(
-                                    '${skillIds.length}',
-                                  ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () async {
-                            final selected = await SkillPicker.show(
-                              context,
-                              skillIds,
-                              lockedIds: lockedSkillIds,
-                            );
-                            if (selected != null) {
-                              onSkillIdsChanged!(selected);
-                            }
-                          },
-                        ),
-                      if (defaultModelSummary != null &&
-                          toolsSummary != null) ...[
-                        ListTile(
-                          minTileHeight: 54,
-                          title: Text(AppLocalizations.of(context)!
-                              .assistantDefaultModelTitle),
-                          subtitle: Text(
-                            defaultModelSummary!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: onDefaultsTap,
-                        ),
-                        ListTile(
-                          minTileHeight: 54,
-                          title: Text(AppLocalizations.of(context)!
-                              .assistantDefaultToolsTitle),
-                          subtitle: Text(
-                            toolsSummary!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: onDefaultsTap,
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-              if (advancedContent != null)
-                ExpansionTile(
-                  tilePadding: const EdgeInsets.symmetric(horizontal: 8),
-                  title: Text(
-                    AppLocalizations.of(context)!.assistantParametersTab,
-                  ),
-                  children: [advancedContent!],
-                ),
+                  if (onSkillIdsChanged != null ||
+                      (defaultModelSummary != null && toolsSummary != null)) ...[
+                    const SizedBox(height: 8),
+                    ListTile(
+                      contentPadding: const EdgeInsets.only(left: 8, right: 4),
+                      title: Text(
+                        AppLocalizations.of(context)!.assistantCapabilitiesTitle,
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                      ),
+                      trailing: const Icon(Icons.tune),
+                    ),
+                    Card(
+                      margin: EdgeInsets.zero,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        side: BorderSide.none,
+                      ),
+                      color: Theme.of(context).colorScheme.surfaceContainerLow,
+                      child: Column(
+                        children: [
+                          if (onSkillIdsChanged != null)
+                            ListTile(
+                              minTileHeight: 54,
+                              title: Text(AppLocalizations.of(context)!
+                                  .assistantSkillsTitle),
+                              subtitle: Text(
+                                skillIds.isEmpty
+                                    ? AppLocalizations.of(context)!
+                                        .assistantNoDefault
+                                    : AppLocalizations.of(context)!
+                                        .assistantSelectedSkillCount(
+                                        '${skillIds.length}',
+                                      ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: () async {
+                                final selected = await SkillPicker.show(
+                                  context,
+                                  skillIds,
+                                  lockedIds: lockedSkillIds,
+                                );
+                                if (selected != null) {
+                                  onSkillIdsChanged!(selected);
+                                }
+                              },
+                            ),
+                          if (defaultModelSummary != null &&
+                              toolsSummary != null) ...[
+                            ListTile(
+                              minTileHeight: 54,
+                              title: Text(AppLocalizations.of(context)!
+                                  .assistantDefaultModelTitle),
+                              subtitle: Text(
+                                defaultModelSummary!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: onDefaultsTap,
+                            ),
+                            ListTile(
+                              minTileHeight: 54,
+                              title: Text(AppLocalizations.of(context)!
+                                  .assistantDefaultToolsTitle),
+                              subtitle: Text(
+                                toolsSummary!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: onDefaultsTap,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                  if (advancedContent != null)
+                    ExpansionTile(
+                      tilePadding: const EdgeInsets.symmetric(horizontal: 8),
+                      title: Text(
+                        AppLocalizations.of(context)!.assistantParametersTab,
+                      ),
+                      children: [advancedContent!],
+                    ),
             ],
           ),
         );

@@ -27,6 +27,7 @@ Future<void> showContextualActionMenu({
   String? excerpt,
   Widget? excerptWidget,
   Widget? status,
+  double mobileHorizontalInset = 0,
   required List<ContextualAction> actions,
 }) async {
   if (actions.isEmpty) return;
@@ -34,13 +35,15 @@ Future<void> showContextualActionMenu({
   final viewport = MediaQuery.sizeOf(context);
   final sheetWidth = viewport.width >= 600
       ? (viewport.width - 48).clamp(0.0, 640.0).toDouble()
-      : viewport.width;
+      : (viewport.width - mobileHorizontalInset * 2)
+            .clamp(0.0, viewport.width)
+            .toDouble();
   final sheetHeight = (viewport.height * 0.8).clamp(0.0, 640.0).toDouble();
   final selected = await (wide
       ? showDialog<int>(
           context: context,
-          barrierColor:
-              Theme.of(context).colorScheme.scrim.withValues(alpha: 0.23),
+          barrierColor: Theme.of(context).colorScheme.scrim
+              .withValues(alpha: 0.23),
           builder: (dialogContext) => _ActionDialog(
             title: title,
             excerpt: excerpt,
@@ -57,24 +60,68 @@ Future<void> showContextualActionMenu({
             maxHeight: sheetHeight,
           ),
           useSafeArea: true,
-          showDragHandle: true,
+          showDragHandle: mobileHorizontalInset == 0,
           isScrollControlled: true,
-          barrierColor:
-              Theme.of(context).colorScheme.scrim.withValues(alpha: 0.23),
-          backgroundColor: chatActionSurfaceColor(
-            Theme.of(context).colorScheme,
+          barrierColor: Theme.of(context).colorScheme.scrim
+              .withValues(alpha: 0.23),
+          backgroundColor: mobileHorizontalInset > 0
+              ? Colors.transparent
+              : chatActionSurfaceColor(Theme.of(context).colorScheme),
+          shape: RoundedRectangleBorder(
+            borderRadius: mobileHorizontalInset > 0
+                ? BorderRadius.circular(28)
+                : const BorderRadius.vertical(top: Radius.circular(28)),
           ),
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-          ),
-          builder: (sheetContext) => _ActionList(
-            title: title,
-            excerpt: excerpt,
-            excerptWidget: excerptWidget,
-            status: status,
-            actions: actions,
-            onSelected: (index) => Navigator.of(sheetContext).pop(index),
-          ),
+          clipBehavior: mobileHorizontalInset > 0
+              ? Clip.antiAlias
+              : Clip.none,
+          builder: (sheetContext) => mobileHorizontalInset > 0
+              ? Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: Material(
+                    color: chatActionSurfaceColor(
+                      Theme.of(sheetContext).colorScheme,
+                    ),
+                    borderRadius: BorderRadius.circular(28),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const SizedBox(height: 8),
+                        Container(
+                          width: 32,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: Theme.of(sheetContext)
+                                .colorScheme
+                                .onSurfaceVariant
+                                .withValues(alpha: 0.4),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                        Flexible(
+                          child: _ActionList(
+                            title: title,
+                            excerpt: excerpt,
+                            excerptWidget: excerptWidget,
+                            status: status,
+                            actions: actions,
+                            onSelected: (index) =>
+                                Navigator.of(sheetContext).pop(index),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : _ActionList(
+                  title: title,
+                  excerpt: excerpt,
+                  excerptWidget: excerptWidget,
+                  status: status,
+                  actions: actions,
+                  onSelected: (index) => Navigator.of(sheetContext).pop(index),
+                ),
         ));
   if (selected != null && context.mounted) actions[selected].onPressed();
 }
@@ -96,25 +143,24 @@ class _ActionDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Align(
-        child: SizedBox(
-          width: 448,
-          child: Dialog(
-            insetPadding: EdgeInsets.zero,
-            constraints: const BoxConstraints(maxWidth: 448, maxHeight: 640),
-            backgroundColor:
-                chatActionSurfaceColor(Theme.of(context).colorScheme),
-            surfaceTintColor: Colors.transparent,
-            child: _ActionList(
-              title: title,
-              excerpt: excerpt,
-              excerptWidget: excerptWidget,
-              status: status,
-              actions: actions,
-              onSelected: (index) => Navigator.of(context).pop(index),
-            ),
-          ),
+    child: SizedBox(
+      width: 448,
+      child: Dialog(
+        insetPadding: EdgeInsets.zero,
+        constraints: const BoxConstraints(maxWidth: 448, maxHeight: 640),
+        backgroundColor: chatActionSurfaceColor(Theme.of(context).colorScheme),
+        surfaceTintColor: Colors.transparent,
+        child: _ActionList(
+          title: title,
+          excerpt: excerpt,
+          excerptWidget: excerptWidget,
+          status: status,
+          actions: actions,
+          onSelected: (index) => Navigator.of(context).pop(index),
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _ActionList extends StatelessWidget {
@@ -176,7 +222,8 @@ class _ActionList extends StatelessWidget {
               (excerpt != null && excerpt!.trim().isNotEmpty)) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
-              child: excerptWidget ??
+              child:
+                  excerptWidget ??
                   Text(
                     excerpt!,
                     maxLines: 3,
