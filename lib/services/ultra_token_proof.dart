@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:jose/jose.dart';
 import 'package:uuid/uuid.dart';
@@ -24,7 +25,7 @@ class UltraTokenProof {
     if (nonce != null) 'nonce': nonce,
   };
 
-  String sign() {
+  String sign({String? authorizationCode}) {
     String encode(List<int> bytes) => base64Url.encode(bytes).replaceAll('=', '');
     String part(Map value) => encode(utf8.encode(jsonEncode(value)));
     final jwk = key.toPublicJson();
@@ -33,7 +34,10 @@ class UltraTokenProof {
       'jwk': {for (final name in ['kty', 'crv', 'x', 'y']) name: jwk[name]},
     });
     final claims = part({
-      'jti': const Uuid().v4(), 'htm': 'POST', 'htu': endpoint.toString(),
+      'jti': authorizationCode == null
+          ? const Uuid().v4()
+          : encode(sha256.convert(utf8.encode(authorizationCode)).bytes),
+      'htm': 'POST', 'htu': endpoint.toString(),
       'iat': DateTime.now().millisecondsSinceEpoch ~/ 1000,
       if (nonce != null) 'nonce': nonce,
     });

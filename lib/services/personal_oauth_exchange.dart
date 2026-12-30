@@ -130,7 +130,7 @@ abstract class PersonalOAuthExchange
           ...fields,
         },
         options: Options(
-          headers: {if (proof != null) 'DPoP': proof.sign()},
+          headers: {if (proof != null) 'DPoP': proof.sign(authorizationCode: fields['code'])},
           followRedirects: false,
           validateStatus: (status) => status == 200 || status == 400 || (proof != null && status == 401),
           contentType: claude ? Headers.jsonContentType : Headers.formUrlEncodedContentType,

@@ -106,9 +106,29 @@ void main() {
     await adapter.inspect(grant);
   });
 
+  test('Ultra binds the exchange proof to the authorization code', () async {
+    final http = Dio();
+    final adapter = PersonalGoogleUltra('client', http, 'registration', 'version');
+    final attempt = LlmOAuthAuthorizationAttempt.personal(
+      redirectUri: Uri.parse('http://127.0.0.1:4242/auth/callback'),
+      endpoint: adapter.authorizationEndpoint, clientId: adapter.clientId, scope: adapter.scope,
+    );
+    http.interceptors.add(InterceptorsWrapper(onRequest: (request, handler) {
+      final payload = (request.headers['DPoP'] as String).split('.')[1];
+      final claims = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(payload))));
+      // SHA-256 of the UTF-8 test vector 'abc', base64url without padding.
+      expect(claims['jti'], 'ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0');
+      handler.resolve(Response(requestOptions: request, statusCode: 200,
+          data: {'access_token': 'access', 'expires_in': 3600}));
+    }));
+    final grant = jsonDecode(await adapter.exchangeCallback(attempt, 'abc'));
+    expect(grant.containsKey('code'), isFalse);
+  });
+
   test('Ultra retains the key and rotates the refresh token and nonce', () async {
     final http = Dio();
     final proof = UltraTokenProof(null);
+    final identifiers = <String>{};
     var calls = 0;
     http.interceptors.add(InterceptorsWrapper(onRequest: (request, handler) {
       expect(request.uri, UltraTokenProof.endpoint);
@@ -116,6 +136,7 @@ void main() {
       dynamic decode(String part) => jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(part))));
       expect(decode(parts.first)['jwk']['d'], isNull);
       expect(decode(parts[1])['nonce'], calls == 0 ? null : 'retry');
+      expect(identifiers.add(decode(parts[1])['jti'] as String), isTrue);
       final retry = calls++ == 0;
       handler.resolve(Response(requestOptions: request, statusCode: retry ? 400 : 200,
           headers: Headers.fromMap({'DPoP-Nonce': [retry ? 'retry' : 'next']}),
