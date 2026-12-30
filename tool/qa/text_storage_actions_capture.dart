@@ -3,11 +3,17 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/text_storage_page.dart';
-import 'package:stroom/services/manifest_database.dart';
+import 'package:stroom/services/directory_mode.dart';
+import 'package:stroom/utils/directory_store.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  ManifestDatabase.enableTestMode();
+  DirectoryMode.enabled = true;
+  DirectoryMode.unified = true;
+  DirectoryMode.open = (root) => DirectoryStore.web(
+        root,
+        databaseName: 'stroom_qa_text_storage_actions',
+      );
 
   final query = Uri.base.queryParameters;
   final localeParts = (query['locale'] ?? 'fr-FR').split('-');

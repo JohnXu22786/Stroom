@@ -244,5 +244,21 @@ void main() {
       expect(report.hasCorruption, isFalse);
       expect(scannedRoots, ['files', 'attachments']);
     });
+
+    test('legacy directory storage keeps each root separate', () async {
+      DirectoryMode.enabled = true;
+      final scannedRoots = <String>[];
+      DataIntegrityChecker.debugScanDirectoryForTesting = (root) async {
+        scannedRoots.add(root);
+      };
+
+      final report = await DataIntegrityChecker.checkCurrentData();
+
+      expect(report.hasCorruption, isFalse);
+      expect(
+        scannedRoots,
+        ['pictures', 'videos', 'texts', 'tts_audio', 'attachments'],
+      );
+    });
   });
 }

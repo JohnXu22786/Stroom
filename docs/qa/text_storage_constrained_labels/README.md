@@ -10,9 +10,10 @@ The capture entrypoint is [`tool/qa/text_storage_capture.dart`](../../../tool/qa
 ## Text Storage top actions
 
 These additional captures use the production `TextStoragePage` in a Flutter web
-release build, with French localization and an empty local text store. The
-browser viewport is 320 × 640 CSS px for narrow captures and 800 × 640 CSS px
-for wider captures, at DPR 1. Motion is reduced for stable screenshots.
+release build, with French localization and an empty
+`stroom_qa_text_storage_actions` IndexedDB database isolated from app storage.
+The browser viewport is 320 × 640 CSS px for narrow captures and 800 × 640 CSS
+px for wider captures, at DPR 1. Motion is reduced for stable screenshots.
 
 They cover both themes and 1×/4× text scale at both widths. At 1×, the top
 action controls retain their 48 dp height. At 4×, they grow to fit the scaled
@@ -34,7 +35,8 @@ existing horizontal overflow appears in its stationary ellipsis state. The
 uses normal motion and records the French 4× dark `TextStoragePage` at 320 × 640
 CSS px; both action labels move through their existing horizontal reveal.
 
-Rebuild and capture them with:
+Rebuild the release fixture and capture all listed screenshots and the reveal
+video with:
 
 ```sh
 python3 tool/qa/capture_text_storage_actions.py
