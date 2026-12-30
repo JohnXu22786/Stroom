@@ -7,7 +7,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart'
 import 'dart:math';
 import 'dart:math' as math;
 
-import 'package:dio/dio.dart' show CancelToken;
+import 'package:dio/dio.dart' show CancelToken, Dio;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -43,6 +43,7 @@ import '../services/t3_endpoint.dart';
 import '../services/website_model_suggestions.dart';
 import '../services/inner_ai_chat.dart';
 import '../services/zenmux_studio_request.dart';
+import '../services/uc_email_login.dart';
 import '../services/llm_connector_model_catalog.dart';
 import '../services/cloudflare_workers_ai_connector.dart';
 import '../services/llm_provider_preset_catalog.dart';
@@ -6181,6 +6182,65 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
   Uri? get _websiteLoginUri =>
       _websiteLogin(_connectorType, _authType, _endpoint.text.trim());
 
+  Future<void> _loginUc() async {
+    final zh = Localizations.localeOf(context).languageCode == 'zh';
+    final http = Dio();
+    final login = UcEmailLogin(http);
+    var sent = false;
+    var busy = false;
+    var failed = false;
+    var value = '';
+    try {
+      final grant = await showDialog<String>(
+        context: context,
+        builder: (dialog) => StatefulBuilder(builder: (ctx, update) {
+          Future<void> submit() async {
+            if (busy || value.trim().isEmpty) return;
+            update(() { busy = true; failed = false; });
+            try {
+              if (sent) {
+                final result = await login.verify(value);
+                if (ctx.mounted) Navigator.pop(ctx, result);
+              } else {
+                await login.send(value);
+                if (ctx.mounted) update(() { sent = true; busy = false; value = ''; });
+              }
+            } catch (_) {
+              if (ctx.mounted) update(() { busy = false; failed = true; });
+            }
+          }
+          return AlertDialog(
+            scrollable: true,
+            title: const Text('UC · uncensored.com'),
+            content: TextField(
+              key: ValueKey(sent), autofocus: true, enabled: !busy,
+              keyboardType: sent ? TextInputType.number : TextInputType.emailAddress,
+              autocorrect: false, enableSuggestions: false,
+              obscureText: sent,
+              decoration: InputDecoration(
+                labelText: sent ? (zh ? '邮箱验证码' : 'Email code') : (zh ? '邮箱' : 'Email'),
+                errorText: failed ? (zh ? '登录失败，请检查后重试' : 'Check your details and retry') : null,
+              ),
+              onChanged: (text) => value = text,
+              onSubmitted: (_) => submit(),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx),
+                  child: Text(MaterialLocalizations.of(ctx).cancelButtonLabel)),
+              FilledButton(onPressed: busy ? null : submit,
+                  child: Text(sent ? (zh ? '验证' : 'Verify') : (zh ? '发送验证码' : 'Send code'))),
+            ],
+          );
+        }),
+      );
+      if (mounted && grant != null && _connectorType == 'uc' && _authType == 'session_token') {
+        setState(() { _credential.text = grant; _draftChanged = true; });
+      }
+    } finally {
+      http.close(force: true);
+    }
+  }
+
   Future<void> _openOfficialApiKeyPage() => _openProviderPage(false);
 
   bool get _canImportWebsite {
@@ -8172,7 +8232,16 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   !(_authType == 'oauth' &&
                   (oauthLimitation != null || _connectorType == 'qoder'))) ...[
                 const SizedBox(height: 8),
-                if (websiteLogin != null) ...[
+                if (!kIsWeb && _connectorType == 'uc' && _authType == 'session_token')
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: OutlinedButton.icon(
+                      onPressed: _saving ? null : _loginUc,
+                      icon: const Icon(Icons.email_outlined),
+                      label: Text(l10n?.llmSignInProvider('UC · Email') ?? '登录 UC · 邮箱'),
+                    ),
+                  )
+                else if (websiteLogin != null) ...[
                   Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: OutlinedButton.icon(
@@ -11290,6 +11359,7 @@ String _pickerAuthLabel(String id, String type, AppLocalizations? l10n) {
         : '$signIn · AWS Builder ID / Kiro · $importLabel JSON',
     'oauth' when id == 'codex' => '$signIn · ${l10n?.llmPersonalSubscription ?? '个人订阅'}',
     'oauth' => '$signIn · OAuth',
+    'session_token' when id == 'uc' && !kIsWeb => '$signIn · Email · $importLabel · $label',
     'session_token' when id == 'trae' => '$signIn · $importLabel · $label',
     'session_token' || 'cookie' || 'service_account' || 'aws_credentials' =>
       '$importLabel · $label',

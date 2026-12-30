@@ -10,14 +10,21 @@ void main() {
     final http = Dio();
     final calls = <RequestOptions>[];
     var assigned = false;
+    Map onboard(RequestOptions request) {
+      expect(request.data['tier_id'], 'free-tier');
+      assigned = true;
+      return {'done': true};
+    }
     http.interceptors.add(InterceptorsWrapper(onRequest: (request, handler) {
       calls.add(request);
       expect(request.followRedirects, isFalse);
       final data = switch (request.uri.path) {
         '/v1/userinfo' => {'sub': 'subject'},
         '/v1internal:loadCodeAssist' => {
+          'allowedTiers': [{'id': 'free-tier', 'isDefault': true}],
           if (assigned) 'cloudaicompanionProject': {'id': 'project'},
         },
+        '/v1internal:onboardUser' => onboard(request),
         '/v1internal:fetchAvailableModels' => {
           'models': {'gemini-chat': {}, 'old': {}, 'gemini-image': {}},
           'deprecatedModelIds': {'old': {}},
@@ -34,8 +41,11 @@ void main() {
     await expectLater(adapter.inspect(grant('antigravity')), throwsA(isA<LlmAccountConnectorException>()));
     expect(calls, isEmpty);
     await expectLater(adapter.inspect(grant(adapter.provider)), throwsA(isA<PersonalProjectRequired>()));
-    assigned = true;
-    final access = await adapter.inspect(grant(adapter.provider));
+    expect(assigned, isFalse);
+    final access = await adapter.inspectLogin(grant(adapter.provider), () => true);
+    expect(assigned, isTrue);
+    await adapter.inspect(grant(adapter.provider));
+    expect(calls.where((call) => call.uri.path.endsWith(':onboardUser')), hasLength(1));
     expect(access.models.single.upstreamModelId, 'gemini-chat');
     expect(calls.last.data, {'project': 'project'});
     expect(calls.last.uri.host, 'cloudcode-pa.googleapis.com');

@@ -482,6 +482,7 @@ void main() {
       );
 
       final models = await service.discoverModels(account, refreshRemote: true);
+    expect(requests.single.followRedirects, isFalse);
 
       expect(await service.refreshCredential(account), isFalse);
 
