@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 import '../l10n/app_localizations.dart';
 import '../catcatch/models/catcatch_task.dart' as catcatch;
@@ -139,6 +140,67 @@ class CatCatchTaskGroupCard extends ConsumerStatefulWidget {
 
 class _CatCatchTaskGroupCardState extends ConsumerState<CatCatchTaskGroupCard> {
   bool _expanded = true;
+  double _visibleFraction = 0;
+  final Key _visibilityKey = UniqueKey();
+  late ProviderContainer _providerContainer;
+
+  void _scheduleVisibilitySync() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _syncTaskResultVisibility();
+    });
+  }
+
+  void _syncTaskResultVisibility() {
+    final task = widget.task;
+    final terminal = task.status == catcatch.TaskStatus.completed ||
+        task.status == catcatch.TaskStatus.failed;
+    final visible = terminal && _expanded && _visibleFraction > 0;
+    setTaskResultVisibility(
+      _providerContainer,
+      NotificationSource.catCatch,
+      task.id,
+      visible: visible,
+    );
+    if (visible) {
+      markTaskNotificationsRead(
+        _providerContainer,
+        NotificationSource.catCatch,
+        task.id,
+      );
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _providerContainer = ProviderScope.containerOf(context, listen: false);
+    _scheduleVisibilitySync();
+  }
+
+  @override
+  void didUpdateWidget(covariant CatCatchTaskGroupCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _scheduleVisibilitySync();
+  }
+
+  @override
+  void dispose() {
+    final container = _providerContainer;
+    final taskId = widget.task.id;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      try {
+        setTaskResultVisibility(
+          container,
+          NotificationSource.catCatch,
+          taskId,
+          visible: false,
+        );
+      } catch (_) {
+        // The provider scope may end with the group card's frame.
+      }
+    });
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -162,78 +224,90 @@ class _CatCatchTaskGroupCardState extends ConsumerState<CatCatchTaskGroupCard> {
         .where((child) => child.error?.trim().isNotEmpty ?? false)
         .firstOrNull
         ?.error;
-    return TaskSummary(
-      title: task.title,
-      category: strings.unifiedTaskGroupTag,
-      categoryIcon: Icons.folder_copy,
-      state: TaskStateStyle.forDownload(task),
-      status: _statusLabel(task.status, strings),
-      createdAt: task.createdAt,
-      now: widget.now,
-      expanded: _expanded,
-      isUnread: widget.isUnread,
-      onToggle: () => setState(() => _expanded = !_expanded),
-      progress: children.isEmpty ? null : completed / children.length,
-      progressLabel: '$completed / ${children.length}',
-      metadata: failures.isEmpty
-          ? null
-          : strings.taskFlowCardCountLabel(
-              failures.length,
-              strings.taskFlowCardFailedLabel,
-            ),
-      error: error,
-      children: [
-        if (_expanded) ...[
-          const Divider(height: 1, indent: 12, endIndent: 12),
-          for (var i = 0; i < children.length; i++)
-            _CatCatchGroupChildTaskRow(index: i + 1, task: children[i]),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Wrap(
-              alignment: WrapAlignment.end,
-              children: [
-                if (widget.task.status == catcatch.TaskStatus.running)
-                  TextButton.icon(
-                    onPressed: () => ref
-                        .read(catcatchTasksProvider.notifier)
-                        .pauseTaskGroup(widget.task.id),
-                    style: TextButton.styleFrom(
-                      foregroundColor: TaskStateStyle.paused.color(colorScheme),
+    return VisibilityDetector(
+      key: _visibilityKey,
+      onVisibilityChanged: (info) {
+        if (!mounted) return;
+        _visibleFraction = info.visibleFraction;
+        _syncTaskResultVisibility();
+      },
+      child: TaskSummary(
+        title: task.title,
+        category: strings.unifiedTaskGroupTag,
+        categoryIcon: Icons.folder_copy,
+        state: TaskStateStyle.forDownload(task),
+        status: _statusLabel(task.status, strings),
+        createdAt: task.createdAt,
+        now: widget.now,
+        expanded: _expanded,
+        isUnread: widget.isUnread,
+        onToggle: () {
+          setState(() => _expanded = !_expanded);
+          _scheduleVisibilitySync();
+        },
+        progress: children.isEmpty ? null : completed / children.length,
+        progressLabel: '$completed / ${children.length}',
+        metadata: failures.isEmpty
+            ? null
+            : strings.taskFlowCardCountLabel(
+                failures.length,
+                strings.taskFlowCardFailedLabel,
+              ),
+        error: error,
+        children: [
+          if (_expanded) ...[
+            const Divider(height: 1, indent: 12, endIndent: 12),
+            for (var i = 0; i < children.length; i++)
+              _CatCatchGroupChildTaskRow(index: i + 1, task: children[i]),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                children: [
+                  if (widget.task.status == catcatch.TaskStatus.running)
+                    TextButton.icon(
+                      onPressed: () => ref
+                          .read(catcatchTasksProvider.notifier)
+                          .pauseTaskGroup(widget.task.id),
+                      style: TextButton.styleFrom(
+                        foregroundColor:
+                            TaskStateStyle.paused.color(colorScheme),
+                      ),
+                      icon: const Icon(Icons.pause),
+                      label: Text(strings.catcatchPauseDownload),
                     ),
-                    icon: const Icon(Icons.pause),
-                    label: Text(strings.catcatchPauseDownload),
-                  ),
-                if (widget.task.status == catcatch.TaskStatus.paused)
+                  if (widget.task.status == catcatch.TaskStatus.paused)
+                    TextButton.icon(
+                      onPressed: () => ref
+                          .read(catcatchTasksProvider.notifier)
+                          .resumeTaskGroup(widget.task.id),
+                      icon: const Icon(Icons.play_arrow),
+                      label: Text(strings.catcatchResumeDownload),
+                    ),
+                  if (widget.task.status == catcatch.TaskStatus.failed)
+                    TextButton.icon(
+                      onPressed: () => ref
+                          .read(catcatchTasksProvider.notifier)
+                          .retryFailedGroupTasks(widget.task.id),
+                      icon: const Icon(Icons.refresh),
+                      label: Text(strings.unifiedTaskRetry),
+                    ),
                   TextButton.icon(
                     onPressed: () => ref
                         .read(catcatchTasksProvider.notifier)
-                        .resumeTaskGroup(widget.task.id),
-                    icon: const Icon(Icons.play_arrow),
-                    label: Text(strings.catcatchResumeDownload),
+                        .removeTaskGroup(widget.task.id),
+                    style: TextButton.styleFrom(
+                      foregroundColor: colorScheme.error,
+                    ),
+                    icon: const Icon(Icons.delete_outline),
+                    label: Text(strings.unifiedTaskDelete),
                   ),
-                if (widget.task.status == catcatch.TaskStatus.failed)
-                  TextButton.icon(
-                    onPressed: () => ref
-                        .read(catcatchTasksProvider.notifier)
-                        .retryFailedGroupTasks(widget.task.id),
-                    icon: const Icon(Icons.refresh),
-                    label: Text(strings.unifiedTaskRetry),
-                  ),
-                TextButton.icon(
-                  onPressed: () => ref
-                      .read(catcatchTasksProvider.notifier)
-                      .removeTaskGroup(widget.task.id),
-                  style: TextButton.styleFrom(
-                    foregroundColor: colorScheme.error,
-                  ),
-                  icon: const Icon(Icons.delete_outline),
-                  label: Text(strings.unifiedTaskDelete),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
+          ],
         ],
-      ],
+      ),
     );
   }
 
@@ -1336,7 +1410,9 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
             taskListViewportHeight: viewportHeight,
             viewState: _taskFlowCardViewStates.putIfAbsent(
               exec.id,
-              TaskFlowCardViewState.new,
+              () => TaskFlowCardViewState()
+                ..initialized = _matchesInitialTask(item)
+                ..expanded = _matchesInitialTask(item),
             ),
           );
         } else if (item.isCatCatch) {

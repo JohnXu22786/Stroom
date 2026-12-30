@@ -55,6 +55,12 @@ class NotificationService {
   NotificationTapTarget? _pendingNotificationTap;
   NotificationNavigationResolver? _notificationTapHandler;
   bool _pendingTapDelivery = false;
+  FutureOr<NotificationEventResult> Function(
+    NotificationPayload payload,
+    bool announce,
+  )? _notificationEventHandler;
+  final List<NotificationPayload> _pendingSilentEvents = [];
+  bool _pendingSilentEventFlushRunning = false;
 
   /// Keeps service strings in sync with the app's selected locale.
   void updateLocaleOverride(Locale? locale) => _localeOverride = locale;
@@ -125,7 +131,54 @@ class NotificationService {
   FutureOr<NotificationEventResult> Function(
     NotificationPayload payload,
     bool announce,
-  )? onNotificationEvent;
+  )? get onNotificationEvent => _notificationEventHandler;
+
+  set onNotificationEvent(
+    FutureOr<NotificationEventResult> Function(
+      NotificationPayload payload,
+      bool announce,
+    )? handler,
+  ) {
+    _notificationEventHandler = handler;
+    if (handler != null && _pendingSilentEvents.isNotEmpty) {
+      unawaited(_flushPendingSilentEvents());
+    }
+  }
+
+  void _queuePendingSilentEvent(NotificationPayload payload) {
+    if (_pendingSilentEvents
+        .any((item) => item.identityKey == payload.identityKey)) {
+      return;
+    }
+    if (_pendingSilentEvents.length >= 100) _pendingSilentEvents.removeAt(0);
+    _pendingSilentEvents.add(payload);
+  }
+
+  Future<void> _flushPendingSilentEvents() async {
+    if (_pendingSilentEventFlushRunning) return;
+    _pendingSilentEventFlushRunning = true;
+    try {
+      while (_pendingSilentEvents.isNotEmpty) {
+        final handler = _notificationEventHandler;
+        if (handler == null) return;
+        final payload = _pendingSilentEvents.removeAt(0);
+        try {
+          await handler(payload, false);
+        } catch (error) {
+          debugPrint(
+            '[NotificationService] Could not persist a restored notice: $error',
+          );
+        }
+      }
+    } finally {
+      _pendingSilentEventFlushRunning = false;
+      if (_notificationEventHandler != null &&
+          _pendingSilentEvents.isNotEmpty) {
+        unawaited(_flushPendingSilentEvents());
+      }
+    }
+  }
+
   Future<void> Function(NotificationSource source, String targetId)?
       onNotificationTargetReplaced;
 
@@ -437,7 +490,12 @@ class NotificationService {
 
     if (silent) {
       if (inAppEnabled) {
-        await onNotificationEvent?.call(payload, false);
+        final handler = _notificationEventHandler;
+        if (handler == null) {
+          _queuePendingSilentEvent(payload);
+        } else {
+          await handler(payload, false);
+        }
       }
       return;
     }
@@ -456,8 +514,9 @@ class NotificationService {
       return;
     }
     if (inAppEnabled) {
-      final result = await onNotificationEvent?.call(payload, foreground) ??
-          NotificationEventResult.persistenceFailed;
+      final result =
+          await _notificationEventHandler?.call(payload, foreground) ??
+              NotificationEventResult.persistenceFailed;
       if (result == NotificationEventResult.duplicate) {
         if (!foreground && systemEnabled)
           await _showSystemNotification(payload);

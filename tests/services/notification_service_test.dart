@@ -250,6 +250,36 @@ void main() {
     expect(cancelledIds, [778]);
   });
 
+  test('replacing a target keeps a longer prefixed target alert', () async {
+    SharedPreferences.setMockInitialValues({
+      'notifications_enabled': true,
+      'in_app_notifications_enabled': false,
+      'system_notification_event_ids_v1': jsonEncode({
+        'backgroundTask:backgroundTask:job-old:failed': 779,
+        '@target:backgroundTask:job-old': 779,
+      }),
+    });
+    final service = NotificationService();
+    await service.initialize();
+
+    await service.showNotification(
+      source: NotificationSource.backgroundTask,
+      targetId: 'job',
+      eventId: 'job:completed:2',
+      title: 'Task completed',
+      typeLabel: 'OCR',
+      success: true,
+    );
+
+    expect(cancelledIds, isEmpty);
+    final prefs = await SharedPreferences.getInstance();
+    final eventIds = jsonDecode(
+      prefs.getString('system_notification_event_ids_v1')!,
+    ) as Map;
+    expect(eventIds['backgroundTask:backgroundTask:job-old:failed'], 779);
+    expect(eventIds['@target:backgroundTask:job-old'], 779);
+  });
+
   test(
     'notification IDs continue past persisted IDs after a process restart',
     () async {

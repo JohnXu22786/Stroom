@@ -24,6 +24,17 @@ NotificationPayload _payload(String eventId, String title,
       createdAt: DateTime.utc(2026, 2, 1),
     );
 
+class _TrackingCatCatchNotifier extends CatCatchNotifier {
+  _TrackingCatCatchNotifier(super.ref);
+
+  String? retriedGroupId;
+
+  @override
+  void retryFailedGroupTasks(String parentId) {
+    retriedGroupId = parentId;
+  }
+}
+
 double _ballStatusProgress(WidgetTester tester) {
   final painter = tester
       .widget<CustomPaint>(
@@ -123,6 +134,18 @@ Future<void> _announce(
   await tester.pump();
 }
 
+Future<void> _waitForIsland(WidgetTester tester) async {
+  await tester.pump(const Duration(seconds: 3));
+  await tester.pump(const Duration(milliseconds: 500));
+}
+
+Future<void> _waitForBall(WidgetTester tester) async {
+  await _waitForIsland(tester);
+  await tester.pump(const Duration(milliseconds: 3100));
+  await tester.pump(const Duration(milliseconds: 500));
+  await tester.pump();
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -135,10 +158,11 @@ void main() {
       container,
       _payload('task-1:success:1', 'OCR ready'),
     );
-    expect(find.text('OCR ready'), findsOneWidget);
+    expect(find.text('OCR ready'), findsNothing);
 
-    await tester.pump(const Duration(seconds: 3));
-    await tester.pump(const Duration(milliseconds: 500));
+    await _waitForIsland(tester);
+    expect(find.text('OCR ready'), findsOneWidget);
+    await _waitForBall(tester);
     expect(find.text('OCR ready'), findsNothing);
     expect(find.text('1'), findsOneWidget);
 
@@ -151,6 +175,115 @@ void main() {
     await tester.pumpAndSettle();
     expect(container.read(notificationInboxProvider), isEmpty);
     expect(find.text('OCR ready'), findsNothing);
+  });
+
+  testWidgets(
+      'foreground reminders share a bounded three second window and keep every event',
+      (tester) async {
+    final container = await _pumpOverlay(tester);
+    await _announce(tester, container, _payload('first:1', 'First result'));
+    await tester.pump(const Duration(seconds: 1));
+    await _announce(tester, container, _payload('second:1', 'Second result'));
+    await tester.pump(const Duration(seconds: 1));
+    await _announce(
+      tester,
+      container,
+      _payload('third:1', 'Third result', type: NotificationType.taskFailed),
+    );
+
+    await tester.pump(const Duration(milliseconds: 999));
+    expect(find.text('Unread notifications'), findsNothing,
+        reason: 'the window ends three seconds after the first event');
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.text('Unread notifications'), findsOneWidget);
+    expect(find.text('3 · ! 1'), findsOneWidget);
+    expect(container.read(notificationInboxProvider), hasLength(3));
+  });
+
+  testWidgets('open banner appends new rows without moving existing rows',
+      (tester) async {
+    final container = await _pumpOverlay(tester);
+    await _announce(tester, container, _payload('first:1', 'First result'));
+    await _announce(tester, container, _payload('second:1', 'Second result'));
+    await _waitForIsland(tester);
+    await tester.tap(find.byIcon(Icons.notifications_active));
+    await tester.pumpAndSettle();
+
+    final secondBefore = tester.getTopLeft(find.text('Second result')).dy;
+    final firstBefore = tester.getTopLeft(find.text('First result')).dy;
+    expect(secondBefore, lessThan(firstBefore));
+
+    await _announce(tester, container, _payload('third:1', 'Third result'));
+    expect(find.text('New notifications'), findsOneWidget);
+    await tester.tap(find.text('New notifications'));
+    await tester.pumpAndSettle();
+
+    final secondAfter = tester.getTopLeft(find.text('Second result')).dy;
+    final firstAfter = tester.getTopLeft(find.text('First result')).dy;
+    final thirdAfter = tester.getTopLeft(find.text('Third result')).dy;
+    expect(secondAfter, lessThan(firstAfter));
+    expect(firstAfter, lessThan(thirdAfter));
+  });
+
+  testWidgets('failed CatCatch group notification retries failed children',
+      (tester) async {
+    late _TrackingCatCatchNotifier catCatchNotifier;
+    final group = catcatch.CatCatchTask(
+      id: 'group-parent',
+      url: 'https://example.com/group',
+      expectedDurationSec: 0,
+      title: 'Group parent',
+      status: catcatch.TaskStatus.failed,
+      createdAt: DateTime.utc(2026, 2, 1),
+      metadata: {
+        catcatch.CatCatchTask.groupTaskKey: 'true',
+        catcatch.CatCatchTask.groupChildIdsKey: '["group-child"]',
+      },
+    );
+    final child = catcatch.CatCatchTask(
+      id: 'group-child',
+      url: 'https://example.com/child',
+      expectedDurationSec: 30,
+      title: 'Group child',
+      status: catcatch.TaskStatus.failed,
+      createdAt: DateTime.utc(2026, 2, 1),
+      metadata: {
+        catcatch.CatCatchTask.groupParentIdKey: 'group-parent',
+      },
+    );
+    final container = await _pumpOverlay(
+      tester,
+      providerContainer: ProviderContainer(overrides: [
+        catcatchTasksProvider.overrideWith((ref) {
+          catCatchNotifier = _TrackingCatCatchNotifier(ref)
+            ..state = [group, child];
+          return catCatchNotifier;
+        }),
+      ]),
+    );
+    await _announce(
+      tester,
+      container,
+      NotificationPayload(
+        eventId: 'group-parent:failed:1',
+        source: NotificationSource.catCatch,
+        targetId: 'group-parent',
+        type: NotificationType.taskFailed,
+        title: 'CatCatch group: one failed',
+        typeLabel: 'CatCatch',
+      ),
+    );
+    await _waitForIsland(tester);
+    await tester.tap(find.byIcon(Icons.notifications_active));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+
+    expect(catCatchNotifier.retriedGroupId, 'group-parent');
+    expect(container.read(notificationInboxProvider), isEmpty);
   });
 
   testWidgets('same event IDs from different sources render distinct rows', (
@@ -175,8 +308,7 @@ void main() {
         createdAt: DateTime.utc(2026, 2, 1).add(const Duration(seconds: 1)),
       ),
     );
-    await tester.pump(const Duration(seconds: 3));
-    await tester.pump(const Duration(milliseconds: 500));
+    await _waitForIsland(tester);
     await tester.tap(find.byIcon(Icons.notifications_active));
     await tester.pumpAndSettle();
 
@@ -209,8 +341,7 @@ void main() {
         createdAt: DateTime.utc(2026, 2, 1),
       ),
     );
-    await tester.pump(const Duration(seconds: 3));
-    await tester.pump(const Duration(milliseconds: 500));
+    await _waitForIsland(tester);
     await tester.tap(find.byIcon(Icons.notifications_active));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Open task'));
@@ -318,8 +449,7 @@ void main() {
         createdAt: now.add(const Duration(seconds: 2)),
       ),
     );
-    await tester.pump(const Duration(seconds: 3));
-    await tester.pump(const Duration(milliseconds: 500));
+    await _waitForIsland(tester);
     await tester.tap(find.byIcon(Icons.notifications_active));
     await tester.pumpAndSettle();
 
@@ -346,8 +476,7 @@ void main() {
       typeLabel: 'TTS',
     );
     await _announce(tester, container, payload);
-    await tester.pump(const Duration(seconds: 3));
-    await tester.pump(const Duration(milliseconds: 500));
+    await _waitForIsland(tester);
     await tester.tap(find.byIcon(Icons.notifications_active));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Open task'));
@@ -376,8 +505,7 @@ void main() {
       typeLabel: 'TTS',
     );
     await _announce(tester, container, payload);
-    await tester.pump(const Duration(seconds: 3));
-    await tester.pump(const Duration(milliseconds: 500));
+    await _waitForIsland(tester);
     await tester.tap(find.byIcon(Icons.notifications_active));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Open task'));
@@ -393,8 +521,7 @@ void main() {
   ) async {
     final container = await _pumpOverlay(tester);
     await _announce(tester, container, _payload('ball-success:1', 'Ready'));
-    await tester.pump(const Duration(seconds: 3));
-    await tester.pump(const Duration(milliseconds: 500));
+    await _waitForBall(tester);
 
     final status = find.byKey(const ValueKey('notification-ball-status'));
     final bell = find.byIcon(Icons.notifications_active);
@@ -447,8 +574,7 @@ void main() {
       container,
       _payload('ball-failure:1', 'Failed', type: NotificationType.taskFailed),
     );
-    await tester.pump(const Duration(seconds: 3));
-    await tester.pump(const Duration(milliseconds: 500));
+    await _waitForBall(tester);
     await tester.pump(const Duration(milliseconds: 250));
 
     final painter = tester
@@ -478,8 +604,7 @@ void main() {
   ) async {
     final container = await _pumpOverlay(tester);
     await _announce(tester, container, _payload('ball-touch:1', 'Touch me'));
-    await tester.pump(const Duration(seconds: 3));
-    await tester.pump(const Duration(milliseconds: 500));
+    await _waitForBall(tester);
     await tester.pump(const Duration(milliseconds: 120));
 
     final bell = find.byIcon(Icons.notifications_active);
@@ -510,8 +635,7 @@ void main() {
   ) async {
     final container = await _pumpOverlay(tester);
     await _announce(tester, container, _payload('badge-morph:1', 'Badge'));
-    await tester.pump(const Duration(seconds: 3));
-    await tester.pump(const Duration(milliseconds: 500));
+    await _waitForBall(tester);
     await tester.tap(find.byIcon(Icons.notifications_active));
     await tester.pump(const Duration(milliseconds: 100));
 
@@ -529,7 +653,7 @@ void main() {
   ) async {
     final container = await _pumpOverlay(tester);
     await _announce(tester, container, _payload('pending:1', 'First task'));
-    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(seconds: 1));
 
     await _announce(
       tester,
@@ -537,6 +661,8 @@ void main() {
       _payload('pending:2', 'Second task failed',
           type: NotificationType.taskFailed),
     );
+    await _waitForIsland(tester);
+    await tester.pump(const Duration(milliseconds: 1500));
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 120));
 
@@ -548,7 +674,6 @@ void main() {
     expect(painter.success, isFalse);
     expect(painter.progress, greaterThan(0));
     expect(find.byIcon(Icons.notifications_active), findsOneWidget);
-    expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -557,8 +682,7 @@ void main() {
   ) async {
     final container = await _pumpOverlay(tester);
     await _announce(tester, container, _payload('motion:1', 'Motion check'));
-    await tester.pump(const Duration(seconds: 3));
-    await tester.pump(const Duration(milliseconds: 500));
+    await _waitForBall(tester);
     final ballRect = tester.getRect(find.byIcon(Icons.notifications_active));
     await tester.tap(find.byIcon(Icons.notifications_active));
     await tester.pump();
@@ -602,10 +726,10 @@ void main() {
   ) async {
     final container =
         await _pumpOverlay(tester, viewport: const Size(360, 720));
-    await _announce(tester, container, _payload('multi:1', 'First result'));
-    await _announce(tester, container, _payload('multi:2', 'Second result'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
+    await _announce(tester, container, _payload('multi-1:1', 'First result'));
+    await _announce(tester, container, _payload('multi-2:2', 'Second result'));
+    await _waitForIsland(tester);
+    await tester.tap(find.byIcon(Icons.notifications_active));
     for (var frame = 0; frame < 22; frame++) {
       await tester.pump(const Duration(milliseconds: 20));
       expect(tester.takeException(), isNull);
@@ -639,10 +763,10 @@ void main() {
         await _announce(
           tester,
           container,
-          _payload('continuity:2', 'Second continuity title'),
+          _payload('continuity-2:2', 'Second continuity title'),
         );
       }
-      await tester.pumpAndSettle();
+      await _waitForIsland(tester);
       await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
       await tester.pumpAndSettle();
       final sharedTitleText =
@@ -707,10 +831,10 @@ void main() {
         await _announce(
           tester,
           container,
-          _payload('collapse-anchor:2', 'Second continuity title'),
+          _payload('collapse-anchor-2:2', 'Second continuity title'),
         );
       }
-      await tester.pumpAndSettle();
+      await _waitForIsland(tester);
       await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
       await tester.pumpAndSettle();
 
@@ -720,7 +844,7 @@ void main() {
       final sourceTitleY = tester.getCenter(sourceTitle).dy;
       final sourceAction = find.byKey(
         ValueKey(
-            'notification-read-backgroundTask:collapse-anchor:${multi ? 2 : 1}'),
+            'notification-read-backgroundTask:${multi ? 'collapse-anchor-2' : 'collapse-anchor'}:${multi ? 2 : 1}'),
       );
       final sourceActionY = tester.getCenter(sourceAction).dy;
       await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
@@ -778,7 +902,7 @@ void main() {
       textDirection: TextDirection.rtl,
     );
     await _announce(tester, container, _payload('rtl-collapse:1', 'RTL title'));
-    await tester.pumpAndSettle();
+    await _waitForIsland(tester);
     await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
     await tester.pumpAndSettle();
 
@@ -806,9 +930,13 @@ void main() {
       (tester) async {
     final container = await _pumpOverlay(tester);
     for (var i = 0; i < 3; i++) {
-      await _announce(tester, container, _payload('group:$i', 'Item $i'));
+      await _announce(
+        tester,
+        container,
+        _payload('group-$i:$i', 'Item $i'),
+      );
     }
-    await tester.pumpAndSettle();
+    await _waitForIsland(tester);
     await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
     await tester.pumpAndSettle();
     final heading = find.textContaining('Unread notifications');
@@ -829,8 +957,7 @@ void main() {
     final container =
         await _pumpOverlay(tester, viewport: const Size(240, 480));
     await _announce(tester, container, _payload('narrow:1', 'First task'));
-    await tester.pump(const Duration(seconds: 3));
-    await tester.pump(const Duration(milliseconds: 500));
+    await _waitForIsland(tester);
     await _announce(tester, container, _payload('narrow:2', 'Second task'));
     await tester.pump(const Duration(milliseconds: 200));
     expect(tester.takeException(), isNull);
@@ -853,8 +980,7 @@ void main() {
   ) async {
     final container = await _pumpOverlay(tester);
     await _announce(tester, container, _payload('reopen:1', 'Reopen check'));
-    await tester.pump(const Duration(seconds: 3));
-    await tester.pump(const Duration(milliseconds: 500));
+    await _waitForIsland(tester);
     await tester.tap(find.byIcon(Icons.notifications_active));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
@@ -877,7 +1003,7 @@ void main() {
   testWidgets('reduced motion completes both morph directions', (tester) async {
     final container = await _pumpOverlay(tester, disableAnimations: true);
     await _announce(tester, container, _payload('reduced:1', 'Reduced check'));
-    await tester.pump(const Duration(seconds: 3));
+    await _waitForIsland(tester);
 
     await tester.tap(find.byIcon(Icons.notifications_active));
     await tester.pumpAndSettle();
@@ -900,8 +1026,7 @@ void main() {
       onBackgroundTap: () => backgroundTaps++,
     );
     await _announce(tester, container, _payload('barrier:1', 'Barrier check'));
-    await tester.pump(const Duration(seconds: 3));
-    await tester.pump(const Duration(milliseconds: 500));
+    await _waitForIsland(tester);
     await tester.tap(find.byIcon(Icons.notifications_active));
     await tester.pump();
     await tester.tapAt(const Offset(12, 300));
@@ -916,8 +1041,7 @@ void main() {
     container.read(inAppNotificationsEnabledProvider.notifier).state = true;
     await tester.pump();
     await _announce(tester, container, _payload('disable:1', 'Disable check'));
-    await tester.pump(const Duration(seconds: 3));
-    await tester.pump(const Duration(milliseconds: 500));
+    await _waitForIsland(tester);
     await tester.tap(find.byIcon(Icons.notifications_active));
     await tester.pump(const Duration(milliseconds: 100));
 
@@ -936,8 +1060,7 @@ void main() {
   testWidgets('clearing the inbox cancels an opening morph', (tester) async {
     final container = await _pumpOverlay(tester);
     await _announce(tester, container, _payload('clear:1', 'Clear check'));
-    await tester.pump(const Duration(seconds: 3));
-    await tester.pump(const Duration(milliseconds: 500));
+    await _waitForIsland(tester);
     await tester.tap(find.byIcon(Icons.notifications_active));
     await tester.pump(const Duration(milliseconds: 100));
 
@@ -958,8 +1081,7 @@ void main() {
   ) async {
     final container = await _pumpOverlay(tester);
     await _announce(tester, container, _payload('back:1', 'Back check'));
-    await tester.pump(const Duration(seconds: 3));
-    await tester.pump(const Duration(milliseconds: 500));
+    await _waitForIsland(tester);
     await tester.tap(find.byIcon(Icons.notifications_active));
     await tester.pump(const Duration(milliseconds: 100));
 
@@ -975,8 +1097,7 @@ void main() {
   testWidgets('back during closing morph can pop the page', (tester) async {
     final container = await _pumpOverlay(tester);
     await _announce(tester, container, _payload('back-close:1', 'Back close'));
-    await tester.pump(const Duration(seconds: 3));
-    await tester.pump(const Duration(milliseconds: 500));
+    await _waitForIsland(tester);
     await tester.tap(find.byIcon(Icons.notifications_active));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
@@ -1001,6 +1122,7 @@ void main() {
       container,
       _payload('task-2:success:2', 'ASR ready'),
     );
+    await _waitForIsland(tester);
     final start = tester.getCenter(find.text('ASR ready'));
     final size = tester.view.physicalSize / tester.view.devicePixelRatio;
     final target = Offset(size.width - 44, size.height * .72 + 28);
@@ -1023,6 +1145,7 @@ void main() {
       container,
       _payload('task-3:success:3', 'TTS ready'),
     );
+    await _waitForIsland(tester);
     await tester.pump(const Duration(seconds: 1));
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
@@ -1046,7 +1169,8 @@ void main() {
       container,
       _payload('task-4:success:4', 'First task ready'),
     );
-    await tester.tap(find.text('First task ready'));
+    await _waitForIsland(tester);
+    await tester.tap(find.byIcon(Icons.notifications_active));
     await tester.pump(const Duration(milliseconds: 100));
     expect(
       find.byKey(const ValueKey('notification-surface-morph')),
@@ -1166,8 +1290,7 @@ void main() {
       createdAt: DateTime.utc(2026, 2, 1),
     );
     await _announce(tester, container, payload);
-    await tester.pump(const Duration(seconds: 3));
-    await tester.pump(const Duration(milliseconds: 500));
+    await _waitForIsland(tester);
     await tester.tap(find.byIcon(Icons.notifications_active));
     await tester.pumpAndSettle();
 
@@ -1182,6 +1305,7 @@ void main() {
     final container =
         await _pumpOverlay(tester, viewport: const Size(376, 700));
     await _announce(tester, container, _payload('a:1', 'Finished'));
+    await _waitForIsland(tester);
     await tester.tap(find.text('Finished'));
     await tester.pumpAndSettle();
     expect(tester.getCenter(find.text('Read')).dx,
@@ -1208,6 +1332,7 @@ void main() {
     final container = await _pumpOverlay(tester);
     await _announce(tester, container, _payload('a:1', 'A'));
     await _announce(tester, container, _payload('b:2', 'B'));
+    await _waitForIsland(tester);
     await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Read').first);

@@ -1,8 +1,10 @@
 import 'dart:io';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stroom/providers/notification_provider.dart';
 import 'package:stroom/providers/task_provider_shared.dart';
 import 'package:stroom/services/storage_service.dart';
 import 'package:stroom/services/notification_service.dart';
@@ -110,32 +112,52 @@ void main() {
       'notifications_enabled': true,
       'in_app_notifications_enabled': true,
     });
+    final service = NotificationService()..onNotificationEvent = null;
+    addTearDown(() => service.onNotificationEvent = null);
     final original = TaskFlowExecutionNotifier();
-    original.addExecution(flowId: 'flow-1', flowName: 'Private flow title');
+    final executionId = original.addExecution(
+      flowId: 'flow-1',
+      flowName: 'Private flow title',
+    );
     expect(await original.persist(), isTrue);
     original.dispose();
 
     final events = <NotificationPayload>[];
     final announcements = <bool>[];
-    final service = NotificationService()
-      ..onNotificationEvent = (payload, announce) {
-        events.add(payload);
-        announcements.add(announce);
-        return NotificationEventResult.stored;
-      };
+    final inbox = ProviderContainer();
+    addTearDown(inbox.dispose);
     final restored = TaskFlowExecutionNotifier();
     addTearDown(restored.dispose);
 
     expect(await restored.restoreFromPersistence(), isTrue);
     expect(restored.state.single.status, FlowExecutionStatus.interrupted);
     await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(events, isEmpty,
+        reason:
+            'startup may restore a flow before the app installs its inbox callback');
+
+    service.onNotificationEvent = (payload, announce) async {
+      events.add(payload);
+      announcements.add(announce);
+      await inbox.read(notificationInboxProvider.notifier).add(payload);
+      return NotificationEventResult.stored;
+    };
+    await Future<void>.delayed(const Duration(milliseconds: 20));
     expect(events, hasLength(1));
     expect(announcements, [false]);
     expect(events.single.title, contains('manual recovery'));
 
+    await inbox.read(notificationInboxProvider.notifier).load(
+      validTargetsBySource: {
+        NotificationSource.taskFlow: {executionId},
+      },
+    );
+    expect(inbox.read(notificationInboxProvider), hasLength(1),
+        reason:
+            'the later startup inbox load keeps the buffered recovery notice');
+
     expect(await restored.restoreFromPersistence(), isTrue);
     await Future<void>.delayed(const Duration(milliseconds: 20));
     expect(events, hasLength(1));
-    service.onNotificationEvent = null;
   });
 }

@@ -7,6 +7,7 @@ import '../../catcatch/providers/catcatch_provider.dart';
 import '../../providers/background_task_provider.dart';
 import '../../providers/task_provider.dart';
 import '../../providers/task_provider_shared.dart';
+import '../../providers/notification_provider.dart';
 import '../../task_flow/models/task_flow_execution.dart';
 import '../../task_flow/models/flow_payload.dart';
 import '../../task_flow/providers/task_flow_execution_provider.dart';
@@ -15,6 +16,7 @@ import '../../task_flow/services/task_flow_validator.dart';
 import '../../task_flow/pages/task_flow_builder_page.dart';
 import '../../task_flow/pages/task_flow_run_page.dart';
 import '../../task_flow/providers/task_flow_provider.dart';
+import '../../services/notification_service.dart';
 import 'file_opener.dart';
 import 'background_task_card.dart';
 import 'catcatch_task_card.dart';
@@ -23,6 +25,7 @@ import 'task_utils.dart';
 import 'task_summary.dart';
 
 import '../../widgets/constrained_text.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 /// Card for a task flow execution in the unified task list.
 ///
@@ -58,10 +61,47 @@ class _TaskFlowCardState extends ConsumerState<TaskFlowCard> {
   bool get _expanded => _viewState.expanded;
   set _expanded(bool value) => _viewState.expanded = value;
   final Map<String, CatCatchTaskCardViewState> _catCatchCardViewStates = {};
+  double _visibleFraction = 0;
+  final Key _visibilityKey = UniqueKey();
+  late ProviderContainer _providerContainer;
+
+  void _scheduleVisibilitySync() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _syncTaskResultVisibility();
+    });
+  }
+
+  void _syncTaskResultVisibility() {
+    final latest = _providerContainer
+        .read(taskFlowExecutionsProvider)
+        .where((execution) => execution.id == widget.execution.id)
+        .firstOrNull;
+    final status = latest?.status ?? widget.execution.status;
+    final terminal = const {
+      FlowExecutionStatus.completed,
+      FlowExecutionStatus.failed,
+      FlowExecutionStatus.interrupted,
+    }.contains(status);
+    final visible = terminal && _expanded && _visibleFraction > 0;
+    setTaskResultVisibility(
+      _providerContainer,
+      NotificationSource.taskFlow,
+      widget.execution.id,
+      visible: visible,
+    );
+    if (visible) {
+      markTaskNotificationsRead(
+        _providerContainer,
+        NotificationSource.taskFlow,
+        widget.execution.id,
+      );
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    _providerContainer = ProviderScope.containerOf(context, listen: false);
     _viewState = widget.viewState ?? TaskFlowCardViewState();
     if (!_viewState.initialized) {
       // A restored failed run has no status transition for ref.listen to catch.
@@ -77,6 +117,48 @@ class _TaskFlowCardState extends ConsumerState<TaskFlowCard> {
       ].contains(initialStatus);
       _viewState.initialized = true;
     }
+    _scheduleVisibilitySync();
+  }
+
+  @override
+  void didUpdateWidget(covariant TaskFlowCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.viewState != widget.viewState && widget.viewState != null) {
+      _viewState = widget.viewState!;
+      if (!_viewState.initialized) {
+        final initialStatus = ref
+                .read(taskFlowExecutionsProvider)
+                .where((execution) => execution.id == widget.execution.id)
+                .firstOrNull
+                ?.status ??
+            widget.execution.status;
+        _expanded = [
+          FlowExecutionStatus.failed,
+          FlowExecutionStatus.interrupted,
+        ].contains(initialStatus);
+        _viewState.initialized = true;
+      }
+    }
+    _scheduleVisibilitySync();
+  }
+
+  @override
+  void dispose() {
+    final container = _providerContainer;
+    final executionId = widget.execution.id;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      try {
+        setTaskResultVisibility(
+          container,
+          NotificationSource.taskFlow,
+          executionId,
+          visible: false,
+        );
+      } catch (_) {
+        // The provider scope may end with the card's frame.
+      }
+    });
+    super.dispose();
   }
 
   @override
@@ -139,45 +221,57 @@ class _TaskFlowCardState extends ConsumerState<TaskFlowCard> {
     final done = subTasks
         .where((step) => step.outcome == FlowStepOutcome.succeeded)
         .length;
-    return TaskSummary(
-      title: execution.flowName,
-      category: strings.taskFlowCardTag,
-      categoryIcon: Icons.account_tree,
-      state: state,
-      status: state == TaskStateStyle.queued
-          ? strings.taskFlowCardQueued
-          : _executionLabel(execution.status, strings),
-      createdAt: execution.createdAt,
-      now: widget.now,
-      expanded: _expanded,
-      isUnread: widget.isUnread,
-      onToggle: () => setState(() => _expanded = !_expanded),
-      progress: subTasks.isEmpty ? null : done / subTasks.length,
-      progressLabel: '$done / ${subTasks.length}',
-      metadata: _progressText(subTasks, strings),
-      quickAction: canRetry
-          ? IconButton(
-              tooltip: strings.taskFlowCardRetryAsNew,
-              onPressed: () =>
-                  _ExpandedContent._confirmRetry(context, ref, execution.id),
-              icon: Icon(Icons.refresh,
-                  color: Theme.of(context).colorScheme.primary),
-            )
-          : null,
-      error: execution.error == null ? null : _safeFlowError(execution.error!),
-      children: [
-        if (_expanded) ...[
-          const Divider(height: 1, indent: 12, endIndent: 12),
-          _ExpandedContent(
-            subTasks: subTasks,
-            executionId: execution.id,
-            executionStatus: execution.status,
-            taskListViewportHeight: widget.taskListViewportHeight,
-            catCatchCardViewStates: _catCatchCardViewStates,
-            now: widget.now,
-          ),
+    return VisibilityDetector(
+      key: _visibilityKey,
+      onVisibilityChanged: (info) {
+        if (!mounted) return;
+        _visibleFraction = info.visibleFraction;
+        _syncTaskResultVisibility();
+      },
+      child: TaskSummary(
+        title: execution.flowName,
+        category: strings.taskFlowCardTag,
+        categoryIcon: Icons.account_tree,
+        state: state,
+        status: state == TaskStateStyle.queued
+            ? strings.taskFlowCardQueued
+            : _executionLabel(execution.status, strings),
+        createdAt: execution.createdAt,
+        now: widget.now,
+        expanded: _expanded,
+        isUnread: widget.isUnread,
+        onToggle: () {
+          setState(() => _expanded = !_expanded);
+          _scheduleVisibilitySync();
+        },
+        progress: subTasks.isEmpty ? null : done / subTasks.length,
+        progressLabel: '$done / ${subTasks.length}',
+        metadata: _progressText(subTasks, strings),
+        quickAction: canRetry
+            ? IconButton(
+                tooltip: strings.taskFlowCardRetryAsNew,
+                onPressed: () =>
+                    _ExpandedContent._confirmRetry(context, ref, execution.id),
+                icon: Icon(Icons.refresh,
+                    color: Theme.of(context).colorScheme.primary),
+              )
+            : null,
+        error:
+            execution.error == null ? null : _safeFlowError(execution.error!),
+        children: [
+          if (_expanded) ...[
+            const Divider(height: 1, indent: 12, endIndent: 12),
+            _ExpandedContent(
+              subTasks: subTasks,
+              executionId: execution.id,
+              executionStatus: execution.status,
+              taskListViewportHeight: widget.taskListViewportHeight,
+              catCatchCardViewStates: _catCatchCardViewStates,
+              now: widget.now,
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 

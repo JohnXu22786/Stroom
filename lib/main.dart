@@ -159,7 +159,6 @@ final catcatchStartupProvider = FutureProvider<void>((ref) async {
       NotificationSource.catCatch: ref
           .read(catcatchTasksProvider)
           .where((task) =>
-              !task.isGroupTask &&
               task.groupParentId == null &&
               task.metadata[flowTaskExecutionIdKey]?.isNotEmpty != true &&
               task.metadata[flowTemporaryExecutionIdKey]?.isNotEmpty != true &&
