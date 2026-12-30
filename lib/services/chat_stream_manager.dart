@@ -84,11 +84,11 @@ class ChatStreamManager {
   final Map<String, Map<Object, String>> _streamPageOwners = {};
 
   // ── Throttle constants ──
-  static const Duration _textThrottle = Duration(milliseconds: 200); // 5次/秒
+  static const Duration _textThrottle = Duration(milliseconds: 32);
   static const Duration _reasoningThrottle = Duration(milliseconds: 200);
 
   /// Public constant for testing / verification.
-  static const int textThrottleMs = 200;
+  static const int textThrottleMs = 32;
 
   // ── Periodic persistence interval ──
   static const Duration _persistInterval = Duration(seconds: 5);
@@ -372,6 +372,8 @@ class ChatStreamManager {
       if (existing.cancelledByUser) {
         existing.persistTimer?.cancel();
         existing.persistTimer = null;
+        existing.textFlushTimer?.cancel();
+        existing.textFlushTimer = null;
         _streams.remove(convId);
         // Fall through to start a new stream below.
       } else {
@@ -746,6 +748,11 @@ class ChatStreamManager {
       // Stop periodic persistence
       state.persistTimer?.cancel();
       state.persistTimer = null;
+      state.textFlushTimer?.cancel();
+      state.textFlushTimer = null;
+      if (identical(_streams[convId], state)) {
+        this._flushTextDelta(state, convId);
+      }
 
       // Materialize the current text chunk once, then reuse this snapshot for
       // both the final provider flush and result/persistence construction.
@@ -846,6 +853,8 @@ class ChatStreamManager {
     if (state != null) {
       state.persistTimer?.cancel();
       state.persistTimer = null;
+      state.textFlushTimer?.cancel();
+      state.textFlushTimer = null;
       state.cancelByUser();
       _streams.remove(convId);
       state.resultCompleter = null;
@@ -864,6 +873,8 @@ class ChatStreamManager {
     for (final s in _streams.values) {
       s.persistTimer?.cancel();
       s.persistTimer = null;
+      s.textFlushTimer?.cancel();
+      s.textFlushTimer = null;
     }
     _streams.clear();
     _setProvider(streamingConversationsProvider, <String>{});

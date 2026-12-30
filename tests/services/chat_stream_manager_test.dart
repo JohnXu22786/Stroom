@@ -16,7 +16,11 @@ import 'package:stroom/services/chat_service.dart';
 import 'package:stroom/services/chat_stream_manager.dart';
 import 'package:stroom/providers/chat_manager_provider.dart';
 import 'package:stroom/providers/chat_stream_provider.dart'
-    show streamingReasoningAppendProvider, streamingHasFirstTokenProvider;
+    show
+        streamingReasoningAppendProvider,
+        streamingHasFirstTokenProvider,
+        streamingTextAppendProvider,
+        StreamingTextAppend;
 part 'chat_stream_manager_test_p1.dart';
 part 'chat_stream_manager_test_p2.dart';
 part 'chat_stream_manager_test_p3.dart';

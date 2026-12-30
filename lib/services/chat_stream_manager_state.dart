@@ -910,6 +910,7 @@ class _ConversationStreamState {
 
   /// Periodic persistence timer
   Timer? persistTimer;
+  Timer? textFlushTimer;
 
   /// Completer used to return the same future for duplicate startStreaming
   /// calls on the same conversation.
