@@ -181,8 +181,15 @@ class ContextManager {
 /// 工具结果发送渲染（对齐协议层 rebuildToolResultText）：
 /// compacted → 占位；completed → [kToolOutputMaxChars] 字符截断
 /// （[toolOutputMaxChars] 为 0/负数时不截断，与协议层一致）；
+/// 已保存的 load_skill 快照始终按原始完整载荷估算；
 /// 其余 → 中断占位。
 String _renderToolResult(ToolCallData tc, [int? toolOutputMaxChars]) {
+  if (tc.status == ToolCallStatus.completed &&
+      tc.name == 'load_skill' &&
+      tc.loadedSkillId != null &&
+      tc.skillContentSnapshot != null) {
+    return tc.skillContentSnapshot!;
+  }
   if (tc.compactedAt != null) {
     return kCompactedToolResultPlaceholder;
   }

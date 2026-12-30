@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/models/chat_message.dart';
 import 'package:stroom/models/tool_call.dart';
 import 'package:stroom/services/chat_protocol.dart';
+import 'package:stroom/services/context_manager.dart';
 import 'package:stroom/services/skill_tool_service.dart';
 
 String _flattenStrings(Object? value) {
@@ -142,6 +143,55 @@ void main() {
     );
     expect(jsonEncode(redacted), isNot(contains('Take notes privately.')));
     expect(jsonEncode(redacted), contains('[skill content redacted]'));
+  });
+
+  test('compaction and output limits preserve an automatic skill snapshot', () {
+    const snapshot =
+        '<skill_content id="meeting" name="Meeting">\nTake notes privately.\n</skill_content>';
+    final compactedToolCall = ToolCallData(
+      id: 'load-1',
+      name: 'load_skill',
+      arguments: const {'id': 'meeting'},
+      status: ToolCallStatus.completed,
+      result: SkillToolService.historySafeResult('Take notes privately.'),
+      loadedSkillId: 'meeting',
+      loadedSkillName: 'Meeting',
+      skillContentSnapshot: snapshot,
+      compactedAt: DateTime(2026),
+    );
+    final toolCall = ToolCallData(
+      id: compactedToolCall.id,
+      name: compactedToolCall.name,
+      arguments: compactedToolCall.arguments,
+      status: compactedToolCall.status,
+      result: compactedToolCall.result,
+      loadedSkillId: compactedToolCall.loadedSkillId,
+      loadedSkillName: compactedToolCall.loadedSkillName,
+      skillContentSnapshot: snapshot,
+    );
+
+    expect(rebuildToolResultText(compactedToolCall, maxChars: 8), snapshot);
+    final regularTool = ToolCallData(
+      id: compactedToolCall.id,
+      name: 'web_search',
+      arguments: compactedToolCall.arguments,
+      status: compactedToolCall.status,
+      result: compactedToolCall.result,
+      compactedAt: compactedToolCall.compactedAt,
+    );
+    expect(rebuildToolResultText(regularTool), kCompactedToolResultPlaceholder);
+    expect(
+      ContextManager.estimateHistoryTokens([
+        ChatMessage(
+          role: 'assistant',
+          content: '',
+          toolCalls: [compactedToolCall],
+        ),
+      ]),
+      ContextManager.estimateHistoryTokens([
+        ChatMessage(role: 'assistant', content: '', toolCalls: [toolCall]),
+      ]),
+    );
   });
 
   test('manual receipts precede text without shifting automatic calls', () {
