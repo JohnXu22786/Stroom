@@ -17,6 +17,7 @@ final shownIds = <int>[];
 final cancelledIds = <int>[];
 final shownNotifications = <Map>[];
 Map? initializationSettings;
+bool failNextShow = false;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -26,6 +27,7 @@ void main() {
     cancelledIds.clear();
     shownNotifications.clear();
     initializationSettings = null;
+    failNextShow = false;
     NotificationService().updateLocaleOverride(null);
     SharedPreferences.setMockInitialValues({'notifications_enabled': true});
 
@@ -40,6 +42,10 @@ void main() {
           return true;
         }
         if (call.method == 'show') {
+          if (failNextShow) {
+            failNextShow = false;
+            throw StateError('mock notification display failure');
+          }
           final args = call.arguments as Map;
           shownIds.add(args['id'] as int);
           shownNotifications.add(args);
@@ -104,9 +110,8 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
-  test(
-      'task completion notifications use strictly increasing positive IDs '
-      '(no hashCode collisions, no negative IDs)', () async {
+  test('system delivery deduplicates stable events and reserves positive IDs',
+      () async {
     final service = NotificationService();
     await service.initialize();
 
@@ -133,13 +138,12 @@ void main() {
       error: '网络超时',
     );
 
-    expect(shownIds.length, 3);
+    expect(shownIds.length, 2);
     expect(
       shownIds[1],
       greaterThan(shownIds[0]),
       reason: '同一任务的通知 ID 也必须递增，不能互相覆盖',
     );
-    expect(shownIds[2], greaterThan(shownIds[1]));
     expect(
       shownIds.every((id) => id > 0),
       isTrue,
@@ -210,7 +214,7 @@ void main() {
       final links = jsonDecode(
         prefs.getString('system_notification_event_ids_v1')!,
       ) as Map;
-      final id = links['cancel-task:completed:400'] as int;
+      final id = links['backgroundTask:cancel-task:completed:400'] as int;
 
       await service.cancelSystemNotificationForEvent(
         'cancel-task:completed:400',
@@ -238,7 +242,7 @@ void main() {
   });
 
   test(
-    'system notifications localize app text and preserve task data',
+    'system notifications localize generic text and serialize typed targets',
     () async {
       final service = NotificationService();
       await service.initialize();
@@ -260,19 +264,212 @@ void main() {
       );
 
       expect(shownNotifications, hasLength(2));
-      expect(shownNotifications[0]['title'], 'Task completed: OCR');
-      expect(shownNotifications[0]['body'], 'OCR report completed');
+      expect(shownNotifications[0]['title'], 'Task Completion Notifications');
+      expect(shownNotifications[0]['body'], 'New notifications');
       final englishTap = jsonDecode(shownNotifications[0]['payload'] as String);
       expect(englishTap['eventId'], isA<String>());
       expect(englishTap['taskId'], 'task-en');
-      expect(shownNotifications[1]['title'], '任务失败：OCR');
-      expect(shownNotifications[1]['body'], '识别报告 失败：未知错误');
+      expect(englishTap['source'], 'backgroundTask');
+      expect(englishTap['targetId'], 'task-en');
+      expect(shownNotifications[1]['title'], '任务完成通知');
+      expect(shownNotifications[1]['body'], '有新通知');
       final chineseTap = jsonDecode(shownNotifications[1]['payload'] as String);
       expect(chineseTap['eventId'], isA<String>());
       expect(chineseTap['taskId'], 'task-zh');
+      expect(chineseTap['source'], 'backgroundTask');
+      expect(shownNotifications[0]['body'], isNot(contains('OCR report')));
+      expect(shownNotifications[1]['body'], isNot(contains('识别报告')));
       expect(shownNotifications[1]['body'], isNot(contains('provider error')));
     },
   );
+
+  test('typed producers keep same event IDs isolated by source', () async {
+    final service = NotificationService();
+    await service.initialize();
+    await service.showNotification(
+      source: NotificationSource.backgroundTask,
+      targetId: 'shared-id',
+      title: 'Private task name',
+      typeLabel: 'Private OCR label',
+      success: true,
+      eventId: 'same-event',
+    );
+    await service.showNotification(
+      source: NotificationSource.conversation,
+      targetId: 'shared-id',
+      resultId: 'run-2',
+      title: 'Private conversation name',
+      typeLabel: 'Private conversation label',
+      success: true,
+      eventId: 'same-event',
+    );
+
+    expect(shownNotifications, hasLength(2));
+    final taskTap = jsonDecode(shownNotifications[0]['payload'] as String);
+    final conversationTap =
+        jsonDecode(shownNotifications[1]['payload'] as String);
+    expect(taskTap['source'], 'backgroundTask');
+    expect(conversationTap['source'], 'conversation');
+    expect(conversationTap['targetId'], 'shared-id');
+    expect(conversationTap['resultId'], 'run-2');
+    expect(
+        shownNotifications.every((item) =>
+            !item['title'].toString().contains('Private') &&
+            !item['body'].toString().contains('Private')),
+        isTrue);
+  });
+
+  test('background OS delivery survives inbox persistence failure', () async {
+    TestWidgetsFlutterBinding.ensureInitialized()
+        .handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    SharedPreferences.setMockInitialValues({
+      'notifications_enabled': true,
+      'in_app_notifications_enabled': true,
+    });
+    final service = NotificationService();
+    await service.initialize();
+    service.onNotificationEvent =
+        (payload, announce) async => NotificationEventResult.persistenceFailed;
+
+    await service.showTaskCompletionNotification(
+      taskId: 'background-storage-failure',
+      title: 'Private result name',
+      typeLabel: 'OCR',
+      success: true,
+      eventId: 'storage-failure-event',
+    );
+
+    expect(shownNotifications, hasLength(1));
+    expect(shownNotifications.single['body'], 'New notifications');
+  });
+
+  test('background OS delivery works before the inbox callback is attached',
+      () async {
+    TestWidgetsFlutterBinding.ensureInitialized()
+        .handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    SharedPreferences.setMockInitialValues({
+      'notifications_enabled': true,
+      'in_app_notifications_enabled': true,
+    });
+    final service = NotificationService()..onNotificationEvent = null;
+    await service.initialize();
+
+    await service.showTaskCompletionNotification(
+      taskId: 'early-background-task',
+      title: 'Private result',
+      typeLabel: 'OCR',
+      success: true,
+    );
+
+    expect(shownNotifications, hasLength(1));
+  });
+
+  test('foreground persistence failure does not duplicate to the OS', () async {
+    TestWidgetsFlutterBinding.ensureInitialized()
+        .handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    SharedPreferences.setMockInitialValues({
+      'notifications_enabled': true,
+      'in_app_notifications_enabled': true,
+    });
+    final service = NotificationService();
+    await service.initialize();
+    service.onNotificationEvent =
+        (payload, announce) async => NotificationEventResult.persistenceFailed;
+
+    await service.showTaskCompletionNotification(
+      taskId: 'foreground-storage-failure',
+      title: 'Private result name',
+      typeLabel: 'OCR',
+      success: true,
+      eventId: 'foreground-storage-event',
+    );
+
+    expect(shownNotifications, isEmpty);
+  });
+
+  test('failed OS display releases its dedup claim for retry', () async {
+    final service = NotificationService();
+    await service.initialize();
+    failNextShow = true;
+
+    await service.showTaskCompletionNotification(
+      taskId: 'retry-task',
+      title: 'Private result',
+      typeLabel: 'OCR',
+      success: true,
+      eventId: 'retry-event',
+    );
+    await service.showTaskCompletionNotification(
+      taskId: 'retry-task',
+      title: 'Private result',
+      typeLabel: 'OCR',
+      success: true,
+      eventId: 'retry-event',
+    );
+
+    expect(shownIds, hasLength(1));
+    final prefs = await SharedPreferences.getInstance();
+    final links = jsonDecode(
+      prefs.getString('system_notification_event_ids_v1')!,
+    ) as Map;
+    expect(links['backgroundTask:retry-event'], shownIds.single);
+  });
+
+  test('duplicate inbox event can retry a failed background OS delivery',
+      () async {
+    TestWidgetsFlutterBinding.ensureInitialized()
+        .handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    SharedPreferences.setMockInitialValues({
+      'notifications_enabled': true,
+      'in_app_notifications_enabled': true,
+    });
+    final service = NotificationService();
+    await service.initialize();
+    var eventStored = false;
+    service.onNotificationEvent = (payload, announce) async {
+      if (eventStored) return NotificationEventResult.duplicate;
+      eventStored = true;
+      return NotificationEventResult.stored;
+    };
+    failNextShow = true;
+
+    for (var attempt = 0; attempt < 2; attempt++) {
+      await service.showTaskCompletionNotification(
+        taskId: 'inbox-retry-task',
+        title: 'Private result',
+        typeLabel: 'OCR',
+        success: true,
+        eventId: 'inbox-retry-event',
+      );
+    }
+
+    expect(shownIds, hasLength(1));
+  });
+
+  test('cold tap stays pending until typed navigation accepts it', () async {
+    final service = NotificationService();
+    var attempts = 0;
+    NotificationTapTarget? target;
+    service.onNotificationTap = (value) async {
+      attempts++;
+      target = value;
+      return attempts > 1;
+    };
+    service.dispatchNotificationTapForTesting(jsonEncode({
+      'eventId': 'conversation-event',
+      'source': 'conversation',
+      'targetId': 'conversation-42',
+      'resultId': 'result-7',
+    }));
+    await Future<void>.delayed(Duration.zero);
+    expect(attempts, 1);
+    expect(target?.source, NotificationSource.conversation);
+    expect(target?.targetId, 'conversation-42');
+
+    await service.retryPendingNotificationTap();
+
+    expect(attempts, 2);
+  });
 
   test(
     'foreground in-app events are persisted without OS duplicates',
@@ -287,9 +484,10 @@ void main() {
       await service.initialize();
       NotificationPayload? delivered;
       var announced = false;
-      service.onNotificationEvent = (payload, announce) {
+      service.onNotificationEvent = (payload, announce) async {
         delivered = payload;
         announced = announce;
+        return NotificationEventResult.stored;
       };
 
       await service.showTaskCompletionNotification(

@@ -148,6 +148,75 @@ void main() {
     expect(find.text('OCR ready'), findsNothing);
   });
 
+  testWidgets('same event IDs from different sources render distinct rows', (
+    tester,
+  ) async {
+    final container = await _pumpOverlay(tester);
+    await _announce(
+      tester,
+      container,
+      _payload('shared-event', 'Background task'),
+    );
+    await _announce(
+      tester,
+      container,
+      NotificationPayload(
+        eventId: 'shared-event',
+        source: NotificationSource.conversation,
+        targetId: 'conversation-1',
+        type: NotificationType.taskCompleted,
+        title: 'Conversation result',
+        typeLabel: 'Conversation',
+        createdAt: DateTime.utc(2026, 2, 1).add(const Duration(seconds: 1)),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byIcon(Icons.notifications_active));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Background task'), findsOneWidget);
+    expect(find.text('Conversation result'), findsOneWidget);
+    expect(find.text('Read'), findsNWidgets(2));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('typed inbox actions use the navigation resolver',
+      (tester) async {
+    final container = await _pumpOverlay(tester);
+    NotificationTapTarget? resolvedTarget;
+    NotificationService().onNotificationTap = (target) async {
+      resolvedTarget = target;
+      return true;
+    };
+    addTearDown(() => NotificationService().onNotificationTap = null);
+    await _announce(
+      tester,
+      container,
+      NotificationPayload(
+        eventId: 'conversation-open',
+        source: NotificationSource.conversation,
+        targetId: 'conversation-9',
+        resultId: 'run-4',
+        type: NotificationType.taskCompleted,
+        title: 'Conversation complete',
+        typeLabel: 'Conversation',
+        createdAt: DateTime.utc(2026, 2, 1),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byIcon(Icons.notifications_active));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open task'));
+    await tester.pumpAndSettle();
+
+    expect(resolvedTarget?.source, NotificationSource.conversation);
+    expect(resolvedTarget?.targetId, 'conversation-9');
+    expect(resolvedTarget?.resultId, 'run-4');
+    expect(container.read(notificationInboxProvider), isEmpty);
+  });
+
   testWidgets('ball draws arrival status then fades back to bell and badge', (
     tester,
   ) async {
@@ -479,7 +548,8 @@ void main() {
       final sourceTitleLeft = tester.getRect(sourceTitle).left;
       final sourceTitleY = tester.getCenter(sourceTitle).dy;
       final sourceAction = find.byKey(
-        ValueKey('notification-read-collapse-anchor:${multi ? 2 : 1}'),
+        ValueKey(
+            'notification-read-backgroundTask:collapse-anchor:${multi ? 2 : 1}'),
       );
       final sourceActionY = tester.getCenter(sourceAction).dy;
       await tester.tap(find.byIcon(Icons.keyboard_arrow_up));

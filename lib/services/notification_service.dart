@@ -53,7 +53,8 @@ class NotificationService {
   bool _initialized = false;
   Locale? _localeOverride;
   NotificationTapTarget? _pendingNotificationTap;
-  void Function(NotificationTapTarget target)? _notificationTapHandler;
+  NotificationNavigationResolver? _notificationTapHandler;
+  bool _pendingTapDelivery = false;
 
   /// Keeps service strings in sync with the app's selected locale.
   void updateLocaleOverride(Locale? locale) => _localeOverride = locale;
@@ -121,16 +122,47 @@ class NotificationService {
 
   /// Receives every in-app-enabled event for persistence. [announce] is true
   /// only when the app was visible at completion time.
-  void Function(NotificationPayload payload, bool announce)?
-      onNotificationEvent;
+  FutureOr<NotificationEventResult> Function(
+    NotificationPayload payload,
+    bool announce,
+  )? onNotificationEvent;
 
-  set onNotificationTap(void Function(NotificationTapTarget target)? handler) {
+  set onNotificationTap(
+    NotificationNavigationResolver? handler,
+  ) {
     _notificationTapHandler = handler;
-    final pending = _pendingNotificationTap;
-    if (handler != null && pending != null) {
-      _pendingNotificationTap = null;
-      handler(pending);
+    if (handler != null) unawaited(retryPendingNotificationTap());
+  }
+
+  /// Retries a cold-start tap until the app accepts its navigation target.
+  Future<void> retryPendingNotificationTap() async {
+    final target = _pendingNotificationTap;
+    final handler = _notificationTapHandler;
+    if (target == null || handler == null || _pendingTapDelivery) return;
+    _pendingTapDelivery = true;
+    try {
+      if (await resolveNotificationTarget(target) &&
+          identical(_pendingNotificationTap, target)) {
+        _pendingNotificationTap = null;
+      }
+    } catch (error) {
+      debugPrint(
+          '[NotificationService] Could not route notification tap: $error');
+    } finally {
+      _pendingTapDelivery = false;
+      if (_pendingNotificationTap != null &&
+          !identical(_pendingNotificationTap, target)) {
+        unawaited(retryPendingNotificationTap());
+      }
     }
+  }
+
+  /// Invokes the app's typed destination resolver for OS and inbox actions.
+  /// `false` means no destination accepted the target, so it stays unread.
+  Future<bool> resolveNotificationTarget(NotificationTapTarget target) async {
+    final resolver = _notificationTapHandler;
+    if (resolver == null) return false;
+    return await resolver(target);
   }
 
   // ========================================================================
@@ -325,6 +357,33 @@ class NotificationService {
     String? error,
     String? eventId,
     DateTime? occurredAt,
+  }) =>
+      showNotification(
+        source: NotificationSource.backgroundTask,
+        targetId: taskId,
+        // Background task IDs are unique per run and remain stable on restore.
+        eventId: eventId ??
+            '${NotificationSource.backgroundTask.name}:$taskId:${success ? "completed" : "failed"}',
+        title: title,
+        typeLabel: typeLabel,
+        success: success,
+        error: error,
+        occurredAt: occurredAt,
+      );
+
+  /// Shared notification entry point for typed event producers.
+  ///
+  /// [eventId] must be stable for one run/result and unique for later runs.
+  Future<void> showNotification({
+    required NotificationSource source,
+    required String targetId,
+    required String eventId,
+    String? resultId,
+    required String title,
+    required String typeLabel,
+    required bool success,
+    String? error,
+    DateTime? occurredAt,
   }) async {
     final inAppEnabled = await isInAppEnabled;
     final systemEnabled = await isEnabled;
@@ -332,9 +391,10 @@ class NotificationService {
 
     final eventTime = occurredAt ?? DateTime.now();
     final payload = NotificationPayload(
-      eventId: eventId ??
-          '$taskId:${success ? "completed" : "failed"}:${eventTime.microsecondsSinceEpoch}',
-      taskId: taskId,
+      eventId: eventId,
+      source: source,
+      targetId: targetId,
+      resultId: resultId,
       type: success
           ? NotificationType.taskCompleted
           : NotificationType.taskFailed,
@@ -347,8 +407,22 @@ class NotificationService {
     final foreground =
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     if (inAppEnabled) {
-      onNotificationEvent?.call(payload, foreground);
-      if (foreground) onInAppNotification?.call(payload);
+      final result = await onNotificationEvent?.call(payload, foreground) ??
+          NotificationEventResult.persistenceFailed;
+      if (result == NotificationEventResult.duplicate) {
+        if (!foreground && systemEnabled)
+          await _showSystemNotification(payload);
+        return;
+      }
+      if (foreground && result == NotificationEventResult.stored) {
+        onInAppNotification?.call(payload);
+      }
+      if (result == NotificationEventResult.persistenceFailed &&
+          !foreground &&
+          systemEnabled) {
+        await _showSystemNotification(payload);
+        return;
+      }
     }
     if ((!foreground || !inAppEnabled) && systemEnabled) {
       // Background and minimized apps only use the OS channel. Foreground
@@ -360,6 +434,7 @@ class NotificationService {
   Future<void> _showSystemNotification(NotificationPayload payload) async {
     if (_plugin == null || !_initialized) return;
 
+    int? reservedNotificationId;
     try {
       final strings = appLocalizationsForLocale(_localeOverride);
       final androidDetails = AndroidNotificationDetails(
@@ -387,23 +462,30 @@ class NotificationService {
         windows: const WindowsNotificationDetails(),
       );
 
-      final title = payload.success
-          ? strings.notificationTaskCompletedTitle(payload.typeLabel)
-          : strings.notificationTaskFailedTitle(payload.typeLabel);
-      // Keep local paths and URLs out of notification centre and lock screens.
-      final displayTitle = payload.title.contains(RegExp(r'[/\\]'))
-          ? payload.typeLabel
-          : payload.title;
-      final body = payload.success
-          ? strings.notificationTaskCompletedBody(displayTitle)
-          : strings.notificationTaskFailedBody(
-              displayTitle,
-              strings.notificationUnknownError,
-            );
+      final title = strings.notificationSettingsTaskCompleteTitle;
+      // The OS surface is visible on lock screens. Keep it generic and never
+      // include task names, result paths, or errors from the event payload.
+      final body = strings.notificationInboxNewItems;
 
       // Persist each ID before showing it so a quick process restart cannot
       // reuse an ID that is still present in the system notification tray.
       final notificationId = await _reserveNotificationId();
+      reservedNotificationId = notificationId;
+      final claimed = await _updateSystemNotificationEventMap<bool>(
+        (eventIds) {
+          if (eventIds.containsKey(payload.identityKey) ||
+              (payload.source == NotificationSource.backgroundTask &&
+                  eventIds.containsKey(payload.eventId))) {
+            return false;
+          }
+          eventIds[payload.identityKey] = notificationId;
+          while (eventIds.length > 100) {
+            eventIds.remove(eventIds.keys.first);
+          }
+          return true;
+        },
+      );
+      if (!claimed) return;
       await _plugin!.show(
         id: notificationId,
         title: title,
@@ -411,22 +493,24 @@ class NotificationService {
         notificationDetails: details,
         payload: jsonEncode({
           'eventId': payload.eventId,
+          'source': payload.source.name,
+          'targetId': payload.targetId,
+          'resultId': payload.resultId,
+          // Keep this field for older application builds that read taskId.
           'taskId': payload.taskId,
         }),
       );
+    } catch (e) {
+      // A failed OS call must not permanently suppress a later retry.
       try {
         await _updateSystemNotificationEventMap<void>((eventIds) {
-          eventIds[payload.eventId] = notificationId;
-          while (eventIds.length > 100) {
-            eventIds.remove(eventIds.keys.first);
+          if (eventIds[payload.identityKey] == reservedNotificationId) {
+            eventIds.remove(payload.identityKey);
           }
         });
-      } catch (error) {
-        debugPrint(
-          '[NotificationService] Could not retain system notification link: $error',
-        );
+      } catch (_) {
+        // Keep the original display error as the useful diagnostic.
       }
-    } catch (e) {
       debugPrint(
         '[NotificationService] Failed to show system notification: $e',
       );
@@ -466,11 +550,29 @@ class NotificationService {
     if (payload != null) _dispatchNotificationTap(payload);
   }
 
+  @visibleForTesting
+  void dispatchNotificationTapForTesting(String payload) =>
+      _dispatchNotificationTap(payload);
+
   /// Cancels the OS notification associated with an event when its in-app row
   /// is read or removed. An already dismissed notification is harmless.
   Future<void> cancelSystemNotificationForEvent(String eventId) async {
+    await cancelSystemNotificationForIdentity(
+      NotificationSource.backgroundTask,
+      eventId,
+    );
+  }
+
+  Future<void> cancelSystemNotificationForIdentity(
+    NotificationSource source,
+    String eventId,
+  ) async {
     final notificationId = await _updateSystemNotificationEventMap<int?>(
-      (eventIds) => eventIds.remove(eventId),
+      (eventIds) =>
+          eventIds.remove('${source.name}:$eventId') ??
+          (source == NotificationSource.backgroundTask
+              ? eventIds.remove(eventId)
+              : null),
     );
     if (notificationId == null || _plugin == null || !_initialized) return;
     await _plugin!.cancel(id: notificationId);
@@ -523,21 +625,14 @@ class NotificationService {
     try {
       final decoded = jsonDecode(payload);
       target = decoded is Map
-          ? NotificationTapTarget(
-              eventId: decoded['eventId'] as String?,
-              taskId: decoded['taskId'] as String? ?? payload,
-            )
-          : NotificationTapTarget(taskId: payload);
+          ? NotificationTapTarget.fromJson(Map<String, dynamic>.from(decoded))
+          : NotificationTapTarget(targetId: payload);
     } catch (_) {
       // Older notifications stored just the task ID in their payload.
-      target = NotificationTapTarget(taskId: payload);
+      target = NotificationTapTarget(targetId: payload);
     }
-    final handler = _notificationTapHandler;
-    if (handler == null) {
-      _pendingNotificationTap = target;
-      return;
-    }
-    handler(target);
+    _pendingNotificationTap = target;
+    unawaited(retryPendingNotificationTap());
   }
 
   // ========================================================================
@@ -562,16 +657,60 @@ class NotificationService {
 
 enum NotificationType { taskCompleted, taskFailed }
 
+enum NotificationEventResult { stored, duplicate, persistenceFailed }
+
+/// Typed owners for notification destinations. New producers can add events
+/// without borrowing background task IDs or changing existing task routing.
+enum NotificationSource {
+  backgroundTask,
+  synthesis,
+  catCatch,
+  taskFlow,
+  conversation,
+  unknown,
+}
+
 class NotificationTapTarget {
   final String? eventId;
-  final String taskId;
+  final NotificationSource source;
+  final String targetId;
+  final String? resultId;
 
-  const NotificationTapTarget({this.eventId, required this.taskId});
+  const NotificationTapTarget({
+    this.eventId,
+    this.source = NotificationSource.backgroundTask,
+    required this.targetId,
+    this.resultId,
+  });
+
+  String get taskId => targetId;
+
+  factory NotificationTapTarget.fromJson(Map<String, dynamic> json) {
+    final sourceName = json['source'];
+    final source = sourceName == null
+        ? NotificationSource.backgroundTask
+        : NotificationSource.values.firstWhere(
+            (value) => value.name == sourceName,
+            orElse: () => NotificationSource.unknown,
+          );
+    return NotificationTapTarget(
+      eventId: json['eventId'] as String?,
+      source: source,
+      targetId: json['targetId'] as String? ?? json['taskId'] as String? ?? '',
+      resultId: json['resultId'] as String?,
+    );
+  }
 }
+
+typedef NotificationNavigationResolver = Future<bool> Function(
+  NotificationTapTarget target,
+);
 
 class NotificationPayload {
   final String eventId;
-  final String taskId;
+  final NotificationSource source;
+  final String targetId;
+  final String? resultId;
   final NotificationType type;
   final String title;
   final String typeLabel;
@@ -580,20 +719,31 @@ class NotificationPayload {
 
   const NotificationPayload({
     this.eventId = '',
-    required this.taskId,
+    String? taskId,
+    String? targetId,
+    this.resultId,
+    this.source = NotificationSource.backgroundTask,
     required this.type,
     required this.title,
     required this.typeLabel,
     this.error,
     this.createdAt,
-  });
+  }) : targetId = targetId ?? taskId ?? '';
+
+  /// Backwards-compatible accessor for background task producers and UI.
+  String get taskId => targetId;
 
   bool get success => type == NotificationType.taskCompleted;
+
+  String get identityKey => '${source.name}:$eventId';
 
   DateTime get timestamp => createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
 
   Map<String, Object?> toJson() => {
         'eventId': eventId,
+        'source': source.name,
+        'targetId': targetId,
+        'resultId': resultId,
         'taskId': taskId,
         'type': type.name,
         'title': title,
@@ -608,12 +758,21 @@ class NotificationPayload {
       orElse: () => throw const FormatException('Unknown notification type'),
     );
     final eventId = json['eventId'];
-    final taskId = json['taskId'];
+    final sourceName = json['source'];
+    final source = sourceName == null
+        ? NotificationSource.backgroundTask
+        : NotificationSource.values.firstWhere(
+            (value) => value.name == sourceName,
+            orElse: () => NotificationSource.unknown,
+          );
+    final targetId = json['targetId'] ?? json['taskId'];
+    final resultId = json['resultId'];
     final title = json['title'];
     final typeLabel = json['typeLabel'];
     final createdAt = json['createdAt'];
     if (eventId is! String ||
-        taskId is! String ||
+        targetId is! String ||
+        (resultId != null && resultId is! String) ||
         title is! String ||
         typeLabel is! String ||
         createdAt is! int) {
@@ -621,7 +780,9 @@ class NotificationPayload {
     }
     return NotificationPayload(
       eventId: eventId,
-      taskId: taskId,
+      source: source,
+      targetId: targetId,
+      resultId: resultId as String?,
       type: type,
       title: title,
       typeLabel: typeLabel,

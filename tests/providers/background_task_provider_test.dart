@@ -1052,6 +1052,7 @@ void main() {
               payload.type == NotificationType.taskFailed) {
             staleFailureNotifications++;
           }
+          return NotificationEventResult.stored;
         };
 
         final retryData = OcrRetrySnapshot.capture(images: []).toMap();
@@ -1163,6 +1164,7 @@ void main() {
                 payload.type == NotificationType.taskFailed) {
               staleFailureNotifications++;
             }
+            return NotificationEventResult.stored;
           };
 
           final retryData = OcrRetrySnapshot.capture(images: []).toMap();
@@ -19551,17 +19553,19 @@ void main() {
         Completer<NotificationPayload>(),
       ];
       notificationService.onNotificationEvent = (payload, _) {
-        if (payload.type != NotificationType.taskFailed) return;
-        if (payload.taskId == ocrTaskId && !ocrNotification.isCompleted) {
-          ocrNotification.complete(payload);
-        } else if (payload.taskId == asrTaskId) {
-          for (final notification in asrNotifications) {
-            if (!notification.isCompleted) {
-              notification.complete(payload);
-              break;
+        if (payload.type == NotificationType.taskFailed) {
+          if (payload.taskId == ocrTaskId && !ocrNotification.isCompleted) {
+            ocrNotification.complete(payload);
+          } else if (payload.taskId == asrTaskId) {
+            for (final notification in asrNotifications) {
+              if (!notification.isCompleted) {
+                notification.complete(payload);
+                break;
+              }
             }
           }
         }
+        return NotificationEventResult.stored;
       };
       final notifier = BackgroundTaskNotifier();
 
@@ -19644,6 +19648,7 @@ void main() {
               payload.type == NotificationType.taskFailed) {
             failureNotifications++;
           }
+          return NotificationEventResult.stored;
         };
         final notifier = BackgroundTaskNotifier();
         final writeStarted = Completer<void>();
@@ -19707,6 +19712,7 @@ void main() {
               payload.type == NotificationType.taskFailed) {
             failureNotifications++;
           }
+          return NotificationEventResult.stored;
         };
         final notifier = BackgroundTaskNotifier();
         final secondWriteStarted = Completer<void>();

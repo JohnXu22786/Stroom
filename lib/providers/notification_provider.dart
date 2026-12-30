@@ -50,8 +50,9 @@ class NotificationInboxNotifier
                     Map<String, dynamic>.from(row),
                   );
                   if (payload.eventId.isEmpty ||
-                      !eventIds.add(payload.eventId) ||
+                      !eventIds.add(payload.identityKey) ||
                       (validTaskIds != null &&
+                          payload.source == NotificationSource.backgroundTask &&
                           !validTaskIds.contains(payload.taskId))) {
                     continue;
                   }
@@ -65,63 +66,84 @@ class NotificationInboxNotifier
             // A damaged inbox must not block startup or task restoration.
           }
         }
-        state = List.unmodifiable(_newestFirst(restored));
-        if (restored.length !=
-            (encoded == null ? 0 : _decodedRowCount(encoded))) {
+        state = List.unmodifiable(_newestFirst(restored).take(100));
+        if (state.length != (encoded == null ? 0 : _decodedRowCount(encoded))) {
           await _persist(state);
         }
       });
 
-  Future<void> add(NotificationPayload payload) => _enqueue(() async {
-        if (payload.eventId.isEmpty ||
-            state.any((item) => item.eventId == payload.eventId)) {
-          return;
-        }
-        final next = List<NotificationPayload>.unmodifiable(
-          _newestFirst([payload, ...state]).take(100),
-        );
-        await _persist(next);
-        state = next;
-      });
+  Future<bool> add(NotificationPayload payload) async {
+    var accepted = false;
+    await _enqueue(() async {
+      if (payload.eventId.isEmpty ||
+          state.any((item) => item.identityKey == payload.identityKey)) {
+        return;
+      }
+      final next = List<NotificationPayload>.unmodifiable(
+        _newestFirst([payload, ...state]).take(100),
+      );
+      await _persist(next);
+      state = next;
+      accepted = true;
+    });
+    return accepted;
+  }
 
-  Future<void> markRead(String eventId) => _enqueue(() async {
-        final next = state.where((item) => item.eventId != eventId).toList();
+  Future<void> markRead(
+    String eventId, {
+    NotificationSource source = NotificationSource.backgroundTask,
+  }) =>
+      _enqueue(() async {
+        final removed = state
+            .where((item) => item.eventId == eventId && item.source == source)
+            .toList(growable: false);
+        if (removed.isEmpty) return;
+        final next = state.where((item) => !removed.contains(item)).toList();
         if (next.length == state.length) return;
         await _persist(next);
         state = List.unmodifiable(next);
-        await _cancelSystemNotifications([eventId]);
+        await _cancelSystemNotifications(removed);
       });
 
   Future<void> markAllRead() {
     // Snapshot at tap time, before waiting behind a pending arrival.
-    final ids = state.map((e) => e.eventId).toSet();
+    final ids = state.map((e) => e.identityKey).toSet();
     return _enqueue(() async {
       if (ids.isEmpty) return;
-      final next = state.where((e) => !ids.contains(e.eventId)).toList();
+      final removed = state.where((e) => ids.contains(e.identityKey)).toList();
+      final next = state.where((e) => !ids.contains(e.identityKey)).toList();
       await _persist(next);
       state = List.unmodifiable(next);
-      await _cancelSystemNotifications(ids);
+      await _cancelSystemNotifications(removed);
     });
   }
 
   Future<void> retainTaskIds(Set<String> validTaskIds) => _enqueue(() async {
         final next = state
-            .where((item) => validTaskIds.contains(item.taskId))
+            .where((item) =>
+                item.source != NotificationSource.backgroundTask ||
+                validTaskIds.contains(item.targetId))
             .toList(growable: false);
         if (next.length == state.length) return;
-        final removedEventIds = state
-            .where((item) => !validTaskIds.contains(item.taskId))
-            .map((item) => item.eventId)
-            .toList();
+        final removedEvents = state
+            .where((item) =>
+                item.source == NotificationSource.backgroundTask &&
+                !validTaskIds.contains(item.targetId))
+            .toList(growable: false);
         await _persist(next);
         state = List.unmodifiable(next);
-        await _cancelSystemNotifications(removedEventIds);
+        await _cancelSystemNotifications(removedEvents);
       });
 
-  Future<void> _cancelSystemNotifications(Iterable<String> eventIds) async {
-    for (final eventId in eventIds) {
+  Future<void> _cancelSystemNotifications(
+    Iterable<NotificationPayload> payloads,
+  ) async {
+    for (final payload in payloads) {
       try {
-        await NotificationService().cancelSystemNotificationForEvent(eventId);
+        await NotificationService().cancelSystemNotificationForIdentity(
+          payload.source,
+          payload.eventId,
+        );
       } catch (_) {
         // The inbox read state is authoritative even when an OS cancel fails.
       }

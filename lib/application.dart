@@ -123,46 +123,66 @@ class _ApplicationState extends ConsumerState<Application>
     }
 
     final notifications = NotificationService();
-    notifications.onNotificationEvent = (payload, announce) {
-      if (!mounted) return;
-      unawaited(
-        ref.read(notificationInboxProvider.notifier).add(payload).then((_) {
-          if (announce && mounted) {
-            final provider = notificationAnnouncementProvider.notifier;
-            ref.read(provider).state++;
-          }
-        }).catchError((error) {
-          debugPrint(
-            '[Application] Could not save in-app notification: $error',
-          );
-        }),
-      );
+    notifications.onNotificationEvent = (payload, announce) async {
+      if (!mounted) return NotificationEventResult.persistenceFailed;
+      try {
+        final accepted =
+            await ref.read(notificationInboxProvider.notifier).add(payload);
+        if (!accepted) return NotificationEventResult.duplicate;
+        if (announce && mounted) {
+          final provider = notificationAnnouncementProvider.notifier;
+          ref.read(provider).state++;
+        }
+        return NotificationEventResult.stored;
+      } catch (error) {
+        debugPrint('[Application] Could not save in-app notification: $error');
+        return NotificationEventResult.persistenceFailed;
+      }
     };
     notifications.onNotificationTap = _openSystemNotification;
   }
 
-  void _openSystemNotification(NotificationTapTarget target) {
-    if (!mounted) return;
+  Future<bool> _openSystemNotification(NotificationTapTarget target) async {
+    if (!mounted || target.source != NotificationSource.backgroundTask) {
+      return false;
+    }
+    final accepted = Completer<bool>();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) return;
+      if (!mounted) {
+        accepted.complete(false);
+        return;
+      }
       final navigator = _navigatorKey.currentState;
-      if (navigator == null) return;
+      if (navigator == null) {
+        accepted.complete(false);
+        return;
+      }
       try {
         unawaited(navigator.push<void>(
           MaterialPageRoute<void>(
-            builder: (_) => UnifiedTaskListPage(initialTaskId: target.taskId),
+            builder: (_) => UnifiedTaskListPage(initialTaskId: target.targetId),
           ),
         ));
+        accepted.complete(true);
         if (target.eventId != null) {
-          await ref
-              .read(notificationInboxProvider.notifier)
-              .markRead(target.eventId!);
+          try {
+            unawaited(ref
+                .read(notificationInboxProvider.notifier)
+                .markRead(target.eventId!, source: target.source)
+                .catchError((error) {
+              debugPrint('[Application] Could not read notification: $error');
+            }));
+          } catch (error) {
+            debugPrint('[Application] Could not read notification: $error');
+          }
         }
       } catch (error) {
         debugPrint('[Application] Could not open notification: $error');
+        accepted.complete(false);
       }
     });
     WidgetsBinding.instance.ensureVisualUpdate();
+    return accepted.future;
   }
 
   /// 「关闭即退出」模式下，确认对话框打开期间的重复关闭事件保护。
@@ -223,6 +243,7 @@ class _ApplicationState extends ConsumerState<Application>
   /// 启动页开始渐出（或测试中手动置位）后执行启动后任务。
   void _onStartupReady() {
     if (!mounted) return;
+    unawaited(NotificationService().retryPendingNotificationTap());
     _runPostStartupTasks();
   }
 
@@ -310,6 +331,7 @@ class _ApplicationState extends ConsumerState<Application>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
+    unawaited(NotificationService().retryPendingNotificationTap());
 
     // Android：回到前台时补武装保活看门狗。
     // 系统撤销「精确闹钟」权限会静默删除所有精确闹钟且不发广播，
