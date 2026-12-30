@@ -476,9 +476,15 @@ abstract interface class AiGatewayAccountManagement {
     Map<String, int> cookieDeadlines = const {},
     String? secret,
     bool traeCallbackIssued = false,
+    bool confirmSharedCredentialRotation = false,
   });
   Future<AiGatewayAccount> linkCredentialReference({
     required String accountId,
+    required String credentialRef,
+    required bool allowDifferentOrigin,
+  });
+  Future<AiGatewayAccount> createAccountWithCredentialReference({
+    required AiGatewayAccount account,
     required String credentialRef,
     required bool allowDifferentOrigin,
   });

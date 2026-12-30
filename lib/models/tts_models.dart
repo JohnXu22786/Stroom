@@ -841,7 +841,7 @@ class ProviderConfigItem {
         if (groupId != null) 'groupId': groupId,
         'host': host,
         'enabled': enabled,
-        'key': key,
+        if (credentialRef == null) 'key': key,
         if (credentialRef != null) 'credentialRef': credentialRef,
         'models': models.map((m) => m.toMap()).toList(),
         'typeConfig': typeConfig,
