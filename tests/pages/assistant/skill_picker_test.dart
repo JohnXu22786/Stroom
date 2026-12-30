@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -104,6 +105,59 @@ void main() {
     await tester.tap(find.text("Open picker"));
     await tester.pumpAndSettle();
     expect(find.text(kIntelligentUiSkillName), findsNothing);
+  });
+
+  testWidgets('skill picker popup uses clipped rounded menu surface', (
+    tester,
+  ) async {
+    // ignore: invalid_use_of_visible_for_testing_member
+    SharedPreferences.setMockInitialValues({});
+    await SkillLibrary.instance.create(name: 'Menu skill', body: 'Body');
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => Center(
+              child: FilledButton(
+                onPressed: () => SkillPicker.show(context, const []),
+                child: const Text('Open picker'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open picker'));
+    await tester.pumpAndSettle();
+    final popupButton = tester.widget<PopupMenuButton<String>>(
+      find.byType(PopupMenuButton<String>),
+    );
+    expect(popupButton.clipBehavior, Clip.antiAlias);
+
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('Manage skills'), findsOneWidget);
+    expect(
+      tester.widgetList<Material>(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Material && widget.clipBehavior == Clip.antiAlias,
+        ),
+      ),
+      isNotEmpty,
+    );
+    final itemRect = tester.getRect(find.text('Manage skills'));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: itemRect.topLeft + const Offset(1, 1));
+    await mouse.moveTo(itemRect.topLeft + const Offset(1, 1));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.longPressAt(itemRect.topLeft + const Offset(2, 2));
+    await tester.pumpAndSettle();
+    await mouse.removePointer();
   });
 
   testWidgets('locked IDs stay visible and cannot be changed', (tester) async {

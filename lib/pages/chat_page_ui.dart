@@ -233,6 +233,7 @@ extension _ChatPageUiExt on _ChatPageState {
                         Row(
                           children: [
                             PopupMenuButton<int>(
+                              clipBehavior: Clip.antiAlias,
                               tooltip: l.chatJumpMessages,
                               initialValue: roleFilter,
                               onSelected: selectRoleFilter,
@@ -2331,6 +2332,7 @@ extension _ChatPageUiExt on _ChatPageState {
           ),
           if (conversation == null)
             PopupMenuButton<String>(
+              clipBehavior: Clip.antiAlias,
               key: const ValueKey('chat-more'),
               tooltip: l.assistantMoreActions,
               iconColor: cs.primary,
