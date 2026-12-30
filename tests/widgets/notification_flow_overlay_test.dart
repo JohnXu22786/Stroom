@@ -34,6 +34,7 @@ Future<ProviderContainer> _pumpOverlay(
   Size? viewport,
   double textScale = 1,
   bool disableAnimations = false,
+  TextDirection textDirection = TextDirection.ltr,
   VoidCallback? onBackgroundTap,
   ProviderContainer? providerContainer,
 }) async {
@@ -65,12 +66,15 @@ Future<ProviderContainer> _pumpOverlay(
             textScaler: TextScaler.linear(textScale),
             disableAnimations: disableAnimations,
           ),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              child ?? const SizedBox.shrink(),
-              NotificationFlowOverlay(navigatorKey: navigatorKey),
-            ],
+          child: Directionality(
+            textDirection: textDirection,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                child ?? const SizedBox.shrink(),
+                NotificationFlowOverlay(navigatorKey: navigatorKey),
+              ],
+            ),
           ),
         ),
         home: Scaffold(
@@ -401,27 +405,16 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
       await tester.pumpAndSettle();
-      final sourceTitleCenters = [
-        find.text('Continuity title'),
-        find.text('Second continuity title'),
-      ]
-          .where((finder) => finder.evaluate().isNotEmpty)
-          .map(tester.getCenter)
-          .toList();
+      final sharedTitleText =
+          container.read(notificationInboxProvider).first.title;
       await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
       await tester.pump();
-      final sharedTitle = find.text(
-        find.text('Continuity title').evaluate().isNotEmpty
-            ? 'Continuity title'
-            : 'Second continuity title',
+      final sharedTitle = find.descendant(
+        of: find.byKey(const ValueKey('notification-collapse-target')),
+        matching: find.text(sharedTitleText),
       );
+      expect(sharedTitle, findsOneWidget);
       var previousTitleCenter = tester.getCenter(sharedTitle);
-      expect(
-        sourceTitleCenters.any(
-          (center) => (previousTitleCenter - center).distance < 40,
-        ),
-        isTrue,
-      );
 
       var previous = tester.getRect(
         find.byKey(const ValueKey('notification-surface-morph')),
@@ -448,11 +441,6 @@ void main() {
             .opacity;
         expect(sourceOpacity, inInclusiveRange(0, 1));
         expect(targetOpacity, closeTo(1, .001));
-        expect(
-          find.text('Continuity title').evaluate().length +
-              find.text('Second continuity title').evaluate().length,
-          1,
-        );
         final titleCenter = tester.getCenter(sharedTitle);
         expect((titleCenter - previousTitleCenter).distance, lessThan(30));
         previousTitleCenter = titleCenter;
@@ -461,6 +449,114 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
     }
+  });
+
+  testWidgets('collapse anchors its header and fades secondary content out',
+      (tester) async {
+    for (final multi in [false, true]) {
+      final container = await _pumpOverlay(
+        tester,
+        viewport: const Size(360, 720),
+      );
+      await _announce(
+        tester,
+        container,
+        _payload('collapse-anchor:1', 'Continuity title'),
+      );
+      if (multi) {
+        await _announce(
+          tester,
+          container,
+          _payload('collapse-anchor:2', 'Second continuity title'),
+        );
+      }
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
+      await tester.pumpAndSettle();
+
+      final titleText = multi ? 'Second continuity title' : 'Continuity title';
+      final sourceTitle = find.text(titleText).first;
+      final sourceTitleLeft = tester.getRect(sourceTitle).left;
+      final sourceAction = find.byKey(
+        ValueKey('notification-read-collapse-anchor:${multi ? 2 : 1}'),
+      );
+      final sourceActionY = tester.getCenter(sourceAction).dy;
+      await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
+      await tester.pump();
+
+      final morph = find.byKey(const ValueKey('notification-surface-morph'));
+      final sourceOpacity = tester
+          .widget<Opacity>(
+            find.byKey(const ValueKey('notification-collapse-source')),
+          )
+          .opacity;
+      expect(sourceOpacity, greaterThan(.9));
+
+      final title = find.text(titleText).last;
+      expect(find.text(titleText), findsAtLeastNWidgets(1));
+      expect((tester.getRect(title).left - sourceTitleLeft).abs(), lessThan(1));
+      if (multi) {
+        expect(
+          (tester.getCenter(sourceAction).dy - sourceActionY).abs(),
+          lessThan(4),
+        );
+      }
+
+      var previousOpacity = 1.0;
+      for (var frame = 0; frame < 24; frame++) {
+        await tester.pump(const Duration(milliseconds: 20));
+        final rect = tester.getRect(morph);
+        final status = tester.getRect(
+          find.byKey(const ValueKey('notification-island-status')),
+        );
+        expect(status.left, greaterThanOrEqualTo(rect.left));
+        expect(status.right, lessThanOrEqualTo(rect.right));
+        final opacity = tester
+            .widget<Opacity>(
+              find.byKey(const ValueKey('notification-collapse-source')),
+            )
+            .opacity;
+        expect(opacity, inInclusiveRange(0, 1));
+        expect(opacity, lessThanOrEqualTo(previousOpacity + .001));
+        previousOpacity = opacity;
+        expect(tester.takeException(), isNull);
+      }
+      expect(previousOpacity, lessThan(.001));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+    }
+  });
+
+  testWidgets('RTL collapse keeps the title anchored and status unclipped',
+      (tester) async {
+    final container = await _pumpOverlay(
+      tester,
+      viewport: const Size(360, 720),
+      textDirection: TextDirection.rtl,
+    );
+    await _announce(tester, container, _payload('rtl-collapse:1', 'RTL title'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
+    await tester.pumpAndSettle();
+
+    final sourceTitleRight = tester.getRect(find.text('RTL title').first).right;
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
+    final morph = find.byKey(const ValueKey('notification-surface-morph'));
+    await tester.pump();
+    final title = find.text('RTL title').last;
+    expect((tester.getRect(title).right - sourceTitleRight).abs(), lessThan(8));
+    for (var frame = 0; frame < 24; frame++) {
+      await tester.pump(const Duration(milliseconds: 20));
+      final rect = tester.getRect(morph);
+      final status = tester.getRect(
+        find.byKey(const ValueKey('notification-island-status')),
+      );
+      expect(status.left, greaterThanOrEqualTo(rect.left));
+      expect(status.right, lessThanOrEqualTo(rect.right));
+      expect(tester.takeException(), isNull);
+    }
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
   });
 
   testWidgets('a second arrival never overflows a narrow island',
@@ -736,6 +832,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getCenter(header), top);
     expect(tester.getCenter(footer), bottom);
+    await tester.tap(header);
+    for (var frame = 0; frame < 24; frame++) {
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(tester.takeException(), isNull);
+    }
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
