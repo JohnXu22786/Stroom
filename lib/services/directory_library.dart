@@ -635,26 +635,56 @@ class DirectoryLibrary<T extends FileRecord> {
         }
       });
 
-  Future<String> sourceVersion(String path) => _run((s) async =>
-      await _hasCompanion(s, path) ? await s.version('$path.txt') : '');
+  Future<String> sourceVersion(String path, {String? companionPath}) =>
+      _run((s) async {
+        if (companionPath != null) {
+          _validateCompanionPath(path, companionPath);
+          return await s.version(companionPath);
+        }
+        return await _hasCompanion(s, path) ? await s.version('$path.txt') : '';
+      });
 
   Future<void> saveSourceText(String path, String text,
           {String? expectedVersion,
           String? expectedSource,
+          String? companionPath,
           void Function(String)? onSaved}) =>
       _run((s) async {
         await s.nativePath(path);
-        final exists = await _hasCompanion(s, path);
-        if (exists) await s.read('$path.txt');
+        final sourcePath = companionPath ?? '$path.txt';
+        if (companionPath != null) {
+          _validateCompanionPath(path, companionPath);
+        }
+        final exists = companionPath != null
+            ? await _statExists(s, companionPath)
+            : await _hasCompanion(s, path);
+        if (exists) await s.read(sourcePath);
         if (expectedVersion != null && await s.version(path) != expectedVersion)
           throw DirectoryEntryUnavailable(path);
         if (expectedSource != null &&
-            (exists ? await s.version('$path.txt') : '') != expectedSource)
-          throw DirectoryEntryUnavailable('$path.txt');
-        await s.write('$path.txt', utf8.encode(text),
+            (exists ? await s.version(sourcePath) : '') != expectedSource)
+          throw DirectoryEntryUnavailable(sourcePath);
+        await s.write(sourcePath, utf8.encode(text),
             replace: exists, exact: true);
-        if (onSaved != null) onSaved(await s.version('$path.txt'));
+        if (onSaved != null) onSaved(await s.version(sourcePath));
       });
+
+  Future<bool> _statExists(DirectoryStore s, String path) async {
+    try {
+      await s.stat(path);
+      return true;
+    } on DirectoryEntryUnavailable {
+      return false;
+    }
+  }
+
+  void _validateCompanionPath(String path, String companionPath) {
+    if (companionPath.length != path.length + 4 ||
+        !companionPath.startsWith(path) ||
+        companionPath.substring(path.length).toLowerCase() != '.txt') {
+      throw DirectoryEntryUnavailable(companionPath);
+    }
+  }
 
   Future<T> replace(
       String source, String folder, String name, String format, Uint8List bytes,

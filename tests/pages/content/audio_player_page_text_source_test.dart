@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/utils/text_manifest.dart';
 import 'package:stroom/utils/file_manifest.dart';
+import 'package:stroom/utils/directory_store.dart';
 
 import '../../support/directory_fixtures.dart';
 
@@ -42,4 +43,172 @@ void main() {
       expect(await readRegenerationText(audio), '�');
     },
   );
+
+  test('stale primary or source versions cannot overwrite replacements',
+      () async {
+    final store = await FileManifest.library.store;
+    final staleSource = await FileManifest.library.save(
+      '',
+      'stale-source',
+      'wav',
+      Uint8List.fromList([1]),
+      sourceText: Uint8List.fromList(utf8.encode('original source')),
+    );
+    final primaryVersion = await store.version(staleSource.id);
+    final sourceVersion = await store.version(staleSource.textStoragePath);
+    await store.write(
+      staleSource.textStoragePath,
+      Uint8List.fromList(utf8.encode('external source')),
+      replace: true,
+      exact: true,
+    );
+    await expectLater(
+      saveAudioSourceText(
+        staleSource.id,
+        'stale edit',
+        expectedVersion: primaryVersion,
+        expectedSource: sourceVersion,
+      ),
+      throwsA(isA<DirectoryEntryUnavailable>()),
+    );
+    expect(
+      utf8.decode((await FileManifest.readFile(staleSource.textStoragePath))!),
+      'external source',
+    );
+
+    final stalePrimary = await FileManifest.library.save(
+      '',
+      'stale-primary',
+      'wav',
+      Uint8List.fromList([2]),
+      sourceText: Uint8List.fromList(utf8.encode('primary source')),
+    );
+    final stalePrimaryVersion = await store.version(stalePrimary.id);
+    final primarySourceVersion =
+        await store.version(stalePrimary.textStoragePath);
+    await store.write(
+      stalePrimary.id,
+      Uint8List.fromList([3]),
+      replace: true,
+      exact: true,
+    );
+    await expectLater(
+      saveAudioSourceText(
+        stalePrimary.id,
+        'stale edit',
+        expectedVersion: stalePrimaryVersion,
+        expectedSource: primarySourceVersion,
+      ),
+      throwsA(isA<DirectoryEntryUnavailable>()),
+    );
+    expect(
+      utf8.decode((await FileManifest.readFile(stalePrimary.textStoragePath))!),
+      'primary source',
+    );
+  });
+
+  test('source reads reject stale primary and companion snapshots', () async {
+    final store = await FileManifest.library.store;
+    final source = await FileManifest.library.save(
+      '',
+      'read-source',
+      'wav',
+      Uint8List.fromList([1]),
+      sourceText: Uint8List.fromList(utf8.encode('saved source')),
+    );
+    final primaryVersion = await store.version(source.id);
+    final sourceVersion = await store.version(source.textStoragePath);
+    expect(
+      await readAudioSourceText(
+        source.id,
+        expectedVersion: primaryVersion,
+        expectedSource: sourceVersion,
+      ),
+      (text: 'saved source', version: sourceVersion),
+    );
+
+    await store.write(
+      source.textStoragePath,
+      Uint8List.fromList(utf8.encode('external source')),
+      replace: true,
+      exact: true,
+    );
+    await expectLater(
+      readAudioSourceText(
+        source.id,
+        expectedVersion: primaryVersion,
+        expectedSource: sourceVersion,
+      ),
+      throwsA(isA<DirectoryEntryUnavailable>()),
+    );
+
+    final primary = await FileManifest.library.save(
+      '',
+      'read-primary',
+      'wav',
+      Uint8List.fromList([2]),
+      sourceText: Uint8List.fromList(utf8.encode('primary source')),
+    );
+    final stalePrimaryVersion = await store.version(primary.id);
+    final primaryCompanionVersion =
+        await store.version(primary.textStoragePath);
+    await store.write(
+      primary.id,
+      Uint8List.fromList([3]),
+      replace: true,
+      exact: true,
+    );
+    await expectLater(
+      readAudioSourceText(
+        primary.id,
+        expectedVersion: stalePrimaryVersion,
+        expectedSource: primaryCompanionVersion,
+      ),
+      throwsA(isA<DirectoryEntryUnavailable>()),
+    );
+  });
+
+  test('an observed mixed-case companion path is read and saved exactly',
+      () async {
+    final audio = await FileManifest.library.save(
+      '',
+      'mixed-case-source',
+      'wav',
+      Uint8List.fromList([1]),
+    );
+    final store = await FileManifest.library.store;
+    final companionPath = '${audio.id}.TXT';
+    await store.write(
+      companionPath,
+      Uint8List.fromList(utf8.encode('original source')),
+      exact: true,
+    );
+    final primaryVersion = await store.version(audio.id);
+    final companionVersion = await store.version(companionPath);
+
+    expect(
+      await readAudioSourceText(
+        audio.id,
+        companionPath: companionPath,
+        expectedVersion: primaryVersion,
+        expectedSource: companionVersion,
+      ),
+      (text: 'original source', version: companionVersion),
+    );
+
+    var savedVersion = '';
+    await saveAudioSourceText(
+      audio.id,
+      'updated source',
+      companionPath: companionPath,
+      expectedVersion: primaryVersion,
+      expectedSource: companionVersion,
+      onSaved: (version) => savedVersion = version,
+    );
+    expect(
+      utf8.decode(await store.read(companionPath)),
+      'updated source',
+    );
+    expect(savedVersion, await store.version(companionPath));
+  });
 }

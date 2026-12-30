@@ -149,6 +149,12 @@ class _UnifiedFilesBrowserPageState
   bool _previewPreferenceExists = false;
   bool _previewDefaultPending = false;
   String? _selected;
+  String? _pendingFileTapPath;
+  String? _pendingFileTapFolder;
+  int? _pendingFileTapNavigationRevision;
+  DirectoryFileStat? _pendingFileTapStat;
+  int _fileTapGeneration = 0;
+  Timer? _fileTapTimer;
   final Set<String> _selection = <String>{};
   bool _selectionMode = false;
   final Set<String> _clipboard = <String>{};
@@ -235,23 +241,30 @@ class _UnifiedFilesBrowserPageState
   void didChangeDependencies() {
     super.didChangeDependencies();
     final route = ModalRoute.of(context);
+    if (route?.isCurrent != true) {
+      _cancelPendingFileActivation();
+      _finishExchangeProgress();
+    }
     if (identical(route, _exchangeRoute)) return;
     _exchangeRoute?.secondaryAnimation?.removeListener(
       _handleExchangeRouteChange,
     );
     _exchangeRoute = route;
     route?.secondaryAnimation?.addListener(_handleExchangeRouteChange);
-    if (route?.isCurrent != true) _finishExchangeProgress();
   }
 
   void _handleExchangeRouteChange() {
-    if (_exchangeRoute?.isCurrent != true) _finishExchangeProgress();
+    if (_exchangeRoute?.isCurrent != true) {
+      _cancelPendingFileActivation();
+      _finishExchangeProgress();
+    }
   }
 
   @override
   void didUpdateWidget(covariant UnifiedFilesBrowserPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.isVisible != widget.isVisible) {
+      _cancelPendingFileActivation();
       _openRequest++;
       _refresh.setTabActive(widget.isVisible);
       if (!widget.isVisible) {
@@ -263,6 +276,7 @@ class _UnifiedFilesBrowserPageState
 
   @override
   void dispose() {
+    _cancelPendingFileActivation();
     unawaited(_disposeMiniAudio(notify: false));
     BrowserContextMenuGuard.unregister(_contextMenuGuardToken);
     _hoveredFolder.dispose();
@@ -284,6 +298,7 @@ class _UnifiedFilesBrowserPageState
   }
 
   Future<void> _load() async {
+    _cancelPendingFileActivation();
     final scan = ++_scan;
     try {
       final store = await DirectoryMode.store('files');
@@ -721,6 +736,7 @@ class _UnifiedFilesBrowserPageState
   }
 
   void _navigate(String path, {String? locate}) {
+    _cancelPendingFileActivation();
     _navigationRevision++;
     _hasNavigatedBeforePreferences = true;
     _requestedFolder = null;
@@ -783,6 +799,7 @@ class _UnifiedFilesBrowserPageState
   }
 
   void _selectFilter(_FilesFilter filter) {
+    _cancelPendingFileActivation();
     final now = _filterTapClock.elapsed;
     if (_lastFilterTap == filter &&
         _lastFilterTapAt != null &&
@@ -1354,6 +1371,7 @@ class _UnifiedFilesBrowserPageState
   }
 
   Future<void> _showNewMenu(BuildContext anchorContext) async {
+    _cancelPendingFileActivation();
     final actions = await media_actions.UnifiedFileActions.createActions(
       context,
       ref,
@@ -1489,9 +1507,19 @@ class _UnifiedFilesBrowserPageState
   }
 
   Future<void> _open(String relative) async {
+    _cancelPendingFileActivation();
     final request = ++_openRequest;
     final folder = _folder;
     final file = _snapshot.files[relative];
+    final isAudioPrimary = _audioPaths.contains(relative);
+    final isAudioCompanion = _isAudioCompanion(relative);
+    final expectedVersion =
+        isAudioPrimary || isAudioCompanion ? _versionForStat(file) : null;
+    final audioPath = isAudioCompanion
+        ? relative.substring(0, relative.length - '.txt'.length)
+        : null;
+    final expectedAudioVersion =
+        audioPath == null ? null : _versionForStat(_snapshot.files[audioPath]);
     final revision = _navigationRevision;
     bool active() =>
         mounted &&
@@ -1515,7 +1543,12 @@ class _UnifiedFilesBrowserPageState
         // These containers can hold audio as well as video. Keep the existing
         // content probe so audio-only files still reach the audio player.
         final before = _refresh.changeGeneration;
-        await openFile(path, context, canOpen: active);
+        await openFile(
+          path,
+          context,
+          expectedVersion: expectedVersion,
+          canOpen: active,
+        );
         if (mounted) await _refresh.refreshOnReturn(before);
         return;
       }
@@ -1526,6 +1559,9 @@ class _UnifiedFilesBrowserPageState
           ref,
           relativePath: relative,
           onChanged: _refresh.refresh,
+          expectedVersion: expectedVersion,
+          expectedAudioVersion: expectedAudioVersion,
+          requireSnapshotVersions: true,
           canOpen: active,
         );
         return;
@@ -1547,7 +1583,12 @@ class _UnifiedFilesBrowserPageState
     }
   }
 
+  String? _versionForStat(DirectoryFileStat? stat) => stat == null
+      ? null
+      : '${stat.size}:${stat.modified.microsecondsSinceEpoch}';
+
   Future<void> _toggleMiniAudio(String path) async {
+    _cancelPendingFileActivation();
     if (!widget.isVisible || !mounted) return;
     final current = _miniAudioPlayer;
     if (current != null && _miniAudioPath == path) {
@@ -1742,7 +1783,74 @@ class _UnifiedFilesBrowserPageState
     });
   }
 
+  void _cancelPendingFileActivation() {
+    _fileTapGeneration++;
+    _fileTapTimer?.cancel();
+    _fileTapTimer = null;
+    _pendingFileTapPath = null;
+    _pendingFileTapFolder = null;
+    _pendingFileTapNavigationRevision = null;
+    _pendingFileTapStat = null;
+  }
+
+  bool _pendingFileActivationIsCurrent(String path, int generation) {
+    final stat = _pendingFileTapStat;
+    final keyboard = HardwareKeyboard.instance;
+    return mounted &&
+        widget.isVisible &&
+        (ModalRoute.of(context)?.isCurrent ?? true) &&
+        generation == _fileTapGeneration &&
+        _pendingFileTapPath == path &&
+        _pendingFileTapFolder == _folder &&
+        _pendingFileTapNavigationRevision == _navigationRevision &&
+        stat != null &&
+        _snapshot.files[path] == stat &&
+        _visibleFiles.contains(path) &&
+        !_selectionMode &&
+        !keyboard.isShiftPressed &&
+        !keyboard.isControlPressed &&
+        !keyboard.isMetaPressed;
+  }
+
+  void _activateFileRow(String path, bool compact) {
+    final keyboard = HardwareKeyboard.instance;
+    if (_selectionMode ||
+        keyboard.isShiftPressed ||
+        keyboard.isControlPressed ||
+        keyboard.isMetaPressed) {
+      _cancelPendingFileActivation();
+      _activateEntry(path, () {});
+      return;
+    }
+
+    final pendingGeneration = _fileTapGeneration;
+    if (_pendingFileTapPath == path &&
+        _pendingFileActivationIsCurrent(path, pendingGeneration)) {
+      _cancelPendingFileActivation();
+      unawaited(_open(path));
+      return;
+    }
+
+    _cancelPendingFileActivation();
+    final stat = _snapshot.files[path];
+    if (stat == null) return;
+    final generation = _fileTapGeneration;
+    final folder = _folder;
+    final navigationRevision = _navigationRevision;
+    _pendingFileTapPath = path;
+    _pendingFileTapFolder = folder;
+    _pendingFileTapNavigationRevision = navigationRevision;
+    _pendingFileTapStat = stat;
+    _activateEntry(path, () => _selectPreview(path));
+    _fileTapTimer = Timer(kDoubleTapTimeout, () {
+      final isCurrent = _pendingFileActivationIsCurrent(path, generation);
+      _cancelPendingFileActivation();
+      if (compact && isCurrent) unawaited(_showCompactPreview(path));
+    });
+  }
+
   void _toggleSelection(String path) {
+    _cancelPendingFileActivation();
     setState(() {
       _selected = path;
       _selectionMode = true;
@@ -1818,6 +1926,7 @@ class _UnifiedFilesBrowserPageState
   Widget _mouseDragHandle(String path, Widget child) => _MouseDraggable(
         data: path,
         onDragStarted: () {
+          _cancelPendingFileActivation();
           if (!_selection.contains(path)) {
             setState(() {
               _selectionMode = true;
@@ -2147,6 +2256,7 @@ class _UnifiedFilesBrowserPageState
   }
 
   Future<void> _showItemMenu(String path, Offset position) async {
+    _cancelPendingFileActivation();
     if (_isAudioCompanion(path)) return;
     _prepareItemSelection(path);
     final selectedAtOpen = _activeSelection.toSet();
@@ -2303,8 +2413,19 @@ class _UnifiedFilesBrowserPageState
     if (FocusManager.instance.primaryFocus?.context?.widget is EditableText) {
       return KeyEventResult.ignored;
     }
+    _cancelPendingFileActivation();
     final key = event.logicalKey;
     final hardware = HardwareKeyboard.instance;
+    if ((key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.space) &&
+        !_selectionMode &&
+        !hardware.isShiftPressed &&
+        !hardware.isControlPressed &&
+        !hardware.isMetaPressed &&
+        _selected != null &&
+        _snapshot.files.containsKey(_selected)) {
+      unawaited(_open(_selected!));
+      return KeyEventResult.handled;
+    }
     final command = hardware.isControlPressed || hardware.isMetaPressed;
     if (key == LogicalKeyboardKey.escape &&
         (_selectionMode || _selection.isNotEmpty)) {
@@ -2421,11 +2542,14 @@ class _UnifiedFilesBrowserPageState
             ),
             IconButton(
               tooltip: strings.fileManagerCancel,
-              onPressed: () => setState(() {
-                _selectionMode = false;
-                _selection.clear();
-                _selected = null;
-              }),
+              onPressed: () {
+                _cancelPendingFileActivation();
+                setState(() {
+                  _selectionMode = false;
+                  _selection.clear();
+                  _selected = null;
+                });
+              },
               icon: const Icon(Icons.close),
             ),
           ],
@@ -2440,6 +2564,7 @@ class _UnifiedFilesBrowserPageState
         keyboard.isShiftPressed ||
         keyboard.isControlPressed ||
         keyboard.isMetaPressed) {
+      _cancelPendingFileActivation();
       _toggleSelection(path);
     } else {
       normal();
@@ -2520,6 +2645,7 @@ class _UnifiedFilesBrowserPageState
   }
 
   void _clearSearch() {
+    _cancelPendingFileActivation();
     setState(() {
       _navigationRevision++;
       _query = null;
@@ -2567,6 +2693,7 @@ class _UnifiedFilesBrowserPageState
   }
 
   Future<void> _searchDialog() async {
+    _cancelPendingFileActivation();
     final strings = AppLocalizations.of(context)!;
     var all = _searchEverywhere;
     final previousText = _search.text;
@@ -2883,6 +3010,7 @@ class _UnifiedFilesBrowserPageState
                 PopupMenuButton<String>(
                   key: const Key('unified-toolbar-menu'),
                   tooltip: MaterialLocalizations.of(context).moreButtonTooltip,
+                  onOpened: _cancelPendingFileActivation,
                   onSelected: (value) {
                     if (value == 'drawer') {
                       _scaffoldKey.currentState?.openDrawer();
@@ -3230,6 +3358,7 @@ class _UnifiedFilesBrowserPageState
                 const Icon(Icons.chevron_right, size: 18),
                 PopupMenuButton<String>(
                   tooltip: strings.fileManagerAncestorFolders,
+                  onOpened: _cancelPendingFileActivation,
                   onSelected: (path) => _navigate(
                     _nearestExistingFolder(path, _snapshot.folders),
                   ),
@@ -3948,13 +4077,7 @@ class _UnifiedFilesBrowserPageState
                 ),
               ],
             ),
-            onTap: () => _activateEntry(path, () {
-              if (compact) {
-                unawaited(_showCompactPreview(path));
-              } else {
-                _selectPreview(path);
-              }
-            }),
+            onTap: () => _activateFileRow(path, compact),
           ),
         ),
       );
@@ -3991,10 +4114,8 @@ class _UnifiedFilesBrowserPageState
                         HardwareKeyboard.instance.isMetaPressed ||
                         HardwareKeyboard.instance.isShiftPressed) {
                       _toggleSelection(path);
-                    } else if (compact) {
-                      unawaited(_showCompactPreview(path));
                     } else {
-                      _selectPreview(path);
+                      _activateFileRow(path, compact);
                     }
                   },
                   child: Padding(

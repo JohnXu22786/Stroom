@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 
 import '../l10n/app_localizations.dart';
 import '../services/directory_mode.dart';
+import '../services/directory_library.dart';
 import '../utils/directory_store.dart';
 import '../utils/audio_utils.dart';
 import '../utils/audio_source_text_saver.dart';
@@ -181,22 +182,83 @@ abstract final class UnifiedFileActions {
     WidgetRef ref, {
     required String relativePath,
     required Future<void> Function() onChanged,
+    String? expectedVersion,
+    String? expectedAudioVersion,
+    bool requireSnapshotVersions = false,
     bool Function()? canOpen,
   }) async {
     final store = await DirectoryMode.store('files');
     final version = await _selectedVersion(store, relativePath);
-    if (version == null || !(context.mounted && (canOpen?.call() ?? true))) {
+    if (version == null ||
+        (expectedVersion != null && version != expectedVersion)) {
+      if (expectedVersion != null &&
+          context.mounted &&
+          (canOpen?.call() ?? true)) {
+        _showUnavailable(context);
+        await onChanged();
+      }
+      return;
+    }
+    if (!(context.mounted && (canOpen?.call() ?? true))) {
       return;
     }
     try {
       await store.stat(relativePath);
     } on DirectoryEntryUnavailable {
+      if (expectedVersion != null &&
+          context.mounted &&
+          (canOpen?.call() ?? true)) {
+        _showUnavailable(context);
+        await onChanged();
+      }
       return;
     }
     if (!await _isCurrent(store, relativePath, version) ||
         !(context.mounted && (canOpen?.call() ?? true))) {
+      if (expectedVersion != null &&
+          context.mounted &&
+          (canOpen?.call() ?? true)) {
+        _showUnavailable(context);
+        await onChanged();
+      }
       return;
     }
+    final companion = await _audioCompanionForPath(relativePath);
+    if (!context.mounted || !(canOpen?.call() ?? true)) return;
+    if (companion == null && expectedAudioVersion != null) {
+      _showUnavailable(context);
+      await onChanged();
+      return;
+    }
+    if (companion != null) {
+      try {
+        if (requireSnapshotVersions &&
+            (expectedVersion == null || expectedAudioVersion == null)) {
+          throw DirectoryEntryUnavailable(relativePath);
+        }
+        final primaryVersion =
+            expectedAudioVersion ?? await _selectedVersion(store, companion.id);
+        if (primaryVersion == null) {
+          throw DirectoryEntryUnavailable(companion.id);
+        }
+        if (!context.mounted || !(canOpen?.call() ?? true)) return;
+        await _openAudioSourceCompanion(
+          context,
+          companion,
+          companionPath: relativePath,
+          expectedCompanionVersion: expectedVersion ?? version,
+          expectedPrimaryVersion: primaryVersion,
+          canOpen: canOpen,
+        );
+      } on DirectoryEntryUnavailable {
+        if (context.mounted && (canOpen?.call() ?? true)) {
+          _showUnavailable(context);
+        }
+      }
+      if (context.mounted && (canOpen?.call() ?? true)) await onChanged();
+      return;
+    }
+    if (!context.mounted || !(canOpen?.call() ?? true)) return;
     switch (_kindForPath(relativePath)) {
       case _EntryKind.text:
         await _openText(
@@ -234,6 +296,64 @@ abstract final class UnifiedFileActions {
         return;
     }
     if ((context.mounted && (canOpen?.call() ?? true))) await onChanged();
+  }
+
+  static void _showUnavailable(BuildContext context) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          AppLocalizations.of(context)!.taskFlowUiSelectedFilesUnavailable(1),
+        ),
+      ),
+    );
+  }
+
+  static Future<AudioRecord?> _audioCompanionForPath(String path) async {
+    if (!path.toLowerCase().endsWith('.txt')) return null;
+    final audioPath = path.substring(0, path.length - '.txt'.length);
+    if (!canStoreAudioSource(audioPath)) return null;
+    final store = await DirectoryMode.store('files');
+    final audioPaths = DirectoryFileKindClassifier.matches(
+      audioPath,
+      DirectoryFileKind.audio,
+    )
+        ? {audioPath}
+        : await DirectoryLibrary.audioOnlySharedContainerPathsForPaths(
+            store,
+            [audioPath],
+          );
+    if (!audioPaths.contains(audioPath)) return null;
+    return FileManifest.library.recordAt(audioPath);
+  }
+
+  static Future<void> _openAudioSourceCompanion(
+    BuildContext context,
+    AudioRecord record, {
+    required String companionPath,
+    required String expectedCompanionVersion,
+    required String expectedPrimaryVersion,
+    bool Function()? canOpen,
+  }) async {
+    final store = await DirectoryMode.store('files');
+    final primaryVersion = await _selectedVersion(store, record.id);
+    final companionVersion = await _selectedVersion(store, companionPath);
+    if (primaryVersion != expectedPrimaryVersion ||
+        companionVersion != expectedCompanionVersion) {
+      throw DirectoryEntryUnavailable(companionPath);
+    }
+    if (!(context.mounted && (canOpen?.call() ?? true))) return;
+    // The audio page owns the source editor, version checks, and persistence.
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => AudioPlayerPage(
+          filePath: record.id,
+          displayName: p.posix.basenameWithoutExtension(record.id),
+          expectedVersion: primaryVersion,
+          expectedSourceVersion: expectedCompanionVersion,
+          sourceTextPath: companionPath,
+        ),
+      ),
+    );
   }
 
   /// Typed open and the specialized tools historically exposed by each
@@ -794,7 +914,6 @@ abstract final class UnifiedFileActions {
     for (final item in files) {
       try {
         final bytes = await item.readAsBytes();
-        if (bytes.isEmpty) continue;
         utf8.decode(bytes);
         final name = sanitizeFileName(item.name);
         final ext = p.extension(name).replaceFirst('.', '').toLowerCase();

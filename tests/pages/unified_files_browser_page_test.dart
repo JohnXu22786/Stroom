@@ -135,6 +135,7 @@ class _BrowserStore extends Fake implements DirectoryStore {
   static bool includeLongFolders = false;
   static bool failNativePath = false;
   static bool failReads = false;
+  static final nativePathCalls = <String>[];
   static final resolvedPaths = <String>[];
   static final readLimits = <int?>[];
 
@@ -212,6 +213,7 @@ class _BrowserStore extends Fake implements DirectoryStore {
 
   @override
   Future<String?> nativePath(String path) async {
+    nativePathCalls.add(path);
     if (failNativePath) throw StateError('file no longer available');
     resolvedPaths.add(path);
     return path;
@@ -284,6 +286,7 @@ void main() {
     _BrowserStore.includeLongFolders = false;
     _BrowserStore.failNativePath = false;
     _BrowserStore.failReads = false;
+    _BrowserStore.nativePathCalls.clear();
     _BrowserStore.resolvedPaths.clear();
     _BrowserStore.readLimits.clear();
     DirectoryMode.enabled = true;
@@ -2463,6 +2466,156 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('sample preview content'), findsOneWidget);
     expect(find.byType(BottomSheet), findsOneWidget);
+  });
+
+  testWidgets('compact pending preview is cancelled when folder changes', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await pumpBrowser(tester);
+
+    await tester.tap(find.text('root.txt'));
+    await tester.pump(const Duration(milliseconds: 80));
+    await tester.tap(find.text('Archive'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.text('Archive'), findsWidgets);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await pumpBrowser(tester, initialFolder: '');
+    await tester.tap(find.text('root.txt'));
+    await pumpBrowser(tester, isVisible: false);
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.byType(BottomSheet), findsNothing);
+  });
+
+  testWidgets('compact pending preview does not cover an open toolbar menu', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await pumpBrowser(tester);
+
+    await tester.tap(find.text('root.txt'));
+    await tester.pump(const Duration(milliseconds: 80));
+    await tester.tap(find.byKey(const Key('unified-toolbar-menu')));
+    await tester.pumpAndSettle();
+    expect(find.byType(PopupMenuItem<String>), findsWidgets);
+
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.byType(PopupMenuItem<String>), findsWidgets);
+  });
+
+  testWidgets('compact pending preview is cancelled by a covering route', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await pumpBrowser(tester);
+
+    await tester.tap(find.text('root.txt'));
+    await tester.pump(const Duration(milliseconds: 80));
+    final pageContext = tester.element(find.byType(UnifiedFilesBrowserPage));
+    unawaited(
+      Navigator.of(pageContext).push<void>(
+        PageRouteBuilder<void>(
+          transitionDuration: const Duration(milliseconds: 1),
+          reverseTransitionDuration: const Duration(milliseconds: 1),
+          pageBuilder: (context, animation, secondaryAnimation) =>
+              const Scaffold(body: Center(child: Text('Cover'))),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('Cover'), findsOneWidget);
+
+    Navigator.of(pageContext).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BottomSheet), findsNothing);
+  });
+
+  testWidgets('selection-mode taps never open the compact preview', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await pumpBrowser(tester);
+    _BrowserStore.failNativePath = true;
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.tap(find.text('root.txt'));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.tap(find.text('root.txt'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(_BrowserStore.nativePathCalls, isEmpty);
+    expect(find.textContaining('file no longer available'), findsNothing);
+  });
+
+  testWidgets('compact file rows open on double tap', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await pumpBrowser(tester);
+    _BrowserStore.failNativePath = true;
+
+    await tester.tap(find.text('root.txt'));
+    await tester.tap(find.text('root.txt'));
+    await tester.pumpAndSettle();
+
+    expect(_BrowserStore.nativePathCalls, contains('root.txt'));
+    expect(find.byType(BottomSheet), findsNothing);
+  });
+
+  testWidgets('wide file rows open on double tap and keyboard activation', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await pumpBrowser(tester);
+
+    _BrowserStore.failNativePath = true;
+    await tester.tap(find.text('root.txt'));
+    await tester.tap(find.text('root.txt'));
+    await tester.pumpAndSettle();
+    expect(_BrowserStore.nativePathCalls, contains('root.txt'));
+    expect(find.textContaining('file no longer available'), findsOneWidget);
+
+    _BrowserStore.failNativePath = false;
+    await tester.pumpWidget(const SizedBox.shrink());
+    await pumpBrowser(tester);
+    _BrowserStore.nativePathCalls.clear();
+    _BrowserStore.failNativePath = true;
+    await tester.tap(find.text('root.txt'));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(_BrowserStore.nativePathCalls.where((path) => path == 'root.txt'),
+        hasLength(1));
+    expect(find.textContaining('file no longer available'), findsOneWidget);
   });
 
   testWidgets('open compact preview follows replacement and deletion', (
