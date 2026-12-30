@@ -1399,6 +1399,28 @@ extension _ChatPageBubblesExt on _ChatPageState {
           : CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (chatMsg != null &&
+            (chatMsg.referencedSkillIds.isNotEmpty ||
+                chatMsg.referencedToolNames.isNotEmpty))
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.sizeOf(context).width * .82,
+            ),
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                for (final id in chatMsg.referencedSkillIds)
+                  _messageReferenceLabel(
+                    chatMsg.referencedSkillNames[id] ?? id,
+                    skill: true,
+                  ),
+                for (final name in chatMsg.referencedToolNames)
+                  _messageReferenceLabel(name, skill: false),
+              ],
+            ),
+          ),
         if (hasAttachments)
           Padding(
             key: const ValueKey('user-message-attachment-area'),
@@ -1464,6 +1486,24 @@ extension _ChatPageBubblesExt on _ChatPageState {
             ),
           ),
       ],
+    );
+  }
+
+  Widget _messageReferenceLabel(String label, {required bool skill}) {
+    final cs = Theme.of(context).colorScheme;
+    final color = skill ? cs.primary : const Color(0xFF16A893);
+    return Chip(
+      visualDensity: VisualDensity.compact,
+      avatar: Icon(
+        skill ? Icons.auto_awesome : Icons.build_outlined,
+        size: 15,
+        color: color,
+      ),
+      label: Text(label),
+      labelStyle: TextStyle(color: color),
+      backgroundColor: color.withValues(alpha: .12),
+      side: BorderSide.none,
+      padding: EdgeInsets.zero,
     );
   }
 }

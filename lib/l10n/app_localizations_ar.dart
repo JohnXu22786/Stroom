@@ -12932,6 +12932,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get skillPickerSearch => 'البحث عن المهارات';
 
   @override
+  String get chatReferenceSearch => 'Search skills or tools';
+
+  @override
+  String get chatReferenceNoMatches => 'No matching skills or tools.';
+
+  @override
   String skillPickerSelected(int count) {
     return 'تم اختيار $count';
   }
@@ -13313,6 +13319,53 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get homeAnkiDescription => 'مراجعة البطاقات بالتكرار المتباعد';
+
+  @override
+  String get cameraCaptureSettings => 'التقاط الصور';
+
+  @override
+  String get cameraCaptureStroom => 'كاميرا Stroom';
+
+  @override
+  String get cameraCaptureStroomDescription =>
+      'التقاط صورة داخل الشاشة الحالية';
+
+  @override
+  String get cameraCaptureSystem => 'كاميرا النظام';
+
+  @override
+  String get cameraCaptureSystemDescription => 'فتح تطبيق الكاميرا على جهازك';
+
+  @override
+  String get cameraCaptureAppliesTo =>
+      'يسري هذا الاختيار على الدردشة والمعرض والتعرّف على النصوص.';
+
+  @override
+  String get inlineCameraUnavailable => 'الكاميرا غير متاحة';
+
+  @override
+  String get inlineCameraOpenSystem => 'فتح كاميرا النظام';
+
+  @override
+  String get inlineCameraFlash => 'الفلاش';
+
+  @override
+  String get inlineCameraSwitch => 'تبديل الكاميرا';
+
+  @override
+  String get inlineCameraCloseOptions => 'إغلاق خيارات الكاميرا';
+
+  @override
+  String get inlineCameraBack => 'رجوع';
+
+  @override
+  String get inlineCameraTakePhoto => 'التقاط صورة';
+
+  @override
+  String get inlineCameraMoreOptions => 'المزيد من خيارات الكاميرا';
+
+  @override
+  String get cameraCaptureSaveFailed => 'تعذّر حفظ تفضيل الكاميرا.';
 }
 
 /// The translations for Arabic, as used in Saudi Arabia (`ar_SA`).
@@ -26623,4 +26676,51 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get homeAnkiDescription => 'مراجعة البطاقات بالتكرار المتباعد';
+
+  @override
+  String get cameraCaptureSettings => 'التقاط الصور';
+
+  @override
+  String get cameraCaptureStroom => 'كاميرا Stroom';
+
+  @override
+  String get cameraCaptureStroomDescription =>
+      'التقاط صورة داخل الشاشة الحالية';
+
+  @override
+  String get cameraCaptureSystem => 'كاميرا النظام';
+
+  @override
+  String get cameraCaptureSystemDescription => 'فتح تطبيق الكاميرا على جهازك';
+
+  @override
+  String get cameraCaptureAppliesTo =>
+      'يسري هذا الاختيار على الدردشة والمعرض والتعرّف على النصوص.';
+
+  @override
+  String get inlineCameraUnavailable => 'الكاميرا غير متاحة';
+
+  @override
+  String get inlineCameraOpenSystem => 'فتح كاميرا النظام';
+
+  @override
+  String get inlineCameraFlash => 'الفلاش';
+
+  @override
+  String get inlineCameraSwitch => 'تبديل الكاميرا';
+
+  @override
+  String get inlineCameraCloseOptions => 'إغلاق خيارات الكاميرا';
+
+  @override
+  String get inlineCameraBack => 'رجوع';
+
+  @override
+  String get inlineCameraTakePhoto => 'التقاط صورة';
+
+  @override
+  String get inlineCameraMoreOptions => 'المزيد من خيارات الكاميرا';
+
+  @override
+  String get cameraCaptureSaveFailed => 'تعذّر حفظ تفضيل الكاميرا.';
 }

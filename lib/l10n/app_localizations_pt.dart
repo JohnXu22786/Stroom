@@ -13013,6 +13013,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get skillPickerSearch => 'Buscar habilidades';
 
   @override
+  String get chatReferenceSearch => 'Search skills or tools';
+
+  @override
+  String get chatReferenceNoMatches => 'No matching skills or tools.';
+
+  @override
   String skillPickerSelected(int count) {
     return '$count selecionadas';
   }
@@ -13404,6 +13410,54 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get homeAnkiDescription => 'Revise cartões com repetição espaçada';
+
+  @override
+  String get cameraCaptureSettings => 'Captura de fotos';
+
+  @override
+  String get cameraCaptureStroom => 'Câmera Stroom';
+
+  @override
+  String get cameraCaptureStroomDescription => 'Fotografe na tela atual';
+
+  @override
+  String get cameraCaptureSystem => 'Câmera do sistema';
+
+  @override
+  String get cameraCaptureSystemDescription =>
+      'Abra o app de câmera do dispositivo';
+
+  @override
+  String get cameraCaptureAppliesTo =>
+      'Esta opção se aplica ao chat, à Galeria e ao reconhecimento de texto.';
+
+  @override
+  String get inlineCameraUnavailable => 'Câmera indisponível';
+
+  @override
+  String get inlineCameraOpenSystem => 'Abrir câmera do sistema';
+
+  @override
+  String get inlineCameraFlash => 'Flash';
+
+  @override
+  String get inlineCameraSwitch => 'Trocar câmera';
+
+  @override
+  String get inlineCameraCloseOptions => 'Fechar opções da câmera';
+
+  @override
+  String get inlineCameraBack => 'Voltar';
+
+  @override
+  String get inlineCameraTakePhoto => 'Tirar foto';
+
+  @override
+  String get inlineCameraMoreOptions => 'Mais opções da câmera';
+
+  @override
+  String get cameraCaptureSaveFailed =>
+      'Não foi possível salvar a preferência da câmera.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -26806,4 +26860,52 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get homeAnkiDescription => 'Revise cartões com repetição espaçada';
+
+  @override
+  String get cameraCaptureSettings => 'Captura de fotos';
+
+  @override
+  String get cameraCaptureStroom => 'Câmera Stroom';
+
+  @override
+  String get cameraCaptureStroomDescription => 'Fotografe na tela atual';
+
+  @override
+  String get cameraCaptureSystem => 'Câmera do sistema';
+
+  @override
+  String get cameraCaptureSystemDescription =>
+      'Abra o app de câmera do dispositivo';
+
+  @override
+  String get cameraCaptureAppliesTo =>
+      'Esta opção se aplica ao chat, à Galeria e ao reconhecimento de texto.';
+
+  @override
+  String get inlineCameraUnavailable => 'Câmera indisponível';
+
+  @override
+  String get inlineCameraOpenSystem => 'Abrir câmera do sistema';
+
+  @override
+  String get inlineCameraFlash => 'Flash';
+
+  @override
+  String get inlineCameraSwitch => 'Trocar câmera';
+
+  @override
+  String get inlineCameraCloseOptions => 'Fechar opções da câmera';
+
+  @override
+  String get inlineCameraBack => 'Voltar';
+
+  @override
+  String get inlineCameraTakePhoto => 'Tirar foto';
+
+  @override
+  String get inlineCameraMoreOptions => 'Mais opções da câmera';
+
+  @override
+  String get cameraCaptureSaveFailed =>
+      'Não foi possível salvar a preferência da câmera.';
 }

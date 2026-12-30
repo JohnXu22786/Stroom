@@ -735,11 +735,6 @@ extension _ChatPageListenersExt on _ChatPageState {
           // initializeMcpServers 只同步发布占位工具定义（不做任何网络
           // 连接，连接在工具被调用时按需建立）。
           await _adapter.initializeMcpServers(entriesState);
-          // MCP tools discovered on this late path (load() completed after the
-          // initial _initialize snapshot) must be auto-enabled for
-          // conversations without explicit prefs — same as the _initialize
-          // path — so the tool badge/list shows the full count.
-          if (mounted) _resolveEnabledToolsForActiveConversation();
           if (mounted) setState(() {});
           // _configureAdapter resets the adapter to model 0 and already
           // re-applies the active conversation's model (per-conversation

@@ -7651,5 +7651,20 @@
   "homeTtsDescription": "작성한 텍스트를 소리 내어 읽기",
   "homeChartsDescription": "Mermaid로 다이어그램 만들기",
   "homeMathDescription": "그래프에 함수 그리기",
-  "homeAnkiDescription": "간격 반복으로 카드 복습"
+  "homeAnkiDescription": "간격 반복으로 카드 복습",
+  "cameraCaptureSettings": "사진 촬영",
+  "cameraCaptureStroom": "Stroom 카메라",
+  "cameraCaptureStroomDescription": "현재 화면 안에서 사진을 촬영합니다",
+  "cameraCaptureSystem": "시스템 카메라",
+  "cameraCaptureSystemDescription": "기기의 카메라 앱을 엽니다",
+  "cameraCaptureAppliesTo": "이 설정은 채팅, 갤러리 및 텍스트 인식에 적용됩니다.",
+  "inlineCameraUnavailable": "카메라를 사용할 수 없습니다",
+  "inlineCameraOpenSystem": "시스템 카메라 열기",
+  "inlineCameraFlash": "플래시",
+  "inlineCameraSwitch": "카메라 전환",
+  "inlineCameraCloseOptions": "카메라 옵션 닫기",
+  "inlineCameraBack": "뒤로",
+  "inlineCameraTakePhoto": "사진 촬영",
+  "inlineCameraMoreOptions": "추가 카메라 옵션",
+  "cameraCaptureSaveFailed": "카메라 설정을 저장하지 못했습니다."
 }

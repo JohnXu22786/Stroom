@@ -176,7 +176,7 @@ void main() {
       // Focus exposes the complete toolbar and its existing controls.
       expect(find.text('模型'), findsOneWidget);
 
-      expect(find.text('推理'), findsOneWidget);
+      expect(find.text('effort'), findsOneWidget);
       tester
           .widget<TextField>(find.byType(TextField).first)
           .focusNode!

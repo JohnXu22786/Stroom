@@ -1,5 +1,12 @@
 part of 'chat_composer_widget.dart';
 
+typedef _ReferenceItem = ({
+  String id,
+  String name,
+  String description,
+  bool skill,
+});
+
 // ModalBarrier normally invokes maybePop, which treats outside taps as Back
 // and would reopen a parent panel. Outside taps dismiss the entire menu.
 class _ComposerPanelRoute extends DialogRoute<void> {
@@ -32,6 +39,361 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
   // ═══════════════════════════════════════════════════════════════
   // Settings panels
   // ═══════════════════════════════════════════════════════════════
+
+  int get _mentionVisibleItemCount => _visibleMentionItems.length;
+
+  List<_ReferenceItem> get _visibleMentionItems {
+    final query = (_mentionQuery ?? '').trim().toLowerCase();
+    final skills = _mentionCategory == 'tool'
+        ? const <LocalSkillDescriptor>[]
+        : _mentionSkillCatalog.where((skill) {
+            if (!widget.skillIds.contains(skill.id) ||
+                _selectedSkillIds.contains(skill.id)) {
+              return false;
+            }
+            return query.isEmpty ||
+                '${skill.name} ${skill.description} ${skill.id}'
+                    .toLowerCase()
+                    .contains(query);
+          }).toList();
+    final tools = _mentionCategory == 'skill'
+        ? const <ToolDefinition>[]
+        : widget.mcpTools.where((tool) {
+            if (_selectedToolNames.contains(tool.name)) return false;
+            return query.isEmpty ||
+                '${tool.name} ${tool.description}'.toLowerCase().contains(
+                  query,
+                );
+          }).toList();
+    return [
+      for (final skill in skills)
+        (
+          id: skill.id,
+          name: skill.name,
+          description: skill.description,
+          skill: true,
+        ),
+      for (final tool in tools)
+        (
+          id: tool.name,
+          name: tool.name,
+          description: tool.description,
+          skill: false,
+        ),
+    ];
+  }
+
+  void _showReferenceChooser(String category, {String query = ''}) {
+    _mentionCategory = category;
+    _mentionQuery = query;
+    _mentionHighlightedIndex = 0;
+    _mentionPanelOpen = true;
+    if (_mentionOverlayEntry == null) {
+      final overlay = Overlay.of(context, rootOverlay: true);
+      _mentionOverlayEntry = OverlayEntry(builder: _buildReferenceOverlay);
+      overlay.insert(_mentionOverlayEntry!);
+    } else {
+      _mentionOverlayEntry!.markNeedsBuild();
+    }
+    if (!_mentionCatalogLoaded && !_mentionCatalogLoading) {
+      unawaited(_loadMentionSkillCatalog());
+    }
+  }
+
+  Future<void> _loadMentionSkillCatalog() async {
+    final requestId = ++_mentionCatalogRequestId;
+    _mentionCatalogLoading = true;
+    _mentionCatalogFailed = false;
+    _mentionOverlayEntry?.markNeedsBuild();
+    try {
+      final catalog = await SkillToolService.availableSkillCatalog();
+      if (!mounted || requestId != _mentionCatalogRequestId) return;
+      _mentionSkillCatalog = catalog;
+      _mentionCatalogLoaded = true;
+    } catch (_) {
+      if (!mounted || requestId != _mentionCatalogRequestId) return;
+      _mentionCatalogFailed = true;
+    } finally {
+      if (mounted && requestId == _mentionCatalogRequestId) {
+        _mentionCatalogLoading = false;
+        _mentionOverlayEntry?.markNeedsBuild();
+      }
+    }
+  }
+
+  void _dismissReferenceChooser() {
+    final entry = _mentionOverlayEntry;
+    _mentionOverlayEntry = null;
+    _mentionPanelOpen = false;
+    _mentionCategory = 'all';
+    _mentionQuery = null;
+    _mentionStartOffset = null;
+    _mentionEndOffset = null;
+    _mentionHighlightedIndex = 0;
+    _mentionCatalogRequestId++;
+    _mentionCatalogLoading = false;
+    if (entry != null) {
+      entry.remove();
+      entry.dispose();
+    }
+  }
+
+  void _moveMentionHighlight(int delta) {
+    final itemCount = _mentionVisibleItemCount;
+    if (itemCount == 0) return;
+    _mentionHighlightedIndex =
+        (_mentionHighlightedIndex + delta + itemCount) % itemCount;
+    _mentionOverlayEntry?.markNeedsBuild();
+    if (_mentionListScrollController.hasClients) {
+      final offset = (_mentionHighlightedIndex * 54.0).clamp(
+        0.0,
+        _mentionListScrollController.position.maxScrollExtent,
+      );
+      _mentionListScrollController.animateTo(
+        offset,
+        duration: const Duration(milliseconds: 120),
+        curve: Curves.easeOut,
+      );
+    }
+  }
+
+  void _selectHighlightedMention() {
+    final items = _visibleMentionItems;
+    if (items.isEmpty) return;
+    _selectReferenceItem(
+      items[_mentionHighlightedIndex.clamp(0, items.length - 1)],
+    );
+  }
+
+  void _selectReferenceItem(_ReferenceItem item) {
+    if (item.skill) {
+      _skillNames[item.id] = item.name;
+      _setSelectedSkillIds([..._selectedSkillIds, item.id]);
+    } else {
+      _setSelectedToolNames([..._selectedToolNames, item.name]);
+    }
+    _finishMentionSelection();
+    _dismissReferenceChooser();
+    _focusNode.requestFocus();
+  }
+
+  Widget _buildReferenceOverlay(BuildContext overlayContext) {
+    final target = _composerSurfaceKey.currentContext?.findRenderObject();
+    final overlay = Overlay.of(
+      context,
+      rootOverlay: true,
+    ).context.findRenderObject();
+    if (target is! RenderBox ||
+        !target.attached ||
+        overlay is! RenderBox ||
+        !overlay.attached) {
+      return const SizedBox.shrink();
+    }
+    final origin = target.localToGlobal(Offset.zero, ancestor: overlay);
+    final safeTop = MediaQuery.paddingOf(overlayContext).top;
+    final availableAbove = (origin.dy - safeTop - 8)
+        .clamp(0.0, 360.0)
+        .toDouble();
+    final maxPanelWidth = overlay.size.width > 16
+        ? overlay.size.width - 16
+        : overlay.size.width;
+    final panelWidth = (target.size.width > 560 ? 560.0 : target.size.width)
+        .clamp(0.0, maxPanelWidth)
+        .toDouble();
+    final items = _visibleMentionItems;
+    final contentHeight = items.isEmpty
+        ? (availableAbove >= 54 ? 54.0 : availableAbove)
+        : availableAbove <= 54
+        ? 0.0
+        : (items.length * 54.0 + 8)
+              .clamp(0.0, availableAbove - 54.0)
+              .toDouble();
+    final panelHeight = (54.0 + contentHeight)
+        .clamp(0.0, availableAbove)
+        .toDouble();
+    final maxLeft = (overlay.size.width - panelWidth - 8).clamp(
+      8.0,
+      double.infinity,
+    );
+    final left = (origin.dx + target.size.width / 2 - panelWidth / 2)
+        .clamp(8.0, maxLeft)
+        .toDouble();
+    final top = (origin.dy - panelHeight - 8)
+        .clamp(safeTop, overlay.size.height - panelHeight)
+        .toDouble();
+    final strings = AppLocalizations.of(overlayContext)!;
+    final cs = Theme.of(overlayContext).colorScheme;
+    final panel = Material(
+      key: const ValueKey('chat-reference-panel'),
+      color: cs.surfaceContainerHigh,
+      elevation: 8,
+      shadowColor: cs.shadow.withValues(alpha: .25),
+      surfaceTintColor: Colors.transparent,
+      borderRadius: BorderRadius.circular(24),
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox(
+        height: panelHeight,
+        child: Column(
+          mainAxisSize: MainAxisSize.max,
+          children: [
+            SizedBox(
+              height: 54,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 20, right: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        strings.chatReferenceSearch,
+                        style: Theme.of(overlayContext).textTheme.bodyMedium
+                            ?.copyWith(color: cs.onSurfaceVariant),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: strings.searchClose,
+                      onPressed: _dismissReferenceChooser,
+                      icon: Icon(Icons.close, color: cs.primary),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (_mentionCatalogLoading && items.isEmpty)
+              SizedBox(
+                height: contentHeight,
+                child: Center(
+                  child: SizedBox.square(
+                    dimension: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      semanticsLabel: strings.chatLoadingConversation,
+                    ),
+                  ),
+                ),
+              )
+            else if (items.isEmpty)
+              SizedBox(
+                height: contentHeight,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Text(
+                      _mentionCatalogFailed
+                          ? strings.skillPickerNoMatches
+                          : strings.chatReferenceNoMatches,
+                      style: Theme.of(overlayContext).textTheme.bodyMedium
+                          ?.copyWith(color: cs.onSurfaceVariant),
+                    ),
+                  ),
+                ),
+              )
+            else
+              SizedBox(
+                height: contentHeight,
+                child: ListView.builder(
+                  controller: _mentionListScrollController,
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                  itemExtent: 54,
+                  itemCount: items.length,
+                  itemBuilder: (context, index) {
+                    final item = items[index];
+                    final accent = item.skill
+                        ? cs.primary
+                        : const Color(0xFF16A893);
+                    final selected = index == _mentionHighlightedIndex;
+                    final kind = item.skill ? strings.chatSkills : 'MCP';
+                    return Semantics(
+                      button: true,
+                      selected: selected,
+                      label: '${item.name}, $kind',
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Material(
+                          color: selected
+                              ? cs.primary.withValues(alpha: .12)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(16),
+                          child: InkWell(
+                            key: ValueKey(
+                              'chat-reference-option-${item.skill ? 'skill' : 'tool'}-${item.id}',
+                            ),
+                            borderRadius: BorderRadius.circular(16),
+                            onTap: () => _selectReferenceItem(item),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 34,
+                                    height: 34,
+                                    decoration: BoxDecoration(
+                                      color: accent.withValues(alpha: .14),
+                                      borderRadius: BorderRadius.circular(11),
+                                    ),
+                                    child: Icon(
+                                      item.skill
+                                          ? Icons.auto_awesome_outlined
+                                          : Icons.build_outlined,
+                                      size: 20,
+                                      color: accent,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      item.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(overlayContext)
+                                          .textTheme
+                                          .bodyLarge,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    kind,
+                                    style: Theme.of(overlayContext)
+                                        .textTheme
+                                        .labelLarge
+                                        ?.copyWith(color: accent),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+    return Positioned(
+      left: left,
+      top: top,
+      child: TapRegion(
+        groupId: chatComposerTapRegionGroupId,
+        onTapOutside: (_) => _dismissReferenceChooser(),
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          child: SizedBox(width: panelWidth, child: panel),
+          builder: (context, value, child) => Transform.translate(
+            offset: Offset(0, 8 * (1 - value)),
+            child: Opacity(opacity: value, child: child),
+          ),
+        ),
+      ),
+    );
+  }
 
   void _showFloatingPanel(
     Widget child, {
@@ -226,25 +588,6 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
       onModelIdentitiesReordered: (order) {
         _pendingModelOrder = order;
         widget.onModelIdentitiesReordered?.call(order);
-      },
-    );
-  }
-
-  void _showToolsPanel({VoidCallback? back}) {
-    showToolsPanel(
-      context: context,
-      present: (child) => _showFloatingPanel(child, back: back),
-      showBack: back != null,
-      tools: widget.mcpTools,
-      enabledTools: widget.enabledTools,
-      onToolToggle: (toolName, enabled) {
-        final current = Set<String>.from(widget.enabledTools);
-        if (enabled) {
-          current.add(toolName);
-        } else {
-          current.remove(toolName);
-        }
-        widget.onEnabledToolsChanged(current);
       },
     );
   }

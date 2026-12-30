@@ -27,6 +27,7 @@ import 'notification_settings_page.dart';
 import 'browser_cookies_page.dart';
 import 'log_viewer_page.dart';
 import 'theme_display_settings_page.dart';
+import 'camera_capture_settings_page.dart';
 import 'capabilities_page.dart';
 
 import '../widgets/constrained_text.dart';
@@ -231,6 +232,16 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       () => const ThemeDisplaySettingsPage(),
       searchText:
           '${s.themeDisplayThemeSection} ${s.languageSettingsTitle} ${s.languageSearchHint}',
+    ),
+    _SettingsDestination(
+      'camera',
+      s.cameraCaptureSettings,
+      s.settingsGroupGeneral,
+      Icons.camera_alt_outlined,
+      const Icon(Icons.chevron_right),
+      () => const CameraCaptureSettingsPage(),
+      searchText:
+          '${s.cameraCaptureSettings} ${s.cameraCaptureStroom} ${s.cameraCaptureSystem}',
     ),
     _SettingsDestination(
       'notifications',

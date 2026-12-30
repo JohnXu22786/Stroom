@@ -7600,5 +7600,20 @@
   "homeTtsDescription": "将文字转换为语音",
   "homeChartsDescription": "使用 Mermaid 创建图表",
   "homeMathDescription": "绘制数学函数曲线",
-  "homeAnkiDescription": "通过间隔重复辅助记忆"
+  "homeAnkiDescription": "通过间隔重复辅助记忆",
+  "cameraCaptureSettings": "照片拍摄",
+  "cameraCaptureStroom": "Stroom 相机",
+  "cameraCaptureStroomDescription": "在当前屏幕中拍摄",
+  "cameraCaptureSystem": "系统相机",
+  "cameraCaptureSystemDescription": "打开设备上的相机应用",
+  "cameraCaptureAppliesTo": "此选项适用于聊天、图库和文字识别。",
+  "inlineCameraUnavailable": "相机不可用",
+  "inlineCameraOpenSystem": "打开系统相机",
+  "inlineCameraFlash": "闪光灯",
+  "inlineCameraSwitch": "切换相机",
+  "inlineCameraCloseOptions": "关闭相机选项",
+  "inlineCameraBack": "返回",
+  "inlineCameraTakePhoto": "拍照",
+  "inlineCameraMoreOptions": "更多相机选项",
+  "cameraCaptureSaveFailed": "无法保存相机偏好设置。"
 }

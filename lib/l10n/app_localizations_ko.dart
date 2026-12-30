@@ -12495,6 +12495,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get skillPickerSearch => '스킬 검색';
 
   @override
+  String get chatReferenceSearch => 'Search skills or tools';
+
+  @override
+  String get chatReferenceNoMatches => 'No matching skills or tools.';
+
+  @override
   String skillPickerSelected(int count) {
     return '$count개 선택됨';
   }
@@ -12865,6 +12871,51 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get homeAnkiDescription => '간격 반복으로 카드 복습';
+
+  @override
+  String get cameraCaptureSettings => '사진 촬영';
+
+  @override
+  String get cameraCaptureStroom => 'Stroom 카메라';
+
+  @override
+  String get cameraCaptureStroomDescription => '현재 화면 안에서 사진을 촬영합니다';
+
+  @override
+  String get cameraCaptureSystem => '시스템 카메라';
+
+  @override
+  String get cameraCaptureSystemDescription => '기기의 카메라 앱을 엽니다';
+
+  @override
+  String get cameraCaptureAppliesTo => '이 설정은 채팅, 갤러리 및 텍스트 인식에 적용됩니다.';
+
+  @override
+  String get inlineCameraUnavailable => '카메라를 사용할 수 없습니다';
+
+  @override
+  String get inlineCameraOpenSystem => '시스템 카메라 열기';
+
+  @override
+  String get inlineCameraFlash => '플래시';
+
+  @override
+  String get inlineCameraSwitch => '카메라 전환';
+
+  @override
+  String get inlineCameraCloseOptions => '카메라 옵션 닫기';
+
+  @override
+  String get inlineCameraBack => '뒤로';
+
+  @override
+  String get inlineCameraTakePhoto => '사진 촬영';
+
+  @override
+  String get inlineCameraMoreOptions => '추가 카메라 옵션';
+
+  @override
+  String get cameraCaptureSaveFailed => '카메라 설정을 저장하지 못했습니다.';
 }
 
 /// The translations for Korean, as used in Republic of Korea (`ko_KR`).
@@ -25727,4 +25778,49 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get homeAnkiDescription => '간격 반복으로 카드 복습';
+
+  @override
+  String get cameraCaptureSettings => '사진 촬영';
+
+  @override
+  String get cameraCaptureStroom => 'Stroom 카메라';
+
+  @override
+  String get cameraCaptureStroomDescription => '현재 화면 안에서 사진을 촬영합니다';
+
+  @override
+  String get cameraCaptureSystem => '시스템 카메라';
+
+  @override
+  String get cameraCaptureSystemDescription => '기기의 카메라 앱을 엽니다';
+
+  @override
+  String get cameraCaptureAppliesTo => '이 설정은 채팅, 갤러리 및 텍스트 인식에 적용됩니다.';
+
+  @override
+  String get inlineCameraUnavailable => '카메라를 사용할 수 없습니다';
+
+  @override
+  String get inlineCameraOpenSystem => '시스템 카메라 열기';
+
+  @override
+  String get inlineCameraFlash => '플래시';
+
+  @override
+  String get inlineCameraSwitch => '카메라 전환';
+
+  @override
+  String get inlineCameraCloseOptions => '카메라 옵션 닫기';
+
+  @override
+  String get inlineCameraBack => '뒤로';
+
+  @override
+  String get inlineCameraTakePhoto => '사진 촬영';
+
+  @override
+  String get inlineCameraMoreOptions => '추가 카메라 옵션';
+
+  @override
+  String get cameraCaptureSaveFailed => '카메라 설정을 저장하지 못했습니다.';
 }

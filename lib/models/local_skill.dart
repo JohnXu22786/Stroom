@@ -1,4 +1,16 @@
 /// A reusable, user-managed instruction that an assistant may be granted.
+class LocalSkillDescriptor {
+  final String id;
+  final String name;
+  final String description;
+
+  const LocalSkillDescriptor({
+    required this.id,
+    required this.name,
+    required this.description,
+  });
+}
+
 class LocalSkill {
   final String id;
   final String name;

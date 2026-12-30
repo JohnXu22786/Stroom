@@ -134,26 +134,15 @@ extension _ChatPageMessagesExt on _ChatPageState {
         '开始初始化 MCP 服务器，当前有 ${freshEntriesState?.entries.length ?? 0} 个供应商配置',
       );
       if (freshEntriesState != null) {
-        // initializeMcpServers 只同步发布占位工具定义（不做任何网络连接，
-        // 连接在工具被调用时按需建立），立即重解析启用集并重建 UI，让
-        // 所有 MCP 供应商的工具马上出现在工具列表中。
+        // initializeMcpServers only publishes lazy placeholder definitions;
+        // the composer reads the refreshed tool catalog for its reference list.
         await _adapter.initializeMcpServers(freshEntriesState);
-        // MCP tools may have been discovered AFTER _loadConversationMessages
-        // resolved the enabled set. Re-resolve so newly discovered MCP tools
-        // are auto-enabled for conversations without explicit prefs — this
-        // matches resolveEnabledToolNames' contract ("no saved preferences →
-        // enable all available tools") and keeps the badge/list at the full
-        // count (12) instead of 7 on first entry.
-        if (mounted) _resolveEnabledToolsForActiveConversation();
       }
       await AppLogService.info('ChatPage', 'MCP 服务器初始化完成');
     } finally {
-      // Rebuild UI so the tool panel reflects the newly discovered MCP tools.
+      // Rebuild the composer so the new MCP references are available.
       // Must check mounted because the async gap may outlive the widget.
       if (mounted) setState(() {});
-      // 工具启用集已在 MCP 发现完成后重新解析：无显式偏好的新对话默认
-      // 启用全部可用工具；有显式偏好（用户手动开关过）的对话保留其
-      // 保存的选择。使用 finally 确保 MCP 发现错误不会阻断其余初始化。
     }
     // Restore saved model selection and restore per-model settings
     SharedPreferences.getInstance().then((prefs) {
@@ -262,6 +251,10 @@ extension _ChatPageMessagesExt on _ChatPageState {
     _editingMessageId = null;
     _editingMessageText = null;
     _editingMessageAttachments = null;
+    _editingReferencedSkillIds = const [];
+    _editingReferencedSkillNames = const {};
+    _editingManualSkillContentSnapshots = const {};
+    _editingReferencedToolNames = const [];
     _showEditWarningOnEntry = false;
     final oldCtrl = _controller;
     _controller = InMemoryChatController();
@@ -424,17 +417,6 @@ extension _ChatPageMessagesExt on _ChatPageState {
       // 模型（[Assistant.defaultModelName]）。
       _restoreActiveConversationModel();
 
-      // Restore per-conversation enabled MCP/built-in tool names.
-      // If the conversation has saved tool preferences, use them.
-      // Otherwise, default to ALL tools enabled at load time so that
-      // built-in remote SSE MCP providers (and user-added MCPs) are
-      // immediately visible in the chat page's tool list without
-      // requiring the user to manually toggle each one on. Users can
-      // still opt-out specific tools via the "工具" panel — the
-      // toggled-off state is then persisted into
-      // conv.enabledMcpToolNames + conv.hasExplicitEnabledMcpTools on
-      // the next save.
-      _resolveEnabledToolsForActiveConversation();
       if (messages.isEmpty) {
         if (conv == null && _isInitialChatLoadPending && convs.isEmpty) {
           return;
@@ -612,6 +594,10 @@ extension _ChatPageMessagesExt on _ChatPageState {
       _editingMessageId = null;
       _editingMessageText = null;
       _editingMessageAttachments = null;
+      _editingReferencedSkillIds = const [];
+      _editingReferencedSkillNames = const {};
+      _editingManualSkillContentSnapshots = const {};
+      _editingReferencedToolNames = const [];
       _showEditWarningOnEntry = false;
       _isLoadingMore = false;
       // 使进行中的加载（可能正卡在 0.5 秒最少显示延迟里）失效。
@@ -738,55 +724,5 @@ extension _ChatPageMessagesExt on _ChatPageState {
       _isLoadingMore = false;
       _loadMoreGeneration++;
     }
-  }
-
-  /// Resolves the enabled tool names for the active conversation using the
-  /// adapter's CURRENT tool definitions (built-in + discovered MCP tools).
-  ///
-  /// - Conversations with explicit saved prefs keep their saved selection.
-  /// - New conversations (no explicit prefs) auto-enable EVERY available
-  ///   tool — including MCP tools discovered after the initial message load.
-  ///
-  /// Called both from [_loadConversationMessages] and after MCP discovery
-  /// completes in [_initialize], so that MCP tools discovered asynchronously
-  /// are immediately visible and enabled (badge/list show the full count)
-  /// instead of staying OFF until the next conversation switch.
-  Future<void> _resolveEnabledToolsForActiveConversation() async {
-    final activeId = ref.read(activeConversationIdProvider);
-    if (activeId == null) return;
-    final convs = ref.read(conversationsProvider);
-    final conv = convs.where((c) => c.id == activeId).firstOrNull;
-    final convEnabled = (conv != null)
-        ? Set<String>.from(conv.enabledMcpToolNames)
-        : <String>{};
-    final hasExplicitPrefs = conv?.hasExplicitEnabledMcpTools ?? false;
-    final selectedAssistant = resolveAssistantForSend(
-      conversationAssistantId: conv?.assistantId,
-      sessionAssistant: ref.read(selectedAssistantProvider),
-      assistants: ref.read(assistantProvider),
-    );
-    var selectedSkillIds = const <String>{};
-    if (selectedAssistant != null) {
-      try {
-        selectedSkillIds = await ref.read(
-          effectiveAssistantSkillIdsProvider(selectedAssistant.id).future,
-        );
-      } catch (_) {
-        selectedSkillIds = const {};
-      }
-    }
-    final allTools = _adapter.getAllToolDefinitions();
-    final selectableTools = [
-      ...allTools,
-      if (selectedAssistant != null &&
-          selectedSkillIds.isNotEmpty &&
-          allTools.every((tool) => tool.name != kLoadSkillToolName))
-        SkillToolService.definition,
-    ];
-    ref.read(enabledToolNamesProvider.notifier).state = resolveEnabledToolNames(
-      allTools: selectableTools,
-      savedEnabledNames: convEnabled,
-      hasExplicitSavedPrefs: hasExplicitPrefs,
-    );
   }
 }

@@ -7406,6 +7406,8 @@
   "chatSkillsClear": "Clear selected skills",
   "skillPickerTitle": "Choose skills",
   "skillPickerSearch": "Search skills",
+  "chatReferenceSearch": "Search skills or tools",
+  "chatReferenceNoMatches": "No matching skills or tools.",
   "skillPickerSelected": "{count} selected",
   "@skillPickerSelected": {
     "placeholders": {
@@ -7635,5 +7637,20 @@
   "homeTtsDescription": "Read written text aloud",
   "homeChartsDescription": "Build diagrams with Mermaid",
   "homeMathDescription": "Plot functions on a graph",
-  "homeAnkiDescription": "Review cards with spaced repetition"
+  "homeAnkiDescription": "Review cards with spaced repetition",
+  "cameraCaptureSettings": "Photo capture",
+  "cameraCaptureStroom": "Stroom camera",
+  "cameraCaptureStroomDescription": "Capture inside the current screen",
+  "cameraCaptureSystem": "System camera",
+  "cameraCaptureSystemDescription": "Open the camera app on your device",
+  "cameraCaptureAppliesTo": "This choice applies to chat, Gallery, and text recognition.",
+  "inlineCameraUnavailable": "Camera unavailable",
+  "inlineCameraOpenSystem": "Open system camera",
+  "inlineCameraFlash": "Flash",
+  "inlineCameraSwitch": "Switch camera",
+  "inlineCameraCloseOptions": "Close camera options",
+  "inlineCameraBack": "Back",
+  "inlineCameraTakePhoto": "Take photo",
+  "inlineCameraMoreOptions": "More camera options",
+  "cameraCaptureSaveFailed": "Could not save camera preference."
 }

@@ -1,9 +1,95 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/models/chat_message.dart';
 import 'package:stroom/models/tool_call.dart';
 
 void main() {
   group('ChatMessage rawRequest/rawResponse', () {
+    test('persists per-message skill and MCP references', () {
+      final original = ChatMessage(
+        role: 'user',
+        content: 'Use these references',
+        referencedSkillIds: const ['translate'],
+        referencedSkillNames: const {'translate': 'Translation'},
+        referencedToolNames: const ['read_file'],
+      );
+
+      final restored = ChatMessage.fromMap(original.toMap());
+
+      expect(restored.referencedSkillIds, ['translate']);
+      expect(restored.referencedSkillNames, {'translate': 'Translation'});
+      expect(restored.referencedToolNames, ['read_file']);
+      expect(restored.copyWith(content: 'Edited').referencedSkillIds, [
+        'translate',
+      ]);
+      expect(
+        ChatMessage.fromMap({'role': 'user', 'content': 'legacy'})
+            .referencedToolNames,
+        isEmpty,
+      );
+    });
+
+    test('persists private skill snapshots only in the DB representation', () {
+      const skillSnapshot =
+          '<skill_content id="translate" name="Translation">\nUse v1.\n</skill_content>';
+      final message = ChatMessage(
+        role: 'user',
+        content: 'translate this',
+        referencedSkillIds: const ['translate'],
+        manualSkillContentSnapshots: const {'translate': skillSnapshot},
+      );
+
+      expect(jsonEncode(message.toMap()), isNot(contains(skillSnapshot)));
+      final persisted = message.toMap(includeSkillContentSnapshots: true);
+      final restored = ChatMessage.fromMap(persisted);
+
+      expect(restored.manualSkillContentSnapshots, {
+        'translate': skillSnapshot,
+      });
+      expect(restored.copyWith(content: 'edit').manualSkillContentSnapshots, {
+        'translate': skillSnapshot,
+      });
+    });
+
+    test('persists autonomous skill results as hidden request snapshots', () {
+      const skillSnapshot =
+          '<skill_content id="meeting" name="Meeting">\nTake notes.\n</skill_content>';
+      final message = ChatMessage(
+        role: 'assistant',
+        content: 'Done.',
+        toolCalls: const [
+          ToolCallData(
+            id: 'load-1',
+            name: 'load_skill',
+            arguments: {'id': 'meeting'},
+            status: ToolCallStatus.completed,
+            result: 'Skill tool result omitted from chat history.',
+            loadedSkillId: 'meeting',
+            loadedSkillName: 'Meeting',
+            skillContentSnapshot: skillSnapshot,
+          ),
+        ],
+      );
+
+      final defaultMap = message.toMap();
+      expect(jsonEncode(defaultMap), isNot(contains(skillSnapshot)));
+      final restored = ChatMessage.fromMap(
+        message.toMap(includeSkillContentSnapshots: true),
+      );
+
+      expect(restored.toolCalls!.single.result, contains('omitted'));
+      expect(restored.toolCalls!.single.skillContentSnapshot, skillSnapshot);
+      expect(
+        restored
+            .copyWith(content: 'changed')
+            .toolCalls!
+            .single
+            .skillContentSnapshot,
+        skillSnapshot,
+      );
+    });
+
     test('persists loaded skill IDs with the assistant response', () {
       final message = ChatMessage(
         role: 'assistant',
@@ -39,16 +125,15 @@ void main() {
       final map = msg.toMap();
       expect(map['rawRequest'], isA<Map<String, dynamic>>());
       expect(map['rawResponse'], isA<Map<String, dynamic>>());
-      expect((map['rawRequest'] as Map<String, dynamic>)['url'],
-          'https://api.example.com/chat');
+      expect(
+        (map['rawRequest'] as Map<String, dynamic>)['url'],
+        'https://api.example.com/chat',
+      );
       expect((map['rawResponse'] as Map<String, dynamic>)['statusCode'], 404);
     });
 
     test('toMap does NOT include rawRequest/rawResponse when null', () {
-      final msg = ChatMessage(
-        role: 'user',
-        content: 'Hello',
-      );
+      final msg = ChatMessage(role: 'user', content: 'Hello');
 
       final map = msg.toMap();
       expect(map.containsKey('rawRequest'), false);
@@ -135,9 +220,7 @@ void main() {
       expect(restored.content, original.content);
     });
 
-    test(
-        'isError: true with null rawRequest/rawResponse does not include them in map',
-        () {
+    test('isError: true with null rawRequest/rawResponse does not include them in map', () {
       final msg = ChatMessage(
         role: 'assistant',
         content: '错误: Connection failed',
@@ -149,9 +232,7 @@ void main() {
       expect(map.containsKey('rawResponse'), false);
     });
 
-    test(
-        'isError: false with rawRequest/rawResponse set still includes them in map',
-        () {
+    test('isError: false with rawRequest/rawResponse set still includes them in map', () {
       final msg = ChatMessage(
         role: 'assistant',
         content: 'Normal response',
@@ -202,10 +283,7 @@ void main() {
     });
 
     test('toMap omits toolCallRoundStarts when null', () {
-      final msg = ChatMessage(
-        role: 'assistant',
-        content: 'answer',
-      );
+      final msg = ChatMessage(role: 'assistant', content: 'answer');
       final map = msg.toMap();
       expect(map.containsKey('toolCallRoundStarts'), false);
     });
@@ -264,9 +342,7 @@ void main() {
       expect(restored.reasoningSections, ['r1', '', 'r3']);
     });
 
-    test(
-        'old data without roundStarts filters empty textSections (backward compat)',
-        () {
+    test('old data without roundStarts filters empty textSections (backward compat)', () {
       // Old data: textSections with empty entries on disk, but no
       // toolCallRoundStarts field. Old behavior filtered empties; the
       // new code preserves this for old data (only keeps empties when

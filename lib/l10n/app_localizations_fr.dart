@@ -13078,6 +13078,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get skillPickerSearch => 'Rechercher des compétences';
 
   @override
+  String get chatReferenceSearch => 'Search skills or tools';
+
+  @override
+  String get chatReferenceNoMatches => 'No matching skills or tools.';
+
+  @override
   String skillPickerSelected(int count) {
     return '$count sélectionnée(s)';
   }
@@ -13469,6 +13475,55 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get homeAnkiDescription => 'Réviser avec la répétition espacée';
+
+  @override
+  String get cameraCaptureSettings => 'Prise de photo';
+
+  @override
+  String get cameraCaptureStroom => 'Caméra Stroom';
+
+  @override
+  String get cameraCaptureStroomDescription =>
+      'Prendre une photo dans l’écran actuel';
+
+  @override
+  String get cameraCaptureSystem => 'Caméra système';
+
+  @override
+  String get cameraCaptureSystemDescription =>
+      'Ouvrir l’application Appareil photo de votre appareil';
+
+  @override
+  String get cameraCaptureAppliesTo =>
+      'Ce choix s’applique au chat, à la Galerie et à la reconnaissance de texte.';
+
+  @override
+  String get inlineCameraUnavailable => 'Caméra indisponible';
+
+  @override
+  String get inlineCameraOpenSystem => 'Ouvrir la caméra système';
+
+  @override
+  String get inlineCameraFlash => 'Flash';
+
+  @override
+  String get inlineCameraSwitch => 'Changer de caméra';
+
+  @override
+  String get inlineCameraCloseOptions => 'Fermer les options de la caméra';
+
+  @override
+  String get inlineCameraBack => 'Retour';
+
+  @override
+  String get inlineCameraTakePhoto => 'Prendre une photo';
+
+  @override
+  String get inlineCameraMoreOptions => 'Plus d’options de caméra';
+
+  @override
+  String get cameraCaptureSaveFailed =>
+      'Impossible d’enregistrer la préférence de caméra.';
 }
 
 /// The translations for French, as used in France (`fr_FR`).
@@ -26935,4 +26990,53 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
 
   @override
   String get homeAnkiDescription => 'Réviser avec la répétition espacée';
+
+  @override
+  String get cameraCaptureSettings => 'Prise de photo';
+
+  @override
+  String get cameraCaptureStroom => 'Caméra Stroom';
+
+  @override
+  String get cameraCaptureStroomDescription =>
+      'Prendre une photo dans l’écran actuel';
+
+  @override
+  String get cameraCaptureSystem => 'Caméra système';
+
+  @override
+  String get cameraCaptureSystemDescription =>
+      'Ouvrir l’application Appareil photo de votre appareil';
+
+  @override
+  String get cameraCaptureAppliesTo =>
+      'Ce choix s’applique au chat, à la Galerie et à la reconnaissance de texte.';
+
+  @override
+  String get inlineCameraUnavailable => 'Caméra indisponible';
+
+  @override
+  String get inlineCameraOpenSystem => 'Ouvrir la caméra système';
+
+  @override
+  String get inlineCameraFlash => 'Flash';
+
+  @override
+  String get inlineCameraSwitch => 'Changer de caméra';
+
+  @override
+  String get inlineCameraCloseOptions => 'Fermer les options de la caméra';
+
+  @override
+  String get inlineCameraBack => 'Retour';
+
+  @override
+  String get inlineCameraTakePhoto => 'Prendre une photo';
+
+  @override
+  String get inlineCameraMoreOptions => 'Plus d’options de caméra';
+
+  @override
+  String get cameraCaptureSaveFailed =>
+      'Impossible d’enregistrer la préférence de caméra.';
 }

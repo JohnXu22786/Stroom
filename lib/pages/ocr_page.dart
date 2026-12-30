@@ -7,6 +7,7 @@ import 'package:stroom/widgets/stroom_menu_style.dart';
 import 'package:stroom/widgets/modal_bottom_sheet_constraints.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:stroom/widgets/inline_camera_capture.dart';
 import 'package:extended_image/extended_image.dart';
 import 'package:uuid/uuid.dart';
 
@@ -2258,17 +2259,21 @@ class _OcrPageState extends ConsumerState<OcrPage> {
       final mode = _imageImportMode;
       _beginImageImport();
       importPending = true;
-      final file = await (widget.testCameraPicker?.call(
-            maxWidth: mode.maxWidth,
-            maxHeight: mode.maxHeight,
-            imageQuality: mode.imageQuality,
-          ) ??
-          picker.pickImage(
-            source: ImageSource.camera,
-            maxWidth: mode.maxWidth,
-            maxHeight: mode.maxHeight,
-            imageQuality: mode.imageQuality,
-          ));
+      final file = widget.testCameraPicker != null
+          ? await widget.testCameraPicker!.call(
+              maxWidth: mode.maxWidth,
+              maxHeight: mode.maxHeight,
+              imageQuality: mode.imageQuality,
+            )
+          : await pickPhotoWithStroomCamera(
+              context,
+              systemPicker: () => picker.pickImage(
+                source: ImageSource.camera,
+              ),
+              maxWidth: mode.maxWidth,
+              maxHeight: mode.maxHeight,
+              imageQuality: mode.imageQuality,
+            );
       if (!mounted ||
           importGeneration != _imageImportGeneration ||
           file == null) {

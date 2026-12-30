@@ -49,6 +49,20 @@ Widget wrapComposerInApp({
   String? editingMessageText,
   List<Attachment>? editingMessageAttachments,
   void Function(String messageId, String text, List<Attachment>)? onEditSend,
+  void Function(
+    String,
+    String,
+    List<Attachment>,
+    List<String>,
+    Map<String, String>,
+    List<String>,
+    Map<String, String>,
+  )?
+  onEditSendWithReferences,
+  List<String> editingReferencedSkillIds = const [],
+  Map<String, String> editingReferencedSkillNames = const {},
+  List<String> editingReferencedToolNames = const [],
+  Map<String, String> editingManualSkillContentSnapshots = const {},
   VoidCallback? onEditCancel,
   void Function(String text, List<Attachment> attachments)? onSend,
   String? conversationId,
@@ -100,7 +114,13 @@ Widget wrapComposerInApp({
             editingMessageId: editingMessageId,
             editingMessageText: editingMessageText,
             editingMessageAttachments: editingMessageAttachments,
+            editingReferencedSkillIds: editingReferencedSkillIds,
+            editingReferencedSkillNames: editingReferencedSkillNames,
+            editingReferencedToolNames: editingReferencedToolNames,
+            editingManualSkillContentSnapshots:
+                editingManualSkillContentSnapshots,
             onEditSend: onEditSend,
+            onEditSendWithReferences: onEditSendWithReferences,
             onEditCancel: onEditCancel,
             showEditWarningOnEntry: showEditWarningOnEntry,
             editWarningArmCount: editWarningArmCount,
@@ -264,6 +284,42 @@ void main() {
       expect(editId, 'msg-editing');
       expect(editText, 'edit this');
       expect(editAtts, isNotNull);
+    });
+
+    testWidgets('editing keeps per-message skill and MCP references', (
+      tester,
+    ) async {
+      List<String>? skills;
+      List<String>? tools;
+      await tester.binding.setSurfaceSize(const Size(1200, 2000));
+      await tester.pumpWidget(
+        wrapComposerInApp(
+          editingMessageId: 'msg-ref',
+          editingMessageText: 'edit text',
+          editingReferencedSkillIds: const ['translate'],
+          editingReferencedSkillNames: const {'translate': 'Translate'},
+          editingReferencedToolNames: const ['read_file'],
+          editingManualSkillContentSnapshots: const {
+            'translate':
+                '<skill_content id="translate">original</skill_content>',
+          },
+          onEditSendWithReferences:
+              (id, text, atts, skillIds, names, toolNames, snapshots) {
+                skills = skillIds;
+                tools = toolNames;
+                expect(
+                  snapshots['translate'],
+                  '<skill_content id="translate">original</skill_content>',
+                );
+              },
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+      await tester.pump();
+      expect(skills, ['translate']);
+      expect(tools, ['read_file']);
     });
 
     testWidgets('pre-populated attachments show in pending area in edit mode', (

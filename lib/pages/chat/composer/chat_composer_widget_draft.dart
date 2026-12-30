@@ -319,6 +319,14 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   /// (empty ↔ non-empty) to avoid rebuilding the entire composer
   /// widget tree on every keystroke.
   void _onTextChanged(String text) {
+    if (_textController.value.composing.isValid &&
+        !_textController.value.composing.isCollapsed) {
+      return;
+    }
+    // The same live panel serves @ mentions and the Skill / Tools entries in
+    // the add menu. The controller listener tracks caret movement; email and
+    // embedded literal @ signs never open it.
+    _syncMentionPanelFromController();
     // Only rebuild when send-button enabled state changes
     final hasTextNow = text.trim().isNotEmpty;
     if (_lastHadText == null || _lastHadText != hasTextNow) {
@@ -366,11 +374,23 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
       // 确认删除；同一张图（同 hash）在发送前又被加回时不删——
       // 新消息仍需要它的缓存。等待在途预压缩完成后删除。
       final removed = [..._removedEditAttachments];
+      if (widget.onEditSendWithReferences != null) {
+        widget.onEditSendWithReferences!(
+          widget.editingMessageId!,
+          text.trim(),
+          attachments,
+          List.unmodifiable(_selectedSkillIds),
+          Map.unmodifiable(_skillNames),
+          List.unmodifiable(_selectedToolNames),
+          Map.unmodifiable(_selectedSkillContentSnapshots),
+        );
+      } else {
       widget.onEditSend?.call(
         widget.editingMessageId!,
         text.trim(),
         attachments,
       );
+      }
       for (final a in removed) {
         if (attachments.any((n) => n.hash == a.hash)) continue;
         unawaited(
@@ -389,13 +409,22 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
       return;
     }
 
-    if (_selectedSkillIds.isNotEmpty && widget.onSendWithSkillIds != null) {
+    if ((_selectedSkillIds.isNotEmpty || _selectedToolNames.isNotEmpty) &&
+        (widget.onSendWithReferences != null ||
+            widget.onSendWithSkillIds != null)) {
       final sendConversationId = widget.conversationId;
       final sendAssistantId = widget.assistantId;
       setState(() => _sendingSkillMessage = true);
       bool accepted = false;
       try {
-        accepted = await widget.onSendWithSkillIds!(text.trim(), [
+        accepted = widget.onSendWithReferences != null
+            ? await widget.onSendWithReferences!(
+                text.trim(),
+                [..._pendingAttachments],
+                List.unmodifiable(_selectedSkillIds),
+                List.unmodifiable(_selectedToolNames),
+              )
+            : await widget.onSendWithSkillIds!(text.trim(), [
           ..._pendingAttachments,
         ], List.unmodifiable(_selectedSkillIds));
       } catch (_) {
@@ -420,7 +449,9 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
       widget.onSend(text.trim(), [..._pendingAttachments]);
     }
     _selectedSkillIds = const [];
-    _selectedSkillSizeEstimate = 0;
+    _selectedToolNames = const [];
+    _selectedSkillContentSnapshots.clear();
+    _dismissReferenceChooser();
     _clearPendingAttachments();
     _textController.clear();
 

@@ -5,24 +5,48 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
   Widget _buildPendingAttachmentsRow() {
     final l10n = AppLocalizations.of(context)!;
     final attachmentCount = _pendingAttachments.length;
+    final hasCameraPreview = _cameraCapturePreview != null;
+    final previewOffset = hasCameraPreview ? 1 : 0;
     return Container(
       height: 56 + MediaQuery.textScalerOf(context).scale(40),
       padding: const EdgeInsets.only(left: 12, top: 8),
       child: ReorderableListView.builder(
         scrollDirection: Axis.horizontal,
         buildDefaultDragHandles: false,
-        itemCount: attachmentCount + _pendingAttachmentImports.length,
+        itemCount:
+            attachmentCount + previewOffset + _pendingAttachmentImports.length,
         onReorderItem: (oldIndex, newIndex) {
           if (oldIndex < attachmentCount) {
             _onReorderPendingAttachment(
               oldIndex,
-              newIndex.clamp(0, attachmentCount),
+              (hasCameraPreview && newIndex > attachmentCount
+                      ? newIndex - previewOffset
+                      : newIndex)
+                  .clamp(0, attachmentCount),
             );
           }
         },
         itemBuilder: (ctx, i) {
-          if (i >= attachmentCount) {
-            final pending = _pendingAttachmentImports[i - attachmentCount];
+          if (hasCameraPreview && i == attachmentCount) {
+            return Padding(
+              key: const ValueKey('camera_capture_preview_item'),
+              padding: const EdgeInsets.only(right: 8),
+              child: SizedBox.square(
+                key: _cameraPreviewDestinationKey,
+                dimension: 56,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.memory(
+                    _cameraCapturePreview!,
+                    fit: BoxFit.cover,
+                  ),
+                ),
+              ),
+            );
+          }
+          if (i >= attachmentCount + previewOffset) {
+            final pending =
+                _pendingAttachmentImports[i - attachmentCount - previewOffset];
             final cs = Theme.of(ctx).colorScheme;
             return Container(
               key: ValueKey('pending_import_${pending.id}'),
@@ -148,21 +172,8 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
         : 'effort';
 
     // ═══════════════════════════════════════════════════════════
-    // Tool chip: accent color (indigo) when tools enabled, grey when disabled
     // ═══════════════════════════════════════════════════════════
     const Color toolAccentColor = Color(0xFF6366F1);
-    // 徽标只统计当前可选择（显示）的工具：MCP 总开关关闭时，
-    // 已启用但被隐藏的 MCP 工具不计入（运行时启用集保留保存的偏好，这里
-    // 仅做展示层过滤，避免把隐藏的工具从对话偏好中抹掉）。
-    final visibleEnabledTools = pruneUnselectableToolNames(
-      enabledNames: widget.enabledTools,
-      selectableTools: widget.mcpTools,
-    );
-    final bool noToolsEnabled = visibleEnabledTools.isEmpty;
-    final Color toolColor = noToolsEnabled ? Colors.grey : toolAccentColor;
-    final int? toolBadgeCount = noToolsEnabled
-        ? null
-        : visibleEnabledTools.length;
 
     // ═══════════════════════════════════════════════════════════
     // The custom params chip counts only configured CustomParam values.
@@ -261,49 +272,10 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                       : _selectedSkillIds.length,
                   status: _selectedSkillIds.isEmpty
                       ? null
-                      : l.chatSkillsSizeEstimate(_selectedSkillSizeEstimate),
+                      : '${_selectedSkillIds.length}',
                   enabled: widget.skillIds.isNotEmpty,
-                  onTap: () => open(() async {
-                    final selected = await SkillPicker.show(
-                      context,
-                      _selectedSkillIds,
-                      allowedIds: widget.skillIds.toSet(),
-                    );
-                    if (selected != null) {
-                      final selectedIds = selected
-                          .where(widget.skillIds.contains)
-                          .toList();
-                      try {
-                        final skills = await SkillToolService.availableSkills();
-                        if (!mounted) return;
-                        final estimate = skills
-                            .where((skill) => selectedIds.contains(skill.id))
-                            .fold<int>(
-                              0,
-                              (size, skill) =>
-                                  size + SkillToolService.bodyFor(skill).length,
-                            );
-                        _setSelectedSkillIds(
-                          selectedIds,
-                          sizeEstimate: estimate,
-                        );
-                      } catch (_) {
-                        if (mounted) {
-                          _setSelectedSkillIds(selectedIds);
-                        }
-                      }
-                    }
-                  }),
-                ),
+                  onTap: () => open(() => _showReferenceChooser('skill')),
               ),
-              if (_selectedSkillIds.isNotEmpty)
-                IconButton(
-                  tooltip: l.chatSkillsClear,
-                  onPressed: () {
-                    _dismissOwnedPanels();
-                    _clearSelectedSkillIds();
-                  },
-                  icon: const Icon(Icons.close),
                 ),
             ],
           ),
@@ -311,10 +283,13 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
           _SettingsChip(
             icon: Icons.build_outlined,
             label: l.chatTools,
-            color: toolColor,
-            onTap: () =>
-                open(() => _showToolsPanel(back: () => _openAddMenu())),
-            badgeCount: toolBadgeCount,
+            color: _selectedToolNames.isEmpty
+                ? cs.outline
+                : const Color(0xFF16A893),
+            onTap: () => open(() => _showReferenceChooser('tool')),
+            badgeCount: _selectedToolNames.isEmpty
+                ? null
+                : _selectedToolNames.length,
           ),
         ],
       );

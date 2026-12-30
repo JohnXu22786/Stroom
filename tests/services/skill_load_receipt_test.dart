@@ -1,9 +1,12 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/models/ai_stream_event.dart';
 import 'package:stroom/models/chat_event.dart';
 import 'package:stroom/models/chat_message.dart';
+import 'package:stroom/models/tool_call.dart';
 import 'package:stroom/providers/chat_api_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/services/chat_service.dart';
@@ -12,6 +15,88 @@ import 'package:stroom/services/skill_tool_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test(
+    'sendStreamWithTools keeps the original skill prefix in actual requests',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final skill = await SkillLibrary.instance.create(
+        name: 'Snapshot skill',
+        body: 'Original private instructions.',
+      );
+      final snapshot = formatSkillContent(skill.id, skill.name, skill.body);
+      final selectedTurn = ChatMessage(
+        role: 'user',
+        content: 'Use this skill now.',
+        referencedSkillIds: [skill.id],
+        referencedSkillNames: {skill.id: skill.name},
+        referencedToolNames: const ['read_file'],
+        manualSkillContentSnapshots: {skill.id: snapshot},
+      );
+      final provider = _SkillReceiptProvider(const []);
+      final service = ChatService(
+        provider: provider,
+        modelConfig: _modelConfig(),
+      )..setSkillAccess(allowedIds: {skill.id}, loadToolEnabled: true);
+      addTearDown(service.dispose);
+      const tools = [
+        SkillToolService.definition,
+        ToolDefinition(
+          name: 'read_file',
+          description: 'Read a file',
+          parameters: {'type': 'object'},
+        ),
+      ];
+      final redactedBodies = <Map<String, dynamic>>[];
+
+      await service
+          .sendStreamWithTools(
+            selectedTurn.content,
+            history: [selectedTurn],
+            tools: tools,
+            onRequestBody: redactedBodies.add,
+          )
+          .drain<void>();
+
+      await SkillLibrary.instance.update(
+        skill.id,
+        name: skill.name,
+        body: 'Changed private instructions.',
+      );
+      final laterHistory = [
+        selectedTurn,
+        ChatMessage(role: 'assistant', content: 'Earlier answer.'),
+        ChatMessage(role: 'user', content: 'Continue with a new question.'),
+      ];
+      await service
+          .sendStreamWithTools(
+            'Continue with a new question.',
+            history: laterHistory,
+            tools: tools,
+            onRequestBody: redactedBodies.add,
+          )
+          .drain<void>();
+
+      expect(provider.requests, hasLength(2));
+      final firstMessages = provider.requests.first;
+      final laterMessages = provider.requests.last;
+      expect(
+        jsonEncode(laterMessages.take(firstMessages.length).toList()),
+        jsonEncode(firstMessages),
+      );
+      expect(firstMessages.first['content'], contains(snapshot));
+      expect(jsonEncode(firstMessages), contains('read_file'));
+      expect(laterMessages.last['content'], isNot(contains(snapshot)));
+      expect(redactedBodies, hasLength(2));
+      for (final body in redactedBodies) {
+        final encoded = jsonEncode(body);
+        expect(encoded, isNot(contains('Original private instructions.')));
+        expect(encoded, isNot(contains('Changed private instructions.')));
+        expect(encoded, contains('[skill content redacted]'));
+        expect(encoded, contains('read_file'));
+      }
+    },
+  );
 
   test(
     'only the invocation that loads a skill gets a success receipt',
@@ -91,6 +176,7 @@ class _SkillReceiptProvider extends BaseChatProvider {
   _SkillReceiptProvider(this._toolCalls);
 
   final List<Map<String, dynamic>> _toolCalls;
+  final List<List<Map<String, dynamic>>> requests = [];
   int _callCount = 0;
 
   @override
@@ -112,6 +198,9 @@ class _SkillReceiptProvider extends BaseChatProvider {
     CancelToken? cancelToken,
     String? system,
   }) async* {
+    requests.add(
+      messages.map((message) => Map<String, dynamic>.from(message)).toList(),
+    );
     if (_callCount++ == 0) {
       yield AIStreamEvent('', toolCalls: _toolCalls);
     } else {
@@ -130,8 +219,7 @@ class _SkillReceiptProvider extends BaseChatProvider {
     CancelToken? cancelToken,
     Map<String, dynamic>? extraParams,
     String? system,
-  }) async =>
-      'Done';
+  }) async => 'Done';
 
   @override
   Map<String, dynamic> get defaultParams => const {

@@ -21288,6 +21288,18 @@ abstract class AppLocalizations {
   /// **'Search skills'**
   String get skillPickerSearch;
 
+  /// No description provided for @chatReferenceSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search skills or tools'**
+  String get chatReferenceSearch;
+
+  /// No description provided for @chatReferenceNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching skills or tools.'**
+  String get chatReferenceNoMatches;
+
   /// No description provided for @skillPickerSelected.
   ///
   /// In en, this message translates to:
@@ -21965,6 +21977,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Review cards with spaced repetition'**
   String get homeAnkiDescription;
+
+  /// No description provided for @cameraCaptureSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo capture'**
+  String get cameraCaptureSettings;
+
+  /// No description provided for @cameraCaptureStroom.
+  ///
+  /// In en, this message translates to:
+  /// **'Stroom camera'**
+  String get cameraCaptureStroom;
+
+  /// No description provided for @cameraCaptureStroomDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture inside the current screen'**
+  String get cameraCaptureStroomDescription;
+
+  /// No description provided for @cameraCaptureSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System camera'**
+  String get cameraCaptureSystem;
+
+  /// No description provided for @cameraCaptureSystemDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the camera app on your device'**
+  String get cameraCaptureSystemDescription;
+
+  /// No description provided for @cameraCaptureAppliesTo.
+  ///
+  /// In en, this message translates to:
+  /// **'This choice applies to chat, Gallery, and text recognition.'**
+  String get cameraCaptureAppliesTo;
+
+  /// No description provided for @inlineCameraUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera unavailable'**
+  String get inlineCameraUnavailable;
+
+  /// No description provided for @inlineCameraOpenSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'Open system camera'**
+  String get inlineCameraOpenSystem;
+
+  /// No description provided for @inlineCameraFlash.
+  ///
+  /// In en, this message translates to:
+  /// **'Flash'**
+  String get inlineCameraFlash;
+
+  /// No description provided for @inlineCameraSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch camera'**
+  String get inlineCameraSwitch;
+
+  /// No description provided for @inlineCameraCloseOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Close camera options'**
+  String get inlineCameraCloseOptions;
+
+  /// No description provided for @inlineCameraBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get inlineCameraBack;
+
+  /// No description provided for @inlineCameraTakePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Take photo'**
+  String get inlineCameraTakePhoto;
+
+  /// No description provided for @inlineCameraMoreOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'More camera options'**
+  String get inlineCameraMoreOptions;
+
+  /// No description provided for @cameraCaptureSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save camera preference.'**
+  String get cameraCaptureSaveFailed;
 }
 
 class _AppLocalizationsDelegate

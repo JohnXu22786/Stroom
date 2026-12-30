@@ -7604,5 +7604,20 @@
   "homeTtsDescription": "Lire le texte à voix haute",
   "homeChartsDescription": "Créer des diagrammes avec Mermaid",
   "homeMathDescription": "Tracer des fonctions sur un graphique",
-  "homeAnkiDescription": "Réviser avec la répétition espacée"
+  "homeAnkiDescription": "Réviser avec la répétition espacée",
+  "cameraCaptureSettings": "Prise de photo",
+  "cameraCaptureStroom": "Caméra Stroom",
+  "cameraCaptureStroomDescription": "Prendre une photo dans l’écran actuel",
+  "cameraCaptureSystem": "Caméra système",
+  "cameraCaptureSystemDescription": "Ouvrir l’application Appareil photo de votre appareil",
+  "cameraCaptureAppliesTo": "Ce choix s’applique au chat, à la Galerie et à la reconnaissance de texte.",
+  "inlineCameraUnavailable": "Caméra indisponible",
+  "inlineCameraOpenSystem": "Ouvrir la caméra système",
+  "inlineCameraFlash": "Flash",
+  "inlineCameraSwitch": "Changer de caméra",
+  "inlineCameraCloseOptions": "Fermer les options de la caméra",
+  "inlineCameraBack": "Retour",
+  "inlineCameraTakePhoto": "Prendre une photo",
+  "inlineCameraMoreOptions": "Plus d’options de caméra",
+  "cameraCaptureSaveFailed": "Impossible d’enregistrer la préférence de caméra."
 }

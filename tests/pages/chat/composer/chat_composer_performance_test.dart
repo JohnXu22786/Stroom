@@ -72,8 +72,8 @@ void main() {
       expect(find.byIcon(Icons.arrow_upward_rounded), findsOneWidget);
 
       // When text is empty and no attachments, send button should be disabled
-      final sendButton = findIconButton(tester, Icons.arrow_upward_rounded);
-      expect(sendButton.onPressed, isNull);
+      final sendButton = tester.widget<InkWell>(find.byKey(const ValueKey('chat-send')));
+      expect(sendButton.onTap, isNull);
     });
 
     testWidgets('send button enables when user types', (tester) async {
@@ -157,7 +157,8 @@ void main() {
       tester.takeException();
 
       // During streaming, stop button should be visible, send button hidden
-      expect(find.byIcon(Icons.stop_circle_outlined), findsOneWidget);
+      expect(find.byKey(const ValueKey('chat-stop')), findsOneWidget);
+      expect(find.byKey(const ValueKey('chat-send')), findsNothing);
       expect(find.byIcon(Icons.arrow_upward_rounded), findsNothing);
     });
 

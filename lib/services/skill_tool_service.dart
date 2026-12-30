@@ -1,11 +1,99 @@
 import 'dart:async';
 
 import '../models/local_skill.dart';
+import '../models/chat_message.dart';
 import '../models/tool_call.dart';
 import 'skill_library.dart';
 import 'intelligent_ui_skill.dart';
 
 const String kLoadSkillToolName = 'load_skill';
+
+String _escapeSkillMarkup(String value) => value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&apos;');
+
+String formatSkillContent(String id, String name, String body) =>
+    '<skill_content id="${_escapeSkillMarkup(id)}" name="${_escapeSkillMarkup(name)}">\n'
+    '${_escapeSkillMarkup(body)}\n</skill_content>';
+
+List<ChatMessage> appendSkillSnapshotsToRequestHistory(
+  List<ChatMessage> history, {
+  required Set<String> allowedSkillIds,
+  required Set<String> availableToolNames,
+}) => [
+  for (final message in history)
+    _prepareMessageSkillSnapshots(
+      message,
+      allowedSkillIds: allowedSkillIds,
+      availableToolNames: availableToolNames,
+    ),
+];
+
+ChatMessage _prepareMessageSkillSnapshots(
+  ChatMessage message, {
+  required Set<String> allowedSkillIds,
+  required Set<String> availableToolNames,
+}) {
+  final toolCalls = message.toolCalls;
+  final filteredToolCalls = toolCalls?.map((call) {
+    if (call.skillContentSnapshot == null ||
+        call.name != kLoadSkillToolName ||
+        (call.loadedSkillId != null &&
+            allowedSkillIds.contains(call.loadedSkillId))) {
+      return call;
+    }
+    return call.copyWith(clearSkillContentSnapshot: true);
+  }).toList();
+
+  if (message.role != 'user') {
+    if (filteredToolCalls == null ||
+        _sameToolCalls(toolCalls!, filteredToolCalls)) {
+      return message;
+    }
+    return message.copyWith(toolCalls: filteredToolCalls);
+  }
+
+  final skillSnapshots = <String>[
+    for (final id in message.referencedSkillIds)
+      if (allowedSkillIds.contains(id))
+        if (message.manualSkillContentSnapshots[id] case final String snapshot
+            when snapshot.isNotEmpty)
+          snapshot,
+  ];
+  final permittedToolNames = message.referencedToolNames
+      .where(availableToolNames.contains)
+      .toList(growable: false);
+  final skillSection = skillSnapshots.isEmpty
+      ? ''
+      : '\n\n${skillSnapshots.join('\n\n')}';
+  final hint = _toolReferenceHint(permittedToolNames);
+  final content = '${message.content}$skillSection$hint';
+  if (content == message.content &&
+      (filteredToolCalls == null ||
+          _sameToolCalls(toolCalls!, filteredToolCalls))) {
+    return message;
+  }
+  return message.copyWith(content: content, toolCalls: filteredToolCalls);
+}
+
+String _toolReferenceHint(List<String> references) => references.isEmpty
+    ? ''
+    : '\n\nMCP tool references for this request: '
+          '${references.map(_escapeSkillMarkup).join(', ')}. '
+          'These are user hints; use any available tools when they are useful and permitted.';
+
+bool _sameToolCalls(List<ToolCallData> left, List<ToolCallData> right) {
+  if (left.length != right.length) return false;
+  for (var i = 0; i < left.length; i++) {
+    if (left[i].skillContentSnapshot != right[i].skillContentSnapshot) {
+      return false;
+    }
+  }
+  return true;
+}
 
 class SkillLoadResult {
   const SkillLoadResult(this.content, {required this.loaded, this.name});
@@ -19,8 +107,7 @@ class SkillLoadResult {
 class SkillToolService {
   static const ToolDefinition definition = ToolDefinition(
     name: kLoadSkillToolName,
-    description:
-        'Load the full instructions for one skill available to the current assistant. Call only when those instructions are relevant to the user request.',
+    description: 'Load the full instructions for one skill available to the current assistant. Call only when those instructions are relevant to the user request.',
     parameters: {
       'type': 'object',
       'properties': {
@@ -56,12 +143,48 @@ class SkillToolService {
     );
   }
 
+  static ToolDefinition definitionForCatalog(
+    List<LocalSkillDescriptor> skills,
+  ) => ToolDefinition(
+    name: kLoadSkillToolName,
+    description:
+        '${definition.description}\nAvailable skills:\n${skills.map((skill) => '${skill.id}: ${skill.name} — ${skill.description}').join('\n')}',
+    parameters: {
+      'type': 'object',
+      'properties': {
+        'id': {
+          'type': 'string',
+          'description': 'The ID of one skill in the available skills list.',
+          'enum': skills.map((skill) => skill.id).toList(),
+        },
+      },
+      'required': ['id'],
+      'additionalProperties': false,
+    },
+  );
+
   static Future<List<LocalSkill>> availableSkills() async => [
     ...(await SkillLibrary.instance.list()).where(
       (skill) => skill.id != kIntelligentUiSkillId,
     ),
     IntelligentUiSkill.listing,
   ];
+
+  static Future<List<LocalSkillDescriptor>> availableSkillCatalog() async => [
+    ...(await SkillLibrary.instance.catalog()).where(
+      (skill) => skill.id != kIntelligentUiSkillId,
+    ),
+    LocalSkillDescriptor(
+      id: IntelligentUiSkill.listing.id,
+      name: IntelligentUiSkill.listing.name,
+      description: IntelligentUiSkill.listing.description,
+    ),
+  ];
+
+  static Future<LocalSkill?> skillById(String id) async {
+    if (id == kIntelligentUiSkillId) return IntelligentUiSkill.listing;
+    return SkillLibrary.instance.getById(id);
+  }
 
   static String bodyFor(LocalSkill skill) => skill.id == kIntelligentUiSkillId
       ? IntelligentUiSkill.loadInstructions()
@@ -73,8 +196,7 @@ class SkillToolService {
     Set<String> manualIds = const {},
     required Set<String> loadedIds,
     Future<List<LocalSkill>> Function()? listSkills,
-  }) async =>
-      (await loadSkillResult(
+  }) async => (await loadSkillResult(
         id,
         allowedIds: allowedIds,
         manualIds: manualIds,
@@ -130,8 +252,9 @@ class SkillToolService {
     Map<String, dynamic> body,
     Iterable<String> skillContents,
   ) {
-    final contents =
-        skillContents.where((content) => content.isNotEmpty).toList();
+    final contents = skillContents
+        .where((content) => content.isNotEmpty)
+        .toList();
     Object? redact(Object? value) {
       if (value is String) {
         var redacted = value;
@@ -150,9 +273,12 @@ class SkillToolService {
     return Map<String, dynamic>.from(redact(body) as Map);
   }
 
-  static String formatManualPrompt(Map<String, String> bodies) {
-    final prompt = bodies.entries
-        .map((entry) => '## ${entry.key}\n${entry.value}')
+  static String formatManualPrompt(Map<String, (String, String)> skills) {
+    final prompt = skills.entries
+        .map(
+          (entry) =>
+              formatSkillContent(entry.key, entry.value.$1, entry.value.$2),
+        )
         .join('\n\n');
     if (prompt.length > maxManualPromptChars) {
       throw ArgumentError('Selected skills exceed the request size limit.');
@@ -182,10 +308,7 @@ class SkillToolRequestBudget {
   int _loads = 0;
   Future<void> _tail = Future<void>.value();
 
-  Future<String> load(
-    String id, {
-    void Function(String skillName)? onSuccess,
-  }) {
+  Future<String> load(String id, {void Function(String skillName)? onSuccess}) {
     final result = Completer<String>();
     _tail = _tail
         .then((_) async {
@@ -195,8 +318,7 @@ class SkillToolRequestBudget {
             );
             return;
           }
-          final allowedNow =
-              isSkillAllowed == null
+          final allowedNow = isSkillAllowed == null
                   ? allowedIds.contains(id)
                   : await isSkillAllowed!(id);
           if (!allowedNow) {
@@ -223,7 +345,7 @@ class SkillToolRequestBudget {
           _loadedContents[id] = body;
           final skillName = loadResult.name ?? id;
           _loadedNames[id] = skillName;
-          result.complete(body);
+          result.complete(formatSkillContent(id, skillName, body));
           onSuccess?.call(skillName);
         })
         .catchError((Object _) {

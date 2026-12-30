@@ -7604,5 +7604,20 @@
   "homeTtsDescription": "Geschriebenen Text vorlesen",
   "homeChartsDescription": "Diagramme mit Mermaid erstellen",
   "homeMathDescription": "Funktionen im Diagramm darstellen",
-  "homeAnkiDescription": "Karteikarten mit Wiederholungsabständen lernen"
+  "homeAnkiDescription": "Karteikarten mit Wiederholungsabständen lernen",
+  "cameraCaptureSettings": "Fotoaufnahme",
+  "cameraCaptureStroom": "Stroom-Kamera",
+  "cameraCaptureStroomDescription": "Foto im aktuellen Bildschirm aufnehmen",
+  "cameraCaptureSystem": "Systemkamera",
+  "cameraCaptureSystemDescription": "Die Kamera-App auf deinem Gerät öffnen",
+  "cameraCaptureAppliesTo": "Diese Auswahl gilt für Chat, Galerie und Texterkennung.",
+  "inlineCameraUnavailable": "Kamera nicht verfügbar",
+  "inlineCameraOpenSystem": "Systemkamera öffnen",
+  "inlineCameraFlash": "Blitz",
+  "inlineCameraSwitch": "Kamera wechseln",
+  "inlineCameraCloseOptions": "Kameraoptionen schließen",
+  "inlineCameraBack": "Zurück",
+  "inlineCameraTakePhoto": "Foto aufnehmen",
+  "inlineCameraMoreOptions": "Weitere Kameraoptionen",
+  "cameraCaptureSaveFailed": "Kameraeinstellung konnte nicht gespeichert werden."
 }

@@ -7651,5 +7651,20 @@
   "homeTtsDescription": "قراءة النص المكتوب بصوت عالٍ",
   "homeChartsDescription": "إنشاء مخططات باستخدام Mermaid",
   "homeMathDescription": "رسم الدوال على مخطط",
-  "homeAnkiDescription": "مراجعة البطاقات بالتكرار المتباعد"
+  "homeAnkiDescription": "مراجعة البطاقات بالتكرار المتباعد",
+  "cameraCaptureSettings": "التقاط الصور",
+  "cameraCaptureStroom": "كاميرا Stroom",
+  "cameraCaptureStroomDescription": "التقاط صورة داخل الشاشة الحالية",
+  "cameraCaptureSystem": "كاميرا النظام",
+  "cameraCaptureSystemDescription": "فتح تطبيق الكاميرا على جهازك",
+  "cameraCaptureAppliesTo": "يسري هذا الاختيار على الدردشة والمعرض والتعرّف على النصوص.",
+  "inlineCameraUnavailable": "الكاميرا غير متاحة",
+  "inlineCameraOpenSystem": "فتح كاميرا النظام",
+  "inlineCameraFlash": "الفلاش",
+  "inlineCameraSwitch": "تبديل الكاميرا",
+  "inlineCameraCloseOptions": "إغلاق خيارات الكاميرا",
+  "inlineCameraBack": "رجوع",
+  "inlineCameraTakePhoto": "التقاط صورة",
+  "inlineCameraMoreOptions": "المزيد من خيارات الكاميرا",
+  "cameraCaptureSaveFailed": "تعذّر حفظ تفضيل الكاميرا."
 }

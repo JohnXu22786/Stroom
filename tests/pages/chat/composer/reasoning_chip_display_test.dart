@@ -18,8 +18,8 @@ import 'package:stroom/providers/provider_config.dart';
 /// toggle is off. Every other state shows the generic `effort` label; the
 /// selected effort value is shown inside the reasoning panel.
 ///
-/// [mcpTools] is the composer's selectable tool list; the tool chip badge
-/// only counts enabled tools that appear in it (hidden tools don't count).
+/// [enabledTools] supplies legacy per-chat state to verify that it cannot
+/// affect tool references; the badge counts only references selected here.
 Widget createComposerTestApp({
   required bool reasoningEnabled,
   required bool reasoningEffortEnabled,
@@ -57,32 +57,35 @@ Widget createComposerTestApp({
         GlobalCupertinoLocalizations.delegate,
       ],
       home: Scaffold(
-        body: ChatComposerWidget(
-          onSend: (text, attachments) {},
-          onStop: () {},
-          modelNames: ['test-model'],
-          selectedModelIndex: 0,
-          initialDraftText: 'draft',
-          onModelSelected: (idx) {},
-          onEnabledToolsChanged: (tools) {},
-          enabledTools: enabledTools,
-          mcpTools: mcpTools,
-          reasoningParams: [
-            if (includeReasoningToggle)
+        body: Align(
+          alignment: Alignment.bottomCenter,
+          child: ChatComposerWidget(
+            onSend: (text, attachments) {},
+            onStop: () {},
+            modelNames: ['test-model'],
+            selectedModelIndex: 0,
+            initialDraftText: 'draft',
+            onModelSelected: (idx) {},
+            onEnabledToolsChanged: (tools) {},
+            enabledTools: enabledTools,
+            mcpTools: mcpTools,
+            reasoningParams: [
+              if (includeReasoningToggle)
+                ReasoningParam(
+                  paramName: 'thinking.enabled',
+                  isReasoningToggle: true,
+                  onValue: 'enabled',
+                  offValue: 'disabled',
+                ),
               ReasoningParam(
-                paramName: 'thinking.enabled',
-                isReasoningToggle: true,
-                onValue: 'enabled',
-                offValue: 'disabled',
+                paramName: 'reasoning_effort',
+                isEffortParam: true,
+                options: effortOptions,
               ),
-            ReasoningParam(
-              paramName: 'reasoning_effort',
-              isEffortParam: true,
-              options: effortOptions,
-            ),
-            ...extraReasoningParams,
-          ],
-          customParams: customParams,
+              ...extraReasoningParams,
+            ],
+            customParams: customParams,
+          ),
         ),
       ),
     ),
@@ -484,140 +487,113 @@ void main() {
     );
 
     // ═══════════════════════════════════════════════════════════
-    // Tool chip accent color & zero-tools grey-state tests
+    // MCP reference picker and selected-reference badge tests
     // ═══════════════════════════════════════════════════════════
 
-    testWidgets('tool chip uses accent color when tools are enabled', (
-      tester,
-    ) async {
-      await tester.binding.setSurfaceSize(const Size(1200, 2000));
-      await tester.pumpWidget(
-        createComposerTestApp(
-          reasoningEnabled: false,
-          reasoningEffortEnabled: false,
-          enabledTools: {'some_tool'},
-          mcpTools: const [
-            ToolDefinition(name: 'some_tool', description: '', parameters: {}),
-          ],
-        ),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
-      tester.takeException();
-      await tester.tap(find.byKey(const ValueKey('chat-add')));
-      await tester.pumpAndSettle();
-
-      expect(find.byIcon(Icons.build_outlined), findsOneWidget);
-      final toolChip = find.byWidgetPredicate(
-        (w) => w is SettingsChip && w.label == '工具',
-      );
-      expect(toolChip, findsOneWidget);
-      final chip = tester.widget<SettingsChip>(toolChip);
-      expect(chip.color, const Color(0xFF6366F1));
-      expect(chip.badgeCount, 1);
-    });
-
-    testWidgets('tool chip shows badge count for multiple enabled tools', (
-      tester,
-    ) async {
-      await tester.binding.setSurfaceSize(const Size(1200, 2000));
-      await tester.pumpWidget(
-        createComposerTestApp(
-          reasoningEnabled: false,
-          reasoningEffortEnabled: false,
-          enabledTools: {'brave_web_search', 'bocha_web_search'},
-          mcpTools: const [
-            ToolDefinition(
-              name: 'brave_web_search',
-              description: '',
-              parameters: {},
-            ),
-            ToolDefinition(
-              name: 'bocha_web_search',
-              description: '',
-              parameters: {},
-            ),
-          ],
-        ),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
-      tester.takeException();
-      await tester.tap(find.byKey(const ValueKey('chat-add')));
-      await tester.pumpAndSettle();
-
-      final toolChip = find.byWidgetPredicate(
-        (w) => w is SettingsChip && w.label == '工具',
-      );
-      expect(toolChip, findsOneWidget);
-      final chip = tester.widget<SettingsChip>(toolChip);
-      expect(chip.color, const Color(0xFF6366F1));
-      expect(chip.badgeCount, 2);
-    });
-
     testWidgets(
-      'tool chip turns grey and hides badge when no tools are enabled',
+      'legacy tool preferences do not hide permitted MCP references',
       (tester) async {
         await tester.binding.setSurfaceSize(const Size(1200, 2000));
         await tester.pumpWidget(
           createComposerTestApp(
             reasoningEnabled: false,
             reasoningEffortEnabled: false,
-          ),
-        );
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 50));
-        tester.takeException();
-        await tester.tap(find.byKey(const ValueKey('chat-add')));
-        await tester.pumpAndSettle();
-
-        expect(find.byIcon(Icons.build_outlined), findsOneWidget);
-        final toolChip = find.byWidgetPredicate(
-          (w) => w is SettingsChip && w.label == '工具',
-        );
-        expect(toolChip, findsOneWidget);
-        final chip = tester.widget<SettingsChip>(toolChip);
-        expect(chip.color, Colors.grey);
-        expect(chip.badgeCount, isNull);
-      },
-    );
-
-    testWidgets(
-      'tool chip ignores enabled tools that are not in the selectable list '
-      '(hidden MCP tools)',
-      (tester) async {
-        await tester.binding.setSurfaceSize(const Size(1200, 2000));
-        await tester.pumpWidget(
-          createComposerTestApp(
-            reasoningEnabled: false,
-            reasoningEffortEnabled: false,
-            // 已启用但不在可选择列表中的工具（被显示开关/总开关隐藏的 MCP
-            // 工具）不计入徽标，chip 保持灰色。
-            enabledTools: {'hidden_mcp'},
+            enabledTools: {'legacy_hidden_tool'},
             mcpTools: const [
               ToolDefinition(
-                name: 'visible_tool',
+                name: 'read_file',
+                description: '',
+                parameters: {},
+              ),
+              ToolDefinition(
+                name: 'search_files',
                 description: '',
                 parameters: {},
               ),
             ],
           ),
         );
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 50));
-        tester.takeException();
+        await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('chat-add')));
         await tester.pumpAndSettle();
 
         final toolChip = find.byWidgetPredicate(
           (w) => w is SettingsChip && w.label == '工具',
         );
-        expect(toolChip, findsOneWidget);
-        final chip = tester.widget<SettingsChip>(toolChip);
-        expect(chip.color, Colors.grey);
-        expect(chip.badgeCount, isNull);
+        expect(tester.widget<SettingsChip>(toolChip).badgeCount, isNull);
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
+
+        final input = find.byType(TextField).first;
+        await tester.tap(input);
+        await tester.enterText(input, '@read');
+        await tester.pump();
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('chat-reference-panel')),
+          findsOneWidget,
+        );
+        expect(find.text('read_file'), findsOneWidget);
+        expect(find.text('search_files'), findsNothing);
+        expect(find.text('MCP'), findsOneWidget);
       },
     );
+
+    testWidgets('MCP reference chips drive the tool badge count', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(1200, 2000));
+      await tester.pumpWidget(
+        createComposerTestApp(
+          reasoningEnabled: false,
+          reasoningEffortEnabled: false,
+          enabledTools: {'legacy_tool'},
+          mcpTools: const [
+            ToolDefinition(name: 'read_file', description: '', parameters: {}),
+            ToolDefinition(
+              name: 'search_files',
+              description: '',
+              parameters: {},
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final input = find.byType(TextField).first;
+      await tester.tap(input);
+      await tester.enterText(input, 'draft @read');
+      await tester.pump();
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('chat-reference-option-tool-read_file')),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(input, 'draft @search');
+      await tester.pump();
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('chat-reference-option-tool-search_files')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('tool-reference-read_file')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('tool-reference-search_files')),
+        findsOneWidget,
+      );
+      expect(tester.widget<TextField>(input).controller!.text, 'draft ');
+
+      await tester.tap(find.byKey(const ValueKey('chat-add')));
+      await tester.pumpAndSettle();
+      final toolChip = find.byWidgetPredicate(
+        (w) => w is SettingsChip && w.label == '工具',
+      );
+      expect(tester.widget<SettingsChip>(toolChip).badgeCount, 2);
+    });
 
     // ═══════════════════════════════════════════════════════════
     // Custom params chip accent color & badge tests
