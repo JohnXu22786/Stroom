@@ -10535,6 +10535,12 @@ class AppLocalizationsFr extends AppLocalizations {
       'Définissez l’URL de votre instance SearXNG (par exemple, http://your-instance:8080) ; la clé API est facultative.';
 
   @override
+  String get ttsOverwriteFormatMismatch => 'Le format audio généré ne correspond pas au fichier d’origine. Choisissez « Enregistrer sous » pour conserver les deux enregistrements.';
+
+  @override
+  String get ttsOverwriteSourceChanged => 'Le fichier d’origine a changé pendant la régénération. Réessayez ou choisissez « Enregistrer sous ».';
+
+  @override
   String ttsErrorSynthesisFailed(String details) {
     return 'Échec de la synthèse vocale : $details';
   }
@@ -23140,6 +23146,12 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   @override
   String get providerPresetSearxngApiKeyHint =>
       'Définissez l’URL de votre instance SearXNG (par exemple, http://your-instance:8080) ; la clé API est facultative.';
+
+  @override
+  String get ttsOverwriteFormatMismatch => 'Le format audio généré ne correspond pas au fichier d’origine. Choisissez « Enregistrer sous » pour conserver les deux enregistrements.';
+
+  @override
+  String get ttsOverwriteSourceChanged => 'Le fichier d’origine a changé pendant la régénération. Réessayez ou choisissez « Enregistrer sous ».';
 
   @override
   String ttsErrorSynthesisFailed(String details) {

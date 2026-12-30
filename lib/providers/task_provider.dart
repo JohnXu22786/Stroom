@@ -12,6 +12,7 @@ import 'package:dio/dio.dart';
 
 import '../utils/file_record.dart';
 import '../services/directory_mode.dart';
+import '../utils/directory_store.dart';
 import '../services/task_references.dart';
 import 'locale_provider.dart';
 
@@ -38,6 +39,8 @@ final taskListProvider =
     StateNotifierProvider<TaskListNotifier, List<SynthesisTask>>(
   (ref) => TaskListNotifier(ref),
 );
+
+class _TtsOverwriteFormatMismatch implements Exception {}
 
 class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
   final Ref ref;
@@ -242,12 +245,20 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
       }
 
       final savedFilePath = await DirectoryMode.publish(() async {
+        final replacing = task.replaceRecordId != null;
+        if (replacing) {
+          // Check cancellation before changing the original pair.
+          await debugBeforeSaveCommit?.call();
+          if (!isCurrent()) return null;
+        }
         final saved = await _saveAudioFile(
           audioData,
           actualFormat,
           task.text,
           isCurrent: isCurrent,
           name: task.title,
+          replaceRecordId: task.replaceRecordId,
+          replaceVersion: task.replaceVersion,
           // 显式 folder 参数（TTS 页面）优先；任务流块通过 customParams
           // 传 saveFolder，两者都指向保存目录。
           folder: destination,
@@ -255,7 +266,7 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
 
         if (saved == null) return null;
         try {
-          await debugBeforeSaveCommit?.call();
+          if (!replacing) await debugBeforeSaveCommit?.call();
           await debugAfterSaveCommit?.call();
         } catch (_) {
           await saved.rollback();
@@ -283,23 +294,6 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
       });
 
       if (savedFilePath == null) return;
-
-      // Keep the original audio until the replacement record and bytes have
-      // both been committed. A cleanup failure leaves both versions intact.
-      final replaceId = mounted
-          ? state.where((t) => t.id == task.id).firstOrNull?.replaceRecordId
-          : null;
-      if (replaceId != null) {
-        try {
-          if (task.replaceVersion != null)
-            await FileManifest.library.delete(
-              replaceId,
-              version: task.replaceVersion,
-            );
-        } catch (e) {
-          debugPrint('[TaskListNotifier] Failed to remove replaced audio: $e');
-        }
-      }
 
       // 刷新文件列表
       ref.read(audioRecordsProvider.notifier).loadRecords();
@@ -374,10 +368,14 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
         origReq = e.requestBody;
         origResp = e.responseBody;
       }
-      final errorMsg = e is tts_provider_base.SynthesisException
-          ? e.message
-          : appLocalizationsForLocale(ref.read(localeProvider))
-              .ttsErrorSynthesisFailed('$e');
+      final strings = appLocalizationsForLocale(ref.read(localeProvider));
+      final errorMsg = e is _TtsOverwriteFormatMismatch
+          ? strings.ttsOverwriteFormatMismatch
+          : e is DirectoryEntryUnavailable && task.replaceRecordId != null
+              ? strings.ttsOverwriteSourceChanged
+              : e is tts_provider_base.SynthesisException
+                  ? e.message
+                  : strings.ttsErrorSynthesisFailed('$e');
       _updateTask(
         task.id,
         TaskStatus.failed,
@@ -656,8 +654,36 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
     required bool Function() isCurrent,
     String name = '',
     required String Function() folder,
+    String? replaceRecordId,
+    String? replaceVersion,
   }) async {
     if (!isCurrent()) return null;
+    if (replaceRecordId != null) {
+      if (replaceVersion == null) {
+        throw DirectoryEntryUnavailable(replaceRecordId);
+      }
+      final originalFormat =
+          p.posix.extension(replaceRecordId).replaceFirst('.', '');
+      if (format.toLowerCase() != originalFormat.toLowerCase()) {
+        throw _TtsOverwriteFormatMismatch();
+      }
+      final replaced = await FileManifest.library.replaceAudioOutput(
+        replaceRecordId,
+        replaceVersion,
+        audioData,
+        utf8.encode(text),
+      );
+      final path = await FileManifest.library.resolve(replaceRecordId);
+      if (path == null) {
+        await replaced.rollback();
+        throw DirectoryEntryUnavailable(replaceRecordId);
+      }
+      return (
+        filePath: path,
+        outputVersion: replaced.version,
+        rollback: replaced.rollback,
+      );
+    }
     final output = await FileManifest.library.saveOutput(
       folder,
       name.isEmpty ? text : name,

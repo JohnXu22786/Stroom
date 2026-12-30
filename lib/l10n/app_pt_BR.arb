@@ -5791,6 +5791,8 @@
   "providerPresetQueritApiKeyHint": "Obtenha uma chave de API (token Bearer) no site da Querit.",
   "providerPresetSearxngDescription": "Um metamecanismo de pesquisa auto-hospedado que reúne fontes de pesquisa com foco na privacidade.",
   "providerPresetSearxngApiKeyHint": "Defina o URL da sua instância SearXNG (por exemplo, http://your-instance:8080); a chave de API é opcional.",
+  "ttsOverwriteFormatMismatch": "O formato do áudio gerado não corresponde ao arquivo original. Escolha “Salvar como” para manter as duas gravações.",
+  "ttsOverwriteSourceChanged": "O arquivo original mudou durante a regeneração. Tente novamente ou escolha “Salvar como”.",
   "ttsErrorSynthesisFailed": "Falha na síntese de TTS: {details}",
   "@ttsErrorSynthesisFailed": {
     "placeholders": {

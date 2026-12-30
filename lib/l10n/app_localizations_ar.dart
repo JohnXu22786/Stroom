@@ -10455,6 +10455,12 @@ class AppLocalizationsAr extends AppLocalizations {
       'اضبط عنوان URL لمثيل SearXNG (مثل http://your-instance:8080)؛ ومفتاح API اختياري.';
 
   @override
+  String get ttsOverwriteFormatMismatch => 'تنسيق الصوت المُنشأ لا يطابق الملف الأصلي. اختر «حفظ باسم» للاحتفاظ بالتسجيلين.';
+
+  @override
+  String get ttsOverwriteSourceChanged => 'تغيّر التسجيل الأصلي أثناء إعادة إنشائه. حاول مرة أخرى أو اختر «حفظ باسم».';
+
+  @override
   String ttsErrorSynthesisFailed(String details) {
     return 'فشل تحويل النص إلى كلام: $details';
   }
@@ -22953,6 +22959,12 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   @override
   String get providerPresetSearxngApiKeyHint =>
       'اضبط عنوان URL لمثيل SearXNG (مثل http://your-instance:8080)؛ ومفتاح API اختياري.';
+
+  @override
+  String get ttsOverwriteFormatMismatch => 'تنسيق الصوت المُنشأ لا يطابق الملف الأصلي. اختر «حفظ باسم» للاحتفاظ بالتسجيلين.';
+
+  @override
+  String get ttsOverwriteSourceChanged => 'تغيّر التسجيل الأصلي أثناء إعادة إنشائه. حاول مرة أخرى أو اختر «حفظ باسم».';
 
   @override
   String ttsErrorSynthesisFailed(String details) {

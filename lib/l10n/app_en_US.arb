@@ -5791,6 +5791,8 @@
   "providerPresetQueritApiKeyHint": "Get an API key (Bearer token) from the Querit website.",
   "providerPresetSearxngDescription": "A self-hosted metasearch engine that aggregates search sources with a focus on privacy.",
   "providerPresetSearxngApiKeyHint": "Set your SearXNG instance URL (for example, http://your-instance:8080); an API key is optional.",
+  "ttsOverwriteFormatMismatch": "The generated audio format does not match the original file. Choose Save As to keep both recordings.",
+  "ttsOverwriteSourceChanged": "The original recording changed during regeneration. Try again or choose Save As.",
   "ttsErrorSynthesisFailed": "TTS synthesis failed: {details}",
   "@ttsErrorSynthesisFailed": {
     "placeholders": {

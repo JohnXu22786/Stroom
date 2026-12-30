@@ -5794,6 +5794,8 @@
   "providerPresetQueritApiKeyHint": "Querit 웹사이트에서 API 키(Bearer 토큰)를 받으세요.",
   "providerPresetSearxngDescription": "개인정보 보호에 중점을 두고 여러 검색 소스를 통합하는 자체 호스팅 메타 검색 엔진입니다.",
   "providerPresetSearxngApiKeyHint": "SearXNG 인스턴스 URL을 설정하세요(예: http://your-instance:8080). API 키는 선택 사항입니다.",
+  "ttsOverwriteFormatMismatch": "생성된 오디오 형식이 원본 파일과 일치하지 않습니다. 두 녹음을 모두 보존하려면 ‘다른 이름으로 저장’을 선택하세요.",
+  "ttsOverwriteSourceChanged": "오디오를 다시 생성하는 동안 원본 녹음이 변경되었습니다. 다시 시도하거나 ‘다른 이름으로 저장’을 선택하세요.",
   "ttsErrorSynthesisFailed": "TTS 합성 실패: {details}",
   "@ttsErrorSynthesisFailed": {
     "placeholders": {

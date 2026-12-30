@@ -2882,6 +2882,8 @@
   "providerPresetQueritApiKeyHint": "Querit WebサイトからAPIキー（ベアラートークン）を取得します。",
   "providerPresetSearxngDescription": "プライバシーに重点を置いて検索ソースを集約する自己ホスト型メタ検索エンジン。",
   "providerPresetSearxngApiKeyHint": "SearXNG インスタンスの URL を設定します (例: http://your-instance:8080)。 API キーはオプションです。",
+  "ttsOverwriteFormatMismatch": "生成された音声の形式が元のファイルと一致しません。両方の録音を残すには「名前を付けて保存」を選んでください。",
+  "ttsOverwriteSourceChanged": "再生成中に元の録音が変更されました。もう一度試すか、「名前を付けて保存」を選んでください。",
   "ttsErrorSynthesisFailed": "TTS 合成が失敗しました: {details}",
   "ttsErrorOriginalError": "元のエラー: {details}",
   "ttsErrorNetworkConnectionTimeout": "ネットワーク接続がタイムアウトしました。ネットワークまたは API アドレスを確認してください。",

@@ -10048,6 +10048,12 @@ class AppLocalizationsKo extends AppLocalizations {
       'SearXNG 인스턴스 URL을 설정하세요(예: http://your-instance:8080). API 키는 선택 사항입니다.';
 
   @override
+  String get ttsOverwriteFormatMismatch => '생성된 오디오 형식이 원본 파일과 일치하지 않습니다. 두 녹음을 모두 보존하려면 ‘다른 이름으로 저장’을 선택하세요.';
+
+  @override
+  String get ttsOverwriteSourceChanged => '오디오를 다시 생성하는 동안 원본 녹음이 변경되었습니다. 다시 시도하거나 ‘다른 이름으로 저장’을 선택하세요.';
+
+  @override
   String ttsErrorSynthesisFailed(String details) {
     return 'TTS 합성 실패: $details';
   }
@@ -22080,6 +22086,12 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   @override
   String get providerPresetSearxngApiKeyHint =>
       'SearXNG 인스턴스 URL을 설정하세요(예: http://your-instance:8080). API 키는 선택 사항입니다.';
+
+  @override
+  String get ttsOverwriteFormatMismatch => '생성된 오디오 형식이 원본 파일과 일치하지 않습니다. 두 녹음을 모두 보존하려면 ‘다른 이름으로 저장’을 선택하세요.';
+
+  @override
+  String get ttsOverwriteSourceChanged => '오디오를 다시 생성하는 동안 원본 녹음이 변경되었습니다. 다시 시도하거나 ‘다른 이름으로 저장’을 선택하세요.';
 
   @override
   String ttsErrorSynthesisFailed(String details) {

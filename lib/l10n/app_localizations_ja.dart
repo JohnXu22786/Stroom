@@ -10059,6 +10059,12 @@ class AppLocalizationsJa extends AppLocalizations {
       'SearXNG インスタンスの URL を設定します (例: http://your-instance:8080)。 API キーはオプションです。';
 
   @override
+  String get ttsOverwriteFormatMismatch => '生成された音声の形式が元のファイルと一致しません。両方の録音を残すには「名前を付けて保存」を選んでください。';
+
+  @override
+  String get ttsOverwriteSourceChanged => '再生成中に元の録音が変更されました。もう一度試すか、「名前を付けて保存」を選んでください。';
+
+  @override
   String ttsErrorSynthesisFailed(String details) {
     return 'TTS 合成が失敗しました: $details';
   }
@@ -22100,6 +22106,12 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   @override
   String get providerPresetSearxngApiKeyHint =>
       'SearXNG インスタンスの URL を設定します (例: http://your-instance:8080)。 API キーはオプションです。';
+
+  @override
+  String get ttsOverwriteFormatMismatch => '生成された音声の形式が元のファイルと一致しません。両方の録音を残すには「名前を付けて保存」を選んでください。';
+
+  @override
+  String get ttsOverwriteSourceChanged => '再生成中に元の録音が変更されました。もう一度試すか、「名前を付けて保存」を選んでください。';
 
   @override
   String ttsErrorSynthesisFailed(String details) {

@@ -5791,6 +5791,8 @@
   "providerPresetQueritApiKeyHint": "احصل على مفتاح API (رمز Bearer) من موقع Querit.",
   "providerPresetSearxngDescription": "محرك بحث فائق الاستضافة الذاتية يجمع مصادر البحث مع التركيز على الخصوصية.",
   "providerPresetSearxngApiKeyHint": "اضبط عنوان URL لمثيل SearXNG (مثل http://your-instance:8080)؛ ومفتاح API اختياري.",
+  "ttsOverwriteFormatMismatch": "تنسيق الصوت المُنشأ لا يطابق الملف الأصلي. اختر «حفظ باسم» للاحتفاظ بالتسجيلين.",
+  "ttsOverwriteSourceChanged": "تغيّر التسجيل الأصلي أثناء إعادة إنشائه. حاول مرة أخرى أو اختر «حفظ باسم».",
   "ttsErrorSynthesisFailed": "فشل تحويل النص إلى كلام: {details}",
   "@ttsErrorSynthesisFailed": {
     "placeholders": {

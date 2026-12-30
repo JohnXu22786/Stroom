@@ -472,6 +472,126 @@ class DirectoryLibrary<T extends FileRecord> {
         return '${record.fileVersion}|$source';
       });
 
+  /// Replaces one TTS recording and its optional source text in place.
+  ///
+  /// The captured versions describe the complete pair. Each write is
+  /// conditional, and a later failure restores only versions this operation
+  /// published, so a concurrent external replacement is left alone.
+  Future<
+      ({
+        String version,
+        Future<void> Function() rollback,
+      })> replaceAudioOutput(
+    String path,
+    String expectedVersion,
+    Uint8List bytes,
+    Uint8List sourceText,
+  ) =>
+      _run((s) async {
+        if (!_audio) throw StateError('Audio replacement requires tts_audio');
+        final previousAudioVersion = await s.version(path);
+        final hasSource = await _hasCompanion(s, path);
+        final previousSourceVersion =
+            hasSource ? await s.version('$path.txt') : '';
+        if ('$previousAudioVersion|$previousSourceVersion' != expectedVersion) {
+          throw DirectoryEntryUnavailable(path);
+        }
+
+        final previousAudio = await s.read(path);
+        final previousSource = hasSource ? await s.read('$path.txt') : null;
+        String? writtenAudioVersion;
+        String? writtenSourceVersion;
+
+        Future<void> rollback() async {
+          final sourceVersion = writtenSourceVersion;
+          if (sourceVersion != null) {
+            if (hasSource && previousSource != null) {
+              try {
+                await s.edit(
+                  '$path.txt',
+                  previousSource,
+                  source: '$path.txt',
+                  before: sourceVersion,
+                  prepare: (_) async {},
+                  expectedBytes: sourceText,
+                );
+              } on DirectoryEntryUnavailable {
+                // Preserve a user replacement made after publication.
+              }
+            } else {
+              try {
+                await s.deleteFileIfVersion(
+                  '$path.txt',
+                  sourceVersion,
+                  expectedBytes: sourceText,
+                );
+              } on DirectoryEntryUnavailable {
+                // Preserve a user replacement made after publication.
+              }
+            }
+          }
+          final audioVersion = writtenAudioVersion;
+          if (audioVersion != null) {
+            try {
+              await s.edit(
+                path,
+                previousAudio,
+                source: path,
+                before: audioVersion,
+                prepare: (_) async {},
+                expectedBytes: bytes,
+              );
+            } on DirectoryEntryUnavailable {
+              // Preserve a user replacement made after publication.
+            }
+          }
+        }
+
+        try {
+          await s.edit(
+            path,
+            bytes,
+            source: path,
+            before: previousAudioVersion,
+            prepare: (version) async => writtenAudioVersion = version,
+            expectedBytes: previousAudio,
+          );
+          if (hasSource) {
+            await s.edit(
+              '$path.txt',
+              sourceText,
+              source: '$path.txt',
+              before: previousSourceVersion,
+              prepare: (version) async => writtenSourceVersion = version,
+              expectedBytes: previousSource!,
+              guardPath: path,
+              guardVersion: writtenAudioVersion!,
+              guardBytes: bytes,
+            );
+          } else {
+            try {
+              writtenSourceVersion = await s.writeCreatedWithVersion(
+                '$path.txt',
+                sourceText,
+                DateTime.now(),
+                expectedBytes: bytes,
+                expected: (source: path, version: writtenAudioVersion!),
+              );
+            } on DirectoryConflict {
+              throw DirectoryEntryUnavailable('$path.txt');
+            }
+          }
+          await _record(s, path, sourceText: sourceText);
+          return (
+            version: await s.version(path),
+            rollback: rollback,
+          );
+        } catch (_) {
+          await rollback();
+          rethrow;
+        }
+      });
+
   Future<({T record, String path, String? sourceVersion})> saveOutput(
       String Function() folder, String title, String format, Uint8List bytes,
       {Uint8List? sourceText, Future<void> Function()? afterWrite}) async {

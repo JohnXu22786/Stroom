@@ -5791,6 +5791,8 @@
   "providerPresetQueritApiKeyHint": "Obtenez une clé API (jeton Bearer) sur le site de Querit.",
   "providerPresetSearxngDescription": "Moteur métamoteur auto-hébergé qui agrège des sources de recherche en privilégiant la confidentialité.",
   "providerPresetSearxngApiKeyHint": "Définissez l’URL de votre instance SearXNG (par exemple, http://your-instance:8080) ; la clé API est facultative.",
+  "ttsOverwriteFormatMismatch": "Le format audio généré ne correspond pas au fichier d’origine. Choisissez « Enregistrer sous » pour conserver les deux enregistrements.",
+  "ttsOverwriteSourceChanged": "Le fichier d’origine a changé pendant la régénération. Réessayez ou choisissez « Enregistrer sous ».",
   "ttsErrorSynthesisFailed": "Échec de la synthèse vocale : {details}",
   "@ttsErrorSynthesisFailed": {
     "placeholders": {

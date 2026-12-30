@@ -17144,6 +17144,12 @@ abstract class AppLocalizations {
   /// **'Set your SearXNG instance URL (for example, http://your-instance:8080); an API key is optional.'**
   String get providerPresetSearxngApiKeyHint;
 
+  /// Shown when an overwrite's generated audio format differs from the source.
+  String get ttsOverwriteFormatMismatch;
+
+  /// Shown when a recording changes before its replacement can be committed.
+  String get ttsOverwriteSourceChanged;
+
   /// No description provided for @ttsErrorSynthesisFailed.
   ///
   /// In en, this message translates to:
