@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:file_picker_platform_interface/file_picker_platform_interface.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +10,78 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/utils/directory_store.dart';
 import 'package:stroom/widgets/unified_file_exchange.dart';
+
+import '../fake_file_picker.dart';
+
+class _PickedFilesPlatform extends FilePickerPlatform {
+  _PickedFilesPlatform(this.files);
+
+  final List<PlatformFile> files;
+
+  @override
+  Future<List<PlatformFile>> pickFiles({
+    String? dialogTitle,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileLoading,
+    int compressionQuality = 0,
+    AndroidOptions androidOptions = const AndroidOptions(),
+    DarwinOptions darwinOptions = const DarwinOptions(),
+    WindowsOptions windowsOptions = const WindowsOptions(),
+    LinuxOptions linuxOptions = const LinuxOptions(),
+    WebOptions webOptions = const WebOptions(),
+  }) async =>
+      files;
+}
+
+class _CompanionRaceStore extends DirectoryStore {
+  _CompanionRaceStore.native(
+    String documentsPath,
+    this.conflictPath, {
+    this.replaceAudio = false,
+    this.createCompanionConflict = true,
+  }) : super.native('files', documentsPath: documentsPath);
+
+  final String conflictPath;
+  final bool replaceAudio;
+  final bool createCompanionConflict;
+  bool injected = false;
+
+  @override
+  Future<String> writeCreatedWithVersion(
+    String path,
+    Uint8List bytes,
+    DateTime modified, {
+    bool reserveCompanion = false,
+    ({String source, String version})? expected,
+    Future<void> Function(String stagedPath, String targetPath)? beforeStage,
+    String? webReceiptKey,
+    Future<Uint8List> Function(String targetPath)? webReceipt,
+    Future<void> Function()? afterDestinationCheck,
+  }) async {
+    if (path == conflictPath && !injected) {
+      injected = true;
+      if (replaceAudio) {
+        await write('lesson.wav', Uint8List.fromList([7, 8, 9]), replace: true);
+      }
+      if (createCompanionConflict) {
+        await write(path, Uint8List.fromList([9]), exact: true);
+      }
+    }
+    return super.writeCreatedWithVersion(
+      path,
+      bytes,
+      modified,
+      reserveCompanion: reserveCompanion,
+      expected: expected,
+      beforeStage: beforeStage,
+      webReceiptKey: webReceiptKey,
+      webReceipt: webReceipt,
+      afterDestinationCheck: afterDestinationCheck,
+    );
+  }
+}
 
 void main() {
   late Directory source;
@@ -260,6 +334,568 @@ void main() {
       expect(await destination.list().toList(), isEmpty);
     },
   );
+
+  test('imports audio source text as one keep-both family', () async {
+    await store.write('lesson.wav', Uint8List.fromList([9]), exact: true);
+    await store.write('lesson.wav.txt', Uint8List.fromList([8]), exact: true);
+    final changes = <DirectoryChange>[];
+    final subscription = DirectoryMode.changes.listen(changes.add);
+    addTearDown(subscription.cancel);
+
+    final result = await UnifiedFileExchange.importEntries(
+      destinationFolder: '',
+      entries: [
+        UnifiedImportEntry.file('lesson.wav.txt', Uint8List.fromList([2]),
+            familyGroup: 'source'),
+        UnifiedImportEntry.file('lesson.wav', Uint8List.fromList([1]),
+            familyGroup: 'source'),
+      ],
+    );
+
+    expect(result.importedFiles, 2);
+    expect(result.failures, isEmpty);
+    expect(await store.read('lesson.wav'), [9]);
+    expect(await store.read('lesson.wav.txt'), [8]);
+    expect(await store.read('lesson (1).wav'), [1]);
+    expect(await store.read('lesson (1).wav.txt'), [2]);
+    expect(changes.map((change) => change.from),
+        containsAll(['lesson (1).wav', 'lesson (1).wav.txt']));
+  });
+
+  test('paired collision names leave room for the companion extension',
+      () async {
+    final audioName = '${'a' * 247}.wav';
+    await store.write(audioName, Uint8List.fromList([9]), exact: true);
+    await store.write('$audioName.txt', Uint8List.fromList([8]), exact: true);
+
+    final result = await UnifiedFileExchange.importEntries(
+      destinationFolder: '',
+      entries: [
+        UnifiedImportEntry.file('$audioName.txt', Uint8List.fromList([2]),
+            familyGroup: 'source'),
+        UnifiedImportEntry.file(audioName, Uint8List.fromList([1]),
+            familyGroup: 'source'),
+      ],
+    );
+
+    final imported = (await store.scanFiles())
+        .keys
+        .where((path) => path != audioName && path != '$audioName.txt')
+        .toList();
+    expect(result.importedFiles, 2);
+    expect(result.failures, isEmpty);
+    expect(imported, hasLength(2));
+    expect(imported.any((path) => path.endsWith('.wav')), isTrue);
+    expect(imported.any((path) => path.endsWith('.wav.txt')), isTrue);
+    expect(
+        imported.every((path) => path.split('/').last.length <= 255), isTrue);
+  });
+
+  test('paired collisions keep existing case aliases intact', () async {
+    await store.write('Lesson.wav', Uint8List.fromList([9]), exact: true);
+    await store.write('Lesson.wav.txt', Uint8List.fromList([8]), exact: true);
+
+    final result = await UnifiedFileExchange.importEntries(
+      destinationFolder: '',
+      entries: [
+        UnifiedImportEntry.file('lesson.wav.txt', Uint8List.fromList([2]),
+            familyGroup: 'source'),
+        UnifiedImportEntry.file('lesson.wav', Uint8List.fromList([1]),
+            familyGroup: 'source'),
+      ],
+    );
+
+    expect(result.importedFiles, 2);
+    expect(result.failures, isEmpty);
+    expect(await store.read('Lesson.wav'), [9]);
+    expect(await store.read('Lesson.wav.txt'), [8]);
+    expect(await store.read('lesson (1).wav'), [1]);
+    expect(await store.read('lesson (1).wav.txt'), [2]);
+  });
+
+  test('paired collisions keep existing canonical Unicode aliases intact',
+      () async {
+    await store.write('café.wav', Uint8List.fromList([9]), exact: true);
+    await store.write('café.wav.txt', Uint8List.fromList([8]), exact: true);
+    const sourceAudio = 'cafe\u0301.wav';
+
+    final result = await UnifiedFileExchange.importEntries(
+      destinationFolder: '',
+      entries: [
+        UnifiedImportEntry.file('$sourceAudio.txt', Uint8List.fromList([2]),
+            familyGroup: 'source'),
+        UnifiedImportEntry.file(sourceAudio, Uint8List.fromList([1]),
+            familyGroup: 'source'),
+      ],
+    );
+
+    expect(result.importedFiles, 2);
+    expect(result.failures, isEmpty);
+    expect(await store.read('café.wav'), [9]);
+    expect(await store.read('café.wav.txt'), [8]);
+    expect(await store.read('cafe\u0301 (1).wav'), [1]);
+    expect(await store.read('cafe\u0301 (1).wav.txt'), [2]);
+  });
+
+  test('paired collision names cap oversized UTF-8 source names', () async {
+    final audioName = '${'🎵' * 64}.wav';
+
+    final result = await UnifiedFileExchange.importEntries(
+      destinationFolder: '',
+      entries: [
+        UnifiedImportEntry.file('$audioName.txt', Uint8List.fromList([2]),
+            familyGroup: 'source'),
+        UnifiedImportEntry.file(audioName, Uint8List.fromList([1]),
+            familyGroup: 'source'),
+      ],
+    );
+
+    final imported = (await store.scanFiles()).keys.toList();
+    expect(result.importedFiles, 2);
+    expect(result.failures, isEmpty);
+    expect(imported, hasLength(2));
+    expect(imported.any((path) => path.endsWith('.wav')), isTrue);
+    expect(imported.any((path) => path.endsWith('.wav.txt')), isTrue);
+    expect(imported.every((path) => utf8.encode(path).length <= 255), isTrue);
+  });
+
+  test('cancelling an audio family write removes its first new file', () async {
+    var checks = 0;
+    final progress = <(int, String)>[];
+    final result = await UnifiedFileExchange.importEntries(
+      destinationFolder: '',
+      entries: [
+        UnifiedImportEntry.file('lesson.wav', Uint8List.fromList([1]),
+            familyGroup: 'source'),
+        UnifiedImportEntry.file('lesson.wav.txt', Uint8List.fromList([2]),
+            familyGroup: 'source'),
+      ],
+      shouldContinue: () => ++checks < 6,
+      onProgress: (completed, _, path) => progress.add((completed, path)),
+    );
+
+    expect(result.cancelled, isTrue);
+    expect(result.importedFiles, 0);
+    expect(await store.list(), isEmpty);
+    expect(progress.where((update) => update.$1 > 0), [
+      (1, 'lesson.wav'),
+      (2, 'lesson.wav.txt'),
+    ]);
+  });
+
+  test('standalone text stays independent of an existing audio file', () async {
+    await store.write('lesson.wav', Uint8List.fromList([9]), exact: true);
+
+    final result = await UnifiedFileExchange.importEntries(
+      destinationFolder: '',
+      entries: [
+        UnifiedImportEntry.file('lesson.wav.txt', Uint8List.fromList([2])),
+      ],
+    );
+
+    expect(result.importedFiles, 1);
+    expect(result.failures, isEmpty);
+    expect(await store.read('lesson.wav'), [9]);
+    expect((await store.scanFiles()).keys, isNot(contains('lesson.wav.txt')));
+    expect(await store.read('lesson.wav (1).txt'), [2]);
+  });
+
+  test('standalone audio skips an existing orphan companion name', () async {
+    await store.write('lesson.wav.txt', Uint8List.fromList([8]), exact: true);
+
+    final result = await UnifiedFileExchange.importEntries(
+      destinationFolder: '',
+      entries: [
+        UnifiedImportEntry.file('lesson.wav', Uint8List.fromList([1])),
+      ],
+    );
+
+    expect(result.importedFiles, 1);
+    expect(result.failures, isEmpty);
+    expect((await store.scanFiles()).keys, isNot(contains('lesson.wav')));
+    expect(await store.read('lesson (1).wav'), [1]);
+    expect(await store.read('lesson.wav.txt'), [8]);
+  });
+
+  test('same-named root files from different folders never pair', () async {
+    final first = File('${source.path}/first/lesson.wav');
+    final second = File('${source.path}/second/lesson.wav.txt');
+    await first.parent.create(recursive: true);
+    await second.parent.create(recursive: true);
+    await first.writeAsBytes([1]);
+    await second.writeAsBytes([2]);
+
+    final collected = await UnifiedFileExchange.collectNativeDropEntries([
+      first.path,
+      second.path,
+    ]);
+    final result = await UnifiedFileExchange.importEntries(
+      destinationFolder: '',
+      entries: collected.entries,
+    );
+
+    expect(result.importedFiles, 2);
+    expect(result.failures, isEmpty);
+    expect((await store.scanFiles()).keys, contains('lesson (1).wav'));
+    expect((await store.scanFiles()).keys, contains('lesson.wav.txt'));
+    expect((await store.scanFiles()).keys, isNot(contains('lesson.wav')));
+  });
+
+  test('duplicate exact companion entries do not form an ambiguous family',
+      () async {
+    final result = await UnifiedFileExchange.importEntries(
+      destinationFolder: '',
+      entries: [
+        UnifiedImportEntry.file('lesson.wav', Uint8List.fromList([1]),
+            familyGroup: 'source'),
+        UnifiedImportEntry.file('lesson.wav.txt', Uint8List.fromList([2]),
+            familyGroup: 'source'),
+        UnifiedImportEntry.file('lesson.wav.txt', Uint8List.fromList([3]),
+            familyGroup: 'source'),
+      ],
+    );
+
+    expect(result.importedFiles, 3);
+    expect(result.failures, isEmpty);
+    expect((await store.scanFiles()).keys, isNot(contains('lesson.wav')));
+    expect(await store.read('lesson (1).wav'), [1]);
+    expect(await store.read('lesson.wav.txt'), [2]);
+    expect(await store.read('lesson.wav (1).txt'), [3]);
+  });
+
+  test('case alias audio entries do not form an ambiguous family', () async {
+    final result = await UnifiedFileExchange.importEntries(
+      destinationFolder: '',
+      entries: [
+        UnifiedImportEntry.file('Lesson.wav', Uint8List.fromList([1]),
+            familyGroup: 'source'),
+        UnifiedImportEntry.file('lesson.wav', Uint8List.fromList([3]),
+            familyGroup: 'source'),
+        UnifiedImportEntry.file('lesson.wav.txt', Uint8List.fromList([2]),
+            familyGroup: 'source'),
+      ],
+    );
+
+    final files = await store.scanFiles();
+    expect(result.importedFiles, 3);
+    expect(result.failures, isEmpty);
+    expect(await store.read('lesson.wav.txt'), [2]);
+    final audioPaths =
+        files.keys.where((path) => path.endsWith('.wav')).toList();
+    expect(audioPaths, hasLength(2));
+    final audioBytes = await Future.wait(audioPaths.map(store.read));
+    expect(audioBytes.map((bytes) => bytes.single).toSet(), {1, 3});
+    expect(
+      files.keys.where((path) => path.endsWith('.wav.txt')),
+      ['lesson.wav.txt'],
+    );
+  });
+
+  test('failed companion read does not write half an audio family', () async {
+    final result = await UnifiedFileExchange.importEntries(
+      destinationFolder: '',
+      entries: [
+        UnifiedImportEntry.file('lesson.wav', Uint8List.fromList([1]),
+            familyGroup: 'source'),
+        UnifiedImportEntry.fileFromSource('lesson.wav.txt', () async {
+          throw StateError('source disappeared');
+        }, familyGroup: 'source'),
+      ],
+    );
+
+    expect(result.importedFiles, 0);
+    expect(result.failures, hasLength(2));
+    expect(await store.list(), isEmpty);
+  });
+
+  test('companion race rolls back only the imported audio and retries',
+      () async {
+    final raceStore = _CompanionRaceStore.native(docs.path, 'lesson.wav.txt');
+    DirectoryMode.open = (_) => raceStore;
+
+    final result = await UnifiedFileExchange.importEntries(
+      destinationFolder: '',
+      entries: [
+        UnifiedImportEntry.file('lesson.wav', Uint8List.fromList([1]),
+            familyGroup: 'source'),
+        UnifiedImportEntry.file('lesson.wav.txt', Uint8List.fromList([2]),
+            familyGroup: 'source'),
+      ],
+    );
+
+    expect(result.importedFiles, 2);
+    expect(result.failures, isEmpty);
+    expect(await raceStore.read('lesson.wav.txt'), [9]);
+    await expectLater(
+      raceStore.read('lesson.wav'),
+      throwsA(isA<DirectoryEntryUnavailable>()),
+    );
+    expect(await raceStore.read('lesson (1).wav'), [1]);
+    expect(await raceStore.read('lesson (1).wav.txt'), [2]);
+  });
+
+  test('companion rollback preserves a user replacement of the audio',
+      () async {
+    final raceStore = _CompanionRaceStore.native(
+      docs.path,
+      'lesson.wav.txt',
+      replaceAudio: true,
+    );
+    DirectoryMode.open = (_) => raceStore;
+
+    final result = await UnifiedFileExchange.importEntries(
+      destinationFolder: '',
+      entries: [
+        UnifiedImportEntry.file('lesson.wav', Uint8List.fromList([1]),
+            familyGroup: 'source'),
+        UnifiedImportEntry.file('lesson.wav.txt', Uint8List.fromList([2]),
+            familyGroup: 'source'),
+      ],
+    );
+
+    expect(result.importedFiles, 2);
+    expect(result.failures, isEmpty);
+    expect(await raceStore.read('lesson.wav'), [7, 8, 9]);
+    expect(await raceStore.read('lesson.wav.txt'), [9]);
+    expect(await raceStore.read('lesson (1).wav'), [1]);
+    expect(await raceStore.read('lesson (1).wav.txt'), [2]);
+  });
+
+  test('companion write aborts after a user replaces the primary', () async {
+    final raceStore = _CompanionRaceStore.native(
+      docs.path,
+      'lesson.wav.txt',
+      replaceAudio: true,
+      createCompanionConflict: false,
+    );
+    DirectoryMode.open = (_) => raceStore;
+
+    final result = await UnifiedFileExchange.importEntries(
+      destinationFolder: '',
+      entries: [
+        UnifiedImportEntry.file('lesson.wav', Uint8List.fromList([1]),
+            familyGroup: 'source'),
+        UnifiedImportEntry.file('lesson.wav.txt', Uint8List.fromList([2]),
+            familyGroup: 'source'),
+      ],
+    );
+
+    expect(result.importedFiles, 0);
+    expect(result.failures, hasLength(2));
+    expect(await raceStore.read('lesson.wav'), [7, 8, 9]);
+    await expectLater(
+      raceStore.read('lesson.wav.txt'),
+      throwsA(isA<DirectoryEntryUnavailable>()),
+    );
+    expect(
+        (await raceStore.scanFiles()).keys, isNot(contains('lesson (1).wav')));
+    expect((await raceStore.scanFiles()).keys,
+        isNot(contains('lesson (1).wav.txt')));
+  });
+
+  test('text collision checks audio-only containers in nested folders',
+      () async {
+    await store.createFolder('album', exact: true);
+    final audioBytes =
+        await File('tests/fixtures/catcatch/audio_only.mov').readAsBytes();
+    await store.write('album/song.mov', audioBytes, exact: true);
+
+    final result = await UnifiedFileExchange.importEntries(
+      destinationFolder: 'album',
+      entries: [
+        UnifiedImportEntry.file('song.mov.txt', Uint8List.fromList([2])),
+      ],
+    );
+
+    expect(result.importedFiles, 1);
+    expect(result.failures, isEmpty);
+    expect(await store.read('album/song.mov'), audioBytes);
+    expect(
+        (await store.scanFiles()).keys, isNot(contains('album/song.mov.txt')));
+    expect(await store.read('album/song.mov (1).txt'), [2]);
+  });
+
+  test('unknown picker source paths do not pair a text file with audio',
+      () async {
+    final previousPicker = FilePickerPlatform.instance;
+    addTearDown(() => FilePickerPlatform.instance = previousPicker);
+    FilePickerPlatform.instance = _PickedFilesPlatform([
+      FakePlatformFile(
+        name: 'lesson.wav',
+        bytes: Uint8List.fromList([1]),
+      ),
+      FakePlatformFile(
+        name: 'lesson.wav.txt',
+        bytes: Uint8List.fromList([2]),
+      ),
+    ]);
+
+    final result = await UnifiedFileExchange.pickAndImport(
+      destinationFolder: '',
+    );
+
+    expect(result.importedFiles, 2);
+    expect(result.failures, isEmpty);
+    expect(await store.read('lesson (1).wav'), [1]);
+    expect(await store.read('lesson.wav.txt'), [2]);
+  });
+
+  test('native picker pairs files with a verified shared source directory',
+      () async {
+    final audio = File('${source.path}/lesson.wav');
+    final companion = File('${source.path}/lesson.wav.txt');
+    await audio.writeAsBytes([1]);
+    await companion.writeAsBytes([2]);
+    final previousPicker = FilePickerPlatform.instance;
+    addTearDown(() => FilePickerPlatform.instance = previousPicker);
+    FilePickerPlatform.instance = _PickedFilesPlatform([
+      FakePlatformFile(
+          name: audio.uri.pathSegments.last, localPath: audio.path),
+      FakePlatformFile(
+        name: companion.uri.pathSegments.last,
+        localPath: companion.path,
+      ),
+    ]);
+
+    final result = await UnifiedFileExchange.pickAndImport(
+      destinationFolder: '',
+    );
+
+    expect(result.importedFiles, 2);
+    expect(result.failures, isEmpty);
+    expect(await store.read('lesson.wav'), [1]);
+    expect(await store.read('lesson.wav.txt'), [2]);
+  });
+
+  test('native picker probes ambiguous audio containers before pairing',
+      () async {
+    final audio = File('${source.path}/audio_only.mov');
+    final audioText = File('${source.path}/audio_only.mov.txt');
+    final video = File('${source.path}/video_only.mov');
+    final videoText = File('${source.path}/video_only.mov.txt');
+    await File('tests/fixtures/catcatch/audio_only.mov').copy(audio.path);
+    await audioText.writeAsBytes([2]);
+    await File('tests/fixtures/catcatch/video_only.mov').copy(video.path);
+    await videoText.writeAsBytes([4]);
+    await store.write('audio_only.mov', Uint8List.fromList([9]), exact: true);
+    await store.write(
+      'audio_only.mov.txt',
+      Uint8List.fromList([8]),
+      exact: true,
+    );
+    await store.write('video_only.mov', Uint8List.fromList([7]), exact: true);
+
+    final previousPicker = FilePickerPlatform.instance;
+    addTearDown(() => FilePickerPlatform.instance = previousPicker);
+    FilePickerPlatform.instance = _PickedFilesPlatform([
+      FakePlatformFile(
+          name: audio.uri.pathSegments.last, localPath: audio.path),
+      FakePlatformFile(
+        name: audioText.uri.pathSegments.last,
+        localPath: audioText.path,
+      ),
+      FakePlatformFile(
+          name: video.uri.pathSegments.last, localPath: video.path),
+      FakePlatformFile(
+        name: videoText.uri.pathSegments.last,
+        localPath: videoText.path,
+      ),
+    ]);
+
+    final result = await UnifiedFileExchange.pickAndImport(
+      destinationFolder: '',
+    );
+
+    expect(result.importedFiles, 4);
+    expect(result.failures, isEmpty);
+    expect(await store.read('audio_only.mov'), [9]);
+    expect(await store.read('audio_only.mov.txt'), [8]);
+    expect(
+      await store.read('audio_only (1).mov'),
+      await audio.readAsBytes(),
+    );
+    expect(await store.read('audio_only (1).mov.txt'), [2]);
+    expect(await store.read('video_only.mov'), [7]);
+    expect(await store.read('video_only (1).mov'), await video.readAsBytes());
+    expect(await store.read('video_only.mov.txt'), [4]);
+  });
+
+  test('standalone probed audio avoids an orphan source-text path', () async {
+    final audio = File('${source.path}/song.mov');
+    await File('tests/fixtures/catcatch/audio_only.mov').copy(audio.path);
+    await store.write('song.mov.txt', Uint8List.fromList([8]), exact: true);
+    final previousPicker = FilePickerPlatform.instance;
+    addTearDown(() => FilePickerPlatform.instance = previousPicker);
+    FilePickerPlatform.instance = _PickedFilesPlatform([
+      FakePlatformFile(
+          name: audio.uri.pathSegments.last, localPath: audio.path),
+    ]);
+
+    final result = await UnifiedFileExchange.pickAndImport(
+      destinationFolder: '',
+    );
+
+    expect(result.importedFiles, 1);
+    expect(result.failures, isEmpty);
+    expect((await store.scanFiles()).keys, isNot(contains('song.mov')));
+    expect(await store.read('song.mov.txt'), [8]);
+    expect(await store.read('song (1).mov'), await audio.readAsBytes());
+  });
+
+  test('ordinary text avoids an existing probed audio container path',
+      () async {
+    final audioBytes =
+        await File('tests/fixtures/catcatch/audio_only.mov').readAsBytes();
+    await store.write('song.mov', audioBytes, exact: true);
+
+    final result = await UnifiedFileExchange.importEntries(
+      destinationFolder: '',
+      entries: [
+        UnifiedImportEntry.file('song.mov.txt', Uint8List.fromList([2])),
+      ],
+    );
+
+    expect(result.importedFiles, 1);
+    expect(result.failures, isEmpty);
+    expect(await store.read('song.mov'), audioBytes);
+    expect((await store.scanFiles()).keys, isNot(contains('song.mov.txt')));
+    expect(await store.read('song.mov (1).txt'), [2]);
+  });
+
+  test('native drop probes ambiguous audio containers before pairing',
+      () async {
+    final audio = File('${source.path}/audio_only.mov');
+    final companion = File('${source.path}/audio_only.mov.txt');
+    await File('tests/fixtures/catcatch/audio_only.mov').copy(audio.path);
+    await companion.writeAsBytes([2]);
+
+    final result = await UnifiedFileExchange.importDroppedPaths(
+      destinationFolder: '',
+      paths: [audio.path, companion.path],
+    );
+
+    expect(result.importedFiles, 2);
+    expect(result.failures, isEmpty);
+    expect(await store.read('audio_only.mov'), await audio.readAsBytes());
+    expect(await store.read('audio_only.mov.txt'), [2]);
+  });
+
+  test('native directory drop pairs exact sibling audio source text', () async {
+    final folder = Directory('${source.path}/lesson');
+    await folder.create();
+    await File('${folder.path}/lesson.wav').writeAsBytes([1]);
+    await File('${folder.path}/lesson.wav.txt').writeAsBytes([2]);
+
+    final result = await UnifiedFileExchange.importDroppedPaths(
+      destinationFolder: '',
+      paths: [folder.path],
+    );
+
+    expect(result.importedFiles, 2);
+    expect(result.failures, isEmpty);
+    expect(await store.read('lesson/lesson.wav'), [1]);
+    expect(await store.read('lesson/lesson.wav.txt'), [2]);
+  });
 
   test('imports distinct same-named files with keep-both names', () async {
     final result = await UnifiedFileExchange.importEntries(

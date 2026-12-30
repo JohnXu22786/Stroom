@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -55,6 +56,48 @@ class _FailDelete extends DirectoryStore {
       {bool fileOnly = false, bool folderOnly = false}) async {
     if (path == failure) throw StateError('Delete failed');
     await super.delete(path, fileOnly: fileOnly, folderOnly: folderOnly);
+  }
+}
+
+class _ReplaceAudioOnCompanion extends DirectoryStore {
+  _ReplaceAudioOnCompanion.native(String base)
+      : super.native('tts_audio', documentsPath: base);
+  _ReplaceAudioOnCompanion.web(String db)
+      : super.web('tts_audio', databaseName: db);
+
+  bool replaced = false;
+
+  @override
+  Future<String> writeCreatedWithVersion(
+    String path,
+    Uint8List bytes,
+    DateTime modified, {
+    bool reserveCompanion = false,
+    ({String source, String version})? expected,
+    Future<void> Function(String stagedPath, String targetPath)? beforeStage,
+    String? webReceiptKey,
+    Future<Uint8List> Function(String targetPath)? webReceipt,
+    Future<void> Function()? afterDestinationCheck,
+  }) async {
+    if (path == 'lesson.wav.txt' && !replaced) {
+      replaced = true;
+      await write(
+        'lesson.wav',
+        Uint8List.fromList([7, 8, 9]),
+        replace: true,
+      );
+    }
+    return super.writeCreatedWithVersion(
+      path,
+      bytes,
+      modified,
+      reserveCompanion: reserveCompanion,
+      expected: expected,
+      beforeStage: beforeStage,
+      webReceiptKey: webReceiptKey,
+      webReceipt: webReceipt,
+      afterDestinationCheck: afterDestinationCheck,
+    );
   }
 }
 
@@ -117,11 +160,63 @@ void main() {
     final record = await audio.save('', name, 'wav', bytes,
         sourceText: Uint8List.fromList([65]));
     await audio.copyFile(record.id, '', name);
+    final directImport = await audio.save(
+      '',
+      name,
+      'wav',
+      Uint8List.fromList([3, 4, 5]),
+    );
     final records = await audio.records();
-    expect(records, hasLength(2));
+    expect(records, hasLength(3));
+    final copied = records.singleWhere(
+      (item) => item.id != record.id && item.id != directImport.id,
+    );
     for (final item in records) {
-      expect(await readRegenerationText(item), 'A');
+      expect(utf8.encode(item.id).length, lessThanOrEqualTo(251));
+      expect(utf8.encode('${item.id}.txt').length, lessThanOrEqualTo(255));
     }
+    expect(await readRegenerationText(record), 'A');
+    expect(await readRegenerationText(copied), 'A');
+    expect(await readRegenerationText(directImport), isEmpty);
+    expect(await audio.read(directImport.id), [3, 4, 5]);
+  });
+
+  test('audio save skips an existing audio and source-text family', () async {
+    final store = open('tts_audio');
+    await store.write('lesson.wav', Uint8List.fromList([7]), exact: true);
+    await store.write('lesson.wav.txt', Uint8List.fromList([9]), exact: true);
+
+    final saved = await FileManifest.library.save('', 'lesson', 'wav', bytes);
+
+    expect(saved.id, 'lesson (2).wav');
+    expect(await store.read('lesson.wav'), [7]);
+    expect(await store.read('lesson.wav.txt'), [9]);
+    expect(await store.read(saved.id), bytes);
+  });
+
+  test('audio save preserves a replacement made before companion publish',
+      () async {
+    final raceStore = kIsWeb
+        ? _ReplaceAudioOnCompanion.web(db)
+        : _ReplaceAudioOnCompanion.native(base.path);
+    DirectoryMode.open = (_) => raceStore;
+
+    await expectLater(
+      FileManifest.library.save(
+        '',
+        'lesson',
+        'wav',
+        Uint8List.fromList([1]),
+        sourceText: Uint8List.fromList([2]),
+      ),
+      throwsA(isA<DirectoryEntryUnavailable>()),
+    );
+
+    expect(await raceStore.read('lesson.wav'), [7, 8, 9]);
+    await expectLater(
+      raceStore.read('lesson.wav.txt'),
+      throwsA(isA<DirectoryEntryUnavailable>()),
+    );
   });
 
   test('storage root failure is distinct from a missing entry', () async {

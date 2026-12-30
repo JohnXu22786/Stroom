@@ -9,10 +9,13 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
 
+import '../catcatch/models/media_kind.dart';
 import '../services/directory_mode.dart';
+import '../services/directory_library.dart';
 import '../utils/directory_store.dart';
 import '../utils/directory_file_kind.dart';
 import '../utils/file_picker_utils.dart';
+import '../utils/folder_path_utils.dart';
 import 'unified_import_entry.dart';
 import 'unified_file_drop_target_stub.dart'
     if (dart.library.js_interop) 'unified_file_drop_target_web.dart'
@@ -81,10 +84,19 @@ abstract final class UnifiedFileExchange {
     if (picked.isEmpty) return const UnifiedImportResult(cancelled: true);
     final entries = <UnifiedImportEntry>[];
     final failures = <UnifiedImportFailure>[];
-    for (final file in picked) {
+    for (var index = 0; index < picked.length; index++) {
+      final file = picked[index];
       final path = file.name;
       try {
-        entries.add(UnifiedImportEntry.fileFromSource(path, file.readAsBytes));
+        final source = await _pickerSourceMetadata(file, index);
+        entries.add(
+          UnifiedImportEntry.fileFromSource(
+            path,
+            file.readAsBytes,
+            familyGroup: source.familyGroup,
+            isAudio: source.isAudio,
+          ),
+        );
       } catch (error) {
         failures.add(UnifiedImportFailure(path, error.toString()));
       }
@@ -101,6 +113,52 @@ abstract final class UnifiedFileExchange {
       importedFolders: result.importedFolders,
       failures: [...failures, ...result.failures],
     );
+  }
+
+  static Future<({String familyGroup, bool? isAudio})> _pickerSourceMetadata(
+    PlatformFile file,
+    int index,
+  ) async {
+    if (!kIsWeb) {
+      final sourcePath = file.path;
+      if (sourcePath != null && sourcePath.isNotEmpty) {
+        try {
+          final absolutePath = p.normalize(p.absolute(sourcePath));
+          if (p.basename(absolutePath) == file.name &&
+              await FileSystemEntity.type(
+                    absolutePath,
+                    followLinks: false,
+                  ) ==
+                  FileSystemEntityType.file) {
+            final resolvedPath =
+                await File(absolutePath).resolveSymbolicLinks();
+            final sourceDirectory =
+                await Directory(p.dirname(resolvedPath)).resolveSymbolicLinks();
+            return (
+              familyGroup: 'native-picker:${p.normalize(sourceDirectory)}',
+              isAudio: await _nativeAudioProbe(resolvedPath),
+            );
+          }
+        } catch (_) {
+          // Without a verified native parent, keep this picker item isolated.
+        }
+      }
+    }
+    return (familyGroup: 'picker-entry:$index', isAudio: null);
+  }
+
+  static Future<bool?> _nativeAudioProbe(String path) async {
+    if (kIsWeb ||
+        !const {'avi', 'flv', 'mov', 'mpeg', 'mpg'}.contains(
+          DirectoryFileKindClassifier.extension(path),
+        )) {
+      return null;
+    }
+    try {
+      return await catCatchMediaKindFromPath(path) == CatCatchMediaKind.audio;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Saves one file through the platform save flow used by existing libraries.
@@ -416,6 +474,8 @@ abstract final class UnifiedFileExchange {
               shouldContinue,
               resolvedPath: resolvedPath,
             ),
+            familyGroup: p.dirname(p.normalize(rootPath)),
+            isAudio: await _nativeAudioProbe(resolvedPath),
           ),
         );
       } else if (type == FileSystemEntityType.directory) {
@@ -490,6 +550,8 @@ abstract final class UnifiedFileExchange {
                   resolvedPath: resolvedPath,
                   resolvedRoot: resolvedRoot,
                 ),
+                familyGroup: 'native-directory:$rootName',
+                isAudio: await _nativeAudioProbe(resolvedPath),
               ),
             );
           }
@@ -585,14 +647,20 @@ abstract final class UnifiedFileExchange {
     final failures = <UnifiedImportFailure>[];
     for (final entry in entries) {
       try {
-        final path = _safePath(entry.path, allowEmpty: false);
+        final path = _safePath(
+          entry.path,
+          allowEmpty: false,
+          allowLongFileName: !entry.isFolder,
+        );
         if (entry.isFolder) {
           folders.add(path);
         } else if (entry.bytes != null || entry.readBytes != null) {
           files.add(
             entry.bytes != null
-                ? UnifiedImportEntry.file(path, entry.bytes!)
-                : UnifiedImportEntry.fileFromSource(path, entry.readBytes!),
+                ? UnifiedImportEntry.file(path, entry.bytes!,
+                    familyGroup: entry.familyGroup, isAudio: entry.isAudio)
+                : UnifiedImportEntry.fileFromSource(path, entry.readBytes!,
+                    familyGroup: entry.familyGroup, isAudio: entry.isAudio),
           );
         } else {
           failures.add(
@@ -670,12 +738,146 @@ abstract final class UnifiedFileExchange {
       }
     }
 
-    for (final entry in cancelled ? const <UnifiedImportEntry>[] : files) {
+    final pairedFiles = <UnifiedImportEntry>{};
+    final filesByPath = <(String?, String), List<UnifiedImportEntry>>{};
+    final filesByComparisonPath =
+        <(String?, String), List<UnifiedImportEntry>>{};
+    for (final file in files) {
+      filesByPath
+          .putIfAbsent((file.familyGroup, file.path), () => []).add(file);
+      filesByComparisonPath.putIfAbsent(
+        (
+          file.familyGroup,
+          userVisibleExportPathComparisonKey(file.path),
+        ),
+        () => [],
+      ).add(file);
+    }
+    final families = <(UnifiedImportEntry, UnifiedImportEntry)>[];
+    final pairedCompanions = <UnifiedImportEntry>{};
+    for (final audio in files) {
+      if (audio.familyGroup == null) continue;
+      if (!(audio.isAudio ??
+          DirectoryFileKindClassifier.matches(
+            audio.path,
+            DirectoryFileKind.audio,
+          ))) {
+        continue;
+      }
+      final companionPath = '${audio.path}.txt';
+      final audioCandidates = filesByPath[(audio.familyGroup, audio.path)];
+      final companionCandidates =
+          filesByPath[(audio.familyGroup, companionPath)];
+      final audioComparisonCandidates = filesByComparisonPath[(
+        audio.familyGroup,
+        userVisibleExportPathComparisonKey(audio.path),
+      )];
+      final companionComparisonCandidates = filesByComparisonPath[(
+        audio.familyGroup,
+        userVisibleExportPathComparisonKey(companionPath),
+      )];
+      final companion =
+          companionCandidates?.length == 1 ? companionCandidates!.single : null;
+      if (audioCandidates?.length == 1 &&
+          audioComparisonCandidates?.length == 1 &&
+          companionComparisonCandidates?.length == 1 &&
+          companion != null &&
+          companion != audio &&
+          !pairedCompanions.contains(companion)) {
+        families.add((audio, companion));
+        pairedCompanions.add(companion);
+        pairedFiles
+          ..add(audio)
+          ..add(companion);
+      }
+    }
+
+    for (final family in families) {
+      final audio = family.$1;
+      final companion = family.$2;
+      var familyProgressReported = false;
+      void reportFamilyProgress() {
+        if (familyProgressReported) return;
+        familyProgressReported = true;
+        completed += 2;
+        onProgress?.call(completed - 1, total, audio.path);
+        onProgress?.call(completed, total, companion.path);
+      }
+
+      if (cancelled || (shouldContinue != null && !shouldContinue())) {
+        cancelled = true;
+        break;
+      }
+      try {
+        final audioBytes = audio.bytes ?? await audio.readBytes!();
+        final companionBytes = companion.bytes ?? await companion.readBytes!();
+        if (shouldContinue != null && !shouldContinue()) {
+          cancelled = true;
+          reportFamilyProgress();
+          break;
+        }
+        final parent = p.posix.dirname(audio.path);
+        if (parent != '.' && !actualFolders.containsKey(parent)) {
+          throw StateError('Parent folder could not be imported');
+        }
+        final actualParent = actualFolders[parent] ?? normalizedDestination;
+        final requestedAudio =
+            p.posix.join(actualParent, p.posix.basename(audio.path));
+        final actualAudio = await _writeAudioFamilyWithoutReplacement(
+          store,
+          requestedAudio,
+          audioBytes,
+          companionBytes,
+          reservedPaths: {
+            for (final other in files)
+              if (other != audio &&
+                  other != companion &&
+                  p.posix.dirname(other.path) == parent)
+                p.posix.basename(other.path),
+          },
+          shouldContinue: shouldContinue,
+        );
+        importedFiles += 2;
+        reportFamilyProgress();
+        assert(actualAudio.isNotEmpty);
+      } catch (error) {
+        if (shouldContinue != null && !shouldContinue()) {
+          cancelled = true;
+          reportFamilyProgress();
+        } else {
+          failures
+            ..add(UnifiedImportFailure(audio.path, error.toString()))
+            ..add(UnifiedImportFailure(companion.path, error.toString()));
+          reportFamilyProgress();
+        }
+      }
+    }
+
+    for (final entry in cancelled
+        ? const <UnifiedImportEntry>[]
+        : (files.where((file) => !pairedFiles.contains(file)).toList()
+          ..sort((a, b) {
+            final aAudio = a.isAudio ??
+                DirectoryFileKindClassifier.matches(
+                  a.path,
+                  DirectoryFileKind.audio,
+                );
+            final bAudio = b.isAudio ??
+                DirectoryFileKindClassifier.matches(
+                  b.path,
+                  DirectoryFileKind.audio,
+                );
+            return aAudio == bAudio ? 0 : (aAudio ? -1 : 1);
+          }))) {
       if (shouldContinue != null && !shouldContinue()) {
         cancelled = true;
         break;
       }
-      final path = _safePath(entry.path, allowEmpty: false);
+      final path = _safePath(
+        entry.path,
+        allowEmpty: false,
+        allowLongFileName: !entry.isFolder,
+      );
       final parent = p.posix.dirname(path);
       if (parent != '.' && !actualFolders.containsKey(parent)) {
         failures.add(
@@ -693,12 +895,31 @@ abstract final class UnifiedFileExchange {
           cancelled = true;
           break;
         }
-        await _writeWithoutReplacement(
-          store,
-          requestedPath,
-          bytes,
-          shouldContinue: shouldContinue,
-        );
+        if (entry.isAudio ??
+            DirectoryFileKindClassifier.matches(
+              entry.path,
+              DirectoryFileKind.audio,
+            )) {
+          await _writeAudioFamilyWithoutReplacement(
+            store,
+            requestedPath,
+            bytes,
+            null,
+            reservedPaths: {
+              for (final other in files)
+                if (other != entry && p.posix.dirname(other.path) == parent)
+                  p.posix.basename(other.path),
+            },
+            shouldContinue: shouldContinue,
+          );
+        } else {
+          await _writeWithoutReplacement(
+            store,
+            requestedPath,
+            bytes,
+            shouldContinue: shouldContinue,
+          );
+        }
         importedFiles++;
       } catch (error) {
         if (shouldContinue != null && !shouldContinue()) {
@@ -752,10 +973,36 @@ abstract final class UnifiedFileExchange {
   }) async {
     final parent = p.posix.dirname(path);
     final name = p.posix.basename(path);
+    final listed = await store.list(parent == '.' ? '' : parent);
+    final existingNames = listed
+        .map((entry) => p.posix.basename(entry.path))
+        .map(userVisibleExportPathComparisonKey)
+        .toSet();
+    final audioOnlyPaths =
+        await DirectoryLibrary.audioOnlySharedContainerPathsForPaths(
+      store,
+      listed.where((entry) => !entry.isFolder).map((entry) => entry.path),
+    );
+    final audioOnlyKeys = audioOnlyPaths
+        .map(p.posix.basename)
+        .map(userVisibleExportPathComparisonKey)
+        .toSet();
     var suffix = 0;
     while (true) {
       final base = _numberedName(name, suffix++);
       final candidate = parent == '.' ? base : p.posix.join(parent, base);
+      if (base.toLowerCase().endsWith('.txt')) {
+        final audioName = base.substring(0, base.length - 4);
+        final audioKey = userVisibleExportPathComparisonKey(audioName);
+        if ((DirectoryFileKindClassifier.matches(
+                  audioName,
+                  DirectoryFileKind.audio,
+                ) ||
+                audioOnlyKeys.contains(audioKey)) &&
+            existingNames.contains(audioKey)) {
+          continue;
+        }
+      }
       try {
         await DirectoryMode.change('files', candidate, candidate, () {
           if (shouldContinue != null && !shouldContinue()) {
@@ -770,18 +1017,104 @@ abstract final class UnifiedFileExchange {
     }
   }
 
-  static String _numberedName(String name, int suffix) {
-    if (suffix == 0) return name;
+  static Future<String> _writeAudioFamilyWithoutReplacement(
+    DirectoryStore store,
+    String audioPath,
+    Uint8List audioBytes,
+    Uint8List? companionBytes, {
+    Set<String> reservedPaths = const {},
+    bool Function()? shouldContinue,
+  }) async {
+    final parent = p.posix.dirname(audioPath);
+    final listed = await store.list(parent == '.' ? '' : parent);
+    final reserved = {
+      ...listed.map((entry) =>
+          userVisibleExportPathComparisonKey(p.posix.basename(entry.path))),
+      ...reservedPaths.map(userVisibleExportPathComparisonKey),
+    };
+    final audioName = p.posix.basename(audioPath);
+    for (var suffix = 0;; suffix++) {
+      final candidateName = _numberedName(
+        audioName,
+        suffix,
+        maxUtf8Bytes: companionBytes == null ? 255 : 251,
+      );
+      final candidateCompanionName = '$candidateName.txt';
+      if (reserved
+              .contains(userVisibleExportPathComparisonKey(candidateName)) ||
+          reserved.contains(
+              userVisibleExportPathComparisonKey(candidateCompanionName))) {
+        continue;
+      }
+      final candidateAudio =
+          parent == '.' ? candidateName : p.posix.join(parent, candidateName);
+      final candidateCompanion = '$candidateAudio.txt';
+      try {
+        return await DirectoryMode.change(
+          'files',
+          candidateAudio,
+          candidateAudio,
+          () async {
+            if (shouldContinue != null && !shouldContinue()) {
+              throw StateError('Import is no longer active');
+            }
+            final audioVersion = await store.writeCreatedWithVersion(
+              candidateAudio,
+              audioBytes,
+              DateTime.now(),
+              reserveCompanion: true,
+            );
+            try {
+              if (shouldContinue != null && !shouldContinue()) {
+                throw StateError('Import is no longer active');
+              }
+              if (companionBytes != null) {
+                await store.writeCreatedWithVersion(
+                  candidateCompanion,
+                  companionBytes,
+                  DateTime.now(),
+                  expected: (source: candidateAudio, version: audioVersion),
+                );
+              }
+            } catch (_) {
+              try {
+                await store.deleteFileIfVersion(candidateAudio, audioVersion);
+              } on DirectoryEntryUnavailable {
+                // A user replacement is preserved.
+              }
+              rethrow;
+            }
+            return candidateAudio;
+          },
+          companion: companionBytes == null
+              ? null
+              : (from: candidateCompanion, to: candidateCompanion),
+        );
+      } on DirectoryConflict {
+        reserved.add(userVisibleExportPathComparisonKey(candidateName));
+        reserved.add(
+          userVisibleExportPathComparisonKey(candidateCompanionName),
+        );
+      }
+    }
+  }
+
+  static String _numberedName(
+    String name,
+    int suffix, {
+    int maxUtf8Bytes = 255,
+  }) {
+    if (suffix == 0 && utf8.encode(name).length <= maxUtf8Bytes) return name;
     final extension = p.posix.extension(name);
     final stem = extension.isEmpty
         ? name
         : name.substring(0, name.length - extension.length);
     final stemRunes = stem.runes.toList();
     final extensionRunes = extension.runes.toList();
-    final number = ' ($suffix)';
+    final number = suffix == 0 ? '' : ' ($suffix)';
     String candidate() =>
         '${String.fromCharCodes(stemRunes)}$number${String.fromCharCodes(extensionRunes)}';
-    while (utf8.encode(candidate()).length > 255) {
+    while (utf8.encode(candidate()).length > maxUtf8Bytes) {
       if (stemRunes.length > 1) {
         stemRunes.removeLast();
       } else if (extensionRunes.length > 1) {
@@ -861,7 +1194,11 @@ abstract final class UnifiedFileExchange {
     return actual;
   }
 
-  static String _safePath(String path, {required bool allowEmpty}) {
+  static String _safePath(
+    String path, {
+    required bool allowEmpty,
+    bool allowLongFileName = false,
+  }) {
     final normalized = path.replaceAll('\\', '/');
     if (normalized.isEmpty && allowEmpty) return '';
     final segments = normalized.split('/');
@@ -871,7 +1208,15 @@ abstract final class UnifiedFileExchange {
       throw ArgumentError.value(path, 'path', 'Invalid import path');
     }
     if (!DirectoryStore.isValidPath(normalized)) {
-      throw ArgumentError.value(path, 'path', 'Invalid import path');
+      final fileName = segments.last;
+      final parent = segments.take(segments.length - 1).join('/');
+      final allowedLongFileName = allowLongFileName &&
+          utf8.encode(fileName).length > 255 &&
+          FolderPathUtils.validateEntryName(fileName) == null &&
+          (parent.isEmpty || DirectoryStore.isValidPath(parent));
+      if (!allowedLongFileName) {
+        throw ArgumentError.value(path, 'path', 'Invalid import path');
+      }
     }
     return segments.join('/');
   }

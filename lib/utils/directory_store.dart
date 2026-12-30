@@ -530,6 +530,8 @@ class DirectoryStore {
     String path,
     Uint8List bytes,
     DateTime modified, {
+    bool reserveCompanion = false,
+    ({String source, String version})? expected,
     Future<void> Function(String stagedPath, String targetPath)? beforeStage,
     String? webReceiptKey,
     Future<Uint8List> Function(String targetPath)? webReceipt,
@@ -543,6 +545,8 @@ class DirectoryStore {
       replace: false,
       exact: true,
       modified: modified,
+      reserveCompanion: reserveCompanion,
+      expected: expected,
       publishWithoutReplacement: true,
       afterDestinationCheck: afterDestinationCheck,
       beforeStage: beforeStage,
@@ -550,6 +554,29 @@ class DirectoryStore {
       webReceipt: webReceipt,
     );
     return '${bytes.length}:${modified.microsecondsSinceEpoch}';
+  }
+
+  /// Creates a new file at the first available path and returns its durable
+  /// version token for safe rollback if a later part of the write fails.
+  Future<({String path, String version})> writeAvailableWithVersion(
+    String path,
+    Uint8List bytes,
+    DateTime modified, {
+    bool reserveCompanion = false,
+  }) async {
+    final actualPath = await _write(
+      path,
+      bytes,
+      replace: false,
+      exact: false,
+      modified: modified,
+      reserveCompanion: reserveCompanion,
+      publishWithoutReplacement: true,
+    );
+    return (
+      path: actualPath,
+      version: '${bytes.length}:${modified.microsecondsSinceEpoch}',
+    );
   }
 
   Future<String> restore(String path, Uint8List bytes, DateTime modified) =>
@@ -596,6 +623,7 @@ class DirectoryStore {
     required bool replace,
     required bool exact,
     DateTime? modified,
+    bool reserveCompanion = false,
     ({String source, String version})? expected,
     Future<void> Function(String)? prepare,
     bool publishWithoutReplacement = false,
@@ -619,7 +647,12 @@ class DirectoryStore {
         if (replace) {
           await s.require(path, folder: false);
         } else {
-          target = await s.destination(path, folder: false, exact: exact);
+          target = await s.destination(
+            path,
+            folder: false,
+            exact: exact,
+            reserveCompanion: reserveCompanion,
+          );
         }
         if (s.web != null) {
           // IndexedDB clones a view's entire backing buffer.
@@ -661,7 +694,11 @@ class DirectoryStore {
             },
             replace: replace,
             publishWithoutReplacement: publishWithoutReplacement,
-            afterDestinationCheck: afterDestinationCheck,
+            reserveCompanion: reserveCompanion,
+            afterDestinationCheck: () async {
+              await afterDestinationCheck?.call();
+              await verify();
+            },
             beforeStage: beforeStage,
           );
         }
@@ -1125,7 +1162,7 @@ class _Session {
     // the primary was removed outside the app. Never reuse it implicitly.
     while (occupied.contains(directoryPathKey(candidate)) ||
         (audioPrimary &&
-            !exact &&
+            (!exact || reserveCompanion) &&
             occupied.contains(directoryPathKey('$candidate.txt'))) ||
         (web == null &&
             await FileSystemEntity.type(local(candidate), followLinks: false) !=
@@ -1158,6 +1195,7 @@ class _Session {
     Future<void> Function(String) build, {
     bool replace = false,
     bool publishWithoutReplacement = false,
+    bool reserveCompanion = false,
     Future<void> Function()? afterDestinationCheck,
     Future<void> Function(String stagedPath, String targetPath)? beforeStage,
   }) async {
@@ -1174,7 +1212,12 @@ class _Session {
           : File(payload);
       // A long stream or reference write can outlive the original check.
       if (!replace) {
-        await destination(path, folder: entity is Directory, exact: true);
+        await destination(
+          path,
+          folder: entity is Directory,
+          exact: true,
+          reserveCompanion: reserveCompanion,
+        );
       }
       await afterDestinationCheck?.call();
       if (publishWithoutReplacement && entity is File) {
