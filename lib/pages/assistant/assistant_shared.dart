@@ -322,6 +322,11 @@ class AssistantEditorFields extends StatelessWidget {
                     ),
                     Card(
                       margin: EdgeInsets.zero,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        side: BorderSide.none,
+                      ),
                       color: Theme.of(context).colorScheme.surfaceContainerLow,
                       child: Column(
                         children: [

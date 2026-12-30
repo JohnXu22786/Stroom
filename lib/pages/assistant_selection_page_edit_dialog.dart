@@ -328,7 +328,9 @@ Future<void> showAssistantFullEditDialog(
           context: ctx,
           title: AppLocalizations.of(ctx)!.assistantEditTitle,
           allowPop: allowPop,
-          content: AssistantEditorFields(
+          content: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: AssistantEditorFields(
                 nameController: nameController,
                 descriptionController: descriptionController,
                 promptController: promptController,
@@ -364,6 +366,7 @@ Future<void> showAssistantFullEditDialog(
                   ),
                 ),
               ),
+            ),
         onRestore: assistant.previousPrompt == null
             ? null
             : () async {

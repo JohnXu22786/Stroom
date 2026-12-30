@@ -219,7 +219,10 @@ extension _ChatNavigation on _ChatPageState {
     if (scaffold.hasDrawer) {
       scaffold.openDrawer();
     } else {
-      setState(() => _topicsVisible = !_topicsVisible);
+      setState(() {
+        if (!_topicsVisible) _railVisible = true;
+        _topicsVisible = !_topicsVisible;
+      });
     }
   }
 }
@@ -294,6 +297,7 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
     showContextualActionMenu(
       context: context,
       title: assistant.name,
+      mobileHorizontalInset: 16,
       actions: [
         ContextualAction(
             icon: Icons.edit_outlined,
@@ -493,12 +497,49 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
     widget.onPreview(true);
   }
 
-  Widget _emoji(Assistant a) => SizedBox.square(
-      dimension: 48,
+  Widget _emoji(Assistant a, {double size = 48, double fontSize = 24}) => SizedBox.square(
+      dimension: size,
       child: Center(
           child: Text(a.emoji,
               textScaler: TextScaler.noScaling,
-              style: const TextStyle(fontSize: 24))));
+              style: TextStyle(fontSize: fontSize))));
+
+  Widget _navigationAction({
+    required Key key,
+    required Widget icon,
+    required String label,
+    required Color backgroundColor,
+    required VoidCallback onPressed,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Material(
+      color: backgroundColor,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        key: key,
+        borderRadius: BorderRadius.circular(14),
+        onTap: onPressed,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Row(
+            children: [
+              SizedBox(width: 48, height: 44, child: Center(child: icon)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(color: colorScheme.onSurface),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -612,15 +653,11 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                     cs.onSurface.withValues(alpha: .045), cs.surface),
                 child: Column(children: [
                   Semantics(
-                      expanded: !widget.compact && widget.topics,
+                      expanded: showNames,
                       child: IconButton(
                           icon: const Icon(CupertinoIcons.sidebar_left),
-                          tooltip: widget.compact || !widget.topics
-                              ? l.chatAssistantNames
-                              : l.chatAssistantRail,
-                          onPressed: widget.compact || !widget.topics
-                              ? toggleNames
-                              : widget.onRail)),
+                          tooltip: l.chatAssistantNames,
+                          onPressed: toggleNames)),
                   Expanded(
                       child: ListView(
                           primary: false,
@@ -719,44 +756,29 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                                       : 'chat-sidebar-topics'),
                                   primary: false,
                                   children: [
-                        if (!showNames)
-                          ListTile(
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14)),
-                              tileColor: cs.surface,
-                              leading: Icon(CupertinoIcons.square_pencil,
-                                  color: cs.primary, size: 19),
-                              title: ConstrainedText(l.topicSelectionNewTopic,
-                                  maxLines: 1),
-                              onTap: widget.onNew),
-                        const SizedBox(height: 8),
                         if (!searching)
-                          Material(
-                              color: cs.surface,
-                              borderRadius: BorderRadius.circular(14),
-                              child: ListTile(
-                                  dense: true,
-                                  leading: const Icon(Icons.search_rounded,
-                                      size: 18),
-                                  title: ConstrainedText(l.conversationSearch,
-                                      maxLines: 1),
-                                  onTap: () {
-                                    setState(() {
-                                      if (showNames) {
-                                        _assistantSearching = true;
-                                      } else {
-                                        _topicSearching = true;
-                                      }
-                                    });
-                                    WidgetsBinding.instance
-                                        .addPostFrameCallback((_) {
-                                      if (!mounted || names != showNames) return;
-                                      (showNames
-                                              ? _assistantSearchFocus
-                                              : _topicSearchFocus)
-                                          .requestFocus();
-                                    });
-                                  }))
+                          _navigationAction(
+                            key: const ValueKey('chat-sidebar-search'),
+                            icon: const Icon(Icons.search_rounded, size: 18),
+                            label: l.conversationSearch,
+                            backgroundColor: cs.surface,
+                            onPressed: () {
+                              setState(() {
+                                if (showNames) {
+                                  _assistantSearching = true;
+                                } else {
+                                  _topicSearching = true;
+                                }
+                              });
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                if (!mounted || names != showNames) return;
+                                (showNames
+                                        ? _assistantSearchFocus
+                                        : _topicSearchFocus)
+                                    .requestFocus();
+                              });
+                            },
+                          )
                         else
                           TextField(
                               key: ValueKey(showNames),
@@ -792,6 +814,17 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                                       borderSide: BorderSide.none,
                                       borderRadius:
                                           BorderRadius.circular(14)))),
+                        if (!showNames) ...[
+                          const SizedBox(height: 4),
+                          _navigationAction(
+                            key: const ValueKey('chat-sidebar-new-topic'),
+                            icon: Icon(CupertinoIcons.square_pencil,
+                                color: cs.primary, size: 19),
+                            label: l.topicSelectionNewTopic,
+                            backgroundColor: Colors.transparent,
+                            onPressed: widget.onNew,
+                          ),
+                        ],
                         const SizedBox(height: 8),
                         if (loading)
                           Text(l.chatLoadingConversation)
@@ -801,34 +834,55 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                                 ? l.assistantEmptyState
                                 : l.batchDlgNoMatches),
                           for (final a in matches)
-                            ListTile(
-                                leading: _emoji(a),
-                                title: ConstrainedText(a.name, maxLines: 2),
-                                subtitle: ConstrainedText(
-                                    recent[a.id] == null
-                                        ? withHistory.contains(a.id)
-                                            ? l.topicSelectionNewTopic
-                                            : l.topicSelectionEmptyTitle
-                                        : topicName(recent[a.id]!),
-                                    maxLines: 1),
-                                selected: assistant?.id == a.id,
-                                trailing: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (assistant?.id == a.id)
-                                      const Icon(Icons.check),
-                                    IconButton(
+                            CallbackShortcuts(
+                              bindings: {
+                                const SingleActivator(
+                                    LogicalKeyboardKey.contextMenu): () =>
+                                    _openAssistantActions(a, l),
+                                const SingleActivator(LogicalKeyboardKey.f10,
+                                    shift: true): () =>
+                                    _openAssistantActions(a, l),
+                              },
+                              child: GestureDetector(
+                                onSecondaryTap: () =>
+                                    _openAssistantActions(a, l),
+                                child: ListTile(
+                                  dense: true,
+                                  contentPadding: const EdgeInsetsDirectional.only(
+                                      start: 8, end: 4),
+                                  horizontalTitleGap: 8,
+                                  minLeadingWidth: 32,
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12)),
+                                  selected: assistant?.id == a.id,
+                                  selectedTileColor: cs.primaryContainer,
+                                  leading: _emoji(a, size: 32, fontSize: 24),
+                                  title: ConstrainedText(a.name, maxLines: 2),
+                                  subtitle: ConstrainedText(
+                                      recent[a.id] == null
+                                          ? withHistory.contains(a.id)
+                                              ? l.topicSelectionNewTopic
+                                              : l.topicSelectionEmptyTitle
+                                          : topicName(recent[a.id]!),
+                                      maxLines: 1),
+                                  trailing: SizedBox(
+                                    width: 44,
+                                    height: 44,
+                                    child: IconButton(
                                       tooltip: l.assistantMoreActions,
                                       icon: const Icon(Icons.more_vert),
                                       onPressed: () =>
                                           _openAssistantActions(a, l),
                                     ),
-                                  ],
+                                  ),
+                                  onTap: () {
+                                    toggleNames();
+                                    widget.onAssistant(a);
+                                  },
+                                  onLongPress: () => widget.onEdit(a),
                                 ),
-                                onTap: () {
-                                  toggleNames();
-                                  widget.onAssistant(a);
-                                })
+                              ),
+                            )
                         ] else ...[
                           if (filtered.isEmpty)
                             Text(

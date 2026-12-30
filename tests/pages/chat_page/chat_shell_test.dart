@@ -38,6 +38,7 @@ const title = 'Planning an extended field research visit to the mountains';
 Widget shell({
   Brightness brightness = Brightness.light,
   bool fresh = false,
+  bool pushed = false,
   bool ensureTopic = false,
   bool disableAnimations = false,
   bool duplicateModel = false,
@@ -154,7 +155,13 @@ Widget shell({
           .copyWith(disableAnimations: disableAnimations),
       child: child!,
     ),
-    home: Scaffold(body: ChatPage(ensureTopic: fresh || ensureTopic)),
+    initialRoute: pushed ? '/chat' : null,
+    routes: {
+      '/chat': (_) => const Scaffold(body: ChatPage()),
+    },
+    home: pushed
+        ? const Scaffold()
+        : Scaffold(body: ChatPage(ensureTopic: fresh || ensureTopic)),
   ),
 );
 
@@ -180,6 +187,43 @@ Future<void> revealComposerToolbar(WidgetTester tester) async {
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  testWidgets('pushed chat keeps the title tappable beside the back button', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    for (final width in [320.0, 390.0, 1180.0]) {
+      await tester.binding.setSurfaceSize(Size(width, 800));
+      await tester.pumpWidget(shell(pushed: true));
+      await tester.pumpAndSettle();
+      final heading = find.byKey(const ValueKey('chat-title'));
+      expect(find.byIcon(Icons.arrow_back), findsOneWidget);
+      expect(tester.getSize(heading).width, greaterThanOrEqualTo(44));
+      final pane = find.byKey(const ValueKey('chat-pane'));
+      expect(tester.getCenter(heading).dx, closeTo(tester.getCenter(pane).dx, 1));
+      await tester.tap(heading);
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      Navigator.of(tester.element(find.byType(AlertDialog))).pop();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('chat header stays centered at phone width without overflow', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(shell());
+    await tester.pumpAndSettle();
+
+    final pane = tester.getRect(find.byKey(const ValueKey('chat-pane')));
+    final header = tester.getRect(find.byKey(const ValueKey('chat-title')));
+    expect(header.center.dx, closeTo(pane.center.dx, 1));
+    expect(find.byKey(const ValueKey('chat-jump')), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-temporary-toggle')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('the keyboard dismiss button clears the last user message', (
     tester,
   ) async {
@@ -359,7 +403,7 @@ void main() {
             .assistantId,
         'b',
       );
-      await tester.tap(find.byTooltip('Assistant names'));
+      await tester.tap(find.byTooltip('Assistant names').last);
       await tester.pumpAndSettle();
       expect(find.text(title), findsOneWidget);
       await tester.tap(find.text('Research'));
@@ -369,24 +413,22 @@ void main() {
       await tester.tap(find.byIcon(CupertinoIcons.sidebar_left));
       await tester.pumpAndSettle();
       expect(rail, findsNothing);
-      expect(find.text('Old notes'), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.menu));
+      expect(find.text('Assistants'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.expand_less));
       await tester.pumpAndSettle();
-      expect(find.text('Old notes'), findsNothing);
-      expect(scope.read(activeConversationIdProvider), 'current');
       await tester.tap(find.byIcon(Icons.menu));
-      await tester.pumpAndSettle();
-      expect(rail, findsNothing);
-      await tester.tap(find.byIcon(Icons.menu));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('chat-toggle-rail')));
       await tester.pumpAndSettle();
       expect(rail, findsOneWidget);
+      expect(find.text('Old notes'), findsNothing);
+      await tester.tap(find.byIcon(Icons.menu));
+      await tester.pumpAndSettle();
+      expect(rail, findsOneWidget);
+      expect(find.text('Old notes'), findsOneWidget);
+      expect(scope.read(activeConversationIdProvider), 'current');
       await tester.tap(rail);
       await tester.pumpAndSettle();
       expect(scope.read(activeConversationIdProvider), added);
       expect(find.text('Old notes'), findsNothing);
-      expect(find.byIcon(Icons.close_rounded), findsNothing);
     },
   );
   for (final expired in [false, true]) {
@@ -409,7 +451,7 @@ void main() {
               activate: false,
             );
         await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip('Assistant names'));
+        await tester.tap(find.byTooltip('Assistant names').last);
         await tester.pumpAndSettle();
         expect(find.text('No conversations yet'), findsNothing);
         await tester.tap(find.byIcon(Icons.expand_less));
@@ -462,23 +504,28 @@ void main() {
   });
 
   for (final width in [768.0, 1200.0]) {
-    testWidgets('wide toolbar reopens either pane independently at $width', (
-      tester,
-    ) async {
+    testWidgets('wide toolbar keeps both panes open at $width', (tester) async {
       await tester.binding.setSurfaceSize(Size(width, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(shell());
       await tester.pumpAndSettle();
-      final rail = find.byKey(const ValueKey('chat-toggle-rail'));
       final topics = find.byIcon(Icons.menu);
-      for (final control in [rail, topics, topics, topics, rail]) {
-        await tester.tap(control);
-        await tester.pumpAndSettle();
-        if (control == topics)
-          expect(find.byKey(const ValueKey('rail-a')), findsNothing);
-      }
+      final paneWidth = tester
+          .getSize(find.byKey(const ValueKey('chat-pane')))
+          .width;
+      expect(
+        find.byKey(const ValueKey('chat-toggle-rail')),
+        paneWidth >= 600 ? findsOneWidget : findsNothing,
+      );
+      expect(find.byKey(const ValueKey('rail-a')), findsOneWidget);
+      await tester.tap(topics);
+      await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('rail-a')), findsOneWidget);
       expect(find.text('Old notes'), findsNothing);
+      await tester.tap(topics);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('rail-a')), findsOneWidget);
+      expect(find.text('Old notes'), findsOneWidget);
       final temporary = find.byKey(const ValueKey('chat-temporary-toggle'));
       expect(tester.widget<IconButton>(temporary).isSelected, isFalse);
       await tester.tap(temporary);
@@ -954,24 +1001,22 @@ void main() {
     },
   );
 
-  testWidgets(
-    'the rail and names buttons announce distinct actions and expansion',
-    (tester) async {
-      await tester.pumpWidget(shell());
-      await tester.pumpAndSettle();
-      expect(find.byTooltip('Assistant sidebar'), findsOneWidget);
-      expect(find.byTooltip('Assistant names'), findsOneWidget);
-      bool expanded(Finder icon) => tester
-          .widgetList<Semantics>(
-            find.ancestor(of: icon, matching: find.byType(Semantics)),
-          )
-          .any((s) => s.properties.expanded == true);
-      expect(expanded(find.byIcon(CupertinoIcons.sidebar_left)), isTrue);
-      await tester.tap(find.byTooltip('Assistant names'));
-      await tester.pumpAndSettle();
-      expect(expanded(find.byIcon(Icons.expand_less)), isTrue);
-    },
-  );
+  testWidgets('both assistant name buttons announce the same expansion state', (
+    tester,
+  ) async {
+    await tester.pumpWidget(shell());
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Assistant names'), findsNWidgets(2));
+    bool expanded(Finder icon) => tester
+        .widgetList<Semantics>(
+          find.ancestor(of: icon, matching: find.byType(Semantics)),
+        )
+        .any((s) => s.properties.expanded == true);
+    expect(expanded(find.byIcon(CupertinoIcons.sidebar_left)), isFalse);
+    await tester.tap(find.byTooltip('Assistant names').first);
+    await tester.pumpAndSettle();
+    expect(expanded(find.byIcon(Icons.expand_less)), isTrue);
+  });
 
   testWidgets('long title stays still, reveals full text on hover and tap', (
     tester,
@@ -2787,7 +2832,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('wide toolbar search is measured against available title space', (
+  testWidgets('wide toolbar search uses the available chat pane width', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(2400, 800));
@@ -2801,8 +2846,11 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('chat-wide-search')), findsOneWidget);
-    await tester.binding.setSurfaceSize(const Size(900, 800));
-    await tester.pump();
+    await tester.binding.setSurfaceSize(const Size(923, 800));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('chat-wide-search')), findsOneWidget);
+    await tester.binding.setSurfaceSize(const Size(922, 800));
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('chat-wide-search')), findsNothing);
   });
 

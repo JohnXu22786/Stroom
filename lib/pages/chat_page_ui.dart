@@ -2062,6 +2062,7 @@ extension _ChatPageUiExt on _ChatPageState {
 
   /// Top bar with title, temporary-conversation toggle and search toggle.
   Widget _buildTopBar({
+    required bool desktop,
     required bool wide,
     required String title,
     Conversation? conversation,
@@ -2072,42 +2073,6 @@ extension _ChatPageUiExt on _ChatPageState {
     final statusText = conversation == null
         ? ''
         : _contextStatusText(conversation.id);
-    double headerWidth = 0;
-    bool wideTitleFits(double width) {
-      if (!wide || _isSearching) return false;
-      final scaler = MediaQuery.textScalerOf(context);
-      final direction = Directionality.of(context);
-      double measure(String text, TextStyle style) {
-        if (text.isEmpty) return 0;
-        final painter = TextPainter(
-          text: TextSpan(text: text, style: style),
-          textDirection: direction,
-          textScaler: scaler,
-          maxLines: 1,
-        )..layout();
-        return painter.width;
-      }
-
-      final titleStyle = Theme.of(context).textTheme.titleMedium
-          ?.copyWith(fontWeight: FontWeight.w600);
-      final assistantStyle = Theme.of(context).textTheme.labelSmall
-          ?.copyWith(color: cs.onSurfaceVariant);
-      final statusStyle = const TextStyle(
-        fontSize: 11,
-        fontFamily: 'monospace',
-      );
-      final requiredWidth = <double>[
-        measure(title, titleStyle ?? const TextStyle()),
-        if (showAssistant && assistant != null)
-          measure(
-            '${assistant.emoji} ${assistant.name}',
-            assistantStyle ?? const TextStyle(),
-          ),
-        if (conversation != null) measure(statusText, statusStyle),
-      ].reduce((a, b) => a > b ? a : b);
-      return width - (193 * 2) - 12 >= requiredWidth + 40;
-    }
-
     final temporaryDuration = ref.watch(temporaryConversationDurationProvider);
     final isTemporary = conversation?.isTemporary ?? false;
     final wasTemporary = conversation == null
@@ -2205,6 +2170,15 @@ extension _ChatPageUiExt on _ChatPageState {
                   textAlign: TextAlign.center,
                 ),
               ],
+              if (conversation != null && statusText.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  statusText,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(ctx).textTheme.bodySmall
+                      ?.copyWith(color: cs.onSurfaceVariant),
+                ),
+              ],
             ],
           ),
           actions: [
@@ -2240,36 +2214,31 @@ extension _ChatPageUiExt on _ChatPageState {
           key: const ValueKey('chat-title'),
           onTap: () => revealTitle(anchor),
           onLongPress: () => setState(() => _developerMode = !_developerMode),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w600),
-              ),
-              if (showAssistant && assistant != null)
-                ConstrainedText(
-                  '${assistant.emoji} ${assistant.name}',
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  title,
                   maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.labelSmall
-                      ?.copyWith(color: cs.onSurfaceVariant),
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w600),
                 ),
-              if (wide && conversation != null)
-                ConstrainedText(
-                  statusText,
-                  maxLines: 1,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontFamily: 'monospace',
-                  ).copyWith(color: cs.onSurfaceVariant),
-                ),
-            ],
+                if (showAssistant && assistant != null)
+                  Text(
+                    '${assistant.emoji} ${assistant.name}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.labelSmall
+                        ?.copyWith(color: cs.onSurfaceVariant),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -2280,7 +2249,7 @@ extension _ChatPageUiExt on _ChatPageState {
       key: const ValueKey('chat-jump'),
       icon: const Icon(Icons.menu_book_outlined),
       tooltip: l.chatJumpTitle,
-      onPressed: () => _showChatJumpPanel(wide: wide),
+      onPressed: () => _showChatJumpPanel(wide: desktop),
     );
     void toggleTemporary() {
       if (conversation != null) {
@@ -2339,190 +2308,175 @@ extension _ChatPageUiExt on _ChatPageState {
     final status = conversation == null
         ? null
         : _buildContextStatusLine(conversation.id);
-    final right = Builder(
-      builder: (_) {
-        final showWideSearch = wideTitleFits(headerWidth);
-        return pill(
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (showWideSearch)
-                IconButton(
-                  key: const ValueKey('chat-wide-search'),
-                  tooltip: l.chatSearchMessages,
-                  icon: const Icon(Icons.search),
-                  onPressed: () => setState(() {
+    final right = pill(
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (wide && !_isSearching)
+            IconButton(
+              key: const ValueKey('chat-wide-search'),
+              tooltip: l.chatSearchMessages,
+              icon: const Icon(Icons.search),
+              onPressed: () => setState(() {
+                _isSearching = true;
+                _searchMode = SearchMode.current;
+              }),
+            ),
+          IconButton(
+            key: const ValueKey('chat-temporary-toggle'),
+            isSelected: isTemporary,
+            icon: temporaryIcon,
+            tooltip: isTemporary ? l.conversationKeep : l.conversationTemporary,
+            onPressed: conversation == null ? null : toggleTemporary,
+          ),
+          if (conversation == null)
+            PopupMenuButton<String>(
+              key: const ValueKey('chat-more'),
+              tooltip: l.assistantMoreActions,
+              iconColor: cs.primary,
+              icon: const Icon(Icons.more_horiz),
+              onSelected: (action) {
+                if (action == 'new') {
+                  _newTopic(assistant);
+                } else if (action == 'search') {
+                  setState(() {
                     _isSearching = true;
                     _searchMode = SearchMode.current;
-                  }),
-                ),
-              IconButton(
-                key: const ValueKey('chat-temporary-toggle'),
-                isSelected: isTemporary,
-                icon: temporaryIcon,
-                tooltip: isTemporary
-                    ? l.conversationKeep
-                    : l.conversationTemporary,
-                onPressed: conversation == null ? null : toggleTemporary,
-              ),
-              if (conversation == null)
-                PopupMenuButton<String>(
-                  key: const ValueKey('chat-more'),
-                  tooltip: l.assistantMoreActions,
-                  iconColor: cs.primary,
-                  icon: const Icon(Icons.more_horiz),
-                  onSelected: (action) {
-                    if (action == 'new') {
-                      _newTopic(assistant);
-                    } else if (action == 'search') {
-                      setState(() {
-                        _isSearching = true;
-                        _searchMode = SearchMode.current;
-                      });
-                    }
-                  },
-                  itemBuilder: (_) => [
-                    PopupMenuItem<String>(
-                      value: 'new',
-                      child: Row(
-                        children: [
-                          const Icon(CupertinoIcons.square_pencil, size: 20),
-                          const SizedBox(width: 12),
-                          Flexible(
-                            child: ConstrainedText(
-                              l.topicSelectionNewTopic,
-                              maxLines: 1,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    PopupMenuItem<String>(
-                      value: 'search',
-                      child: Row(
-                        children: [
-                          const Icon(Icons.search, size: 20),
-                          const SizedBox(width: 12),
-                          Flexible(
-                            child: ConstrainedText(
-                              l.chatSearchMessages,
-                              maxLines: 1,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                )
-              else
-                IconButton(
-                  key: const ValueKey('chat-more'),
-                  tooltip: l.assistantMoreActions,
-                  icon: const Icon(Icons.more_horiz, size: 24),
-                  onPressed: () => showContextualActionMenu(
-                    context: context,
-                    title: l.chatManageTopics,
-                    status: status,
-                    actions: [
-                      ContextualAction(
-                        icon: CupertinoIcons.square_pencil,
-                        label: l.topicSelectionNewTopic,
-                        onPressed: () => _newTopic(assistant),
-                      ),
-                      ContextualAction(
-                        icon: Icons.search,
-                        label: l.chatSearchMessages,
-                        onPressed: () => setState(() {
-                          _isSearching = true;
-                          _searchMode = SearchMode.current;
-                        }),
-                      ),
-                      ContextualAction(
-                        icon: Icons.edit_outlined,
-                        label: l.chatEditConversationTitle,
-                        onPressed: () =>
-                            _showRenameConversationDialog(conversation),
-                      ),
-                      ContextualAction(
-                        icon: conversation.isPinned
-                            ? Icons.push_pin_outlined
-                            : Icons.push_pin,
-                        label: conversation.isPinned
-                            ? l.conversationUnpin
-                            : l.conversationPin,
-                        onPressed: () => ref
-                            .read(conversationsProvider.notifier)
-                            .togglePin(conversation.id),
-                      ),
-                      ContextualAction(
-                        icon: Icons.delete_outline,
-                        label: l.actionDelete,
-                        destructive: true,
-                        onPressed: () =>
-                            _confirmDeleteConversation(conversation),
+                  });
+                }
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem<String>(
+                  value: 'new',
+                  child: Row(
+                    children: [
+                      const Icon(CupertinoIcons.square_pencil, size: 20),
+                      const SizedBox(width: 12),
+                      Flexible(
+                        child: ConstrainedText(
+                          l.topicSelectionNewTopic,
+                          maxLines: 1,
+                        ),
                       ),
                     ],
                   ),
                 ),
-            ],
-          ),
-        );
-      },
+                PopupMenuItem<String>(
+                  value: 'search',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.search, size: 20),
+                      const SizedBox(width: 12),
+                      Flexible(
+                        child: ConstrainedText(
+                          l.chatSearchMessages,
+                          maxLines: 1,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            )
+          else
+            IconButton(
+              key: const ValueKey('chat-more'),
+              tooltip: l.assistantMoreActions,
+              icon: const Icon(Icons.more_horiz, size: 24),
+              onPressed: () => showContextualActionMenu(
+                context: context,
+                title: l.chatManageTopics,
+                status: status,
+                actions: [
+                  ContextualAction(
+                    icon: CupertinoIcons.square_pencil,
+                    label: l.topicSelectionNewTopic,
+                    onPressed: () => _newTopic(assistant),
+                  ),
+                  ContextualAction(
+                    icon: Icons.search,
+                    label: l.chatSearchMessages,
+                    onPressed: () => setState(() {
+                      _isSearching = true;
+                      _searchMode = SearchMode.current;
+                    }),
+                  ),
+                  ContextualAction(
+                    icon: Icons.edit_outlined,
+                    label: l.chatEditConversationTitle,
+                    onPressed: () =>
+                        _showRenameConversationDialog(conversation),
+                  ),
+                  ContextualAction(
+                    icon: conversation.isPinned
+                        ? Icons.push_pin_outlined
+                        : Icons.push_pin,
+                    label: conversation.isPinned
+                        ? l.conversationUnpin
+                        : l.conversationPin,
+                    onPressed: () => ref
+                        .read(conversationsProvider.notifier)
+                        .togglePin(conversation.id),
+                  ),
+                  ContextualAction(
+                    icon: Icons.delete_outline,
+                    label: l.actionDelete,
+                    destructive: true,
+                    onPressed: () => _confirmDeleteConversation(conversation),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
+    // A pushed route adds a third leading button. Reserve equal space on
+    // both sides and keep all three 44 px targets even at a 320 px viewport.
+    final compactBack = back && !wide;
+    final sideWidth = wide ? (back ? 190.0 : 140.0) : (back ? 133.0 : 96.0);
     return IconButtonTheme(
       data: IconButtonThemeData(
         style: IconButton.styleFrom(
           foregroundColor: cs.primary,
           iconSize: 19,
-          minimumSize: const Size(46, 44),
+          minimumSize: Size(compactBack ? 44 : 46, 44),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        padding: EdgeInsets.symmetric(horizontal: compactBack ? 3 : 8, vertical: 6),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            headerWidth = constraints.maxWidth;
-            final side = wide
-                ? 193.0
-                : back
-                ? 145.0
-                : 97.0;
-            final stacked = constraints.maxWidth < side * 2 + 76;
+            final titlePadding = compactBack && constraints.maxWidth < 322
+                ? 2.0
+                : 6.0;
             return Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (stacked) ...[
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    children: [left, right],
-                  ),
-                  titleWidget,
-                ] else
-                  Row(
-                    children: [
-                      SizedBox(
-                        width: side,
-                        child: Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: left,
-                        ),
+                Row(
+                  children: [
+                    SizedBox(
+                      width: sideWidth,
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: left,
                       ),
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          child: titleWidget,
-                        ),
+                    ),
+                    Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(horizontal: titlePadding),
+                        child: titleWidget,
                       ),
-                      SizedBox(
-                        width: side,
-                        child: Align(
-                          alignment: AlignmentDirectional.centerEnd,
-                          child: right,
-                        ),
+                    ),
+                    SizedBox(
+                      width: sideWidth,
+                      child: Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: right,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
+                ),
                 if (isTemporary)
                   TemporaryCountdownCapsule(
                     key: ValueKey(conversation!.id),
