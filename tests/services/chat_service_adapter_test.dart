@@ -1135,8 +1135,8 @@ void main() {
       );
       expect(
         names,
-        contains('todowrite'),
-        reason: 'the switch must leave unrelated built-in tools available',
+        isNot(contains('todowrite')),
+        reason: 'the switch must also disable the built-in todo tool',
       );
 
       adapter.initializeBuiltinTools(
