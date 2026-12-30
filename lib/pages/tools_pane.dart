@@ -28,9 +28,7 @@ class _ToolsPaneState extends ConsumerState<ToolsPane> {
 
   Future<void> _setMasterEnabled(ProviderEntry entry, bool enabled) async {
     try {
-      await ref
-          .read(providerEntriesProvider.notifier)
-          .update(
+      await ref.read(providerEntriesProvider.notifier).update(
             entry.id,
             ProviderEntry(
               id: entry.id,
@@ -86,8 +84,7 @@ class _ToolsPaneState extends ConsumerState<ToolsPane> {
             ),
       );
     }).toList();
-    final showTodo =
-        query.isEmpty ||
+    final showTodo = query.isEmpty ||
         'todowrite'.contains(query) ||
         l10n.providerTodoToolTitle.toLowerCase().contains(query);
 
@@ -96,7 +93,7 @@ class _ToolsPaneState extends ConsumerState<ToolsPane> {
     final selectedGroup = selectTodo
         ? null
         : groups.where((group) => group.id == _selectedGroupId).firstOrNull ??
-              groups.firstOrNull;
+            groups.firstOrNull;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -227,13 +224,13 @@ class _ToolsPaneState extends ConsumerState<ToolsPane> {
                       showTypeBadges: false,
                     )
                   : selectedGroup == null
-                  ? Center(child: Text(l10n.providerGroupEmpty))
-                  : ProviderConfigPage(
-                      entryId: entry.id,
-                      showAppBar: false,
-                      groupId: selectedGroup.id,
-                      showTypeBadges: false,
-                    ),
+                      ? Center(child: Text(l10n.providerGroupEmpty))
+                      : ProviderConfigPage(
+                          entryId: entry.id,
+                          showAppBar: false,
+                          groupId: selectedGroup.id,
+                          showTypeBadges: false,
+                        ),
             ),
           ],
         );

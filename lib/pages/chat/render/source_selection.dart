@@ -33,21 +33,20 @@ Widget sourceAtom(
   String? tex,
   String? codeSource,
   bool isDisplayFormula = false,
-}) => SourceAtom(
-  key:
-      key ??
-      (tex != null
-          ? ValueKey(tex)
-          : codeSource == null
-          ? null
-          : ValueKey('code:$codeSource')),
-  selectedText: tex == null
-      ? '\uFFFC'
-      : '\uFFFC\uE350' + _texId(tex) + '\uE351',
-  codeSource: codeSource,
-  isDisplayFormula: isDisplayFormula,
-  child: SelectionContainer.disabled(child: child),
-);
+}) =>
+    SourceAtom(
+      key: key ??
+          (tex != null
+              ? ValueKey(tex)
+              : codeSource == null
+                  ? null
+                  : ValueKey('code:$codeSource')),
+      selectedText:
+          tex == null ? '\uFFFC' : '\uFFFC\uE350' + _texId(tex) + '\uE351',
+      codeSource: codeSource,
+      isDisplayFormula: isDisplayFormula,
+      child: SelectionContainer.disabled(child: child),
+    );
 
 // Carry the actual TeX through Flutter's plain-text selection transport.
 // The delegate strips the marker before reporting the selection.
@@ -77,7 +76,7 @@ class SourceProjection {
 
   final String original;
   SourceProjection(this.original, {this.streaming = false, this.search = false})
-    : source = streaming && !search ? _selectionText(original) : original {
+      : source = streaming && !search ? _selectionText(original) : original {
     // The renderer trims each standalone Markdown fragment. Preserve
     // those spaces in source coordinates without creating visible offsets.
     void fragment(int start, int end) {
@@ -247,10 +246,10 @@ class SourceProjection {
     final open = source.startsWith(r'$$', i)
         ? r'$$'
         : source.startsWith(r'\(', i)
-        ? r'\('
-        : source.startsWith(r'\[', i)
-        ? r'\['
-        : null;
+            ? r'\('
+            : source.startsWith(r'\[', i)
+                ? r'\['
+                : null;
     final closer = switch (open) {
       r'$$' => r'$$',
       r'\(' => r'\)',
@@ -260,10 +259,10 @@ class SourceProjection {
     final close = open == r'$$'
         ? displayDollarCloser(source, i + 2)
         : closer != null
-        ? mathDelimiterCloser(source, i + 2, closer)
-        : char == r'$'
-        ? inlineDollarCloser(source, i)
-        : -1;
+            ? mathDelimiterCloser(source, i + 2, closer)
+            : char == r'$'
+                ? inlineDollarCloser(source, i)
+                : -1;
     // Empty and punctuation-only bracket pairs are escaped prose.
     if (char == '\\' &&
         close >= 0 &&
@@ -295,9 +294,8 @@ class SourceProjection {
       if (i < skipUntil) continue;
       if (source[i] == '`') {
         final code = codeSpanAt(source, i, end: end);
-        skipUntil = code == null
-            ? i + backtickRunAt(source, i)
-            : code.close + code.run;
+        skipUntil =
+            code == null ? i + backtickRunAt(source, i) : code.close + code.run;
         continue;
       }
       if (source[i] == r'$' || source[i] == '\\') {
@@ -324,8 +322,7 @@ class SourceProjection {
         if (run.end < end &&
             source[run.end].trim().isNotEmpty &&
             (size + length) % 3 == 0 &&
-            size % 3 != 0)
-          continue;
+            size % 3 != 0) continue;
         if (length >= needed) {
           final stop = run.start + needed;
           return (inner: open.end, limit: stop - size, end: stop);
@@ -593,8 +590,7 @@ class SourceProjection {
             continue;
           }
         }
-        final marker =
-            _structural.matchAsPrefix(source, i) ??
+        final marker = _structural.matchAsPrefix(source, i) ??
             _heading.matchAsPrefix(source, i);
         final task = _taskMarker.matchAsPrefix(source, marker?.end ?? i);
         final after = task?.end ?? marker?.end;
@@ -745,8 +741,8 @@ class SourceProjection {
         final link = _linkAt(i);
         final emphasis =
             link == null && _identifier.matchAsPrefix(source, i) == null
-            ? _emphasis(i, end)
-            : null;
+                ? _emphasis(i, end)
+                : null;
         final stop = link?.end ?? emphasis?.end;
         if (stop != null && stop <= end) {
           if (link != null && link.groupCount == 1) {
@@ -771,8 +767,8 @@ class SourceProjection {
             final alt = link[2]!;
             final url = link.groupCount == 3
                 ? _references
-                      .link((link[3]?.isNotEmpty ?? false) ? link[3]! : alt)
-                      ?.url
+                    .link((link[3]?.isNotEmpty ?? false) ? link[3]! : alt)
+                    ?.url
                 : parseLinkTarget(
                     source.substring(i + alt.length + 4, stop - 1),
                   )?.url;
@@ -816,7 +812,7 @@ class SourceProjection {
   List<({int start, int end})> get autoLinks => _autoLinks;
 
   Iterable<({int start, int end, String visible, String before, String after})>
-  matches(String query) sync* {
+      matches(String query) sync* {
     var from = 0;
     for (var to = 1; to <= plain.length; to++) {
       if (to < plain.length && _starts[to] <= _ends[to - 1]) continue;
@@ -931,11 +927,9 @@ class SourceProjection {
     if (plain.startsWith(visible, math.min(offset, plain.length)))
       return slice(offset, offset + visible.length);
     var best = -1;
-    for (
-      var i = plain.indexOf(visible);
-      i >= 0;
-      i = plain.indexOf(visible, i + 1)
-    ) {
+    for (var i = plain.indexOf(visible);
+        i >= 0;
+        i = plain.indexOf(visible, i + 1)) {
       if (best < 0 || (i - offset).abs() < (best - offset).abs()) best = i;
       if (i >= offset) break;
     }

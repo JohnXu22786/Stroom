@@ -660,11 +660,12 @@ extension _ProviderEntriesNotifierPersistenceExt on ProviderEntriesNotifier {
               'id': existing.id,
               'enabled': existing.enabled,
             });
-            updatedConfig.groupId = existing.groupId == builtinMcpServicesGroupId &&
-                    oldTypeConfig['isVendor'] == true &&
-                    builtinConfig.groupId == builtinSearchMcpGroupId
-                ? builtinSearchMcpGroupId
-                : existing.groupId ?? updatedConfig.groupId;
+            updatedConfig.groupId =
+                existing.groupId == builtinMcpServicesGroupId &&
+                        oldTypeConfig['isVendor'] == true &&
+                        builtinConfig.groupId == builtinSearchMcpGroupId
+                    ? builtinSearchMcpGroupId
+                    : existing.groupId ?? updatedConfig.groupId;
             final oldApiKey = _extractApiKeyFromConfig(existing);
             if (oldApiKey.isNotEmpty) {
               updatedConfig.models[0].typeConfig['apiKey'] = oldApiKey;

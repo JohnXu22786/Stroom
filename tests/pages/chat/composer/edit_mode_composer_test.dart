@@ -460,15 +460,15 @@ void main() {
 
     /// The TextField inside the fullscreen editor dialog.
     Finder dialogTextField() => find.descendant(
-      of: find.byType(Dialog),
-      matching: find.byType(TextField),
-    );
+          of: find.byType(Dialog),
+          matching: find.byType(TextField),
+        );
 
     /// The main composer input TextField (outside the dialog).
     Finder mainInputField() => find.descendant(
-      of: find.byType(ChatComposerWidget),
-      matching: find.byType(TextField),
-    );
+          of: find.byType(ChatComposerWidget),
+          matching: find.byType(TextField),
+        );
 
     testWidgets(
       'localized editor heading stays within a narrow dialog at increased text scale',
@@ -942,7 +942,8 @@ void main() {
 
         final localizedWarning = AppLocalizations.of(
           tester.element(find.byType(ChatComposerWidget)),
-        )!.chatEditWarning;
+        )!
+            .chatEditWarning;
         final warningFinder = find.text(localizedWarning);
         expect(warningFinder, findsOneWidget);
         expect(tester.getSize(warningFinder).height, greaterThan(24));
@@ -1001,7 +1002,8 @@ void main() {
 
         final localizedWarning = AppLocalizations.of(
           tester.element(find.byType(ChatComposerWidget)),
-        )!.chatEditWarning;
+        )!
+            .chatEditWarning;
         expect(find.text(localizedWarning), findsOneWidget);
         expect(tester.takeException(), isNull);
         await tester.pump(const Duration(seconds: 3));
@@ -1296,7 +1298,8 @@ void main() {
       },
     );
 
-    testWidgets('a composer created directly in edit mode shows the warning '
+    testWidgets(
+        'a composer created directly in edit mode shows the warning '
         'immediately', (tester) async {
       // No keyboard involved: arming is synchronous with the first build.
       await pumpArmedComposer(tester);

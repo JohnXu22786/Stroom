@@ -142,8 +142,7 @@ extension _ChatNavigation on _ChatPageState {
           onMarket: () => showBuiltInPromptSelector(this.context, ref),
           onEdit: (a) => showAssistantFullEditDialog(this.context, ref, a),
           onDeleteAssistant: (a) =>
-              showDeleteAssistantConfirmation(
-                  this.context, ref, a),
+              showDeleteAssistantConfirmation(this.context, ref, a),
           onTopic: (topic) async {
             final request = ++_switchRequest;
             final admission = _savingUserMessage;
@@ -267,23 +266,28 @@ class _ChatSidebar extends ConsumerStatefulWidget {
 }
 
 class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
-  void _openTopicActions(BuildContext context, Conversation topic,
-      AppLocalizations l) {
+  void _openTopicActions(
+      BuildContext context, Conversation topic, AppLocalizations l) {
     showContextualActionMenu(
       context: context,
       title: l.chatManageTopics,
       actions: [
-        ContextualAction(icon: Icons.search, label: l.chatSearchMessages,
+        ContextualAction(
+            icon: Icons.search,
+            label: l.chatSearchMessages,
             onPressed: () => widget.onSearchTopic(topic)),
-        ContextualAction(icon: Icons.edit_outlined,
+        ContextualAction(
+            icon: Icons.edit_outlined,
             label: l.chatEditConversationTitle,
             onPressed: () => widget.onRenameTopic(topic)),
         ContextualAction(
             icon: topic.isPinned ? Icons.push_pin_outlined : Icons.push_pin,
             label: topic.isPinned ? l.conversationUnpin : l.conversationPin,
-            onPressed: () => ref.read(conversationsProvider.notifier)
-                .togglePin(topic.id)),
-        ContextualAction(icon: Icons.delete_outline, label: l.actionDelete,
+            onPressed: () =>
+                ref.read(conversationsProvider.notifier).togglePin(topic.id)),
+        ContextualAction(
+            icon: Icons.delete_outline,
+            label: l.actionDelete,
             destructive: true,
             onPressed: () => widget.onDeleteTopic(topic)),
       ],
@@ -719,183 +723,219 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                                       : 'chat-sidebar-topics'),
                                   primary: false,
                                   children: [
-                        if (!showNames)
-                          ListTile(
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14)),
-                              tileColor: cs.surface,
-                              leading: Icon(CupertinoIcons.square_pencil,
-                                  color: cs.primary, size: 19),
-                              title: ConstrainedText(l.topicSelectionNewTopic,
-                                  maxLines: 1),
-                              onTap: widget.onNew),
-                        const SizedBox(height: 8),
-                        if (!searching)
-                          Material(
-                              color: cs.surface,
-                              borderRadius: BorderRadius.circular(14),
-                              child: ListTile(
-                                  dense: true,
-                                  leading: const Icon(Icons.search_rounded,
-                                      size: 18),
-                                  title: ConstrainedText(l.conversationSearch,
-                                      maxLines: 1),
-                                  onTap: () {
-                                    setState(() {
-                                      if (showNames) {
-                                        _assistantSearching = true;
-                                      } else {
-                                        _topicSearching = true;
-                                      }
-                                    });
-                                    WidgetsBinding.instance
-                                        .addPostFrameCallback((_) {
-                                      if (!mounted || names != showNames) return;
-                                      (showNames
+                                    if (!showNames)
+                                      ListTile(
+                                          shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(14)),
+                                          tileColor: cs.surface,
+                                          leading: Icon(
+                                              CupertinoIcons.square_pencil,
+                                              color: cs.primary,
+                                              size: 19),
+                                          title: ConstrainedText(
+                                              l.topicSelectionNewTopic,
+                                              maxLines: 1),
+                                          onTap: widget.onNew),
+                                    const SizedBox(height: 8),
+                                    if (!searching)
+                                      Material(
+                                          color: cs.surface,
+                                          borderRadius:
+                                              BorderRadius.circular(14),
+                                          child: ListTile(
+                                              dense: true,
+                                              leading: const Icon(
+                                                  Icons.search_rounded,
+                                                  size: 18),
+                                              title: ConstrainedText(
+                                                  l.conversationSearch,
+                                                  maxLines: 1),
+                                              onTap: () {
+                                                setState(() {
+                                                  if (showNames) {
+                                                    _assistantSearching = true;
+                                                  } else {
+                                                    _topicSearching = true;
+                                                  }
+                                                });
+                                                WidgetsBinding.instance
+                                                    .addPostFrameCallback((_) {
+                                                  if (!mounted ||
+                                                      names != showNames)
+                                                    return;
+                                                  (showNames
+                                                          ? _assistantSearchFocus
+                                                          : _topicSearchFocus)
+                                                      .requestFocus();
+                                                });
+                                              }))
+                                    else
+                                      TextField(
+                                          key: ValueKey(showNames),
+                                          controller: activeSearch,
+                                          focusNode: showNames
                                               ? _assistantSearchFocus
-                                              : _topicSearchFocus)
-                                          .requestFocus();
-                                    });
-                                  }))
-                        else
-                          TextField(
-                              key: ValueKey(showNames),
-                              controller: activeSearch,
-                              focusNode: showNames
-                                  ? _assistantSearchFocus
-                                  : _topicSearchFocus,
-                              statesController: activeHintStates,
-                              onChanged: (_) => setState(() {}),
-                              decoration: InputDecoration(
-                                  isDense: true,
-                                  suffixIcon: IconButton(
-                                      icon: const Icon(Icons.close_rounded),
-                                      tooltip: l.searchClose,
-                                      onPressed: () => setState(() {
-                                            (showNames
-                                                    ? _assistantSearchFocus
-                                                    : _topicSearchFocus)
-                                                .unfocus();
-                                            activeSearch.clear();
-                                            if (showNames) {
-                                              _assistantSearching = false;
-                                            } else {
-                                              _topicSearching = false;
-                                            }
-                                          })),
-                                  hint: ConstrainedInputHint(
-                                      l.conversationSearch,
-                                      statesController: activeHintStates),
-                                  filled: true,
-                                  fillColor: cs.surface,
-                                  border: OutlineInputBorder(
-                                      borderSide: BorderSide.none,
-                                      borderRadius:
-                                          BorderRadius.circular(14)))),
-                        const SizedBox(height: 8),
-                        if (loading)
-                          Text(l.chatLoadingConversation)
-                        else if (showNames) ...[
-                          if (matches.isEmpty)
-                            Text(assistants.isEmpty
-                                ? l.assistantEmptyState
-                                : l.batchDlgNoMatches),
-                          for (final a in matches)
-                            ListTile(
-                                leading: _emoji(a),
-                                title: ConstrainedText(a.name, maxLines: 2),
-                                subtitle: ConstrainedText(
-                                    recent[a.id] == null
-                                        ? withHistory.contains(a.id)
-                                            ? l.topicSelectionNewTopic
-                                            : l.topicSelectionEmptyTitle
-                                        : topicName(recent[a.id]!),
-                                    maxLines: 1),
-                                selected: assistant?.id == a.id,
-                                trailing: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (assistant?.id == a.id)
-                                      const Icon(Icons.check),
-                                    IconButton(
-                                      tooltip: l.assistantMoreActions,
-                                      icon: const Icon(Icons.more_vert),
-                                      onPressed: () =>
-                                          _openAssistantActions(a, l),
-                                    ),
-                                  ],
-                                ),
-                                onTap: () {
-                                  toggleNames();
-                                  widget.onAssistant(a);
-                                })
-                        ] else ...[
-                          if (filtered.isEmpty)
-                            Text(
-                                topics.isEmpty
-                                    ? l.topicSelectionEmptyTitle
-                                    : l.conversationNoMatches,
-                                style: Theme.of(context).textTheme.bodySmall),
-                          for (final (i, c) in filtered.indexed) ...[
-                            if (i == 0 ||
-                                section(c) != section(filtered[i - 1]))
-                              Padding(
-                                  padding:
-                                      const EdgeInsets.fromLTRB(12, 12, 12, 4),
-                                  child: ConstrainedText(section(c),
-                                      maxLines: 1,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .labelSmall
-                                          ?.copyWith(
-                                              color: cs.onSurfaceVariant))),
-                            CallbackShortcuts(
-                              bindings: {
-                                const SingleActivator(
-                                    LogicalKeyboardKey.contextMenu): () =>
-                                    _openTopicActions(context, c, l),
-                                const SingleActivator(LogicalKeyboardKey.f10,
-                                    shift: true): () =>
-                                    _openTopicActions(context, c, l),
-                              },
-                              child: GestureDetector(
-                                onSecondaryTap: () =>
-                                    _openTopicActions(context, c, l),
-                                child: ListTile(
-                                  dense: true,
-                                  contentPadding:
-                                      const EdgeInsets.symmetric(horizontal: 12),
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12)),
-                                  selected: active == c.id,
-                                  selectedTileColor:
-                                      cs.surfaceContainerHighest,
-                                  selectedColor: cs.onSurface,
-                                  title: ConstrainedText(
-                                      c.title.isEmpty
-                                          ? l.conversationNew
-                                          : c.title,
-                                      maxLines: 1,
-                                      style: TextStyle(
-                                          fontWeight: active == c.id
-                                              ? FontWeight.bold
-                                              : FontWeight.normal)),
-                                  onTap: () => widget.onTopic(c),
-                                  onLongPress: () =>
-                                      _openTopicActions(context, c, l),
-                                  trailing: c.isPinned
-                                      ? const Icon(Icons.push_pin_outlined,
-                                          size: 16)
-                                      : c.isUnread(
-                                              isRunning: running.contains(c.id))
-                                          ? const Icon(Icons.circle, size: 8)
-                                          : null,
-                                ),
-                              ),
-                            ),
-                          ]
-                        ]
-                      ]))),
+                                              : _topicSearchFocus,
+                                          statesController: activeHintStates,
+                                          onChanged: (_) => setState(() {}),
+                                          decoration: InputDecoration(
+                                              isDense: true,
+                                              suffixIcon: IconButton(
+                                                  icon: const Icon(
+                                                      Icons.close_rounded),
+                                                  tooltip: l.searchClose,
+                                                  onPressed: () => setState(() {
+                                                        (showNames
+                                                                ? _assistantSearchFocus
+                                                                : _topicSearchFocus)
+                                                            .unfocus();
+                                                        activeSearch.clear();
+                                                        if (showNames) {
+                                                          _assistantSearching =
+                                                              false;
+                                                        } else {
+                                                          _topicSearching =
+                                                              false;
+                                                        }
+                                                      })),
+                                              hint: ConstrainedInputHint(
+                                                  l.conversationSearch,
+                                                  statesController:
+                                                      activeHintStates),
+                                              filled: true,
+                                              fillColor: cs.surface,
+                                              border: OutlineInputBorder(
+                                                  borderSide: BorderSide.none,
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                          14)))),
+                                    const SizedBox(height: 8),
+                                    if (loading)
+                                      Text(l.chatLoadingConversation)
+                                    else if (showNames) ...[
+                                      if (matches.isEmpty)
+                                        Text(assistants.isEmpty
+                                            ? l.assistantEmptyState
+                                            : l.batchDlgNoMatches),
+                                      for (final a in matches)
+                                        ListTile(
+                                            leading: _emoji(a),
+                                            title: ConstrainedText(a.name,
+                                                maxLines: 2),
+                                            subtitle: ConstrainedText(
+                                                recent[a.id] == null
+                                                    ? withHistory.contains(a.id)
+                                                        ? l.topicSelectionNewTopic
+                                                        : l.topicSelectionEmptyTitle
+                                                    : topicName(recent[a.id]!),
+                                                maxLines: 1),
+                                            selected: assistant?.id == a.id,
+                                            trailing: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                if (assistant?.id == a.id)
+                                                  const Icon(Icons.check),
+                                                IconButton(
+                                                  tooltip:
+                                                      l.assistantMoreActions,
+                                                  icon: const Icon(
+                                                      Icons.more_vert),
+                                                  onPressed: () =>
+                                                      _openAssistantActions(
+                                                          a, l),
+                                                ),
+                                              ],
+                                            ),
+                                            onTap: () {
+                                              toggleNames();
+                                              widget.onAssistant(a);
+                                            })
+                                    ] else ...[
+                                      if (filtered.isEmpty)
+                                        Text(
+                                            topics.isEmpty
+                                                ? l.topicSelectionEmptyTitle
+                                                : l.conversationNoMatches,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodySmall),
+                                      for (final (i, c)
+                                          in filtered.indexed) ...[
+                                        if (i == 0 ||
+                                            section(c) !=
+                                                section(filtered[i - 1]))
+                                          Padding(
+                                              padding:
+                                                  const EdgeInsets.fromLTRB(
+                                                      12, 12, 12, 4),
+                                              child: ConstrainedText(section(c),
+                                                  maxLines: 1,
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .labelSmall
+                                                      ?.copyWith(
+                                                          color: cs
+                                                              .onSurfaceVariant))),
+                                        CallbackShortcuts(
+                                          bindings: {
+                                            const SingleActivator(
+                                                LogicalKeyboardKey
+                                                    .contextMenu): () =>
+                                                _openTopicActions(
+                                                    context, c, l),
+                                            const SingleActivator(
+                                                    LogicalKeyboardKey.f10,
+                                                    shift: true):
+                                                () => _openTopicActions(
+                                                    context, c, l),
+                                          },
+                                          child: GestureDetector(
+                                            onSecondaryTap: () =>
+                                                _openTopicActions(
+                                                    context, c, l),
+                                            child: ListTile(
+                                              dense: true,
+                                              contentPadding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 12),
+                                              shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                          12)),
+                                              selected: active == c.id,
+                                              selectedTileColor:
+                                                  cs.surfaceContainerHighest,
+                                              selectedColor: cs.onSurface,
+                                              title: ConstrainedText(
+                                                  c.title.isEmpty
+                                                      ? l.conversationNew
+                                                      : c.title,
+                                                  maxLines: 1,
+                                                  style: TextStyle(
+                                                      fontWeight: active == c.id
+                                                          ? FontWeight.bold
+                                                          : FontWeight.normal)),
+                                              onTap: () => widget.onTopic(c),
+                                              onLongPress: () =>
+                                                  _openTopicActions(
+                                                      context, c, l),
+                                              trailing: c.isPinned
+                                                  ? const Icon(
+                                                      Icons.push_pin_outlined,
+                                                      size: 16)
+                                                  : c.isUnread(
+                                                          isRunning: running
+                                                              .contains(c.id))
+                                                      ? const Icon(Icons.circle,
+                                                          size: 8)
+                                                      : null,
+                                            ),
+                                          ),
+                                        ),
+                                      ]
+                                    ]
+                                  ]))),
                       Row(children: [
                         if (showNames)
                           IconButton(
@@ -904,11 +944,10 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                               onPressed: widget.onCreate),
                         if (!showNames)
                           Expanded(
-                            child: TextButton(
-                                onPressed: widget.manageTopics,
-                                child: ConstrainedText(
-                                    l.conversationsTitle,
-                                    maxLines: 1))),
+                              child: TextButton(
+                                  onPressed: widget.manageTopics,
+                                  child: ConstrainedText(l.conversationsTitle,
+                                      maxLines: 1))),
                         if (showNames)
                           IconButton(
                               onPressed: widget.onMarket,
@@ -941,8 +980,7 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
           },
           onHorizontalDragUpdate: (details) {
             _namesScrimDragDistance += details.primaryDelta ?? 0;
-            final closesDrawer = Directionality.of(context) ==
-                    TextDirection.ltr
+            final closesDrawer = Directionality.of(context) == TextDirection.ltr
                 ? _namesScrimDragDistance < -72
                 : _namesScrimDragDistance > 72;
             if (closesDrawer && !_namesScrimSwipeHandled) {

@@ -14,7 +14,8 @@ void main() {
     expect(names, isNot(contains('third_party_unknown_tool')));
   });
 
-  test('inherited skills become assistant denies without explicit bindings', () {
+  test('inherited skills become assistant denies without explicit bindings',
+      () {
     final inherited = LocalSkill(
       id: 'new-default-skill',
       name: 'Default skill',
@@ -43,7 +44,8 @@ void main() {
     expect(rechecked.deniedSkillIds, isEmpty);
   });
 
-  test('legacy selections bind explicitly and locked bindings are preserved', () {
+  test('legacy selections bind explicitly and locked bindings are preserved',
+      () {
     final legacy = LocalSkill(
       id: 'legacy-bound',
       name: 'Legacy skill',

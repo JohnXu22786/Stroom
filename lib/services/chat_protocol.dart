@@ -1362,6 +1362,8 @@ extension RequestTools on ChatMessage {
     if (calls == null || !calls.any((item) => item.presentationOnly)) {
       return calls;
     }
-    return calls.where((item) => !item.presentationOnly).toList(growable: false);
+    return calls
+        .where((item) => !item.presentationOnly)
+        .toList(growable: false);
   }
 }

@@ -32,9 +32,9 @@ List<int> countStreamingMarkdownSearchForTesting({
     final count = useLiveFragmentsApi
         ? counter.countLiveFragmentsFor([text], lowerQuery)
         : useAppendApi
-        ? counter.countForAppend(appended, text.length, lowerQuery) ??
-              counter.countFor(text, lowerQuery)
-        : counter.countFor(text, lowerQuery);
+            ? counter.countForAppend(appended, text.length, lowerQuery) ??
+                counter.countFor(text, lowerQuery)
+            : counter.countFor(text, lowerQuery);
     counts.add(count);
   }
   return counts;
@@ -106,9 +106,8 @@ class _StreamingSearchOccurrenceCount {
       if (_hasMarkdownSyntax(appended) || appended.contains('\u03A3')) {
         return _recount(text, lowerQuery);
       }
-      final normalizedAppended = appended
-          .replaceAll('\r\n', '\n')
-          .replaceAll('\r', '\n');
+      final normalizedAppended =
+          appended.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
       _appendLowerText(normalizedAppended.toLowerCase(), lowerQuery);
       _textLength = text.length;
       _textEndsWithCr = text.endsWith('\r');
@@ -161,9 +160,8 @@ class _StreamingSearchOccurrenceCount {
     if (_textEndsWithCr && normalizedAppended.startsWith('\n')) {
       normalizedAppended = normalizedAppended.substring(1);
     }
-    normalizedAppended = normalizedAppended
-        .replaceAll('\r\n', '\n')
-        .replaceAll('\r', '\n');
+    normalizedAppended =
+        normalizedAppended.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
     _appendLowerText(normalizedAppended.toLowerCase(), lowerQuery);
     _textLength = sourceLength;
     _textEndsWithCr = appended.endsWith('\r');
@@ -230,9 +228,8 @@ class _StreamingSearchOccurrenceCount {
     final searchableText = searchableTextNodes.join();
     _nodeBoundary = _searchNodeBoundaryFor(searchableText, lowerQuery);
     final separator = _nodeBoundary ?? '';
-    final lowerSearchableText = searchableTextNodes
-        .map((node) => node.toLowerCase())
-        .join(separator);
+    final lowerSearchableText =
+        searchableTextNodes.map((node) => node.toLowerCase()).join(separator);
     _hasPendingFinalSigma = searchableTextNodes.any((node) {
       final lowerNode = node.toLowerCase();
       return _hasUnresolvedFinalSigma(node, lowerNode);
@@ -243,11 +240,9 @@ class _StreamingSearchOccurrenceCount {
     _tail = '';
     if (lowerQuery.isNotEmpty) {
       var nodeOffset = 0;
-      for (
-        var nodeIndex = 0;
-        nodeIndex < searchableTextNodes.length;
-        nodeIndex++
-      ) {
+      for (var nodeIndex = 0;
+          nodeIndex < searchableTextNodes.length;
+          nodeIndex++) {
         final node = searchableTextNodes[nodeIndex];
         final lowerNode = node.toLowerCase();
         var start = 0;
@@ -267,8 +262,7 @@ class _StreamingSearchOccurrenceCount {
     _textLength = text.length;
     _textEndsWithCr = text.endsWith('\r');
     _setUnfinishedFenceState(text);
-    _canAppendIncrementally =
-        lowerQuery.isNotEmpty &&
+    _canAppendIncrementally = lowerQuery.isNotEmpty &&
         !_hasPendingFinalSigma &&
         _unfinishedFenceChar == null &&
         _nodeBoundary != null &&
@@ -333,10 +327,8 @@ class _StreamingSearchOccurrenceCount {
   ) {
     final lastSigmaIndex = searchableText.lastIndexOf('\u03A3');
     if (lastSigmaIndex == -1) return false;
-    final lowerSigmaIndex = searchableText
-        .substring(0, lastSigmaIndex)
-        .toLowerCase()
-        .length;
+    final lowerSigmaIndex =
+        searchableText.substring(0, lastSigmaIndex).toLowerCase().length;
     if (lowerSigmaIndex >= lowerSearchableText.length ||
         lowerSearchableText.codeUnitAt(lowerSigmaIndex) != 0x03C2) {
       return false;
@@ -586,8 +578,8 @@ extension _ChatPageBubblesExt on _ChatPageState {
     final displayErrorText = errorText.isNotEmpty
         ? errorText
         : responseText.isNotEmpty
-        ? responseText
-        : AppLocalizations.of(context)!.chatSendFailed;
+            ? responseText
+            : AppLocalizations.of(context)!.chatSendFailed;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
@@ -671,10 +663,10 @@ extension _ChatPageBubblesExt on _ChatPageState {
     final manager = ref.read(chatStreamManagerProvider);
     final activated =
         saved?.loadedSkillIds.contains(kIntelligentUiCapabilityId) == true ||
-        (manager.streamingMsgIdFor(topic) == messageId &&
-            manager
-                .loadedSkillIdsFor(topic)
-                .contains(kIntelligentUiCapabilityId));
+            (manager.streamingMsgIdFor(topic) == messageId &&
+                manager
+                    .loadedSkillIdsFor(topic)
+                    .contains(kIntelligentUiCapabilityId));
     if (!activated) return child;
     return Consumer(
       builder: (context, scopedRef, _) {
@@ -687,8 +679,7 @@ extension _ChatPageBubblesExt on _ChatPageState {
           sessionAssistant: scopedRef.watch(selectedAssistantProvider),
           assistants: scopedRef.watch(assistantProvider),
         );
-        final allowed =
-            assistant != null &&
+        final allowed = assistant != null &&
             conversation != null &&
             scopedRef
                     .watch(effectiveAssistantSkillIdsProvider(assistant.id))
@@ -704,14 +695,12 @@ extension _ChatPageBubblesExt on _ChatPageState {
                 text.length > 16000 ||
                 !await CapabilityPermissionStore.instance
                     .allowsSkillForAssistantId(
-                      assistant.id,
-                      kIntelligentUiCapabilityId,
-                    ))
-              return;
+                  assistant.id,
+                  kIntelligentUiCapabilityId,
+                )) return;
             if (!mounted ||
                 !context.mounted ||
-                ref.read(activeConversationIdProvider) != topic)
-              return;
+                ref.read(activeConversationIdProvider) != topic) return;
             final composer = _composerStateKey.currentState;
             if (composer is ChatComposerWidgetState)
               composer.insertUiDraft(text);
@@ -743,9 +732,8 @@ extension _ChatPageBubblesExt on _ChatPageState {
     // segments of this message) keeps the "current" highlight aligned with
     // the global navigation cursor across segments.
     final lowerQuery = hasSearchMatch ? _searchQuery.toLowerCase() : '';
-    final messageFirstMatchIndex = hasSearchMatch
-        ? _searchMatchFirstIndexByMessageId[messageId]!
-        : 0;
+    final messageFirstMatchIndex =
+        hasSearchMatch ? _searchMatchFirstIndexByMessageId[messageId]! : 0;
     var occurrenceOffset = 0;
     final streamingConvId = isStreaming && messageId == _streamingMsgId
         ? ref.read(activeConversationIdProvider)
@@ -769,8 +757,7 @@ extension _ChatPageBubblesExt on _ChatPageState {
     final uiTopic = ref.read(activeConversationIdProvider);
     var answerPart = 0;
     var toolIndex = 0;
-    final plan =
-        !canFold ||
+    final plan = !canFold ||
             messageId == _keptOpenTurnId ||
             hasSearchMatch ||
             (isStreaming && messageId == _streamingMsgId)
@@ -779,30 +766,28 @@ extension _ChatPageBubblesExt on _ChatPageState {
     final lastTextSegmentIndex = mergedSegments.lastIndexWhere(
       (segment) => segment is TextSegment,
     );
-    for (
-      var segmentIndex = 0;
-      segmentIndex < mergedSegments.length;
-      segmentIndex++
-    ) {
+    for (var segmentIndex = 0;
+        segmentIndex < mergedSegments.length;
+        segmentIndex++) {
       final seg = mergedSegments[segmentIndex];
       final widgets = segmentIndex == plan?.answerIndex ? answer : process;
       switch (seg) {
         case TextSegment s:
           final part = answerPart++;
           void addReply(Widget child) => widgets.add(
-            _withUiReceipt(
-              KeyedSubtree(
-                key: _jumpMarkdownKeys
-                    .putIfAbsent(messageId, () => {})
-                    .putIfAbsent(part, GlobalKey.new),
-                child: child,
-              ),
-              uiTopic,
-              messageId,
-              part,
-              receipt,
-            ),
-          );
+                _withUiReceipt(
+                  KeyedSubtree(
+                    key: _jumpMarkdownKeys
+                        .putIfAbsent(messageId, () => {})
+                        .putIfAbsent(part, GlobalKey.new),
+                    child: child,
+                  ),
+                  uiTopic,
+                  messageId,
+                  part,
+                  receipt,
+                ),
+              );
           if (s.liveMarkdownAppend != null) {
             final seed = s.liveMarkdownSeed ?? '';
             final append = s.liveMarkdownAppend!;
@@ -828,18 +813,19 @@ extension _ChatPageBubblesExt on _ChatPageState {
 
             final legacyRenderGeneration = searchSourceConvId == null
                 ? 0
-                : _legacyFullReplyGenerations['$searchSourceConvId:$messageId'] ??
-                      0;
+                : _legacyFullReplyGenerations[
+                        '$searchSourceConvId:$messageId'] ??
+                    0;
 
             final searchSourceLength =
                 searchSourceConvId != null && s.chunkIndex != null
-                ? ref
-                      .read(chatStreamManagerProvider)
-                      .publishedTextChunkLengthFor(
-                        searchSourceConvId,
-                        s.chunkIndex!,
-                      )
-                : 0;
+                    ? ref
+                        .read(chatStreamManagerProvider)
+                        .publishedTextChunkLengthFor(
+                          searchSourceConvId,
+                          s.chunkIndex!,
+                        )
+                    : 0;
             final legacySnapshot = searchSourceConvId == null
                 ? null
                 : _legacyFullReplySnapshots['$searchSourceConvId:$messageId'];
@@ -861,8 +847,7 @@ extension _ChatPageBubblesExt on _ChatPageState {
                 lowerQuery,
                 sequence: s.liveMarkdownSequence,
               );
-              occurrenceOffset +=
-                  appendCount ??
+              occurrenceOffset += appendCount ??
                   occurrenceCounter.countFor(
                     materializeMarkdownChunk(),
                     lowerQuery,
@@ -957,8 +942,8 @@ extension _ChatPageBubblesExt on _ChatPageState {
                         '$messageId:${s.chunkIndex}:$isDark:$legacyRenderGeneration',
                     incrementalAppend: append,
                     incrementalSequence: s.liveMarkdownSequence,
-                    incrementalInitialUpdateCount:
-                        _liveMarkdownAppendCounts['$messageId:${s.chunkIndex}'] ??
+                    incrementalInitialUpdateCount: _liveMarkdownAppendCounts[
+                            '$messageId:${s.chunkIndex}'] ??
                         0,
                     fullTextOnInvalidation: materializeMarkdownChunk,
                   ),
@@ -995,19 +980,15 @@ extension _ChatPageBubblesExt on _ChatPageState {
             );
             continue;
           }
-          final canReuseSealedText =
-              !hasSearchMatch &&
+          final canReuseSealedText = !hasSearchMatch &&
               streamingConvId != null &&
               s.chunkIndex != null &&
               s.chunkIndex! < liveTextChunkCount - 1;
-          final cacheKey = canReuseSealedText
-              ? '$messageId:${s.chunkIndex}'
-              : null;
-          final cached = cacheKey == null
-              ? null
-              : _streamingMarkdownCache[cacheKey];
-          final isActiveStreamingMarkdown =
-              isStreaming &&
+          final cacheKey =
+              canReuseSealedText ? '$messageId:${s.chunkIndex}' : null;
+          final cached =
+              cacheKey == null ? null : _streamingMarkdownCache[cacheKey];
+          final isActiveStreamingMarkdown = isStreaming &&
               messageId == _streamingMsgId &&
               segmentIndex == lastTextSegmentIndex &&
               s.chunkIndex != null;
@@ -1027,67 +1008,64 @@ extension _ChatPageBubblesExt on _ChatPageState {
           final activeSearchPreviewKey = '$messageId:${s.chunkIndex}';
           final existingActiveSearchPreview =
               isActiveStreamingMarkdown && hasSearchMatch
-              ? _liveMarkdownSearchPreviews[activeSearchPreviewKey]
-              : null;
+                  ? _liveMarkdownSearchPreviews[activeSearchPreviewKey]
+                  : null;
           final activeSearchConvId = isActiveStreamingMarkdown && hasSearchMatch
               ? streamingConvId
               : null;
           final activeSearchChunkIndex =
               isActiveStreamingMarkdown && hasSearchMatch ? s.chunkIndex : null;
-          final activeSearchChunkLength =
-              activeSearchConvId != null && activeSearchChunkIndex != null
-              ? ref
-                    .read(chatStreamManagerProvider)
-                    .publishedTextChunkLengthFor(
-                      activeSearchConvId,
-                      activeSearchChunkIndex,
-                    )
+          final activeSearchChunkLength = activeSearchConvId != null &&
+                  activeSearchChunkIndex != null
+              ? ref.read(chatStreamManagerProvider).publishedTextChunkLengthFor(
+                    activeSearchConvId,
+                    activeSearchChunkIndex,
+                  )
               : 0;
-          final activeMarkdownText =
-              isActiveStreamingMarkdown &&
+          final activeMarkdownText = isActiveStreamingMarkdown &&
                   hasSearchMatch &&
                   !(existingActiveSearchPreview?.exceedsBudget ?? false) &&
                   activeSearchChunkLength <= LiveMarkdownPreview.maxLength
               ? materializeActiveMarkdownChunk()
               : s.text;
-          final activeSearchPreview =
-              isActiveStreamingMarkdown && hasSearchMatch
+          final activeSearchPreview = isActiveStreamingMarkdown &&
+                  hasSearchMatch
               ? existingActiveSearchPreview ??
-                    _liveMarkdownSearchPreviews.putIfAbsent(
-                      activeSearchPreviewKey,
-                      () {
-                        final initialUpdates =
-                            _liveMarkdownAppendCounts[activeSearchPreviewKey] ??
-                            0;
-                        final sequence = s.liveMarkdownSequence;
-                        if (activeSearchChunkLength >
-                                LiveMarkdownPreview.maxLength &&
-                            activeSearchConvId != null &&
-                            activeSearchChunkIndex != null) {
-                          final excerpt = ref
-                              .read(chatStreamManagerProvider)
-                              .publishedTextChunkExcerptFor(
-                                activeSearchConvId,
-                                activeSearchChunkIndex,
-                                LiveMarkdownPreview.maxLength,
-                              );
-                          if (excerpt != null && excerpt.length == 2) {
-                            return LiveMarkdownPreview.fromExcerpt(
-                              excerpt[0],
-                              excerpt[1],
-                              sourceLength: activeSearchChunkLength,
-                              initialUpdates: initialUpdates,
-                              lastSequence: sequence,
+                  _liveMarkdownSearchPreviews.putIfAbsent(
+                    activeSearchPreviewKey,
+                    () {
+                      final initialUpdates =
+                          _liveMarkdownAppendCounts[activeSearchPreviewKey] ??
+                              0;
+                      final sequence = s.liveMarkdownSequence;
+                      if (activeSearchChunkLength >
+                              LiveMarkdownPreview.maxLength &&
+                          activeSearchConvId != null &&
+                          activeSearchChunkIndex != null) {
+                        final excerpt = ref
+                            .read(chatStreamManagerProvider)
+                            .publishedTextChunkExcerptFor(
+                              activeSearchConvId,
+                              activeSearchChunkIndex,
+                              LiveMarkdownPreview.maxLength,
                             );
-                          }
+                        if (excerpt != null && excerpt.length == 2) {
+                          return LiveMarkdownPreview.fromExcerpt(
+                            excerpt[0],
+                            excerpt[1],
+                            sourceLength: activeSearchChunkLength,
+                            initialUpdates: initialUpdates,
+                            lastSequence: sequence,
+                          );
                         }
-                        return LiveMarkdownPreview(
-                          activeMarkdownText,
-                          initialUpdates: initialUpdates,
-                          lastSequence: sequence,
-                        );
-                      },
-                    )
+                      }
+                      return LiveMarkdownPreview(
+                        activeMarkdownText,
+                        initialUpdates: initialUpdates,
+                        lastSequence: sequence,
+                      );
+                    },
+                  )
               : null;
           final useRawActiveSearchPreview =
               activeSearchPreview?.exceedsBudget ?? false;
@@ -1106,29 +1084,31 @@ extension _ChatPageBubblesExt on _ChatPageState {
                       fullTextOnInvalidation: materializeActiveMarkdownChunk,
                     )
                   : hasSearchMatch
-                  ? ChatMarkdown(
-                      data: activeMarkdownText,
-                      streaming: isActiveStreamingMarkdown,
-                      search: (
-                        query: _searchQuery,
-                        start: messageFirstMatchIndex + occurrenceOffset,
-                        current: _currentMatchIndex,
-                      ),
-                    )
-                  : ChatMarkdown(
-                      data: s.text,
-                      incremental: isActiveStreamingMarkdown,
-                      incrementalKey: isActiveStreamingMarkdown
-                          ? '$messageId:${s.chunkIndex}:$isDark'
-                          : null,
-                      incrementalInitialUpdateCount: isActiveStreamingMarkdown
-                          ? _liveMarkdownAppendCounts['$messageId:${s.chunkIndex}'] ??
-                                0
-                          : 0,
-                      fullTextOnInvalidation: isActiveStreamingMarkdown
-                          ? materializeActiveMarkdownChunk
-                          : null,
-                    ),
+                      ? ChatMarkdown(
+                          data: activeMarkdownText,
+                          streaming: isActiveStreamingMarkdown,
+                          search: (
+                            query: _searchQuery,
+                            start: messageFirstMatchIndex + occurrenceOffset,
+                            current: _currentMatchIndex,
+                          ),
+                        )
+                      : ChatMarkdown(
+                          data: s.text,
+                          incremental: isActiveStreamingMarkdown,
+                          incrementalKey: isActiveStreamingMarkdown
+                              ? '$messageId:${s.chunkIndex}:$isDark'
+                              : null,
+                          incrementalInitialUpdateCount:
+                              isActiveStreamingMarkdown
+                                  ? _liveMarkdownAppendCounts[
+                                          '$messageId:${s.chunkIndex}'] ??
+                                      0
+                                  : 0,
+                          fullTextOnInvalidation: isActiveStreamingMarkdown
+                              ? materializeActiveMarkdownChunk
+                              : null,
+                        ),
             );
             addReply(textWidget);
             if (cacheKey != null) {
@@ -1205,13 +1185,13 @@ extension _ChatPageBubblesExt on _ChatPageState {
           // A third success must not hide a result opened while there
           // were still only one or two standalone calls.
           final storage = PageStorage.maybeOf(context);
-          final reading =
-              batch.length >= 3 &&
+          final reading = batch.length >= 3 &&
               messageId == _keptOpenTurnId &&
               batch.asMap().keys.any(
-                (i) =>
-                    storage?.readState(context, identifier: toolKey(i)) == true,
-              );
+                    (i) =>
+                        storage?.readState(context, identifier: toolKey(i)) ==
+                        true,
+                  );
           if (batch.length >= 3 && !reading) {
             widgets.add(
               ToolGroup(
@@ -1235,8 +1215,7 @@ extension _ChatPageBubblesExt on _ChatPageState {
               child: ReasoningSection(
                 sections: ReasoningSectionData(
                   texts: [text],
-                  streaming:
-                      s.isStreaming &&
+                  streaming: s.isStreaming &&
                       _isStreamingActive &&
                       messageId == _streamingMsgId,
                   sectionIndices: [s.sectionIndex],
@@ -1275,14 +1254,12 @@ extension _ChatPageBubblesExt on _ChatPageState {
     final saved = _history.where((item) => item.id == message.id).firstOrNull;
     final assistantAttachments = saved?.attachments ?? const <Attachment>[];
     final canFold = saved?.isStreaming != true && saved?.isError != true;
-    final isWaitingForFirstToken =
-        message.id == _streamingMsgId &&
+    final isWaitingForFirstToken = message.id == _streamingMsgId &&
         message.text.isEmpty &&
         isStreaming &&
         activeId != null &&
         !ref.read(streamingHasFirstTokenProvider(activeId));
-    final hasSearchMatch =
-        _isSearching &&
+    final hasSearchMatch = _isSearching &&
         _searchQuery.isNotEmpty &&
         _searchMatchFirstIndexByMessageId.containsKey(message.id);
 
@@ -1385,8 +1362,7 @@ extension _ChatPageBubblesExt on _ChatPageState {
     final hasText = message.text.trim().isNotEmpty;
     // A legacy empty record has no bubble or attachment to long-press.
     if (!hasText && !hasAttachments) return null;
-    final hasSearchMatch =
-        _isSearching &&
+    final hasSearchMatch = _isSearching &&
         _searchQuery.isNotEmpty &&
         _searchMatchFirstIndexByMessageId.containsKey(message.id);
     final theme = Theme.of(context);
@@ -1394,9 +1370,8 @@ extension _ChatPageBubblesExt on _ChatPageState {
     final radius = BorderRadius.circular(20);
     const inset = EdgeInsets.symmetric(horizontal: 16, vertical: 8);
     return Column(
-      crossAxisAlignment: isSentByMe
-          ? CrossAxisAlignment.end
-          : CrossAxisAlignment.start,
+      crossAxisAlignment:
+          isSentByMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         if (hasAttachments)

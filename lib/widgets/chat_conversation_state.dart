@@ -69,7 +69,8 @@ class ChatConversationStateView extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               border: Border.all(
-                color: Theme.of(context).colorScheme.error.withValues(alpha: .6),
+                color:
+                    Theme.of(context).colorScheme.error.withValues(alpha: .6),
               ),
               borderRadius: BorderRadius.circular(16),
             ),

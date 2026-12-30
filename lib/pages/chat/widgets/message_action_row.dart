@@ -244,32 +244,47 @@ class MessageActionRow extends StatelessWidget {
     HapticFeedback.mediumImpact();
     final actions = <ContextualAction>[
       if (text.isNotEmpty) ...[
-        ContextualAction(icon: Icons.copy_outlined, label: l.chatCopy,
+        ContextualAction(
+            icon: Icons.copy_outlined,
+            label: l.chatCopy,
             onPressed: () {
               onCopy();
-              if (isAi) ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                  SnackBar(content: Text(l.chatCopied),
-                      duration: const Duration(seconds: 1)));
+              if (isAi)
+                ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+                    content: Text(l.chatCopied),
+                    duration: const Duration(seconds: 1)));
             }),
-        ContextualAction(icon: Icons.text_fields, label: l.chatSelectText,
+        ContextualAction(
+            icon: Icons.text_fields,
+            label: l.chatSelectText,
             onPressed: () => _selectText(context)),
         if (isAi && onSave != null)
-          ContextualAction(icon: Icons.save_outlined, label: l.actionSave,
+          ContextualAction(
+              icon: Icons.save_outlined,
+              label: l.actionSave,
               onPressed: onSave!),
       ],
       if (onRetryOrEdit != null)
-        ContextualAction(icon: isAi ? Icons.refresh : Icons.edit_outlined,
+        ContextualAction(
+            icon: isAi ? Icons.refresh : Icons.edit_outlined,
             label: isAi ? l.actionRetry : l.actionEdit,
             onPressed: onRetryOrEdit!),
       if (isAi && showRawData)
-        ContextualAction(icon: Icons.data_exploration,
-            label: l.chatViewResponseData, onPressed: onViewRawData!),
+        ContextualAction(
+            icon: Icons.data_exploration,
+            label: l.chatViewResponseData,
+            onPressed: onViewRawData!),
       if (isAi && showJsonInspection)
-        ContextualAction(icon: Icons.code, label: l.chatInspectJson,
+        ContextualAction(
+            icon: Icons.code,
+            label: l.chatInspectJson,
             onPressed: onJsonInspection!),
       if (onDelete != null)
-        ContextualAction(icon: Icons.delete_outline, label: l.actionDelete,
-            destructive: true, onPressed: onDelete!),
+        ContextualAction(
+            icon: Icons.delete_outline,
+            label: l.actionDelete,
+            destructive: true,
+            onPressed: onDelete!),
     ];
     await showContextualActionMenu(
       context: context,
@@ -279,13 +294,12 @@ class MessageActionRow extends StatelessWidget {
           : _excerpt(
               text,
               Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
             ),
       actions: actions,
     );
   }
-
 }
 
 /// Sent messages have no persistent footer. Use the same commands as the

@@ -90,8 +90,8 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                   if (pending.error != null)
                     IconButton(
                       visualDensity: VisualDensity.compact,
-                      tooltip: MaterialLocalizations.of(ctx)
-                          .deleteButtonTooltip,
+                      tooltip:
+                          MaterialLocalizations.of(ctx).deleteButtonTooltip,
                       onPressed: () =>
                           _removePendingAttachmentImport(pending.id),
                       icon: Icon(Icons.close, color: cs.onSurfaceVariant),
@@ -166,9 +166,8 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     );
     final bool noToolsEnabled = visibleEnabledTools.isEmpty;
     final Color toolColor = noToolsEnabled ? Colors.grey : toolAccentColor;
-    final int? toolBadgeCount = noToolsEnabled
-        ? null
-        : visibleEnabledTools.length;
+    final int? toolBadgeCount =
+        noToolsEnabled ? null : visibleEnabledTools.length;
 
     // ═══════════════════════════════════════════════════════════
     // Custom params chip reflects both configured CustomParam values and
@@ -180,21 +179,21 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     ) {
       final selected = customParamValues != null
           ? customParamValues.containsKey(param.paramName)
-                ? param.type == 'json'
-                      ? param.defaultValue
-                      : customParamValues[param.paramName] ?? ''
-                : ''
+              ? param.type == 'json'
+                  ? param.defaultValue
+                  : customParamValues[param.paramName] ?? ''
+              : ''
           : param.type == 'json'
-          ? param.defaultValue
-          : param.options.isNotEmpty
-          ? param.options.first
-          : param.optionOrder.isEmpty && param.defaultValue.trim().isNotEmpty
-          ? param.defaultValue
-          : param.type == 'boolean'
-          ? 'true'
-          : '';
-      final isSelectable =
-          param.options.isNotEmpty ||
+              ? param.defaultValue
+              : param.options.isNotEmpty
+                  ? param.options.first
+                  : param.optionOrder.isEmpty &&
+                          param.defaultValue.trim().isNotEmpty
+                      ? param.defaultValue
+                      : param.type == 'boolean'
+                          ? 'true'
+                          : '';
+      final isSelectable = param.options.isNotEmpty ||
           param.optionOrder.isNotEmpty ||
           param.type == 'boolean' ||
           (param.optionOrder.isEmpty && param.defaultValue.trim().isNotEmpty);
@@ -215,8 +214,7 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     final hasActiveReasoningCustomParams = activeReasoningCustomParamsCount > 0;
     final hasActiveReasoningToggle =
         reasoningEnabled && hasUsableReasoningToggle;
-    final reasoningColor =
-        (hasActiveReasoningToggle ||
+    final reasoningColor = (hasActiveReasoningToggle ||
             hasActiveEffort ||
             hasActiveReasoningCustomParams)
         ? Colors.purple
@@ -224,12 +222,10 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     final activeCustomParamsCount =
         activeConfiguredCustomParamsCount + activeReasoningCustomParamsCount;
     final bool hasActiveCustomParams = activeCustomParamsCount > 0;
-    final Color customParamsColor = hasActiveCustomParams
-        ? toolAccentColor
-        : Colors.grey;
-    final int? customParamsBadgeCountOrNull = hasActiveCustomParams
-        ? activeCustomParamsCount
-        : null;
+    final Color customParamsColor =
+        hasActiveCustomParams ? toolAccentColor : Colors.grey;
+    final int? customParamsBadgeCountOrNull =
+        hasActiveCustomParams ? activeCustomParamsCount : null;
 
     final l = AppLocalizations.of(context)!;
     final index = widget.selectedModelIndex;
@@ -241,104 +237,108 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     // Rebuild the menu from the current provider values after Back so the
     // tools count and reasoning status reflect changes made in subpanels.
     _openAddMenu = () => _showAttachmentPicker((ctx) {
-      void open(VoidCallback panel) {
-        Navigator.pop(ctx);
-        panel();
-      }
+          void open(VoidCallback panel) {
+            Navigator.pop(ctx);
+            panel();
+          }
 
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _SettingsChip(
-            icon: Icons.psychology_outlined,
-            label: l.chatReasoningSettings,
-            status: hasActiveReasoningToggle
-                ? l.providerEnabled
-                : l.providerDisabled,
-            color: hasActiveReasoningToggle ? Colors.purple : Colors.grey,
-            onTap: () =>
-                open(() => _showReasoningPanel(back: () => _openAddMenu())),
-          ),
-          const SizedBox(height: 8),
-          _SettingsChip(
-            icon: Icons.tune,
-            label: l.chatCustomParameters,
-            color: customParamsColor,
-            onTap: () =>
-                open(() => _showCustomParamsPanel(back: () => _openAddMenu())),
-            badgeCount: customParamsBadgeCountOrNull,
-          ),
-          const SizedBox(height: 8),
-          Row(
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: _SettingsChip(
-                  icon: Icons.auto_awesome_outlined,
-                  label: l.chatSkills,
-                  color: _selectedSkillIds.isEmpty ? cs.outline : cs.primary,
-                  badgeCount: _selectedSkillIds.isEmpty
-                      ? null
-                      : _selectedSkillIds.length,
-                  status: _selectedSkillIds.isEmpty
-                      ? null
-                      : l.chatSkillsSizeEstimate(_selectedSkillSizeEstimate),
-                  enabled: widget.skillIds.isNotEmpty,
-                  onTap: () => open(() async {
-                    final selected = await SkillPicker.show(
-                      context,
-                      _selectedSkillIds,
-                      allowedIds: widget.skillIds.toSet(),
-                    );
-                    if (selected != null) {
-                      final selectedIds = selected
-                          .where(widget.skillIds.contains)
-                          .toList();
-                      try {
-                        final skills = await SkillToolService.availableSkills();
-                        if (!mounted) return;
-                        final estimate = skills
-                            .where((skill) => selectedIds.contains(skill.id))
-                            .fold<int>(
-                              0,
-                              (size, skill) =>
-                                  size + SkillToolService.bodyFor(skill).length,
-                            );
-                        _setSelectedSkillIds(
-                          selectedIds,
-                          sizeEstimate: estimate,
-                        );
-                      } catch (_) {
-                        if (mounted) {
-                          _setSelectedSkillIds(selectedIds);
-                        }
-                      }
-                    }
-                  }),
-                ),
+              _SettingsChip(
+                icon: Icons.psychology_outlined,
+                label: l.chatReasoningSettings,
+                status: hasActiveReasoningToggle
+                    ? l.providerEnabled
+                    : l.providerDisabled,
+                color: hasActiveReasoningToggle ? Colors.purple : Colors.grey,
+                onTap: () =>
+                    open(() => _showReasoningPanel(back: () => _openAddMenu())),
               ),
-              if (_selectedSkillIds.isNotEmpty)
-                IconButton(
-                  tooltip: l.chatSkillsClear,
-                  onPressed: () {
-                    _dismissOwnedPanels();
-                    _clearSelectedSkillIds();
-                  },
-                  icon: const Icon(Icons.close),
-                ),
+              const SizedBox(height: 8),
+              _SettingsChip(
+                icon: Icons.tune,
+                label: l.chatCustomParameters,
+                color: customParamsColor,
+                onTap: () => open(
+                    () => _showCustomParamsPanel(back: () => _openAddMenu())),
+                badgeCount: customParamsBadgeCountOrNull,
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: _SettingsChip(
+                      icon: Icons.auto_awesome_outlined,
+                      label: l.chatSkills,
+                      color:
+                          _selectedSkillIds.isEmpty ? cs.outline : cs.primary,
+                      badgeCount: _selectedSkillIds.isEmpty
+                          ? null
+                          : _selectedSkillIds.length,
+                      status: _selectedSkillIds.isEmpty
+                          ? null
+                          : l.chatSkillsSizeEstimate(
+                              _selectedSkillSizeEstimate),
+                      enabled: widget.skillIds.isNotEmpty,
+                      onTap: () => open(() async {
+                        final selected = await SkillPicker.show(
+                          context,
+                          _selectedSkillIds,
+                          allowedIds: widget.skillIds.toSet(),
+                        );
+                        if (selected != null) {
+                          final selectedIds =
+                              selected.where(widget.skillIds.contains).toList();
+                          try {
+                            final skills =
+                                await SkillToolService.availableSkills();
+                            if (!mounted) return;
+                            final estimate = skills
+                                .where(
+                                    (skill) => selectedIds.contains(skill.id))
+                                .fold<int>(
+                                  0,
+                                  (size, skill) =>
+                                      size +
+                                      SkillToolService.bodyFor(skill).length,
+                                );
+                            _setSelectedSkillIds(
+                              selectedIds,
+                              sizeEstimate: estimate,
+                            );
+                          } catch (_) {
+                            if (mounted) {
+                              _setSelectedSkillIds(selectedIds);
+                            }
+                          }
+                        }
+                      }),
+                    ),
+                  ),
+                  if (_selectedSkillIds.isNotEmpty)
+                    IconButton(
+                      tooltip: l.chatSkillsClear,
+                      onPressed: () {
+                        _dismissOwnedPanels();
+                        _clearSelectedSkillIds();
+                      },
+                      icon: const Icon(Icons.close),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              _SettingsChip(
+                icon: Icons.build_outlined,
+                label: l.chatTools,
+                color: toolColor,
+                onTap: () =>
+                    open(() => _showToolsPanel(back: () => _openAddMenu())),
+                badgeCount: toolBadgeCount,
+              ),
             ],
-          ),
-          const SizedBox(height: 8),
-          _SettingsChip(
-            icon: Icons.build_outlined,
-            label: l.chatTools,
-            color: toolColor,
-            onTap: () =>
-                open(() => _showToolsPanel(back: () => _openAddMenu())),
-            badgeCount: toolBadgeCount,
-          ),
-        ],
-      );
-    });
+          );
+        });
     return Row(
       children: [
         IconButton.filledTonal(
@@ -372,8 +372,7 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                   label: reasoningLabel,
                   color: reasoningColor,
                   dropdown: true,
-                  onTap:
-                      hasActiveEffort &&
+                  onTap: hasActiveEffort &&
                           effortParam != null &&
                           effortParam.options.length > 1
                       ? () => _showEffortSlider(effortParam, reasoningLabel)
@@ -393,8 +392,7 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
               disabledForegroundColor: cs.onPrimary,
             ),
             tooltip: AppLocalizations.of(context)!.actionSend,
-            onPressed:
-                widget.canSubmit?.call() != false &&
+            onPressed: widget.canSubmit?.call() != false &&
                     _savingImages.isEmpty &&
                     _pendingAttachmentImports.isEmpty &&
                     (hasText || hasAttachments)
@@ -482,26 +480,25 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     return LayoutBuilder(
       builder: (context, constraints) {
         if (maxTextHeight != null) {
-          final textPainter =
-              TextPainter(
-                text: TextSpan(
-                  text: AppLocalizations.of(context)!.chatEditWarning,
-                  style: DefaultTextStyle.of(context).style.merge(
+          final textPainter = TextPainter(
+            text: TextSpan(
+              text: AppLocalizations.of(context)!.chatEditWarning,
+              style: DefaultTextStyle.of(context).style.merge(
                     TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
                       color: cs.onSurface,
                     ),
                   ),
-                ),
-                textDirection: Directionality.of(context),
-                textScaler: MediaQuery.textScalerOf(context),
-              )..layout(
-                maxWidth: (constraints.maxWidth - 96).clamp(
-                  1.0,
-                  double.infinity,
-                ),
-              );
+            ),
+            textDirection: Directionality.of(context),
+            textScaler: MediaQuery.textScalerOf(context),
+          )..layout(
+              maxWidth: (constraints.maxWidth - 96).clamp(
+                1.0,
+                double.infinity,
+              ),
+            );
           _updateEditWarningScrollableText(textPainter.height > maxTextHeight);
         }
         return Center(
@@ -527,9 +524,9 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                         ),
                         duration: fadingOut
                             ? ChatComposerWidgetState
-                                  ._editWarningFadeOutDuration
+                                ._editWarningFadeOutDuration
                             : ChatComposerWidgetState
-                                  ._editWarningFadeInDuration,
+                                ._editWarningFadeInDuration,
                         builder: (context, value, child) =>
                             Opacity(opacity: value, child: child),
                         child: Container(
@@ -585,8 +582,8 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                               ),
                               const SizedBox(width: 6),
                               Tooltip(
-                                message: AppLocalizations.of(context)!
-                                    .actionClose,
+                                message:
+                                    AppLocalizations.of(context)!.actionClose,
                                 child: GestureDetector(
                                   onTap: _dismissEditWarning,
                                   // Small padding around the close icon (see the
@@ -682,9 +679,8 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
       // are treated as inside the input, so they do not blur the
       // composer while the user reads/scrolls the list.
       groupId: chatComposerTapRegionGroupId,
-      textInputAction: _isMobile(context)
-          ? TextInputAction.newline
-          : TextInputAction.send,
+      textInputAction:
+          _isMobile(context) ? TextInputAction.newline : TextInputAction.send,
       onSubmitted: null,
       onChanged: _onTextChanged,
       minLines: 1,
@@ -712,8 +708,7 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
 
   Widget _buildCompactSendStop(ColorScheme cs, bool isStreaming) {
     final l10n = AppLocalizations.of(context)!;
-    final enabled =
-        widget.canSubmit?.call() != false &&
+    final enabled = widget.canSubmit?.call() != false &&
         _savingImages.isEmpty &&
         _pendingAttachmentImports.isEmpty &&
         (_textController.text.trim().isNotEmpty ||
@@ -738,8 +733,8 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
               onTap: isStreaming
                   ? widget.onStop
                   : enabled
-                  ? () => _handleSubmitted(_textController.text)
-                  : null,
+                      ? () => _handleSubmitted(_textController.text)
+                      : null,
               child: Center(
                 child: Container(
                   width: 44,
@@ -749,8 +744,8 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                     color: isStreaming
                         ? stopCircle
                         : enabled
-                        ? cs.primary
-                        : cs.surfaceContainerHighest,
+                            ? cs.primary
+                            : cs.surfaceContainerHighest,
                   ),
                   child: Center(
                     child: isStreaming

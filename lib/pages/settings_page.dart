@@ -183,122 +183,122 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 
   Widget _searchField(AppLocalizations strings) => Padding(
-    padding: const EdgeInsets.only(bottom: 4),
-    child: TextField(
-      key: const Key('settings-search-field'),
-      controller: _searchController,
-      onChanged: (value) => setState(() => _query = value),
-      decoration: InputDecoration(
-        prefixIcon: const Icon(Icons.search),
-        hintText: strings.settingsSearchHint,
-        suffixIcon: _query.isEmpty
-            ? null
-            : IconButton(
-                icon: const Icon(Icons.close),
-                tooltip: strings.providerClearSearch,
-                onPressed: () {
-                  _searchController.clear();
-                  setState(() => _query = '');
-                },
-              ),
-        filled: true,
-        fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(28),
-          borderSide: BorderSide.none,
+        padding: const EdgeInsets.only(bottom: 4),
+        child: TextField(
+          key: const Key('settings-search-field'),
+          controller: _searchController,
+          onChanged: (value) => setState(() => _query = value),
+          decoration: InputDecoration(
+            prefixIcon: const Icon(Icons.search),
+            hintText: strings.settingsSearchHint,
+            suffixIcon: _query.isEmpty
+                ? null
+                : IconButton(
+                    icon: const Icon(Icons.close),
+                    tooltip: strings.providerClearSearch,
+                    onPressed: () {
+                      _searchController.clear();
+                      setState(() => _query = '');
+                    },
+                  ),
+            filled: true,
+            fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(28),
+              borderSide: BorderSide.none,
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(28),
+              borderSide: BorderSide.none,
+            ),
+          ),
         ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(28),
-          borderSide: BorderSide.none,
-        ),
-      ),
-    ),
-  );
+      );
 
   List<String> _settingGroups(AppLocalizations s) => [
-    s.settingsGroupGeneral,
-    s.settingsGroupModelConversation,
-    s.settingsGroupDataApp,
-  ];
+        s.settingsGroupGeneral,
+        s.settingsGroupModelConversation,
+        s.settingsGroupDataApp,
+      ];
 
   List<_SettingsDestination> _settingsDestinations(AppLocalizations s) => [
-    _SettingsDestination(
-      'appearance',
-      s.settingsThemeDisplay,
-      s.settingsGroupGeneral,
-      Icons.palette_outlined,
-      const Icon(Icons.chevron_right),
-      () => const ThemeDisplaySettingsPage(),
-      searchText:
-          '${s.themeDisplayThemeSection} ${s.languageSettingsTitle} ${s.languageSearchHint}',
-    ),
-    _SettingsDestination(
-      'notifications',
-      s.settingsDestinationNotificationsBackground,
-      s.settingsGroupGeneral,
-      Icons.notifications_active_outlined,
-      const Icon(Icons.chevron_right),
-      () => NotificationSettingsPage(
-        embedded: true,
-        footer: _buildSettingsCard([
-          _buildTemporaryConversationRetentionSettings(),
-          _buildBackgroundOptimizationSettings(),
-        ]),
-      ),
-      searchText:
-          '${s.notificationSettingsPageTitle} ${s.temporaryConversationRetention} ${s.settingsBackgroundOptimization}',
-    ),
-    _SettingsDestination(
-      'providers',
-      s.settingsDestinationProviderSettings,
-      s.settingsGroupModelConversation,
-      Icons.business_outlined,
-      const Icon(Icons.chevron_right),
-      () => _buildProviderSettings(),
-      searchText:
-          '${s.providerServicesAndTools} ${ref.watch(providerEntriesProvider).entries.map((entry) => providerEntryDisplayName(entry, s)).join(' ')}',
-    ),
-    _SettingsDestination(
-      'assistant',
-      s.settingsDestinationSystemAssistantContext,
-      s.settingsGroupModelConversation,
-      Icons.auto_awesome_outlined,
-      const Icon(Icons.chevron_right),
-      () => _buildAssistantContextSettings(),
-      searchText:
-          '${s.systemAssistantTitleName} ${s.systemAssistantCompactionName} ${s.contextCompactionTriggerSettings}',
-    ),
-    _SettingsDestination(
-      'capabilities',
-      s.capabilitiesSettingsTitle,
-      s.settingsGroupModelConversation,
-      Icons.extension_outlined,
-      const Icon(Icons.chevron_right),
-      () => const CapabilitiesPage(),
-      searchText:
-          'MCP Intelligent UI ${s.capabilitiesSkillsTab} ${s.capabilitiesToolsTab} ${s.providerBuiltinTools} ${s.providerManageServicesDescription}',
-    ),
-    _SettingsDestination(
-      'data',
-      s.settingsDestinationDataPrivacy,
-      s.settingsGroupDataApp,
-      Icons.cloud_upload_outlined,
-      const Icon(Icons.chevron_right),
-      () => _buildManagementSettings(),
-      searchText:
-          '${s.settingsBackupRestore} ${s.settingsCookies} ${s.settingsAppLogs}',
-    ),
-    _SettingsDestination(
-      'about',
-      s.settingsDestinationAbout,
-      s.settingsGroupDataApp,
-      Icons.info_outline,
-      const Icon(Icons.chevron_right),
-      () => _buildAboutSection(),
-      searchText:
-          '$appVersion ${s.aboutCheckUpdates} ${s.aboutProjectHome} ${s.aboutFeedback} ${s.aboutPrivacyPolicy} ${s.aboutOpenSourceLicenses}',
-    ),
-  ];
+        _SettingsDestination(
+          'appearance',
+          s.settingsThemeDisplay,
+          s.settingsGroupGeneral,
+          Icons.palette_outlined,
+          const Icon(Icons.chevron_right),
+          () => const ThemeDisplaySettingsPage(),
+          searchText:
+              '${s.themeDisplayThemeSection} ${s.languageSettingsTitle} ${s.languageSearchHint}',
+        ),
+        _SettingsDestination(
+          'notifications',
+          s.settingsDestinationNotificationsBackground,
+          s.settingsGroupGeneral,
+          Icons.notifications_active_outlined,
+          const Icon(Icons.chevron_right),
+          () => NotificationSettingsPage(
+            embedded: true,
+            footer: _buildSettingsCard([
+              _buildTemporaryConversationRetentionSettings(),
+              _buildBackgroundOptimizationSettings(),
+            ]),
+          ),
+          searchText:
+              '${s.notificationSettingsPageTitle} ${s.temporaryConversationRetention} ${s.settingsBackgroundOptimization}',
+        ),
+        _SettingsDestination(
+          'providers',
+          s.settingsDestinationProviderSettings,
+          s.settingsGroupModelConversation,
+          Icons.business_outlined,
+          const Icon(Icons.chevron_right),
+          () => _buildProviderSettings(),
+          searchText:
+              '${s.providerServicesAndTools} ${ref.watch(providerEntriesProvider).entries.map((entry) => providerEntryDisplayName(entry, s)).join(' ')}',
+        ),
+        _SettingsDestination(
+          'assistant',
+          s.settingsDestinationSystemAssistantContext,
+          s.settingsGroupModelConversation,
+          Icons.auto_awesome_outlined,
+          const Icon(Icons.chevron_right),
+          () => _buildAssistantContextSettings(),
+          searchText:
+              '${s.systemAssistantTitleName} ${s.systemAssistantCompactionName} ${s.contextCompactionTriggerSettings}',
+        ),
+        _SettingsDestination(
+          'capabilities',
+          s.capabilitiesSettingsTitle,
+          s.settingsGroupModelConversation,
+          Icons.extension_outlined,
+          const Icon(Icons.chevron_right),
+          () => const CapabilitiesPage(),
+          searchText:
+              'MCP Intelligent UI ${s.capabilitiesSkillsTab} ${s.capabilitiesToolsTab} ${s.providerBuiltinTools} ${s.providerManageServicesDescription}',
+        ),
+        _SettingsDestination(
+          'data',
+          s.settingsDestinationDataPrivacy,
+          s.settingsGroupDataApp,
+          Icons.cloud_upload_outlined,
+          const Icon(Icons.chevron_right),
+          () => _buildManagementSettings(),
+          searchText:
+              '${s.settingsBackupRestore} ${s.settingsCookies} ${s.settingsAppLogs}',
+        ),
+        _SettingsDestination(
+          'about',
+          s.settingsDestinationAbout,
+          s.settingsGroupDataApp,
+          Icons.info_outline,
+          const Icon(Icons.chevron_right),
+          () => _buildAboutSection(),
+          searchText:
+              '$appVersion ${s.aboutCheckUpdates} ${s.aboutProjectHome} ${s.aboutFeedback} ${s.aboutPrivacyPolicy} ${s.aboutOpenSourceLicenses}',
+        ),
+      ];
 
   Widget _mobileTrailing(_SettingsDestination item) {
     if (MediaQuery.sizeOf(context).width < 360 ||
@@ -308,10 +308,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final strings = AppLocalizations.of(context)!;
     final hint = switch (item.id) {
       'appearance' => switch (ref.watch(themeProvider)) {
-        ThemeMode.system => strings.themeModeSystem,
-        ThemeMode.light => strings.themeModeLight,
-        ThemeMode.dark => strings.themeModeDark,
-      },
+          ThemeMode.system => strings.themeModeSystem,
+          ThemeMode.light => strings.themeModeLight,
+          ThemeMode.dark => strings.themeModeDark,
+        },
       'capabilities' =>
         '${strings.capabilitiesSkillsTab} · ${strings.capabilitiesToolsTab}',
       'about' => appVersion,
@@ -370,75 +370,79 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   Widget _settingsRail(
     AppLocalizations strings,
     List<_SettingsDestination> filtered,
-  ) => ListView(
-    padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-    children: [
-      Padding(
-        padding: const EdgeInsets.only(bottom: 16),
-        child: Text(
-          strings.settingsPageTitle,
-          style: Theme.of(context).textTheme.headlineSmall
-              ?.copyWith(fontWeight: FontWeight.w700),
-        ),
-      ),
-      _searchField(strings),
-      if (filtered.isEmpty)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 20),
-          child: Center(child: Text(strings.batchDlgNoMatches)),
-        ),
-      for (final group in _settingGroups(strings))
-        if (filtered.any((e) => e.group == group)) ...[
-          const SizedBox(height: 14),
-          _buildSectionHeader(group),
-          Card(
-            color: Theme.of(context).colorScheme.surfaceContainerLow,
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                for (
-                  var i = 0;
-                  i < filtered.where((e) => e.group == group).length;
-                  i++
-                ) ...[
-                  if (i > 0)
-                    const Padding(
-                      padding: EdgeInsetsDirectional.only(start: 52, end: 16),
-                      child: Divider(height: 1),
-                    ),
-                  Builder(
-                    builder: (context) {
-                      final item = filtered
-                          .where((e) => e.group == group)
-                          .toList()[i];
-                      final active = item.id == _selectedDestination;
-                      return ListTile(
-                        selected: active,
-                        selectedTileColor: Theme.of(context)
-                            .colorScheme
-                            .secondaryContainer,
-                        leading: Icon(
-                          item.icon,
-                          color: active
-                              ? Theme.of(context).colorScheme.primary
-                              : Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                        title: ConstrainedText(
-                          item.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        onTap: () => _openDestination(item),
-                      );
-                    },
-                  ),
-                ],
-              ],
+  ) =>
+      ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Text(
+              strings.settingsPageTitle,
+              style: Theme.of(context)
+                  .textTheme
+                  .headlineSmall
+                  ?.copyWith(fontWeight: FontWeight.w700),
             ),
           ),
+          _searchField(strings),
+          if (filtered.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 20),
+              child: Center(child: Text(strings.batchDlgNoMatches)),
+            ),
+          for (final group in _settingGroups(strings))
+            if (filtered.any((e) => e.group == group)) ...[
+              const SizedBox(height: 14),
+              _buildSectionHeader(group),
+              Card(
+                color: Theme.of(context).colorScheme.surfaceContainerLow,
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  children: [
+                    for (var i = 0;
+                        i < filtered.where((e) => e.group == group).length;
+                        i++) ...[
+                      if (i > 0)
+                        const Padding(
+                          padding:
+                              EdgeInsetsDirectional.only(start: 52, end: 16),
+                          child: Divider(height: 1),
+                        ),
+                      Builder(
+                        builder: (context) {
+                          final item = filtered
+                              .where((e) => e.group == group)
+                              .toList()[i];
+                          final active = item.id == _selectedDestination;
+                          return ListTile(
+                            selected: active,
+                            selectedTileColor: Theme.of(context)
+                                .colorScheme
+                                .secondaryContainer,
+                            leading: Icon(
+                              item.icon,
+                              color: active
+                                  ? Theme.of(context).colorScheme.primary
+                                  : Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                            ),
+                            title: ConstrainedText(
+                              item.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            onTap: () => _openDestination(item),
+                          );
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
         ],
-    ],
-  );
+      );
 
   void _openDestination(_SettingsDestination item) {
     // Use the width left by the desktop navigation rail.
@@ -465,50 +469,52 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 
   Widget _destinationDetail(_SettingsDestination item) => Align(
-    alignment: Alignment.topCenter,
-    child: item.id == 'capabilities'
-        ? item.build()
-        : ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 680),
-            child: item.id == 'appearance' || item.id == 'capabilities'
-                ? item.build()
-                : item.id == 'notifications'
-                ? Scaffold(
-                    appBar: AppBar(
-                      title: ConstrainedText(
-                        item.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    body: item.build(),
-                  )
-                : ListView(
-                    padding: const EdgeInsets.all(32),
-                    children: [
-                      Text(
-                        item.title,
-                        style: Theme.of(context).textTheme.headlineSmall
-                            ?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 24),
-                      item.build(),
-                    ],
-                  ),
-          ),
-  );
+        alignment: Alignment.topCenter,
+        child: item.id == 'capabilities'
+            ? item.build()
+            : ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 680),
+                child: item.id == 'appearance' || item.id == 'capabilities'
+                    ? item.build()
+                    : item.id == 'notifications'
+                        ? Scaffold(
+                            appBar: AppBar(
+                              title: ConstrainedText(
+                                item.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            body: item.build(),
+                          )
+                        : ListView(
+                            padding: const EdgeInsets.all(32),
+                            children: [
+                              Text(
+                                item.title,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .headlineSmall
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                              const SizedBox(height: 24),
+                              item.build(),
+                            ],
+                          ),
+              ),
+      );
 
   Widget _buildAssistantContextSettings() => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      _buildSystemAssistantSettings(),
-      const SizedBox(height: 24),
-      _buildSectionHeader(
-        AppLocalizations.of(context)!.settingsSectionContextManagement,
-      ),
-      _buildContextManagementSettings(),
-    ],
-  );
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildSystemAssistantSettings(),
+          const SizedBox(height: 24),
+          _buildSectionHeader(
+            AppLocalizations.of(context)!.settingsSectionContextManagement,
+          ),
+          _buildContextManagementSettings(),
+        ],
+      );
 
   Widget _buildSectionHeader(String title) {
     return Padding(

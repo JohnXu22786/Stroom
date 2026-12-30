@@ -386,7 +386,8 @@ extension _ChatPageStreamingExt on _ChatPageState {
     }).toList(growable: false);
     final authorizedSkillIds = selectedAssistant == null
         ? const <String>{}
-        : await CapabilityPermissionStore.instance.allowedSkillIdsFor(selectedAssistant);
+        : await CapabilityPermissionStore.instance
+            .allowedSkillIdsFor(selectedAssistant);
     final canOfferSkillTool = selectedAssistant != null &&
         authorizedSkillIds.isNotEmpty &&
         assistantAllowsTool(selectedAssistant, kLoadSkillToolName) &&
@@ -413,20 +414,19 @@ extension _ChatPageStreamingExt on _ChatPageState {
     final filteredTools = availableTools
         .where((tool) => enabledTools.contains(tool.name))
         .where((tool) {
-          final configId = _adapter.mcpConfigIdForToolName(tool.name) ??
-              mcpConfigIdForToolName(tool.name, entriesState);
-          return assistantAllowsTool(
-                selectedAssistant,
-                tool.name,
-                mcpConfigId: configId,
-              ) &&
-              toolIsGloballyAvailable(
-                tool.name,
-                entriesState,
-                mcpConfigId: configId,
-              );
-        })
-        .toList();
+      final configId = _adapter.mcpConfigIdForToolName(tool.name) ??
+          mcpConfigIdForToolName(tool.name, entriesState);
+      return assistantAllowsTool(
+            selectedAssistant,
+            tool.name,
+            mcpConfigId: configId,
+          ) &&
+          toolIsGloballyAvailable(
+            tool.name,
+            entriesState,
+            mcpConfigId: configId,
+          );
+    }).toList();
     final manualSkillIdsAllowed =
         manualSkillIds.where(authorizedSkillIds.contains).toSet();
     // Treat the manual prompt and its receipts atomically if access changed.
@@ -434,7 +434,8 @@ extension _ChatPageStreamingExt on _ChatPageState {
         manualSkillPrompt.isEmpty) {
       manualSkillIdsAllowed.clear();
     }
-    final scopedManualSkillPrompt = manualSkillIdsAllowed.isEmpty ? '' : manualSkillPrompt;
+    final scopedManualSkillPrompt =
+        manualSkillIdsAllowed.isEmpty ? '' : manualSkillPrompt;
     final reasoning = ref.read(reasoningEnabledProvider);
     final reasoningEffort = ref.read(reasoningEffortProvider);
     final reasoningParamValues = ref.read(reasoningParamValuesProvider);

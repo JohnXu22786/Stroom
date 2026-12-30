@@ -38,29 +38,30 @@ class ToolCallData {
     String? loadedSkillId,
     String? loadedSkillName,
     bool? presentationOnly,
-  }) => ToolCallData(
-    id: id,
-    name: name,
-    arguments: arguments,
-    status: status ?? this.status,
-    result: result ?? this.result,
-    loadedSkillId: loadedSkillId ?? _loadedSkillId,
-    loadedSkillName: loadedSkillName ?? this.loadedSkillName,
-    presentationOnly: presentationOnly ?? this.presentationOnly,
-    compactedAt: compactedAt ?? this.compactedAt,
-  );
+  }) =>
+      ToolCallData(
+        id: id,
+        name: name,
+        arguments: arguments,
+        status: status ?? this.status,
+        result: result ?? this.result,
+        loadedSkillId: loadedSkillId ?? _loadedSkillId,
+        loadedSkillName: loadedSkillName ?? this.loadedSkillName,
+        presentationOnly: presentationOnly ?? this.presentationOnly,
+        compactedAt: compactedAt ?? this.compactedAt,
+      );
 
   Map<String, dynamic> toMap() => {
-    'id': id,
-    'name': name,
-    'arguments': arguments,
-    'status': status.name,
-    if (result != null) 'result': result,
-    if (_loadedSkillId != null) 'loadedSkillId': _loadedSkillId,
-    if (loadedSkillName != null) 'loadedSkillName': loadedSkillName,
-    if (presentationOnly) 'presentationOnly': true,
-    if (compactedAt != null) 'compactedAt': compactedAt!.toIso8601String(),
-  };
+        'id': id,
+        'name': name,
+        'arguments': arguments,
+        'status': status.name,
+        if (result != null) 'result': result,
+        if (_loadedSkillId != null) 'loadedSkillId': _loadedSkillId,
+        if (loadedSkillName != null) 'loadedSkillName': loadedSkillName,
+        if (presentationOnly) 'presentationOnly': true,
+        if (compactedAt != null) 'compactedAt': compactedAt!.toIso8601String(),
+      };
 
   factory ToolCallData.fromMap(Map<String, dynamic> map) {
     // Parse arguments defensively: handle null, non-Map, or Map types.
@@ -136,6 +137,9 @@ extension SkillReceipts on List<ToolCallData> {
   List<int>? requestRoundStarts(List<int>? starts) {
     final offset = receiptCount;
     if (offset == 0 || starts == null) return starts;
-    return [for (final i in starts) if (i >= offset) i - offset];
+    return [
+      for (final i in starts)
+        if (i >= offset) i - offset
+    ];
   }
 }

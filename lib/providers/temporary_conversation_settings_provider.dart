@@ -32,18 +32,18 @@ Future<Duration> loadTemporaryConversationDuration() async {
 
 final temporaryConversationDurationProvider =
     StateNotifierProvider<TemporaryConversationDurationNotifier, Duration>((
-      ref,
-    ) {
-      final notifier = TemporaryConversationDurationNotifier();
-      notifier.load();
-      return notifier;
-    });
+  ref,
+) {
+  final notifier = TemporaryConversationDurationNotifier();
+  notifier.load();
+  return notifier;
+});
 
 class TemporaryConversationDurationNotifier extends StateNotifier<Duration> {
   TemporaryConversationDurationNotifier()
-    : super(
-        const Duration(minutes: kDefaultTemporaryConversationDurationMinutes),
-      );
+      : super(
+          const Duration(minutes: kDefaultTemporaryConversationDurationMinutes),
+        );
 
   bool _userModified = false;
 

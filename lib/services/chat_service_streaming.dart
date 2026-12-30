@@ -642,10 +642,8 @@ extension ChatServiceStreamingExt on ChatService {
                   neutralCalls[i].id,
                   storedResult,
                   loadedSkillId: skillId,
-                  loadedSkillName:
-                      loadedSkillNamesByCallId[neutralCalls[i].id],
-                  isError:
-                      neutralCalls[i].name == kLoadSkillToolName &&
+                  loadedSkillName: loadedSkillNamesByCallId[neutralCalls[i].id],
+                  isError: neutralCalls[i].name == kLoadSkillToolName &&
                       skillId == null,
                 ),
               );

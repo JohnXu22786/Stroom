@@ -72,7 +72,8 @@ class TopicItem extends ConsumerWidget {
     final countdownText = topic.temporaryPausedRemainingMilliseconds == null
         ? formatTemporaryCountdown(
             topic.temporaryExpiresAt?.difference(DateTime.now()) ??
-                temporaryDuration ?? Duration.zero,
+                temporaryDuration ??
+                Duration.zero,
           )
         : formatTemporaryCountdown(
             Duration(milliseconds: topic.temporaryPausedRemainingMilliseconds!),
@@ -164,13 +165,13 @@ class TopicItem extends ConsumerWidget {
                                   color: cs.primary,
                                 ),
                               ),
-                            if (topic.isTemporary &&
-                                !stackCountdown)
+                            if (topic.isTemporary && !stackCountdown)
                               TemporaryCountdownCapsule(
                                 expiresAt: topic.temporaryExpiresAt,
-                                staticRemaining: topic.temporaryExpiresAt == null
-                                    ? temporaryDuration ?? Duration.zero
-                                    : null,
+                                staticRemaining:
+                                    topic.temporaryExpiresAt == null
+                                        ? temporaryDuration ?? Duration.zero
+                                        : null,
                                 pausedRemainingMilliseconds:
                                     topic.temporaryPausedRemainingMilliseconds,
                               ),

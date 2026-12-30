@@ -62,8 +62,7 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
     String text,
     List<Attachment> attachments,
     List<String> skillIds,
-  )?
-  onSendWithSkillIds;
+  )? onSendWithSkillIds;
 
   /// Check the live topic and history lock before clearing a submitted draft.
   final bool Function()? canSubmit;
@@ -110,8 +109,7 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
     String messageId,
     String text,
     List<Attachment> attachments,
-  )?
-  onEditSend;
+  )? onEditSend;
 
   /// Called when user taps X on the edit capsule to cancel editing.
   final VoidCallback? onEditCancel;
@@ -261,11 +259,12 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     String fileName,
     Uint8List bytes, {
     bool scheduleDraftSave = true,
-  }) => _addPendingAttachment(
-    fileName,
-    bytes,
-    scheduleDraftSave: scheduleDraftSave,
-  );
+  }) =>
+      _addPendingAttachment(
+        fileName,
+        bytes,
+        scheduleDraftSave: scheduleDraftSave,
+      );
 
   @visibleForTesting
   Future<void> removePendingAttachmentForTesting(int index) =>
@@ -289,7 +288,8 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   Future<void> updatePendingAttachmentAfterEditForTesting(
     int index,
     Uint8List bytes,
-  ) => _updatePendingAttachmentAfterEdit(index, bytes);
+  ) =>
+      _updatePendingAttachmentAfterEdit(index, bytes);
 
   @visibleForTesting
   void reorderPendingAttachmentsForTesting(int oldIndex, int newIndex) =>
@@ -401,8 +401,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     _composerFocusScopeNode.addListener(_onComposerFocusChanged);
 
     if (widget.editingMessageId != null) {
-      _editSessionConversationId =
-          widget.conversationId ??
+      _editSessionConversationId = widget.conversationId ??
           (widget.editingMessageAttachments?.isNotEmpty == true
               ? widget.editingMessageAttachments!.first.conversationId
               : null);
@@ -482,9 +481,8 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
       _selectedSkillIds = const [];
       _selectedSkillSizeEstimate = 0;
     } else if (!listEquals(oldWidget.skillIds, widget.skillIds)) {
-      _selectedSkillIds = _selectedSkillIds
-          .where(widget.skillIds.contains)
-          .toList();
+      _selectedSkillIds =
+          _selectedSkillIds.where(widget.skillIds.contains).toList();
     }
     if (oldWidget.conversationId != widget.conversationId ||
         oldWidget.editingMessageId != widget.editingMessageId) {
@@ -492,8 +490,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     }
     // A drag changes both the order and selected index. Keep the sorting
     // dialog alive for that exact update, but dismiss on external changes.
-    final ownReorder =
-        _pendingModelOrder != null &&
+    final ownReorder = _pendingModelOrder != null &&
         listEquals(_pendingModelOrder, widget.modelIdentities);
     _pendingModelOrder = null;
     if (oldWidget.conversationId != widget.conversationId ||
@@ -521,8 +518,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
             conversationId: _editSessionConversationId,
           );
         }
-        _editSessionConversationId =
-            widget.conversationId ??
+        _editSessionConversationId = widget.conversationId ??
             (widget.editingMessageAttachments?.isNotEmpty == true
                 ? widget.editingMessageAttachments!.first.conversationId
                 : null);
@@ -615,9 +611,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (oldConvId == null) return;
           try {
-            ref
-                .read(conversationsProvider.notifier)
-                .saveDraft(
+            ref.read(conversationsProvider.notifier).saveDraft(
                   oldConvId,
                   oldTextSnapshot,
                   draftAttachments: oldAttsSnapshot,
@@ -783,8 +777,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     ref.listen(attachmentRelinkProvider, (_, event) {
       if (event == null ||
           event.conversationId != widget.conversationId ||
-          widget.editingMessageId != event.messageId)
-        return;
+          widget.editingMessageId != event.messageId) return;
       final index = _pendingAttachments.indexWhere(
         (a) =>
             a.id == event.before.id &&
@@ -817,16 +810,13 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
       }
     });
     final streamingConvs = ref.watch(streamingConversationsProvider);
-    final isStreaming =
-        widget.conversationId != null &&
+    final isStreaming = widget.conversationId != null &&
         streamingConvs.contains(widget.conversationId);
     final hasText = _textController.text.trim().isNotEmpty;
     final hasAttachments = _pendingAttachments.isNotEmpty;
-    final composerDescendantHasFocus =
-        _composerFocusScopeNode.hasFocus &&
+    final composerDescendantHasFocus = _composerFocusScopeNode.hasFocus &&
         !_composerFocusScopeNode.hasPrimaryFocus;
-    final expanded =
-        composerDescendantHasFocus ||
+    final expanded = composerDescendantHasFocus ||
         hasText ||
         hasAttachments ||
         _pendingAttachmentImports.isNotEmpty ||
@@ -838,8 +828,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
       builder: (context, constraints) {
         final shortHeightViewport =
             constraints.hasBoundedHeight && constraints.maxHeight < 700;
-        final pinEditWarning =
-            shortHeightViewport &&
+        final pinEditWarning = shortHeightViewport &&
             widget.editingMessageId != null &&
             _editWarningVisible;
         final warningTextMaxHeight = pinEditWarning

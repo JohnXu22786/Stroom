@@ -565,7 +565,8 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
   ///
   /// Enables a visible conversation without starting its countdown. Enabling
   /// from a list starts the configured retention window immediately.
-  Future<void> toggleTemporary(String id, {bool conversationVisible = false}) async {
+  Future<void> toggleTemporary(String id,
+      {bool conversationVisible = false}) async {
     // Record the caller's initial visibility before awaiting preferences. A
     // route or app lifecycle transition can arrive while that read is pending.
     if (conversationVisible) {

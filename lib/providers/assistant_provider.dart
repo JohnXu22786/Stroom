@@ -330,8 +330,10 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         if (currentIndex >= 0 && identical(state[currentIndex], draft)) {
           state = [
             for (var i = 0; i < state.length; i++)
-              if (i != currentIndex) state[i]
-              else if (previousAssistant != null) previousAssistant,
+              if (i != currentIndex)
+                state[i]
+              else if (previousAssistant != null)
+                previousAssistant,
           ];
         }
       }

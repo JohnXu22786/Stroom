@@ -63,22 +63,20 @@ class _ChatMarkdownTableState extends State<ChatMarkdownTable> {
       border: TableBorder.all(
         width: style.borderWidth ?? 1,
         color: style.borderColor ?? colors.onSurface,
-        borderRadius: radius == null
-            ? BorderRadius.zero
-            : BorderRadius.all(radius),
+        borderRadius:
+            radius == null ? BorderRadius.zero : BorderRadius.all(radius),
       ),
       children: [
         for (final (rowIndex, row) in widget.rows.indexed)
           TableRow(
             decoration: row.isHeader
                 ? BoxDecoration(
-                    color:
-                        style.headerBackground ??
+                    color: style.headerBackground ??
                         colors.surfaceContainerHighest,
                   )
                 : style.rowStripeColor != null && rowIndex.isEven
-                ? BoxDecoration(color: style.rowStripeColor)
-                : null,
+                    ? BoxDecoration(color: style.rowStripeColor)
+                    : null,
             children: List<Widget>.generate(columnCount, (columnIndex) {
               if (columnIndex >= row.fields.length ||
                   rowIndex >= sourceRows.length ||
@@ -89,8 +87,7 @@ class _ChatMarkdownTableState extends State<ChatMarkdownTable> {
               final cell = sourceRows[rowIndex].cells[columnIndex];
               if (cell.content.isEmpty) return const SizedBox();
               Widget content = Padding(
-                padding:
-                    style.cellPadding ??
+                padding: style.cellPadding ??
                     const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 child: _cell(context, cell.content),
               );
@@ -103,9 +100,9 @@ class _ChatMarkdownTableState extends State<ChatMarkdownTable> {
               return switch (field.alignment) {
                 TextAlign.center => Center(child: content),
                 TextAlign.right => Align(
-                  alignment: Alignment.centerRight,
-                  child: content,
-                ),
+                    alignment: Alignment.centerRight,
+                    child: content,
+                  ),
                 _ => content,
               };
             }),
@@ -126,30 +123,32 @@ class _ChatMarkdownTableState extends State<ChatMarkdownTable> {
     return switch (Theme.of(context).platform) {
       TargetPlatform.android ||
       TargetPlatform.iOS ||
-      TargetPlatform.fuchsia => scrollView,
+      TargetPlatform.fuchsia =>
+        scrollView,
       TargetPlatform.linux ||
       TargetPlatform.macOS ||
-      TargetPlatform.windows => ScrollbarTheme(
-        data: ScrollbarThemeData(
-          crossAxisMargin: 0,
-          mainAxisMargin: 0,
-          thickness: const WidgetStatePropertyAll<double>(
-            _desktopScrollbarHeight,
+      TargetPlatform.windows =>
+        ScrollbarTheme(
+          data: ScrollbarThemeData(
+            crossAxisMargin: 0,
+            mainAxisMargin: 0,
+            thickness: const WidgetStatePropertyAll<double>(
+              _desktopScrollbarHeight,
+            ),
           ),
-        ),
-        child: Scrollbar(
-          controller: _scrollController,
-          child: SingleChildScrollView(
+          child: Scrollbar(
             controller: _scrollController,
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.hardEdge,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: _desktopScrollbarHeight),
-              child: boundedTable,
+            child: SingleChildScrollView(
+              controller: _scrollController,
+              scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.hardEdge,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: _desktopScrollbarHeight),
+                child: boundedTable,
+              ),
             ),
           ),
         ),
-      ),
     };
   }
 }

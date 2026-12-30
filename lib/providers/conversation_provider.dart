@@ -769,7 +769,8 @@ class ConversationsNotifier extends StateNotifier<List<Conversation>> {
   /// 存在临时对话时启动每秒 tick，全部消失后停止。
   void _syncTemporaryTimer() {
     final hasTemporary = state.any(
-      (c) => c.isTemporary &&
+      (c) =>
+          c.isTemporary &&
           (c.temporaryExpiresAt != null ||
               c.temporaryPausedRemainingMilliseconds != null),
     );

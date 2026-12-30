@@ -128,33 +128,32 @@ class _IntelligentUiBlockState extends State<IntelligentUiBlock> {
     }
     final material = Theme.of(context);
     final colors = material.colorScheme;
-    final openTheme =
-        (colors.brightness == Brightness.dark
-                ? OpenUiTheme.dark
-                : OpenUiTheme.light)
-            .copyWith(
-              canvas: colors.surface,
-              ink: colors.onSurface,
-              onInk: colors.surface,
-              muted: colors.onSurface.withValues(alpha: 0.6),
-              accent: colors.primary,
-              onAccent: colors.onPrimary,
-              status: {
-                ...(colors.brightness == Brightness.dark
-                    ? OpenUiTheme.dark.status
-                    : OpenUiTheme.light.status),
-                'info': colors.onSurface,
-                'danger': colors.error,
-              },
-              statusSoft: {
-                ...(colors.brightness == Brightness.dark
-                    ? OpenUiTheme.dark.statusSoft
-                    : OpenUiTheme.light.statusSoft),
-                'info': colors.onSurface.withValues(alpha: 0.06),
-                'danger': colors.errorContainer,
-              },
-              fontFamily: material.textTheme.bodyMedium?.fontFamily,
-            );
+    final openTheme = (colors.brightness == Brightness.dark
+            ? OpenUiTheme.dark
+            : OpenUiTheme.light)
+        .copyWith(
+      canvas: colors.surface,
+      ink: colors.onSurface,
+      onInk: colors.surface,
+      muted: colors.onSurface.withValues(alpha: 0.6),
+      accent: colors.primary,
+      onAccent: colors.onPrimary,
+      status: {
+        ...(colors.brightness == Brightness.dark
+            ? OpenUiTheme.dark.status
+            : OpenUiTheme.light.status),
+        'info': colors.onSurface,
+        'danger': colors.error,
+      },
+      statusSoft: {
+        ...(colors.brightness == Brightness.dark
+            ? OpenUiTheme.dark.statusSoft
+            : OpenUiTheme.light.statusSoft),
+        'info': colors.onSurface.withValues(alpha: 0.06),
+        'danger': colors.errorContainer,
+      },
+      fontFamily: material.textTheme.bodyMedium?.fontFamily,
+    );
     return OpenUiThemeScope(
       theme: openTheme,
       child: OpenUiView(
@@ -172,9 +171,9 @@ class _IntelligentUiBlockState extends State<IntelligentUiBlock> {
       widget.enabled && widget.source.length <= _maxSourceLength;
 
   Widget _sourceFallback(BuildContext context) => SelectableText(
-    widget.source,
-    style: Theme.of(context).textTheme.bodyMedium,
-  );
+        widget.source,
+        style: Theme.of(context).textTheme.bodyMedium,
+      );
 }
 
 const _blockedComponents = <IuiComponent>{

@@ -135,14 +135,14 @@ class _SkillReceiptProvider extends BaseChatProvider {
 
   @override
   Map<String, dynamic> get defaultParams => const {
-    'model': 'receipt-test-model',
-    'max_tokens': 256,
-    'temperature': 0.7,
-  };
+        'model': 'receipt-test-model',
+        'max_tokens': 256,
+        'temperature': 0.7,
+      };
 }
 
 ModelConfig _modelConfig() => ModelConfig(
-  name: 'Receipt test model',
-  modelId: 'receipt-test-model',
-  typeConfig: const {'context': 4096, 'maxTokens': 256, 'temperature': 0.7},
-);
+      name: 'Receipt test model',
+      modelId: 'receipt-test-model',
+      typeConfig: const {'context': 4096, 'maxTokens': 256, 'temperature': 0.7},
+    );

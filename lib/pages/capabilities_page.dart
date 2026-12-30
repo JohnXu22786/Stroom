@@ -148,9 +148,9 @@ class _CapabilitiesPageState extends ConsumerState<CapabilitiesPage>
   }
 
   Future<void> _manageAssistantPermissions() => showDialog<void>(
-    context: context,
-    builder: (_) => const AssistantCapabilitiesDialog(),
-  );
+        context: context,
+        builder: (_) => const AssistantCapabilitiesDialog(),
+      );
 
   Future<void> _addMcpServer() async {
     final entry = ref
@@ -167,37 +167,38 @@ class _CapabilitiesPageState extends ConsumerState<CapabilitiesPage>
   }
 
   Widget _detailPane(String id, {required bool wide}) => _CapabilityDetailPane(
-    key: Key('capabilities-detail-' + id),
-    skill: _skillFor(id),
-    permissions: _permissions,
-    wide: wide,
-    onGlobalChanged: (enabled) => _setSkillGlobalEnabled(id, enabled),
-    onAction: _runSkillAction,
-  );
+        key: Key('capabilities-detail-' + id),
+        skill: _skillFor(id),
+        permissions: _permissions,
+        wide: wide,
+        onGlobalChanged: (enabled) => _setSkillGlobalEnabled(id, enabled),
+        onAction: _runSkillAction,
+      );
 
   Widget _section(String value) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Text(
-      value,
-      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-        color: Theme.of(context).colorScheme.primary,
-        fontWeight: FontWeight.w700,
-      ),
-    ),
-  );
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text(
+          value,
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                color: Theme.of(context).colorScheme.primary,
+                fontWeight: FontWeight.w700,
+              ),
+        ),
+      );
 
   Widget _skillCard({
     required Widget child,
     required bool selected,
     VoidCallback? onTap,
-  }) => Card(
-    margin: EdgeInsets.zero,
-    color: selected
-        ? Theme.of(context).colorScheme.secondaryContainer
-        : Theme.of(context).colorScheme.surfaceContainerLow,
-    clipBehavior: Clip.antiAlias,
-    child: onTap == null ? child : InkWell(onTap: onTap, child: child),
-  );
+  }) =>
+      Card(
+        margin: EdgeInsets.zero,
+        color: selected
+            ? Theme.of(context).colorScheme.secondaryContainer
+            : Theme.of(context).colorScheme.surfaceContainerLow,
+        clipBehavior: Clip.antiAlias,
+        child: onTap == null ? child : InkWell(onTap: onTap, child: child),
+      );
 
   Widget _personalSkillTile(
     AppLocalizations strings,
@@ -216,8 +217,7 @@ class _CapabilitiesPageState extends ConsumerState<CapabilitiesPage>
                   assistant.skillIds.contains(skill.id)),
         )
         .length;
-    final globallyDisabled =
-        !_permissions.skillsEnabled ||
+    final globallyDisabled = !_permissions.skillsEnabled ||
         _permissions.disabledSkillIds.contains(skill.id);
     return ListTile(
       key: Key('capability-skill-' + skill.id),
@@ -401,12 +401,11 @@ class _CapabilitiesPageState extends ConsumerState<CapabilitiesPage>
   }) {
     final cs = Theme.of(context).colorScheme;
     final query = _search.text.trim().toLowerCase();
-    final showBuiltIn =
-        query.isEmpty ||
+    final showBuiltIn = query.isEmpty ||
         'intelligent ui'.contains(query) ||
         strings.capabilitiesIntelligentUiDescription.toLowerCase().contains(
-          query,
-        );
+              query,
+            );
 
     return ListView(
       key: const Key('capabilities-skills-list'),
@@ -464,9 +463,9 @@ class _CapabilitiesPageState extends ConsumerState<CapabilitiesPage>
                 onChanged: !_permissions.skillsEnabled
                     ? null
                     : (enabled) => _setSkillGlobalEnabled(
-                        kIntelligentUiCapabilityId,
-                        enabled,
-                      ),
+                          kIntelligentUiCapabilityId,
+                          enabled,
+                        ),
               ),
             ),
           ),
@@ -493,7 +492,9 @@ class _CapabilitiesPageState extends ConsumerState<CapabilitiesPage>
                     query.isEmpty
                         ? strings.skillPickerEmpty
                         : strings.skillPickerNoMatches,
-                    style: Theme.of(context).textTheme.bodyMedium
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodyMedium
                         ?.copyWith(color: cs.onSurfaceVariant),
                   ),
                 ),
@@ -644,13 +645,12 @@ class _CapabilityDetailPane extends ConsumerWidget {
         skillIds.remove(_id);
       }
     }
-    final saved = await ref
-        .read(assistantProvider.notifier)
-        .updateAssistantCapabilities(
-          id: assistant.id,
-          skillIds: skillIds,
-          deniedSkillIds: deniedSkillIds,
-        );
+    final saved =
+        await ref.read(assistantProvider.notifier).updateAssistantCapabilities(
+              id: assistant.id,
+              skillIds: skillIds,
+              deniedSkillIds: deniedSkillIds,
+            );
     if (!context.mounted) return;
     if (saved) {
       ref.read(capabilityPermissionsRevisionProvider.notifier).state++;
@@ -786,11 +786,11 @@ class _CapabilityDetailPane extends ConsumerWidget {
                   onChanged: !isGlobalEnabled
                       ? null
                       : (enabled) => _changeAssistant(
-                          context,
-                          ref,
-                          assistants[index],
-                          enabled,
-                        ),
+                            context,
+                            ref,
+                            assistants[index],
+                            enabled,
+                          ),
                 ),
               ],
             ],
@@ -815,13 +815,13 @@ class _CapabilityDetailPane extends ConsumerWidget {
   }
 
   Widget _section(BuildContext context, String value) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Text(
-      value,
-      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-        color: Theme.of(context).colorScheme.primary,
-        fontWeight: FontWeight.w700,
-      ),
-    ),
-  );
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text(
+          value,
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                color: Theme.of(context).colorScheme.primary,
+                fontWeight: FontWeight.w700,
+              ),
+        ),
+      );
 }

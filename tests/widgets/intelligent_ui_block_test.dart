@@ -8,16 +8,16 @@ void main() {
   ) async {
     final drafts = <String>[];
     Widget build(String source, bool complete) => MaterialApp(
-      home: Scaffold(
-        body: IntelligentUiBlock(
-          scopeId: 'actions',
-          enabled: true,
-          complete: complete,
-          source: source,
-          onSubmit: drafts.add,
-        ),
-      ),
-    );
+          home: Scaffold(
+            body: IntelligentUiBlock(
+              scopeId: 'actions',
+              enabled: true,
+              complete: complete,
+              source: source,
+              onSubmit: drafts.add,
+            ),
+          ),
+        );
     const ask = 'root = Col([Button("Ask", @ToAssistant("Explain this"))])';
     await tester.pumpWidget(build(ask, false));
     await tester.pumpWidget(build(ask, true));
@@ -103,7 +103,8 @@ void main() {
       const MaterialApp(
         home: Scaffold(
           body: IntelligentUiBlock(
-            source: r'''root = Card([Slider($goal, 0, 100, 5, "Goal"), Chart("bar", [{month: "Jan", cups: 8}, {month: "Feb", cups: 12}], "month", ["cups"]), Svg([Rect(8, 8, 40, 20, "primary")], "0 0 64 40")])
+            source:
+                r'''root = Card([Slider($goal, 0, 100, 5, "Goal"), Chart("bar", [{month: "Jan", cups: 8}, {month: "Feb", cups: 12}], "month", ["cups"]), Svg([Rect(8, 8, 40, 20, "primary")], "0 0 64 40")])
 $goal = 40''',
             scopeId: 'topic/report/0',
             enabled: true,
@@ -121,7 +122,8 @@ $goal = 40''',
   testWidgets('keeps a touched control value when streamed source grows', (
     tester,
   ) async {
-    var source = r'''root = Card([Slider($goal, 0, 100, 5, "Goal"), Text("Value " + $goal)])
+    var source =
+        r'''root = Card([Slider($goal, 0, 100, 5, "Goal"), Text("Value " + $goal)])
 $goal = 40''';
     await tester.pumpWidget(
       MaterialApp(
@@ -153,9 +155,8 @@ $goal = 40''';
     expect(find.text('Value 40'), findsOneWidget);
     await tester.drag(slider, const Offset(120, 0));
     await tester.pump();
-    final valueAfterDrag = tester
-        .widget<Text>(find.textContaining('Value '))
-        .data;
+    final valueAfterDrag =
+        tester.widget<Text>(find.textContaining('Value ')).data;
     expect(valueAfterDrag, isNot('Value 40'));
     await tester.tap(find.text('append'));
     await tester.pump();

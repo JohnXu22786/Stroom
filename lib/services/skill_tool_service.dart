@@ -57,11 +57,11 @@ class SkillToolService {
   }
 
   static Future<List<LocalSkill>> availableSkills() async => [
-    ...(await SkillLibrary.instance.list()).where(
-      (skill) => skill.id != kIntelligentUiSkillId,
-    ),
-    IntelligentUiSkill.listing,
-  ];
+        ...(await SkillLibrary.instance.list()).where(
+          (skill) => skill.id != kIntelligentUiSkillId,
+        ),
+        IntelligentUiSkill.listing,
+      ];
 
   static String bodyFor(LocalSkill skill) => skill.id == kIntelligentUiSkillId
       ? IntelligentUiSkill.loadInstructions()
@@ -80,7 +80,8 @@ class SkillToolService {
         manualIds: manualIds,
         loadedIds: loadedIds,
         listSkills: listSkills,
-      )).content;
+      ))
+          .content;
 
   static Future<SkillLoadResult> loadSkillResult(
     String id, {
@@ -187,50 +188,47 @@ class SkillToolRequestBudget {
     void Function(String skillName)? onSuccess,
   }) {
     final result = Completer<String>();
-    _tail = _tail
-        .then((_) async {
-          if (_loads >= 4) {
-            result.complete(
-              'The skill load limit for this message was reached.',
-            );
-            return;
-          }
-          final allowedNow =
-              isSkillAllowed == null
-                  ? allowedIds.contains(id)
-                  : await isSkillAllowed!(id);
-          if (!allowedNow) {
-            result.complete('Skill is not available to this assistant.');
-            return;
-          }
-          final loadResult = await SkillToolService.loadSkillResult(
-            id,
-            allowedIds: {...allowedIds, id},
-            manualIds: manualIds,
-            loadedIds: _loadedIds,
-          );
-          if (!loadResult.loaded) {
-            result.complete(loadResult.content);
-            return;
-          }
-          final body = loadResult.content;
-          if (_charsUsed + body.length > maxChars) {
-            result.complete('The remaining skill content budget is too small.');
-            return;
-          }
-          _loads++;
-          _charsUsed += body.length;
-          _loadedContents[id] = body;
-          final skillName = loadResult.name ?? id;
-          _loadedNames[id] = skillName;
-          result.complete(body);
-          onSuccess?.call(skillName);
-        })
-        .catchError((Object _) {
-          if (!result.isCompleted) {
-            result.complete('Could not load this skill.');
-          }
-        });
+    _tail = _tail.then((_) async {
+      if (_loads >= 4) {
+        result.complete(
+          'The skill load limit for this message was reached.',
+        );
+        return;
+      }
+      final allowedNow = isSkillAllowed == null
+          ? allowedIds.contains(id)
+          : await isSkillAllowed!(id);
+      if (!allowedNow) {
+        result.complete('Skill is not available to this assistant.');
+        return;
+      }
+      final loadResult = await SkillToolService.loadSkillResult(
+        id,
+        allowedIds: {...allowedIds, id},
+        manualIds: manualIds,
+        loadedIds: _loadedIds,
+      );
+      if (!loadResult.loaded) {
+        result.complete(loadResult.content);
+        return;
+      }
+      final body = loadResult.content;
+      if (_charsUsed + body.length > maxChars) {
+        result.complete('The remaining skill content budget is too small.');
+        return;
+      }
+      _loads++;
+      _charsUsed += body.length;
+      _loadedContents[id] = body;
+      final skillName = loadResult.name ?? id;
+      _loadedNames[id] = skillName;
+      result.complete(body);
+      onSuccess?.call(skillName);
+    }).catchError((Object _) {
+      if (!result.isCompleted) {
+        result.complete('Could not load this skill.');
+      }
+    });
     return result.future;
   }
 

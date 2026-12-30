@@ -82,26 +82,26 @@ class ChatMarkdown extends StatefulWidget {
   static GptMarkdownThemeData _themeFor(ThemeData theme) =>
       _themes[theme] ??= _buildTheme(theme);
   static TableStyle _tableStyleFor(ColorScheme colors) => TableStyle(
-    borderColor: colors.outlineVariant.withValues(alpha: .55),
-    borderWidth: 1,
-    borderRadius: const Radius.circular(12),
-    headerBackground: colors.surfaceContainerHigh,
-    cellPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-    columnWidth: const MinColumnWidth(
-      IntrinsicColumnWidth(),
-      FixedColumnWidth(260),
-    ),
-    overflow: TableOverflow.scroll,
-  );
+        borderColor: colors.outlineVariant.withValues(alpha: .55),
+        borderWidth: 1,
+        borderRadius: const Radius.circular(12),
+        headerBackground: colors.surfaceContainerHigh,
+        cellPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        columnWidth: const MinColumnWidth(
+          IntrinsicColumnWidth(),
+          FixedColumnWidth(260),
+        ),
+        overflow: TableOverflow.scroll,
+      );
   static GptMarkdownThemeData _buildTheme(ThemeData theme) {
     final colors = theme.colorScheme;
     TextStyle heading(double size, {double height = 1.45}) => TextStyle(
-      fontSize: size,
-      fontWeight: FontWeight.w600,
-      height: height,
-      color: colors.onSurface,
-      leadingDistribution: TextLeadingDistribution.even,
-    );
+          fontSize: size,
+          fontWeight: FontWeight.w600,
+          height: height,
+          color: colors.onSurface,
+          leadingDistribution: TextLeadingDistribution.even,
+        );
     return GptMarkdownThemeData(
       brightness: theme.brightness,
       h1: heading(20, height: 1.4),
@@ -207,8 +207,8 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
   static const _texLanguages = {'math', 'latex', 'tex', 'mhchem'};
 
   void _prepareRawPreview(String text) {
-    final session = context
-        .dependOnInheritedWidgetOfExactType<ScienceSession>();
+    final session =
+        context.dependOnInheritedWidgetOfExactType<ScienceSession>();
     if (session?.active == false) return;
     final renderer = session?.renderer ?? ScienceRenderer.shared;
     final hint = (text, session?.conversation, renderer);
@@ -236,8 +236,7 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
     final isTeX = _texLanguages.contains(language);
     final drawing = MarkdownMath.isDrawing(code);
     if (isTeX && !drawing) {
-      final tex =
-          language == 'mhchem' &&
+      final tex = language == 'mhchem' &&
               !RegExp(r'\\ce\s*\{|^\s*\\pu\s*\{(?:[^{}]|\{[^{}]*\})*\}\s*$')
                   .hasMatch(code)
           ? '\\ce{' + code.trim() + '}'
@@ -305,13 +304,13 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
     final autoHighlights = <int, List<(int, int, bool)>>{};
     var autoIndex = 0;
     TextSpan marked(String text, TextStyle style, bool active) => TextSpan(
-      text: text,
-      style: style.copyWith(
-        backgroundColor: active ? Colors.orangeAccent : Colors.yellow,
-        color: Colors.black87,
-        fontWeight: active ? FontWeight.bold : FontWeight.normal,
-      ),
-    );
+          text: text,
+          style: style.copyWith(
+            backgroundColor: active ? Colors.orangeAccent : Colors.yellow,
+            color: Colors.black87,
+            fontWeight: active ? FontWeight.bold : FontWeight.normal,
+          ),
+        );
 
     if (search != null && search.query.isNotEmpty) {
       var projection = SourceProjection(prepared, search: true);
@@ -406,7 +405,7 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
     // its builder and shift the following label to the wrong occurrence.
     final repeatedImage =
         (text.contains('![') || text.toLowerCase().contains('<img')) &&
-        labels.values.any((alts) => alts.length > 1);
+            labels.values.any((alts) => alts.length > 1);
     return GptMarkdownTheme(
       gptThemeData: ChatMarkdown._themeFor(theme),
       child: GptMarkdown(
@@ -517,11 +516,11 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
         tableBuilder: tableSource == null
             ? null
             : (context, rows, _, config) => ChatMarkdownTable(
-                rows: rows,
-                source: tableSource,
-                config: config,
-                style: ChatMarkdown._tableStyleFor(theme.colorScheme),
-              ),
+                  rows: rows,
+                  source: tableSource,
+                  config: config,
+                  style: ChatMarkdown._tableStyleFor(theme.colorScheme),
+                ),
         inlineLatexBuilder: MarkdownMath.inline,
         blockLatexBuilder: MarkdownMath.block,
       ),
@@ -529,44 +528,42 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
   }
 
   MdTable? _singleTable(String source, List<InlineDirective> directives) {
-    final masked = directives.isEmpty
-        ? source
-        : maskInlineDirectives(source, directives);
-    final tables = Plusparse.parse(masked).children
-        .whereType<MdTable>()
-        .toList();
+    final masked =
+        directives.isEmpty ? source : maskInlineDirectives(source, directives);
+    final tables =
+        Plusparse.parse(masked).children.whereType<MdTable>().toList();
     return tables.length == 1 ? tables.single : null;
   }
 
   // The package's default controls expect a material_ui Material ancestor.
   // Chat uses Flutter Material and these model-generated options are read-only.
   Widget _option(bool checked, Widget label, {bool radio = false}) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Semantics(
-        checked: checked,
-        inMutuallyExclusiveGroup: radio,
-        child: Icon(
-          radio
-              ? (checked
-                    ? Icons.radio_button_checked
-                    : Icons.radio_button_unchecked)
-              : (checked
-                    ? Icons.check_box_outlined
-                    : Icons.check_box_outline_blank),
-          size: 18,
-        ),
-      ),
-      const SizedBox(width: 6),
-      Flexible(child: label),
-    ],
-  );
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Semantics(
+            checked: checked,
+            inMutuallyExclusiveGroup: radio,
+            child: Icon(
+              radio
+                  ? (checked
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_unchecked)
+                  : (checked
+                      ? Icons.check_box_outlined
+                      : Icons.check_box_outline_blank),
+              size: 18,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Flexible(child: label),
+        ],
+      );
 
   Widget _image(String url, double? width, double? height, String? alt) {
     double? bounded(double? value) =>
         value != null && value.isFinite && value > 0
-        ? value.clamp(1.0, 2048.0)
-        : null;
+            ? value.clamp(1.0, 2048.0)
+            : null;
     width = bounded(width);
     height = bounded(height);
     final uri = Uri.tryParse(url);
@@ -684,9 +681,8 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
   Widget build(BuildContext context) {
     final plain = _frozen != null ? _frozenPlain : widget.plainText;
     final text = _frozen ?? _data;
-    final raw = _frozen != null
-        ? _frozenRaw
-        : (_preview?.exceedsBudget ?? false);
+    final raw =
+        _frozen != null ? _frozenRaw : (_preview?.exceedsBudget ?? false);
     if (raw && _streaming && _frozen == null && plain == null) {
       _prepareRawPreview(_preview!.streamingFenceTail);
     } else if (!raw) {
@@ -703,8 +699,8 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
         plain == null &&
         widget.search == null &&
         text.contains('```openui')) {
-      final scope = context
-          .dependOnInheritedWidgetOfExactType<IntelligentUiScope>();
+      final scope =
+          context.dependOnInheritedWidgetOfExactType<IntelligentUiScope>();
       if (scope != null) {
         final fences = intelligentUiFences(text, streaming: _streaming);
         if (fences.isNotEmpty) {
@@ -751,8 +747,8 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
     final body = plain != null
         ? Text.rich(plain, style: Theme.of(context).textTheme.bodyMedium)
         : raw
-        ? Text(text)
-        : _blocks(context, text);
+            ? Text(text)
+            : _blocks(context, text);
     if (!widget.selectable) return body;
     void select(Object owner, bool selected) {
       if (selected) {
@@ -884,8 +880,8 @@ class _ReadingSelectionAreaState extends State<ReadingSelectionArea>
     with _ReadingSelection {
   @override
   Widget build(BuildContext context) => SelectionArea(
-    onSelectionChanged: (value) =>
-        _changeSelection(value?.plainText.isNotEmpty ?? false),
-    child: widget.child,
-  );
+        onSelectionChanged: (value) =>
+            _changeSelection(value?.plainText.isNotEmpty ?? false),
+        child: widget.child,
+      );
 }

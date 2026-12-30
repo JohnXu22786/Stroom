@@ -696,11 +696,11 @@ extension _ChatPageModelsExt on _ChatPageState {
     final composerSkillIds = composerAssistant == null
         ? const <String>[]
         : ref
-                  .watch(effectiveAssistantSkillIdsProvider(composerAssistant.id))
-                  .asData
-                  ?.value
-                  .toList() ??
-              const <String>[];
+                .watch(effectiveAssistantSkillIdsProvider(composerAssistant.id))
+                .asData
+                ?.value
+                .toList() ??
+            const <String>[];
     final composerTools = _adapter.getAllToolDefinitions().where((tool) {
       final configId = _adapter.mcpConfigIdForToolName(tool.name) ??
           mcpConfigIdForToolName(tool.name, entriesState);

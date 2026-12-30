@@ -103,20 +103,19 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
         unawaited(
           _conversationsNotifier
               .saveDraftAndWait(
-                convId,
-                textToSave,
-                draftAttachments: draftAttachments,
-              )
+            convId,
+            textToSave,
+            draftAttachments: draftAttachments,
+          )
               .then((saved) {
-                if (!saved) {
-                  debugPrint('[ChatComposer] draft save after dispose failed');
-                }
-              })
-              .catchError((Object e) {
-                debugPrint(
-                  '[ChatComposer] failed to save draft after dispose: $e',
-                );
-              }),
+            if (!saved) {
+              debugPrint('[ChatComposer] draft save after dispose failed');
+            }
+          }).catchError((Object e) {
+            debugPrint(
+              '[ChatComposer] failed to save draft after dispose: $e',
+            );
+          }),
         );
       } catch (e) {
         debugPrint('[ChatComposer] failed to save draft after dispose: $e');
@@ -395,9 +394,12 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
       setState(() => _sendingSkillMessage = true);
       bool accepted = false;
       try {
-        accepted = await widget.onSendWithSkillIds!(text.trim(), [
-          ..._pendingAttachments,
-        ], List.unmodifiable(_selectedSkillIds));
+        accepted = await widget.onSendWithSkillIds!(
+            text.trim(),
+            [
+              ..._pendingAttachments,
+            ],
+            List.unmodifiable(_selectedSkillIds));
       } catch (_) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -585,12 +587,11 @@ class _FullscreenComposerEditorDialogState
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final media = MediaQuery.of(context);
-    final availableHeight =
-        (media.size.height -
-                media.viewInsets.bottom -
-                media.padding.vertical -
-                16)
-            .clamp(0.0, 640.0);
+    final availableHeight = (media.size.height -
+            media.viewInsets.bottom -
+            media.padding.vertical -
+            16)
+        .clamp(0.0, 640.0);
     Widget editorField({required bool expands, required double padding}) =>
         TextField(
           controller: _editingController,
@@ -618,12 +619,10 @@ class _FullscreenComposerEditorDialogState
           builder: (context, constraints) {
             final compact = constraints.maxHeight < 240;
             final textScale = MediaQuery.textScalerOf(context).scale(18) / 18;
-            final ultraCompact =
-                constraints.maxHeight < 112 ||
+            final ultraCompact = constraints.maxHeight < 112 ||
                 (constraints.maxHeight < 320 && textScale > 1.3);
-            final ultraCompactFieldHeight = (64 * textScale)
-                .clamp(64.0, 192.0)
-                .toDouble();
+            final ultraCompactFieldHeight =
+                (64 * textScale).clamp(64.0, 192.0).toDouble();
             final header = Row(
               children: [
                 Expanded(
@@ -671,8 +670,8 @@ class _FullscreenComposerEditorDialogState
                           ultraCompact
                               ? 28
                               : compact
-                              ? 36
-                              : 40,
+                                  ? 36
+                                  : 40,
                         ),
                         padding: EdgeInsets.symmetric(
                           horizontal: compact ? 12 : 16,
@@ -712,8 +711,8 @@ class _FullscreenComposerEditorDialogState
                             ultraCompact
                                 ? 28
                                 : compact
-                                ? 36
-                                : 40,
+                                    ? 36
+                                    : 40,
                           ),
                           padding: EdgeInsets.symmetric(
                             horizontal: compact ? 12 : 16,
@@ -731,28 +730,27 @@ class _FullscreenComposerEditorDialogState
                         ),
                         onPressed:
                             snapshot.connectionState == ConnectionState.waiting
-                            ? null
-                            : _send,
+                                ? null
+                                : _send,
                       ),
                     ),
             );
             final verticalGap = ultraCompact
                 ? 2.0
                 : compact
-                ? 4.0
-                : 12.0;
+                    ? 4.0
+                    : 12.0;
             final content = Padding(
               padding: EdgeInsets.all(
                 ultraCompact
                     ? 2
                     : compact
-                    ? 8
-                    : 16,
+                        ? 8
+                        : 16,
               ),
               child: Column(
-                mainAxisSize: ultraCompact
-                    ? MainAxisSize.min
-                    : MainAxisSize.max,
+                mainAxisSize:
+                    ultraCompact ? MainAxisSize.min : MainAxisSize.max,
                 children: [
                   header,
                   SizedBox(height: verticalGap),

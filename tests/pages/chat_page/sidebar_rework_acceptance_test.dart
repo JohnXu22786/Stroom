@@ -119,7 +119,8 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('resizing names drawer back compact reinstalls one-step dismissal',
+  testWidgets(
+      'resizing names drawer back compact reinstalls one-step dismissal',
       (t) async {
     await t.binding.setSurfaceSize(const Size(390, 800));
     addTearDown(() => t.binding.setSurfaceSize(null));
@@ -203,9 +204,8 @@ void main() {
     final names = find.byKey(
       const PageStorageKey<String>('chat-sidebar-assistant-names'),
     );
-    final switcherFinder = find
-        .ancestor(of: names, matching: find.byType(AnimatedSwitcher))
-        .first;
+    final switcherFinder =
+        find.ancestor(of: names, matching: find.byType(AnimatedSwitcher)).first;
     final switcher = t.widget<AnimatedSwitcher>(switcherFinder);
     expect(switcher.duration, Duration.zero);
     expect(find.text('Writing'), findsWidgets);

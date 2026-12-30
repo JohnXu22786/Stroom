@@ -27,15 +27,14 @@ Future<(RenderRepaintBoundary, Offset)> _renderTable(
   GlobalKey key, {
   required Brightness brightness,
 }) async {
-  final colors =
-      ColorScheme.fromSeed(
-        seedColor: Colors.blue,
-        brightness: brightness,
-      ).copyWith(
-        surface: Colors.white,
-        surfaceContainerHigh: const Color(0xffff8000),
-        outlineVariant: Colors.black,
-      );
+  final colors = ColorScheme.fromSeed(
+    seedColor: Colors.blue,
+    brightness: brightness,
+  ).copyWith(
+    surface: Colors.white,
+    surfaceContainerHigh: const Color(0xffff8000),
+    outlineVariant: Colors.black,
+  );
   await tester.pumpWidget(
     MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -130,15 +129,15 @@ void main() {
   ) async {
     const source =
         '| Header | Value |\n|---|---|\n| [open source](https://example.org) | ' +
-        r'$x$' +
-        ' |';
+            r'$x$' +
+            ' |';
     String? opened;
     const channel = MethodChannel('plugins.flutter.io/url_launcher');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
-          opened = call.arguments['url'] as String?;
-          return true;
-        });
+      opened = call.arguments['url'] as String?;
+      return true;
+    });
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,

@@ -46,123 +46,122 @@ Widget shell({
   List<ChatMessage> initialMessages = const [],
   Future<void>? replay,
   Locale locale = const Locale('en'),
-}) => ProviderScope(
-  overrides: [
-    if (replay != null)
-      conversationsInitialLoadProvider.overrideWith((ref) => replay),
-    conversationsProvider.overrideWith(
-      (ref) => ConversationsNotifier(ref)
-        ..state = fresh || replay != null
-            ? []
-            : [
-                Conversation(
-                  id: 'old',
-                  assistantId: 'a',
-                  title: 'Old notes',
-                  messages: [],
-                ),
-                Conversation(
-                  id: 'current',
-                  assistantId: 'a',
-                  title: title,
-                  messages: initialMessages,
-                ),
-              ],
-    ),
-    activeConversationIdProvider.overrideWith(
-      (ref) => fresh ? null : 'current',
-    ),
-    assistantProvider.overrideWith(
-      (ref) => AssistantsNotifier()
-        ..state =
-            assistants ??
-            [
-              Assistant(
-                id: 'a',
-                name: 'Research',
-                prompt: 'Research',
-                emoji: '📚',
-              ),
-              Assistant(id: 'b', name: 'Writing', prompt: 'Write', emoji: '✍️'),
-            ],
-    ),
-    providerEntriesProvider.overrideWith(
-      (ref) => ProviderEntriesNotifier()
-        ..state = ProviderEntriesState(
-          entries: [
-            ProviderEntry(
-              id: 'llm',
-              type: 'llm',
-              name: 'Models',
-              configs: [
-                for (final provider in ['OpenAI', 'DeepSeek'])
-                  ProviderConfigItem(
-                    id: provider,
-                    providerName: provider,
-                    host: 'https://example.invalid',
-                    key: 'fixture',
-                    models: [
-                      for (final name
-                          in provider == 'OpenAI'
+}) =>
+    ProviderScope(
+      overrides: [
+        if (replay != null)
+          conversationsInitialLoadProvider.overrideWith((ref) => replay),
+        conversationsProvider.overrideWith(
+          (ref) => ConversationsNotifier(ref)
+            ..state = fresh || replay != null
+                ? []
+                : [
+                    Conversation(
+                      id: 'old',
+                      assistantId: 'a',
+                      title: 'Old notes',
+                      messages: [],
+                    ),
+                    Conversation(
+                      id: 'current',
+                      assistantId: 'a',
+                      title: title,
+                      messages: initialMessages,
+                    ),
+                  ],
+        ),
+        activeConversationIdProvider.overrideWith(
+          (ref) => fresh ? null : 'current',
+        ),
+        assistantProvider.overrideWith(
+          (ref) => AssistantsNotifier()
+            ..state = assistants ??
+                [
+                  Assistant(
+                    id: 'a',
+                    name: 'Research',
+                    prompt: 'Research',
+                    emoji: '📚',
+                  ),
+                  Assistant(
+                      id: 'b', name: 'Writing', prompt: 'Write', emoji: '✍️'),
+                ],
+        ),
+        providerEntriesProvider.overrideWith(
+          (ref) => ProviderEntriesNotifier()
+            ..state = ProviderEntriesState(
+              entries: [
+                ProviderEntry(
+                  id: 'llm',
+                  type: 'llm',
+                  name: 'Models',
+                  configs: [
+                    for (final provider in ['OpenAI', 'DeepSeek'])
+                      ProviderConfigItem(
+                        id: provider,
+                        providerName: provider,
+                        host: 'https://example.invalid',
+                        key: 'fixture',
+                        models: [
+                          for (final name in provider == 'OpenAI'
                               ? ['GPT-5', 'GPT-5 mini']
                               : ['DeepSeek R1'])
-                        ModelConfig(
-                          name: name,
-                          modelId: name,
-                          customParams: [
-                            if (customGroups)
-                              CustomParam(
-                                paramName: 'temperature',
-                                options: ['0.2', '0.5', '0.8'],
-                              ),
-                          ],
-                          reasoningParams: [
-                            if (customGroups)
-                              ReasoningParam(
-                                paramName: 'budget_tokens',
-                                options: ['1024', '4096', '8192'],
-                              ),
-                            ReasoningParam(
-                              paramName: 'effort',
-                              isEffortParam: true,
-                              options: ['low', 'medium', 'high'],
+                            ModelConfig(
+                              name: name,
+                              modelId: name,
+                              customParams: [
+                                if (customGroups)
+                                  CustomParam(
+                                    paramName: 'temperature',
+                                    options: ['0.2', '0.5', '0.8'],
+                                  ),
+                              ],
+                              reasoningParams: [
+                                if (customGroups)
+                                  ReasoningParam(
+                                    paramName: 'budget_tokens',
+                                    options: ['1024', '4096', '8192'],
+                                  ),
+                                ReasoningParam(
+                                  paramName: 'effort',
+                                  isEffortParam: true,
+                                  options: ['low', 'medium', 'high'],
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                      if (duplicateModel && provider == 'OpenAI')
-                        ModelConfig(name: 'Custom GPT', modelId: 'GPT-5'),
-                    ],
-                  ),
+                          if (duplicateModel && provider == 'OpenAI')
+                            ModelConfig(name: 'Custom GPT', modelId: 'GPT-5'),
+                        ],
+                      ),
+                  ],
+                ),
               ],
             ),
-          ],
         ),
-    ),
-  ],
-  child: MaterialApp(
-    debugShowCheckedModeBanner: false,
-    theme: ThemeData(
-      brightness: brightness,
-      colorSchemeSeed: Colors.blue,
-      fontFamilyFallback: const ['NotoColorEmoji'],
-    ),
-    locale: locale,
-    supportedLocales: AppLocalizations.supportedLocales,
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
-    builder: (context, child) => MediaQuery(
-      data: MediaQuery.of(context)
-          .copyWith(disableAnimations: disableAnimations),
-      child: child!,
-    ),
-    home: Scaffold(body: ChatPage(ensureTopic: fresh || ensureTopic)),
-  ),
-);
+      ],
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(
+          brightness: brightness,
+          colorSchemeSeed: Colors.blue,
+          fontFamilyFallback: const ['NotoColorEmoji'],
+        ),
+        locale: locale,
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(disableAnimations: disableAnimations),
+          child: child!,
+        ),
+        home: Scaffold(body: ChatPage(ensureTopic: fresh || ensureTopic)),
+      ),
+    );
 
 Rect _composerSurfaceRect(WidgetTester tester) {
   final surface = find.byKey(const ValueKey('chat-composer-surface'));
-  final decoration = find
-      .descendant(of: surface, matching: find.byType(DecoratedBox))
-      .first;
+  final decoration =
+      find.descendant(of: surface, matching: find.byType(DecoratedBox)).first;
   return tester.getRect(decoration);
 }
 
@@ -261,8 +260,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final scheme = Theme.of(tester.element(find.byType(ChatPage)))
-          .colorScheme;
+      final scheme =
+          Theme.of(tester.element(find.byType(ChatPage))).colorScheme;
       final expectedCanvas = brightness == Brightness.light
           ? Color.alphaBlend(
               scheme.onSurface.withValues(alpha: .025),
@@ -401,9 +400,7 @@ void main() {
         final scope = ProviderScope.containerOf(
           tester.element(find.byType(ChatPage)),
         );
-        scope
-            .read(conversationsProvider.notifier)
-            .createConversation(
+        scope.read(conversationsProvider.notifier).createConversation(
               id: 'background',
               assistantId: 'b',
               activate: false,
@@ -1453,9 +1450,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     final topWhileSaving = tester.getRect(composer).top;
     expect(find.byType(BackdropFilter), findsOneWidget);
-    final backdropBottomWhileSaving = tester
-        .getRect(find.byType(BackdropFilter))
-        .bottom;
+    final backdropBottomWhileSaving =
+        tester.getRect(find.byType(BackdropFilter)).bottom;
     expect(backdropBottomWhileSaving, greaterThan(topWhileSaving));
     expect(
       backdropBottomWhileSaving,
@@ -1467,9 +1463,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getRect(composer).top, closeTo(topWhileSaving, 1));
     final composerAfterSave = tester.getRect(composer);
-    final backdropBottomAfterSave = tester
-        .getRect(find.byType(BackdropFilter))
-        .bottom;
+    final backdropBottomAfterSave =
+        tester.getRect(find.byType(BackdropFilter)).bottom;
     expect(
       backdropBottomAfterSave,
       greaterThanOrEqualTo(composerAfterSave.top),
@@ -2716,14 +2711,14 @@ void main() {
     tester,
   ) async {
     Widget markdown(String source) => MaterialApp(
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: Scaffold(
-        body: ReadingSelectionArea(
-          child: ChatMarkdown(data: source, streaming: true),
-        ),
-      ),
-    );
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: ReadingSelectionArea(
+              child: ChatMarkdown(data: source, streaming: true),
+            ),
+          ),
+        );
     await tester.pumpWidget(markdown('```dart\nfinal answer = 4;'));
     await tester.pumpAndSettle();
     final codeState = tester.state(find.byType(CodeBlockSourceView));
@@ -2882,8 +2877,7 @@ void main() {
           ChatMessage(
             id: 'a1',
             role: 'assistant',
-            content:
-                '''
+            content: '''
 # A **bold** H1 heading
 ## H2 heading ##
 ### H3 heading
@@ -3083,7 +3077,8 @@ Immediately after display math.
           ChatMessage(
             id: 'list-reply',
             role: 'assistant',
-            content: 'Filler paragraph before the list.\n\n- first consecutive list item\n- second consecutive list item',
+            content:
+                'Filler paragraph before the list.\n\n- first consecutive list item\n- second consecutive list item',
           ),
         ],
       ),
@@ -3158,7 +3153,8 @@ Immediately after display math.
           ChatMessage(
             id: 'code-reply',
             role: 'assistant',
-            content: '````dart\nfirst line\n\nsecond line\n```notclose\nlast line\n````',
+            content:
+                '````dart\nfirst line\n\nsecond line\n```notclose\nlast line\n````',
           ),
         ],
       ),
@@ -3277,7 +3273,8 @@ Immediately after display math.
           ChatMessage(
             id: 'nested-formula-reply',
             role: 'assistant',
-            content: r'\begin{aligned} x &= \begin{cases} 1 & x > 0 \\ 0 & x \le 0 \end{cases} \end{aligned}',
+            content:
+                r'\begin{aligned} x &= \begin{cases} 1 & x > 0 \\ 0 & x \le 0 \end{cases} \end{aligned}',
           ),
         ],
       ),
@@ -3307,7 +3304,8 @@ Immediately after display math.
           ChatMessage(
             id: 'list-code-reply',
             role: 'assistant',
-            content: '-     const nestedCode = 1;\n\n````dart\nconst laterCode = 2;\n````',
+            content:
+                '-     const nestedCode = 1;\n\n````dart\nconst laterCode = 2;\n````',
           ),
         ],
       ),
@@ -3347,7 +3345,8 @@ Immediately after display math.
           ChatMessage(
             id: 'quoted-code-reply',
             role: 'assistant',
-            content: '>     const quotedCode = 1;\n\n````dart\nconst laterCode = 2;\n````',
+            content:
+                '>     const quotedCode = 1;\n\n````dart\nconst laterCode = 2;\n````',
           ),
         ],
       ),

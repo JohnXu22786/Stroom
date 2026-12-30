@@ -389,12 +389,14 @@ extension _ChatPagePersistenceExt on _ChatPageState {
       );
       final allowedIds = assistant == null
           ? const <String>{}
-          : await CapabilityPermissionStore.instance.allowedSkillIdsFor(assistant);
+          : await CapabilityPermissionStore.instance
+              .allowedSkillIdsFor(assistant);
       if (!manualSkillIds.every(allowedIds.contains)) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(AppLocalizations.of(context)!.chatSkillsUnavailable),
+              content:
+                  Text(AppLocalizations.of(context)!.chatSkillsUnavailable),
             ),
           );
         }

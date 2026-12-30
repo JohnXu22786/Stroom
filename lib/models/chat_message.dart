@@ -257,12 +257,12 @@ class ChatMessage {
     this.toolCallRoundStarts,
     this.blocks,
     bool contentFromTextSections = false,
-  }) : id = id ?? const Uuid().v4(),
-       _content = contentFromTextSections ? null : content,
-       _reasoningContent = reasoningContent,
-       createdAt = createdAt ?? DateTime.now(),
-       attachments = attachments ?? [],
-       loadedSkillIds = loadedSkillIds.toSet().toList();
+  })  : id = id ?? const Uuid().v4(),
+        _content = contentFromTextSections ? null : content,
+        _reasoningContent = reasoningContent,
+        createdAt = createdAt ?? DateTime.now(),
+        attachments = attachments ?? [],
+        loadedSkillIds = loadedSkillIds.toSet().toList();
 
   /// Sanitize a raw data map for JSON serialization.
   ///
@@ -793,12 +793,11 @@ class ChatMessage {
       rawRequest: safeCastToMap(map['rawRequest']),
       rawResponse: safeCastToMap(map['rawResponse']),
       toolCalls: toolCalls,
-      loadedSkillIds:
-          (map['loadedSkillIds'] is List
-                  ? (map['loadedSkillIds'] as List).whereType<String>()
-                  : const <String>[])
-              .toSet()
-              .toList(),
+      loadedSkillIds: (map['loadedSkillIds'] is List
+              ? (map['loadedSkillIds'] as List).whereType<String>()
+              : const <String>[])
+          .toSet()
+          .toList(),
       reasoningSections: reasoningSections,
       textSections: textSections,
       toolCallRoundStarts: toolCallRoundStarts,
@@ -848,26 +847,27 @@ class ChatMessage {
     List<String>? textSections,
     List<int>? toolCallRoundStarts,
     List<MessageBlock>? blocks,
-  }) => ChatMessage(
-    id: id,
-    role: role ?? this.role,
-    content: content ?? (_content == null ? '' : this.content),
-    contentFromTextSections: _content == null && content == null,
-    createdAt: createdAt ?? this.createdAt,
-    attachments: attachments ?? this.attachments,
-    orderedParts: orderedParts ?? this.orderedParts,
-    isStreaming: isStreaming ?? this.isStreaming,
-    isError: isError ?? this.isError,
-    reasoningContent: reasoningContent ?? _reasoningContent,
-    rawRequest: stripRawData ? null : rawRequest ?? this.rawRequest,
-    rawResponse: stripRawData ? null : rawResponse ?? this.rawResponse,
-    toolCalls: toolCalls ?? this.toolCalls,
-    loadedSkillIds: loadedSkillIds ?? this.loadedSkillIds,
-    reasoningSections: reasoningSections ?? this.reasoningSections,
-    textSections: textSections ?? this.textSections,
-    toolCallRoundStarts: toolCallRoundStarts ?? this.toolCallRoundStarts,
-    blocks: blocks ?? this.blocks,
-  );
+  }) =>
+      ChatMessage(
+        id: id,
+        role: role ?? this.role,
+        content: content ?? (_content == null ? '' : this.content),
+        contentFromTextSections: _content == null && content == null,
+        createdAt: createdAt ?? this.createdAt,
+        attachments: attachments ?? this.attachments,
+        orderedParts: orderedParts ?? this.orderedParts,
+        isStreaming: isStreaming ?? this.isStreaming,
+        isError: isError ?? this.isError,
+        reasoningContent: reasoningContent ?? _reasoningContent,
+        rawRequest: stripRawData ? null : rawRequest ?? this.rawRequest,
+        rawResponse: stripRawData ? null : rawResponse ?? this.rawResponse,
+        toolCalls: toolCalls ?? this.toolCalls,
+        loadedSkillIds: loadedSkillIds ?? this.loadedSkillIds,
+        reasoningSections: reasoningSections ?? this.reasoningSections,
+        textSections: textSections ?? this.textSections,
+        toolCallRoundStarts: toolCallRoundStarts ?? this.toolCallRoundStarts,
+        blocks: blocks ?? this.blocks,
+      );
 
   @override
   String toString() => 'ChatMessage(id: $id, role: $role)';

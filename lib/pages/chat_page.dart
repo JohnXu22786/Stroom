@@ -277,9 +277,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
         if (finishing?.messageId == pending.messageId) {
           finishing!.acknowledge();
         }
-        ref
-            .read(conversationsProvider.notifier)
-            .markReplyRead(
+        ref.read(conversationsProvider.notifier).markReplyRead(
               pending.conversationId,
               messageId: pending.messageId,
             );
@@ -382,7 +380,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
   /// while the final section continues to grow.
   final Map<String, _CachedStreamingMarkdown> _streamingMarkdownCache = {};
   final Map<String, _StreamingSearchOccurrenceCount>
-  _streamingSearchOccurrenceCache = {};
+      _streamingSearchOccurrenceCache = {};
   final Map<String, LiveMarkdownPreview> _liveMarkdownSearchPreviews = {};
   final Map<String, int> _liveMarkdownAppendCounts = {};
   final Map<String, List<String>> _livePlainTextFragments = {};
@@ -802,8 +800,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
     final resumed = state == AppLifecycleState.resumed;
     if (_appIsResumed == resumed) return;
     _appIsResumed = resumed;
-    final visible =
-        resumed &&
+    final visible = resumed &&
         _routeIsVisible &&
         ChatTabVisibility.of(context) &&
         RootRouteVisibilityScope.of(context);
@@ -823,8 +820,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
 
   @override
   Widget build(BuildContext context) {
-    final isChatVisible =
-        _routeIsVisible &&
+    final isChatVisible = _routeIsVisible &&
         ChatTabVisibility.of(context) &&
         RootRouteVisibilityScope.of(context) &&
         _appIsResumed;
@@ -853,9 +849,8 @@ class _ChatPageState extends ConsumerState<ChatPage>
     }
     final streamingConvs = ref.watch(streamingConversationsProvider);
     final isStreaming = activeId != null && streamingConvs.contains(activeId);
-    final streamingMsgId = activeId != null
-        ? ref.watch(streamingMsgIdProvider(activeId))
-        : null;
+    final streamingMsgId =
+        activeId != null ? ref.watch(streamingMsgIdProvider(activeId)) : null;
 
     // ── Streaming listeners (per-conversation via family providers) ──
     // Each listener watches its conversation's family instance. When the
@@ -936,8 +931,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted ||
             !_canRestoreTopic ||
-            ref.read(activeConversationIdProvider) != activeId)
-          return;
+            ref.read(activeConversationIdProvider) != activeId) return;
         // A restored temporary topic may expire before any explicit switch.
         // Keep its assistant selected so the replacement stays in context.
         ref.read(selectedAssistantIdProvider.notifier).state = assistant.id;
@@ -982,8 +976,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
         if (!mounted ||
             !_canRestoreTopic ||
             _lastCheckedAssistant == assistant.id ||
-            ref.read(activeConversationIdProvider) != activeId)
-          return;
+            ref.read(activeConversationIdProvider) != activeId) return;
         _lastCheckedAssistant = assistant.id;
         // A → B → A can leave two requests for the same assistant in flight.
         final generation = ++_assistantCheckGeneration;
@@ -1135,8 +1128,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
                         child: ColoredBox(
                           color: canvas,
                           child: TickerMode(
-                            enabled:
-                                TickerMode.of(context) &&
+                            enabled: TickerMode.of(context) &&
                                 ChatTabVisibility.of(context),
                             child: const ChatConversationStateView(
                               state: ChatConversationState.loading,
@@ -1196,11 +1188,11 @@ class _ChatPageState extends ConsumerState<ChatPage>
       // Keep the floating chat header at the full page width while the
       // transcript and composer share a readable center column on desktop.
       Widget centeredConversationContent(Widget child) => Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 864),
-          child: child,
-        ),
-      );
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 864),
+              child: child,
+            ),
+          );
 
       return RepaintBoundary(
         key: const ValueKey('chat-page-layout'),
@@ -1296,11 +1288,9 @@ class _ChatPageState extends ConsumerState<ChatPage>
             _editingMessageId != null && constraints.maxHeight < 450;
         // The enclosing Scaffold has already removed the keyboard inset.
         // Only the visible height can accommodate the header and composer.
-        final scrollConstrainedChrome =
-            constraints.maxHeight < 290 ||
+        final scrollConstrainedChrome = constraints.maxHeight < 290 ||
             (textScale > 1 && constraints.maxHeight / textScale < 400);
-        final expandedSummary =
-            _showCompactionSummary &&
+        final expandedSummary = _showCompactionSummary &&
             currentConversation?.contextSummary?.isNotEmpty == true;
         if (!shortKeyboardViewport &&
             !scrollConstrainedChrome &&
@@ -1310,8 +1300,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
         return buildPageLayout(
           shortKeyboardViewport,
           scrollConstrainedChrome: scrollConstrainedChrome,
-          headerLimit:
-              expandedSummary ||
+          headerLimit: expandedSummary ||
                   (shortKeyboardViewport && scrollConstrainedChrome)
               ? constraints.maxHeight * (shortKeyboardViewport ? .25 : .4)
               : null,
@@ -1320,9 +1309,8 @@ class _ChatPageState extends ConsumerState<ChatPage>
     );
 
     final pending = _pendingReplyRead;
-    final finishing = activeId == null
-        ? null
-        : ref.watch(finishingReplyProvider(activeId));
+    final finishing =
+        activeId == null ? null : ref.watch(finishingReplyProvider(activeId));
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -1334,8 +1322,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
               conversation: currentConversation?.id,
               // The previous list can still be mounted during a topic switch.
               // Empty topics have no loaded history ID, even on first send.
-              active:
-                  !_isInitialChatLoadPending &&
+              active: !_isInitialChatLoadPending &&
                   (_loadedConversationId == null ||
                       _loadedConversationId == currentConversation?.id),
               temporary: currentConversation?.isTemporary ?? true,

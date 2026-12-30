@@ -79,8 +79,8 @@ class RenderSourceAtom extends RenderProxyBox
     this.selectedText, {
     this.codeSource,
     this.isDisplayFormula = false,
-  }) : _selectionColor = selectionColor,
-       _geometry = ValueNotifier<SelectionGeometry>(_noSelection) {
+  })  : _selectionColor = selectionColor,
+        _geometry = ValueNotifier<SelectionGeometry>(_noSelection) {
     this.registrar = registrar;
     _geometry
       ..addListener(markNeedsPaint)
@@ -166,12 +166,10 @@ class RenderSourceAtom extends RenderProxyBox
       _geometry.value = SelectionGeometry(
         status: SelectionStatus.uncollapsed,
         hasContent: true,
-        startSelectionPoint: isReversed
-            ? secondSelectionPoint
-            : firstSelectionPoint,
-        endSelectionPoint: isReversed
-            ? firstSelectionPoint
-            : secondSelectionPoint,
+        startSelectionPoint:
+            isReversed ? secondSelectionPoint : firstSelectionPoint,
+        endSelectionPoint:
+            isReversed ? firstSelectionPoint : secondSelectionPoint,
         selectionRects: <Rect>[selectionRect],
       );
     }
@@ -223,9 +221,8 @@ class RenderSourceAtom extends RenderProxyBox
           }
         }
         // Move the corresponding selection edge.
-        final Offset newOffset = extendSelectionEvent.forward
-            ? Offset.infinite
-            : Offset.zero;
+        final Offset newOffset =
+            extendSelectionEvent.forward ? Offset.infinite : Offset.zero;
         if (extendSelectionEvent.isEnd) {
           if (newOffset == _end) {
             result = extendSelectionEvent.forward

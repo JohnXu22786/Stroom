@@ -442,7 +442,8 @@ List<MessageBlock> legacyToBlocks({
 }) {
   final offset = toolCalls.receiptCount;
   final blocks = <MessageBlock>[
-    for (final call in toolCalls.take(offset)) ToolCallBlock.fromMap(call.toMap()),
+    for (final call in toolCalls.take(offset))
+      ToolCallBlock.fromMap(call.toMap()),
   ];
   if (offset > 0) {
     toolCallRoundStarts = toolCalls.requestRoundStarts(toolCallRoundStarts)!;

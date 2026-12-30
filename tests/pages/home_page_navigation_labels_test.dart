@@ -46,9 +46,7 @@ void main() {
       builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(
             disableAnimations: reduced,
-            textScaler: textScale == null
-                ? null
-                : TextScaler.linear(textScale),
+            textScaler: textScale == null ? null : TextScaler.linear(textScale),
             padding: bottomInset == null
                 ? null
                 : EdgeInsets.only(bottom: bottomInset),
@@ -126,18 +124,15 @@ void main() {
     expect(navigationRect.left, 12);
     expect(navigationRect.right, 378);
     expect(navigationRect.bottom, 812);
-    final navigationMaterial = find
-        .ancestor(of: navigation, matching: find.byType(Material))
-        .first;
+    final navigationMaterial =
+        find.ancestor(of: navigation, matching: find.byType(Material)).first;
     expect(tester.getSize(navigationMaterial), const Size(366, 56));
     final navigationSurface = tester.widget<Material>(navigationMaterial);
     expect(navigationSurface.elevation, 3);
     expect(navigationSurface.clipBehavior, Clip.none);
     expect(
       navigationSurface.color,
-      Theme.of(tester.element(navigation))
-          .colorScheme
-          .surfaceContainerLowest,
+      Theme.of(tester.element(navigation)).colorScheme.surfaceContainerLowest,
     );
     final shape = navigationSurface.shape! as RoundedRectangleBorder;
     expect(shape.borderRadius, BorderRadius.circular(28));
@@ -218,9 +213,8 @@ void main() {
   ) async {
     await pumpNavigation(tester, const Size(320, 640), reduced: true);
     final navigation = find.byKey(const ValueKey('home-bottom-navigation'));
-    final navigationMaterial = find
-        .ancestor(of: navigation, matching: find.byType(Material))
-        .first;
+    final navigationMaterial =
+        find.ancestor(of: navigation, matching: find.byType(Material)).first;
     final colors = Theme.of(tester.element(navigation)).colorScheme;
     expect(colors.brightness, Brightness.dark);
     expect(
