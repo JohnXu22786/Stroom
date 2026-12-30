@@ -70,7 +70,7 @@ import 'app_localizations_zh.dart';
 /// property.
 abstract class AppLocalizations {
   AppLocalizations(String locale)
-      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -93,11 +93,11 @@ abstract class AppLocalizations {
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
-    delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-  ];
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
@@ -16890,6 +16890,42 @@ abstract class AppLocalizations {
     int failedCount,
   );
 
+  /// No description provided for @notificationSystemTypeTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Task'**
+  String get notificationSystemTypeTask;
+
+  /// No description provided for @notificationSystemTypeSynthesis.
+  ///
+  /// In en, this message translates to:
+  /// **'Synthesis'**
+  String get notificationSystemTypeSynthesis;
+
+  /// No description provided for @notificationSystemTypeDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get notificationSystemTypeDownload;
+
+  /// No description provided for @notificationSystemTypeFlow.
+  ///
+  /// In en, this message translates to:
+  /// **'Flow'**
+  String get notificationSystemTypeFlow;
+
+  /// No description provided for @notificationSystemTypeConversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation'**
+  String get notificationSystemTypeConversation;
+
+  /// No description provided for @notificationSystemTypeUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Task'**
+  String get notificationSystemTypeUnknown;
+
   /// No description provided for @notificationTaskFlowInterrupted.
   ///
   /// In en, this message translates to:
@@ -21232,16 +21268,16 @@ class _AppLocalizationsDelegate
 
   @override
   bool isSupported(Locale locale) => <String>[
-        'ar',
-        'de',
-        'en',
-        'es',
-        'fr',
-        'ja',
-        'ko',
-        'pt',
-        'zh',
-      ].contains(locale.languageCode);
+    'ar',
+    'de',
+    'en',
+    'es',
+    'fr',
+    'ja',
+    'ko',
+    'pt',
+    'zh',
+  ].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;

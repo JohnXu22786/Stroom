@@ -5747,6 +5747,12 @@
       "failedCount": { "type": "int" }
     }
   },
+  "notificationSystemTypeTask": "مهمة",
+  "notificationSystemTypeSynthesis": "تحويل إلى كلام",
+  "notificationSystemTypeDownload": "تنزيل",
+  "notificationSystemTypeFlow": "تدفق",
+  "notificationSystemTypeConversation": "محادثة",
+  "notificationSystemTypeUnknown": "مهمة",
   "notificationTaskFlowInterrupted": "توقف هذا التدفق ويلزم استرداده يدويًا.",
   "notificationUnknownError": "خطأ غير معروف",
   "desktopTrayTooltip": "يعمل Stroom في الخلفية",

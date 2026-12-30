@@ -10308,6 +10308,24 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get notificationSystemTypeTask => 'Tarea';
+
+  @override
+  String get notificationSystemTypeSynthesis => 'Síntesis de voz';
+
+  @override
+  String get notificationSystemTypeDownload => 'Descarga';
+
+  @override
+  String get notificationSystemTypeFlow => 'Flujo';
+
+  @override
+  String get notificationSystemTypeConversation => 'Conversación';
+
+  @override
+  String get notificationSystemTypeUnknown => 'Tarea';
+
+  @override
   String get notificationTaskFlowInterrupted =>
       'Este flujo se interrumpió y necesita recuperación manual.';
 
@@ -23275,6 +23293,19 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   String notificationTaskFailedBody(String title, String error) {
     return '$title falló: $error';
   }
+
+  @override
+  String notificationGroupSummary(
+    String typeLabel,
+    int completedCount,
+    int failedCount,
+  ) {
+    return '$typeLabel: $completedCount completadas, $failedCount fallidas';
+  }
+
+  @override
+  String get notificationTaskFlowInterrupted =>
+      'Este flujo se interrumpió y necesita recuperación manual.';
 
   @override
   String get notificationUnknownError => 'Error desconocido';

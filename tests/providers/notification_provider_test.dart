@@ -537,7 +537,7 @@ void main() {
     expect(remaining.single.source, NotificationSource.backgroundTask);
   });
 
-  test('removing a visible target cancels its OS-only notification', () async {
+  test('viewing a task result cancels its OS-only notification', () async {
     SharedPreferences.setMockInitialValues({
       'system_notification_event_ids_v1': jsonEncode({
         '@target:conversation:conversation-42': 142,
@@ -546,9 +546,32 @@ void main() {
     final container = ProviderContainer();
     addTearDown(container.dispose);
 
+    markTaskNotificationsRead(
+      container,
+      NotificationSource.conversation,
+      'conversation-42',
+    );
+    await Future<void>.delayed(Duration.zero);
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('system_notification_event_ids_v1'), isNull);
+  });
+
+  test('pruning deleted targets cancels OS-only alerts without inbox rows',
+      () async {
+    SharedPreferences.setMockInitialValues({
+      'system_notification_event_ids_v1': jsonEncode({
+        '@target:synthesis:deleted-task': 143,
+      }),
+    });
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
     await container
         .read(notificationInboxProvider.notifier)
-        .removeTarget(NotificationSource.conversation, 'conversation-42');
+        .retainTargetsBySource({
+      NotificationSource.synthesis: <String>{},
+    });
 
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('system_notification_event_ids_v1'), isNull);

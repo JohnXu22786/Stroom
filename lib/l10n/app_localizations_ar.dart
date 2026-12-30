@@ -10241,6 +10241,24 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get notificationSystemTypeTask => 'مهمة';
+
+  @override
+  String get notificationSystemTypeSynthesis => 'تحويل إلى كلام';
+
+  @override
+  String get notificationSystemTypeDownload => 'تنزيل';
+
+  @override
+  String get notificationSystemTypeFlow => 'تدفق';
+
+  @override
+  String get notificationSystemTypeConversation => 'محادثة';
+
+  @override
+  String get notificationSystemTypeUnknown => 'مهمة';
+
+  @override
   String get notificationTaskFlowInterrupted =>
       'توقف هذا التدفق ويلزم استرداده يدويًا.';
 
@@ -23114,6 +23132,19 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String notificationTaskFailedBody(String title, String error) {
     return 'فشلت $title: $error';
   }
+
+  @override
+  String notificationGroupSummary(
+    String typeLabel,
+    int completedCount,
+    int failedCount,
+  ) {
+    return '$typeLabel: اكتمل $completedCount، فشل $failedCount';
+  }
+
+  @override
+  String get notificationTaskFlowInterrupted =>
+      'توقف هذا التدفق ويلزم استرداده يدويًا.';
 
   @override
   String get notificationUnknownError => 'خطأ غير معروف';

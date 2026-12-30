@@ -9866,6 +9866,24 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get notificationSystemTypeTask => '작업';
+
+  @override
+  String get notificationSystemTypeSynthesis => '음성 합성';
+
+  @override
+  String get notificationSystemTypeDownload => '다운로드';
+
+  @override
+  String get notificationSystemTypeFlow => '흐름';
+
+  @override
+  String get notificationSystemTypeConversation => '대화';
+
+  @override
+  String get notificationSystemTypeUnknown => '작업';
+
+  @override
   String get notificationTaskFlowInterrupted => '이 흐름이 중단되어 수동 복구가 필요합니다.';
 
   @override
@@ -22303,6 +22321,18 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String notificationTaskFailedBody(String title, String error) {
     return '$title 실패: $error';
   }
+
+  @override
+  String notificationGroupSummary(
+    String typeLabel,
+    int completedCount,
+    int failedCount,
+  ) {
+    return '$typeLabel: 완료 $completedCount개, 실패 $failedCount개';
+  }
+
+  @override
+  String get notificationTaskFlowInterrupted => '이 흐름이 중단되어 수동 복구가 필요합니다.';
 
   @override
   String get notificationUnknownError => '알 수 없는 오류';

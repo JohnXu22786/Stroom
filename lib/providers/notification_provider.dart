@@ -102,14 +102,10 @@ void markTaskNotificationsRead(
   NotificationSource source,
   String targetId,
 ) {
-  final inbox = container.read(notificationInboxProvider.notifier);
-  for (final event in container.read(notificationInboxProvider)) {
-    if (event.source == source && event.targetId == targetId) {
-      unawaited(inbox
-          .markRead(event.eventId, source: source)
-          .catchError((Object _) {}));
-    }
-  }
+  unawaited(container
+      .read(notificationInboxProvider.notifier)
+      .removeTarget(source, targetId)
+      .catchError((Object _) {}));
 }
 
 class NotificationInboxNotifier
@@ -187,14 +183,18 @@ class NotificationInboxNotifier
           final ids = validTargets[item.source];
           return ids != null && !ids.contains(item.targetId);
         }).toList(growable: false);
-        if (removed.isEmpty) return;
-        final removedKeys = removed.map((item) => item.identityKey).toSet();
-        final next = state
-            .where((item) => !removedKeys.contains(item.identityKey))
-            .toList(growable: false);
-        await _persist(next);
-        state = List.unmodifiable(next);
-        await _cancelSystemNotifications(removed);
+        if (removed.isNotEmpty) {
+          final removedKeys = removed.map((item) => item.identityKey).toSet();
+          final next = state
+              .where((item) => !removedKeys.contains(item.identityKey))
+              .toList(growable: false);
+          await _persist(next);
+          state = List.unmodifiable(next);
+          await _cancelSystemNotifications(removed);
+        }
+        await NotificationService().retainSystemNotificationTargetsBySource(
+          validTargets,
+        );
       });
 
   Future<void> removeTarget(

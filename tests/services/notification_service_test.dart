@@ -409,7 +409,7 @@ void main() {
   });
 
   test(
-    'system notifications localize generic text and serialize typed targets',
+    'system notifications localize trusted type and outcome only',
     () async {
       final service = NotificationService();
       await service.initialize();
@@ -431,15 +431,15 @@ void main() {
       );
 
       expect(shownNotifications, hasLength(2));
-      expect(shownNotifications[0]['title'], 'Task Completion Notifications');
-      expect(shownNotifications[0]['body'], 'New notifications');
+      expect(shownNotifications[0]['title'], 'Task completed');
+      expect(shownNotifications[0]['body'], 'Task: 1 completed, 0 failed');
       final englishTap = jsonDecode(shownNotifications[0]['payload'] as String);
       expect(englishTap['eventId'], isA<String>());
       expect(englishTap['taskId'], 'task-en');
       expect(englishTap['source'], 'backgroundTask');
       expect(englishTap['targetId'], 'task-en');
-      expect(shownNotifications[1]['title'], '任务完成通知');
-      expect(shownNotifications[1]['body'], '有新通知');
+      expect(shownNotifications[1]['title'], '任务失败');
+      expect(shownNotifications[1]['body'], '任务：完成 0 项，失败 1 项');
       final chineseTap = jsonDecode(shownNotifications[1]['payload'] as String);
       expect(chineseTap['eventId'], isA<String>());
       expect(chineseTap['taskId'], 'task-zh');
@@ -484,6 +484,50 @@ void main() {
             !item['title'].toString().contains('Private') &&
             !item['body'].toString().contains('Private')),
         isTrue);
+  });
+
+  test('OS notification map eviction cancels evicted tray alerts', () async {
+    final service = NotificationService();
+    await service.initialize();
+
+    for (var i = 0; i < 101; i++) {
+      await service.showNotification(
+        source: NotificationSource.backgroundTask,
+        targetId: 'task-$i',
+        title: 'Private title $i',
+        typeLabel: 'Private type $i',
+        success: true,
+        eventId: 'event-$i',
+      );
+    }
+
+    expect(shownIds, hasLength(101));
+    expect(cancelledIds, [shownIds.first]);
+    final prefs = await SharedPreferences.getInstance();
+    final eventIds = jsonDecode(
+      prefs.getString('system_notification_event_ids_v1')!,
+    ) as Map;
+    expect(eventIds, hasLength(200));
+  });
+
+  test('source target pruning cancels OS-only deleted target alerts', () async {
+    final service = NotificationService();
+    await service.initialize();
+    await service.showNotification(
+      source: NotificationSource.conversation,
+      targetId: 'deleted-chat',
+      title: 'Private conversation',
+      typeLabel: 'Private label',
+      success: false,
+      eventId: 'reply-1',
+    );
+    await service.retainSystemNotificationTargetsBySource({
+      NotificationSource.conversation: <String>{},
+    });
+
+    expect(cancelledIds, [shownIds.single]);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('system_notification_event_ids_v1'), isNull);
   });
 
   test('conversation completion is suppressed only for the visible chat',
@@ -601,7 +645,10 @@ void main() {
 
     expect(announced, isEmpty);
     expect(shownNotifications, hasLength(1));
-    expect(shownNotifications.single['body'], 'New notifications');
+    expect(
+      shownNotifications.single['body'],
+      'Conversation: 1 completed, 0 failed',
+    );
   });
 
   test('stale stream generation is discarded after inbox persistence',
@@ -710,7 +757,7 @@ void main() {
     );
 
     expect(shownNotifications, hasLength(1));
-    expect(shownNotifications.single['body'], 'New notifications');
+    expect(shownNotifications.single['body'], 'Task: 1 completed, 0 failed');
   });
 
   test('background OS delivery works before the inbox callback is attached',
