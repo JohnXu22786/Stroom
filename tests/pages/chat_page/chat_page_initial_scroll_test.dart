@@ -14,6 +14,7 @@ import 'package:stroom/providers/chat_manager_provider.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/services/chat_stream_manager.dart';
+import 'package:stroom/widgets/chat_conversation_state.dart';
 
 import 'chat_page_test.dart' show createChatTestApp, createTestMessages;
 
@@ -65,10 +66,11 @@ double _chatListTop(WidgetTester tester) {
 }
 
 /// Pumps the chat page, then loads [messages] into the active conversation
-/// and pumps frames until the initial scroll pass has settled.
+/// and pumps [frames] frames (enough to settle by default).
 Future<ProviderContainer> pumpChatWithMessages(
   WidgetTester tester, {
   required List<ChatMessage> messages,
+  int frames = 20,
 }) async {
   await tester.pumpWidget(createChatTestApp());
   await tester.pump();
@@ -88,7 +90,7 @@ Future<ProviderContainer> pumpChatWithMessages(
   ];
   // The conversations listener reloads the page in a post-frame; the initial
   // scroll pass then takes a few more frames (each step consumes one frame).
-  for (var i = 0; i < 20; i++) {
+  for (var i = 0; i < frames; i++) {
     await tester.pump(const Duration(milliseconds: 16));
   }
   return container;
@@ -162,6 +164,25 @@ void main() {
   });
 
   group('ChatPage initial scroll - last user message positioning', () {
+    testWidgets('loading overlay fills the transcript during positioning',
+        (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await pumpChatWithMessages(tester,
+          messages: createTestMessages(30), frames: 2);
+
+      final transcript = find.byType(Chat, skipOffstage: false);
+      expect(transcript, findsOneWidget);
+      expect(find.byType(Chat), findsNothing);
+      final overlay = find.byType(ChatConversationStateView);
+      expect(tester.widget<ChatConversationStateView>(overlay).state,
+          ChatConversationState.loading);
+      expect(tester.getRect(overlay), tester.getRect(transcript));
+      expect(tester.getSize(find.byType(CircularProgressIndicator)),
+          const Size.square(40));
+      await tester.pump(const Duration(milliseconds: 100));
+    });
+
     testWidgets(
         'long conversation tail: top of the LAST USER message lands at the '
         'top of the viewport (not at the bottom)', (tester) async {
