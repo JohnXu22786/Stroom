@@ -16,6 +16,7 @@ import '../../services/llm_account_migration_service.dart';
 import '../../services/llm_connector_service.dart';
 import '../../services/freebuff_run.dart';
 import '../../services/qwenwork.dart';
+import '../../services/google_desktop_clients.dart';
 import '../../services/personal_code_assist.dart';
 import '../../services/personal_google_ultra.dart';
 import '../../services/personal_claude.dart';
@@ -217,9 +218,11 @@ class LlmChatRoutingRuntime implements AiGatewayFacade {
         .split(',').map((id) => id.trim()).where((id) => id.isNotEmpty).toSet();
     const agClient = String.fromEnvironment('STROOM_ANTIGRAVITY_CLIENT_ID');
     const agSecret = String.fromEnvironment('STROOM_ANTIGRAVITY_CLIENT_SECRET');
-    const ultraClient = String.fromEnvironment('STROOM_GOOGLE_ULTRA_CLIENT_ID');
+    const ultraClient = String.fromEnvironment('STROOM_GOOGLE_ULTRA_CLIENT_ID',
+        defaultValue: GoogleDesktopClients.ultraId);
     const ultraSecret = String.fromEnvironment('STROOM_GOOGLE_ULTRA_CLIENT_SECRET');
-    const ultraVersion = String.fromEnvironment('STROOM_GOOGLE_ULTRA_CLIENT_VERSION');
+    const ultraVersion = String.fromEnvironment('STROOM_GOOGLE_ULTRA_CLIENT_VERSION',
+        defaultValue: 'hermes-agent');
     const geminiClient = String.fromEnvironment('STROOM_GEMINI_PERSONAL_CLIENT_ID');
     final personalTiers = const String.fromEnvironment('STROOM_GEMINI_PERSONAL_TIERS')
         .split(',').map((id) => id.trim()).where((id) => id.isNotEmpty).toSet();
@@ -241,7 +244,8 @@ class LlmChatRoutingRuntime implements AiGatewayFacade {
           PersonalClaude(claudeClient.trim(), Dio(), personalPlans: personalPlans),
         if (!kIsWeb && geminiClient.trim().isNotEmpty)
           geminiAdapter(geminiClient.trim()),
-        if (!kIsWeb && ultraClient.trim().isNotEmpty && ultraSecret.trim().isNotEmpty &&
+        if (!kIsWeb && ultraClient.trim().isNotEmpty &&
+            (ultraClient == GoogleDesktopClients.ultraId || ultraSecret.trim().isNotEmpty) &&
             RegExp(r'^[ -~]{1,200}$').hasMatch(ultraVersion.trim()))
           PersonalGoogleUltra(ultraClient.trim(), Dio(), ultraSecret.trim(), ultraVersion.trim()),
       ],
