@@ -18,6 +18,8 @@ import 'package:unorm_dart/unorm_dart.dart' as unorm;
 import 'package:uuid/uuid.dart';
 
 import 'attachment_recovery.dart';
+import '../catcatch/models/media_kind.dart'
+    show CatCatchMediaKind, catCatchMediaKindFromPath;
 import 'backup_location_manager.dart';
 import 'backup_service_shared.dart';
 import '../l10n/app_localizations.dart';
@@ -3295,6 +3297,7 @@ class BackupService {
         (entry) => (
           path: '${entry.subDir}/${entry.fileName}',
           loadBytes: () async => entry.bytes,
+          stagedPath: null,
         ),
       ),
       metadata.completeFileInventories,
@@ -3689,6 +3692,7 @@ class BackupService {
             (entry) => (
               path: '${entry.subDir}/${entry.fileName}',
               loadBytes: () => File(entry.path).readAsBytes(),
+              stagedPath: entry.path,
             ),
           ),
           metadata.completeFileInventories,
@@ -5944,40 +5948,7 @@ class BackupService {
               !_unifiedPathIsKnownType(path, audioPaths: audioPaths));
       final remainingFiles = currentFiles.keys
           .where((path) => !currentPathWillBeRemoved(path))
-          .toList();
-      final remainingAudioKeys = audioPaths
-          .where(remainingFiles.contains)
-          .map((path) => directoryPathKey(path).toLowerCase())
           .toSet();
-      final remainingFileKeys = remainingFiles
-          .map((path) => directoryPathKey(path).toLowerCase())
-          .toSet();
-      final incomingFiles = destinations.values
-          .expand((candidates) => candidates)
-          .where((candidate) => candidate.destination.startsWith('files/'));
-      for (final candidate in incomingFiles) {
-        final path = candidate.relativePath;
-        final lowerPath = directoryPathKey(path).toLowerCase();
-        if (lowerPath.endsWith('.txt') &&
-            remainingAudioKeys.contains(
-              lowerPath.substring(0, lowerPath.length - 4),
-            )) {
-          throw const DataManagementPreflightException(
-            '恢复文件会与保留的音频配对文本冲突。为避免数据丢失，已取消导入。',
-          );
-        }
-        final sourceIsAudio =
-            candidate.normalizedSourcePath.startsWith('tts_audio/') ||
-                DirectoryFileKindClassifier.matches(
-                  path,
-                  DirectoryFileKind.audio,
-                );
-        if (sourceIsAudio && remainingFileKeys.contains('$lowerPath.txt')) {
-          throw const DataManagementPreflightException(
-            '恢复音频会与保留的配对文本冲突。为避免数据丢失，已取消导入。',
-          );
-        }
-      }
       final filesThatRemainUntilFolderPruning =
           fullLibraryRestoreWillClearCurrentFiles
               ? const <String>[]
@@ -6132,7 +6103,12 @@ class BackupService {
 
   static Future<void> _validateUnifiedAudioCompanionRestoreTargets(
     BackupSelection selection,
-    Iterable<({String path, Future<Uint8List> Function() loadBytes})>
+    Iterable<
+            ({
+              String path,
+              Future<Uint8List> Function() loadBytes,
+              String? stagedPath,
+            })>
         incomingFiles,
     Set<String> completeFileInventories,
   ) async {
@@ -6154,45 +6130,50 @@ class BackupService {
             !_unifiedPathIsKnownType(path, audioPaths: audioPaths));
     final remainingFiles = currentFiles.keys
         .where((path) => !currentPathWillBeRemoved(path))
-        .map((path) => directoryPathKey(path).toLowerCase())
         .toSet();
-    final remainingAudio = audioPaths
-        .where((path) => !currentPathWillBeRemoved(path))
-        .map((path) => directoryPathKey(path).toLowerCase())
+    final remainingAudio =
+        audioPaths.where((path) => !currentPathWillBeRemoved(path)).toSet();
+    final remainingCompanionPrimaries = remainingFiles
+        .where((path) => path.toLowerCase().endsWith('.txt'))
+        .map((path) => path.substring(0, path.length - 4))
         .toSet();
     const ambiguousSharedAudioExtensions = {'avi', 'flv', 'mov', 'mpeg', 'mpg'};
     final incomingAudioOnly = <String>{};
-    final probeDirectory = await Directory.systemTemp.createTemp(
-      'stroom-restore-audio-probe-',
-    );
-    try {
-      final probeStore = DirectoryStore.native(
-        'files',
-        documentsPath: probeDirectory.path,
-      );
-      final probePaths = <String>[];
+    if (!kIsWeb) {
       for (final incoming in candidates) {
         final separator = incoming.path.indexOf('/');
         if (separator < 0 ||
-            incoming.path.substring(0, separator) != 'videos') {
+            !const {'files', 'videos'}
+                .contains(incoming.path.substring(0, separator))) {
           continue;
         }
         final path = incoming.path.substring(separator + 1);
         if (!ambiguousSharedAudioExtensions
-            .contains(DirectoryFileKindClassifier.extension(path))) {
+                .contains(DirectoryFileKindClassifier.extension(path)) ||
+            !remainingCompanionPrimaries.contains(path)) {
           continue;
         }
-        await probeStore.write(path, await incoming.loadBytes(), exact: true);
-        probePaths.add(path);
+        String? probePath = incoming.stagedPath;
+        Directory? probeDirectory;
+        try {
+          if (probePath == null) {
+            probeDirectory = await Directory.systemTemp.createTemp(
+              'stroom-restore-audio-probe-',
+            );
+            final file = File(p.join(probeDirectory.path, p.basename(path)));
+            await file.writeAsBytes(await incoming.loadBytes(), flush: true);
+            probePath = file.path;
+          }
+          if (await catCatchMediaKindFromPath(probePath) ==
+              CatCatchMediaKind.audio) {
+            incomingAudioOnly.add(path);
+          }
+        } finally {
+          if (probeDirectory != null) {
+            await probeDirectory.delete(recursive: true);
+          }
+        }
       }
-      incomingAudioOnly.addAll(
-        await DirectoryLibrary.audioOnlySharedContainerPathsForPaths(
-          probeStore,
-          probePaths,
-        ),
-      );
-    } finally {
-      await probeDirectory.delete(recursive: true);
     }
     for (final incomingFile in candidates) {
       final incoming = incomingFile.path;
@@ -6204,9 +6185,10 @@ class BackupService {
         continue;
       }
       final path = incoming.substring(separator + 1);
-      final key = directoryPathKey(path).toLowerCase();
-      if (key.endsWith('.txt') &&
-          remainingAudio.contains(key.substring(0, key.length - 4))) {
+      final isCompanion = path.toLowerCase().endsWith('.txt');
+      final primaryPath =
+          isCompanion ? path.substring(0, path.length - 4) : path;
+      if (isCompanion && remainingAudio.contains(primaryPath)) {
         throw const DataManagementPreflightException(
           '恢复文件会与保留的音频配对文本冲突。为避免数据丢失，已取消导入。',
         );
@@ -6216,8 +6198,8 @@ class BackupService {
             DirectoryFileKind.audio,
           ) ||
           root == 'tts_audio' ||
-          (root == 'videos' && incomingAudioOnly.contains(path));
-      if (isAudio && remainingFiles.contains('$key.txt')) {
+          incomingAudioOnly.contains(path);
+      if (isAudio && remainingCompanionPrimaries.contains(path)) {
         throw const DataManagementPreflightException(
           '恢复音频会与保留的配对文本冲突。为避免数据丢失，已取消导入。',
         );

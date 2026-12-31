@@ -2948,7 +2948,7 @@ void main() {
     DirectoryMode.unified = true;
     DirectoryMode.enabled = true;
     final audioPath = File('$workDir/files/Lesson.wav');
-    final textPath = File('$workDir/files/Orphan.wav.txt');
+    final textPath = File('$workDir/files/orphan.wav.txt');
     await audioPath.parent.create(recursive: true);
     await audioPath.writeAsBytes([7]);
     await textPath.writeAsBytes([8]);
@@ -2974,7 +2974,7 @@ void main() {
       textRecords: [
         {
           'id': 'text-id',
-          'name': 'lesson.wav',
+          'name': 'Lesson.wav',
           'hash': 'lesson-text',
           'format': 'txt',
           'createdAt': DateTime(2026).toIso8601String(),
@@ -3154,6 +3154,51 @@ void main() {
       );
       expect(await retainedSharedText.readAsBytes(), [9]);
     }
+  });
+
+  test('distinct case primary spelling does not pair a retained audio file',
+      () async {
+    DirectoryMode.unified = true;
+    DirectoryMode.enabled = true;
+    final retainedAudio = File('$workDir/files/Lesson.wav');
+    await retainedAudio.parent.create(recursive: true);
+    await retainedAudio.writeAsBytes([7]);
+    const textOnly = BackupSelection(
+      chatRecordsAndAttachments: false,
+      settings: false,
+      pictures: false,
+      audio: false,
+      videos: false,
+      texts: true,
+      tasks: false,
+      ankiData: false,
+      browserCookies: false,
+    );
+    final archive = buildV2Archive(
+      textRecords: [
+        {
+          'id': 'text-id',
+          'name': 'lesson.wav',
+          'hash': 'case-distinct-text',
+          'format': 'txt',
+          'createdAt': DateTime(2026).toIso8601String(),
+          'size': 1,
+          'folder': '',
+          'textLength': 1,
+        },
+      ],
+      dataParts: [DataParts.texts],
+      files: {
+        'texts/case-distinct-text.txt': Uint8List.fromList([2])
+      },
+    );
+    await BackupService.restoreFromBytesForTest(
+      Uint8List.fromList(ZipEncoder().encode(archive)),
+      selection: textOnly,
+      skipMissingCategories: true,
+    );
+    expect(await retainedAudio.readAsBytes(), [7]);
+    expect(await File('$workDir/files/lesson.wav.txt').readAsBytes(), [2]);
   });
 
   test('legacy preflight protects audio-only AVI from a video restore target',
