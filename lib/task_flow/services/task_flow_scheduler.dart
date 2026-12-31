@@ -45,6 +45,7 @@ class TaskFlowScheduler {
       case BlockType.ocr:
       case BlockType.tts:
       case BlockType.chat:
+      case BlockType.mcp:
       case BlockType.custom:
         return 1;
     }

@@ -664,6 +664,20 @@ class _ExpandedContent extends ConsumerWidget {
                       color: cs.onSurface,
                     ),
                   ),
+                  if (subTask.subTaskType == 'mcp' &&
+                      subTask.result?.text.isNotEmpty == true)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        subTask.result?.text ?? '',
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
                   if (isInitializing)
                     Text(
                       '等待中',

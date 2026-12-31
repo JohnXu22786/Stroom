@@ -52,7 +52,9 @@ extension _ChatServiceToolsExt on ChatService {
           if (!client.isConnected && !await client.connect()) {
             return 'Error: MCP 服务器 "${client.config.name}" 重新连接失败。';
           }
-          if (client.isConnected) return client.callTool(actualToolName, args);
+          if (client.isConnected) {
+            return _callMcpTool(client, actualToolName, args);
+          }
         }
       }
 
@@ -81,7 +83,7 @@ extension _ChatServiceToolsExt on ChatService {
             tool.name == name &&
             manager.getPublishedToolName(placeholderClientName, tool.name) ==
                 name)) {
-          return client.callTool(name, args);
+          return _callMcpTool(client, name, args);
         }
         final available = tools
             .map((tool) => manager.getPublishedToolName(
@@ -142,7 +144,7 @@ extension _ChatServiceToolsExt on ChatService {
             }
           }
           if (client.isConnected) {
-            return client.callTool(manager.getActualToolName(name), args);
+            return _callMcpTool(client, manager.getActualToolName(name), args);
           }
         }
       }
@@ -163,5 +165,38 @@ extension _ChatServiceToolsExt on ChatService {
       return 'Error: Tool "$name" is disabled.';
     }
     return 'Error: Unknown tool "$name"';
+  }
+
+  Future<String> _callMcpTool(
+    McpClient client,
+    String name,
+    Map<String, dynamic> args,
+  ) async {
+    final generation = _activeMcpChatGeneration;
+    if (generation == null) return 'Error: Chat request was stopped.';
+    String? requestId;
+    try {
+      return await client.callTool(
+        name,
+        args,
+        onRequestStarted: (id) {
+          requestId = id;
+          if (_activeMcpChatGeneration == generation) {
+            _activeMcpRequests.putIfAbsent(client, () => <String>{}).add(id);
+          } else {
+            unawaited(client
+                .cancelRequest(id, reason: 'Chat request stopped.')
+                .timeout(const Duration(milliseconds: 250), onTimeout: () {})
+                .catchError((_) {}));
+          }
+        },
+      );
+    } finally {
+      if (requestId != null) {
+        final requests = _activeMcpRequests[client];
+        requests?.remove(requestId);
+        if (requests?.isEmpty == true) _activeMcpRequests.remove(client);
+      }
+    }
   }
 }

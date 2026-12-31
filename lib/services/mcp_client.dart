@@ -196,6 +196,7 @@ class McpClient {
 
   /// 挂起的请求：id -> Completer
   final Map<String, Completer<Map<String, dynamic>>> _pendingRequests = {};
+  final Map<String, CancelToken> _requestCancelTokens = {};
 
   /// 当前连接的工具列表（缓存）
   List<McpTool> _cachedTools = [];
@@ -760,7 +761,7 @@ class McpClient {
       if (_mobileServerId == null) {
         throw StateError('Mobile MCP worker is not connected.');
       }
-      await _sendRequest('initialize', params);
+      await _sendRequest('initialize', params: params);
     } else {
       await _sendMessage(JsonRpcUtils.buildRequest('initialize', params));
     }
@@ -772,7 +773,7 @@ class McpClient {
     await AppLogService.info('McpClient', 'initialize 完成: ${config.name}');
   }
 
-  Future<void> _sendMessage(String message) async {
+  Future<void> _sendMessage(String message, {CancelToken? cancelToken}) async {
     if (_state == _McpClientState.disposed) return;
 
     switch (config.transportType) {
@@ -789,9 +790,9 @@ class McpClient {
         break;
       case McpTransportType.sse:
         if (_mode == _RemoteMode.streamableHttp) {
-          await _sendStreamableMessage(message);
+          await _sendStreamableMessage(message, cancelToken: cancelToken);
         } else {
-          await _sendSseRequest(message);
+          await _sendSseRequest(message, cancelToken: cancelToken);
         }
         break;
     }
@@ -802,7 +803,8 @@ class McpClient {
   ///
   /// 解析器每次调用独立实例：聊天服务会并发执行同一服务器的多个工具
   /// 调用（Future.wait），共享解析状态会把不同请求的响应 data 行拼坏。
-  Future<void> _sendStreamableMessage(String message) async {
+  Future<void> _sendStreamableMessage(String message,
+      {CancelToken? cancelToken}) async {
     if (_state == _McpClientState.disposed) return;
 
     final msgId = JsonRpcUtils.extractRequestId(message);
@@ -814,7 +816,7 @@ class McpClient {
         config.url!,
         headers,
         message,
-        cancelToken: _cancelToken,
+        cancelToken: cancelToken ?? _cancelToken,
         onResponseHeaders: (h) {
           final session = h['mcp-session-id']?.firstOrNull;
           if (session != null && session.isNotEmpty) {
@@ -858,7 +860,9 @@ class McpClient {
       }
       // 传输层失败（超时/流错误/连接断开）且非通知：标记断开，下次调用
       // 会重连。通知失败不阻断已建立的连接。
-      if (msgId != null && _state != _McpClientState.disposed) {
+      if (msgId != null &&
+          cancelToken?.isCancelled != true &&
+          _state != _McpClientState.disposed) {
         _state = _McpClientState.disconnected;
       }
     }
@@ -866,7 +870,8 @@ class McpClient {
 
   /// legacy HTTP+SSE：向 endpoint URL POST 一条 JSON-RPC 消息。
   /// 响应经持久 GET 连接回传，由 [_handleMessage] 路由到挂起的 completer。
-  Future<void> _sendSseRequest(String message) async {
+  Future<void> _sendSseRequest(String message,
+      {CancelToken? cancelToken}) async {
     if (_sseEndpointUrl == null || _sseEndpointUrl!.isEmpty) {
       debugPrint('MCP[${config.name}]: SSE endpoint URL not available');
       return;
@@ -883,7 +888,7 @@ class McpClient {
         endpointUrl,
         headers,
         message,
-        cancelToken: _cancelToken,
+        cancelToken: cancelToken ?? _cancelToken,
       );
       // Response will arrive through the persistent SSE connection
       // and be handled by _handleMessage in the _sseSubscription listener.
@@ -896,7 +901,8 @@ class McpClient {
         }
       }
       // 传输层失败：标记断开，下次调用会重连。
-      if (_state != _McpClientState.disposed) {
+      if (cancelToken?.isCancelled != true &&
+          _state != _McpClientState.disposed) {
         _state = _McpClientState.disconnected;
       }
     }
@@ -974,13 +980,17 @@ class McpClient {
       }
     }
 
-    final result = await _sendRequest('tools/list', params);
+    final result = await _sendRequest('tools/list', params: params);
     _cachedTools = JsonRpcUtils.extractTools(result);
     return List.from(_cachedTools);
   }
 
   /// 调用 MCP 服务器上的工具
-  Future<String> callTool(String name, Map<String, dynamic> arguments) async {
+  Future<String> callTool(
+    String name,
+    Map<String, dynamic> arguments, {
+    void Function(String requestId)? onRequestStarted,
+  }) async {
     await AppLogService.info('McpClient', '调用 MCP 工具: $name (${config.name})');
     if (_state != _McpClientState.connected) {
       final connected = await connect();
@@ -990,10 +1000,11 @@ class McpClient {
     }
 
     try {
-      final result = await _sendRequest('tools/call', {
-        'name': name,
-        'arguments': arguments,
-      });
+      final result = await _sendRequest(
+        'tools/call',
+        params: {'name': name, 'arguments': arguments},
+        onRequestStarted: onRequestStarted,
+      );
       final response = JsonRpcUtils.extractCallResult(result);
       if (response == null) return 'Error: No response from MCP tool "$name"';
       if (response.isError) return 'Error: ${response.text}';
@@ -1006,18 +1017,48 @@ class McpClient {
     }
   }
 
-  Future<Map<String, dynamic>> _sendRequest(String method,
-      [Map<String, dynamic>? params]) async {
+  /// Requests cancellation of an in-flight JSON-RPC request. Callers should
+  /// still dispose an owned client to abort its local worker or transport.
+  Future<void> cancelRequest(String requestId, {String? reason}) async {
+    if (_state == _McpClientState.disposed) return;
+    final requestToken = _requestCancelTokens.remove(requestId);
+    if (requestToken != null && !requestToken.isCancelled) {
+      requestToken.cancel(reason ?? 'MCP request cancelled.');
+    }
+    try {
+      await _sendMessage(JsonRpcUtils.buildNotification(
+        'notifications/cancelled',
+        {
+          'requestId': requestId,
+          if (reason != null && reason.isNotEmpty) 'reason': reason,
+        },
+      )).timeout(const Duration(milliseconds: 500));
+    } finally {
+      final pending = _pendingRequests.remove(requestId);
+      if (pending != null && !pending.isCompleted) {
+        pending.completeError(Exception('MCP request cancelled.'));
+      }
+    }
+  }
+
+  Future<Map<String, dynamic>> _sendRequest(
+    String method, {
+    Map<String, dynamic>? params,
+    void Function(String requestId)? onRequestStarted,
+  }) async {
     final request = McpMessage.request(method, params);
     final completer = Completer<Map<String, dynamic>>();
     _pendingRequests[request.id!] = completer;
+    final requestToken = CancelToken();
+    _requestCancelTokens[request.id!] = requestToken;
     // The broker write is asynchronous. Attach an error listener before it so
     // disposal/disconnection cannot surface an unhandled completer error.
     unawaited(completer.future
         .then<void>((_) {}, onError: (Object _, StackTrace _) {}));
 
     try {
-      await _sendMessage(request.toJsonString());
+      onRequestStarted?.call(request.id!);
+      await _sendMessage(request.toJsonString(), cancelToken: requestToken);
       return await completer.future.timeout(
         const Duration(seconds: 30),
         onTimeout: () {
@@ -1040,6 +1081,8 @@ class McpClient {
         _failMobileSession(Exception('Mobile MCP request failed: $method'));
       }
       rethrow;
+    } finally {
+      _requestCancelTokens.remove(request.id);
     }
   }
 
@@ -1089,6 +1132,11 @@ class McpClient {
     _postStreamSubscription = null;
     _cancelToken?.cancel();
     _cancelToken = null;
+    for (final token in _requestCancelTokens.values) {
+      if (!token.isCancelled) token.cancel('MCP client disposed.');
+    }
+    _requestCancelTokens.clear();
+    _completePendingRequestsWithError(Exception('MCP client disposed.'));
 
     // 让正在等待 endpoint 事件的 connect() 快速失败（取消订阅不会触发
     // onDone，不完成此 completer 会让 connect 空等 30s 超时）。
