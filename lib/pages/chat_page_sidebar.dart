@@ -17,6 +17,33 @@ Conversation? _assistantTopic(List<Conversation> all, String assistantId,
 extension _ChatNavigation on _ChatPageState {
   void _closeDrawer() => _shellKey.currentState?.closeDrawer();
 
+  void _setDrawerBottomNavigationBarrier(bool open) {
+    if (!open) {
+      _drawerBottomNavigationBarrier?.remove();
+      _drawerBottomNavigationBarrier?.dispose();
+      _drawerBottomNavigationBarrier = null;
+      return;
+    }
+    if (_drawerBottomNavigationBarrier != null || !mounted) return;
+    final overlay = Overlay.of(context, rootOverlay: true);
+    _drawerBottomNavigationBarrier = OverlayEntry(
+      builder: (overlayContext) => Positioned(
+        left: 0,
+        right: 0,
+        bottom: 0,
+        height: 56 + MediaQuery.paddingOf(overlayContext).bottom,
+        child: ModalBarrier(
+          color: Colors.transparent,
+          dismissible: true,
+          onDismiss: _closeDrawer,
+          semanticsLabel: MaterialLocalizations.of(overlayContext)
+              .modalBarrierDismissLabel,
+        ),
+      ),
+    );
+    overlay.insert(_drawerBottomNavigationBarrier!);
+  }
+
   Future<void> _newTopic(Assistant? assistant) async {
     final request = ++_switchRequest;
     final admission = _savingUserMessage;
@@ -193,6 +220,7 @@ extension _ChatNavigation on _ChatPageState {
         // Retry the visibility probe once it closes on the same topic.
         onDrawerChanged: (open) {
           if (!mounted) return;
+          _setDrawerBottomNavigationBarrier(open);
           if (!open) _compactSidebarShowsNames.value = false;
           if (!open && _pendingReplyRead != null) setState(() {});
         },

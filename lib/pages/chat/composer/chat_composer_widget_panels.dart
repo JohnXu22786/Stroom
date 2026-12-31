@@ -594,7 +594,7 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
         Navigator.of(context).overlay!.context.findRenderObject() as RenderBox;
     final origin = box.localToGlobal(Offset.zero, ancestor: overlay);
     final x = (origin.dx + box.size.width / 2);
-    final navigator = Navigator.of(context);
+    final navigator = Navigator.of(context, rootNavigator: true);
     double? anchorWidth;
     // DialogRoute supplies SafeArea, Dialog supplies the keyboard inset.
     // Tall drafts can take more than half the viewport. Keep the panel

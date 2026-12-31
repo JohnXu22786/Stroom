@@ -272,6 +272,7 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
                               mermaidCode: widget.mermaidCode),
                           icon: const Icon(Icons.fullscreen)),
                       PopupMenuButton<String>(
+                        useRootNavigator: true,
                         clipBehavior: Clip.antiAlias,
                           tooltip: MaterialLocalizations.of(context)
                               .showMenuTooltip,

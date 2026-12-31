@@ -162,6 +162,7 @@ class MessageActionRow extends StatelessWidget {
     final text = _currentText;
     showModalBottomSheet<void>(
         context: context,
+        useRootNavigator: true,
         constraints: modalBottomSheetWidthConstraints(context),
         useSafeArea: true,
         isScrollControlled: true,

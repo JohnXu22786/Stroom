@@ -42,6 +42,7 @@ Future<void> showContextualActionMenu({
   final selected = await (wide
       ? showDialog<int>(
           context: context,
+          useRootNavigator: true,
           barrierColor: Theme.of(context).colorScheme.scrim
               .withValues(alpha: 0.23),
           builder: (dialogContext) => _ActionDialog(
@@ -54,6 +55,7 @@ Future<void> showContextualActionMenu({
         )
       : showModalBottomSheet<int>(
           context: context,
+          useRootNavigator: true,
           constraints: BoxConstraints(
             minWidth: sheetWidth,
             maxWidth: sheetWidth,

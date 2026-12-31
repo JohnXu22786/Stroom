@@ -564,6 +564,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
   Future<void>? _pendingSearchScroll;
 
   final _shellKey = GlobalKey<ScaffoldState>();
+  OverlayEntry? _drawerBottomNavigationBarrier;
   bool _assistantPreviewVisible = false;
   final _compactSidebarShowsNames = ValueNotifier(false);
   bool? _lastCompactSidebarLayout;
@@ -691,6 +692,9 @@ class _ChatPageState extends ConsumerState<ChatPage>
 
   @override
   void dispose() {
+    _drawerBottomNavigationBarrier?.remove();
+    _drawerBottomNavigationBarrier?.dispose();
+    _drawerBottomNavigationBarrier = null;
     _compactSidebarShowsNames.dispose();
     _jumpBlockClearTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);

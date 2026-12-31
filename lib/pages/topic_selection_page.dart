@@ -686,6 +686,7 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
 
     showModalBottomSheet(
       context: context,
+      useRootNavigator: true,
       constraints: modalBottomSheetWidthConstraints(context),
       isScrollControlled: true,
       useSafeArea: true,

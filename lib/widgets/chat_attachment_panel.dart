@@ -228,6 +228,7 @@ void showChatAttachmentPanel({
   }
   showModalBottomSheet(
     context: context,
+    useRootNavigator: true,
     constraints: modalBottomSheetWidthConstraints(context),
     isScrollControlled: true,
     shape: const RoundedRectangleBorder(

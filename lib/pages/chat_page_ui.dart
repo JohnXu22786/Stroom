@@ -284,6 +284,7 @@ extension _ChatPageUiExt on _ChatPageState {
                         Row(
                           children: [
                             PopupMenuButton<int>(
+                              useRootNavigator: true,
                               clipBehavior: Clip.antiAlias,
                               tooltip: l.chatJumpMessages,
                               initialValue: roleFilter,
@@ -576,6 +577,7 @@ extension _ChatPageUiExt on _ChatPageState {
     if (wide) {
       await showDialog<void>(
         context: context,
+        useRootNavigator: true,
         barrierColor: cs.scrim.withValues(alpha: .12),
         builder: (ctx) => Dialog(
           alignment: Alignment.centerRight,
@@ -586,6 +588,7 @@ extension _ChatPageUiExt on _ChatPageState {
     } else {
       await showModalBottomSheet<void>(
         context: context,
+        useRootNavigator: true,
         isScrollControlled: true,
         useSafeArea: true,
         backgroundColor: cs.surfaceContainerHigh,
@@ -634,7 +637,7 @@ extension _ChatPageUiExt on _ChatPageState {
               onSelectionChanged?.call(_jumpPanelSelectedHeadingKey);
             }
             if (panelRoute?.isCurrent == true && mounted) {
-              Navigator.of(context).pop();
+              panelRoute?.navigator?.pop();
             }
           },
         ),
@@ -2815,6 +2818,7 @@ extension _ChatPageUiExt on _ChatPageState {
           ),
           if (conversation == null)
             PopupMenuButton<String>(
+              useRootNavigator: true,
               clipBehavior: Clip.antiAlias,
               key: const ValueKey('chat-more'),
               tooltip: l.assistantMoreActions,
