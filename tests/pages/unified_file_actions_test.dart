@@ -53,6 +53,7 @@ class _ActionsHarness extends ConsumerStatefulWidget {
     this.allowOpen = true,
     this.expectedVersion,
     this.expectedAudioVersion,
+    this.audioPaths = const {},
     this.currentFolder = 'Trips/day1',
     required this.onChanged,
     super.key,
@@ -62,6 +63,7 @@ class _ActionsHarness extends ConsumerStatefulWidget {
   final bool allowOpen;
   final String? expectedVersion;
   final String? expectedAudioVersion;
+  final Set<String> audioPaths;
   final String currentFolder;
   final Future<void> Function() onChanged;
 
@@ -93,6 +95,7 @@ class _ActionsHarnessState extends ConsumerState<_ActionsHarness> {
             context,
             ref,
             relativePath: widget.path!,
+            audioPaths: widget.audioPaths,
             onChanged: widget.onChanged,
           );
     if (!mounted) return;
@@ -143,6 +146,7 @@ Widget _app({
   bool allowOpen = true,
   String? expectedVersion,
   String? expectedAudioVersion,
+  Set<String> audioPaths = const {},
   String currentFolder = 'Trips/day1',
   Key? key,
   required Future<void> Function() onChanged,
@@ -157,6 +161,7 @@ Widget _app({
           allowOpen: allowOpen,
           expectedVersion: expectedVersion,
           expectedAudioVersion: expectedAudioVersion,
+          audioPaths: audioPaths,
           currentFolder: currentFolder,
           onChanged: onChanged,
         ),
@@ -646,11 +651,17 @@ void main() {
     );
     await tester.pumpWidget(_app(path: record.id, onChanged: () async {}));
     await tester.pumpAndSettle();
+    var imageScans = 0;
+    DirectoryLibrary.beforeRecordsScanForTesting = (root) {
+      if (root == 'images') imageScans++;
+    };
+    addTearDown(() => DirectoryLibrary.beforeRecordsScanForTesting = null);
 
     await tester.tap(find.byKey(const ValueKey('file-0')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byType(GalleryViewerPage), findsOneWidget);
+    expect(imageScans, 0);
     Navigator.of(tester.element(find.byType(GalleryViewerPage))).pop();
     await tester.pump(const Duration(milliseconds: 500));
 
@@ -659,6 +670,7 @@ void main() {
     final ocr = tester.widget<OcrPage>(find.byType(OcrPage));
     expect(ocr.initialImages, hasLength(1));
     expect(ocr.initialImages.single.sourceName, 'sketch.png');
+    expect(imageScans, 0);
   });
 
   testWidgets('unsupported image formats do not expose preview or edit', (
@@ -715,6 +727,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    var audioScans = 0;
+    DirectoryLibrary.beforeRecordsScanForTesting = (root) {
+      if (root == 'tts_audio') audioScans++;
+    };
+    addTearDown(() => DirectoryLibrary.beforeRecordsScanForTesting = null);
     final l10n = AppLocalizations.of(
       tester.element(find.byType(_ActionsHarness)),
     )!;
@@ -722,6 +739,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('file-0')));
     await tester.pumpAndSettle();
+    expect(audioScans, 0);
     expect(find.byType(AlertDialog), findsOneWidget);
     expect(find.text(l10n.imageEditorSaveAs), findsOneWidget);
     await tester.tap(find.text(l10n.cancel));
@@ -748,5 +766,35 @@ void main() {
     expect(overwrite.isOverwrite, isTrue);
     expect(overwrite.replaceRecordId, record.id);
     expect(overwrite.replaceVersion, isNotNull);
+  });
+
+  testWidgets('audio-only shared containers retain regeneration actions', (
+    tester,
+  ) async {
+    final store = await FileManifest.library.store;
+    await store.write('clip.avi', Uint8List.fromList([1, 2, 3]), exact: true);
+    await store.write(
+      'clip.avi.txt',
+      Uint8List.fromList(utf8.encode('source words')),
+      exact: true,
+    );
+
+    await tester.pumpWidget(
+      _app(
+        path: 'clip.avi',
+        audioPaths: const {'clip.avi'},
+        onChanged: () async {},
+      ),
+    );
+    await tester.pumpAndSettle();
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(_ActionsHarness)),
+    )!;
+    expect(find.text(l10n.ttsRegenerate), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('file-0')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsOneWidget);
   });
 }

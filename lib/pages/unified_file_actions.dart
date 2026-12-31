@@ -411,9 +411,7 @@ abstract final class UnifiedFileActions {
       return const [];
     }
     if (kind == _EntryKind.audio) {
-      final audioRecord = (await FileManifest.library.records())
-          .where((entry) => entry.id == relativePath)
-          .firstOrNull;
+      final audioRecord = await FileManifest.library.recordAt(relativePath);
       final sourceText =
           audioRecord == null || !canStoreAudioSource(relativePath)
               ? ''
@@ -470,6 +468,7 @@ abstract final class UnifiedFileActions {
     String? expectedVersion,
     bool Function()? canOpen,
   }) async {
+    if (_kindForPath(path) != _EntryKind.text) return;
     final record = await TextManifest.library.recordAt(path);
     if (record == null ||
         !(context.mounted && (canOpen?.call() ?? true)) ||
@@ -508,8 +507,8 @@ abstract final class UnifiedFileActions {
     String? expectedVersion,
     bool Function()? canOpen,
   }) async {
-    final records = await ImageManifest.library.records();
-    final record = records.where((entry) => entry.id == path).firstOrNull;
+    if (_kindForPath(path) != _EntryKind.image) return;
+    final record = await ImageManifest.library.recordAt(path);
     if (record == null ||
         !(context.mounted && (canOpen?.call() ?? true)) ||
         (expectedVersion != null && record.fileVersion != expectedVersion)) {
@@ -529,9 +528,8 @@ abstract final class UnifiedFileActions {
     String path, {
     String? expectedVersion,
   }) async {
-    final record = (await ImageManifest.library.records())
-        .where((entry) => entry.id == path)
-        .firstOrNull;
+    if (_kindForPath(path) != _EntryKind.image) return;
+    final record = await ImageManifest.library.recordAt(path);
     if (record == null ||
         (expectedVersion != null && record.fileVersion != expectedVersion)) {
       return;
@@ -614,9 +612,7 @@ abstract final class UnifiedFileActions {
     String path, {
     required String expectedVersion,
   }) async {
-    final record = (await FileManifest.library.records())
-        .where((entry) => entry.id == path)
-        .firstOrNull;
+    final record = await FileManifest.library.recordAt(path);
     if (record == null ||
         !context.mounted ||
         record.fileVersion != expectedVersion) {

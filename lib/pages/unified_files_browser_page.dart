@@ -1513,8 +1513,10 @@ class _UnifiedFilesBrowserPageState
     final file = _snapshot.files[relative];
     final isAudioPrimary = _audioPaths.contains(relative);
     final isAudioCompanion = _isAudioCompanion(relative);
-    final expectedVersion =
-        isAudioPrimary || isAudioCompanion ? _versionForStat(file) : null;
+    // Every open is tied to what the user actually saw in this snapshot. A
+    // path can be replaced between refresh and activation, including ordinary
+    // text and files routed through the system opener.
+    final expectedVersion = _versionForStat(file);
     final audioPath = isAudioCompanion
         ? relative.substring(0, relative.length - '.txt'.length)
         : null;
@@ -1535,6 +1537,26 @@ class _UnifiedFilesBrowserPageState
     }
     try {
       final store = await DirectoryMode.store('files');
+      if (!mounted || !active()) return;
+      String? currentVersion;
+      try {
+        currentVersion = await store.version(relative);
+      } on DirectoryEntryUnavailable {
+        // Treat a removed selection like any other stale snapshot.
+      }
+      if (expectedVersion == null || currentVersion != expectedVersion) {
+        if (!mounted || !active()) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context)!
+                  .taskFlowUiSelectedFilesUnavailable(1),
+            ),
+          ),
+        );
+        await _refresh.refresh();
+        return;
+      }
       if (!mounted || !active()) return;
       final path = await store.nativePath(relative) ?? 'files/$relative';
       if (!mounted || !active()) return;
