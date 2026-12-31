@@ -535,7 +535,8 @@ class _ChatMarkdownState extends State<ChatMarkdown> with _ReadingSelection {
     // If an address occurs twice, a cached first paragraph would skip
     // its builder and shift the following label to the wrong occurrence.
     final repeatedImage =
-        (text.contains('![') || text.toLowerCase().contains('<img')) &&
+        (text.contains('![') ||
+            (text.contains('<') && text.toLowerCase().contains('<img'))) &&
         labels.values.any((alts) => alts.length > 1);
     final markdown = GptMarkdownTheme(
       gptThemeData: ChatMarkdown._themeFor(theme),

@@ -669,6 +669,29 @@ void main() {
     expect(repairStreamingMarkdown('hello **world'), 'hello **world**');
     expect(normalizeMath(r'cost $5 and $10'), r'cost $5 and $10');
   });
+  test('stream repair preserves blank-block boundaries and line endings', () {
+    expect(
+      repairStreamingMarkdown('head\n\nunfinished **open'),
+      'head\n\nunfinished **open**',
+    );
+    expect(
+      repairStreamingMarkdown('head\r\n \r\nunfinished **open'),
+      'head\r\n \r\nunfinished **open**',
+    );
+    expect(
+      repairStreamingMarkdown('head\n> \nunfinished **open'),
+      'head\n> \nunfinished **open**',
+    );
+    expect(repairStreamingMarkdown('head\n\n'), 'head');
+    expect(repairStreamingMarkdown('\nunfinished'), '\nunfinished');
+    expect(repairStreamingMarkdown('head\n  '), 'head');
+    expect(repairStreamingMarkdown('head\n\u00a0\nunfinished'),
+        'head\n\u00a0\nunfinished');
+    expect(repairStreamingMarkdown('head\n\ufeff\nunfinished'),
+        'head\n\ufeff\nunfinished');
+    expect(repairStreamingMarkdown('head\n\u000b\u000c\nunfinished'),
+        'head\n\u000b\u000c\nunfinished');
+  });
   test('an unmatched currency marker does not absorb a following list', () {
     const source = r'$5' + '\n- item';
     expect(normalizeMath(source, streaming: true), source);
