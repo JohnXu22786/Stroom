@@ -2242,6 +2242,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get taskFlowUiInputHint => 'Introduzca texto o un enlace';
 
   @override
+  String get taskFlowUiProcessingSteps => 'Pasos de procesamiento';
+
+  @override
   String get taskFlowUiStart => 'Iniciar flujo de tareas';
 
   @override
@@ -15266,6 +15269,9 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
 
   @override
   String get taskFlowUiInputHint => 'Introduzca texto o un enlace';
+
+  @override
+  String get taskFlowUiProcessingSteps => 'Pasos de procesamiento';
 
   @override
   String get taskFlowUiStart => 'Iniciar flujo de tareas';

@@ -2231,6 +2231,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get taskFlowUiInputHint => 'Digite um texto ou link';
 
   @override
+  String get taskFlowUiProcessingSteps => 'Etapas de processamento';
+
+  @override
   String get taskFlowUiStart => 'Iniciar fluxo de tarefas';
 
   @override
@@ -15220,6 +15223,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get taskFlowUiInputHint => 'Digite um texto ou link';
+
+  @override
+  String get taskFlowUiProcessingSteps => 'Etapas de processamento';
 
   @override
   String get taskFlowUiStart => 'Iniciar fluxo de tarefas';

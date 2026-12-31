@@ -74,8 +74,8 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    FilledButton startButton() =>
-        tester.widget<FilledButton>(find.byType(FilledButton));
+    FilledButton startButton() => tester
+        .widget<FilledButton>(find.byKey(const Key('taskflow_start_run')));
 
     expect(startButton().onPressed, isNull);
     final urlField = find.byType(TextField).first;
@@ -278,14 +278,14 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byType(FlowBlockCard).first);
+    await tester.tap(find.text('Assistant Chat'));
     await tester.pumpAndSettle();
     expect(find.text('Assistant: '), findsOneWidget);
     expect(find.text('(Not set)'), findsOneWidget);
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
 
-    final ttsCard = find.byType(FlowBlockCard).last;
+    final ttsCard = find.text('Speech Synthesis');
     await tester.ensureVisible(ttsCard);
     await tester.pumpAndSettle();
     await tester.tap(ttsCard);
@@ -362,7 +362,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byType(FlowBlockCard));
+    await tester.tap(find.text('Assistant Chat'));
     await tester.pumpAndSettle();
 
     final dialog = find.byType(AlertDialog);

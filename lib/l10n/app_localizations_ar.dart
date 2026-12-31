@@ -2252,6 +2252,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get taskFlowUiInputHint => 'أدخل نصًا أو رابطًا';
 
   @override
+  String get taskFlowUiProcessingSteps => 'خطوات المعالجة';
+
+  @override
   String get taskFlowUiStart => 'بدء مسار المهام';
 
   @override
@@ -15183,6 +15186,9 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get taskFlowUiInputHint => 'أدخل نصًا أو رابطًا';
+
+  @override
+  String get taskFlowUiProcessingSteps => 'خطوات المعالجة';
 
   @override
   String get taskFlowUiStart => 'بدء مسار المهام';

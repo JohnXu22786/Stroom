@@ -2139,6 +2139,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get taskFlowUiInputHint => 'テキストまたはリンクを入力してください';
 
   @override
+  String get taskFlowUiProcessingSteps => '処理手順';
+
+  @override
   String get taskFlowUiStart => 'タスクフローの開始';
 
   @override
@@ -14643,6 +14646,9 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get taskFlowUiInputHint => 'テキストまたはリンクを入力してください';
+
+  @override
+  String get taskFlowUiProcessingSteps => '処理手順';
 
   @override
   String get taskFlowUiStart => 'タスクフローの開始';

@@ -868,6 +868,7 @@
   "taskFlowUiEdit": "편집",
   "taskFlowUiInput": "입력({label})",
   "taskFlowUiInputHint": "텍스트 또는 링크 입력",
+  "taskFlowUiProcessingSteps": "처리 단계",
   "taskFlowUiStart": "작업 흐름 시작",
   "taskFlowUiNoInput": "입력이 없습니다. 아래를 눌러 웹 리소스 URL을 추가하세요.",
   "taskFlowUiAddResource": "웹 리소스 추가",

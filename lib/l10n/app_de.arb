@@ -863,6 +863,7 @@
   "taskFlowUiEdit": "Bearbeiten",
   "taskFlowUiInput": "Eingabe ({label})",
   "taskFlowUiInputHint": "Text oder Link eingeben",
+  "taskFlowUiProcessingSteps": "Verarbeitungsschritte",
   "taskFlowUiStart": "Aufgabenablauf starten",
   "taskFlowUiNoInput": "Noch keine Eingaben. Tippe unten, um eine URL zu einer Webressource hinzuzufügen.",
   "taskFlowUiAddResource": "Webressource hinzufügen",

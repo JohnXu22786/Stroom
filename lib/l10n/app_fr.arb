@@ -865,6 +865,7 @@
   "taskFlowUiEdit": "Modifier",
   "taskFlowUiInput": "Entrée ({label})",
   "taskFlowUiInputHint": "Saisissez du texte ou un lien",
+  "taskFlowUiProcessingSteps": "Étapes de traitement",
   "taskFlowUiStart": "Lancer le flux de tâches",
   "taskFlowUiNoInput": "Aucune entrée pour le moment. Appuyez ci-dessous pour ajouter l’URL d’une ressource web.",
   "taskFlowUiAddResource": "Ajouter une ressource web",
