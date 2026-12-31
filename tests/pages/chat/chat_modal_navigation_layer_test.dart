@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/models/assistant.dart';
+import 'package:stroom/models/chat_message.dart';
+import 'package:stroom/pages/chat/widgets/message_action_row.dart';
 import 'package:stroom/pages/assistant_selection_page.dart'
     show rootRouteObserver;
 import 'package:stroom/pages/home_page.dart';
@@ -12,6 +14,7 @@ import 'package:stroom/providers/assistant_provider.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/widgets/contextual_action_menu.dart';
+import 'package:stroom/widgets/message_attachment_preview.dart';
 
 Widget _homeFixture() {
   SharedPreferences.setMockInitialValues({});
@@ -33,6 +36,28 @@ Widget _homeFixture() {
               id: 'conversation-a',
               assistantId: 'a',
               title: 'Current',
+              messages: [
+                ChatMessage(
+                  id: 'user-message',
+                  role: 'user',
+                  content: 'Please review this note.',
+                  attachments: [
+                    Attachment(
+                      fileName: 'note.txt',
+                      mimeType: 'text/plain',
+                      fileType: 'text',
+                      hash: 'note-hash',
+                      storagePath: 'note.txt',
+                      fileSize: 4,
+                    ),
+                  ],
+                ),
+                ChatMessage(
+                  id: 'assistant-message',
+                  role: 'assistant',
+                  content: 'A readable response for selection testing.',
+                ),
+              ],
             ),
             Conversation(
               id: 'conversation-b',
@@ -53,7 +78,182 @@ Widget _homeFixture() {
   );
 }
 
+Future<void> _pumpHomeTransitions(WidgetTester tester) async {
+  await tester.pump();
+  for (var frame = 0; frame < 10; frame++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
 void main() {
+  for (final panel in ['attachments', 'model', 'custom parameters']) {
+    testWidgets('composer $panel panel blocks Home navigation', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_homeFixture());
+      await tester.pumpAndSettle();
+
+      final input = find
+          .descendant(
+            of: find.byKey(const ValueKey('chat-composer-surface')),
+            matching: find.byType(TextField),
+          )
+          .first;
+      await tester.tap(input);
+      await tester.pumpAndSettle();
+
+      if (panel == 'attachments' || panel == 'custom parameters') {
+        await tester.tap(find.byKey(const ValueKey('chat-add')));
+        await tester.pumpAndSettle();
+        if (panel == 'custom parameters') {
+          await tester.tap(find.textContaining('Custom param').first);
+        }
+      } else {
+        await tester.tap(find.byKey(const ValueKey('chat-model')));
+        await tester.pumpAndSettle();
+      }
+      await tester.pumpAndSettle();
+
+      expect(find.byType(Dialog), findsOneWidget);
+      expect(
+        find
+            .descendant(
+              of: find.byKey(const ValueKey('home-bottom-navigation')),
+              matching: find.byType(InkResponse),
+            )
+            .hitTestable(),
+        findsNothing,
+      );
+      final bar = tester.getRect(
+        find.byKey(const ValueKey('home-bottom-navigation')),
+      );
+      await tester.tapAt(Offset(bar.center.dx, bar.center.dy));
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsNothing);
+      expect(
+        find
+            .descendant(
+              of: find.byKey(const ValueKey('home-bottom-navigation')),
+              matching: find.byType(InkResponse),
+            )
+            .hitTestable(),
+        findsNWidgets(4),
+      );
+    });
+  }
+
+  testWidgets('message selection sheet blocks Home navigation', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_homeFixture());
+    await tester.pumpAndSettle();
+
+    final row = find.byType(MessageActionRow).last;
+    tester.widget<MessageActionRow>(row).openMenu(tester.element(row));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(AppLocalizations.of(tester.element(row))!.chatSelectText),
+      findsOneWidget,
+    );
+    expect(
+      find
+          .descendant(
+            of: find.byKey(const ValueKey('home-bottom-navigation')),
+            matching: find.byType(InkResponse),
+          )
+          .hitTestable(),
+      findsNothing,
+    );
+
+    await tester.tap(
+      find.text(AppLocalizations.of(tester.element(row))!.chatSelectText),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(
+      find
+          .descendant(
+            of: find.byKey(const ValueKey('home-bottom-navigation')),
+            matching: find.byType(InkResponse),
+          )
+          .hitTestable(),
+      findsNothing,
+    );
+  });
+
+  testWidgets('attachment action sheet blocks Home navigation', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_homeFixture());
+    await tester.pumpAndSettle();
+
+    final attachment = tester.widget<MessageAttachmentPreview>(
+      find.byType(MessageAttachmentPreview).first,
+    );
+    attachment.onMore!();
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(
+      find
+          .descendant(
+            of: find.byKey(const ValueKey('home-bottom-navigation')),
+            matching: find.byType(InkResponse),
+          )
+          .hitTestable(),
+      findsNothing,
+    );
+  });
+
+  testWidgets('chat jump panel blocks Home navigation', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_homeFixture());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(
+      find
+          .descendant(
+            of: find.byKey(const ValueKey('home-bottom-navigation')),
+            matching: find.byType(InkResponse),
+          )
+          .hitTestable(),
+      findsNothing,
+    );
+  });
+
+  testWidgets('topic search sheet blocks Home navigation', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_homeFixture());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    final l10n = AppLocalizations.of(tester.element(find.byType(HomePage)))!;
+    await tester.tap(find.text(l10n.conversationsTitle).last);
+    await _pumpHomeTransitions(tester);
+    await tester.tap(find.byIcon(Icons.search).first);
+    await _pumpHomeTransitions(tester);
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(
+      find
+          .descendant(
+            of: find.byKey(const ValueKey('home-bottom-navigation')),
+            matching: find.byType(InkResponse),
+          )
+          .hitTestable(),
+      findsNothing,
+    );
+  });
+
   testWidgets(
     'opening the compact chat drawer blocks and consumes the first Home tab tap',
     (tester) async {
@@ -66,6 +266,14 @@ void main() {
       await tester.tap(find.byIcon(Icons.menu));
       await tester.pumpAndSettle();
       expect(find.byType(Drawer), findsOneWidget);
+      expect(
+        tester
+            .widget<ModalBarrier>(
+              find.byKey(const ValueKey('home-navigation-blocker')),
+            )
+            .color,
+        Colors.black54,
+      );
       expect(
         find
             .descendant(
@@ -85,6 +293,141 @@ void main() {
       expect(find.byType(HomePage), findsOneWidget);
       expect(
         find.byKey(const ValueKey('chat-composer-surface')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byIcon(Icons.menu));
+      await tester.pumpAndSettle();
+      final bar = tester.getRect(
+        find.byKey(const ValueKey('home-bottom-navigation')),
+      );
+      await tester.dragFrom(
+        Offset(bar.center.dx + 48, bar.center.dy),
+        const Offset(-120, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(Drawer), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'reference chooser blocks only the Home bar and keeps the draft on dismiss',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_homeFixture());
+      await tester.pumpAndSettle();
+
+      final input = find
+          .descendant(
+            of: find.byKey(const ValueKey('chat-composer-surface')),
+            matching: find.byType(TextField),
+          )
+          .first;
+      await tester.tap(input);
+      await tester.enterText(input, '@');
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('chat-reference-panel')),
+        findsOneWidget,
+      );
+      expect(
+        find
+            .descendant(
+              of: find.byKey(const ValueKey('home-bottom-navigation')),
+              matching: find.byType(InkResponse),
+            )
+            .hitTestable(),
+        findsNothing,
+      );
+
+      final bar = tester.getRect(
+        find.byKey(const ValueKey('home-bottom-navigation')),
+      );
+      await tester.tapAt(Offset(bar.center.dx, bar.center.dy));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('chat-reference-panel')), findsNothing);
+      expect(tester.widget<TextField>(input).controller!.text, '@');
+      expect(
+        find
+            .descendant(
+              of: find.byKey(const ValueKey('home-bottom-navigation')),
+              matching: find.byType(InkResponse),
+            )
+            .hitTestable(),
+        findsNWidgets(4),
+      );
+    },
+  );
+
+  testWidgets(
+    'rotating from the drawer to the permanent rail clears the scoped barrier',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_homeFixture());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.menu));
+      await tester.pumpAndSettle();
+      expect(find.byType(Drawer), findsOneWidget);
+      tester.view.physicalSize = const Size(1280, 720);
+      await tester.pumpAndSettle();
+      expect(find.byType(Drawer), findsNothing);
+      expect(
+        find.byKey(const ValueKey('home-bottom-navigation')),
+        findsNothing,
+      );
+
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('home-bottom-navigation')),
+        findsOneWidget,
+      );
+      expect(
+        find
+            .descendant(
+              of: find.byKey(const ValueKey('home-bottom-navigation')),
+              matching: find.byType(InkResponse),
+            )
+            .hitTestable(),
+        findsNWidgets(4),
+      );
+    },
+  );
+
+  testWidgets(
+    'landscape reference candidates remain tappable without a bottom bar',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 720);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_homeFixture());
+      await tester.pumpAndSettle();
+
+      final input = find
+          .descendant(
+            of: find.byKey(const ValueKey('chat-composer-surface')),
+            matching: find.byType(TextField),
+          )
+          .first;
+      await tester.tap(input);
+      await tester.enterText(input, '@');
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('home-bottom-navigation')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('chat-reference-panel')),
+        findsOneWidget,
+      );
+      expect(input.hitTestable(), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('chat-reference-panel')).hitTestable(),
         findsOneWidget,
       );
     },

@@ -19,29 +19,23 @@ extension _ChatNavigation on _ChatPageState {
 
   void _setDrawerBottomNavigationBarrier(bool open) {
     if (!open) {
-      _drawerBottomNavigationBarrier?.remove();
-      _drawerBottomNavigationBarrier?.dispose();
-      _drawerBottomNavigationBarrier = null;
+      _drawerNavigationController?.unregister(this);
+      _drawerNavigationController = null;
       return;
     }
-    if (_drawerBottomNavigationBarrier != null || !mounted) return;
-    final overlay = Overlay.of(context, rootOverlay: true);
-    _drawerBottomNavigationBarrier = OverlayEntry(
-      builder: (overlayContext) => Positioned(
-        left: 0,
-        right: 0,
-        bottom: 0,
-        height: 56 + MediaQuery.paddingOf(overlayContext).bottom,
-        child: ModalBarrier(
-          color: Colors.transparent,
-          dismissible: true,
-          onDismiss: _closeDrawer,
-          semanticsLabel: MaterialLocalizations.of(overlayContext)
-              .modalBarrierDismissLabel,
-        ),
+    if (!mounted) return;
+    final controller = HomeNavigationModalScope.maybeOf(context);
+    if (controller == null) return;
+    _drawerNavigationController = controller;
+    controller.register(
+      this,
+      HomeNavigationTapBlocker(
+        label: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+        onDismiss: _closeDrawer,
+        scrimColor: Colors.black54,
+        onSwipeDismiss: _closeDrawer,
       ),
     );
-    overlay.insert(_drawerBottomNavigationBarrier!);
   }
 
   Future<void> _newTopic(Assistant? assistant) async {
@@ -125,14 +119,13 @@ extension _ChatNavigation on _ChatPageState {
       final compact = constraints.maxWidth < 640;
       final previousCompact = _lastCompactSidebarLayout;
       _lastCompactSidebarLayout = compact;
-      if (previousCompact == true && !compact && _compactSidebarShowsNames.value) {
+      if (previousCompact == true && !compact) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted ||
-              _lastCompactSidebarLayout != false ||
-              !_compactSidebarShowsNames.value) {
-            return;
+          if (!mounted || _lastCompactSidebarLayout != false) return;
+          _setDrawerBottomNavigationBarrier(false);
+          if (_compactSidebarShowsNames.value) {
+            _compactSidebarShowsNames.value = false;
           }
-          _compactSidebarShowsNames.value = false;
         });
       }
       final panelWidth = (constraints.maxWidth - 32).clamp(200.0, 340.0);

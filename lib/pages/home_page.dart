@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/semantics.dart';
 
 import '../l10n/app_localizations.dart';
@@ -25,6 +26,7 @@ import '../catcatch/models/media_resource.dart';
 import '../providers/task_provider.dart';
 import '../providers/background_task_provider.dart';
 import 'chat_page.dart';
+import 'home_navigation_modal_scope.dart';
 import 'files_page.dart';
 import 'settings_page.dart';
 import 'ocr_page.dart';
@@ -69,6 +71,7 @@ class HomePage extends ConsumerStatefulWidget {
 class _HomePageState extends ConsumerState<HomePage> {
   final _chatNavigatorKey = GlobalKey<NavigatorState>();
   final _chatRouteObserver = ConversationRouteObserver();
+  final _navigationModalController = HomeNavigationModalController();
   bool _chatOpened = false;
   final _openMediaSelectionDialogs = <String>{};
   final _dismissedMediaSelectionDialogs = <String>{};
@@ -146,6 +149,12 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 
   @override
+  void dispose() {
+    _navigationModalController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     // 在启动时消费 catcatchStartupProvider，触发 restoreUnfinishedTasks
     ref.watch(main_lib.catcatchStartupProvider);
@@ -190,8 +199,10 @@ class _HomePageState extends ConsumerState<HomePage> {
       }
     });
 
-    return PopScope(
-      canPop: false,
+    return HomeNavigationModalScope(
+      controller: _navigationModalController,
+      child: PopScope(
+        canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         // 返回键处理 — 层次导航（非历史导航）：
@@ -258,6 +269,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         ),
         bottomNavigationBar:
             isPortrait ? _buildBottomNavigationBar(context) : null,
+      ),
       ),
     );
   }

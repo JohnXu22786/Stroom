@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kIsWeb, listEquals, visibleForTesting;
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
+import 'home_navigation_modal_scope.dart';
 import 'package:gpt_markdown/gpt_markdown.dart'
     show
         HtmlTagSyntax,
@@ -564,7 +565,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
   Future<void>? _pendingSearchScroll;
 
   final _shellKey = GlobalKey<ScaffoldState>();
-  OverlayEntry? _drawerBottomNavigationBarrier;
+  HomeNavigationModalController? _drawerNavigationController;
   bool _assistantPreviewVisible = false;
   final _compactSidebarShowsNames = ValueNotifier(false);
   bool? _lastCompactSidebarLayout;
@@ -692,9 +693,8 @@ class _ChatPageState extends ConsumerState<ChatPage>
 
   @override
   void dispose() {
-    _drawerBottomNavigationBarrier?.remove();
-    _drawerBottomNavigationBarrier?.dispose();
-    _drawerBottomNavigationBarrier = null;
+    _drawerNavigationController?.unregister(this);
+    _drawerNavigationController = null;
     _compactSidebarShowsNames.dispose();
     _jumpBlockClearTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);

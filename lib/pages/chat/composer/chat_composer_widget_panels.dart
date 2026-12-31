@@ -206,6 +206,20 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
     _mentionOverlayClosing = false;
     _mentionExitingItems = null;
     _mentionExitingLoading = false;
+    final navigationController = HomeNavigationModalScope.maybeOf(context);
+    if (navigationController != null) {
+      _referenceNavigationController = navigationController;
+      navigationController.register(
+        this,
+        HomeNavigationTapBlocker(
+          label: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+          onDismiss: _dismissReferenceChooser,
+          scrimColor: Theme.of(context).colorScheme.scrim.withValues(
+            alpha: 0.12,
+          ),
+        ),
+      );
+    }
     if (_mentionOverlayEntry == null) {
       final overlay = Overlay.of(context, rootOverlay: true);
       _mentionOverlayEntry = OverlayEntry(builder: _buildReferenceOverlay);
@@ -262,6 +276,8 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
           _mentionOverlayEntry = null;
           _mentionOverlayClosing = false;
           _resetDismissedMentionChooser();
+          _referenceNavigationController?.unregister(this);
+          _referenceNavigationController = null;
           entry.remove();
           entry.dispose();
         }
@@ -270,6 +286,8 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
       _mentionOverlayEntry = null;
       _mentionOverlayClosing = false;
       _resetDismissedMentionChooser();
+      _referenceNavigationController?.unregister(this);
+      _referenceNavigationController = null;
       _mentionTransitionController.value = 0;
       entry.remove();
       entry.dispose();
@@ -590,8 +608,10 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
         : outgoingRoute.currentBarrierOpacity;
     outgoingRoute?.transferBarrier();
     final box = context.findRenderObject() as RenderBox;
-    final overlay =
-        Navigator.of(context).overlay!.context.findRenderObject() as RenderBox;
+    final overlay = Navigator.of(
+      context,
+      rootNavigator: true,
+    ).overlay!.context.findRenderObject() as RenderBox;
     final origin = box.localToGlobal(Offset.zero, ancestor: overlay);
     final x = (origin.dx + box.size.width / 2);
     final navigator = Navigator.of(context, rootNavigator: true);
