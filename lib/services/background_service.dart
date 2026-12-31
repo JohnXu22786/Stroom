@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -937,6 +938,11 @@ Future<void> rearmKeepAliveOnResume() async {
 /// (Windows / macOS / Linux).
 bool isDesktopPlatform() {
   if (kIsWeb) return false;
+  // On release mobile builds, native platform constants let the AOT compiler
+  // remove desktop-only callers and their tray/window plugin dependencies.
+  // Keep the Flutter target-platform path for debug/profile and desktop builds
+  // so tests and platform overrides continue to work.
+  if (kReleaseMode && (Platform.isAndroid || Platform.isIOS)) return false;
   return defaultTargetPlatform == TargetPlatform.windows ||
       defaultTargetPlatform == TargetPlatform.macOS ||
       defaultTargetPlatform == TargetPlatform.linux;
