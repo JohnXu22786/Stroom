@@ -97,7 +97,7 @@ jobs:
           cache: true
           pub-cache: true
       - name: Install Node package test dependencies
-        run: npm ci --ignore-scripts --include=dev --no-audit --no-fund
+        run: npm ci --engine-strict --ignore-scripts --include=dev --no-audit --no-fund
         working-directory: tools/mobile-runtime
       - run: npm run bundle --prefix tools/mobile-runtime
       - name: Test mobile build and probe tools
@@ -189,7 +189,7 @@ jobs:
           cache: true
           pub-cache: true
       - name: Install Node package test dependencies
-        run: npm ci --ignore-scripts --include=dev --no-audit --no-fund
+        run: npm ci --engine-strict --ignore-scripts --include=dev --no-audit --no-fund
         working-directory: tools/mobile-runtime
       - run: npm run bundle --prefix tools/mobile-runtime
       - run: node --test tests/mobile_node_packages.test.cjs

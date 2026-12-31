@@ -17,7 +17,9 @@ METRIC = re.compile(
     r"MOBILE_NODE_RUNTIME_METRICS platform=(TargetPlatform\.(?:android|iOS)) "
     r"first_start_to_probe_ms=(\d+) warm_echo_p95_ms=(\d+) "
     r"resident_before_bytes=(\d+) resident_after_bytes=(\d+) "
-    r"resident_delta_bytes=(-?\d+)"
+    r"resident_delta_bytes=(-?\d+) script_cycles=(\d+) "
+    r"script_start_p95_ms=(\d+) script_call_p95_ms=(\d+) "
+    r"script_resident_after_bytes=(\d+) script_resident_delta_bytes=(-?\d+)"
 )
 HTTP_429 = re.compile(
     r"(?i)(?:\bMCP_PACKAGE_RATE_LIMIT\b|\bHTTP(?:/[0-9]+(?:\.[0-9]+)?)?[ \t]+429\b|"
