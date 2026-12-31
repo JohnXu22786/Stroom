@@ -1457,6 +1457,46 @@ void main() {
       // Keep browsing after adding and show its added state.
       expect(find.text(firstPrompt.name), findsWidgets);
       expect(find.byIcon(Icons.check_circle_outline), findsWidgets);
+      final strings = AppLocalizations.of(
+        tester.element(find.byType(_AssistantDialogTestHarness)),
+      )!;
+      expect(find.text(strings.builtInPromptAlreadyAdded), findsOneWidget);
+    });
+
+    testWidgets('one-tap add restores its row action after save failure', (
+      tester,
+    ) async {
+      var persistCount = 0;
+      final notifier = AssistantsNotifier(
+        persistOverride: (_) async => ++persistCount > 1,
+      );
+      await tester.pumpWidget(createTestApp(assistantNotifier: notifier));
+      await tester.pumpAndSettle();
+      final strings = AppLocalizations.of(
+        tester.element(find.byType(_AssistantDialogTestHarness)),
+      )!;
+      await tester.tap(find.byIcon(Icons.storefront));
+      await tester.pumpAndSettle();
+      final firstPrompt = _firstLocalizedPrompt(tester);
+
+      await tester.tap(
+        find.widgetWithText(FilledButton, strings.builtInPromptAdd).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(strings.builtInPromptAddFailed), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, strings.builtInPromptAdd), findsWidgets);
+
+      await tester.tap(
+        find.widgetWithText(FilledButton, strings.builtInPromptAdd).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(strings.builtInPromptAlreadyAdded), findsOneWidget);
+      expect(
+        ProviderScope.containerOf(
+          tester.element(find.byType(_AssistantDialogTestHarness)),
+        ).read(assistantProvider).single.name,
+        firstPrompt.name,
+      );
     });
 
     testWidgets('existing built-in assistant can be opened from the market', (

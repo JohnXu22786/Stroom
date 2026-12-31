@@ -75,7 +75,11 @@ class _BuiltInPromptSelectorDialogState
     } catch (_) {
       _showAddFailure();
     } finally {
-      _creatingPromptIds.remove(prompt.id);
+      if (mounted) {
+        setState(() => _creatingPromptIds.remove(prompt.id));
+      } else {
+        _creatingPromptIds.remove(prompt.id);
+      }
     }
   }
 
