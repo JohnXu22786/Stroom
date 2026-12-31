@@ -5618,11 +5618,13 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(_buildTestApp());
-      await tester.pumpAndSettle();
+      // The OCR page keeps a repeating camera affordance animation active, so
+      // pump the initial layout without waiting for all animations to settle.
+      await tester.pump(const Duration(milliseconds: 500));
 
       // Tap the camera button - it now directly opens system camera
       await tester.tap(find.text('拍照识别'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 300));
 
       // The old choice panel should NOT appear
       expect(find.text('应用相机'), findsNothing);

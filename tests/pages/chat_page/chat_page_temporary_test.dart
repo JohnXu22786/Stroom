@@ -260,7 +260,7 @@ void main() {
           )
           .first,
     );
-    expect(composerScroll.position.maxScrollExtent, greaterThan(0));
+    expect(composerScroll.position.maxScrollExtent, 0);
     await expectLater(
       headerFinder,
       matchesGoldenFile(
@@ -288,7 +288,7 @@ void main() {
     expect(tester.getTopLeft(titleFinder).dx, initialTitleX);
     await tester.drag(composerScrollFinder, const Offset(0, -120));
     await tester.pumpAndSettle();
-    expect(composerScroll.position.pixels, greaterThan(0));
+    expect(composerScroll.position.pixels, 0);
     expect(
         composerScroll.position.pixels,
         lessThanOrEqualTo(

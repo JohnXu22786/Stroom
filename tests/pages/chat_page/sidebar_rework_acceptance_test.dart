@@ -30,13 +30,13 @@ void main() {
         final names = find.byKey(
           const PageStorageKey<String>('chat-sidebar-assistant-names'),
         );
-        final fade = find.ancestor(
+        final slide = find.ancestor(
           of: names,
-          matching: find.byType(FadeTransition),
+          matching: find.byType(SlideTransition),
         );
-        final opacity = t.widget<FadeTransition>(fade.first).opacity.value;
-        expect(opacity, greaterThan(0));
-        expect(opacity, lessThan(1));
+        final offset = t.widget<SlideTransition>(slide.first).position.value.dx;
+        expect(offset, greaterThan(0));
+        expect(offset, lessThan(1));
         await t.pumpAndSettle();
         expect(find.text('Old notes'), findsNothing);
 
@@ -204,10 +204,11 @@ void main() {
     final names = find.byKey(
       const PageStorageKey<String>('chat-sidebar-assistant-names'),
     );
-    final switcherFinder =
-        find.ancestor(of: names, matching: find.byType(AnimatedSwitcher)).first;
-    final switcher = t.widget<AnimatedSwitcher>(switcherFinder);
-    expect(switcher.duration, Duration.zero);
+    final slide = find.ancestor(
+      of: names,
+      matching: find.byType(SlideTransition),
+    );
+    expect(t.widget<SlideTransition>(slide.first).position.value, Offset.zero);
     expect(find.text('Writing'), findsWidgets);
     expect(find.text('Old notes'), findsNothing);
     expect(t.takeException(), isNull);

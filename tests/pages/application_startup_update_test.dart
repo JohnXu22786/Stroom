@@ -8,6 +8,7 @@ import 'package:stroom/application.dart';
 import 'package:stroom/providers/locale_provider.dart';
 import 'package:stroom/providers/update_provider.dart';
 import 'package:stroom/providers/theme_provider.dart';
+import 'package:stroom/services/manifest_database.dart';
 
 /// Creates a mock [Dio] that returns the given [jsonResponse] wrapped in
 /// a list (matching the [/releases] array response from the unified endpoint).
@@ -148,6 +149,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
+    ManifestDatabase.enableTestMode();
     // 启动后任务标记是进程级的（错误边界重试不重复执行），
     // 每个测试用例需要复位以获得完整的启动后流程。
     resetPostStartupTasksFlag();
@@ -184,7 +186,7 @@ void main() {
 
       // The test binding starts in the resumed state; transition through
       // paused so the resumed observer callback is delivered.
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
 
       var dialogShown = false;

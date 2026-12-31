@@ -292,14 +292,25 @@ void main() {
       await withPlatform(tester, TargetPlatform.android, () async {
         await pumpChat(tester);
 
-        // Enter search mode via the top-bar toggle.
-        await tester.tap(find.byTooltip('搜索消息'));
-        await tester.pump();
+        // Enter search mode through the current responsive toolbar.
+        final wideSearch = find.byKey(const ValueKey('chat-wide-search'));
+        if (wideSearch.evaluate().isNotEmpty) {
+          await tester.tap(wideSearch);
+        } else {
+          await tester.tap(find.byKey(const ValueKey('chat-more')));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byIcon(Icons.search).last);
+        }
+        await tester.pumpAndSettle();
         // Precondition: search mode is actually active (the search field's
         // hint is visible). Without this, a missed tooltip tap would
         // silently fall through to the composer and pass for the wrong
         // reason.
-        expect(find.text('搜索当前对话...'), findsOneWidget,
+        final searchHint = AppLocalizations.of(
+          tester.element(find.byType(ChatPage)),
+        )!
+            .chatSearchCurrent;
+        expect(find.text(searchHint), findsOneWidget,
             reason: 'precondition: search mode is active');
         // The search bar renders above the composer, so its TextField is
         // the FIRST in the tree once search mode is active.

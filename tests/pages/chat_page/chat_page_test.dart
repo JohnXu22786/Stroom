@@ -15,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/models/assistant.dart';
 import 'package:stroom/models/chat_message.dart';
 import 'package:stroom/pages/chat_page.dart';
+import 'package:stroom/pages/chat/composer/chat_composer_widget.dart';
 import 'package:stroom/pages/chat/chat_types.dart';
 import 'package:stroom/providers/assistant_provider.dart';
 import 'package:stroom/providers/conversation_provider.dart';
@@ -22,6 +23,21 @@ import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/utils/data_sanitizer.dart';
 part 'chat_page_test_p1.dart';
 part 'chat_page_test_p3.dart';
+
+Future<void> _expandComposerControls(WidgetTester tester) async {
+  if (find.byKey(const ValueKey('chat-model')).evaluate().isEmpty) {
+    await tester.tap(find.byType(TextField).first);
+    await tester.pumpAndSettle();
+  }
+}
+
+Future<String> _selectedComposerModelId(WidgetTester tester) async {
+  await _expandComposerControls(tester);
+  final composer = tester.widget<ChatComposerWidget>(
+    find.byType(ChatComposerWidget),
+  );
+  return composer.availableModels[composer.selectedModelIndex].modelId;
+}
 
 /// Helper that creates a MaterialApp wrapped in ProviderScope with
 /// all providers needed to render ChatPage. This matches the v0.2.15
@@ -244,7 +260,8 @@ void main() {
         'temperature': '0.25',
       });
 
-      await tester.tap(find.text('Model B'));
+      await _expandComposerControls(tester);
+      await tester.tap(find.byKey(const ValueKey('chat-model')));
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.sort));
       await tester.pumpAndSettle();
@@ -390,7 +407,8 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('shared').first);
+        await _expandComposerControls(tester);
+        await tester.tap(find.byKey(const ValueKey('chat-model')));
         await tester.pumpAndSettle();
         await tester.tap(find.byIcon(Icons.sort));
         await tester.pumpAndSettle();
@@ -499,7 +517,8 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('shared').first);
+        await _expandComposerControls(tester);
+        await tester.tap(find.byKey(const ValueKey('chat-model')));
         await tester.pumpAndSettle();
         await tester.tap(find.byIcon(Icons.sort));
         await tester.pumpAndSettle();
@@ -582,7 +601,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('beta'), findsOneWidget);
+        await _expandComposerControls(tester);
+        expect(await _selectedComposerModelId(tester), 'model-b');
         final container = ProviderScope.containerOf(
           tester.element(find.byType(ChatPage)),
         );
@@ -591,7 +611,7 @@ void main() {
         expect(container.read(reasoningEnabledProvider), isTrue);
         expect(container.read(reasoningEffortProvider), 'high');
 
-        await tester.tap(find.text('beta'));
+        await tester.tap(find.byKey(const ValueKey('chat-model')));
         await tester.pumpAndSettle();
         await tester.tap(find.byIcon(Icons.sort));
         await tester.pumpAndSettle();
@@ -606,7 +626,7 @@ void main() {
         // Closing and reopening rebuilds the panel from the persisted order.
         await tester.tapAt(const Offset(10, 10));
         await tester.pumpAndSettle();
-        expect(find.text('beta'), findsOneWidget);
+        expect(await _selectedComposerModelId(tester), 'model-b');
         expect(container.read(reasoningEnabledProvider), isTrue);
         expect(container.read(reasoningEffortProvider), 'high');
         container.read(reasoningEffortProvider.notifier).state = 'low';
@@ -646,7 +666,7 @@ void main() {
           {'providerConfigId': configId, 'modelId': 'model-a'},
         ]);
 
-        await tester.tap(find.text('beta'));
+        await tester.tap(find.byKey(const ValueKey('chat-model')));
         await tester.pumpAndSettle();
         await tester.tap(find.byIcon(Icons.sort));
         await tester.pumpAndSettle();
@@ -760,7 +780,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Shared name'));
+        await _expandComposerControls(tester);
+        await tester.tap(find.byKey(const ValueKey('chat-model')));
         await tester.pumpAndSettle();
         await tester.tap(find.byIcon(Icons.sort));
         await tester.pumpAndSettle();
@@ -771,7 +792,8 @@ void main() {
         await tester.tap(find.text('Shared name | OpenAI').last);
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Shared name'));
+        await _expandComposerControls(tester);
+        await tester.tap(find.byKey(const ValueKey('chat-model')));
         await tester.pumpAndSettle();
         await tester.tap(find.byIcon(Icons.sort));
         await tester.pumpAndSettle();
@@ -885,10 +907,10 @@ void main() {
         await tester.pumpAndSettle();
 
         // Composer chip shows the first available model
-        expect(find.text('gpt-4o'), findsOneWidget);
+        expect(await _selectedComposerModelId(tester), 'gpt-4o');
 
         // Open the model panel and switch to the second model
-        await tester.tap(find.text('gpt-4o'));
+        await tester.tap(find.byKey(const ValueKey('chat-model')));
         await tester.pumpAndSettle();
         expect(find.text('选择模型'), findsOneWidget);
         await tester.tap(find.text('claude-3.5-sonnet'));
@@ -992,10 +1014,10 @@ void main() {
         await tester.pumpAndSettle();
 
         // Composer restores the conversation's own model
-        expect(find.text('gpt-4o'), findsOneWidget);
+        expect(await _selectedComposerModelId(tester), 'gpt-4o');
 
         // Switch to the second model
-        await tester.tap(find.text('gpt-4o'));
+        await tester.tap(find.byKey(const ValueKey('chat-model')));
         await tester.pumpAndSettle();
         await tester.tap(find.text('claude-3.5-sonnet'));
         await tester.pumpAndSettle();
@@ -1105,7 +1127,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Assistant default wins over the stale global index 1.
-        expect(find.text('claude-3.5-sonnet'), findsOneWidget);
+        expect(await _selectedComposerModelId(tester), 'claude-3.5-sonnet');
       },
     );
 
@@ -1181,7 +1203,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // 助手尚未加载：暂时落到列表第一个
-        expect(find.text('gpt-4o'), findsOneWidget);
+        expect(await _selectedComposerModelId(tester), 'gpt-4o');
 
         // 助手列表异步加载完成（空 → 非空）→ 恢复链补跑 → 助手默认生效
         lateNotifier.state = [
@@ -1197,8 +1219,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          find.text('claude-3.5-sonnet'),
-          findsOneWidget,
+          await _selectedComposerModelId(tester),
+          'claude-3.5-sonnet',
           reason: 'assistant list arriving late must re-trigger the restore '
               'chain so the assistant default wins over the temporary first '
               'model',
@@ -1275,7 +1297,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // First model in the list — the stale index 1 is ignored entirely.
-        expect(find.text('gpt-4o'), findsOneWidget);
+        expect(await _selectedComposerModelId(tester), 'gpt-4o');
       },
     );
 
@@ -1350,7 +1372,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Resolved through the absolute id, not the stale display name.
-        expect(find.text('claude-3.5-sonnet'), findsOneWidget);
+        expect(await _selectedComposerModelId(tester), 'claude-3.5-sonnet');
       },
     );
   });

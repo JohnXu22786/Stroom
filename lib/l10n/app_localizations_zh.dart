@@ -24769,6 +24769,12 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get skillPickerSearch => '搜索技能';
 
   @override
+  String get chatReferenceSearch => 'Search skills or tools';
+
+  @override
+  String get chatReferenceNoMatches => 'No matching skills or tools.';
+
+  @override
   String skillPickerSelected(int count) {
     return '已选 $count 项';
   }
@@ -24977,6 +24983,28 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get settingsDestinationAbout => '关于 Stroom';
 
   @override
+  String get providerSearchServicesAndTools => 'Search services and tools';
+
+  @override
+  String get providerClearSearch => 'Clear search';
+
+  @override
+  String get providerManageGroups => 'Manage groups';
+
+  @override
+  String providerSearchGroupSummary(int count) {
+    return '$count tools · web search and search services';
+  }
+
+  @override
+  String providerMcpGroupSummary(int count) {
+    return '$count services';
+  }
+
+  @override
+  String get providerTodoToolTitle => 'To-do';
+
+  @override
   String get capabilitiesPageTitle => '能力管理';
 
   @override
@@ -25022,6 +25050,21 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String capabilitiesAssistantUsage(int count) {
     return '$count 个助手';
   }
+
+  @override
+  String get capabilitiesAssistantScope => 'Assistant scope';
+
+  @override
+  String get capabilitiesAssistantFollowGlobal => 'Follows global settings';
+
+  @override
+  String get capabilitiesAssistantEnabled => 'Enabled for this assistant';
+
+  @override
+  String get capabilitiesAssistantDisabled => 'Disabled for this assistant';
+
+  @override
+  String get capabilitiesDisabledGlobally => 'Disabled globally';
 
   @override
   String skillLoadedLabel(String name) {
