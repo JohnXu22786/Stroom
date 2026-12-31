@@ -1824,6 +1824,7 @@ extension _ConversationsNotifierPersistenceExt on ConversationsNotifier {
           return false;
         }
       }
+      await beforeConversationPersistForTesting?.call();
       final persisted = await _persistSnapshot(
         snapshot,
         requestGeneration,

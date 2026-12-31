@@ -699,6 +699,7 @@ class ConversationsNotifier extends StateNotifier<List<Conversation>> {
     List<InlineMessageReference>? references,
   })> _teardownDrafts = {};
   int _teardownDraftToken = 0;
+  final Map<String, int> _draftRevisionByConversation = {};
   final Map<String, int> _temporaryVisibilityRequestById = {};
   final Set<String> _visibleTemporaryConversationIds = {};
   final Map<String, int> _temporaryGenerationHoldsById = {};
@@ -712,6 +713,8 @@ class ConversationsNotifier extends StateNotifier<List<Conversation>> {
   corruptConversationBackupWriter;
   @visibleForTesting
   final Future<void> Function()? corruptConversationBackupAfterWrite;
+  @visibleForTesting
+  final Future<void> Function()? beforeConversationPersistForTesting;
   List<dynamic> _unparsedConversationRecords = [];
   String? _corruptConversationDataAwaitingBackup;
   String? _corruptConversationRecoveryGuard;
@@ -722,6 +725,7 @@ class ConversationsNotifier extends StateNotifier<List<Conversation>> {
     this._ref, {
     @visibleForTesting this.corruptConversationBackupWriter,
     @visibleForTesting this.corruptConversationBackupAfterWrite,
+    @visibleForTesting this.beforeConversationPersistForTesting,
   }) : super([]);
 
   List<Conversation> get currentConversations => state;
@@ -796,27 +800,10 @@ class ConversationsNotifier extends StateNotifier<List<Conversation>> {
     String draftText, {
     List<Attachment>? draftAttachments,
     List<InlineMessageReference>? draftInlineReferences,
-    String? expectedDraftText,
-    String? expectedDraftAttachmentSignature,
-    String? expectedDraftInlineReferenceSignature,
+    int? expectedDraftRevision,
   }) {
-    if (expectedDraftText != null &&
-        !draftSnapshotMatches(
-              conversationId,
-              expectedDraftText,
-              attachmentSignature: expectedDraftAttachmentSignature,
-              inlineReferenceSignature: expectedDraftInlineReferenceSignature,
-            ) &&
-        !draftSnapshotMatches(
-          conversationId,
-          draftText,
-          attachmentSignature: draftAttachments == null
-              ? null
-              : _draftAttachmentSignature(draftAttachments),
-          inlineReferenceSignature: draftInlineReferences == null
-              ? null
-              : _draftInlineReferenceSignature(draftInlineReferences),
-        )) {
+    if (expectedDraftRevision != null &&
+        draftRevision(conversationId) != expectedDraftRevision) {
       return null;
     }
     final token = ++_teardownDraftToken;
@@ -829,59 +816,9 @@ class ConversationsNotifier extends StateNotifier<List<Conversation>> {
     return token;
   }
 
-  /// Whether a composer may replace the current provider value based on the
-  /// last snapshot that composer itself saved.
-  bool draftSnapshotMatches(
-    String conversationId,
-    String expectedDraftText, {
-    String? attachmentSignature,
-    String? inlineReferenceSignature,
-  }) {
-    for (final conversation in state) {
-      if (conversation.id != conversationId ||
-          conversation.draftText != expectedDraftText) {
-        continue;
-      }
-      if (attachmentSignature != null &&
-          _draftAttachmentSignature(conversation.draftAttachments) !=
-              attachmentSignature) {
-        return false;
-      }
-      if (inlineReferenceSignature != null &&
-          _draftInlineReferenceSignature(
-                conversation.draftInlineReferences,
-              ) !=
-              inlineReferenceSignature) {
-        return false;
-      }
-      return true;
-    }
-    return false;
-  }
-
-  String _draftAttachmentSignature(List<Attachment> attachments) =>
-      attachments
-          .map((attachment) => jsonEncode([
-            attachment.id,
-            attachment.hash,
-            attachment.fileType,
-            attachment.base64Data?.length,
-            attachment.fileName,
-            attachment.mimeType,
-            attachment.storagePath,
-            attachment.fileSize,
-            attachment.createdAt.toIso8601String(),
-            attachment.thumbnailPath,
-            attachment.missingOriginal,
-            attachment.conversationId,
-          ]))
-          .toList()
-          .toString();
-
-  String _draftInlineReferenceSignature(
-    List<InlineMessageReference> references,
-  ) =>
-      jsonEncode(references.map((reference) => reference.toMap()).toList());
+  /// Monotonic in-memory ownership revision; it does not imply durability.
+  int draftRevision(String conversationId) =>
+      _draftRevisionByConversation[conversationId] ?? 0;
 
   /// Applies a staged snapshot after widget teardown and starts the normal
   /// serialized persistence path. A newer draft mutation invalidates the token.
@@ -897,21 +834,9 @@ class ConversationsNotifier extends StateNotifier<List<Conversation>> {
       staged.references,
     );
     final saved = await _persistNowChecked();
-    final currentMatchesStaged = draftSnapshotMatches(
-      conversationId,
-      staged.text,
-      attachmentSignature: staged.attachments == null
-          ? null
-          : _draftAttachmentSignature(staged.attachments!),
-      inlineReferenceSignature: staged.references != null
-          ? _draftInlineReferenceSignature(staged.references!)
-          : staged.text.isEmpty
-          ? '[]'
-          : null,
-    );
-    if (!saved && mounted && currentMatchesStaged) {
-      _teardownDrafts.putIfAbsent(conversationId, () => staged);
-      _persist();
+    if (!saved && mounted) {
+      // Retry current state, never restore the stale teardown payload.
+      await _persistNowChecked();
     }
   }
 
@@ -1157,6 +1082,11 @@ class ConversationsNotifier extends StateNotifier<List<Conversation>> {
                   updated[updated.indexOf(o.file)] = after;
                 }
                 if (i < 0) {
+                  // Recovery changes the provider-owned draft attachment
+                  // identity. Invalidate any older staged composer snapshot.
+                  _teardownDrafts.remove(c.id);
+                  _draftRevisionByConversation[c.id] =
+                      draftRevision(c.id) + 1;
                   c.draftAttachments = updated;
                 } else {
                   if (copied.add(c)) c.messages = [...c.messages];
@@ -1195,6 +1125,10 @@ class ConversationsNotifier extends StateNotifier<List<Conversation>> {
       for (final c in state) {
         final draft = c.draftAttachments.indexOf(from);
         if (draft >= 0) {
+          // A relink is a newer provider-owned draft mutation. Invalidate a
+          // staged composer snapshot so it cannot restore the old path.
+          _teardownDrafts.remove(c.id);
+          _draftRevisionByConversation[c.id] = draftRevision(c.id) + 1;
           c.draftAttachments = [...c.draftAttachments]..[draft] = to;
           _ref.read(attachmentRelinkProvider.notifier).state = (
             conversationId: c.id,

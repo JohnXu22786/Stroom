@@ -21,20 +21,22 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   /// 产物）也会触发一次保存，把可零等待的载荷落进草稿。
   List<String> _draftAttSignature([List<Attachment>? attachments]) =>
       (attachments ?? _pendingAttachments)
-          .map((a) => jsonEncode([
-            a.id,
-            a.hash,
-            a.fileType,
-            a.base64Data?.length,
-            a.fileName,
-            a.mimeType,
-            a.storagePath,
-            a.fileSize,
-            a.createdAt.toIso8601String(),
-            a.thumbnailPath,
-            a.missingOriginal,
-            a.conversationId,
-          ]))
+          .map(
+            (a) => jsonEncode([
+              a.id,
+              a.hash,
+              a.fileType,
+              a.base64Data?.length,
+              a.fileName,
+              a.mimeType,
+              a.storagePath,
+              a.fileSize,
+              a.createdAt.toIso8601String(),
+              a.thumbnailPath,
+              a.missingOriginal,
+              a.conversationId,
+            ]),
+          )
           .toList();
 
   /// Stable signature for occurrence metadata that can change while its
@@ -74,8 +76,9 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
     }).toList();
   }
 
-  /// Saves the current text + attachment snapshot as draft for the given
-  /// widget's conversation, bypassing the debounce timer.
+  /// Saves this 800ms composer snapshot into provider memory and starts its
+  /// normal 500ms persistence timer. This updates the ownership baseline only;
+  /// it does not claim that the snapshot is durable yet.
   void _saveDraftImmediately(ChatComposerWidget w) {
     final convId = w.conversationId;
     if (convId == null) return;
@@ -88,22 +91,36 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
     final inlineReferenceSignature = _draftInlineReferenceSignature(
       draftInlineReferences,
     );
-    if (w == widget &&
-        _lastSavedDraft == _serializedEditorText &&
-        _lastSavedDraftAttSignature.toString() ==
-            _draftAttSignature().toString() &&
-        _lastSavedDraftInlineReferenceSignature == inlineReferenceSignature) {
+    final providerRevision = _conversationsNotifier.draftRevision(convId);
+    if (w == widget && providerRevision != _lastDraftMemoryRevision) {
+      // Another owner changed this conversation after our snapshot was
+      // queued. Do not let this delayed composer timer overwrite it.
       return;
     }
-    unawaited(
-      _persistDraftSnapshotImmediately(w).then((saved) {
-        if (!saved) {
-          debugPrint('[ChatComposer] debounced draft save failed');
-        }
-      }).catchError((Object e) {
-        debugPrint('[ChatComposer] debounced draft save failed: $e');
-      }),
+    final durableRevision = _lastDurableDraftConversationId == convId
+        ? _lastDurableDraftRevision
+        : -1;
+    if (w == widget &&
+        _lastDraftInMemory == _serializedEditorText &&
+        _lastDraftInMemoryAttSignature.toString() ==
+            _draftAttSignature().toString() &&
+        _lastDraftInMemoryInlineReferenceSignature ==
+            inlineReferenceSignature &&
+        providerRevision <= durableRevision) {
+      return;
+    }
+    final textToSave = _serializedEditorText;
+    final draftAttachments = _draftAttachmentSnapshot(w);
+    _conversationsNotifier.saveDraft(
+      convId,
+      textToSave,
+      draftAttachments: draftAttachments,
+      draftInlineReferences: draftInlineReferences,
     );
+    _lastDraftInMemory = textToSave;
+    _lastDraftInMemoryAttSignature = _draftAttSignature(draftAttachments);
+    _lastDraftInMemoryInlineReferenceSignature = inlineReferenceSignature;
+    _lastDraftMemoryRevision = _conversationsNotifier.draftRevision(convId);
   }
 
   /// Persist the latest provider-owned snapshot when the app backgrounds.
@@ -119,18 +136,17 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
     final referenceSignature = _draftInlineReferenceSignature(references);
     final attachments = _draftAttachmentSnapshot(w);
     final attachmentSignature = _draftAttSignature(attachments);
-    final isDirty = _lastSavedDraft != _serializedEditorText ||
-        _lastSavedDraftAttSignature.toString() !=
+    final isDirty =
+        _lastDraftInMemory != _serializedEditorText ||
+        _lastDraftInMemoryAttSignature.toString() !=
             attachmentSignature.toString() ||
-        _lastSavedDraftInlineReferenceSignature != referenceSignature;
-    if (isDirty &&
-        _conversationsNotifier.draftSnapshotMatches(
-          convId,
-          _lastSavedDraft,
-          attachmentSignature: _lastSavedDraftAttSignature.toString(),
-          inlineReferenceSignature:
-              _lastSavedDraftInlineReferenceSignature,
-        )) {
+        _lastDraftInMemoryInlineReferenceSignature != referenceSignature;
+    final providerRevision = _conversationsNotifier.draftRevision(convId);
+    final durableRevision = _lastDurableDraftConversationId == convId
+        ? _lastDurableDraftRevision
+        : -1;
+    if (providerRevision == _lastDraftMemoryRevision &&
+        (isDirty || providerRevision > durableRevision)) {
       return _persistDraftSnapshotImmediately(w);
     }
     return _conversationsNotifier.persistSnapshotForAttachmentCleanup();
@@ -143,33 +159,16 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
     final convId = w.conversationId;
     if (convId == null || w.editingMessageId != null) return;
     final draftInlineReferences = _draftInlineReferenceSnapshot;
-    final inlineReferenceSignature = _draftInlineReferenceSignature(
-      draftInlineReferences,
-    );
     final draftAttachments = _draftAttachmentSnapshot(w);
-    final attachmentSignature = _draftAttSignature(draftAttachments);
-    if (_lastSavedDraft == _serializedEditorText &&
-        _lastSavedDraftAttSignature.toString() ==
-            attachmentSignature.toString() &&
-        _lastSavedDraftInlineReferenceSignature == inlineReferenceSignature) {
-      return;
-    }
     final textToSave = _serializedEditorText;
     final token = _conversationsNotifier.stageDraftForTeardown(
       convId,
       textToSave,
       draftAttachments: draftAttachments,
       draftInlineReferences: draftInlineReferences,
-      expectedDraftText: _lastSavedDraft,
-      expectedDraftAttachmentSignature: _lastSavedDraftAttSignature.toString(),
-      expectedDraftInlineReferenceSignature:
-          _lastSavedDraftInlineReferenceSignature,
+      expectedDraftRevision: _lastDraftMemoryRevision,
     );
     if (token == null) return;
-    _lastSavedDraft = textToSave;
-    _lastSavedDraftAttSignature = attachmentSignature;
-    _lastSavedDraftInlineReferenceSignature = inlineReferenceSignature;
-
     scheduleMicrotask(() {
       unawaited(
         _conversationsNotifier.flushStagedDraft(convId, token).catchError((
@@ -196,22 +195,26 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
     final inlineReferenceSignature = _draftInlineReferenceSignature(
       draftInlineReferences,
     );
-    final saved = await _conversationsNotifier.saveDraftAndWait(
+    final save = _conversationsNotifier.saveDraftAndWait(
       convId,
       textToSave,
       draftAttachments: draftAttachments,
       draftInlineReferences: draftInlineReferences,
     );
-    if (saved &&
-        mounted &&
-        widget.conversationId == convId &&
-        widget.editingMessageId == null &&
-        _serializedEditorText == textToSave &&
-        _draftAttSignature().toString() == attachmentSignature.toString() &&
-        _draftInlineReferenceSignature() == inlineReferenceSignature) {
-      _lastSavedDraft = textToSave;
-      _lastSavedDraftAttSignature = attachmentSignature;
-      _lastSavedDraftInlineReferenceSignature = inlineReferenceSignature;
+    // saveDraftAndWait updates provider memory synchronously before starting
+    // persistence. Record that ownership now; the Future<bool> below remains
+    // the separate durability acknowledgement.
+    final memoryRevision = _conversationsNotifier.draftRevision(convId);
+    _lastDraftInMemory = textToSave;
+    _lastDraftInMemoryAttSignature = attachmentSignature;
+    _lastDraftInMemoryInlineReferenceSignature = inlineReferenceSignature;
+    _lastDraftMemoryRevision = memoryRevision;
+    // The memory baseline was recorded before the await. The result is only
+    // the durable-storage acknowledgement; there is no state access after it.
+    final saved = await save;
+    if (saved && _lastDraftMemoryRevision == memoryRevision) {
+      _lastDurableDraftConversationId = convId;
+      _lastDurableDraftRevision = memoryRevision;
     }
     return saved;
   }
@@ -474,9 +477,9 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
       _textController.clear();
       // Cancel any pending draft timer in edit mode
       _draftTimer?.cancel();
-      _lastSavedDraft = '';
-      _lastSavedDraftAttSignature = const [];
-      _lastSavedDraftInlineReferenceSignature = '[]';
+      _lastDraftInMemory = '';
+      _lastDraftInMemoryAttSignature = const [];
+      _lastDraftInMemoryInlineReferenceSignature = '[]';
       return;
     }
 
@@ -540,9 +543,10 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
             draftAttachments: const [],
             draftInlineReferences: const [],
           );
-      _lastSavedDraft = '';
-      _lastSavedDraftAttSignature = const [];
-      _lastSavedDraftInlineReferenceSignature = '[]';
+      _lastDraftInMemory = '';
+      _lastDraftInMemoryAttSignature = const [];
+      _lastDraftInMemoryInlineReferenceSignature = '[]';
+      _lastDraftMemoryRevision = _conversationsNotifier.draftRevision(convId);
     }
   }
 

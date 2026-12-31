@@ -1111,6 +1111,25 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     _persist();
   }
 
+  /// Saves a deferred old-conversation snapshot only if that conversation has
+  /// not received another draft mutation since the callback was queued.
+  bool saveDraftIfRevision(
+    String conversationId,
+    int expectedRevision,
+    String draftText, {
+    List<Attachment>? draftAttachments,
+    List<InlineMessageReference>? draftInlineReferences,
+  }) {
+    if (draftRevision(conversationId) != expectedRevision) return false;
+    saveDraft(
+      conversationId,
+      draftText,
+      draftAttachments: draftAttachments,
+      draftInlineReferences: draftInlineReferences,
+    );
+    return true;
+  }
+
   /// Updates the in-memory draft without scheduling a storage write.
   ///
   /// The composer uses this as soon as an attachment enters its pending list
@@ -1147,7 +1166,12 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     List<Attachment>? draftAttachments,
     List<InlineMessageReference>? draftInlineReferences,
   ) {
+    if (!state.any((conversation) => conversation.id == conversationId)) {
+      return;
+    }
     _teardownDrafts.remove(conversationId);
+    _draftRevisionByConversation[conversationId] =
+        draftRevision(conversationId) + 1;
     state = state.map((c) {
       if (c.id != conversationId) return c;
       c.draftText = draftText;

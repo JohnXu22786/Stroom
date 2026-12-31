@@ -1,10 +1,13 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stroom/services/attachment_storage.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/chat/composer/chat_composer_widget.dart';
 import 'package:stroom/providers/chat_stream_provider.dart';
@@ -14,10 +17,17 @@ import 'package:stroom/providers/provider_config.dart';
 Widget _composerApp({
   required Brightness brightness,
   String initialText = '',
+  Future<void> Function()? beforeConversationPersistForTesting,
 }) => ProviderScope(
   overrides: [
     streamingConversationsProvider.overrideWith((ref) => const {}),
-    conversationsProvider.overrideWith((ref) => ConversationsNotifier(ref)),
+    conversationsProvider.overrideWith(
+      (ref) => ConversationsNotifier(
+        ref,
+        beforeConversationPersistForTesting:
+            beforeConversationPersistForTesting,
+      ),
+    ),
     activeConversationIdProvider.overrideWith(
       (ref) => 'refs-test-conversation',
     ),
@@ -146,6 +156,58 @@ void main() {
     expect(await savedDraft(), 'typing @person');
   });
 
+  testWidgets('a delayed lifecycle save does not own later composer input', (
+    tester,
+  ) async {
+    await seedConversation();
+    final releaseWrite = Completer<void>();
+    var delayNextWrite = false;
+    final app = (_composerApp(
+      brightness: Brightness.light,
+      initialText: 'old',
+      beforeConversationPersistForTesting: () async {
+        if (!delayNextWrite) return;
+        delayNextWrite = false;
+        await releaseWrite.future;
+      },
+    ) as ProviderScope).child;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          streamingConversationsProvider.overrideWith((ref) => const {}),
+          activeConversationIdProvider.overrideWith((ref) => conversationId),
+          providerEntriesProvider.overrideWith(
+            (ref) => ProviderEntriesNotifier(),
+          ),
+        ],
+        child: app,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'first text');
+    await tester.pump(const Duration(milliseconds: 10));
+    final composer = tester.state<ChatComposerWidgetState>(
+      find.byType(ChatComposerWidget),
+    );
+    delayNextWrite = true;
+    composer.didChangeAppLifecycleState(AppLifecycleState.paused);
+    await tester.pump();
+
+    await tester.enterText(find.byType(TextField).first, 'latest text');
+    await tester.pump(const Duration(milliseconds: 10));
+    releaseWrite.complete();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 40)),
+    );
+    composer.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    composer.didChangeAppLifecycleState(AppLifecycleState.paused);
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 40)),
+    );
+
+    expect(await savedDraft(), 'latest text');
+  });
+
   testWidgets('page-only teardown persists the latest composer snapshot', (
     tester,
   ) async {
@@ -183,6 +245,70 @@ void main() {
     expect(await savedDraft(), 'page draft @person');
     showComposer.dispose();
   });
+
+  for (final teardown in ['page teardown', 'background']) {
+    testWidgets('typing after importing an attachment survives $teardown', (
+      tester,
+    ) async {
+      await seedConversation();
+      final app = (_composerApp(
+        brightness: Brightness.light,
+        initialText: 'old',
+      ) as ProviderScope).child;
+      final showComposer = ValueNotifier(true);
+      AttachmentStorage.saveFileOverrideForTesting = (fileName, bytes) async =>
+          'attachments/$fileName';
+      addTearDown(() {
+        showComposer.dispose();
+        AttachmentStorage.saveFileOverrideForTesting = null;
+      });
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            streamingConversationsProvider.overrideWith((ref) => const {}),
+            activeConversationIdProvider.overrideWith((ref) => conversationId),
+            providerEntriesProvider.overrideWith(
+              (ref) => ProviderEntriesNotifier(),
+            ),
+          ],
+          child: ValueListenableBuilder<bool>(
+            valueListenable: showComposer,
+            builder: (_, visible, _) => visible ? app : const SizedBox.shrink(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final composer = tester.state<ChatComposerWidgetState>(
+        find.byType(ChatComposerWidget),
+      );
+      await composer.addPendingAttachmentForTesting(
+        'imported.txt',
+        Uint8List.fromList([1, 2, 3]),
+      );
+      await tester.pump();
+      await tester.enterText(find.byType(TextField).first, 'new text');
+      await tester.pump(const Duration(milliseconds: 10));
+
+      if (teardown == 'background') {
+        composer.didChangeAppLifecycleState(AppLifecycleState.paused);
+      } else {
+        showComposer.value = false;
+        await tester.pump();
+      }
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 60)),
+      );
+
+      final prefs = await SharedPreferences.getInstance();
+      final saved =
+          (jsonDecode(prefs.getString('conversations')!) as List).single as Map;
+      expect(saved['draftText'], 'new text');
+      expect(
+        (saved['draftAttachments'] as List).single['fileName'],
+        'imported.txt',
+      );
+    });
+  }
 
   for (final newerDraft in ['newer provider draft', '']) {
     testWidgets(

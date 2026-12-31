@@ -225,14 +225,13 @@ void main() {
         draftAttachments: [attachment],
         draftInlineReferences: [reference],
       );
+      final revision = notifier.draftRevision(conversationId);
       notifier.stageDraftForTeardown(
         conversationId,
         'typing @person',
         draftAttachments: [attachment],
         draftInlineReferences: [reference],
-        expectedDraftText: 'old',
-        expectedDraftAttachmentSignature: '[]',
-        expectedDraftInlineReferenceSignature: '[]',
+        expectedDraftRevision: revision,
       );
       container.dispose();
       await Future<void>.delayed(const Duration(milliseconds: 30));
@@ -318,36 +317,23 @@ void main() {
       );
       final notifier = container.read(conversationsProvider.notifier);
       await notifier.ready;
+      final loadedAttachment = notifier.currentConversations
+          .singleWhere((conversation) => conversation.id == conversationId)
+          .draftAttachments
+          .single;
 
-      notifier.saveDraft(
-        conversationId,
-        'same text',
-        draftAttachments: [newestAttachment],
-      );
-      final oldAttachmentSignature = [
-        jsonEncode([
-          originalAttachment.id,
-          originalAttachment.hash,
-          originalAttachment.fileType,
-          originalAttachment.base64Data?.length,
-          originalAttachment.fileName,
-          originalAttachment.mimeType,
-          originalAttachment.storagePath,
-          originalAttachment.fileSize,
-          originalAttachment.createdAt.toIso8601String(),
-          originalAttachment.thumbnailPath,
-          originalAttachment.missingOriginal,
-          originalAttachment.conversationId,
-        ]),
-      ].toString();
       final staged = notifier.stageDraftForTeardown(
         conversationId,
         'same text',
         draftAttachments: [originalAttachment],
-        expectedDraftText: 'same text',
-        expectedDraftAttachmentSignature: oldAttachmentSignature,
+        expectedDraftRevision: 0,
       );
-      expect(staged, isNull);
+      expect(staged, isNotNull);
+      expect(
+        await notifier.relinkAttachment(loadedAttachment, '/draft/new.txt'),
+        isTrue,
+      );
+      await notifier.flushStagedDraft(conversationId, staged!);
       container.dispose();
       await Future<void>.delayed(const Duration(milliseconds: 30));
 
