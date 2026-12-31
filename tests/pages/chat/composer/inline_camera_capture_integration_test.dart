@@ -106,7 +106,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final photo = Uint8List.fromList(
-      image.encodePng(image.Image(width: 2, height: 2)),
+      image.encodePng(image.Image(width: 3, height: 4)),
     );
     final camera = _FakeCameraSession(
       picture: Future.value(XFile.fromData(photo, name: 'camera.png')),
@@ -189,6 +189,18 @@ class _FakeCameraSession implements InlineCameraSession {
 
   @override
   bool get isInitialized => initialized;
+
+  @override
+  Size? get previewSize => const Size(4, 3);
+
+  @override
+  bool get isPreviewPortrait => true;
+
+  @override
+  bool get frontPreviewAlreadyMirrored => false;
+
+  @override
+  Listenable get previewChanges => Listenable.merge(const []);
 
   @override
   Widget get preview => const ColoredBox(color: Colors.black87);
