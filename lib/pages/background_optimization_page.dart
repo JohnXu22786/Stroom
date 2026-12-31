@@ -55,12 +55,14 @@ class _BackgroundOptimizationPageState
   // ── Desktop: minimize on close ──────────────────────────────────────
   bool _closeMinimizeEnabled = true;
   int _closeMinimizeChangeVersion = 0;
+  bool _trayReadyListenerRegistered = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     if (isDesktopPlatform()) {
+      _trayReadyListenerRegistered = true;
       DesktopAppService.instance.trayReady.addListener(_onTrayReadyChanged);
     }
     _detectPlatform();
@@ -84,7 +86,10 @@ class _BackgroundOptimizationPageState
 
   @override
   void dispose() {
-    DesktopAppService.instance.trayReady.removeListener(_onTrayReadyChanged);
+    if (_trayReadyListenerRegistered) {
+      DesktopAppService.instance.trayReady.removeListener(_onTrayReadyChanged);
+      _trayReadyListenerRegistered = false;
+    }
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
