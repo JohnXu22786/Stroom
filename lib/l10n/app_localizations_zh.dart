@@ -12202,7 +12202,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get skillNameLabel => '名称';
 
   @override
-  String get skillDescriptionLabel => '描述（可选）';
+  String get skillDescriptionLabel => '描述';
+
+  @override
+  String get skillDescriptionRequired => '描述为必填项。';
 
   @override
   String get skillInstructionsLabel => '指令';
@@ -24789,7 +24792,10 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get skillNameLabel => '名称';
 
   @override
-  String get skillDescriptionLabel => '描述（可选）';
+  String get skillDescriptionLabel => '描述';
+
+  @override
+  String get skillDescriptionRequired => '描述为必填项。';
 
   @override
   String get skillInstructionsLabel => '指令';

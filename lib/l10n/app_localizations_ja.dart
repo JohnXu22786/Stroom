@@ -12530,7 +12530,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get skillNameLabel => '名前';
 
   @override
-  String get skillDescriptionLabel => '説明（任意）';
+  String get skillDescriptionLabel => '説明';
+
+  @override
+  String get skillDescriptionRequired => '説明は必須です。';
 
   @override
   String get skillInstructionsLabel => '指示';
@@ -25445,7 +25448,10 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get skillNameLabel => '名前';
 
   @override
-  String get skillDescriptionLabel => '説明（任意）';
+  String get skillDescriptionLabel => '説明';
+
+  @override
+  String get skillDescriptionRequired => '説明は必須です。';
 
   @override
   String get skillInstructionsLabel => '指示';

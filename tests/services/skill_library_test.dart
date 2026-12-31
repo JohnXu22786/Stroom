@@ -55,6 +55,7 @@ void main() {
     await expectLater(
       library.create(
         name: 'paper review',
+        description: 'paper review skill fixture.',
         body: 'Duplicate names are rejected.',
       ),
       throwsStateError,
@@ -62,6 +63,41 @@ void main() {
     await library.delete(updated.id);
     expect((await library.list()).single.id, copy.id);
   });
+
+  test(
+    'skill descriptions are required for create, update, and import',
+    () async {
+      final library = SkillLibrary.instance;
+      await expectLater(
+        library.create(
+          name: 'No description',
+          description: '  ',
+          body: 'Instructions.',
+        ),
+        throwsArgumentError,
+      );
+      final skill = await library.create(
+        name: 'Documented',
+        description: 'A required summary.',
+        body: 'Instructions.',
+      );
+      await expectLater(
+        library.update(
+          skill.id,
+          name: skill.name,
+          description: '  ',
+          body: skill.body,
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => SkillLibrary.parseSkillMarkdown(
+          '---\nname: Missing description\n---\n\nInstructions.',
+        ),
+        throwsFormatException,
+      );
+    },
+  );
 
   test('legacy skill records keep their explicit assistant bindings', () {
     final restored = LocalSkill.fromMap({
@@ -74,6 +110,22 @@ void main() {
 
     expect(restored.defaultAllAssistants, isFalse);
     expect(restored.toMap().containsKey('defaultAllAssistants'), isFalse);
+  });
+
+  test('legacy skills with blank descriptions remain readable and restorable', () async {
+    const raw =
+        '{"version":1,"skills":[{"id":"legacy-skill","name":"Legacy skill","description":"","body":"Existing instructions","revision":1}]}';
+    // ignore: invalid_use_of_visible_for_testing_member
+    SharedPreferences.setMockInitialValues({
+      'local_skill_library_v1': raw,
+      'local_skill_library_backup_legacy': raw,
+    });
+
+    expect((await SkillLibrary.instance.list()).single.description, isEmpty);
+    await SkillLibrary.instance.restoreBackup(
+      'local_skill_library_backup_legacy',
+    );
+    expect((await SkillLibrary.instance.list()).single.name, 'Legacy skill');
   });
 
   test(
@@ -123,9 +175,15 @@ echo unsafe
       final library = SkillLibrary.instance;
       final original = await library.create(
         name: 'First',
+        description: 'First skill fixture.',
         body: 'Original body.',
       );
-      await library.update(original.id, name: 'Changed', body: 'Updated body.');
+      await library.update(
+        original.id,
+        name: 'Changed',
+        description: 'Changed skill fixture.',
+        body: 'Updated body.',
+      );
       final backups = await library.backupKeys();
       expect(backups, hasLength(1));
       expect((await library.readBackup(backups.single)).single.name, 'First');
@@ -193,14 +251,22 @@ echo unsafe
   });
 
   testWidgets('skill writes complete in a widget test zone', (tester) async {
-    await SkillLibrary.instance.create(name: 'Zone one', body: 'First.');
+    await SkillLibrary.instance.create(
+      name: 'Zone one',
+      description: 'Zone one skill fixture.',
+      body: 'First.',
+    );
     expect((await SkillLibrary.instance.list()).single.name, 'Zone one');
   }, timeout: const Timeout(Duration(seconds: 10)));
 
   testWidgets('skill writes continue in the next widget test zone', (
     tester,
   ) async {
-    await SkillLibrary.instance.create(name: 'Zone two', body: 'Second.');
+    await SkillLibrary.instance.create(
+      name: 'Zone two',
+      description: 'Zone two skill fixture.',
+      body: 'Second.',
+    );
     expect((await SkillLibrary.instance.list()).single.name, 'Zone two');
   }, timeout: const Timeout(Duration(seconds: 10)));
 }

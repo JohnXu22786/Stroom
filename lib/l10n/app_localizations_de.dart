@@ -13043,7 +13043,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get skillNameLabel => 'Name';
 
   @override
-  String get skillDescriptionLabel => 'Beschreibung (optional)';
+  String get skillDescriptionLabel => 'Beschreibung';
+
+  @override
+  String get skillDescriptionRequired => 'Eine Beschreibung ist erforderlich.';
 
   @override
   String get skillInstructionsLabel => 'Anweisungen';
@@ -26497,7 +26500,10 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   String get skillNameLabel => 'Name';
 
   @override
-  String get skillDescriptionLabel => 'Beschreibung (optional)';
+  String get skillDescriptionLabel => 'Beschreibung';
+
+  @override
+  String get skillDescriptionRequired => 'Eine Beschreibung ist erforderlich.';
 
   @override
   String get skillInstructionsLabel => 'Anweisungen';

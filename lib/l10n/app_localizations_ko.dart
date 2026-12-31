@@ -12521,7 +12521,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get skillNameLabel => '이름';
 
   @override
-  String get skillDescriptionLabel => '설명(선택)';
+  String get skillDescriptionLabel => '설명';
+
+  @override
+  String get skillDescriptionRequired => '설명은 필수입니다.';
 
   @override
   String get skillInstructionsLabel => '지침';
@@ -25428,7 +25431,10 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get skillNameLabel => '이름';
 
   @override
-  String get skillDescriptionLabel => '설명(선택)';
+  String get skillDescriptionLabel => '설명';
+
+  @override
+  String get skillDescriptionRequired => '설명은 필수입니다.';
 
   @override
   String get skillInstructionsLabel => '지침';
