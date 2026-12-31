@@ -95,17 +95,15 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
         _lastSavedDraftInlineReferenceSignature == inlineReferenceSignature) {
       return;
     }
-    final textToSave = _serializedEditorText;
-    final draftAttachments = _draftAttachmentSnapshot();
-    _conversationsNotifier.saveDraft(
-      convId,
-      textToSave,
-      draftAttachments: draftAttachments,
-      draftInlineReferences: draftInlineReferences,
+    unawaited(
+      _persistDraftSnapshotImmediately(w).then((saved) {
+        if (!saved) {
+          debugPrint('[ChatComposer] debounced draft save failed');
+        }
+      }).catchError((Object e) {
+        debugPrint('[ChatComposer] debounced draft save failed: $e');
+      }),
     );
-    _lastSavedDraft = textToSave;
-    _lastSavedDraftAttSignature = _draftAttSignature(draftAttachments);
-    _lastSavedDraftInlineReferenceSignature = inlineReferenceSignature;
   }
 
   /// Persist the latest provider-owned snapshot when the app backgrounds.

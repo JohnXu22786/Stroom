@@ -6,8 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
-import 'package:stroom/models/chat_message.dart';
-import 'package:stroom/models/tool_call.dart';
 import 'package:stroom/pages/chat/composer/chat_composer_widget.dart';
 import 'package:stroom/providers/chat_stream_provider.dart';
 import 'package:stroom/providers/conversation_provider.dart';
@@ -168,7 +166,7 @@ void main() {
         ],
         child: ValueListenableBuilder<bool>(
           valueListenable: showComposer,
-          builder: (_, visible, __) => visible ? app : const SizedBox.shrink(),
+          builder: (_, visible, _) => visible ? app : const SizedBox.shrink(),
         ),
       ),
     );
