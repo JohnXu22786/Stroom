@@ -218,7 +218,7 @@ void main() {
       await tester.tap(
         find.byKey(const ValueKey('island-feedback-close')),
       );
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.textContaining(savedPrefix), findsNothing);
       pickerFailure =
           PlatformException(code: 'test', message: 'export picker detail');
