@@ -24,8 +24,9 @@ class _HomeDestinationIcon extends StatelessWidget {
       width: 24,
       height: 24,
       colorFilter: ColorFilter.mode(
-          selected ? colors.onSurface : colors.onSurfaceVariant,
-          BlendMode.srcIn),
+        selected ? colors.onSurface : colors.onSurfaceVariant,
+        BlendMode.srcIn,
+      ),
       excludeFromSemantics: true,
     );
     return AnimatedContainer(
@@ -48,68 +49,102 @@ class _HomeDestinationIcon extends StatelessWidget {
 /// Icon-only bottom navigation with regular and filled destination designs.
 class _HomeBottomNavigationBar extends StatelessWidget {
   const _HomeBottomNavigationBar({
+    required this.blocker,
     required this.selectedIndex,
     required this.labels,
     required this.onDestinationSelected,
   });
 
+  final ValueListenable<HomeNavigationTapBlocker?> blocker;
   final int selectedIndex;
   final List<String> labels;
   final ValueChanged<int> onDestinationSelected;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Theme.of(context).scaffoldBackgroundColor,
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 56,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final maxWidth =
-                  _homeBottomNavigationMaxWidth(constraints.maxWidth);
-              return Center(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: maxWidth),
-                  child: Semantics(
-                    key: const ValueKey('home-bottom-navigation'),
-                    role: SemanticsRole.tabBar,
-                    explicitChildNodes: true,
-                    container: true,
-                    child: Row(
-                      children: [
-                        for (var index = 0; index < labels.length; index++)
-                          Expanded(
-                            child: Semantics(
-                              role: SemanticsRole.tab,
-                              label: labels[index],
-                              selected: selectedIndex == index,
-                              button: true,
-                              onTap: () => onDestinationSelected(index),
-                              excludeSemantics: true,
-                              child: InkResponse(
-                                containedInkWell: false,
-                                highlightShape: BoxShape.circle,
-                                highlightColor: Colors.transparent,
-                                radius: 36,
+    return ValueListenableBuilder<HomeNavigationTapBlocker?>(
+      valueListenable: blocker,
+      builder: (context, activeBlocker, child) => Stack(
+        fit: StackFit.passthrough,
+        children: [
+          ExcludeFocus(
+            excluding: activeBlocker != null,
+            child: ExcludeSemantics(
+              excluding: activeBlocker != null,
+              child: child!,
+            ),
+          ),
+          if (activeBlocker != null)
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onHorizontalDragEnd: activeBlocker.onSwipeDismiss == null
+                    ? null
+                    : (_) => activeBlocker.onSwipeDismiss!(),
+                child: ModalBarrier(
+                  key: const ValueKey('home-navigation-blocker'),
+                  color: activeBlocker.scrimColor,
+                  dismissible: true,
+                  onDismiss: activeBlocker.onDismiss,
+                  semanticsLabel: activeBlocker.label,
+                ),
+              ),
+            ),
+        ],
+      ),
+      child: Material(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            height: 56,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final maxWidth = _homeBottomNavigationMaxWidth(
+                  constraints.maxWidth,
+                );
+                return Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: maxWidth),
+                    child: Semantics(
+                      key: const ValueKey('home-bottom-navigation'),
+                      role: SemanticsRole.tabBar,
+                      explicitChildNodes: true,
+                      container: true,
+                      child: Row(
+                        children: [
+                          for (var index = 0; index < labels.length; index++)
+                            Expanded(
+                              child: Semantics(
+                                role: SemanticsRole.tab,
+                                label: labels[index],
+                                selected: selectedIndex == index,
+                                button: true,
                                 onTap: () => onDestinationSelected(index),
-                                child: Center(
-                                  child: _HomeDestinationIcon(
-                                    page: AppPage.values[index],
-                                    selected: selectedIndex == index,
-                                    compact: true,
+                                excludeSemantics: true,
+                                child: InkResponse(
+                                  containedInkWell: false,
+                                  highlightShape: BoxShape.circle,
+                                  highlightColor: Colors.transparent,
+                                  radius: 36,
+                                  onTap: () => onDestinationSelected(index),
+                                  child: Center(
+                                    child: _HomeDestinationIcon(
+                                      page: AppPage.values[index],
+                                      selected: selectedIndex == index,
+                                      compact: true,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -186,13 +221,9 @@ extension _HomePageNavigationExt on _HomePageState {
       scrollable: true,
       useIndicator: false,
       backgroundColor: colors.surface,
-      selectedLabelTextStyle: Theme.of(context)
-          .textTheme
-          .labelMedium
+      selectedLabelTextStyle: Theme.of(context).textTheme.labelMedium
           ?.copyWith(color: colors.onSurface),
-      unselectedLabelTextStyle: Theme.of(context)
-          .textTheme
-          .labelMedium
+      unselectedLabelTextStyle: Theme.of(context).textTheme.labelMedium
           ?.copyWith(color: colors.onSurfaceVariant),
       selectedIndex: selectedPage.index,
       onDestinationSelected: _selectDestination,
@@ -201,7 +232,9 @@ extension _HomePageNavigationExt on _HomePageState {
         for (final page in AppPage.values)
           NavigationRailDestination(
             icon: _HomeDestinationIcon(
-                page: page, selected: page == selectedPage),
+              page: page,
+              selected: page == selectedPage,
+            ),
             label: _buildNavigationLabel(page),
           ),
       ],
@@ -210,6 +243,7 @@ extension _HomePageNavigationExt on _HomePageState {
 
   Widget _buildBottomNavigationBar(BuildContext context) {
     return _HomeBottomNavigationBar(
+      blocker: _navigationModalController.active,
       selectedIndex: ref.watch(selectedPageProvider).index,
       labels: AppPage.values.map(_getPageTitle).toList(),
       onDestinationSelected: _selectDestination,
@@ -224,8 +258,9 @@ extension _HomePageNavigationExt on _HomePageState {
       // The rail gets unbounded width from the shell Row. Keep scaled
       // translations from squeezing the active page out of the viewport.
       child: ConstrainedBox(
-        constraints:
-            BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width / 3),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width / 3,
+        ),
         child: ConstrainedText(
           title,
           maxLines: 1,
@@ -298,7 +333,8 @@ extension _HomePageNavigationExt on _HomePageState {
     switch (page) {
       case AppPage.home:
         return TickerMode(
-          enabled: ref.read(selectedPageProvider) == AppPage.home &&
+          enabled:
+              ref.read(selectedPageProvider) == AppPage.home &&
               TickerMode.of(context),
           child: _buildHomeContent(),
         );

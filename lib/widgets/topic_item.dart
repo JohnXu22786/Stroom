@@ -245,6 +245,7 @@ class TopicItem extends ConsumerWidget {
                           onPressed: onPinToggle,
                         ),
                         PopupMenuButton<String>(
+                        useRootNavigator: true,
                           icon: Icon(
                             Icons.more_vert,
                             size: 18,

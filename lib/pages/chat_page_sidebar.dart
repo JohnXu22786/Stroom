@@ -17,6 +17,27 @@ Conversation? _assistantTopic(List<Conversation> all, String assistantId,
 extension _ChatNavigation on _ChatPageState {
   void _closeDrawer() => _shellKey.currentState?.closeDrawer();
 
+  void _setDrawerBottomNavigationBarrier(bool open) {
+    if (!open) {
+      _drawerNavigationController?.unregister(this);
+      _drawerNavigationController = null;
+      return;
+    }
+    if (!mounted) return;
+    final controller = HomeNavigationModalScope.maybeOf(context);
+    if (controller == null) return;
+    _drawerNavigationController = controller;
+    controller.register(
+      this,
+      HomeNavigationTapBlocker(
+        label: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+        onDismiss: _closeDrawer,
+        scrimColor: Colors.black54,
+        onSwipeDismiss: _closeDrawer,
+      ),
+    );
+  }
+
   Future<void> _newTopic(Assistant? assistant) async {
     final request = ++_switchRequest;
     final admission = _savingUserMessage;
@@ -98,14 +119,13 @@ extension _ChatNavigation on _ChatPageState {
       final compact = constraints.maxWidth < 640;
       final previousCompact = _lastCompactSidebarLayout;
       _lastCompactSidebarLayout = compact;
-      if (previousCompact == true && !compact && _compactSidebarShowsNames.value) {
+      if (previousCompact == true && !compact) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted ||
-              _lastCompactSidebarLayout != false ||
-              !_compactSidebarShowsNames.value) {
-            return;
+          if (!mounted || _lastCompactSidebarLayout != false) return;
+          _setDrawerBottomNavigationBarrier(false);
+          if (_compactSidebarShowsNames.value) {
+            _compactSidebarShowsNames.value = false;
           }
-          _compactSidebarShowsNames.value = false;
         });
       }
       final panelWidth = (constraints.maxWidth - 32).clamp(200.0, 340.0);
@@ -193,6 +213,7 @@ extension _ChatNavigation on _ChatPageState {
         // Retry the visibility probe once it closes on the same topic.
         onDrawerChanged: (open) {
           if (!mounted) return;
+          _setDrawerBottomNavigationBarrier(open);
           if (!open) _compactSidebarShowsNames.value = false;
           if (!open && _pendingReplyRead != null) setState(() {});
         },

@@ -99,6 +99,7 @@ extension _ChatPageAttachmentsExt on _ChatPageState {
     if (viewportWidth >= 600) {
       showDialog<void>(
         context: context,
+        useRootNavigator: true,
         barrierColor: Theme.of(context).colorScheme.scrim
             .withValues(alpha: 0.23),
         builder: (dialogContext) => Dialog(
@@ -119,6 +120,7 @@ extension _ChatPageAttachmentsExt on _ChatPageState {
       final viewport = MediaQuery.sizeOf(context);
       showModalBottomSheet<void>(
         context: context,
+        useRootNavigator: true,
         constraints: BoxConstraints(
           maxWidth: double.infinity,
           maxHeight: (viewport.height * 0.8).clamp(0.0, 640.0).toDouble(),
@@ -330,6 +332,7 @@ extension _ChatPageAttachmentsExt on _ChatPageState {
     }
     showDialog(
       context: context,
+      useRootNavigator: true,
       builder: (ctx) => Dialog(
         insetPadding: const EdgeInsets.all(16),
         child: Column(
