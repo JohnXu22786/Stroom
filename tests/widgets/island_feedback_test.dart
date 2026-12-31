@@ -59,6 +59,9 @@ void main() {
 
     await tester.pump(const Duration(milliseconds: 180));
     expect(tester.getSize(surface).width, greaterThan(midEntryWidth));
+    expect(tester.getCenter(find.text('Imported image')).dy,
+        closeTo(tester.getCenter(surface).dy, 1));
+    expect(tester.getSize(surface).height, 48);
   });
 
   testWidgets('runs an action once and removes the surface', (tester) async {
@@ -206,6 +209,7 @@ void main() {
       duration: const Duration(seconds: 30),
     );
     for (var index = 0; index < 120; index++) {
+      if (index == 60) await tester.pump(const Duration(seconds: 3));
       IslandFeedback.showText(
         caller,
         'Image imported again',
@@ -216,9 +220,9 @@ void main() {
       );
     }
     await tester.pump();
-    expect(find.text('Imported 99 images'), findsOneWidget);
+    expect(find.text('Imported 121 images'), findsOneWidget);
 
-    await tester.pump(const Duration(seconds: 6));
+    await tester.pump(const Duration(seconds: 3));
     IslandFeedback.showText(
       caller,
       'Image imported later',
@@ -230,7 +234,7 @@ void main() {
     bounded.dismiss();
     await tester.pump();
     expect(find.text('Image imported later'), findsOneWidget);
-    expect(find.text('Imported 100 images'), findsNothing);
+    expect(find.text('Imported 122 images'), findsNothing);
   });
 
   testWidgets('merging visible feedback refreshes its dwell and status', (
@@ -515,7 +519,8 @@ void main() {
     tester.view.physicalSize = const Size(160, 200);
     tester.view.padding = const FakeViewPadding(left: 10, right: 10);
     addTearDown(tester.view.resetPadding);
-    final safeInsetFeedback = IslandFeedback.showText(caller, 'Image imported.');
+    final safeInsetFeedback =
+        IslandFeedback.showText(caller, 'Image imported.');
     await tester.pump();
     expect(find.byKey(const ValueKey('island-feedback-surface')), findsNothing);
     expect(tester.takeException(), isNull);

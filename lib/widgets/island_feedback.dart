@@ -91,16 +91,17 @@ class IslandFeedback {
     String? actionLabel,
     VoidCallback? onAction,
     Duration? duration,
-  }) => capture(context).showText(
-    message,
-    kind: kind,
-    mergeKey: mergeKey,
-    batchCount: batchCount,
-    batchMessageBuilder: batchMessageBuilder,
-    actionLabel: actionLabel,
-    onAction: onAction,
-    duration: duration,
-  );
+  }) =>
+      capture(context).showText(
+        message,
+        kind: kind,
+        mergeKey: mergeKey,
+        batchCount: batchCount,
+        batchMessageBuilder: batchMessageBuilder,
+        actionLabel: actionLabel,
+        onAction: onAction,
+        duration: duration,
+      );
 }
 
 /// A root-Navigator-bound feedback API safe to retain across async work.
@@ -123,8 +124,7 @@ class IslandFeedbackScope {
     if (navigator == null || !navigator.mounted || overlay == null) {
       return const IslandFeedbackHandle._(null, 0);
     }
-    final host =
-        IslandFeedback._hosts[navigator] ??
+    final host = IslandFeedback._hosts[navigator] ??
         (IslandFeedback._hosts[navigator] = _FeedbackHost(navigator, overlay));
     return host.show(
       _FeedbackItem(
@@ -149,16 +149,17 @@ class IslandFeedbackScope {
     String? actionLabel,
     VoidCallback? onAction,
     Duration? duration,
-  }) => show(
-    content: Text(message),
-    kind: kind,
-    mergeKey: mergeKey,
-    batchCount: batchCount,
-    batchMessageBuilder: batchMessageBuilder,
-    actionLabel: actionLabel,
-    onAction: onAction,
-    duration: duration,
-  );
+  }) =>
+      show(
+        content: Text(message),
+        kind: kind,
+        mergeKey: mergeKey,
+        batchCount: batchCount,
+        batchMessageBuilder: batchMessageBuilder,
+        actionLabel: actionLabel,
+        onAction: onAction,
+        duration: duration,
+      );
 }
 
 enum IslandFeedbackKind { success, info, warning, error }
@@ -215,7 +216,6 @@ class _FeedbackHost {
   bool _deferred = false;
 
   static const _routineMaxAge = Duration(seconds: 5);
-  static const _batchCountLimit = 99;
 
   void attach(void Function(bool) onChanged) {
     _onChanged = onChanged;
@@ -290,15 +290,15 @@ class _FeedbackHost {
     final compatible = item.mergeKey == null
         ? null
         : _queue
-              .where(
-                (queued) =>
-                    queued.mergeKey == item.mergeKey &&
-                    _isRoutine(queued) &&
-                    _isRoutine(item) &&
-                    queued.kind == item.kind &&
-                    queued.mergeWindowOpen,
-              )
-              .firstOrNull;
+            .where(
+              (queued) =>
+                  queued.mergeKey == item.mergeKey &&
+                  _isRoutine(queued) &&
+                  _isRoutine(item) &&
+                  queued.kind == item.kind &&
+                  queued.mergeWindowOpen,
+            )
+            .firstOrNull;
     if (compatible != null) {
       _replace(compatible, item, countCompatibleBatch: true);
       item.id = compatible.id;
@@ -331,7 +331,7 @@ class _FeedbackHost {
       }
     }
     if (item.batchMessageBuilder != null && item.batchCount != null) {
-      item.batchCount = item.batchCount!.clamp(1, _batchCountLimit).toInt();
+      item.batchCount = math.max(1, item.batchCount!);
     }
     _ensureEntry();
     _entry?.markNeedsBuild();
@@ -351,8 +351,7 @@ class _FeedbackHost {
     _FeedbackItem incoming, {
     bool countCompatibleBatch = false,
   }) {
-    final canCount =
-        countCompatibleBatch &&
+    final canCount = countCompatibleBatch &&
         existing.batchMessageBuilder != null &&
         incoming.batchMessageBuilder != null;
     existing.content = incoming.content;
@@ -363,13 +362,10 @@ class _FeedbackHost {
     existing.batchMessageBuilder = incoming.batchMessageBuilder;
     if (canCount) {
       existing.batchCount =
-          ((existing.batchCount ?? 1) + (incoming.batchCount ?? 1))
-              .clamp(1, _batchCountLimit)
-              .toInt();
+          (existing.batchCount ?? 1) + math.max(1, incoming.batchCount ?? 1);
     } else {
-      existing.batchCount = incoming.batchMessageBuilder == null
-          ? null
-          : incoming.batchCount;
+      existing.batchCount =
+          incoming.batchMessageBuilder == null ? null : incoming.batchCount;
     }
     existing.revision++;
     existing.pausedRemaining = null;
@@ -377,9 +373,8 @@ class _FeedbackHost {
   }
 
   void _scheduleRoutineTimers(_FeedbackItem item) {
-    item.burstTimer?.cancel();
     item.mergeWindowOpen = _isRoutine(item);
-    if (item.mergeWindowOpen) {
+    if (item.mergeWindowOpen && item.burstTimer == null) {
       item.burstTimer = Timer(_routineMaxAge, () {
         item.mergeWindowOpen = false;
         item.burstTimer = null;
@@ -656,12 +651,12 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
     final dwell = item.actionLabel == null
         ? _dwell(item)
         : (_dwell(item) < const Duration(seconds: 5)
-              ? const Duration(seconds: 5)
-              : _dwell(item));
+            ? const Duration(seconds: 5)
+            : _dwell(item));
     final accessibleDwell = MediaQuery.accessibleNavigationOf(context)
         ? (dwell < const Duration(seconds: 10)
-              ? const Duration(seconds: 10)
-              : dwell)
+            ? const Duration(seconds: 10)
+            : dwell)
         : dwell;
     final remaining = item.pausedRemaining;
     item.pausedRemaining = null;
@@ -669,7 +664,7 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
       item,
       remaining == null
           ? accessibleDwell +
-                (restartedEntrance ? _entryDuration : Duration.zero)
+              (restartedEntrance ? _entryDuration : Duration.zero)
           : remaining + (restartedEntrance ? _entryDuration : Duration.zero),
     );
   }
@@ -737,20 +732,20 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
     final hasAction = item.actionLabel != null && item.onAction != null;
     final maximumWidth = math.max(
       0.0,
-      media.size.width - media.padding.horizontal * 2 - 24,
+      media.size.width - media.padding.horizontal - 24,
     );
-    if (maximumWidth < 102) return const SizedBox.shrink();
+    if (maximumWidth < 128) return const SizedBox.shrink();
     final availableHeight = math.max(
       0.0,
       media.size.height - media.padding.vertical - 4,
     );
     if (availableHeight < 48) return const SizedBox.shrink();
     final maximumHeight = math.min(320.0, availableHeight);
-    final verticalPadding = maximumHeight < 108 ? 0.0 : 6.0;
+    final verticalPadding = hasAction && maximumHeight >= 108 ? 4.0 : 0.0;
     return Positioned(
       top: media.padding.top + 4,
-      left: media.padding.left + 12,
-      right: media.padding.right + 12,
+      left: 12,
+      right: 12,
       child: SafeArea(
         top: false,
         bottom: false,
@@ -791,13 +786,12 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
                     child: LayoutBuilder(
                       builder: (context, constraints) {
                         final largeText = media.textScaler.scale(1) >= 1.25;
-                        final stackedAction =
-                            hasAction &&
+                        final stackedAction = hasAction &&
                             (constraints.maxWidth < 360 || largeText);
                         final verticalGap =
                             stackedAction && constraints.maxHeight >= 100
-                            ? 4.0
-                            : 0.0;
+                                ? 4.0
+                                : 0.0;
                         final actionMaxHeight = stackedAction
                             ? math.min(
                                 108.0,
@@ -821,15 +815,18 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
                           ),
                           child: SingleChildScrollView(
                             primary: false,
+                            padding: const EdgeInsets.symmetric(vertical: 6),
                             child: DefaultTextStyle(
-                              style: Theme.of(context).textTheme.bodyMedium!
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium!
                                   .copyWith(color: scheme.onSurface),
                               child: text == null ? item.content : Text(text),
                             ),
                           ),
                         );
-                        final indicator =
-                            item.kind == IslandFeedbackKind.success ||
+                        final indicator = item.kind ==
+                                    IslandFeedbackKind.success ||
                                 item.kind == IslandFeedbackKind.error
                             ? TweenAnimationBuilder<double>(
                                 key: ValueKey((item.kind, item.revision)),
@@ -900,12 +897,9 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
                             : null;
                         final messageRow = Row(
                           mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            Padding(
-                              padding: const EdgeInsets.only(top: 3),
-                              child: indicator,
-                            ),
+                            indicator,
                             const SizedBox(width: 8),
                             Flexible(child: message),
                             if (action != null && !stackedAction) action,
@@ -974,12 +968,12 @@ class _FeedbackStatusPainter extends CustomPainter {
     );
     final path = success
         ? (Path()
-            ..moveTo(7, 12)
-            ..lineTo(10.5, 15.5)
-            ..lineTo(17, 8.5))
+          ..moveTo(7, 12)
+          ..lineTo(10.5, 15.5)
+          ..lineTo(17, 8.5))
         : (Path()
-            ..moveTo(12, 7)
-            ..lineTo(12, 13));
+          ..moveTo(12, 7)
+          ..lineTo(12, 13));
     final metric = path.computeMetrics().first;
     canvas.drawPath(
       metric.extractPath(

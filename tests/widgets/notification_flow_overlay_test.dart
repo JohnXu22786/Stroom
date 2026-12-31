@@ -294,7 +294,8 @@ void main() {
     expect(find.text('Latest confirmation'), findsOneWidget);
   });
 
-  testWidgets('errors remove interrupted routine feedback and preserve actions', (
+  testWidgets('errors remove interrupted routine feedback and preserve actions',
+      (
     tester,
   ) async {
     await _pumpOverlay(tester, disableAnimations: true);
