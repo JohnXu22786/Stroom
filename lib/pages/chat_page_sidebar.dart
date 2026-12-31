@@ -4,8 +4,12 @@ part of 'chat_page.dart';
 
 // The expanded assistant list previews exactly the topic a tap will open.
 // Reading a topic does not change its modification date.
-Conversation? _assistantTopic(List<Conversation> all, String assistantId,
-    SharedPreferences? prefs, String? active) {
+Conversation? _assistantTopic(
+  List<Conversation> all,
+  String assistantId,
+  SharedPreferences? prefs,
+  String? active,
+) {
   final saved = prefs?.getString('chat_last_topic_$assistantId');
   // Background tasks can add topics without opening them. Never guess the
   // last open topic from list order when the saved one is absent or gone.
@@ -55,8 +59,10 @@ extension _ChatNavigation on _ChatPageState {
       RootRouteVisibilityScope.of(context) &&
       ModalRoute.isCurrentOf(context) == true;
 
-  Future<void> _switchAssistant(Assistant assistant,
-      {bool automatic = false}) async {
+  Future<void> _switchAssistant(
+    Assistant assistant, {
+    bool automatic = false,
+  }) async {
     final request = ++_switchRequest;
     final previous = ref.read(activeConversationIdProvider);
     await ref.read(conversationsProvider.notifier).ready;
@@ -91,10 +97,9 @@ extension _ChatNavigation on _ChatPageState {
     if (!mounted || request != _switchRequest) return;
     _closeDrawer();
     ref.read(selectedAssistantIdProvider.notifier).state = assistant?.id;
-    ref.read(conversationsProvider.notifier).selectConversation(
-          topic.id,
-          bindIfUnassigned: assistant?.id,
-        );
+    ref
+        .read(conversationsProvider.notifier)
+        .selectConversation(topic.id, bindIfUnassigned: assistant?.id);
     if (!mounted ||
         request != _switchRequest ||
         ref.read(activeConversationIdProvider) != topic.id) {
@@ -115,122 +120,140 @@ extension _ChatNavigation on _ChatPageState {
 
   Widget _buildChatShell(Widget page, Assistant? assistant) {
     final cs = Theme.of(context).colorScheme;
-    return LayoutBuilder(builder: (context, constraints) {
-      final compact = constraints.maxWidth < 640;
-      final previousCompact = _lastCompactSidebarLayout;
-      _lastCompactSidebarLayout = compact;
-      if (previousCompact == true && !compact) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted || _lastCompactSidebarLayout != false) return;
-          _setDrawerBottomNavigationBarrier(false);
-          if (_compactSidebarShowsNames.value) {
-            _compactSidebarShowsNames.value = false;
-          }
-        });
-      }
-      final panelWidth = (constraints.maxWidth - 32).clamp(200.0, 340.0);
-      Widget sidebar({bool expanded = false}) {
-        final child = _ChatSidebar(
-          compact: compact,
-          topicWidth: (constraints.maxWidth * .28).clamp(220.0, 280.0),
-          compactShowNames: expanded,
-          compactDrawerWidth: panelWidth,
-          onNamesChanged: (visible) =>
-              _compactSidebarShowsNames.value = visible,
-          assistant: assistant,
-          onAssistant: _switchAssistant,
-          onPreview: (visible) {
-            _assistantPreviewVisible = visible;
-            if (visible || _pendingReplyRead == null) return;
-            // A preview may close while its sidebar is being removed. Retry
-            // the visibility probe after the new layout or topic is ready.
-            scheduleMicrotask(() {
-              if (mounted &&
-                  !_assistantPreviewVisible &&
-                  _pendingReplyRead != null) {
-                setState(() {});
-              }
-            });
-          },
-          onCreate: () => showCreateAssistantDialog(
-            this.context,
-            ref,
-            onCreated: (created) => _switchAssistant(created),
-          ),
-          onMarket: () => showBuiltInPromptSelector(this.context, ref),
-          onEdit: (a) => showAssistantFullEditDialog(this.context, ref, a),
-          onDeleteAssistant: (a) =>
-              showDeleteAssistantConfirmation(
-                  this.context, ref, a),
-          onTopic: (topic) async {
-            final request = ++_switchRequest;
-            final admission = _savingUserMessage;
-            if (admission != null) await admission.future;
-            if (!mounted || request != _switchRequest) return;
-            _closeDrawer();
-            ref.read(selectedAssistantIdProvider.notifier).state =
-                assistant?.id;
-            ref
-                .read(conversationsProvider.notifier)
-                .selectConversation(topic.id, bindIfUnassigned: assistant?.id);
-          },
-          onSearchTopic: (topic) => _searchTopic(topic, assistant),
-          onRenameTopic: _showRenameConversationDialog,
-          onDeleteTopic: _confirmDeleteConversation,
-          onNew: () => _newTopic(assistant),
-          onClose: compact
-              ? _closeDrawer
-              : () => setState(() => _sidebarVisible = false),
-          manageTopics: () async {
-            final admission = _savingUserMessage;
-            if (admission != null) await admission.future;
-            if (!context.mounted) return;
-            _closeDrawer();
-            ref.read(selectedAssistantIdProvider.notifier).state =
-                assistant?.id;
-            Navigator.push(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 640;
+        final previousCompact = _lastCompactSidebarLayout;
+        _lastCompactSidebarLayout = compact;
+        if (previousCompact == true && !compact) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted || _lastCompactSidebarLayout != false) return;
+            _setDrawerBottomNavigationBarrier(false);
+            if (_compactSidebarShowsNames.value) {
+              _compactSidebarShowsNames.value = false;
+            }
+          });
+        }
+        final panelWidth = (constraints.maxWidth - 32).clamp(200.0, 340.0);
+        final wideSidebarWidth =
+            64.0 + (constraints.maxWidth * .28).clamp(220.0, 280.0);
+        Widget sidebar({bool expanded = false}) {
+          final child = _ChatSidebar(
+            compact: compact,
+            topicWidth: (constraints.maxWidth * .28).clamp(220.0, 280.0),
+            compactShowNames: expanded,
+            compactDrawerWidth: panelWidth,
+            onNamesChanged: (visible) =>
+                _compactSidebarShowsNames.value = visible,
+            assistant: assistant,
+            onAssistant: _switchAssistant,
+            onPreview: (visible) {
+              _assistantPreviewVisible = visible;
+              if (visible || _pendingReplyRead == null) return;
+              // A preview may close while its sidebar is being removed. Retry
+              // the visibility probe after the new layout or topic is ready.
+              scheduleMicrotask(() {
+                if (mounted &&
+                    !_assistantPreviewVisible &&
+                    _pendingReplyRead != null) {
+                  setState(() {});
+                }
+              });
+            },
+            onCreate: () => showCreateAssistantDialog(
+              this.context,
+              ref,
+              onCreated: (created) => _switchAssistant(created),
+            ),
+            onMarket: () => showBuiltInPromptSelector(this.context, ref),
+            onEdit: (a) => showAssistantFullEditDialog(this.context, ref, a),
+            onDeleteAssistant: (a) =>
+                showDeleteAssistantConfirmation(this.context, ref, a),
+            onTopic: (topic) async {
+              final request = ++_switchRequest;
+              final admission = _savingUserMessage;
+              if (admission != null) await admission.future;
+              if (!mounted || request != _switchRequest) return;
+              _closeDrawer();
+              ref.read(selectedAssistantIdProvider.notifier).state =
+                  assistant?.id;
+              ref
+                  .read(conversationsProvider.notifier)
+                  .selectConversation(
+                    topic.id,
+                    bindIfUnassigned: assistant?.id,
+                  );
+            },
+            onSearchTopic: (topic) => _searchTopic(topic, assistant),
+            onRenameTopic: _showRenameConversationDialog,
+            onDeleteTopic: _confirmDeleteConversation,
+            onNew: () => _newTopic(assistant),
+            onClose: compact
+                ? _closeDrawer
+                : () => setState(() => _sidebarVisible = false),
+            manageTopics: () async {
+              final admission = _savingUserMessage;
+              if (admission != null) await admission.future;
+              if (!context.mounted) return;
+              _closeDrawer();
+              ref.read(selectedAssistantIdProvider.notifier).state =
+                  assistant?.id;
+              Navigator.push(
                 context,
                 MaterialPageRoute<void>(
-                    builder: (_) =>
-                        const TopicSelectionPage(returnToChat: true)));
-          },
-        );
-        // Keep the focused search field mounted as the keyboard opens.
-        return SingleChildScrollView(
+                  builder: (_) => const TopicSelectionPage(returnToChat: true),
+                ),
+              );
+            },
+          );
+          // Keep the focused search field mounted as the keyboard opens.
+          return SingleChildScrollView(
             primary: false,
             child: SizedBox(
               height: constraints.maxHeight.clamp(320.0, double.infinity),
               child: child,
-            ));
-      }
+            ),
+          );
+        }
 
-      return Scaffold(
-        key: _shellKey,
-        // A drawer covers the reply without changing the current route.
-        // Retry the visibility probe once it closes on the same topic.
-        onDrawerChanged: (open) {
-          if (!mounted) return;
-          _setDrawerBottomNavigationBarrier(open);
-          if (!open) _compactSidebarShowsNames.value = false;
-          if (!open && _pendingReplyRead != null) setState(() {});
-        },
-        resizeToAvoidBottomInset: false,
-        backgroundColor: cs.surfaceContainerLow,
-        drawer: compact
-            ? Drawer(
-                width: panelWidth,
-                shape: const RoundedRectangleBorder(),
-                child: ValueListenableBuilder<bool>(
-                  valueListenable: _compactSidebarShowsNames,
-                  builder: (_, expanded, child) => sidebar(expanded: expanded),
-                ))
-            : null,
-        body: Row(children: [
-          if (!compact && _sidebarVisible) sidebar(),
-          Expanded(key: const ValueKey('chat-pane'), child: page),
-        ]),
-      );
-    });
+        return Scaffold(
+          key: _shellKey,
+          // A drawer covers the reply without changing the current route.
+          // Retry the visibility probe once it closes on the same topic.
+          onDrawerChanged: (open) {
+            if (!mounted) return;
+            _setDrawerBottomNavigationBarrier(open);
+            if (!open) _compactSidebarShowsNames.value = false;
+            if (!open && _pendingReplyRead != null) setState(() {});
+          },
+          resizeToAvoidBottomInset: false,
+          backgroundColor: cs.surfaceContainerLow,
+          drawer: compact
+              ? Drawer(
+                  width: panelWidth,
+                  shape: const RoundedRectangleBorder(),
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: _compactSidebarShowsNames,
+                    builder: (_, expanded, child) =>
+                        sidebar(expanded: expanded),
+                  ),
+                )
+              : null,
+          body: Row(
+            children: [
+              if (!compact)
+                _WideSidebarMotion(
+                  width: wideSidebarWidth,
+                  open: _sidebarVisible,
+                  animate: !MediaQuery.disableAnimationsOf(context),
+                  child: sidebar(),
+                ),
+              Expanded(key: const ValueKey('chat-pane'), child: page),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   void _toggleNavigation() {
@@ -243,27 +266,103 @@ extension _ChatNavigation on _ChatPageState {
   }
 }
 
+class _WideSidebarMotion extends StatefulWidget {
+  const _WideSidebarMotion({
+    required this.width,
+    required this.open,
+    required this.animate,
+    required this.child,
+  });
+
+  final double width;
+  final bool open;
+  final bool animate;
+  final Widget child;
+
+  @override
+  State<_WideSidebarMotion> createState() => _WideSidebarMotionState();
+}
+
+class _WideSidebarMotionState extends State<_WideSidebarMotion>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 250),
+    value: widget.open ? 1 : 0,
+  );
+
+  @override
+  void didUpdateWidget(covariant _WideSidebarMotion oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.open != widget.open || oldWidget.animate != widget.animate) {
+      _controller.duration = widget.animate
+          ? const Duration(milliseconds: 250)
+          : Duration.zero;
+      _controller.animateTo(widget.open ? 1 : 0, curve: Curves.easeInOutCubic);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _controller,
+    child: widget.child,
+    builder: (context, child) {
+      final progress = _controller.value;
+      return SizedBox(
+        key: const ValueKey('chat-sidebar-width-motion'),
+        width: widget.width * progress,
+        child: ClipRect(
+          child: progress <= 0
+              ? const SizedBox.shrink()
+              : OverflowBox(
+                  alignment: AlignmentDirectional.centerStart,
+                  minWidth: widget.width,
+                  maxWidth: widget.width,
+                  child: IgnorePointer(
+                    ignoring: !widget.open,
+                    child: ExcludeFocus(
+                      excluding: !widget.open,
+                      child: ExcludeSemantics(
+                        excluding: !widget.open,
+                        child: child,
+                      ),
+                    ),
+                  ),
+                ),
+        ),
+      );
+    },
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+}
+
 class _ChatSidebar extends ConsumerStatefulWidget {
-  const _ChatSidebar(
-      {required this.compact,
-      required this.topicWidth,
-      required this.assistant,
-      required this.onAssistant,
-      required this.onPreview,
-      required this.onNamesChanged,
-      required this.compactShowNames,
-      required this.compactDrawerWidth,
-      required this.onCreate,
-      required this.onMarket,
-      required this.onEdit,
-      required this.onDeleteAssistant,
-      required this.onTopic,
-      required this.onSearchTopic,
-      required this.onRenameTopic,
-      required this.onDeleteTopic,
-      required this.onNew,
-      required this.onClose,
-      required this.manageTopics});
+  const _ChatSidebar({
+    required this.compact,
+    required this.topicWidth,
+    required this.assistant,
+    required this.onAssistant,
+    required this.onPreview,
+    required this.onNamesChanged,
+    required this.compactShowNames,
+    required this.compactDrawerWidth,
+    required this.onCreate,
+    required this.onMarket,
+    required this.onEdit,
+    required this.onDeleteAssistant,
+    required this.onTopic,
+    required this.onSearchTopic,
+    required this.onRenameTopic,
+    required this.onDeleteTopic,
+    required this.onNew,
+    required this.onClose,
+    required this.manageTopics,
+  });
   final bool compact;
   final double topicWidth;
   final Assistant? assistant;
@@ -283,25 +382,37 @@ class _ChatSidebar extends ConsumerStatefulWidget {
 }
 
 class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
-  void _openTopicActions(BuildContext context, Conversation topic,
-      AppLocalizations l) {
+  void _openTopicActions(
+    BuildContext context,
+    Conversation topic,
+    AppLocalizations l,
+  ) {
     showContextualActionMenu(
       context: context,
       title: l.chatManageTopics,
       actions: [
-        ContextualAction(icon: Icons.search, label: l.chatSearchMessages,
-            onPressed: () => widget.onSearchTopic(topic)),
-        ContextualAction(icon: Icons.edit_outlined,
-            label: l.chatEditConversationTitle,
-            onPressed: () => widget.onRenameTopic(topic)),
         ContextualAction(
-            icon: topic.isPinned ? Icons.push_pin_outlined : Icons.push_pin,
-            label: topic.isPinned ? l.conversationUnpin : l.conversationPin,
-            onPressed: () => ref.read(conversationsProvider.notifier)
-                .togglePin(topic.id)),
-        ContextualAction(icon: Icons.delete_outline, label: l.actionDelete,
-            destructive: true,
-            onPressed: () => widget.onDeleteTopic(topic)),
+          icon: Icons.search,
+          label: l.chatSearchMessages,
+          onPressed: () => widget.onSearchTopic(topic),
+        ),
+        ContextualAction(
+          icon: Icons.edit_outlined,
+          label: l.chatEditConversationTitle,
+          onPressed: () => widget.onRenameTopic(topic),
+        ),
+        ContextualAction(
+          icon: topic.isPinned ? Icons.push_pin_outlined : Icons.push_pin,
+          label: topic.isPinned ? l.conversationUnpin : l.conversationPin,
+          onPressed: () =>
+              ref.read(conversationsProvider.notifier).togglePin(topic.id),
+        ),
+        ContextualAction(
+          icon: Icons.delete_outline,
+          label: l.actionDelete,
+          destructive: true,
+          onPressed: () => widget.onDeleteTopic(topic),
+        ),
       ],
     );
   }
@@ -313,15 +424,107 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
       mobileHorizontalInset: 16,
       actions: [
         ContextualAction(
-            icon: Icons.edit_outlined,
-            label: l.imagePreviewEdit,
-            onPressed: () => widget.onEdit(assistant)),
+          icon: Icons.edit_outlined,
+          label: l.imagePreviewEdit,
+          onPressed: () => widget.onEdit(assistant),
+        ),
         if (!assistant.official)
           ContextualAction(
-              icon: Icons.delete_outline,
-              label: l.fileManagerDelete,
-              destructive: true,
-              onPressed: () => widget.onDeleteAssistant(assistant)),
+            icon: Icons.delete_outline,
+            label: l.fileManagerDelete,
+            destructive: true,
+            onPressed: () => widget.onDeleteAssistant(assistant),
+          ),
+      ],
+    );
+  }
+
+  void _openAssistantDetails(
+    BuildContext anchor,
+    Assistant assistant,
+    AppLocalizations l,
+  ) {
+    final box = anchor.findRenderObject() as RenderBox?;
+    final overlay =
+        Overlay.of(context).context.findRenderObject() as RenderBox?;
+    if (box == null || overlay == null) return;
+    final topLeft = box.localToGlobal(Offset.zero, ancestor: overlay);
+    final bottomRight = box.localToGlobal(
+      box.size.bottomRight(Offset.zero),
+      ancestor: overlay,
+    );
+    final availableWidth = widget.compact
+        ? widget.compactDrawerWidth - 64 - 24
+        : (MediaQuery.sizeOf(context).width * .28).clamp(220.0, 280.0) - 16;
+    final detailWidth = availableWidth.clamp(176.0, 264.0);
+    final detailHeight = (overlay.size.height - bottomRight.dy - 24).clamp(
+      120.0,
+      420.0,
+    );
+    showMenu<void>(
+      context: context,
+      position: RelativeRect.fromRect(
+        Rect.fromLTWH(topLeft.dx, bottomRight.dy + 4, box.size.width, 0),
+        Offset.zero & overlay.size,
+      ),
+      constraints: BoxConstraints(minWidth: detailWidth, maxWidth: detailWidth),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      items: [
+        PopupMenuItem<void>(
+          height: 0,
+          onTap: () {},
+          padding: EdgeInsets.zero,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: detailHeight),
+            child: SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 10, 12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        _emoji(assistant, size: 28, fontSize: 20),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            assistant.name,
+                            style: Theme.of(context).textTheme.titleSmall,
+                            softWrap: true,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: l.actionClose,
+                          visualDensity: VisualDensity.compact,
+                          iconSize: 18,
+                          onPressed: () => Navigator.of(context).pop(),
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                      ],
+                    ),
+                    if (assistant.description.trim().isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        assistant.description,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                    const SizedBox(height: 10),
+                    FilledButton.icon(
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        widget.onEdit(assistant);
+                      },
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                      label: Text(l.assistantEditTitle),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -420,13 +623,16 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
     if (_namesHistoryEntry != null) return;
     // Match DrawerController: this nested back step has no app-bar button.
     // Otherwise every toggle invalidates the entire route on the next frame.
-    _namesHistoryEntry = LocalHistoryEntry(impliesAppBarDismissal: false, onRemove: () {
-      _namesHistoryEntry = null;
-      _removeNamesDismissLayer();
-      if (mounted && !_disposing && widget.compactShowNames) {
-        widget.onNamesChanged(false);
-      }
-    });
+    _namesHistoryEntry = LocalHistoryEntry(
+      impliesAppBarDismissal: false,
+      onRemove: () {
+        _namesHistoryEntry = null;
+        _removeNamesDismissLayer();
+        if (mounted && !_disposing && widget.compactShowNames) {
+          widget.onNamesChanged(false);
+        }
+      },
+    );
     ModalRoute.of(context)?.addLocalHistoryEntry(_namesHistoryEntry!);
     _namesDismissController.show();
   }
@@ -496,6 +702,7 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
     Assistant assistant, {
     bool pinned = false,
     bool animateHold = false,
+    Offset? anchor,
   }) {
     _hidePreview();
     final box = origin.findRenderObject() as RenderBox;
@@ -504,6 +711,7 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
       Offset.zero,
       ancestor: overlay.context.findRenderObject(),
     );
+    final avatarCenter = anchor ?? position + const Offset(24, 24);
     _previewKey = GlobalKey<_SidebarAssistantHoldOverlayState>();
     previewPinned = pinned;
     hoverPreview = !pinned && !animateHold;
@@ -512,8 +720,14 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
         key: _previewKey,
         assistant: assistant,
         top:
-            position.dy -
+            avatarCenter.dy -
+            24 -
             MediaQuery.paddingOf(ctx).top.clamp(8.0, double.infinity),
+        left:
+            avatarCenter.dx -
+            24 -
+            MediaQuery.paddingOf(ctx).left.clamp(8.0, double.infinity),
+        direction: Directionality.of(ctx),
         opening: animateHold,
         dismissOnTap: pinned || (animateHold && previewPinned),
         onDismiss: () {
@@ -536,7 +750,7 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
       _hidePreview();
       return;
     }
-    _preview(origin, assistant, animateHold: true);
+    _preview(origin, assistant, animateHold: true, anchor: event.position);
     holdPointer = event.pointer;
     holdOrigin = event.position;
     holdOpened = false;
@@ -572,12 +786,17 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
     }
   }
 
-  Widget _emoji(Assistant a, {double size = 48, double fontSize = 24}) => SizedBox.square(
-      dimension: size,
-      child: Center(
-          child: Text(a.emoji,
-              textScaler: TextScaler.noScaling,
-              style: TextStyle(fontSize: fontSize))));
+  Widget _emoji(Assistant a, {double size = 48, double fontSize = 24}) =>
+      SizedBox.square(
+        dimension: size,
+        child: Center(
+          child: Text(
+            a.emoji,
+            textScaler: TextScaler.noScaling,
+            style: TextStyle(fontSize: fontSize),
+          ),
+        ),
+      );
 
   Widget _navigationAction({
     required Key key,
@@ -627,7 +846,8 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
     final running = ref.watch(streamingConversationsProvider);
     final assistant = widget.assistant;
     final all = ref.watch(conversationsProvider);
-    final loading = ref.watch(conversationsInitialLoadProvider).isLoading ||
+    final loading =
+        ref.watch(conversationsInitialLoadProvider).isLoading ||
         ref.watch(assistantInitialLoadProvider).isLoading;
     Widget buildPanel(bool showNames) => _buildPanel(
       showNames: showNames,
@@ -643,13 +863,17 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
 
     final showNames = names;
     final panel = _SidebarPanelMotion(
-        onParked: (names) => _headerKeys[names] = UniqueKey(),
-        names: showNames,
-        animate: !MediaQuery.disableAnimationsOf(context),
-        background: Color.alphaBlend(cs.onSurface.withValues(alpha: .025), cs.surface),
-        compact: widget.compact,
-        prepareNames: () => buildPanel(true),
-        child: buildPanel(showNames));
+      onParked: (names) => _headerKeys[names] = UniqueKey(),
+      names: showNames,
+      animate: !MediaQuery.disableAnimationsOf(context),
+      background: Color.alphaBlend(
+        cs.onSurface.withValues(alpha: .025),
+        cs.surface,
+      ),
+      compact: widget.compact,
+      prepareNames: () => buildPanel(true),
+      child: buildPanel(showNames),
+    );
     // Keep the dismiss scrim inside this route's overlay order. A standalone
     // OverlayEntry can sit above later dialogs and intercept their actions.
     final namesDismissPortal = OverlayPortal(
@@ -669,8 +893,7 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
           },
           onHorizontalDragUpdate: (details) {
             _namesScrimDragDistance += details.primaryDelta ?? 0;
-            final closesDrawer = Directionality.of(context) ==
-                    TextDirection.ltr
+            final closesDrawer = Directionality.of(context) == TextDirection.ltr
                 ? _namesScrimDragDistance < -72
                 : _namesScrimDragDistance > 72;
             if (closesDrawer && !_namesScrimSwipeHandled) {
@@ -684,10 +907,7 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
       child: panel,
     );
     if (widget.compact) return namesDismissPortal;
-    return SizedBox(
-      width: 64 + widget.topicWidth,
-      child: namesDismissPortal,
-    );
+    return SizedBox(width: 64 + widget.topicWidth, child: namesDismissPortal);
   }
 
   Widget _buildPanel({
@@ -701,9 +921,16 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
     required List<Conversation> all,
     required bool loading,
   }) {
-    final topics = showNames ? const <Conversation>[] : pinnedFirstStable(all
-        .where((c) => c.assistantId == assistant?.id || c.assistantId == null)
-        .toList());
+    final topics = showNames
+        ? const <Conversation>[]
+        : pinnedFirstStable(
+            all
+                .where(
+                  (c) =>
+                      c.assistantId == assistant?.id || c.assistantId == null,
+                )
+                .toList(),
+          );
     final today = DateUtils.dateOnly(DateTime.now());
     String section(Conversation topic) {
       if (topic.isPinned) return l.chatTopicsPinned;
@@ -740,15 +967,19 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
       }
     }
     final activeSearch = showNames ? _assistantSearch : _topicSearch;
-    final activeHintStates =
-        showNames ? _assistantHintStates : _topicHintStates;
+    final activeHintStates = showNames
+        ? _assistantHintStates
+        : _topicHintStates;
     final searching = showNames ? _assistantSearching : _topicSearching;
     final query = activeSearch.text.trim().toLowerCase();
-    final matches =
-        assistants.where((a) => a.name.toLowerCase().contains(query)).toList();
-    final filtered = query.isEmpty ? topics : topics
-        .where((c) => topicName(c).toLowerCase().contains(query))
+    final matches = assistants
+        .where((a) => a.name.toLowerCase().contains(query))
         .toList();
+    final filtered = query.isEmpty
+        ? topics
+        : topics
+              .where((c) => topicName(c).toLowerCase().contains(query))
+              .toList();
     void toggleNames() {
       _hidePreview();
       _topicSearchFocus.unfocus();
@@ -769,10 +1000,11 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
             child: MouseRegion(
               onEnter: (event) {
                 if (event.kind != PointerDeviceKind.mouse) return;
+                final anchor = event.position;
                 if (!previewPinned) _hidePreview();
                 hover = Timer(const Duration(milliseconds: 450), () {
                   if (ctx.mounted && !previewPinned) {
-                    _preview(ctx, a);
+                    _preview(ctx, a, anchor: anchor);
                   }
                 });
               },
@@ -824,43 +1056,40 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
     );
     Widget assistantRow(Assistant a) => CallbackShortcuts(
       bindings: {
-        const SingleActivator(
-            LogicalKeyboardKey.contextMenu): () =>
+        const SingleActivator(LogicalKeyboardKey.contextMenu): () =>
             _openAssistantActions(a, l),
-        const SingleActivator(LogicalKeyboardKey.f10,
-            shift: true): () =>
+        const SingleActivator(LogicalKeyboardKey.f10, shift: true): () =>
             _openAssistantActions(a, l),
       },
       child: GestureDetector(
-        onSecondaryTap: () =>
-            _openAssistantActions(a, l),
+        onSecondaryTap: () => _openAssistantActions(a, l),
         child: ListTile(
           dense: true,
-          contentPadding: const EdgeInsetsDirectional.only(
-              start: 8, end: 4),
+          contentPadding: const EdgeInsetsDirectional.only(start: 8, end: 4),
           horizontalTitleGap: 8,
           minLeadingWidth: 32,
           shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12)),
+            borderRadius: BorderRadius.circular(12),
+          ),
           selected: assistant?.id == a.id,
           selectedTileColor: cs.primaryContainer,
           leading: _emoji(a, size: 32, fontSize: 24),
           title: ConstrainedText(a.name, maxLines: 2),
           subtitle: ConstrainedText(
-              recent[a.id] == null
-                  ? withHistory.contains(a.id)
+            recent[a.id] == null
+                ? withHistory.contains(a.id)
                       ? l.topicSelectionNewTopic
                       : l.topicSelectionEmptyTitle
-                  : topicName(recent[a.id]!),
-              maxLines: 1),
+                : topicName(recent[a.id]!),
+            maxLines: 1,
+          ),
           trailing: SizedBox(
             width: 44,
             height: 44,
             child: IconButton(
               tooltip: l.assistantMoreActions,
               icon: const Icon(Icons.more_vert),
-              onPressed: () =>
-                  _openAssistantActions(a, l),
+              onPressed: () => _openAssistantActions(a, l),
             ),
           ),
           onTap: () {
@@ -890,54 +1119,55 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
               });
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (!mounted || names != showNames) return;
-                (showNames
-                        ? _assistantSearchFocus
-                        : _topicSearchFocus)
+                (showNames ? _assistantSearchFocus : _topicSearchFocus)
                     .requestFocus();
               });
             },
           )
         else
           TextField(
-              key: ValueKey(showNames),
-              controller: activeSearch,
-              focusNode: showNames
-                  ? _assistantSearchFocus
-                  : _topicSearchFocus,
-              statesController: activeHintStates,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                  isDense: true,
-                  suffixIcon: IconButton(
-                      icon: const Icon(Icons.close_rounded),
-                      tooltip: l.searchClose,
-                      onPressed: () => setState(() {
-                            (showNames
-                                    ? _assistantSearchFocus
-                                    : _topicSearchFocus)
-                                .unfocus();
-                            activeSearch.clear();
-                            if (showNames) {
-                              _assistantSearching = false;
-                            } else {
-                              _topicSearching = false;
-                            }
-                          })),
-                  hint: ConstrainedInputHint(
-                      l.conversationSearch,
-                      statesController: activeHintStates),
-                  filled: true,
-                  fillColor: cs.surface,
-                  border: OutlineInputBorder(
-                      borderSide: BorderSide.none,
-                      borderRadius:
-                          BorderRadius.circular(14)))),
+            key: ValueKey(showNames),
+            controller: activeSearch,
+            focusNode: showNames ? _assistantSearchFocus : _topicSearchFocus,
+            statesController: activeHintStates,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              isDense: true,
+              suffixIcon: IconButton(
+                icon: const Icon(Icons.close_rounded),
+                tooltip: l.searchClose,
+                onPressed: () => setState(() {
+                  (showNames ? _assistantSearchFocus : _topicSearchFocus)
+                      .unfocus();
+                  activeSearch.clear();
+                  if (showNames) {
+                    _assistantSearching = false;
+                  } else {
+                    _topicSearching = false;
+                  }
+                }),
+              ),
+              hint: ConstrainedInputHint(
+                l.conversationSearch,
+                statesController: activeHintStates,
+              ),
+              filled: true,
+              fillColor: cs.surface,
+              border: OutlineInputBorder(
+                borderSide: BorderSide.none,
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+          ),
         if (!showNames) ...[
           const SizedBox(height: 4),
           _navigationAction(
             key: const ValueKey('chat-sidebar-new-topic'),
-            icon: Icon(CupertinoIcons.square_pencil,
-                color: cs.primary, size: 19),
+            icon: Icon(
+              CupertinoIcons.square_pencil,
+              color: cs.primary,
+              size: 19,
+            ),
             label: l.topicSelectionNewTopic,
             backgroundColor: Colors.transparent,
             onPressed: widget.onNew,
@@ -948,23 +1178,26 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
           Text(l.chatLoadingConversation)
         else if (showNames) ...[
           if (matches.isEmpty)
-            Text(assistants.isEmpty
-                ? l.assistantEmptyState
-                : l.batchDlgNoMatches),
+            Text(
+              assistants.isEmpty ? l.assistantEmptyState : l.batchDlgNoMatches,
+            ),
         ] else ...[
           if (filtered.isEmpty)
             Text(
-                topics.isEmpty
-                    ? l.topicSelectionEmptyTitle
-                    : l.conversationNoMatches,
-                style: Theme.of(context).textTheme.bodySmall),
+              topics.isEmpty
+                  ? l.topicSelectionEmptyTitle
+                  : l.conversationNoMatches,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
         ],
       ];
-      final count = loading ? 0 : (showNames ? matches.length : filtered.length);
+      final count = loading
+          ? 0
+          : (showNames ? matches.length : filtered.length);
       return ListView.builder(
-        key: PageStorageKey<String>(showNames
-            ? 'chat-sidebar-assistant-names'
-            : 'chat-sidebar-topics'),
+        key: PageStorageKey<String>(
+          showNames ? 'chat-sidebar-assistant-names' : 'chat-sidebar-topics',
+        ),
         primary: false,
         // Keep about two rows ahead without laying out a long offscreen tail
         // when restoring the list during the reverse transition.
@@ -978,59 +1211,53 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (i == 0 ||
-                  section(c) != section(filtered[i - 1]))
+              if (i == 0 || section(c) != section(filtered[i - 1]))
                 Padding(
-                    padding:
-                        const EdgeInsets.fromLTRB(12, 12, 12, 4),
-                    child: ConstrainedText(section(c),
-                        maxLines: 1,
-                        style: Theme.of(context)
-                            .textTheme
-                            .labelSmall
-                            ?.copyWith(
-                                color: cs.onSurfaceVariant))),
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                  child: ConstrainedText(
+                    section(c),
+                    maxLines: 1,
+                    style: Theme.of(context).textTheme.labelSmall
+                        ?.copyWith(color: cs.onSurfaceVariant),
+                  ),
+                ),
               CallbackShortcuts(
                 bindings: {
-                  const SingleActivator(
-                      LogicalKeyboardKey.contextMenu): () =>
+                  const SingleActivator(LogicalKeyboardKey.contextMenu): () =>
                       _openTopicActions(context, c, l),
-                  const SingleActivator(LogicalKeyboardKey.f10,
-                      shift: true): () =>
+                  const SingleActivator(
+                    LogicalKeyboardKey.f10,
+                    shift: true,
+                  ): () =>
                       _openTopicActions(context, c, l),
                 },
                 child: GestureDetector(
-                  onSecondaryTap: () =>
-                      _openTopicActions(context, c, l),
+                  onSecondaryTap: () => _openTopicActions(context, c, l),
                   child: ListTile(
                     dense: true,
-                    contentPadding:
-                        const EdgeInsets.symmetric(horizontal: 12),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                     selected: active == c.id,
-                    selectedTileColor:
-                        cs.surfaceContainerHighest,
+                    selectedTileColor: cs.surfaceContainerHighest,
                     selectedColor: cs.onSurface,
                     title: ConstrainedText(
-                        c.title.isEmpty
-                            ? l.conversationNew
-                            : c.title,
-                        maxLines: 1,
-                        style: TextStyle(
-                            fontWeight: active == c.id
-                                ? FontWeight.bold
-                                : FontWeight.normal)),
+                      c.title.isEmpty ? l.conversationNew : c.title,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontWeight: active == c.id
+                            ? FontWeight.bold
+                            : FontWeight.normal,
+                      ),
+                    ),
                     onTap: () => widget.onTopic(c),
-                    onLongPress: () =>
-                        _openTopicActions(context, c, l),
+                    onLongPress: () => _openTopicActions(context, c, l),
                     trailing: c.isPinned
-                        ? const Icon(Icons.push_pin_outlined,
-                            size: 16)
-                        : c.isUnread(
-                                isRunning: running.contains(c.id))
-                            ? const Icon(Icons.circle, size: 8)
-                            : null,
+                        ? const Icon(Icons.push_pin_outlined, size: 16)
+                        : c.isUnread(isRunning: running.contains(c.id))
+                        ? const Icon(Icons.circle, size: 8)
+                        : null,
                   ),
                 ),
               ),
@@ -1042,110 +1269,182 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
 
     Widget namesEntry(Widget button) {
       if (showNames || widget.compact) return button;
-      return Builder(builder: (context) {
-        final motion = context.findAncestorStateOfType<_SidebarPanelMotionState>();
-        return MouseRegion(
-          onEnter: (_) => motion?.scheduleWarmup(),
-          onExit: (_) => motion?.cancelWarmup(),
-          child: button,
-        );
-      });
+      return Builder(
+        builder: (context) {
+          final motion = context
+              .findAncestorStateOfType<_SidebarPanelMotionState>();
+          return MouseRegion(
+            onEnter: (_) => motion?.scheduleWarmup(),
+            onExit: (_) => motion?.cancelWarmup(),
+            child: button,
+          );
+        },
+      );
     }
 
     final body = Material(
-        color:
-            Color.alphaBlend(cs.onSurface.withValues(alpha: .025), cs.surface),
-        child: Row(children: [
+      color: Color.alphaBlend(cs.onSurface.withValues(alpha: .025), cs.surface),
+      child: Row(
+        children: [
           if (!showNames)
             Container(
-                width: 64,
-                color: Color.alphaBlend(
-                    cs.onSurface.withValues(alpha: .045), cs.surface),
-                child: Column(children: [
+              width: 64,
+              color: Color.alphaBlend(
+                cs.onSurface.withValues(alpha: .045),
+                cs.surface,
+              ),
+              child: Column(
+                children: [
                   Semantics(
-                      key: _headerKeys[false],
-                      expanded: showNames,
-                      child: namesEntry(IconButton(
-                          icon: const Icon(CupertinoIcons.sidebar_left),
-                          tooltip: l.chatAssistantNames,
-                          onPressed: toggleNames))),
-                  Expanded(
-                      child: ListView(
-                          primary: false,
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          children: [for (final a in assistants) railItem(a)])),
-                  IconButton(
-                      icon: const Icon(Icons.storefront),
-                      tooltip: l.assistantMarketTooltip,
-                      onPressed: widget.onMarket),
-                  IconButton(
-                      icon: const Icon(Icons.add),
-                      tooltip: l.assistantCreateNew,
-                      onPressed: widget.onCreate),
-                ])),
-          Expanded(
-              child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Column(children: [
-                    Row(key: _headerKeys[showNames], children: [
-                      Expanded(
-                          child: Semantics(
-                              expanded: showNames,
-                              child: namesEntry(Tooltip(
-                                  message: l.chatAssistantNames,
-                                  child: TextButton(
-                                      onPressed: toggleNames,
-                                      child: Row(children: [
-                                        Flexible(
-                                            child: ConstrainedText(
-                                                showNames
-                                                    ? l.chatAssistants
-                                                    : assistant?.name ??
-                                                        l
-                                                            .assistantSelectionTitle,
-                                                maxLines: 1,
-                                                style: Theme.of(context)
-                                                    .textTheme
-                                                    .titleSmall)),
-                                        Icon(
-                                            showNames
-                                                ? Icons.expand_less
-                                                : Icons.expand_more,
-                                            size: 18)
-                                      ])))))),
+                    key: _headerKeys[false],
+                    expanded: showNames,
+                    child: namesEntry(
                       IconButton(
-                          onPressed: showNames ? toggleNames : widget.onClose,
+                        icon: const Icon(CupertinoIcons.sidebar_left),
+                        tooltip: l.chatAssistantNames,
+                        onPressed: toggleNames,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: ListView(
+                      primary: false,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      children: [for (final a in assistants) railItem(a)],
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.storefront),
+                    tooltip: l.assistantMarketTooltip,
+                    onPressed: widget.onMarket,
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.add),
+                    tooltip: l.assistantCreateNew,
+                    onPressed: widget.onCreate,
+                  ),
+                ],
+              ),
+            ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Column(
+                children: [
+                  Row(
+                    key: _headerKeys[showNames],
+                    children: [
+                      if (showNames)
+                        Semantics(
+                          button: true,
+                          expanded: true,
+                          label: l.actionBack,
+                          child: IconButton(
+                            tooltip: l.actionBack,
+                            onPressed: toggleNames,
+                            icon: const Icon(Icons.arrow_back_rounded),
+                          ),
+                        ),
+                      Expanded(
+                        child: Semantics(
+                          expanded: showNames,
+                          child: showNames
+                              ? Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: ConstrainedText(
+                                    l.chatAssistants,
+                                    maxLines: 1,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleSmall,
+                                  ),
+                                )
+                              : Builder(
+                                  builder: (anchor) => TextButton(
+                                    onPressed: () {
+                                      if (assistant == null) {
+                                        toggleNames();
+                                      } else {
+                                        _openAssistantDetails(
+                                          anchor,
+                                          assistant,
+                                          l,
+                                        );
+                                      }
+                                    },
+                                    onLongPress: assistant == null
+                                        ? null
+                                        : () => widget.onEdit(assistant),
+                                    child: Row(
+                                      children: [
+                                        Flexible(
+                                          child: ConstrainedText(
+                                            assistant?.name ??
+                                                l.assistantSelectionTitle,
+                                            maxLines: 1,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .titleSmall,
+                                          ),
+                                        ),
+                                        const Icon(
+                                          Icons.chevron_right,
+                                          size: 18,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                        ),
+                      ),
+                      if (!showNames)
+                        IconButton(
+                          onPressed: widget.onClose,
                           tooltip: l.actionClose,
-                          icon: const Icon(Icons.close_rounded, size: 18))
-                    ]),
-                    Expanded(
-                        child: panelList()),
-                    Row(children: [
+                          icon: const Icon(Icons.close_rounded, size: 18),
+                        ),
+                    ],
+                  ),
+                  Expanded(child: panelList()),
+                  Row(
+                    children: [
                       if (showNames)
                         IconButton(
-                            icon: const Icon(Icons.add),
-                            tooltip: l.assistantCreateNew,
-                            onPressed: widget.onCreate),
+                          icon: const Icon(Icons.add),
+                          tooltip: l.assistantCreateNew,
+                          onPressed: widget.onCreate,
+                        ),
                       if (!showNames)
                         Expanded(
                           child: TextButton(
-                              onPressed: widget.manageTopics,
-                              child: ConstrainedText(
-                                  l.conversationsTitle,
-                                  maxLines: 1))),
+                            onPressed: widget.manageTopics,
+                            child: ConstrainedText(
+                              l.conversationsTitle,
+                              maxLines: 1,
+                            ),
+                          ),
+                        ),
                       if (showNames)
                         IconButton(
-                            onPressed: widget.onMarket,
-                            tooltip: l.assistantMarketTooltip,
-                            icon: const Icon(Icons.storefront_outlined)),
-                    ])
-                  ])))
-        ]));
+                          onPressed: widget.onMarket,
+                          tooltip: l.assistantMarketTooltip,
+                          icon: const Icon(Icons.storefront_outlined),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
     return IconButtonTheme(
-        data: IconButtonThemeData(
-            style: IconButton.styleFrom(
-                iconSize: 20, foregroundColor: cs.primary)),
-        child: body);
+      data: IconButtonThemeData(
+        style: IconButton.styleFrom(iconSize: 20, foregroundColor: cs.primary),
+      ),
+      child: body,
+    );
   }
 }
 
@@ -1182,14 +1481,18 @@ class _SidebarPanelMotionState extends State<_SidebarPanelMotion>
   )..addStatusListener(_settled);
   // Drive both translations and the topic dimming from the same progress.
   // Only SlideTransition rebuilds on ticks. FadeTransition updates the layer.
-  late final _progress = _controller.drive(CurveTween(curve: Curves.fastOutSlowIn));
+  late final _progress = _controller.drive(
+    CurveTween(curve: Curves.fastOutSlowIn),
+  );
   late final _namesPosition = _progress.drive(
-    Tween<Offset>(begin: const Offset(1, 0), end: Offset.zero),
+    Tween<Offset>(begin: const Offset(-1, 0), end: Offset.zero),
   );
   late final _topicsPosition = _progress.drive(
-    Tween<Offset>(begin: Offset.zero, end: const Offset(-.18, 0)),
+    Tween<Offset>(begin: Offset.zero, end: const Offset(.18, 0)),
   );
-  late final _topicsOpacity = _progress.drive(Tween<double>(begin: 1, end: .75));
+  late final _topicsOpacity = _progress.drive(
+    Tween<double>(begin: 1, end: .75),
+  );
 
   Widget? _outgoing;
   Timer? _warmup;
@@ -1212,7 +1515,10 @@ class _SidebarPanelMotionState extends State<_SidebarPanelMotion>
     cancelWarmup();
     final delay = Duration(milliseconds: widget.compact ? 320 : 120);
     _warmup = Timer(delay, () {
-      if (!mounted || !widget.animate || widget.names || _outgoing != null ||
+      if (!mounted ||
+          !widget.animate ||
+          widget.names ||
+          _outgoing != null ||
           !TickerMode.valuesOf(context).enabled ||
           !ChatTabVisibility.of(context) ||
           !RootRouteVisibilityScope.of(context) ||
@@ -1336,6 +1642,8 @@ class _SidebarAssistantHoldOverlay extends StatefulWidget {
     super.key,
     required this.assistant,
     required this.top,
+    required this.left,
+    required this.direction,
     required this.opening,
     required this.dismissOnTap,
     required this.onDismiss,
@@ -1344,6 +1652,8 @@ class _SidebarAssistantHoldOverlay extends StatefulWidget {
 
   final Assistant assistant;
   final double top;
+  final double left;
+  final TextDirection direction;
   final bool opening;
   final bool dismissOnTap;
   final VoidCallback onDismiss;
@@ -1435,119 +1745,132 @@ class _SidebarAssistantHoldOverlayState
         behavior: HitTestBehavior.opaque,
         onTap: widget.onDismiss,
         child: AnimatedBuilder(
-        animation: Listenable.merge([_hold, _reveal]),
-        builder: (context, _) {
+          animation: Listenable.merge([_hold, _reveal]),
+          builder: (context, _) {
             final h = widget.opening && !_reducedMotion ? _hold.value : 0.0;
-          final r = Curves.easeInOutCubic.transform(_reveal.value);
+            final r = Curves.easeInOutCubic.transform(_reveal.value);
             final scale = _reducedMotion
                 ? 1.0
                 : _closing
                 ? 1 + .045 * r
                 : !widget.opening
-                    ? 1.0
-                    : !dismissOnTap
-              ? 1 - .13 * h
-              : r < .4
-                  ? .87 + .27 * Curves.easeOut.transform(r / .4)
-                  : 1.14 - .095 * Curves.easeOut.transform((r - .4) / .6);
-          return Stack(
-            children: [
-              Positioned.fill(
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 6 * r, sigmaY: 6 * r),
-                  child: ColoredBox(
-                    color: cs.surface.withValues(alpha: .36 * r),
+                ? 1.0
+                : !dismissOnTap
+                ? 1 - .13 * h
+                : r < .4
+                ? .87 + .27 * Curves.easeOut.transform(r / .4)
+                : 1.14 - .095 * Curves.easeOut.transform((r - .4) / .6);
+            return Stack(
+              children: [
+                Positioned.fill(
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 6 * r, sigmaY: 6 * r),
+                    child: ColoredBox(
+                      color: cs.surface.withValues(alpha: .36 * r),
+                    ),
                   ),
                 ),
-              ),
-              Positioned.fill(
-                child: SafeArea(
-                  minimum: const EdgeInsets.all(8),
-                  child: CustomSingleChildLayout(
-                    delegate: _PreviewLayout(widget.top),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Transform.scale(
-                          scale: scale,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(14),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: cs.primary.withValues(
-                                      alpha: .22 * h * (1 - r) *
-                                          (_closing ? r : 1),
-                                  ),
-                                  spreadRadius: 4 * h * (1 - r),
-                                ),
-                                BoxShadow(
-                                  color: Colors.black.withValues(
-                                    alpha: .20 * r,
-                                  ),
-                                  blurRadius: 9 * r,
-                                  offset: Offset(0, 3 * r),
-                                ),
-                              ],
-                            ),
-                            child: Material(
-                              color: cs.surface,
-                              borderRadius: BorderRadius.circular(14),
-                              child: widget.emojiBuilder(widget.assistant),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        ClipRect(
-                          child: Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            widthFactor: r,
-                            child: Opacity(
+                Positioned.fill(
+                  child: SafeArea(
+                    minimum: const EdgeInsets.all(8),
+                    child: CustomSingleChildLayout(
+                      delegate: _PreviewLayout(
+                        widget.top,
+                        widget.left,
+                        widget.direction,
+                      ),
+                      child: UnconstrainedBox(
+                        alignment: AlignmentDirectional.topStart,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Transform.scale(
                               key: const ValueKey(
-                                'assistant-hold-label-opacity',
+                                'assistant-hold-preview-avatar',
                               ),
-                              opacity: r,
-                              child: Transform.translate(
-                                  offset: Offset(
-                                    (Directionality.of(context) ==
-                                            TextDirection.ltr
-                                        ? -18
-                                        : 18) *
-                                        (1 - r),
-                                    0,
-                                  ),
+                              scale: scale,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(14),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: cs.primary.withValues(
+                                        alpha:
+                                            .22 *
+                                            h *
+                                            (1 - r) *
+                                            (_closing ? r : 1),
+                                      ),
+                                      spreadRadius: 4 * h * (1 - r),
+                                    ),
+                                    BoxShadow(
+                                      color: Colors.black.withValues(
+                                        alpha: .20 * r,
+                                      ),
+                                      blurRadius: 9 * r,
+                                      offset: Offset(0, 3 * r),
+                                    ),
+                                  ],
+                                ),
                                 child: Material(
                                   color: cs.surface,
-                                  elevation: 3 * r,
-                                  borderRadius: BorderRadius.circular(16),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(12),
-                                    child: ConstrainedBox(
-                                      constraints: BoxConstraints(
-                                        maxWidth: maxLabelWidth,
-                                      ),
-                                      child: ConstrainedText(
-                                        widget.assistant.name,
-                                        maxLines: 2,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleMedium,
+                                  borderRadius: BorderRadius.circular(14),
+                                  child: widget.emojiBuilder(widget.assistant),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            ClipRect(
+                              child: Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                widthFactor: r,
+                                child: Opacity(
+                                  key: const ValueKey(
+                                    'assistant-hold-label-opacity',
+                                  ),
+                                  opacity: r,
+                                  child: Transform.translate(
+                                    offset: Offset(
+                                      (Directionality.of(context) ==
+                                                  TextDirection.ltr
+                                              ? -18
+                                              : 18) *
+                                          (1 - r),
+                                      0,
+                                    ),
+                                    child: Material(
+                                      color: cs.surface,
+                                      elevation: 3 * r,
+                                      borderRadius: BorderRadius.circular(16),
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(12),
+                                        child: ConstrainedBox(
+                                          constraints: BoxConstraints(
+                                            maxWidth: maxLabelWidth,
+                                          ),
+                                          child: ConstrainedText(
+                                            widget.assistant.name,
+                                            maxLines: 2,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .titleMedium,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
-          );
-        },
+              ],
+            );
+          },
         ),
       ),
     );
@@ -1555,17 +1878,30 @@ class _SidebarAssistantHoldOverlayState
 }
 
 class _PreviewLayout extends SingleChildLayoutDelegate {
-  const _PreviewLayout(this.top);
+  const _PreviewLayout(this.top, this.avatarLeft, this.direction);
+
   final double top;
+  final double avatarLeft;
+  final TextDirection direction;
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
-      constraints.copyWith(minHeight: 0);
+      constraints.copyWith(minWidth: 0, minHeight: 0);
 
   @override
-  Offset getPositionForChild(Size size, Size childSize) =>
-      Offset(0, top.clamp(0.0, size.height - childSize.height));
+  Offset getPositionForChild(Size size, Size childSize) {
+    final left = direction == TextDirection.ltr
+        ? avatarLeft
+        : avatarLeft + 48 - childSize.width;
+    return Offset(
+      left.clamp(0.0, (size.width - childSize.width).clamp(0.0, size.width)),
+      top.clamp(0.0, size.height - childSize.height),
+    );
+  }
 
   @override
-  bool shouldRelayout(_PreviewLayout oldDelegate) => top != oldDelegate.top;
+  bool shouldRelayout(_PreviewLayout oldDelegate) =>
+      top != oldDelegate.top ||
+      avatarLeft != oldDelegate.avatarLeft ||
+      direction != oldDelegate.direction;
 }

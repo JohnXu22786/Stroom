@@ -643,7 +643,7 @@ void main() {
       const TextSelection(baseOffset: 1, extentOffset: 5),
     );
 
-    await tester.tap(find.text('effort'));
+    await tester.tap(find.byKey(const ValueKey('chat-reasoning-chip')));
     await tester.pumpAndSettle();
     expect(
       find.byKey(const ValueKey('composer-panel-surface')),
@@ -732,12 +732,13 @@ void main() {
       tester.takeException();
       await tester.tap(find.byType(TextField).first);
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
 
-      expect(find.text('effort'), findsOneWidget);
+      expect(find.byKey(const ValueKey('chat-reasoning-chip')), findsOneWidget);
 
       // The chip opens the panel
       // even when no reasoning params are configured.
-      await tester.tap(find.text('effort'));
+      await tester.tap(find.byKey(const ValueKey('chat-reasoning-chip')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump(const Duration(milliseconds: 100));
@@ -811,9 +812,10 @@ void main() {
         tester.takeException();
         await tester.tap(find.byType(TextField).first);
         await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
 
         // Open the reasoning panel
-        await tester.tap(find.text('effort'));
+        await tester.tap(find.byKey(const ValueKey('chat-reasoning-chip')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
         await tester.pump(const Duration(milliseconds: 100));
