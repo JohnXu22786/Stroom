@@ -149,6 +149,10 @@ void main() {
       find.byKey(const ValueKey('insert-block-1')),
     );
     expect(insertion.onPressed, isNull);
+    expect(
+      insertion.tooltip,
+      AppLocalizationsZh().taskFlowUiIncompatibleAdjacentBlocks,
+    );
     expect(find.byTooltip('没有同时兼容相邻步骤的功能块，请先调整相邻步骤'), findsOneWidget);
   });
 
