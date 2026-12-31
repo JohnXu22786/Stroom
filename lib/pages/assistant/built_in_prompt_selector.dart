@@ -89,6 +89,7 @@ class _BuiltInPromptSelectorDialogState
         existing: existing,
         onAdd: (name) async {
           if (_creatingPromptIds.contains(prompt.id)) return false;
+          final route = ModalRoute.of(ctx);
           _creatingPromptIds.add(prompt.id);
           try {
             final assistant = await ref
@@ -103,16 +104,15 @@ class _BuiltInPromptSelectorDialogState
                   // action continues to locate that source unambiguously.
                   builtInPromptId: existing == null ? prompt.id : null,
                 );
-            if (assistant == null) {
-              _showAddFailure();
-              return false;
-            }
-            if (!ctx.mounted) return false;
+            if (assistant == null) return false;
+            // If the user dismissed the preview during the save, leave the
+            // route stack alone. A still-mounted outgoing route is not safe
+            // to pop because its market dialog may already be current.
+            if (!ctx.mounted || route?.isCurrent != true) return true;
             Navigator.of(ctx).pop();
             _showAddedFeedback(assistant);
             return true;
           } catch (_) {
-            _showAddFailure();
             return false;
           } finally {
             _creatingPromptIds.remove(prompt.id);
@@ -738,12 +738,29 @@ class _PromptDetailDialogState extends State<_PromptDetailDialog> {
   );
   final _formKey = GlobalKey<FormState>();
   bool _submitted = false;
+  String? _submitError;
 
   Future<void> _submit() async {
     if (_submitted || !_formKey.currentState!.validate()) return;
-    _submitted = true;
-    if (!await widget.onAdd(_nameController.text.trim()) && mounted) {
-      setState(() => _submitted = false);
+    setState(() {
+      _submitted = true;
+      _submitError = null;
+    });
+    try {
+      final added = await widget.onAdd(_nameController.text.trim());
+      if (!added && mounted) {
+        setState(() {
+          _submitted = false;
+          _submitError = AppLocalizations.of(context)!.builtInPromptAddFailed;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _submitted = false;
+          _submitError = AppLocalizations.of(context)!.builtInPromptAddFailed;
+        });
+      }
     }
   }
 
@@ -848,9 +865,23 @@ class _PromptDetailDialogState extends State<_PromptDetailDialog> {
                   ),
                   _PromptTextContainer(prompt: prompt, maxHeight: 240),
                   const SizedBox(height: 16),
+                  if (_submitError != null) ...[
+                    Text(
+                      _submitError!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   FilledButton.icon(
-                      onPressed: _submitted ? null : _submit,
-                    icon: const Icon(Icons.add),
+                    onPressed: _submitted ? null : _submit,
+                    icon: _submitted
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.add),
                     label: Text(
                       widget.existing == null
                           ? strings.builtInPromptAddAssistant

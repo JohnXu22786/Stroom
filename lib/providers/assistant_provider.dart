@@ -82,7 +82,9 @@ final assistantInitialLoadProvider = FutureProvider<void>((ref) async {
 });
 
 class AssistantsNotifier extends StateNotifier<List<Assistant>> {
-  AssistantsNotifier() : super([]);
+  AssistantsNotifier({this.persistOverride}) : super([]);
+
+  final Future<bool> Function(String json)? persistOverride;
 
   Future<void> _editorSaveQueue = Future<void>.value();
   Future<void> _persistQueue = Future<void>.value();
@@ -282,7 +284,12 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
     _persistQueue = _persistQueue.then((_) async {
       try {
         final prefs = await SharedPreferences.getInstance();
-        result.complete(await prefs.setString('assistants', toJson()));
+        final persistOverride = this.persistOverride;
+        result.complete(
+          persistOverride == null
+              ? await prefs.setString('assistants', toJson())
+              : await persistOverride(toJson()),
+        );
       } catch (e) {
         debugPrint('Failed to persist assistants: $e');
         result.complete(false);

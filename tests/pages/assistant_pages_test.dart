@@ -35,11 +35,14 @@ Widget createTestApp({
   bool darkMode = false,
   bool? disableAnimations,
   Future<void> Function(Assistant assistant)? onGoToChat,
+  AssistantsNotifier? assistantNotifier,
 }) {
   // ignore: invalid_use_of_visible_for_testing_member
   SharedPreferences.setMockInitialValues({});
   return ProviderScope(
     overrides: [
+      if (assistantNotifier != null)
+        assistantProvider.overrideWith((ref) => assistantNotifier),
       if (assistants != null)
         assistantProvider.overrideWith((ref) {
           final notifier = AssistantsNotifier();
@@ -1486,6 +1489,40 @@ void main() {
         hasLength(1),
       );
       expect(assistants.where((a) => a.builtInPromptId == null), hasLength(1));
+    });
+
+    testWidgets('preview keeps retry visible after a failed save', (tester) async {
+      var persistCount = 0;
+      final notifier = AssistantsNotifier(
+        persistOverride: (_) async => ++persistCount > 1,
+      );
+      await tester.pumpWidget(createTestApp(assistantNotifier: notifier));
+      await tester.pumpAndSettle();
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(_AssistantDialogTestHarness)),
+      );
+      final strings = AppLocalizations.of(
+        tester.element(find.byType(_AssistantDialogTestHarness)),
+      )!;
+      await tester.tap(find.byIcon(Icons.storefront));
+      await tester.pumpAndSettle();
+      final prompt = _firstLocalizedPrompt(tester);
+      await tester.tap(find.text(prompt.name).first);
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.widgetWithText(FilledButton, strings.builtInPromptAddAssistant),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(strings.builtInPromptAddFailed), findsOneWidget);
+      expect(container.read(assistantProvider), isEmpty);
+
+      await tester.tap(
+        find.widgetWithText(FilledButton, strings.builtInPromptAddAssistant),
+      );
+      await tester.pumpAndSettle();
+      expect(container.read(assistantProvider), hasLength(1));
+      expect(find.text(strings.builtInPromptAddFailed), findsNothing);
     });
 
     testWidgets('added snackbar action switches to the new assistant', (
