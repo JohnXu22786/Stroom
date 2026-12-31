@@ -68,7 +68,9 @@ class TaskFlowListPage extends ConsumerWidget {
             padding: const EdgeInsets.only(top: 2, bottom: 20),
             child: Text(
               strings.taskFlowPageTitle,
-              style: Theme.of(context).textTheme.headlineSmall
+              style: Theme.of(context)
+                  .textTheme
+                  .headlineSmall
                   ?.copyWith(fontWeight: FontWeight.w600),
             ),
           ),
@@ -77,7 +79,9 @@ class TaskFlowListPage extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(4, 20, 4, 24),
               child: Text(
                 strings.taskFlowEmptyState,
-                style: Theme.of(context).textTheme.bodyLarge
+                style: Theme.of(context)
+                    .textTheme
+                    .bodyLarge
                     ?.copyWith(color: cs.onSurfaceVariant),
               ),
             )
@@ -95,7 +99,9 @@ class TaskFlowListPage extends ConsumerWidget {
                     Expanded(
                       child: Text(
                         strings.taskFlowStartFromTemplate,
-                        style: Theme.of(context).textTheme.titleMedium
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleMedium
                             ?.copyWith(fontWeight: FontWeight.w600),
                       ),
                     ),
@@ -184,7 +190,7 @@ class TaskFlowListPage extends ConsumerWidget {
                             );
                             final baseStyle =
                                 Theme.of(context).textTheme.bodySmall ??
-                                const TextStyle();
+                                    const TextStyle();
                             final metadataStyle = baseStyle.copyWith(
                               color: cs.onSurfaceVariant,
                             );
@@ -192,11 +198,13 @@ class TaskFlowListPage extends ConsumerWidget {
                             final scaler = MediaQuery.textScalerOf(context);
                             final locale = Localizations.maybeLocaleOf(context);
                             double measure(String value) => (TextPainter(
-                              text: TextSpan(text: value, style: metadataStyle),
-                              textDirection: direction,
-                              textScaler: scaler,
-                              locale: locale,
-                            )..layout()).width;
+                                  text: TextSpan(
+                                      text: value, style: metadataStyle),
+                                  textDirection: direction,
+                                  textScaler: scaler,
+                                  locale: locale,
+                                )..layout())
+                                    .width;
 
                             final countWidth = measure(count);
                             final updatedWidth = measure(updated);
@@ -231,8 +239,8 @@ class TaskFlowListPage extends ConsumerWidget {
                                 .toDouble();
                             final updatedSlotWidth =
                                 updatedWidth <= labelWidth / 2
-                                ? updatedWidth
-                                : labelWidth / 2;
+                                    ? updatedWidth
+                                    : labelWidth / 2;
                             return Row(
                               children: [
                                 Expanded(child: countLabel),
@@ -251,7 +259,9 @@ class TaskFlowListPage extends ConsumerWidget {
                         if (flow.description.isNotEmpty)
                           ConstrainedText(
                             flow.description,
-                            style: Theme.of(context).textTheme.bodySmall
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
                                 ?.copyWith(color: cs.onSurfaceVariant),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -283,11 +293,9 @@ class TaskFlowListPage extends ConsumerWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        for (
-                          var index = 0;
-                          index < flow.blocks.length;
-                          index++
-                        ) ...[
+                        for (var index = 0;
+                            index < flow.blocks.length;
+                            index++) ...[
                           if (index > 0) ...[
                             const SizedBox(width: 8),
                             Icon(
@@ -364,7 +372,9 @@ class TaskFlowListPage extends ConsumerWidget {
         ),
         subtitle: ConstrainedText(
           template.description,
-          style: Theme.of(context).textTheme.bodySmall
+          style: Theme.of(context)
+              .textTheme
+              .bodySmall
               ?.copyWith(color: colors.onSurfaceVariant),
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
@@ -390,14 +400,14 @@ class TaskFlowListPage extends ConsumerWidget {
       return (
         icon: Icons.volume_up_rounded,
         plate: _templateAccentPlate(BlockTypeDefinition.tts.color, colors),
-        foreground: BlockTypeDefinition.tts.color,
+        foreground: colors.onSurface,
       );
     }
     if (template.blockTypes.contains(BlockType.ocr)) {
       return (
         icon: Icons.document_scanner_outlined,
         plate: _templateAccentPlate(BlockTypeDefinition.ocr.color, colors),
-        foreground: BlockTypeDefinition.ocr.color,
+        foreground: colors.onSurface,
       );
     }
 
@@ -452,7 +462,9 @@ class TaskFlowListPage extends ConsumerWidget {
               width: 32,
               height: 4,
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.onSurfaceVariant
+                color: Theme.of(context)
+                    .colorScheme
+                    .onSurfaceVariant
                     .withValues(alpha: 0.4),
                 borderRadius: BorderRadius.circular(2),
               ),
@@ -590,7 +602,9 @@ class TaskFlowListPage extends ConsumerWidget {
                     Expanded(
                       child: Text(
                         strings.taskFlowChooseTemplate,
-                        style: Theme.of(sheetContext).textTheme.titleLarge
+                        style: Theme.of(sheetContext)
+                            .textTheme
+                            .titleLarge
                             ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                     ),
@@ -603,7 +617,9 @@ class TaskFlowListPage extends ConsumerWidget {
                 ),
                 Text(
                   strings.taskFlowTemplateDraftHint,
-                  style: Theme.of(sheetContext).textTheme.bodyMedium
+                  style: Theme.of(sheetContext)
+                      .textTheme
+                      .bodyMedium
                       ?.copyWith(color: colors.onSurfaceVariant),
                 ),
                 const SizedBox(height: 12),
@@ -665,12 +681,16 @@ class TaskFlowListPage extends ConsumerWidget {
                       children: [
                         Text(
                           template.name,
-                          style: Theme.of(context).textTheme.titleSmall
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleSmall
                               ?.copyWith(fontWeight: FontWeight.w600),
                         ),
                         Text(
                           template.description,
-                          style: Theme.of(context).textTheme.bodySmall
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
                               ?.copyWith(color: colors.onSurfaceVariant),
                         ),
                       ],
@@ -691,7 +711,9 @@ class TaskFlowListPage extends ConsumerWidget {
                   Expanded(
                     child: Text(
                       template.requirements,
-                      style: Theme.of(context).textTheme.bodySmall
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodySmall
                           ?.copyWith(color: colors.onSurfaceVariant),
                     ),
                   ),

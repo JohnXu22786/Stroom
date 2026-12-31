@@ -82,7 +82,8 @@ void main() {
 
     await openTemplates(const Locale('en', 'US'));
     expect(find.text('Choose an Example Template'), findsOneWidget);
-    expect(find.text('Transcribe and Summarize a Recording').last, findsOneWidget);
+    expect(
+        find.text('Transcribe and Summarize a Recording').last, findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await openTemplates(const Locale('zh', 'CN'));
