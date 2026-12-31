@@ -259,8 +259,9 @@ List<BatchRenameEntry> _orderPhysicalRenames(
         path.substring(path.length - 4).toLowerCase() != '.txt') {
       continue;
     }
-    companionsByPrimary.putIfAbsent(path.substring(0, path.length - 4), () => [])
-      .add(path);
+    companionsByPrimary
+        .putIfAbsent(path.substring(0, path.length - 4), () => [])
+        .add(path);
   }
   for (final path in {
     ...folders,

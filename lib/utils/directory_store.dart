@@ -859,8 +859,7 @@ class DirectoryStore {
           final stat = await s.stat(source);
           if ('${stat.size}:${stat.modified.microsecondsSinceEpoch}' !=
                   version ||
-              (content != null &&
-                  !await _matchesContent(s, source, content)) ||
+              (content != null && !await _matchesContent(s, source, content)) ||
               (fingerprint != null &&
                   !await _matchesFingerprint(s, source, fingerprint))) {
             throw DirectoryEntryUnavailable(source);
@@ -898,7 +897,8 @@ class DirectoryStore {
             exact: exact,
             reserveCompanion: reserveCompanion,
             standalone: standalone,
-            companionWrite: expectedBytes != null || expectedFingerprint != null,
+            companionWrite:
+                expectedBytes != null || expectedFingerprint != null,
           );
         }
         if (s.web != null) {
@@ -943,7 +943,8 @@ class DirectoryStore {
             publishWithoutReplacement: publishWithoutReplacement,
             reserveCompanion: reserveCompanion,
             standalone: standalone,
-            companionWrite: expectedBytes != null || expectedFingerprint != null,
+            companionWrite:
+                expectedBytes != null || expectedFingerprint != null,
             afterDestinationCheck: () async {
               await afterDestinationCheck?.call();
               await verify();
