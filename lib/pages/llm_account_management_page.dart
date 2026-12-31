@@ -3004,9 +3004,11 @@ class _ExternalOAuthGuideDialogState<T> extends State<_ExternalOAuthGuideDialog<
   void _finish(T? result) {
     if (_finished || !mounted) return;
     if (_route?.isCurrent != true) {
-      if (const {'OpenRouter', 'Poe'}.contains(widget.connectorType) && _route?.isActive == true) {
-        // Release the grant without dismissing an unrelated overlay.
+      if (_route?.isActive == true) {
+        // Complete this authorization without dismissing an unrelated overlay.
         _finished = true;
+        _hasPendingResult = false;
+        _pendingResult = null;
         Navigator.of(context).removeRoute(_route!, result);
         return;
       }

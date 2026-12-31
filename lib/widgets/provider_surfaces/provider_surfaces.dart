@@ -335,23 +335,44 @@ class ProviderGroupCard extends StatelessWidget {
             onTap: onToggle,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-              child: Row(
-                children: [
-                  SizedBox(width: 28, height: 28, child: Center(child: logo)),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _providerLabel(
-                      name,
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                  ),
-                  _providerLabel(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final count = _providerLabel(
                     l10n.providerSurfacesAccountCount(accountCount),
                     style: Theme.of(context).textTheme.bodySmall
                         ?.copyWith(color: scheme.onSurfaceVariant),
-                  ),
-                  Icon(expanded ? Icons.expand_less : Icons.chevron_right),
-                ],
+                  );
+                  final compact = constraints.maxWidth < 360;
+                  return Row(
+                    children: [
+                      SizedBox(
+                        width: 28,
+                        height: 28,
+                        child: Center(child: logo),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: compact
+                            ? Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _providerLabel(
+                                    name,
+                                    style: Theme.of(context).textTheme.titleSmall,
+                                  ),
+                                  count,
+                                ],
+                              )
+                            : _providerLabel(
+                                name,
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
+                      ),
+                      if (!compact) ...[const SizedBox(width: 8), count],
+                      Icon(expanded ? Icons.expand_less : Icons.chevron_right),
+                    ],
+                  );
+                },
               ),
             ),
           ),

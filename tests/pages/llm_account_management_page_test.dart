@@ -7569,7 +7569,8 @@ void main() {
         );
       }
       await tester.pump(const Duration(milliseconds: 250));
-      expect(find.text('Connect Devin'), findsOneWidget);
+      expect(find.text('Update notice'), findsOneWidget);
+      expect(find.text('Connect Devin'), findsNothing);
       await tester.tap(find.text('Dismiss notice'));
       await tester.pumpAndSettle();
       await coveredDialog;
@@ -11784,7 +11785,7 @@ void main() {
 Future<void> _openManagementDetail(WidgetTester tester, String title) async {
   final row = find.ancestor(
     of: find.text(title).first,
-    matching: find.byType(ListTile),
+    matching: find.byType(ProviderAccountRow),
   );
   await tester.tap(row.first);
   await tester.pumpAndSettle();
@@ -11800,7 +11801,7 @@ String _testTraeJwt() => [
 
 Future<void> _openFirstManagementDetail(WidgetTester tester) async {
   if (find.byIcon(Icons.arrow_back).evaluate().isNotEmpty) return;
-  await tester.tap(find.byType(ListTile).first);
+  await tester.tap(find.byType(ProviderAccountRow).first);
   await tester.pumpAndSettle();
 }
 
