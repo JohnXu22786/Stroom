@@ -566,7 +566,9 @@ class _MediaProviderConfigEditorPageState
       if (!mounted ||
           _hostController.text.trim() != draft.host ||
           _approvedOrigin != _origin(draft.host) ||
-          candidate != _selectedCredential) return;
+          candidate != _selectedCredential) {
+        return;
+      }
       final result = await ConnectivityTestService.runMediaProviderTest(
         config: draft,
         apiKey: secret,
@@ -609,8 +611,18 @@ class _MediaProviderConfigEditorPageState
     );
     if (result == null || !mounted) return;
     setState(() {
-      _advancedConfig = result.copy()
-        ..credentialRef = _initialConfig.credentialRef
+      // The panel returns only the options it edits. Keep protocol, identity,
+      // credential metadata and vendor settings owned by the account editor.
+      final options = {..._initialConfig.typeConfig}
+        ..removeWhere((key, _) => const {
+          'temperature', 'topP', 'frequencyPenalty', 'presencePenalty',
+          'maxTokens', 'seed', 'requestSizeBudgetBytes',
+        }.contains(key))
+        ..addAll(result.typeConfig);
+      _advancedConfig = _initialConfig.copy()
+        ..typeConfig = options
+        ..customParams = result.customParams
+        ..reasoningParams = result.reasoningParams
         ..key = '';
     });
   }
@@ -716,6 +728,7 @@ class _MediaProviderConfigEditorPageState
           secret: manuallyEnteredSecret,
           confirmSharedRotation: true,
         );
+        if (!mounted) return;
         final afterRotation = _currentEntry;
         final afterRotationConfig = afterRotation?.configs
             .where((config) => config.id == currentConfig.id)

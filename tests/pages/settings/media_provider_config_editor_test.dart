@@ -333,7 +333,10 @@ void main() {
           providerName: 'OCR',
           host: 'https://api.openai.com/v1/responses',
           apiProtocol: 'openai.responses',
-          typeConfig: const {'credentialOrigin': 'https://api.openai.com'},
+          typeConfig: const {
+            'credentialOrigin': 'https://api.openai.com',
+            'credentialConnector': 'openai-api',
+          },
         ),
       ],
     );
@@ -345,10 +348,18 @@ void main() {
     expect(tester.widget<ProviderFormSurface>(form).protocol, 'responses');
     tester.widget<ProviderFormSurface>(form).nameController.text = 'Edited OCR';
     final l10n = AppLocalizations.of(tester.element(form))!;
+    await tester.ensureVisible(find.text(l10n.mediaProviderAdvancedSettings));
+    await tester.tap(find.text(l10n.mediaProviderAdvancedSettings));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, l10n.mermaidSaveButton).last);
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
     await tester.tap(find.widgetWithText(FilledButton, l10n.mermaidSaveButton));
     await tester.pumpAndSettle();
     final saved = notifier._entry('media-entry').configs.single;
     expect(saved.providerName, 'Edited OCR');
+    expect(saved.typeConfig['credentialConnector'], 'openai-api');
     expect(saved.apiProtocol, 'openai.responses');
     expect(saved.host, 'https://api.openai.com/v1/responses');
   });
