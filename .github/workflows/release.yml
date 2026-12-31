@@ -55,13 +55,6 @@ jobs:
     outputs:
       app_version: ${{ steps.extract-version.outputs.app_version }}
       release_time: ${{ steps.build-info.outputs.release_time }}
-      build_android: ${{ steps.platform_selection.outputs.android }}
-      build_ios: ${{ steps.platform_selection.outputs.ios }}
-      build_linux: ${{ steps.platform_selection.outputs.linux }}
-      build_macos_arm64: ${{ steps.platform_selection.outputs.macos_arm64 }}
-      build_macos_x64: ${{ steps.platform_selection.outputs.macos_x64 }}
-      build_web: ${{ steps.platform_selection.outputs.web }}
-      build_windows: ${{ steps.platform_selection.outputs.windows }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -85,23 +78,6 @@ jobs:
               raise SystemExit(0)
           if not selected or any(item not in allowed for item in selected) or len(set(selected)) != len(selected):
               raise SystemExit("Invalid platforms input; use all or a unique comma-separated platform list")
-          PY
-      - id: platform_selection
-        env:
-          PLATFORMS: ${{ inputs.platforms || 'all' }}
-        run: |
-          python3 - <<'PY'
-          import os
-
-          selected = os.environ["PLATFORMS"].split(",")
-          platforms = ("android", "ios", "linux", "macos-arm64", "macos-x64", "web", "windows")
-          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              for platform in platforms:
-                  key = platform.replace("-", "_")
-                  enabled = selected == ["all"] or platform in selected
-                  value = str(enabled).lower()
-                  print(f"{key}={value}", file=output)
-                  print(f"platform selection: {platform}={value}")
           PY
       - id: extract-version
         run: |
@@ -160,7 +136,7 @@ jobs:
           if-no-files-found: error
 
   windows:
-    if: ${{ needs.prepare-version.outputs.build_windows == 'true' }}
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',windows,') }}
     needs: prepare-version
     runs-on: windows-latest
     steps:
@@ -201,7 +177,7 @@ jobs:
   # Builds arm64 macOS target; manual dispatch can use the Intel macOS 26 runner
   # to avoid the current Apple Silicon runner capacity bottleneck.
   macos-arm64:
-    if: ${{ needs.prepare-version.outputs.build_macos_arm64 == 'true' }}
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || inputs.platforms == 'macos-arm64' || contains(inputs.platforms, 'macos-arm64') }}
     needs: prepare-version
     runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.macos_runner || 'macos-15' }}
     steps:
@@ -273,7 +249,7 @@ jobs:
 
   # x86_64 can build natively on macos-26-intel when manually dispatched.
   macos-x64:
-    if: ${{ needs.prepare-version.outputs.build_macos_x64 == 'true' }}
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || inputs.platforms == 'macos-x64' || contains(inputs.platforms, 'macos-x64') }}
     needs: prepare-version
     runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.macos_runner || 'macos-15' }}
     steps:
@@ -344,7 +320,7 @@ jobs:
           files: stroom-macos-x64-release-*.zip
 
   linux:
-    if: ${{ needs.prepare-version.outputs.build_linux == 'true' }}
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',linux,') }}
     needs: prepare-version
     runs-on: ubuntu-24.04
     steps:
@@ -386,7 +362,7 @@ jobs:
           files: stroom-linux-x64-release-*.zip
 
   web:
-    if: ${{ needs.prepare-version.outputs.build_web == 'true' }}
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',web,') }}
     needs: prepare-version
     runs-on: ubuntu-latest
     steps:
@@ -414,7 +390,7 @@ jobs:
           files: stroom-web-release-*.zip
 
   ios:
-    if: ${{ needs.prepare-version.outputs.build_ios == 'true' }}
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',ios,') }}
     needs: prepare-version
     runs-on: macos-15
     steps:
@@ -456,7 +432,7 @@ jobs:
           files: stroom-ios-unsigned-*.ipa
 
   android:
-    if: ${{ needs.prepare-version.outputs.build_android == 'true' }}
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',android,') }}
     needs: prepare-version
     runs-on: ubuntu-latest
     steps:
