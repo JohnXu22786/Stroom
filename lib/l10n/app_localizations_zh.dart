@@ -9065,6 +9065,12 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get errorOperationFailed => '操作未能完成。';
+
+  @override
+  String get errorOperationFailedTryAgain => '操作未能完成，请重试。';
+
+  @override
   String galleryCameraFailed(String error) {
     return '拍照失败：$error';
   }
@@ -21243,6 +21249,12 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String galleryUnsupportedPreview(String format) {
     return '不支持预览 .$format 格式';
   }
+
+  @override
+  String get errorOperationFailed => '操作未能完成。';
+
+  @override
+  String get errorOperationFailedTryAgain => '操作未能完成，请重试。';
 
   @override
   String galleryCameraFailed(String error) {

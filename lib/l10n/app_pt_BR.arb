@@ -5129,6 +5129,8 @@
   "platformTutorialPageTitle": "Tutoriais por plataforma",
   "browserRecoveryOpenPage": "Abrir página de recuperação",
   "galleryUnsupportedPreview": "A pré-visualização não é compatível com arquivos .{format}",
+  "errorOperationFailed": "Não foi possível concluir a operação.",
+  "errorOperationFailedTryAgain": "Não foi possível concluir a operação. Tente novamente.",
   "galleryCameraFailed": "Não foi possível tirar uma foto: {error}",
   "galleryPhotoSaved": "Foto salva",
   "galleryUnsupportedImportFormat": "Formato incompatível ignorado: {format}",

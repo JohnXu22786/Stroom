@@ -9623,6 +9623,13 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get errorOperationFailed => 'تعذّر إكمال العملية.';
+
+  @override
+  String get errorOperationFailedTryAgain =>
+      'تعذّر إكمال العملية. يُرجى المحاولة مرة أخرى.';
+
+  @override
   String galleryCameraFailed(String error) {
     return 'تعذّر التقاط صورة: $error';
   }
@@ -22557,6 +22564,13 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String galleryUnsupportedPreview(String format) {
     return 'المعاينة غير مدعومة لملفات .$format';
   }
+
+  @override
+  String get errorOperationFailed => 'تعذّر إكمال العملية.';
+
+  @override
+  String get errorOperationFailedTryAgain =>
+      'تعذّر إكمال العملية. يُرجى المحاولة مرة أخرى.';
 
   @override
   String galleryCameraFailed(String error) {

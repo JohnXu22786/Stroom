@@ -5129,6 +5129,8 @@
   "browserRecoveryContinue": "Continue flow",
   "browserRecoveryOpenPage": "Open recovery page",
   "galleryUnsupportedPreview": "Preview is not supported for .{format} files",
+  "errorOperationFailed": "The operation could not be completed.",
+  "errorOperationFailedTryAgain": "The operation could not be completed. Please try again.",
   "galleryCameraFailed": "Could not take a photo: {error}",
   "galleryPhotoSaved": "Photo saved",
   "galleryUnsupportedImportFormat": "Skipped unsupported format: {format}",

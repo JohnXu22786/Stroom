@@ -445,6 +445,13 @@ void main() {
       (12, 4),
     ]);
     expect(find.text('Última'), findsOneWidget);
+    expect(
+      find.text(
+        AppLocalizations.of(tester.element(find.byType(Scaffold)))!
+            .errorOperationFailed,
+      ),
+      findsOneWidget,
+    );
     final ratingButtons = tester.widgetList<ElevatedButton>(
       find.byType(ElevatedButton),
     );

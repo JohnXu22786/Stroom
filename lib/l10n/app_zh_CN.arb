@@ -5129,6 +5129,8 @@
   "browserRecoveryContinue": "继续流程",
   "browserRecoveryOpenPage": "打开恢复页面",
   "galleryUnsupportedPreview": "不支持预览 .{format} 格式",
+  "errorOperationFailed": "操作未能完成。",
+  "errorOperationFailedTryAgain": "操作未能完成，请重试。",
   "galleryCameraFailed": "拍照失败：{error}",
   "galleryPhotoSaved": "照片已保存",
   "galleryUnsupportedImportFormat": "已跳过不支持的格式：{format}",

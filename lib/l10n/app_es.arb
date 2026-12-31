@@ -2695,6 +2695,8 @@
   "platformTutorialPageTitle": "Tutoriales de plataforma",
   "browserRecoveryOpenPage": "Abrir página de recuperación",
   "galleryUnsupportedPreview": "La vista previa no es compatible con archivos .{format}",
+  "errorOperationFailed": "No se pudo completar la operación.",
+  "errorOperationFailedTryAgain": "No se pudo completar la operación. Inténtalo de nuevo.",
   "galleryCameraFailed": "No se pudo tomar una foto: {error}",
   "galleryPhotoSaved": "Foto guardada",
   "galleryUnsupportedImportFormat": "Formato no compatible omitido: {format}",

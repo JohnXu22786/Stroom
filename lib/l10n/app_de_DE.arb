@@ -5127,6 +5127,8 @@
   "platformTutorialPageTitle": "Plattformanleitungen",
   "browserRecoveryOpenPage": "Wiederherstellungsseite öffnen",
   "galleryUnsupportedPreview": "Vorschau für .{format}-Dateien nicht verfügbar",
+  "errorOperationFailed": "Der Vorgang konnte nicht abgeschlossen werden.",
+  "errorOperationFailedTryAgain": "Der Vorgang konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.",
   "galleryCameraFailed": "Foto konnte nicht aufgenommen werden: {error}",
   "galleryPhotoSaved": "Foto gespeichert",
   "galleryUnsupportedImportFormat": "Nicht unterstütztes Format übersprungen: {format}",
