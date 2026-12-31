@@ -103,7 +103,31 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
   /// 生成的音频保存到的文件夹路径（空字符串表示根目录）
   String _saveFolder = '';
   String? _replaceRecordId;
+  String _overwriteFolder = '';
   StreamSubscription<Object>? _folderChanges;
+
+  String get _requestedOutputFormat {
+    final configured = ref.read(synthesisConfigProvider).format;
+    final responseFormat =
+        _customParamControllers['response_format']?.text.trim();
+    final format = _customParamControllers['format']?.text.trim();
+    return responseFormat?.isNotEmpty == true
+        ? responseFormat!
+        : format?.isNotEmpty == true
+            ? format!
+            : configured;
+  }
+
+  bool get _keepsOriginalOverwriteTarget {
+    final replaceRecordId = _replaceRecordId;
+    if (replaceRecordId == null) return false;
+    final originalTitle = widget.originalTitle ?? widget.retryTask?.title;
+    final extension = replaceRecordId.split('/').last.split('.').last;
+    return (originalTitle == null ||
+            _titleController.text.trim() == originalTitle) &&
+        _saveFolder == _overwriteFolder &&
+        _requestedOutputFormat.toLowerCase() == extension.toLowerCase();
+  }
 
   /// 重试任务预设的模型 ID。provider 异步加载完成前，_refreshModels
   /// 可能先以空条目集运行 —— 保留该 ID 以便加载完成后仍能匹配到
@@ -143,16 +167,22 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
     }
     _replaceRecordId =
         widget.replaceRecordId ?? widget.retryTask?.replaceRecordId;
+    _overwriteFolder = widget.initialFolder ?? widget.retryTask?.folder ?? '';
 
     _folderChanges = DirectoryMode.changes.listen((event) {
       if (!mounted) return;
       final change = TaskReferences(event.root, event.from, event.to);
       final folder = change.relative('tts_audio', _saveFolder) ?? '';
       final replaceRecordId = change.relative('tts_audio', _replaceRecordId);
-      if (folder != _saveFolder || replaceRecordId != _replaceRecordId) {
+      final overwriteFolder =
+          change.relative('tts_audio', _overwriteFolder) ?? '';
+      if (folder != _saveFolder ||
+          replaceRecordId != _replaceRecordId ||
+          overwriteFolder != _overwriteFolder) {
         setState(() {
           _saveFolder = folder;
           _replaceRecordId = replaceRecordId;
+          _overwriteFolder = overwriteFolder;
         });
       }
     });
@@ -486,9 +516,11 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
             customParams: customParams,
             trimPreset: trimPreset,
             folder: _saveFolder,
-            replaceVersion:
-                widget.replaceVersion ?? widget.retryTask?.replaceVersion,
-            replaceRecordId: _replaceRecordId,
+            replaceVersion: _keepsOriginalOverwriteTarget
+                ? widget.replaceVersion ?? widget.retryTask?.replaceVersion
+                : null,
+            replaceRecordId:
+                _keepsOriginalOverwriteTarget ? _replaceRecordId : null,
           );
     }
 
@@ -837,7 +869,9 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              l10n.ttsRegenerateOverwrite,
+              _keepsOriginalOverwriteTarget
+                  ? l10n.ttsRegenerateOverwrite
+                  : _filePathPreview(),
               style: TextStyle(
                 color: Colors.orange[800],
                 fontWeight: FontWeight.w500,
@@ -1499,6 +1533,12 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
                     hint: l10n.ttsDefaultValue(param.defaultValue),
                     child: TextField(
                       controller: ctrl,
+                      onChanged: (value) {
+                        if (param.paramName == 'format' ||
+                            param.paramName == 'response_format') {
+                          setState(() {});
+                        }
+                      },
                       statesController: _customParamHintStates.putIfAbsent(
                         param.paramName,
                         MaterialStatesController.new,
@@ -1587,10 +1627,9 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
     final name = title.isNotEmpty
         ? title
         : (text.isEmpty
-            ? '录音'
+            ? l10n.unifiedTaskUnnamedRecording
             : (text.length > 20 ? text.substring(0, 20) : text));
-    final format = ref.read(synthesisConfigProvider).format;
-    return l10n.ttsSaveAs(folder, name, format);
+    return l10n.ttsSaveAs(folder, name, _requestedOutputFormat);
   }
 
   Widget _buildSaveToSelector() {

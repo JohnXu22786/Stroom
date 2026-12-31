@@ -40,8 +40,6 @@ final taskListProvider =
   (ref) => TaskListNotifier(ref),
 );
 
-class _TtsOverwriteFormatMismatch implements Exception {}
-
 class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
   final Ref ref;
   final _uuid = const Uuid();
@@ -117,6 +115,7 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
         mounted &&
         identical(_cancelTokens[task.id], cancelToken) &&
         state.any((t) => t.id == task.id && t.status == TaskStatus.running);
+    var overwritingOriginal = false;
 
     try {
       if (syncVoiceFromModel) {
@@ -159,9 +158,13 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
       if (volumeParam != null) {
         params['volume'] = double.tryParse(volumeParam) ?? synthConfig.volume;
       }
-      final requestedFormat = task.customParams?['response_format'] ??
-          task.customParams?['format'] ??
-          synthConfig.format;
+      final responseFormat = task.customParams?['response_format']?.trim();
+      final customFormat = task.customParams?['format']?.trim();
+      final requestedFormat = responseFormat?.isNotEmpty == true
+          ? responseFormat!
+          : customFormat?.isNotEmpty == true
+              ? customFormat!
+              : synthConfig.format;
       // Parse JSON-type custom param values from string to actual JSON
       // objects/arrays so they are sent as raw JSON, not quoted strings.
       parseJsonCustomParams(params, task.modelConfig);
@@ -237,31 +240,38 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
 
       // 保存音频文件
       if (!isCurrent()) return;
-      String destination() {
-        final current = state.firstWhere((item) => item.id == task.id);
-        return current.folder.isNotEmpty
-            ? current.folder
-            : current.customParams?['saveFolder'] ?? '';
-      }
-
       final savedFilePath = await DirectoryMode.publish(() async {
-        final replacing = task.replaceRecordId != null;
+        if (!isCurrent()) return null;
+        final current = state.where((item) => item.id == task.id).firstOrNull;
+        if (current == null) return null;
+        if (task.replaceRecordId != null && current.replaceRecordId == null) {
+          overwritingOriginal = true;
+          throw DirectoryEntryUnavailable(task.replaceRecordId!);
+        }
+        final replacing = current.replaceRecordId != null;
         if (replacing) {
           // Check cancellation before changing the original pair.
           await debugBeforeSaveCommit?.call();
           if (!isCurrent()) return null;
         }
+        final originalFormat = current.replaceRecordId == null
+            ? null
+            : p.posix.extension(current.replaceRecordId!).replaceFirst('.', '');
+        overwritingOriginal = originalFormat != null &&
+            actualFormat.toLowerCase() == originalFormat.toLowerCase();
         final saved = await _saveAudioFile(
           audioData,
           actualFormat,
-          task.text,
+          current.text,
           isCurrent: isCurrent,
-          name: task.title,
-          replaceRecordId: task.replaceRecordId,
-          replaceVersion: task.replaceVersion,
-          // 显式 folder 参数（TTS 页面）优先；任务流块通过 customParams
-          // 传 saveFolder，两者都指向保存目录。
-          folder: destination,
+          name: current.title,
+          replaceRecordId: current.replaceRecordId,
+          replaceVersion: current.replaceVersion,
+          // Resolve the current task inside the publication queue so a move
+          // committed while synthesis was running cannot publish to its old path.
+          folder: () => current.folder.isNotEmpty
+              ? current.folder
+              : current.customParams?['saveFolder'] ?? '',
         );
 
         if (saved == null) return null;
@@ -285,6 +295,7 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
             TaskStatus.completed,
             outputVersion: saved.outputVersion,
             downloadedFilePath: saved.filePath,
+            clearReplaceRecordId: !saved.replacedOriginal,
           );
         } catch (_) {
           await saved.rollback();
@@ -369,13 +380,11 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
         origResp = e.responseBody;
       }
       final strings = appLocalizationsForLocale(ref.read(localeProvider));
-      final errorMsg = e is _TtsOverwriteFormatMismatch
-          ? strings.ttsOverwriteFormatMismatch
-          : e is DirectoryEntryUnavailable && task.replaceRecordId != null
-              ? strings.ttsOverwriteSourceChanged
-              : e is tts_provider_base.SynthesisException
-                  ? e.message
-                  : strings.ttsErrorSynthesisFailed('$e');
+      final errorMsg = e is DirectoryEntryUnavailable && overwritingOriginal
+          ? strings.ttsOverwriteSourceChanged
+          : e is tts_provider_base.SynthesisException
+              ? e.message
+              : strings.ttsErrorSynthesisFailed('$e');
       _updateTask(
         task.id,
         TaskStatus.failed,
@@ -620,6 +629,7 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
     String? originalResponse,
     String? downloadedFilePath,
     String? outputVersion,
+    bool clearReplaceRecordId = false,
   }) {
     state = state.map((t) {
       if (t.id != taskId) return t;
@@ -630,6 +640,7 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
         originalResponse: originalResponse,
         downloadedFilePath: downloadedFilePath,
         outputVersion: outputVersion,
+        clearReplaceRecordId: clearReplaceRecordId,
         completedAt:
             status == TaskStatus.completed || status == TaskStatus.failed
                 ? DateTime.now()
@@ -647,6 +658,7 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
         String? filePath,
         String? outputVersion,
         Future<void> Function() rollback,
+        bool replacedOriginal,
       })?> _saveAudioFile(
     Uint8List audioData,
     String format,
@@ -659,30 +671,30 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
   }) async {
     if (!isCurrent()) return null;
     if (replaceRecordId != null) {
-      if (replaceVersion == null) {
-        throw DirectoryEntryUnavailable(replaceRecordId);
-      }
       final originalFormat =
           p.posix.extension(replaceRecordId).replaceFirst('.', '');
-      if (format.toLowerCase() != originalFormat.toLowerCase()) {
-        throw _TtsOverwriteFormatMismatch();
+      if (format.toLowerCase() == originalFormat.toLowerCase()) {
+        if (replaceVersion == null) {
+          throw DirectoryEntryUnavailable(replaceRecordId);
+        }
+        final replaced = await FileManifest.library.replaceAudioOutput(
+          replaceRecordId,
+          replaceVersion,
+          audioData,
+          utf8.encode(text),
+        );
+        final path = await FileManifest.library.resolve(replaceRecordId);
+        if (path == null) {
+          await replaced.rollback();
+          throw DirectoryEntryUnavailable(replaceRecordId);
+        }
+        return (
+          filePath: path,
+          outputVersion: replaced.version,
+          rollback: replaced.rollback,
+          replacedOriginal: true,
+        );
       }
-      final replaced = await FileManifest.library.replaceAudioOutput(
-        replaceRecordId,
-        replaceVersion,
-        audioData,
-        utf8.encode(text),
-      );
-      final path = await FileManifest.library.resolve(replaceRecordId);
-      if (path == null) {
-        await replaced.rollback();
-        throw DirectoryEntryUnavailable(replaceRecordId);
-      }
-      return (
-        filePath: path,
-        outputVersion: replaced.version,
-        rollback: replaced.rollback,
-      );
     }
     final output = await FileManifest.library.saveOutput(
       folder,
@@ -698,6 +710,7 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
             output.record,
             sourceVersion: output.sourceVersion,
           ),
+      replacedOriginal: false,
     );
   }
 
