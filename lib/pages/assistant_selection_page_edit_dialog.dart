@@ -338,6 +338,7 @@ Future<void> showAssistantFullEditDialog(
                 onEmojiSelected: (e) => setDlgState(() => selectedEmoji = e),
                 skillIds: selectedSkillIds,
                 lockedSkillIds: lockedSkillIds,
+                assistantName: nameController.text.trim(),
                 onSkillIdsChanged: (ids) =>
                     setDlgState(() => selectedSkillIds = ids),
                 nameError: nameError,

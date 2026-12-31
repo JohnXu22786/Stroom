@@ -13040,7 +13040,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get skillNameLabel => 'Nome';
 
   @override
-  String get skillDescriptionLabel => 'Descrição (opcional)';
+  String get skillDescriptionLabel => 'Descrição';
+
+  @override
+  String get skillDescriptionRequired => 'A descrição é obrigatória.';
 
   @override
   String get skillInstructionsLabel => 'Instruções';
@@ -26493,7 +26496,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get skillNameLabel => 'Nome';
 
   @override
-  String get skillDescriptionLabel => 'Descrição (opcional)';
+  String get skillDescriptionLabel => 'Descrição';
+
+  @override
+  String get skillDescriptionRequired => 'A descrição é obrigatória.';
 
   @override
   String get skillInstructionsLabel => 'Instruções';

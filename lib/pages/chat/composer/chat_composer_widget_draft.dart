@@ -560,7 +560,9 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
     _clearInlineTokenExits();
     if (_sendingSkillMessage) return;
     if (widget.canSubmit?.call() == false) return;
-    if (_savingImages.isNotEmpty || _pendingAttachmentImports.isNotEmpty)
+    if (_savingImages.isNotEmpty ||
+        _pendingAttachmentImports.isNotEmpty ||
+        _cameraCapturePreview != null)
       return;
     if (text.trim().isEmpty && _pendingAttachments.isEmpty) return;
     if (_pendingAttachments.any((a) => a.missingOriginal)) {

@@ -12958,7 +12958,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get skillNameLabel => 'الاسم';
 
   @override
-  String get skillDescriptionLabel => 'الوصف (اختياري)';
+  String get skillDescriptionLabel => 'الوصف';
+
+  @override
+  String get skillDescriptionRequired => 'الوصف مطلوب.';
 
   @override
   String get skillInstructionsLabel => 'التعليمات';
@@ -26318,7 +26321,10 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String get skillNameLabel => 'الاسم';
 
   @override
-  String get skillDescriptionLabel => 'الوصف (اختياري)';
+  String get skillDescriptionLabel => 'الوصف';
+
+  @override
+  String get skillDescriptionRequired => 'الوصف مطلوب.';
 
   @override
   String get skillInstructionsLabel => 'التعليمات';

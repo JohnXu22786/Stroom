@@ -34,11 +34,13 @@ void main() {
       final library = SkillLibrary.instance;
       final legacy = await library.create(
         name: 'Legacy skill',
+        description: 'Legacy skill skill fixture.',
         body: 'Existing instructions',
         defaultAllAssistants: false,
       );
       final added = await library.create(
         name: 'New skill',
+        description: 'New skill skill fixture.',
         body: 'New guidance',
       );
       final boundAssistant = Assistant(
@@ -105,6 +107,7 @@ void main() {
       final store = CapabilityPermissionStore.instance;
       final skill = await SkillLibrary.instance.create(
         name: 'Loadable',
+        description: 'Loadable skill fixture.',
         body: 'Current instructions',
       );
       final assistant = Assistant(

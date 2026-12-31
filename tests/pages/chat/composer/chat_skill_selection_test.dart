@@ -158,6 +158,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final skill = await SkillLibrary.instance.create(
       name: 'Review',
+      description: 'Review skill fixture.',
       body: 'Check claims and citations.',
     );
     late ConversationsNotifier conversations;
@@ -258,6 +259,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final skill = await SkillLibrary.instance.create(
       name: 'Review',
+      description: 'Review skill fixture.',
       body: 'Check claims and citations.',
     );
     var assistantId = 'first-assistant';
@@ -352,6 +354,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final skill = await SkillLibrary.instance.create(
       name: 'Review',
+      description: 'Review skill fixture.',
       body: 'Check claims and citations.',
     );
     String? editingMessageId;
@@ -451,6 +454,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final skill = await SkillLibrary.instance.create(
       name: 'Review',
+      description: 'Review skill fixture.',
       body: 'Check claims and citations.',
     );
     final sendResult = Completer<bool>();

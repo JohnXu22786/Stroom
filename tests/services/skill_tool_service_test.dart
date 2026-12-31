@@ -138,6 +138,7 @@ void main() {
       for (var i = 0; i < 5; i++)
         await SkillLibrary.instance.create(
           name: 'Concurrent $i',
+          description: 'Concurrent $i skill fixture.',
           body: 'instructions $i',
         ),
     ];
@@ -171,8 +172,16 @@ void main() {
     () async {
       SharedPreferences.setMockInitialValues({});
       final skills = [
-        await SkillLibrary.instance.create(name: 'Budget A', body: '1234'),
-        await SkillLibrary.instance.create(name: 'Budget B', body: '5678'),
+        await SkillLibrary.instance.create(
+          name: 'Budget A',
+          description: 'Budget A skill fixture.',
+          body: '1234',
+        ),
+        await SkillLibrary.instance.create(
+          name: 'Budget B',
+          description: 'Budget B skill fixture.',
+          body: '5678',
+        ),
       ];
       final budget = SkillToolRequestBudget(
         allowedIds: skills.map((skill) => skill.id).toSet(),
@@ -205,6 +214,7 @@ void main() {
       const body = 'Skill is a private instruction, not a loader error.';
       final skill = await SkillLibrary.instance.create(
         name: 'Prefix body',
+        description: 'Prefix body skill fixture.',
         body: body,
       );
       final budget = SkillToolRequestBudget(

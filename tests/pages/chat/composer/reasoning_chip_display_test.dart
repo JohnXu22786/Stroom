@@ -14,9 +14,8 @@ import 'package:stroom/providers/provider_config.dart';
 /// Helper that creates a widget with all providers needed to test
 /// the composer widget in isolation, with reasoning state overrides.
 ///
-/// The reasoning chip label is `off` only when a configured global reasoning
-/// toggle is off. Every other state shows the generic `effort` label; the
-/// selected effort value is shown inside the reasoning panel.
+/// Active effort chips show the selected model-supported value; unavailable or
+/// disabled effort continues to use the generic `effort` label.
 ///
 /// [enabledTools] supplies legacy per-chat state to verify that it cannot
 /// affect tool references; the badge counts only references selected here.
@@ -30,6 +29,7 @@ Widget createComposerTestApp({
   List<CustomParam> customParams = const [],
   List<String> effortOptions = const ['low', 'medium', 'high'],
   List<ToolDefinition> mcpTools = const [],
+  String initialDraftText = 'draft',
 }) {
   SharedPreferences.setMockInitialValues({});
   return ProviderScope(
@@ -64,7 +64,7 @@ Widget createComposerTestApp({
             onStop: () {},
             modelNames: ['test-model'],
             selectedModelIndex: 0,
-            initialDraftText: 'draft',
+            initialDraftText: initialDraftText,
             onModelSelected: (idx) {},
             onEnabledToolsChanged: (tools) {},
             enabledTools: enabledTools,
@@ -111,7 +111,7 @@ void main() {
       final scope = ProviderScope.containerOf(
         tester.element(find.byType(ChatComposerWidget)),
       );
-      await tester.tap(reasoningChip('effort'));
+      await tester.tap(reasoningChip('medium'));
       await tester.pumpAndSettle();
       final slider = find.byType(Slider);
       await tester.tapAt(
@@ -137,7 +137,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(reasoningChip('effort'));
+      await tester.tap(reasoningChip('medium'));
       await tester.pumpAndSettle();
       expect(
         tester.widget<Dialog>(find.byType(Dialog)).backgroundColor,
@@ -153,7 +153,7 @@ void main() {
       );
       expect(find.text('推理设置'), findsOneWidget);
       expect(find.byType(Slider), findsOneWidget);
-      expect(find.text('medium'), findsOneWidget);
+      expect(find.text('medium'), findsWidgets);
       expect(find.text('low'), findsNothing);
       expect(find.text('high'), findsNothing);
       await tester.binding.handlePopRoute();
@@ -184,7 +184,7 @@ void main() {
         tester.element(find.byType(ChatComposerWidget)),
       );
 
-      await tester.tap(reasoningChip('effort'));
+      await tester.tap(reasoningChip('off'));
       await tester.pumpAndSettle();
       expect(find.text('budget_tokens'), findsOneWidget);
       expect(find.text('include_summary'), findsOneWidget);
@@ -203,7 +203,7 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
 
-      await tester.tap(reasoningChip('effort'));
+      await tester.tap(reasoningChip('off'));
       await tester.pumpAndSettle();
       expect(find.text('10000'), findsOneWidget);
       await tester.binding.handlePopRoute();
@@ -216,6 +216,51 @@ void main() {
     },
   );
   group('Composer reasoning chip label', () {
+    testWidgets(
+      'composer motion interpolates and reverses without swapping input',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(390, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        await tester.pumpWidget(
+          createComposerTestApp(
+            reasoningEnabled: true,
+            reasoningEffortEnabled: true,
+            initialDraftText: '',
+          ),
+        );
+        await tester.pumpAndSettle();
+        final input = find.byType(TextField).first;
+        final inputElement = tester.element(input);
+        final startRect = tester.getRect(input);
+        final settingsMotion = find.byKey(
+          const ValueKey('chat-composer-settings-motion'),
+        );
+        expect(settingsMotion, findsNothing);
+
+        await tester.tap(input);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 110));
+        final middleRect = tester.getRect(input);
+        expect(settingsMotion, findsOneWidget);
+        final middleOpacity = tester.widget<Opacity>(settingsMotion).opacity;
+        expect(middleRect.left, lessThan(startRect.left));
+        expect(middleRect.top, lessThan(startRect.top));
+        expect(middleOpacity, inExclusiveRange(0, 1));
+        expect(tester.widgetList<TextField>(find.byType(TextField)).length, 1);
+        expect(tester.element(input), same(inputElement));
+
+        tester.widget<TextField>(input).focusNode!.unfocus();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 110));
+        expect(tester.getRect(input).left, greaterThan(middleRect.left));
+        expect(tester.getRect(input).top, greaterThan(middleRect.top));
+        expect(
+          tester.widget<Opacity>(settingsMotion).opacity,
+          lessThan(middleOpacity),
+        );
+      },
+    );
+
     testWidgets('keeps a long selected effort readable in the narrow panel', (
       tester,
     ) async {
@@ -232,15 +277,16 @@ void main() {
         ),
       );
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
 
-      expect(reasoningChip('effort'), findsOneWidget);
-      await tester.tap(reasoningChip('effort'));
+      expect(reasoningChip(longValue), findsOneWidget);
+      await tester.tap(reasoningChip(longValue));
       await tester.pumpAndSettle();
-      expect(find.text(longValue), findsOneWidget);
+      expect(find.text(longValue), findsWidgets);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('shows generic effort label when reasoning and effort are on', (
+    testWidgets('shows selected effort value when effort is enabled', (
       tester,
     ) async {
       await tester.binding.setSurfaceSize(const Size(1200, 2000));
@@ -255,8 +301,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
 
-      expect(reasoningChip('effort'), findsOneWidget);
-      expect(find.text('medium'), findsNothing);
+      expect(reasoningChip('medium'), findsOneWidget);
     });
 
     testWidgets('shows generic effort label when effort toggle is off', (
@@ -274,11 +319,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
 
-      expect(reasoningChip('effort'), findsOneWidget);
+      expect(reasoningChip('off'), findsOneWidget);
       expect(find.text('medium'), findsNothing);
     });
 
-    testWidgets('shows effort when no parameter values are set', (
+    testWidgets('falls back to the first supported value when enabled', (
       tester,
     ) async {
       await tester.binding.setSurfaceSize(const Size(1200, 2000));
@@ -293,7 +338,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
 
-      expect(reasoningChip('effort'), findsOneWidget);
+      expect(reasoningChip('low'), findsOneWidget);
     });
 
     testWidgets('shows effort when no reasoning toggle is configured', (
@@ -311,7 +356,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
 
-      expect(reasoningChip('effort'), findsOneWidget);
+      expect(reasoningChip('off'), findsOneWidget);
     });
 
     testWidgets('shows off when the configured reasoning toggle is off', (
@@ -330,7 +375,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
 
       expect(reasoningChip('off'), findsOneWidget);
-      expect(reasoningChip('effort'), findsNothing);
+      expect(reasoningChip('推理力度'), findsNothing);
     });
 
     testWidgets('shows effort when the configured reasoning toggle is on', (
@@ -347,8 +392,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(reasoningChip('effort'), findsOneWidget);
-      expect(reasoningChip('off'), findsNothing);
+      expect(reasoningChip('off'), findsOneWidget);
     });
 
     testWidgets(
@@ -366,10 +410,9 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
         tester.takeException();
 
-        // The selected value stays in the reasoning panel; the chip label is
-        // stable even when effort is active.
+        // The selected value is visible in the active chip.
         final chip = find.byWidgetPredicate(
-          (w) => w is SettingsChip && w.label == 'effort',
+          (w) => w is SettingsChip && w.label == 'medium',
         );
         expect(chip, findsOneWidget);
         final settingsChip = tester.widget<SettingsChip>(chip);
@@ -396,9 +439,9 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
         tester.takeException();
 
-        // With no configured reasoning toggle the chip still uses effort.
+        // Disabled effort uses the explicit off state.
         final chip = find.byWidgetPredicate(
-          (w) => w is SettingsChip && w.label == 'effort',
+          (w) => w is SettingsChip && w.label == 'off',
         );
         expect(chip, findsOneWidget);
         final settingsChip = tester.widget<SettingsChip>(chip);
@@ -443,10 +486,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
 
-      expect(reasoningChip('effort'), findsOneWidget);
-      await tester.tap(reasoningChip('effort'));
+      expect(reasoningChip('high'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.tap(reasoningChip('high'));
       await tester.pumpAndSettle();
-      expect(find.text('high'), findsOneWidget);
+      expect(find.text('high'), findsWidgets);
       expect(find.text('medium'), findsNothing);
       expect(find.byType(Slider), findsOneWidget);
     });
@@ -469,8 +513,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
 
-      expect(reasoningChip('effort'), findsOneWidget);
-      expect(find.text('high'), findsNothing);
+      expect(reasoningChip('high'), findsOneWidget);
+      expect(find.text('high'), findsWidgets);
       expect(find.text('enabled'), findsNothing);
     });
 
@@ -489,7 +533,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
         tester.takeException();
 
-        expect(reasoningChip('effort'), findsOneWidget);
+        expect(reasoningChip('low'), findsOneWidget);
         expect(find.text('enabled'), findsNothing);
       },
     );
@@ -800,7 +844,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
 
-      expect(reasoningChip('effort'), findsOneWidget);
+      expect(reasoningChip('off'), findsOneWidget);
       expect(find.text('medium'), findsNothing);
     });
 
@@ -864,8 +908,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
         tester.takeException();
 
-        expect(reasoningChip('effort'), findsOneWidget);
-        expect(find.text('medium'), findsNothing);
+        expect(reasoningChip('medium'), findsOneWidget);
       },
     );
 
@@ -940,8 +983,7 @@ void main() {
         tester.takeException();
 
         // Pre-flag selection remains in the panel; the chip stays generic.
-        expect(reasoningChip('effort'), findsOneWidget);
-        expect(find.text('high'), findsNothing);
+        expect(reasoningChip('high'), findsOneWidget);
       },
     );
 
@@ -1004,10 +1046,10 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
         tester.takeException();
 
-        expect(reasoningChip('effort'), findsOneWidget);
+        expect(reasoningChip('推理'), findsOneWidget);
         expect(find.text('high'), findsNothing);
         final chip = find.byWidgetPredicate(
-          (w) => w is SettingsChip && w.label == 'effort',
+          (w) => w is SettingsChip && w.label == '推理',
         );
         expect(chip, findsOneWidget);
         expect(tester.widget<SettingsChip>(chip).color, Colors.grey);
@@ -1074,9 +1116,9 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
         tester.takeException();
 
-        expect(reasoningChip('effort'), findsOneWidget);
+        expect(reasoningChip('off'), findsOneWidget);
         final chip = find.byWidgetPredicate(
-          (w) => w is SettingsChip && w.label == 'effort',
+          (w) => w is SettingsChip && w.label == 'off',
         );
         expect(chip, findsOneWidget);
         expect(tester.widget<SettingsChip>(chip).color, Colors.grey);

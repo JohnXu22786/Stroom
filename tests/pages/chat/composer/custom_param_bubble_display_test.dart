@@ -105,7 +105,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byType(TextField).first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('effort'));
+    await tester.tap(find.byKey(const ValueKey('chat-reasoning-chip')));
     await tester.pumpAndSettle();
     expect(find.text('extraReasoning'), findsOneWidget);
     expect(find.text('推理力度'), findsOneWidget);

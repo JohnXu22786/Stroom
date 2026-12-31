@@ -12873,7 +12873,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get skillNameLabel => 'Name';
 
   @override
-  String get skillDescriptionLabel => 'Description (optional)';
+  String get skillDescriptionLabel => 'Description';
+
+  @override
+  String get skillDescriptionRequired => 'A description is required.';
 
   @override
   String get skillInstructionsLabel => 'Instructions';

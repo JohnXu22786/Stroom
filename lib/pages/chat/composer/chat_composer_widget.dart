@@ -462,6 +462,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     debugLabel: 'chat camera preview destination',
   );
   Uint8List? _cameraCapturePreview;
+  bool _cameraCapturePreviewSaving = false;
   String? _cameraCapturePreviewMotionKey;
   final Map<String, String> _cameraPreviewAttachmentKeys = {};
 
@@ -1463,6 +1464,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
       _lastDurableDraftRevision = _lastDraftMemoryRevision;
     }
     _focusNode.addListener(_onComposerFocusChanged);
+    _addButtonFocusNode.addListener(_onComposerFocusChanged);
     _composerFocusScopeNode.addListener(_onComposerFocusChanged);
     _textController.addListener(_syncInlineReferenceRanges);
     _textController.addListener(_syncMentionPanelFromController);
@@ -2657,6 +2659,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     }
     _focusNode.onKeyEvent = null;
     _focusNode.removeListener(_onComposerFocusChanged);
+    _addButtonFocusNode.removeListener(_onComposerFocusChanged);
     _composerFocusScopeNode.removeListener(_onComposerFocusChanged);
     _textController.removeListener(_syncInlineReferenceRanges);
     _textController.removeListener(_syncMentionPanelFromController);
@@ -2765,6 +2768,8 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
         streamingConvs.contains(widget.conversationId);
     final hasText = _textController.text.trim().isNotEmpty;
     final hasAttachments = _pendingAttachments.isNotEmpty;
+    // Keep the animated composer open when keyboard focus moves between any
+    // of its controls, including the model and reasoning chips.
     final composerDescendantHasFocus =
         _composerFocusScopeNode.hasFocus &&
         !_composerFocusScopeNode.hasPrimaryFocus;
@@ -2793,14 +2798,6 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
         if (!pinEditWarning && _editWarningTimerPausedForScrollableText) {
           _updateEditWarningScrollableText(false);
         }
-        // The add menu uses the same current model and tool state as the
-        // expanded toolbar, even when its compact plus button is visible.
-        final chipsSettingsRow = _buildChipsSettingsRow(
-          cs: cs,
-          isStreaming: isStreaming,
-          hasText: hasText,
-          hasAttachments: hasAttachments,
-        );
         final reducedMotion = MediaQuery.disableAnimationsOf(context);
         final composerContents = Column(
           mainAxisSize: MainAxisSize.min,
@@ -2819,20 +2816,15 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
             // ── Input row ──
             _buildInputRow(
               cs: cs,
-              compact: !expanded,
+              expanded: expanded,
               isStreaming: isStreaming,
+              hasText: hasText,
+              hasAttachments: hasAttachments,
+              reducedMotion: reducedMotion,
             ),
-            if (expanded) chipsSettingsRow,
           ],
         );
-        final composerContent = reducedMotion
-            ? composerContents
-            : AnimatedSize(
-                duration: const Duration(milliseconds: 180),
-                curve: Curves.easeOutCubic,
-                alignment: Alignment.bottomCenter,
-                child: composerContents,
-              );
+        final composerContent = composerContents;
 
         final composerContentViewport = shortHeightViewport
             ? SingleChildScrollView(

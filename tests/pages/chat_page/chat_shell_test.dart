@@ -280,7 +280,11 @@ void configureEffort(WidgetTester tester, {String value = 'low'}) {
 }
 
 Future<void> revealComposerToolbar(WidgetTester tester) async {
-  if (find.byKey(const ValueKey('chat-model')).evaluate().isNotEmpty) return;
+  final modelChip = find.byKey(const ValueKey('chat-model'));
+  if (modelChip.evaluate().isNotEmpty) {
+    await tester.pump(const Duration(milliseconds: 250));
+    return;
+  }
   final input = find
       .descendant(
         of: find.byKey(const ValueKey('chat-composer-surface')),
@@ -288,6 +292,7 @@ Future<void> revealComposerToolbar(WidgetTester tester) async {
       )
       .first;
   await tester.tap(input);
+  await tester.pump();
   await tester.pump(const Duration(milliseconds: 250));
 }
 
@@ -517,7 +522,7 @@ void main() {
             .assistantId,
         'b',
       );
-      await tester.tap(find.byTooltip('Assistant names').last);
+      await tester.tap(find.byIcon(CupertinoIcons.sidebar_left).first);
       await tester.pumpAndSettle();
       expect(find.text(title), findsOneWidget);
       await tester.tap(find.text('Research'));
@@ -528,7 +533,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(rail, findsNothing);
       expect(find.text('Assistants'), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.expand_less));
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded));
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.menu));
       await tester.pumpAndSettle();
@@ -565,10 +570,10 @@ void main() {
               activate: false,
             );
         await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip('Assistant names').last);
+        await tester.tap(find.byIcon(CupertinoIcons.sidebar_left).first);
         await tester.pumpAndSettle();
         expect(find.text('No conversations yet'), findsNothing);
-        await tester.tap(find.byIcon(Icons.expand_less));
+        await tester.tap(find.byIcon(Icons.arrow_back_rounded));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('rail-b')));
         await tester.pumpAndSettle();
@@ -852,7 +857,7 @@ void main() {
       );
       expect(find.text('Writing'), findsWidgets);
 
-      await tester.tap(find.byTooltip('Close').last);
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded).first);
       await tester.pumpAndSettle();
       expect(find.text('Old notes'), findsOneWidget);
       await tester.tap(find.byIcon(CupertinoIcons.sidebar_left).first);
@@ -883,7 +888,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.menu));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Assistant names').first);
+      await tester.tap(find.byIcon(CupertinoIcons.sidebar_left).first);
       await tester.pumpAndSettle();
 
       await tester.binding.handlePopRoute();
@@ -903,7 +908,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.menu));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Assistant names').first);
+    await tester.tap(find.byIcon(CupertinoIcons.sidebar_left).first);
     await tester.pumpAndSettle();
     final scrim = find.byKey(const ValueKey('chat-sidebar-scrim'));
     expect(scrim, findsOneWidget);
@@ -925,7 +930,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.menu));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Assistant names').first);
+    await tester.tap(find.byIcon(CupertinoIcons.sidebar_left).first);
     await tester.pumpAndSettle();
 
     await tester.dragFrom(const Offset(360, 300), const Offset(-300, 0));
@@ -948,7 +953,7 @@ void main() {
       await tester.tap(find.byIcon(Icons.menu));
       await tester.pumpAndSettle();
       expect(find.byIcon(Icons.tune), findsNothing);
-      await tester.tap(find.byTooltip('Assistant names').first);
+      await tester.tap(find.byIcon(CupertinoIcons.sidebar_left).first);
       await tester.pumpAndSettle();
       final row = find.ancestor(
         of: find.text('Writing'),
@@ -971,6 +976,8 @@ void main() {
   testWidgets('official assistant row actions do not offer delete', (
     tester,
   ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       shell(
         assistants: [
@@ -988,12 +995,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(CupertinoIcons.sidebar_left).first);
     await tester.pumpAndSettle();
-    final row = find.ancestor(
-      of: find.text('Official Research'),
-      matching: find.byType(ListTile),
+    final names = find.byKey(
+      const PageStorageKey<String>('chat-sidebar-assistant-names'),
+    );
+    expect(
+      find.descendant(of: names, matching: find.text('Official Research')),
+      findsOneWidget,
     );
     await tester.tap(
-      find.descendant(of: row, matching: find.byIcon(Icons.more_vert)),
+      find.descendant(of: names, matching: find.byIcon(Icons.more_vert)),
     );
     await tester.pumpAndSettle();
     expect(find.text('Edit'), findsOneWidget);
@@ -1077,9 +1087,9 @@ void main() {
       list.position.jumpTo(800);
       await tester.pumpAndSettle();
       final topicOffset = list.position.pixels;
-      await tester.tap(find.byTooltip('Assistant names').first);
+      await tester.tap(find.byIcon(CupertinoIcons.sidebar_left).first);
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.expand_less));
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded));
       await tester.pumpAndSettle();
 
       final restoredTopicList = find.byType(ListView).last;
@@ -1109,7 +1119,7 @@ void main() {
       await tester.pumpAndSettle();
       tester.platformDispatcher.textScaleFactorTestValue = 2;
       await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(find.byTooltip('Assistant names').first);
+      await tester.tap(find.byIcon(CupertinoIcons.sidebar_left).first);
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.text('Writing'), findsOneWidget);
@@ -1123,16 +1133,17 @@ void main() {
   ) async {
     await tester.pumpWidget(shell());
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Assistant names'), findsNWidgets(2));
+    expect(find.byTooltip('Assistant names'), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_back_rounded), findsNothing);
     bool expanded(Finder icon) => tester
         .widgetList<Semantics>(
           find.ancestor(of: icon, matching: find.byType(Semantics)),
         )
         .any((s) => s.properties.expanded == true);
     expect(expanded(find.byIcon(CupertinoIcons.sidebar_left)), isFalse);
-    await tester.tap(find.byTooltip('Assistant names').first);
+    await tester.tap(find.byIcon(CupertinoIcons.sidebar_left).first);
     await tester.pumpAndSettle();
-    expect(expanded(find.byIcon(Icons.expand_less)), isTrue);
+    expect(expanded(find.byIcon(Icons.arrow_back_rounded)), isTrue);
   });
 
   testWidgets('long title stays still, reveals full text on hover and tap', (
@@ -1600,6 +1611,7 @@ void main() {
     final chip = find.byKey(const ValueKey('chat-model'));
     await tester.ensureVisible(chip);
     await tester.pumpAndSettle();
+    await revealComposerToolbar(tester);
     await tester.tap(chip);
     await tester.pumpAndSettle();
     final mini = find.text('GPT-5 mini');
@@ -1685,7 +1697,7 @@ void main() {
     await tester.pump();
     expect(tester.getRect(composer).top, lessThan(initialTop));
     await revealComposerToolbar(tester);
-    await tester.tap(find.text('effort'));
+    await tester.tap(find.byKey(const ValueKey('chat-reasoning-chip')));
     await tester.pump(const Duration(milliseconds: 300));
     for (var frame = 0; frame < 3; frame++) {
       await tester.pump(const Duration(milliseconds: 100));
@@ -2015,9 +2027,10 @@ void main() {
     await tester.pumpAndSettle();
     configureEffort(tester);
     await tester.pumpAndSettle();
-    final effort = find.text('effort');
+    final effort = find.byKey(const ValueKey('chat-reasoning-chip'));
     await tester.ensureVisible(effort);
     await tester.pumpAndSettle();
+    await revealComposerToolbar(tester);
     await tester.tap(effort);
     await tester.pumpAndSettle();
     final slider = find.byType(Slider);
@@ -2075,7 +2088,7 @@ void main() {
     configureEffort(tester);
     await tester.pumpAndSettle();
     await revealComposerToolbar(tester);
-    await tester.tap(find.text('effort'));
+    await tester.tap(find.byKey(const ValueKey('chat-reasoning-chip')));
     await tester.pumpAndSettle();
     expect(find.text('budget_tokens'), findsOneWidget);
     expect(find.text('4096'), findsNothing);
@@ -2132,7 +2145,7 @@ void main() {
     };
     await tester.pumpAndSettle();
     await revealComposerToolbar(tester);
-    await tester.tap(find.text('effort'));
+    await tester.tap(find.byKey(const ValueKey('chat-reasoning-chip')));
     await tester.pumpAndSettle();
     expect(find.text('4096'), findsOneWidget);
     final retained = tester.widget<Switch>(find.byType(Switch).first);
@@ -2294,7 +2307,8 @@ void main() {
         .first;
     await tester.ensureVisible(composerInput);
     await tester.showKeyboard(composerInput);
-    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pump();
+    await revealComposerToolbar(tester);
     final fullscreenButton = find.ancestor(
       of: find.byIcon(Icons.fullscreen),
       matching: find.byType(IconButton),
@@ -2360,7 +2374,8 @@ void main() {
       await revealComposerToolbar(tester);
 
       if (openSlider) {
-        await tester.tap(find.text('effort'));
+        await revealComposerToolbar(tester);
+        await tester.tap(find.byKey(const ValueKey('chat-reasoning-chip')));
       } else {
         await tester.tap(find.byKey(const ValueKey('chat-add')));
         await tester.pumpAndSettle();
@@ -2474,7 +2489,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(send.hitTestable(), findsOneWidget);
         await revealComposerToolbar(tester);
-        await tester.tap(find.text('effort'));
+        await tester.tap(find.byKey(const ValueKey('chat-reasoning-chip')));
         await tester.pumpAndSettle();
         final panel = _floatingPanelSurface();
         if (height == 160) {
@@ -2536,7 +2551,7 @@ void main() {
       final field = find.byType(TextField).last;
       final top = tester.getRect(field).top;
       await revealComposerToolbar(tester);
-      await tester.tap(find.text('effort'));
+      await tester.tap(find.byKey(const ValueKey('chat-reasoning-chip')));
       await tester.pumpAndSettle();
       final slider = find.byType(Slider);
       final bounds = tester.getRect(slider);
@@ -2593,7 +2608,7 @@ void main() {
         ui.SemanticsAction.increase,
       );
       await tester.pumpAndSettle();
-      expect(find.text('medium'), findsOneWidget);
+      expect(find.text('medium'), findsWidgets);
       expect(scope.read(reasoningParamValuesProvider)['effort'], 'medium');
       expect(tester.widget<Slider>(slider).value, 1);
       semanticsHandle.dispose();
@@ -2604,7 +2619,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(slider, findsNothing);
       expect(chip, findsOneWidget);
-      expect(find.text('effort'), findsOneWidget);
+      expect(find.byKey(const ValueKey('chat-reasoning-chip')), findsOneWidget);
     });
   }
 
@@ -2635,7 +2650,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       await revealComposerToolbar(tester);
-      await tester.tap(find.text('effort'));
+      await tester.tap(find.byKey(const ValueKey('chat-reasoning-chip')));
       await tester.pumpAndSettle();
       final slider = find.byType(Slider);
       final rect = tester.getRect(slider);
@@ -2667,7 +2682,7 @@ void main() {
     configureEffort(tester);
     await tester.pumpAndSettle();
     await revealComposerToolbar(tester);
-    await tester.tap(find.text('effort'));
+    await tester.tap(find.byKey(const ValueKey('chat-reasoning-chip')));
     await tester.pumpAndSettle();
     expect(find.byType(Slider), findsOneWidget);
     final scope = ProviderScope.containerOf(
@@ -2683,9 +2698,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsNothing);
-    await tester.tap(find.text('effort'));
+    await revealComposerToolbar(tester);
+    await tester.tap(find.byKey(const ValueKey('chat-reasoning-chip')));
     await tester.pumpAndSettle();
-    expect(find.text('new'), findsOneWidget);
+    expect(find.text('new'), findsWidgets);
   });
 
   testWidgets('sidebar query survives scrolling the field out of the cache', (
@@ -2766,7 +2782,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.menu));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Assistant names').first);
+    await tester.tap(find.byIcon(CupertinoIcons.sidebar_left).first);
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.search_rounded));
     await tester.pumpAndSettle();

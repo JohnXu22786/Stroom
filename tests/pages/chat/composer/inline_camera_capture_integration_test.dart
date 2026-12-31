@@ -13,6 +13,17 @@ import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/chat/composer/chat_composer_widget.dart';
 import 'package:stroom/widgets/inline_camera_capture.dart';
 
+Future<void> _pumpUntilVisible(WidgetTester tester, Finder finder) async {
+  for (var i = 0; i < 150; i++) {
+    if (tester.any(finder)) return;
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump(const Duration(milliseconds: 20));
+  }
+  fail('Timed out waiting for $finder');
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -149,8 +160,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byKey(const ValueKey('inline-camera-shutter')));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.pump();
+    expect(camera.captureCalls, 1);
+    await _pumpUntilVisible(
+      tester,
+      find.byKey(const ValueKey('inline-camera-confirm')),
+    );
     final cameraPreview = find.byWidgetPredicate(
       (widget) =>
           widget.key is ValueKey<String> &&
@@ -158,6 +172,10 @@ void main() {
             'camera_capture_preview_item',
           ),
     );
+    expect(cameraPreview, findsNothing);
+    await tester.tap(find.byKey(const ValueKey('inline-camera-confirm')));
+    await tester.pump();
+    await tester.pump();
     expect(cameraPreview, findsOneWidget);
     expect(
       find.descendant(of: cameraPreview, matching: find.byType(Image)),
@@ -175,6 +193,10 @@ void main() {
       find.descendant(of: cameraPreview, matching: find.byType(Image)),
       findsOneWidget,
     );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 75)),
+    );
+    await tester.pump();
   });
 }
 
@@ -183,6 +205,7 @@ class _FakeCameraSession implements InlineCameraSession {
 
   final Future<XFile>? picture;
   bool initialized = false;
+  int captureCalls = 0;
 
   @override
   bool get isBackCamera => true;
@@ -211,8 +234,10 @@ class _FakeCameraSession implements InlineCameraSession {
   }
 
   @override
-  Future<XFile> takePicture() =>
-      picture ?? Future.error(StateError('Capture was not requested'));
+  Future<XFile> takePicture() {
+    captureCalls++;
+    return picture ?? Future.error(StateError('Capture was not requested'));
+  }
 
   @override
   Future<void> setFlashMode(FlashMode mode) async {}

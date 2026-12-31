@@ -6,6 +6,7 @@ import 'dart:ui' as ui show Image;
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kIsWeb, listEquals, visibleForTesting;
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 
@@ -562,6 +563,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
   bool _jumpTargetBlockVisible = false;
   ui.Image? _jumpViewportSnapshot;
   final GlobalKey _chatContentStackKey = GlobalKey();
+  final GlobalKey<_ChatSidebarState> _compactSidebarKey = GlobalKey();
   Timer? _jumpBlockClearTimer;
   final ValueNotifier<int> _streamingBubbleRevision = ValueNotifier(0);
 
