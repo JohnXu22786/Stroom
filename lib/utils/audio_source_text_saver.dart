@@ -21,29 +21,32 @@ Future<({String text, String version})> readAudioSourceText(
     throw DirectoryEntryUnavailable(companionPath);
   }
 
-  final textFilePath = companionPath ?? '$audioFilePath.txt';
   final store = await FileManifest.library.store;
   if (expectedVersion != null &&
       await store.version(audioFilePath) != expectedVersion) {
     throw DirectoryEntryUnavailable(audioFilePath);
   }
-  final version = await FileManifest.library.sourceVersion(
+  final textFilePath = await FileManifest.library.sourcePath(
     audioFilePath,
     companionPath: companionPath,
   );
+  final version = textFilePath == null ? '' : await store.version(textFilePath);
   if (expectedSource != null && version != expectedSource) {
-    throw DirectoryEntryUnavailable(textFilePath);
+    throw DirectoryEntryUnavailable(textFilePath ?? '$audioFilePath.txt');
   }
-  final bytes = await FileManifest.readFile(textFilePath);
+  final bytes =
+      textFilePath == null ? null : await FileManifest.readFile(textFilePath);
   final primaryChanged = expectedVersion != null &&
       await store.version(audioFilePath) != expectedVersion;
-  final sourceChanged = version !=
-      await FileManifest.library.sourceVersion(
-        audioFilePath,
-        companionPath: companionPath,
-      );
+  final currentTextPath = await FileManifest.library.sourcePath(
+    audioFilePath,
+    companionPath: companionPath,
+  );
+  final sourceChanged = currentTextPath != textFilePath ||
+      (currentTextPath != null &&
+          (await store.version(currentTextPath)) != version);
   if (primaryChanged || sourceChanged) {
-    throw DirectoryEntryUnavailable(textFilePath);
+    throw DirectoryEntryUnavailable(textFilePath ?? '$audioFilePath.txt');
   }
   return (
     text: bytes == null ? '' : utf8.decode(bytes, allowMalformed: true),
@@ -53,11 +56,9 @@ Future<({String text, String version})> readAudioSourceText(
 
 /// A player may have replaced the source since the tab last loaded records.
 Future<String> readRegenerationText(AudioRecord file) async {
-  final companion = '${file.storagePath}.txt';
   // A valid audio filename can already occupy the full component limit.
   if (!canStoreAudioSource(file.storagePath)) return '';
-  final bytes = await FileManifest.library.read(companion);
-  return bytes == null ? '' : utf8.decode(bytes, allowMalformed: true);
+  return (await readAudioSourceText(file.storagePath)).text;
 }
 
 Future<void> saveAudioSourceText(

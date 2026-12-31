@@ -541,6 +541,11 @@ class _UnifiedSnapshot {
       };
 }
 
+bool _isAudioCompanionFor(String path, String audioPath) =>
+    path.length == audioPath.length + 4 &&
+    path.startsWith(audioPath) &&
+    path.substring(audioPath.length).toLowerCase() == '.txt';
+
 /// Keeps the successful rename history so the caller can undo after refresh.
 class UnifiedRenameSession {
   UnifiedRenameSession._(
@@ -616,14 +621,15 @@ class UnifiedRenameSession {
           files[target] = stat;
           trackedFiles.add(target);
         }
-        final sourceKey = directoryPathKey('$source.txt');
         final sourceCompanions = companions
-            .where((path) => directoryPathKey(path) == sourceKey)
+            .where((path) => _isAudioCompanionFor(path, source))
             .toList();
+        if (sourceCompanions.length > 1) continue;
         for (final companion in sourceCompanions) {
           companions.remove(companion);
           final companionStat = files.remove(companion);
-          final targetCompanion = '$target.txt';
+          final targetCompanion =
+              '$target${companion.substring(source.length)}';
           if (companionStat != null) {
             files[targetCompanion] = companionStat;
           }
@@ -723,14 +729,16 @@ class UnifiedRenameSession {
     for (var index = 0; index < changes.length; index++) {
       final change = changes[index];
       final finalPath = _finalPathAfterChange(index, change.newPath);
-      final companionKey = directoryPathKey('$finalPath.txt');
-      final currentCompanion = snapshot.companions.any(
-        (path) => directoryPathKey(path) == companionKey,
-      );
-      final expectedCompanion = _expectedCompanions.any(
-        (path) => directoryPathKey(path) == companionKey,
-      );
-      if (currentCompanion != expectedCompanion) {
+      final currentCompanions = snapshot.companions
+          .where((path) => _isAudioCompanionFor(path, finalPath))
+          .toList();
+      final expectedCompanions = _expectedCompanions
+          .where((path) => _isAudioCompanionFor(path, finalPath))
+          .toList();
+      if (currentCompanions.length != expectedCompanions.length ||
+          currentCompanions.length > 1 ||
+          (currentCompanions.isNotEmpty &&
+              currentCompanions.single != expectedCompanions.single)) {
         throw const UnifiedRenameStaleState();
       }
       if (!snapshot.files.containsKey(finalPath) &&
@@ -884,15 +892,14 @@ class UnifiedRenameSession {
       if (isFolder) {
         return path == source || path.startsWith('$source/');
       }
-      return path == source ||
-          directoryPathKey(path) == directoryPathKey('$source.txt');
+      return path == source || _isAudioCompanionFor(path, source);
     }
 
     String move(String path) => isFolder
         ? '$target${path.substring(source.length)}'
         : path == source
             ? target
-            : '$target.txt';
+            : '$target${path.substring(source.length)}';
 
     final fileVersions = <String, (int, DateTime)>{};
     for (final entry in _expectedFileVersions.entries) {
@@ -929,15 +936,16 @@ class UnifiedRenameSession {
           current.modified != expected.$2) {
         throw const UnifiedRenameStaleState();
       }
-      final companionKey = directoryPathKey('$path.txt');
       final expectedCompanionPaths = _expectedCompanions
-          .where((candidate) => directoryPathKey(candidate) == companionKey)
+          .where((candidate) => _isAudioCompanionFor(candidate, path))
           .toList();
       final currentCompanionPaths = snapshot.companions
-          .where((candidate) => directoryPathKey(candidate) == companionKey)
+          .where((candidate) => _isAudioCompanionFor(candidate, path))
           .toList();
-      if (expectedCompanionPaths.isNotEmpty !=
-          currentCompanionPaths.isNotEmpty) {
+      if (expectedCompanionPaths.length != currentCompanionPaths.length ||
+          expectedCompanionPaths.length > 1 ||
+          (expectedCompanionPaths.isNotEmpty &&
+              expectedCompanionPaths.single != currentCompanionPaths.single)) {
         throw const UnifiedRenameStaleState();
       }
       if (expectedCompanionPaths.isNotEmpty) {

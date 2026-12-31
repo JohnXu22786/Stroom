@@ -765,8 +765,6 @@ abstract final class UnifiedFileExchange {
       }
       final companionPath = '${audio.path}.txt';
       final audioCandidates = filesByPath[(audio.familyGroup, audio.path)];
-      final companionCandidates =
-          filesByPath[(audio.familyGroup, companionPath)];
       final audioComparisonCandidates = filesByComparisonPath[(
         audio.familyGroup,
         userVisibleExportPathComparisonKey(audio.path),
@@ -775,8 +773,14 @@ abstract final class UnifiedFileExchange {
         audio.familyGroup,
         userVisibleExportPathComparisonKey(companionPath),
       )];
+      final companionCandidates = (companionComparisonCandidates ?? const [])
+          .where((file) =>
+              file.path.length == audio.path.length + 4 &&
+              file.path.startsWith(audio.path) &&
+              file.path.substring(audio.path.length).toLowerCase() == '.txt')
+          .toList();
       final companion =
-          companionCandidates?.length == 1 ? companionCandidates!.single : null;
+          companionCandidates.length == 1 ? companionCandidates.single : null;
       if (audioCandidates?.length == 1 &&
           audioComparisonCandidates?.length == 1 &&
           companionComparisonCandidates?.length == 1 &&
@@ -827,6 +831,7 @@ abstract final class UnifiedFileExchange {
           requestedAudio,
           audioBytes,
           companionBytes,
+          companionSuffix: companion.path.substring(audio.path.length),
           reservedPaths: {
             for (final other in files)
               if (other != audio &&
@@ -995,6 +1000,7 @@ abstract final class UnifiedFileExchange {
     String audioPath,
     Uint8List audioBytes,
     Uint8List? companionBytes, {
+    String companionSuffix = '.txt',
     Set<String> reservedPaths = const {},
     bool Function()? shouldContinue,
   }) async {
@@ -1012,7 +1018,7 @@ abstract final class UnifiedFileExchange {
         suffix,
         maxUtf8Bytes: companionBytes == null ? 255 : 251,
       );
-      final candidateCompanionName = '$candidateName.txt';
+      final candidateCompanionName = '$candidateName$companionSuffix';
       if (reserved
               .contains(userVisibleExportPathComparisonKey(candidateName)) ||
           reserved.contains(
@@ -1021,7 +1027,7 @@ abstract final class UnifiedFileExchange {
       }
       final candidateAudio =
           parent == '.' ? candidateName : p.posix.join(parent, candidateName);
-      final candidateCompanion = '$candidateAudio.txt';
+      final candidateCompanion = '$candidateAudio$companionSuffix';
       try {
         return await DirectoryMode.change(
           'files',

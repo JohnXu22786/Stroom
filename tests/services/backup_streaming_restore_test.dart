@@ -2463,6 +2463,62 @@ void main() {
     );
   });
 
+  test('legacy audio import matches mixed-case source suffix', () async {
+    final archive = buildV2Archive(
+      audioRecords: [
+        {
+          'id': 'audio-id',
+          'name': 'voice',
+          'hash': 'audiohash',
+          'format': 'wav',
+          'directoryPath': 'audiohash.wav',
+          'createdAt': DateTime(2026).toIso8601String(),
+          'size': 1,
+        },
+      ],
+      files: {
+        'tts_audio/audiohash.wav': Uint8List.fromList([1]),
+        'tts_audio/audiohash.wav.TXT': Uint8List.fromList([65]),
+      },
+    );
+
+    await BackupService.restoreFromBytesForTest(
+      Uint8List.fromList(ZipEncoder().encode(archive)),
+      skipMissingCategories: true,
+    );
+
+    expect(await File('$workDir/tts_audio/voice.wav').readAsBytes(), [1]);
+    expect(await File('$workDir/tts_audio/voice.wav.txt').readAsBytes(), [65]);
+  });
+
+  test('legacy import does not attach hash-named independent text', () async {
+    final archive = buildV2Archive(
+      audioRecords: [
+        {
+          'id': 'audio-id',
+          'name': 'voice',
+          'hash': 'audiohash',
+          'format': 'wav',
+          'createdAt': DateTime(2026).toIso8601String(),
+          'size': 1,
+          'sourceText': '',
+        },
+      ],
+      files: {
+        'tts_audio/audiohash.wav': Uint8List.fromList([1]),
+        'tts_audio/audiohash.TXT': Uint8List.fromList([66]),
+      },
+    );
+
+    await BackupService.restoreFromBytesForTest(
+      Uint8List.fromList(ZipEncoder().encode(archive)),
+      skipMissingCategories: true,
+    );
+
+    expect(await File('$workDir/tts_audio/voice.wav').readAsBytes(), [1]);
+    expect(await File('$workDir/tts_audio/voice.wav.txt').exists(), isFalse);
+  });
+
   test('buffered unified legacy conversion allocates shared targets safely',
       () async {
     DirectoryMode.unified = true;
