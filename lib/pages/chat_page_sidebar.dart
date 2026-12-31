@@ -139,6 +139,7 @@ extension _ChatNavigation on _ChatPageState {
             64.0 + (constraints.maxWidth * .28).clamp(220.0, 280.0);
         Widget sidebar({bool expanded = false}) {
           final child = _ChatSidebar(
+            key: compact ? _compactSidebarKey : null,
             compact: compact,
             topicWidth: (constraints.maxWidth * .28).clamp(220.0, 280.0),
             compactShowNames: expanded,
@@ -223,7 +224,10 @@ extension _ChatNavigation on _ChatPageState {
           onDrawerChanged: (open) {
             if (!mounted) return;
             _setDrawerBottomNavigationBarrier(open);
-            if (!open) _compactSidebarShowsNames.value = false;
+            if (!open) {
+              _compactSidebarKey.currentState?._hidePreview();
+              _compactSidebarShowsNames.value = false;
+            }
             if (!open && _pendingReplyRead != null) setState(() {});
           },
           resizeToAvoidBottomInset: false,
@@ -343,6 +347,7 @@ class _WideSidebarMotionState extends State<_WideSidebarMotion>
 
 class _ChatSidebar extends ConsumerStatefulWidget {
   const _ChatSidebar({
+    super.key,
     required this.compact,
     required this.topicWidth,
     required this.assistant,
@@ -567,6 +572,7 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
   Timer? hover;
   Timer? holdTimer;
   int? holdPointer;
+  PointerDeviceKind? holdKind;
   Offset? holdOrigin;
   bool holdOpened = false;
   bool previewPinned = false;
@@ -664,6 +670,7 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
     holdTimer?.cancel();
     holdTimer = null;
     holdPointer = null;
+    holdKind = null;
     holdOrigin = null;
     holdOpened = false;
     previewPinned = false;
@@ -746,7 +753,11 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
     Assistant assistant,
     PointerDownEvent event,
   ) {
-    if (event.kind != PointerDeviceKind.touch) {
+    final supportsHold =
+        event.kind == PointerDeviceKind.touch ||
+        event.kind == PointerDeviceKind.stylus ||
+        (event.kind == PointerDeviceKind.mouse && event.buttons == 1);
+    if (!supportsHold) {
       if (previewPinned) _hidePreview();
       return;
     }
@@ -756,6 +767,7 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
     }
     _preview(origin, assistant, animateHold: true, anchor: event.position);
     holdPointer = event.pointer;
+    holdKind = event.kind;
     holdOrigin = event.position;
     holdOpened = false;
     holdTimer = Timer(const Duration(milliseconds: 450), () {
@@ -779,6 +791,7 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
     holdTimer?.cancel();
     holdTimer = null;
     holdPointer = null;
+    holdKind = null;
     holdOrigin = null;
     if (holdOpened) {
       // A completed touch hold stays visible after release. The next tap is
@@ -1015,7 +1028,11 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
               onExit: (_) {
                 hover?.cancel();
                 hover = null;
-                if (hoverPreview) _hidePreview();
+                if (holdKind == PointerDeviceKind.mouse && !holdOpened) {
+                  _hidePreview();
+                } else if (hoverPreview) {
+                  _hidePreview();
+                }
               },
               child: Listener(
                 onPointerDown: (event) => _startHold(ctx, a, event),

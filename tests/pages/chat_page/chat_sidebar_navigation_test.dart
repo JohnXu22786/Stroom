@@ -143,6 +143,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.byKey(const ValueKey('assistant-hold-label-opacity')),
+      findsOneWidget,
+    );
+    await tester.tapAt(const Offset(900, 600));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('assistant-hold-label-opacity')),
       findsNothing,
     );
     await mouse.moveTo(tester.getCenter(rail));
@@ -179,6 +185,36 @@ void main() {
       findsNothing,
     );
     await departingMouse.removePointer();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('closing compact drawer removes pinned assistant preview', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(400, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(chat_shell.shell());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.menu).first);
+    await tester.pumpAndSettle();
+
+    final rail = find.byKey(const ValueKey('rail-b'));
+    final gesture = await tester.startGesture(tester.getCenter(rail));
+    await tester.pump(const Duration(milliseconds: 450));
+    await tester.pump(const Duration(milliseconds: 360));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('assistant-hold-label-opacity')),
+      findsOneWidget,
+    );
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('assistant-hold-label-opacity')),
+      findsNothing,
+    );
     expect(tester.takeException(), isNull);
   });
 
