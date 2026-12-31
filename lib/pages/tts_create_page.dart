@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/island_feedback.dart';
 import 'package:stroom/widgets/stroom_menu_style.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/gestures.dart';
@@ -377,6 +378,8 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
 
   Future<void> _generateSpeech() async {
     if (_isSubmitting) return;
+    final feedback = IslandFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
 
     if (!_isTTSConfigured() ||
         _availableModels.isEmpty ||
@@ -464,11 +467,9 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
               widget.replaceRecordId ?? widget.retryTask?.replaceRecordId,
         );
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(AppLocalizations.of(context)!.ttsAddedToTasks),
-        duration: Duration(seconds: 2),
-      ),
+    feedback.show(
+      kind: IslandFeedbackKind.info,
+      content: Text(strings.ttsAddedToTasks),
     );
 
     // 返回上一页（录音文件页面）

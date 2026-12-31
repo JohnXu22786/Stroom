@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'island_feedback.dart';
 
 import '../l10n/app_localizations.dart';
 
@@ -242,6 +243,8 @@ class _AppMediaPickerDialogState<T> extends State<_AppMediaPickerDialog<T>> {
   bool _isSelected(String recordId) => _selectedItems.containsKey(recordId);
 
   Future<void> _toggleSelection(T record) async {
+    final feedback = IslandFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
     final key = _getRecordId(record);
     if (_selectedItems.containsKey(key)) {
       setState(() {
@@ -271,10 +274,9 @@ class _AppMediaPickerDialogState<T> extends State<_AppMediaPickerDialog<T>> {
       if (!mounted || _pendingSelectionReads[key] != readToken) return;
       setState(() => _pendingSelectionReads.remove(key));
       if (readData == null || readData.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.appMediaUnreadable),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.error,
+          content: Text(strings.appMediaUnreadable),
         );
         return;
       }
@@ -303,10 +305,9 @@ class _AppMediaPickerDialogState<T> extends State<_AppMediaPickerDialog<T>> {
     // readFile but an onRecordsPicked resolver is provided).
     if (readData == null && widget.config.onRecordsPicked == null) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.appMediaUnreadable),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.error,
+          content: Text(strings.appMediaUnreadable),
         );
       }
       return;

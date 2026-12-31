@@ -763,12 +763,13 @@ void main() {
 
     expect(find.text('已选 1 张图片'), findsOneWidget);
     expect(find.text('corrupt image'), findsWidgets);
-    await tester.pump(const Duration(seconds: 5));
-    await tester.pumpAndSettle();
     expect(
       find.text('选择图片失败: Bad state: failed to read selected file'),
       findsOneWidget,
     );
+    expect(
+        find.byKey(const ValueKey('island-feedback-surface')), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
   });
 
   testWidgets(
@@ -7331,15 +7332,13 @@ void main() {
         tester,
         () => find.byKey(const Key('ocr_grid_item_0')).evaluate().isNotEmpty,
       );
-      await _pumpUntil(
-        tester,
-        () => find.text('已加载 1 张图片').evaluate().isNotEmpty,
-        timeout: const Duration(seconds: 30),
-      );
+      await tester.pump(const Duration(milliseconds: 3500));
+      await tester.pump();
 
       expect(find.text('已加载 1 张图片'), findsOneWidget);
       expect(find.text('已加载 2 张图片'), findsNothing);
       expect(find.byKey(const Key('ocr_grid_item_0')), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
     });
 
     testWidgets('tapping 从应用相册选择 opens in-app album picker dialog', (

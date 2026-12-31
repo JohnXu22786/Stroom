@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import '../widgets/island_feedback.dart';
 
 import '../l10n/app_localizations.dart';
 
@@ -1344,6 +1345,8 @@ class _AsrPageState extends ConsumerState<AsrPage> {
   /// a URL entry. The provider downloads the file server-side, so no bytes
   /// are read on the device.
   Future<void> _showUrlInputDialog() async {
+    final feedback = IslandFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
     final url = await showDialog<String>(
       context: context,
       builder: (_) => const _UrlInputDialog(),
@@ -1353,10 +1356,9 @@ class _AsrPageState extends ConsumerState<AsrPage> {
     // duplicate text records).
     if (_selectedAudios.any((a) => a.isUrl && a.name == url)) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.linkAlreadyAdded),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.warning,
+          content: Text(strings.linkAlreadyAdded),
         );
       }
       return;
@@ -1450,6 +1452,8 @@ class _AsrPageState extends ConsumerState<AsrPage> {
   }
 
   Future<void> _pickAudioFile() async {
+    final feedback = IslandFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
     try {
       final files = await FilePicker.pickFiles(
         type: FileType.audio,
@@ -1487,11 +1491,9 @@ class _AsrPageState extends ConsumerState<AsrPage> {
 
       if (newAudios.isEmpty) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(AppLocalizations.of(context)!.cannotReadAudioFile),
-            ),
-          );
+          feedback.show(
+              kind: IslandFeedbackKind.warning,
+              content: Text(strings.cannotReadAudioFile));
         }
         return;
       }
@@ -1503,13 +1505,9 @@ class _AsrPageState extends ConsumerState<AsrPage> {
       });
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.chooseAudioFileFailed(e.toString()),
-            ),
-          ),
-        );
+        feedback.show(
+            kind: IslandFeedbackKind.error,
+            content: Text(strings.chooseAudioFileFailed(e.toString())));
       }
     }
   }
@@ -1517,6 +1515,8 @@ class _AsrPageState extends ConsumerState<AsrPage> {
   /// Show a dialog to pick from in-app audio recordings using the unified
   /// media picker (matching the OCR image picker pattern).
   Future<void> _showInAppAudioPicker() async {
+    final feedback = IslandFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
     List<AudioRecord> selectedRecords = const [];
     final result = await showMediaPickerDialog<AudioRecord>(
       context,
@@ -1578,14 +1578,9 @@ class _AsrPageState extends ConsumerState<AsrPage> {
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!
-                  .chooseAudioFileFailed(error.toString()),
-            ),
-          ),
-        );
+        feedback.show(
+            kind: IslandFeedbackKind.error,
+            content: Text(strings.chooseAudioFileFailed(error.toString())));
       }
       return;
     }

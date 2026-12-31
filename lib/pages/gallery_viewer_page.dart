@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import '../widgets/island_feedback.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -620,14 +621,13 @@ class _GalleryViewerPageState extends State<GalleryViewerPage> {
     final record = widget.images[_currentIndex];
     if (_isLoading || GalleryImageSave.forId(record.id) != null) return;
     _isLoading = true;
-    final messenger = ScaffoldMessenger.of(context);
+    final feedbackScope = IslandFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
     void reportFailure(Object error) {
-      if (messenger.mounted) {
-        messenger.showSnackBar(SnackBar(
-            content: Text(strings.imageViewerSaveFailed(
-                ImageSaveFailure.reason(strings, error)))));
-      }
+      feedbackScope.showText(
+        strings.imageViewerSaveFailed(ImageSaveFailure.reason(strings, error)),
+        kind: IslandFeedbackKind.error,
+      );
     }
 
     GalleryImageSave? save;
@@ -664,7 +664,9 @@ class _GalleryViewerPageState extends State<GalleryViewerPage> {
         GalleryImageSave.changes.value++;
       }
       saved = await _saveEditedImage(record, result.editedBytes,
-          isSaveAs: result.isSaveAs);
+          isSaveAs: result.isSaveAs,
+          feedbackScope: feedbackScope,
+          strings: strings);
       // Save As leaves the original selection and its export path intact.
       if (result.isSaveAs) saved = record;
     } catch (error) {
@@ -679,6 +681,8 @@ class _GalleryViewerPageState extends State<GalleryViewerPage> {
     ImageRecord file,
     Uint8List editedBytes, {
     required bool isSaveAs,
+    required IslandFeedbackScope feedbackScope,
+    required AppLocalizations strings,
   }) async {
     final newRecord = await saveEditedGalleryImageRecord(
       file,
@@ -687,14 +691,12 @@ class _GalleryViewerPageState extends State<GalleryViewerPage> {
     );
 
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            isSaveAs
-                ? AppLocalizations.of(context)!.imageViewerImageSavedAsCopy
-                : AppLocalizations.of(context)!.imageViewerImageUpdated,
-          ),
-          duration: const Duration(seconds: 2),
+      feedbackScope.show(
+        kind: IslandFeedbackKind.success,
+        content: Text(
+          isSaveAs
+              ? strings.imageViewerImageSavedAsCopy
+              : strings.imageViewerImageUpdated,
         ),
       );
     }

@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import '../widgets/island_feedback.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:extended_image/extended_image.dart';
 
@@ -57,14 +58,15 @@ class _ExtendedImageEditorPageState extends State<ExtendedImageEditorPage> {
 
   Future<void> _onSave() async {
     if (_isProcessing || _isClosing) return;
+    final feedback = IslandFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
 
     final editorState = _editorKey.currentState;
     if (editorState == null) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.imageEditorNotReady),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.warning,
+          content: Text(strings.imageEditorNotReady),
         );
       }
       return;
@@ -104,13 +106,9 @@ class _ExtendedImageEditorPageState extends State<ExtendedImageEditorPage> {
     } catch (e) {
       debugPrint('ExtendedImageEditor save error: $e');
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppLocalizations.of(context)!
-                .imageEditorProcessingFailed(e.toString()),
-          ),
-        ),
+      feedback.show(
+        kind: IslandFeedbackKind.error,
+        content: Text(strings.imageEditorProcessingFailed(e.toString())),
       );
       // Stay on the page and unlock it so the user can retry or close.
       setState(() => _isProcessing = false);

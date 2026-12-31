@@ -6,6 +6,7 @@ import 'package:cross_platform_video_thumbnails/cross_platform_video_thumbnails.
 import 'package:flutter/foundation.dart'
     show debugPrint, defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/material.dart';
+import '../widgets/island_feedback.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get_thumbnail_video/index.dart' show ImageFormat;
@@ -14,6 +15,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:video_player/video_player.dart';
 import 'package:path/path.dart' as p;
+import 'package:intl/intl.dart';
 
 import '../providers/video_provider.dart';
 import 'video_gallery_shared.dart';
@@ -49,6 +51,12 @@ class VideoGalleryPage extends ConsumerStatefulWidget {
 }
 
 class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
+  String _importCountMessage(AppLocalizations strings, int count) {
+    final countLabel =
+        NumberFormat.decimalPattern(strings.localeName).format(count);
+    return strings.galleryImportVideosCount(count).replaceAll('#', countLabel);
+  }
+
   /// Shared futures for thumbnail generation — when multiple [FutureBuilder]s
   /// fire for the same hash, they all await the same future instead of one
   /// proceeding and the others returning `null` permanently.
@@ -141,6 +149,8 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
   // ====================================================================
 
   Future<void> _recordVideo() async {
+    final feedback = IslandFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
     // 直接保存到当前正在浏览的文件夹（_currentFolder），不再弹文件夹选择
     // 记录加载对话框是否弹出：异常发生在弹窗之前（如系统相机抛错）
     // 或成功弹出之后（如 loadRecords 抛错）时，catch 中的 pop 会误弹
@@ -272,11 +282,9 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
       await ref.read(videoFolderListProvider.notifier).loadFolders();
       // 只有真正保存了记录才提示成功（空字节时没有保存任何内容）
       if (mounted && videoSaved) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.galleryVideoSaved),
-            duration: Duration(seconds: 2),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.success,
+          content: Text(strings.galleryVideoSaved),
         );
       }
     } catch (e) {
@@ -286,14 +294,9 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
         } catch (_) {}
       }
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!
-                  .galleryVideoRecordFailed(e.toString()),
-            ),
-            duration: const Duration(seconds: 3),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.error,
+          content: Text(strings.galleryVideoRecordFailed(e.toString())),
         );
       }
     }
@@ -301,6 +304,8 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
 
   Future<void> _importFromGallery() async {
     if (_isImporting) return;
+    final feedback = IslandFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
     _isImporting = true;
     var count = 0;
     // 记录加载对话框是否弹出：异常发生在弹窗之前（如文件选择器/系统
@@ -450,13 +455,9 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
       await ref.read(videoFolderListProvider.notifier).loadFolders();
       // 没有任何视频被导入（如全部跳过）时不显示成功提示
       if (mounted && count > 0) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.galleryImportVideosCount(count),
-            ),
-            duration: const Duration(seconds: 2),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.success,
+          content: Text(_importCountMessage(strings, count)),
         );
       }
       _isImporting = false;
@@ -474,13 +475,9 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
         } catch (_) {}
       }
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.galleryImportFailed(e.toString()),
-            ),
-            duration: const Duration(seconds: 3),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.error,
+          content: Text(strings.galleryImportFailed(e.toString())),
         );
       }
     }
@@ -491,13 +488,14 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
   // ====================================================================
 
   Future<void> _playVideo(VideoRecord file) async {
+    final feedback = IslandFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
     final filePath = await VideoManifest.readFilePath(file.storagePath);
     if (filePath == null || filePath.isEmpty) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.galleryVideoLoadFailed),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.error,
+          content: Text(strings.galleryVideoLoadFailed),
         );
       }
       return;
@@ -520,6 +518,7 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
   // ====================================================================
 
   Future<void> _exportFile(String id) async {
+    final feedback = IslandFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
     try {
       final records = ref.read(videoRecordsProvider);
@@ -528,8 +527,9 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
       final data = await VideoManifest.readFile(file.storagePath);
       if (data == null || data.isEmpty) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(strings.galleryFileReadFailed)),
+          feedback.show(
+            kind: IslandFeedbackKind.error,
+            content: Text(strings.galleryFileReadFailed),
           );
         }
         return;
@@ -545,20 +545,16 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
       );
       if (outputUri != null && mounted) {
         final outputPath = filePickerLocationLabel(outputUri);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(strings.galleryExportedTo(outputPath)),
-            duration: const Duration(seconds: 3),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.success,
+          content: Text(strings.galleryExportedTo(outputPath)),
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(strings.galleryExportFailed(e.toString())),
-            duration: const Duration(seconds: 3),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.error,
+          content: Text(strings.galleryExportFailed(e.toString())),
         );
       }
     }
@@ -567,6 +563,7 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
   /// 批量导出文件。返回用户最终使用的导出目录
   /// （用户取消目录选择或导出失败时返回 null；归档导出返回 ''）。
   Future<String?> _exportFiles(List<String> ids, String targetDirectory) async {
+    final feedback = IslandFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
     try {
       final useArchive = kIsWeb || SystemPickDirectories.isNativeMobile;
@@ -648,21 +645,17 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
       if (useArchive && exportedCount == 0) return null;
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(strings.galleryExportedFilesCount(exportedCount)),
-            duration: const Duration(seconds: 2),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.success,
+          content: Text(strings.galleryExportedFilesCount(exportedCount)),
         );
       }
       return outputDir;
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(strings.galleryExportFailed(e.toString())),
-            duration: const Duration(seconds: 3),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.error,
+          content: Text(strings.galleryExportFailed(e.toString())),
         );
       }
       return null;
@@ -675,6 +668,7 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
     List<String> names,
     String targetDirectory,
   ) async {
+    final feedback = IslandFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
     try {
       if (kIsWeb || SystemPickDirectories.isNativeMobile) {
@@ -762,11 +756,9 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
         );
         if (saved == null) return null;
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(strings.galleryExportedFilesCount(exportedCount)),
-              duration: const Duration(seconds: 2),
-            ),
+          feedback.show(
+            kind: IslandFeedbackKind.success,
+            content: Text(strings.galleryExportedFilesCount(exportedCount)),
           );
         }
         return '';
@@ -837,21 +829,17 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
       }
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(strings.galleryExportedFilesCount(exportedCount)),
-            duration: const Duration(seconds: 2),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.success,
+          content: Text(strings.galleryExportedFilesCount(exportedCount)),
         );
       }
       return outputDir;
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(strings.galleryExportFailed(e.toString())),
-            duration: const Duration(seconds: 3),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.error,
+          content: Text(strings.galleryExportFailed(e.toString())),
         );
       }
       return null;

@@ -449,8 +449,11 @@ void main() {
       await tester.tap(find.text('保存'));
       await tester.pump();
 
-      // Should show error snackbar
+      // Should show island feedback without a bottom snackbar.
       expect(find.text('请输入标题'), findsOneWidget);
+      expect(find.byKey(const ValueKey('island-feedback-surface')),
+          findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
     });
 
     testWidgets('rejects invalid filename without saving', (tester) async {

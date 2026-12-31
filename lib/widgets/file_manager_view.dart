@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'island_feedback.dart';
 import 'package:stroom/widgets/stroom_menu_style.dart';
 
 import '../l10n/app_localizations.dart';
@@ -1716,6 +1717,9 @@ class _FileManagerViewState<T extends FileRecord>
     String currentName,
     String format,
   ) async {
+    final feedback = IslandFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
+
     final generation = _selectionGeneration;
     final writes = widget.waitForWrites?.call([fileId], const []);
     _renameController.text = currentName;
@@ -1778,12 +1782,7 @@ class _FileManagerViewState<T extends FileRecord>
     // 否则非法文件名会在导出时引发路径错误
     final nameError = widget.manifestBridge.validateFileName(newName);
     if (nameError != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(nameError),
-          duration: const Duration(seconds: 2),
-        ),
-      );
+      feedback.show(kind: IslandFeedbackKind.warning, content: Text(nameError));
       return;
     }
 
@@ -1798,15 +1797,11 @@ class _FileManagerViewState<T extends FileRecord>
           r.id != fileId,
     );
     if (conflict) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+      feedback.show(
+          kind: IslandFeedbackKind.warning,
           content: Text(
-            AppLocalizations.of(context)!
-                .fileManagerFileExists(newFormat, newName),
-          ),
-          duration: const Duration(seconds: 2),
-        ),
-      );
+            strings.fileManagerFileExists(newFormat, newName),
+          ));
       return;
     }
     try {
@@ -1818,26 +1813,25 @@ class _FileManagerViewState<T extends FileRecord>
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        feedback.show(
+            kind: IslandFeedbackKind.error,
             content: Text(
-              AppLocalizations.of(context)!
-                  .fileManagerRenameFailed(e.toString()),
-            ),
-            duration: const Duration(seconds: 3),
-          ),
-        );
+              strings.fileManagerRenameFailed(e.toString()),
+            ));
       }
       return;
     }
   }
 
   Future<void> _moveFile(String fileId) async {
+    final feedback = IslandFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
+
     final generation = _selectionGeneration;
     final writes = widget.waitForWrites?.call([fileId], const []);
     final (selectedFolder, _) = await _showFolderPickerDialog(
       widget.folders,
-      title: AppLocalizations.of(context)!.fileManagerChooseTargetFolder,
+      title: strings.fileManagerChooseTargetFolder,
     );
     if (selectedFolder != null) {
       if (writes != null && !await writes) return;
@@ -1847,14 +1841,11 @@ class _FileManagerViewState<T extends FileRecord>
       // 目标为文件当前所在文件夹 → 无操作，提示用户
       if (source.isNotEmpty && source.first.folder == selectedFolder) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
+          feedback.show(
+              kind: IslandFeedbackKind.warning,
               content: Text(
-                AppLocalizations.of(context)!.fileManagerAlreadyAtDestination,
-              ),
-              duration: Duration(seconds: 2),
-            ),
-          );
+                strings.fileManagerAlreadyAtDestination,
+              ));
         }
         if (mounted) setState(() {});
         return;
@@ -1870,14 +1861,11 @@ class _FileManagerViewState<T extends FileRecord>
                 r.format == source.first.format,
           )) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
+          feedback.show(
+              kind: IslandFeedbackKind.warning,
               content: Text(
-                AppLocalizations.of(context)!.fileManagerMoveNameConflict,
-              ),
-              duration: Duration(seconds: 2),
-            ),
-          );
+                strings.fileManagerMoveNameConflict,
+              ));
         }
         if (mounted) setState(() {});
         return;
@@ -1886,15 +1874,11 @@ class _FileManagerViewState<T extends FileRecord>
         await widget.onMoveFile(fileId, selectedFolder);
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
+          feedback.show(
+              kind: IslandFeedbackKind.error,
               content: Text(
-                AppLocalizations.of(context)!
-                    .fileManagerMoveFailed(e.toString()),
-              ),
-              duration: const Duration(seconds: 3),
-            ),
-          );
+                strings.fileManagerMoveFailed(e.toString()),
+              ));
         }
         if (mounted) setState(() {});
         return;
@@ -1904,11 +1888,14 @@ class _FileManagerViewState<T extends FileRecord>
   }
 
   Future<void> _copyFile(String fileId) async {
+    final feedback = IslandFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
+
     final generation = _selectionGeneration;
     final writes = widget.waitForWrites?.call([fileId], const []);
     final (selectedFolder, _) = await _showFolderPickerDialog(
       widget.folders,
-      title: AppLocalizations.of(context)!.fileManagerChooseCopyDestination,
+      title: strings.fileManagerChooseCopyDestination,
     );
     if (selectedFolder == null) {
       if (mounted) setState(() {});
@@ -1920,14 +1907,11 @@ class _FileManagerViewState<T extends FileRecord>
       await widget.onCopyFile(fileId, selectedFolder);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        feedback.show(
+            kind: IslandFeedbackKind.error,
             content: Text(
-              AppLocalizations.of(context)!.fileManagerCopyFailed(e.toString()),
-            ),
-            duration: const Duration(seconds: 3),
-          ),
-        );
+              strings.fileManagerCopyFailed(e.toString()),
+            ));
       }
       if (mounted) setState(() {});
       return;
@@ -1936,24 +1920,27 @@ class _FileManagerViewState<T extends FileRecord>
   }
 
   Future<void> _deleteFile(String fileId) async {
+    final feedback = IslandFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         key: const Key('fm_delete_file_dialog'),
         title: ConstrainedText(
-          AppLocalizations.of(context)!.fileManagerDeleteConfirmTitle,
+          strings.fileManagerDeleteConfirmTitle,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
         content: Text(
-          AppLocalizations.of(context)!.fileManagerDeleteFileConfirm,
+          strings.fileManagerDeleteFileConfirm,
         ),
         actions: [
           TextButton(
             key: const Key('fm_delete_cancel_btn'),
             onPressed: () => Navigator.pop(ctx, false),
             child: ConstrainedText(
-              AppLocalizations.of(context)!.fileManagerCancel,
+              strings.fileManagerCancel,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -1962,7 +1949,7 @@ class _FileManagerViewState<T extends FileRecord>
             key: const Key('fm_delete_confirm_btn'),
             onPressed: () => Navigator.pop(ctx, true),
             child: ConstrainedText(
-              AppLocalizations.of(context)!.fileManagerDelete,
+              strings.fileManagerDelete,
               style: TextStyle(color: Colors.red),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -1978,15 +1965,11 @@ class _FileManagerViewState<T extends FileRecord>
         await widget.onDeleteFile(fileId);
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
+          feedback.show(
+              kind: IslandFeedbackKind.error,
               content: Text(
-                AppLocalizations.of(context)!
-                    .fileManagerDeleteFailed(e.toString()),
-              ),
-              duration: const Duration(seconds: 3),
-            ),
-          );
+                strings.fileManagerDeleteFailed(e.toString()),
+              ));
         }
         return;
       }
@@ -2044,8 +2027,10 @@ class _FileManagerViewState<T extends FileRecord>
   bool _validateFolderTargets(
     List<String> folderNames,
     String targetFolder,
-    Set<String> liveFolders,
-  ) {
+    Set<String> liveFolders, {
+    required IslandFeedbackScope feedback,
+    required AppLocalizations strings,
+  }) {
     final seen = <String>{};
     for (final name in folderNames) {
       final base = widget.manifestBridge.getFolderBaseName(name);
@@ -2057,17 +2042,13 @@ class _FileManagerViewState<T extends FileRecord>
           !seen.add(newPath);
       if (invalid) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
+          feedback.show(
+              kind: IslandFeedbackKind.warning,
               content: Text(
                 newPath == name
-                    ? AppLocalizations.of(context)!
-                        .fileManagerFolderAlreadyThere
-                    : AppLocalizations.of(context)!.fileManagerFolderConflict,
-              ),
-              duration: const Duration(seconds: 3),
-            ),
-          );
+                    ? strings.fileManagerFolderAlreadyThere
+                    : strings.fileManagerFolderConflict,
+              ));
         }
         return false;
       }
@@ -2076,6 +2057,9 @@ class _FileManagerViewState<T extends FileRecord>
   }
 
   Future<void> _deleteSelected() async {
+    final feedback = IslandFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
+
     if (_selectedIds.isEmpty) return;
     final generation = _selectionGeneration;
     final confirmed = await showDialog<bool>(
@@ -2083,20 +2067,19 @@ class _FileManagerViewState<T extends FileRecord>
       builder: (ctx) => AlertDialog(
         key: const Key('fm_delete_selected_dialog'),
         title: ConstrainedText(
-          AppLocalizations.of(context)!.fileManagerBatchDeleteTitle,
+          strings.fileManagerBatchDeleteTitle,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
         content: Text(
-          AppLocalizations.of(context)!
-              .fileManagerDeleteSelectedConfirm(_selectedIds.length),
+          strings.fileManagerDeleteSelectedConfirm(_selectedIds.length),
         ),
         actions: [
           TextButton(
             key: const Key('fm_batch_delete_cancel_btn'),
             onPressed: () => Navigator.pop(ctx, false),
             child: ConstrainedText(
-              AppLocalizations.of(context)!.fileManagerCancel,
+              strings.fileManagerCancel,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -2105,7 +2088,7 @@ class _FileManagerViewState<T extends FileRecord>
             key: const Key('fm_batch_delete_confirm_btn'),
             onPressed: () => Navigator.pop(ctx, true),
             child: ConstrainedText(
-              AppLocalizations.of(context)!.fileManagerDelete,
+              strings.fileManagerDelete,
               style: TextStyle(color: Colors.red),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -2147,15 +2130,11 @@ class _FileManagerViewState<T extends FileRecord>
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
+          feedback.show(
+              kind: IslandFeedbackKind.error,
               content: Text(
-                AppLocalizations.of(context)!
-                    .fileManagerBatchDeleteFailed(e.toString()),
-              ),
-              duration: const Duration(seconds: 3),
-            ),
-          );
+                strings.fileManagerBatchDeleteFailed(e.toString()),
+              ));
         }
         return;
       }
@@ -2174,6 +2153,9 @@ class _FileManagerViewState<T extends FileRecord>
   }
 
   Future<void> _exportSelection(Object request) async {
+    final feedback = IslandFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
+
     // Separate files and folders
     final fileIds = <String>[];
     final folderNames = <String>[];
@@ -2213,13 +2195,11 @@ class _FileManagerViewState<T extends FileRecord>
           folders: topLevelFolders,
         );
       } on StateError {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        feedback.show(
+            kind: IslandFeedbackKind.warning,
             content: Text(
-              AppLocalizations.of(context)!.fileManagerExportConflict,
-            ),
-          ),
-        );
+              strings.fileManagerExportConflict,
+            ));
         return;
       }
     }
@@ -2288,6 +2268,9 @@ class _FileManagerViewState<T extends FileRecord>
   }
 
   Future<void> _moveSelected() async {
+    final feedback = IslandFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
+
     if (_selectedIds.isEmpty) return;
 
     final generation = _selectionGeneration;
@@ -2317,7 +2300,7 @@ class _FileManagerViewState<T extends FileRecord>
     final writes = widget.waitForWrites?.call(fileIds, topLevelFolders);
     final (selectedFolder, liveFolders) = await _showFolderPickerDialog(
       targetFolders,
-      title: AppLocalizations.of(context)!.fileManagerChooseTargetFolder,
+      title: strings.fileManagerChooseTargetFolder,
     );
 
     if (selectedFolder != null) {
@@ -2328,6 +2311,8 @@ class _FileManagerViewState<T extends FileRecord>
         topLevelFolders,
         selectedFolder,
         liveFolders,
+        feedback: feedback,
+        strings: strings,
       )) {
         return;
       }
@@ -2342,14 +2327,11 @@ class _FileManagerViewState<T extends FileRecord>
       });
       if (alreadyThere) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
+          feedback.show(
+              kind: IslandFeedbackKind.warning,
               content: Text(
-                AppLocalizations.of(context)!.fileManagerSelectedAlreadyThere,
-              ),
-              duration: Duration(seconds: 2),
-            ),
-          );
+                strings.fileManagerSelectedAlreadyThere,
+              ));
         }
         return;
       }
@@ -2373,14 +2355,11 @@ class _FileManagerViewState<T extends FileRecord>
       });
       if (nameConflict) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
+          feedback.show(
+              kind: IslandFeedbackKind.warning,
               content: Text(
-                AppLocalizations.of(context)!.fileManagerMoveNameConflict,
-              ),
-              duration: Duration(seconds: 3),
-            ),
-          );
+                strings.fileManagerMoveNameConflict,
+              ));
         }
         return;
       }
@@ -2395,15 +2374,11 @@ class _FileManagerViewState<T extends FileRecord>
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
+          feedback.show(
+              kind: IslandFeedbackKind.error,
               content: Text(
-                AppLocalizations.of(context)!
-                    .fileManagerBatchMoveFailed(e.toString()),
-              ),
-              duration: const Duration(seconds: 3),
-            ),
-          );
+                strings.fileManagerBatchMoveFailed(e.toString()),
+              ));
         }
         return;
       }
@@ -2413,6 +2388,9 @@ class _FileManagerViewState<T extends FileRecord>
   }
 
   Future<void> _copySelected() async {
+    final feedback = IslandFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
+
     if (_selectedIds.isEmpty) return;
 
     final generation = _selectionGeneration;
@@ -2442,7 +2420,7 @@ class _FileManagerViewState<T extends FileRecord>
     final writes = widget.waitForWrites?.call(fileIds, topLevelFolders);
     final (selectedFolder, liveFolders) = await _showFolderPickerDialog(
       targetFolders,
-      title: AppLocalizations.of(context)!.fileManagerChooseTargetFolder,
+      title: strings.fileManagerChooseTargetFolder,
     );
 
     if (selectedFolder == null) {
@@ -2453,7 +2431,13 @@ class _FileManagerViewState<T extends FileRecord>
     if (!mounted || _selectionGeneration != generation) return;
 
     // 同名冲突或原地不动时取消整批操作
-    if (!_validateFolderTargets(topLevelFolders, selectedFolder, liveFolders)) {
+    if (!_validateFolderTargets(
+      topLevelFolders,
+      selectedFolder,
+      liveFolders,
+      feedback: feedback,
+      strings: strings,
+    )) {
       return;
     }
     final adjustedFileIds = _fileIdsExcludingFolderFiles(
@@ -2472,14 +2456,11 @@ class _FileManagerViewState<T extends FileRecord>
     });
     if (nameConflict) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        feedback.show(
+            kind: IslandFeedbackKind.warning,
             content: Text(
-              AppLocalizations.of(context)!.fileManagerCopyConflict,
-            ),
-            duration: Duration(seconds: 3),
-          ),
-        );
+              strings.fileManagerCopyConflict,
+            ));
       }
       return;
     }
@@ -2494,15 +2475,11 @@ class _FileManagerViewState<T extends FileRecord>
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        feedback.show(
+            kind: IslandFeedbackKind.error,
             content: Text(
-              AppLocalizations.of(context)!
-                  .fileManagerBatchCopyFailed(e.toString()),
-            ),
-            duration: const Duration(seconds: 3),
-          ),
-        );
+              strings.fileManagerBatchCopyFailed(e.toString()),
+            ));
       }
       return;
     }
@@ -2557,7 +2534,8 @@ class _FileManagerViewState<T extends FileRecord>
   }
 
   Future<BatchRenameSnapshot> _renameSnapshot() async {
-    final closedError = AppLocalizations.of(context)!.fileManagerClosedError;
+    final strings = AppLocalizations.of(context)!;
+    final closedError = strings.fileManagerClosedError;
     // A folder callback can throw after persisting some moves but before
     // publishing provider state. Reload storage, then wait for the rebuilt view.
     widget.invalidateRenameCache?.call();
@@ -2580,6 +2558,9 @@ class _FileManagerViewState<T extends FileRecord>
   }
 
   Future<void> _applyBatchRenamePlan(BatchRenamePlan? plan) async {
+    final feedback = IslandFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
+
     if (_batchRenameActive) return;
     setState(() => _batchRenameActive = true);
     try {
@@ -2600,14 +2581,11 @@ class _FileManagerViewState<T extends FileRecord>
       _exitSelectionMode();
     } catch (e) {
       if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        feedback.show(
+            kind: IslandFeedbackKind.error,
             content: Text(
-              AppLocalizations.of(context)!
-                  .fileManagerBatchRenameFailed(e.toString()),
-            ),
-          ),
-        );
+              strings.fileManagerBatchRenameFailed(e.toString()),
+            ));
     } finally {
       if (mounted) setState(() => _batchRenameActive = false);
     }
@@ -2631,17 +2609,20 @@ class _FileManagerViewState<T extends FileRecord>
   // ====================================================================
 
   Future<void> _createFolder() async {
+    final feedback = IslandFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
+
     final result = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         key: const Key('fm_create_folder_dialog'),
         title: ConstrainedText(
-          AppLocalizations.of(context)!.fileManagerCreateFolder,
+          strings.fileManagerCreateFolder,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
         content: Semantics(
-          hint: AppLocalizations.of(context)!.fileManagerFolderNameHint,
+          hint: strings.fileManagerFolderNameHint,
           child: TextField(
             key: const Key('fm_create_folder_input'),
             controller: _folderNameController,
@@ -2649,7 +2630,7 @@ class _FileManagerViewState<T extends FileRecord>
             decoration: InputDecoration(
               hint: ExcludeSemantics(
                 child: ConstrainedInputHint(
-                  AppLocalizations.of(context)!.fileManagerFolderNameHint,
+                  strings.fileManagerFolderNameHint,
                   statesController: _folderNameHintStates,
                 ),
               ),
@@ -2662,7 +2643,7 @@ class _FileManagerViewState<T extends FileRecord>
             key: const Key('fm_create_folder_cancel_btn'),
             onPressed: () => Navigator.pop(ctx),
             child: ConstrainedText(
-              AppLocalizations.of(context)!.fileManagerCancel,
+              strings.fileManagerCancel,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -2670,12 +2651,12 @@ class _FileManagerViewState<T extends FileRecord>
           ElevatedButton(
             key: const Key('fm_create_folder_confirm_btn'),
             onPressed: () {
-              // 总是弹出对话框：名称校验在关闭后进行（SnackBar 提示），
+              // 总是弹出对话框：名称校验在关闭后进行反馈提示，
               // 避免按钮无响应让用户困惑（含空名称）
               Navigator.pop(ctx, _folderNameController.text.trim());
             },
             child: ConstrainedText(
-              AppLocalizations.of(context)!.fileManagerCreate,
+              strings.fileManagerCreate,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -2691,12 +2672,7 @@ class _FileManagerViewState<T extends FileRecord>
       final error = widget.manifestBridge.validateFolderName(result);
       if (error != null) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(error),
-              duration: const Duration(seconds: 2),
-            ),
-          );
+          feedback.show(kind: IslandFeedbackKind.warning, content: Text(error));
         }
         return;
       }
@@ -2706,14 +2682,11 @@ class _FileManagerViewState<T extends FileRecord>
       // 重名检查：与内嵌文件夹选择面板行为保持一致
       if (widget.folders.contains(fullPath)) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
+          feedback.show(
+              kind: IslandFeedbackKind.warning,
               content: Text(
-                AppLocalizations.of(context)!.fileManagerFolderExists,
-              ),
-              duration: Duration(seconds: 2),
-            ),
-          );
+                strings.fileManagerFolderExists,
+              ));
         }
         return;
       }
@@ -2721,15 +2694,11 @@ class _FileManagerViewState<T extends FileRecord>
         await widget.onCreateFolder(fullPath);
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
+          feedback.show(
+              kind: IslandFeedbackKind.error,
               content: Text(
-                AppLocalizations.of(context)!
-                    .fileManagerCreateFolderFailed(e.toString()),
-              ),
-              duration: const Duration(seconds: 2),
-            ),
-          );
+                strings.fileManagerCreateFolderFailed(e.toString()),
+              ));
         }
         return;
       }
@@ -2739,19 +2708,19 @@ class _FileManagerViewState<T extends FileRecord>
         _setCurrentFolder(result);
       }
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        feedback.show(
+            kind: IslandFeedbackKind.success,
             content: Text(
-              AppLocalizations.of(context)!.fileManagerFolderCreated(result),
-            ),
-            duration: const Duration(seconds: 2),
-          ),
-        );
+              strings.fileManagerFolderCreated(result),
+            ));
       }
     }
   }
 
   Future<void> _renameFolder(String folderName) async {
+    final feedback = IslandFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
+
     final generation = _selectionGeneration;
     final writes = widget.waitForWrites?.call(const [], [folderName]);
     // 预填基础名而不是完整路径，避免用户手动删除路径前缀
@@ -2763,12 +2732,12 @@ class _FileManagerViewState<T extends FileRecord>
       builder: (ctx) => AlertDialog(
         key: const Key('fm_rename_folder_dialog'),
         title: ConstrainedText(
-          AppLocalizations.of(context)!.fileManagerRenameFolderTitle,
+          strings.fileManagerRenameFolderTitle,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
         content: Semantics(
-          hint: AppLocalizations.of(context)!.fileManagerNewNameHint,
+          hint: strings.fileManagerNewNameHint,
           child: TextField(
             key: const Key('fm_rename_folder_input'),
             controller: _renameController,
@@ -2776,7 +2745,7 @@ class _FileManagerViewState<T extends FileRecord>
             decoration: InputDecoration(
               hint: ExcludeSemantics(
                 child: ConstrainedInputHint(
-                  AppLocalizations.of(context)!.fileManagerNewNameHint,
+                  strings.fileManagerNewNameHint,
                   statesController: _renameHintStates,
                 ),
               ),
@@ -2790,7 +2759,7 @@ class _FileManagerViewState<T extends FileRecord>
             key: const Key('fm_rename_folder_cancel_btn'),
             onPressed: () => Navigator.pop(ctx),
             child: ConstrainedText(
-              AppLocalizations.of(context)!.fileManagerCancel,
+              strings.fileManagerCancel,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -2798,12 +2767,12 @@ class _FileManagerViewState<T extends FileRecord>
           ElevatedButton(
             key: const Key('fm_rename_folder_confirm_btn'),
             onPressed: () {
-              // 总是弹出对话框：名称校验在关闭后进行（SnackBar 提示），
+              // 总是弹出对话框：名称校验在关闭后进行反馈提示，
               // 避免按钮无响应让用户困惑（含空名称）
               Navigator.pop(ctx, _renameController.text.trim());
             },
             child: ConstrainedText(
-              AppLocalizations.of(context)!.fileManagerRename,
+              strings.fileManagerRename,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -2825,12 +2794,7 @@ class _FileManagerViewState<T extends FileRecord>
       final error = widget.manifestBridge.validateFolderName(result);
       if (error != null) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(error),
-              duration: const Duration(seconds: 2),
-            ),
-          );
+          feedback.show(kind: IslandFeedbackKind.warning, content: Text(error));
         }
         return;
       }
@@ -2841,14 +2805,11 @@ class _FileManagerViewState<T extends FileRecord>
         (f) => f == newFullPath || f.startsWith('$newFullPath/'),
       )) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
+          feedback.show(
+              kind: IslandFeedbackKind.warning,
               content: Text(
-                AppLocalizations.of(context)!.fileManagerTargetFolderConflict,
-              ),
-              duration: Duration(seconds: 3),
-            ),
-          );
+                strings.fileManagerTargetFolderConflict,
+              ));
         }
         return;
       }
@@ -2857,15 +2818,11 @@ class _FileManagerViewState<T extends FileRecord>
         await widget.onRenameFolder(folderName, result);
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
+          feedback.show(
+              kind: IslandFeedbackKind.error,
               content: Text(
-                AppLocalizations.of(context)!
-                    .fileManagerRenameFailed(e.toString()),
-              ),
-              duration: const Duration(seconds: 3),
-            ),
-          );
+                strings.fileManagerRenameFailed(e.toString()),
+              ));
         }
         return;
       }
@@ -2875,6 +2832,9 @@ class _FileManagerViewState<T extends FileRecord>
   }
 
   Future<void> _moveFolder(String folderName) async {
+    final feedback = IslandFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
+
     final generation = _selectionGeneration;
     final writes = widget.waitForWrites?.call(const [], [folderName]);
     final descendants = widget.manifestBridge.getAllDescendantFolderPaths(
@@ -2887,7 +2847,7 @@ class _FileManagerViewState<T extends FileRecord>
 
     final (selectedFolder, liveFolders) = await _showFolderPickerDialog(
       targetFolders,
-      title: AppLocalizations.of(context)!.fileManagerMoveFolderTitle,
+      title: strings.fileManagerMoveFolderTitle,
     );
     if (selectedFolder == null) {
       if (mounted) setState(() {});
@@ -2900,14 +2860,11 @@ class _FileManagerViewState<T extends FileRecord>
     if (widget.manifestBridge.getParentFolderPath(folderName) ==
         selectedFolder) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        feedback.show(
+            kind: IslandFeedbackKind.warning,
             content: Text(
-              AppLocalizations.of(context)!.fileManagerFolderAtDestination,
-            ),
-            duration: Duration(seconds: 2),
-          ),
-        );
+              strings.fileManagerFolderAtDestination,
+            ));
       }
       return;
     }
@@ -2922,14 +2879,11 @@ class _FileManagerViewState<T extends FileRecord>
           (f) => f == prospectivePath || f.startsWith('$prospectivePath/'),
         )) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        feedback.show(
+            kind: IslandFeedbackKind.warning,
             content: Text(
-              AppLocalizations.of(context)!.fileManagerFolderSelfConflict,
-            ),
-            duration: Duration(seconds: 3),
-          ),
-        );
+              strings.fileManagerFolderSelfConflict,
+            ));
       }
       return;
     }
@@ -2939,14 +2893,11 @@ class _FileManagerViewState<T extends FileRecord>
       await widget.onMoveFolder(folderName, selectedFolder);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        feedback.show(
+            kind: IslandFeedbackKind.error,
             content: Text(
-              AppLocalizations.of(context)!.fileManagerMoveFailed(e.toString()),
-            ),
-            duration: const Duration(seconds: 3),
-          ),
-        );
+              strings.fileManagerMoveFailed(e.toString()),
+            ));
       }
       return;
     }
@@ -2957,6 +2908,9 @@ class _FileManagerViewState<T extends FileRecord>
   }
 
   Future<void> _copyFolder(String folderName) async {
+    final feedback = IslandFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
+
     final generation = _selectionGeneration;
     final descendants = widget.manifestBridge.getAllDescendantFolderPaths(
       folderName,
@@ -2969,7 +2923,7 @@ class _FileManagerViewState<T extends FileRecord>
     final writes = widget.waitForWrites?.call(const [], [folderName]);
     final (selectedFolder, liveFolders) = await _showFolderPickerDialog(
       targetFolders,
-      title: AppLocalizations.of(context)!.fileManagerCopyFolderTitle,
+      title: strings.fileManagerCopyFolderTitle,
     );
     if (selectedFolder == null) {
       if (mounted) setState(() {});
@@ -2982,14 +2936,11 @@ class _FileManagerViewState<T extends FileRecord>
     if (widget.manifestBridge.getParentFolderPath(folderName) ==
         selectedFolder) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        feedback.show(
+            kind: IslandFeedbackKind.warning,
             content: Text(
-              AppLocalizations.of(context)!.fileManagerFolderAtDestination,
-            ),
-            duration: Duration(seconds: 2),
-          ),
-        );
+              strings.fileManagerFolderAtDestination,
+            ));
       }
       return;
     }
@@ -3004,14 +2955,11 @@ class _FileManagerViewState<T extends FileRecord>
           (f) => f == prospectivePath || f.startsWith('$prospectivePath/'),
         )) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        feedback.show(
+            kind: IslandFeedbackKind.warning,
             content: Text(
-              AppLocalizations.of(context)!.fileManagerFolderSelfConflict,
-            ),
-            duration: Duration(seconds: 3),
-          ),
-        );
+              strings.fileManagerFolderSelfConflict,
+            ));
       }
       return;
     }
@@ -3021,20 +2969,20 @@ class _FileManagerViewState<T extends FileRecord>
       await widget.onCopyFolder(folderName, selectedFolder);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        feedback.show(
+            kind: IslandFeedbackKind.error,
             content: Text(
-              AppLocalizations.of(context)!.fileManagerCopyFailed(e.toString()),
-            ),
-            duration: const Duration(seconds: 3),
-          ),
-        );
+              strings.fileManagerCopyFailed(e.toString()),
+            ));
       }
       return;
     }
   }
 
   Future<void> _deleteFolder(String folderName) async {
+    final feedback = IslandFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
+
     final directCount =
         widget.sortedRecords.where((r) => r.folder == folderName).length;
     final descendants = widget.manifestBridge.getAllDescendantFolderPaths(
@@ -3048,16 +2996,13 @@ class _FileManagerViewState<T extends FileRecord>
     }
     final fileCount = directCount + subFileCount;
     final message = fileCount > 0
-        ? AppLocalizations.of(context)!
-            .fileManagerDeleteFolderConfirm(fileCount, folderName)
+        ? strings.fileManagerDeleteFolderConfirm(fileCount, folderName)
         : descendants.isNotEmpty
-            ? AppLocalizations.of(context)!
-                .fileManagerDeleteEmptyFolderWithSubfoldersConfirm(
+            ? strings.fileManagerDeleteEmptyFolderWithSubfoldersConfirm(
                 descendants.length,
                 folderName,
               )
-            : AppLocalizations.of(context)!
-                .fileManagerDeleteEmptyFolderConfirm(folderName);
+            : strings.fileManagerDeleteEmptyFolderConfirm(folderName);
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -3065,7 +3010,7 @@ class _FileManagerViewState<T extends FileRecord>
         key: const Key('fm_delete_folder_dialog'),
         scrollable: true,
         title: ConstrainedText(
-          AppLocalizations.of(context)!.fileManagerDeleteFolderTitle,
+          strings.fileManagerDeleteFolderTitle,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
@@ -3075,7 +3020,7 @@ class _FileManagerViewState<T extends FileRecord>
             key: const Key('fm_delete_folder_cancel_btn'),
             onPressed: () => Navigator.pop(ctx, false),
             child: ConstrainedText(
-              AppLocalizations.of(context)!.fileManagerCancel,
+              strings.fileManagerCancel,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -3084,7 +3029,7 @@ class _FileManagerViewState<T extends FileRecord>
             key: const Key('fm_delete_folder_confirm_btn'),
             onPressed: () => Navigator.pop(ctx, true),
             child: ConstrainedText(
-              AppLocalizations.of(context)!.fileManagerDelete,
+              strings.fileManagerDelete,
               style: TextStyle(color: Colors.red),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -3100,15 +3045,11 @@ class _FileManagerViewState<T extends FileRecord>
         await widget.onDeleteFolder(folderName);
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
+          feedback.show(
+              kind: IslandFeedbackKind.error,
               content: Text(
-                AppLocalizations.of(context)!
-                    .fileManagerDeleteFailed(e.toString()),
-              ),
-              duration: const Duration(seconds: 3),
-            ),
-          );
+                strings.fileManagerDeleteFailed(e.toString()),
+              ));
         }
         return;
       }
@@ -3122,30 +3063,26 @@ class _FileManagerViewState<T extends FileRecord>
   }
 
   Future<void> _refreshFileList() async {
+    final feedback = IslandFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
+
     try {
       await widget.onRefresh();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        feedback.show(
+            kind: IslandFeedbackKind.error,
             content: Text(
-              AppLocalizations.of(context)!
-                  .fileManagerRefreshFailed(e.toString()),
-            ),
-            duration: const Duration(seconds: 3),
-          ),
-        );
+              strings.fileManagerRefreshFailed(e.toString()),
+            ));
       }
       return;
     }
     _invalidateThumbnailCache();
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.fileManagerRefreshed),
-          duration: Duration(seconds: 2),
-        ),
-      );
+      feedback.show(
+          kind: IslandFeedbackKind.info,
+          content: Text(strings.fileManagerRefreshed));
     }
   }
 
@@ -3161,22 +3098,21 @@ class _FileManagerViewState<T extends FileRecord>
     Set<String> folders, {
     String? title,
   }) async {
+    final strings = AppLocalizations.of(context)!;
     // 面板会话内新建的文件夹路径（用于返回实时集合做冲突校验）
     final createdFolders = <String>{};
 
     final selectedFolder = await FolderPickerDialog.show(
       context,
       availableFolders: folders,
-      title:
-          title ?? AppLocalizations.of(context)!.fileManagerChooseTargetFolder,
+      title: title ?? strings.fileManagerChooseTargetFolder,
       onCreateFolder: (name) async {
         try {
           await widget.onCreateFolder(name);
           createdFolders.add(name);
           return null;
         } catch (e) {
-          return AppLocalizations.of(context)!
-              .fileManagerCreateFolderFailed(e.toString());
+          return strings.fileManagerCreateFolderFailed(e.toString());
         }
       },
       onRefreshFolders: () async => {...folders, ...createdFolders},
@@ -3235,10 +3171,11 @@ class _RenameFileDialogState extends State<_RenameFileDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context)!;
     return AlertDialog(
       key: const Key('fm_rename_file_dialog'),
       title: ConstrainedText(
-        AppLocalizations.of(context)!.fileManagerRenameFileTitle,
+        strings.fileManagerRenameFileTitle,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
@@ -3247,7 +3184,7 @@ class _RenameFileDialogState extends State<_RenameFileDialog> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Semantics(
-              hint: AppLocalizations.of(context)!.fileManagerNewNameHint,
+              hint: strings.fileManagerNewNameHint,
               child: TextField(
                 key: const Key('fm_rename_file_input'),
                 controller: widget.controller,
@@ -3255,7 +3192,7 @@ class _RenameFileDialogState extends State<_RenameFileDialog> {
                 decoration: InputDecoration(
                   hint: ExcludeSemantics(
                     child: ConstrainedInputHint(
-                      AppLocalizations.of(context)!.fileManagerNewNameHint,
+                      strings.fileManagerNewNameHint,
                       statesController: _renameHintStates,
                     ),
                   ),
@@ -3273,7 +3210,7 @@ class _RenameFileDialogState extends State<_RenameFileDialog> {
                 initialValue: _selectedFormat,
                 decoration: InputDecoration(
                   label: ConstrainedText(
-                    AppLocalizations.of(context)!.fileManagerFormat,
+                    strings.fileManagerFormat,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -3310,7 +3247,7 @@ class _RenameFileDialogState extends State<_RenameFileDialog> {
           key: const Key('fm_rename_cancel_btn'),
           onPressed: () => Navigator.pop(context),
           child: ConstrainedText(
-            AppLocalizations.of(context)!.fileManagerCancel,
+            strings.fileManagerCancel,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -3318,7 +3255,7 @@ class _RenameFileDialogState extends State<_RenameFileDialog> {
         ElevatedButton(
           key: const Key('fm_rename_confirm_btn'),
           onPressed: () {
-            // 总是弹出对话框：名称校验在关闭后进行（SnackBar 提示），
+            // 总是弹出对话框：名称校验在关闭后进行反馈提示，
             // 避免按钮无响应让用户困惑（含空名称）
             Navigator.pop(context, (
               widget.controller.text.trim(),
@@ -3326,7 +3263,7 @@ class _RenameFileDialogState extends State<_RenameFileDialog> {
             ));
           },
           child: ConstrainedText(
-            AppLocalizations.of(context)!.fileManagerRename,
+            strings.fileManagerRename,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),

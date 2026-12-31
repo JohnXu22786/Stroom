@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import '../widgets/island_feedback.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as path;
 import 'package:file_picker/file_picker.dart';
@@ -240,6 +241,7 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
 
   /// 从应用内已保存的文本文件中选择源文本
   Future<void> _pickSourceTextFromApp() async {
+    final feedback = IslandFeedback.capture(context);
     try {
       final result = await showMediaPickerDialog<TextRecord>(
         context,
@@ -267,10 +269,9 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
       await _applySourceTextContent(result.first.value);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(_l10n.audioPlayerSelectTextFailure(e.toString())),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.error,
+          content: Text(_l10n.audioPlayerSelectTextFailure(e.toString())),
         );
       }
     }
@@ -278,6 +279,7 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
 
   /// 从设备文件系统中选择源文本文件
   Future<void> _pickSourceTextFromSystem() async {
+    final feedback = IslandFeedback.capture(context);
     try {
       final file = await FilePicker.pickFile(
         type: FileType.custom,
@@ -289,8 +291,9 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
       final bytes = await file.readAsBytes();
       if (bytes.isEmpty) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(_l10n.audioPlayerCannotReadTextFile)),
+          feedback.show(
+            kind: IslandFeedbackKind.warning,
+            content: Text(_l10n.audioPlayerCannotReadTextFile),
           );
         }
         return;
@@ -299,10 +302,9 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
       await _applySourceTextContent(bytes);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(_l10n.audioPlayerUploadTextFailure(e.toString())),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.error,
+          content: Text(_l10n.audioPlayerUploadTextFailure(e.toString())),
         );
       }
     }
@@ -310,10 +312,12 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
 
   /// 将原始字节解码为文本并应用到源文本（保存 + 更新 UI）
   Future<void> _applySourceTextContent(Uint8List bytes) async {
+    final feedback = IslandFeedback.capture(context);
     if (bytes.isEmpty) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_l10n.audioPlayerTextContentEmpty)),
+        feedback.show(
+          kind: IslandFeedbackKind.warning,
+          content: Text(_l10n.audioPlayerTextContentEmpty),
         );
       }
       return;
@@ -328,8 +332,9 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
 
     if (textContent.isEmpty) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_l10n.audioPlayerTextContentEmpty)),
+        feedback.show(
+          kind: IslandFeedbackKind.warning,
+          content: Text(_l10n.audioPlayerTextContentEmpty),
         );
       }
       return;
@@ -339,10 +344,9 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
       await _saveSourceText(textContent);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(_l10n.audioPlayerSaveTextFailure(e.toString())),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.error,
+          content: Text(_l10n.audioPlayerSaveTextFailure(e.toString())),
         );
       }
       return;
@@ -354,14 +358,12 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
       _sourceText = textContent;
       _textController.text = textContent;
     });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          wasEmpty
-              ? _l10n.audioPlayerSourceTextUploaded
-              : _l10n.audioPlayerSourceTextUpdated,
-        ),
-        duration: const Duration(seconds: 2),
+    feedback.show(
+      kind: IslandFeedbackKind.success,
+      content: Text(
+        wasEmpty
+            ? _l10n.audioPlayerSourceTextUploaded
+            : _l10n.audioPlayerSourceTextUpdated,
       ),
     );
   }
@@ -531,7 +533,10 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
     final ttsEntry =
         entriesState.entries.where((e) => e.name == 'TTS供应商').firstOrNull;
     if (ttsEntry == null) {
-      _showSnackBar(_l10n.audioPlayerConfigureTtsProvider);
+      _showIslandFeedback(
+        _l10n.audioPlayerConfigureTtsProvider,
+        kind: IslandFeedbackKind.warning,
+      );
       return;
     }
 
@@ -546,7 +551,10 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
     }
 
     if (streamingModels.isEmpty) {
-      _showSnackBar(_l10n.audioPlayerNoStreamingModels);
+      _showIslandFeedback(
+        _l10n.audioPlayerNoStreamingModels,
+        kind: IslandFeedbackKind.warning,
+      );
       return;
     }
 
@@ -612,6 +620,8 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
   }
 
   void _startStreamingPlayback(String text, StreamModelOption opt) {
+    final feedback = IslandFeedback.capture(context);
+    final strings = _l10n;
     final notifier = ref.read(ttsStateProvider.notifier);
     unawaited(
       notifier.startStreaming(
@@ -628,31 +638,38 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
             contentType: getMimeType(format),
           );
           if (needsUserGesture && mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(_l10n.audioPlayerStartStreaming(opt.model.name)),
-                action: SnackBarAction(
-                  label: _l10n.ttsPlay,
-                  onPressed: () => unawaited(player.play()),
-                ),
-              ),
+            feedback.show(
+              kind: IslandFeedbackKind.info,
+              content: Text(strings.audioPlayerStartStreaming(opt.model.name)),
+              actionLabel: strings.ttsPlay,
+              onAction: () {
+                if (mounted && identical(player, _player)) {
+                  unawaited(player.play());
+                }
+              },
             );
           }
         },
       ).then((_) {
         if (!mounted) return;
         final error = ref.read(ttsStateProvider).error;
-        if (error != null) _showSnackBar(error);
+        if (error != null) {
+          feedback.showText(error, kind: IslandFeedbackKind.error);
+        }
       }),
     );
-    _showSnackBar(_l10n.audioPlayerStartStreaming(opt.model.name));
+    _showIslandFeedback(
+      _l10n.audioPlayerStartStreaming(opt.model.name),
+      kind: IslandFeedbackKind.info,
+    );
   }
 
-  void _showSnackBar(String message) {
+  void _showIslandFeedback(
+    String message, {
+    required IslandFeedbackKind kind,
+  }) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
-    );
+    IslandFeedback.showText(context, message, kind: kind);
   }
 
   @override

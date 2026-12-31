@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import '../widgets/island_feedback.dart';
 import 'package:stroom/widgets/stroom_menu_style.dart';
 import 'package:stroom/widgets/modal_bottom_sheet_constraints.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -2248,6 +2249,8 @@ class _OcrPageState extends ConsumerState<OcrPage> {
 
   /// Take a photo using the system camera.
   Future<void> _takePhotoWithSystemCamera() async {
+    final feedback = IslandFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
     var importGeneration = _imageImportGeneration;
     var importPending = false;
     final previousImportCommit = _imageImportCommitTail;
@@ -2300,13 +2303,14 @@ class _OcrPageState extends ConsumerState<OcrPage> {
     } catch (e) {
       if (mounted && importGeneration == _imageImportGeneration) {
         setState(_clearOcrErrorDetails);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              e is FormatException
-                  ? _localizedImagePreparationError(e)
-                  : AppLocalizations.of(context)!.ocrTakePhotoFailed(e),
-            ),
+        feedback.show(
+          kind: e is FormatException
+              ? IslandFeedbackKind.warning
+              : IslandFeedbackKind.error,
+          content: Text(
+            e is FormatException
+                ? _localizedImagePreparationError(e)
+                : strings.ocrTakePhotoFailed(e),
           ),
         );
       }
@@ -2318,6 +2322,8 @@ class _OcrPageState extends ConsumerState<OcrPage> {
 
   /// Pick images from the device gallery (supports batch selection).
   Future<void> _pickFromSystemGallery() async {
+    final feedback = IslandFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
     var importGeneration = _imageImportGeneration;
     var importPending = false;
     final previousImportCommit = _imageImportCommitTail;
@@ -2398,28 +2404,23 @@ class _OcrPageState extends ConsumerState<OcrPage> {
         _updateRetryImageReselectionState();
       });
       if (firstError != null) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(firstError)));
+        feedback.show(
+          kind: IslandFeedbackKind.warning,
+          content: Text(firstError),
+        );
       }
       if (firstFileFailure != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!
-                  .ocrChooseImageFailed(firstFileFailure),
-            ),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.error,
+          content: Text(strings.ocrChooseImageFailed(firstFileFailure)),
         );
       }
     } catch (e) {
       if (mounted && importGeneration == _imageImportGeneration) {
         setState(_clearOcrErrorDetails);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.ocrChooseImageFailed(e.toString()),
-            ),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.error,
+          content: Text(strings.ocrChooseImageFailed(e.toString())),
         );
       }
     } finally {
@@ -2432,6 +2433,8 @@ class _OcrPageState extends ConsumerState<OcrPage> {
 
   /// Pick images from the app's album.
   Future<void> _pickFromAppAlbum() async {
+    final feedback = IslandFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
     var importGeneration = _imageImportGeneration;
     var importPending = false;
     final previousImportCommit = _imageImportCommitTail;
@@ -2465,23 +2468,16 @@ class _OcrPageState extends ConsumerState<OcrPage> {
       if (mounted &&
           importGeneration == _imageImportGeneration &&
           loadedCount > 0) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.ocrImagesLoaded(loadedCount),
-            ),
-            duration: const Duration(seconds: 2),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.success,
+          content: Text(strings.ocrImagesLoaded(loadedCount)),
         );
       }
     } catch (e) {
       if (mounted && importGeneration == _imageImportGeneration) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.ocrChooseImageFailed(e.toString()),
-            ),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.error,
+          content: Text(strings.ocrChooseImageFailed(e.toString())),
         );
       }
     } finally {
@@ -2498,6 +2494,8 @@ class _OcrPageState extends ConsumerState<OcrPage> {
     required int importGeneration,
   }) async {
     if (!mounted || importGeneration != _imageImportGeneration) return false;
+    final feedback = IslandFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
     try {
       var payload = await _prepareImagePayload(data);
       if (!mounted || importGeneration != _imageImportGeneration) {
@@ -2534,14 +2532,18 @@ class _OcrPageState extends ConsumerState<OcrPage> {
       if (mounted && importGeneration == _imageImportGeneration) {
         final message = e is FormatException
             ? _localizedImagePreparationError(e)
-            : AppLocalizations.of(context)!.ocrProcessImageFailed(e.toString());
+            : strings.ocrProcessImageFailed(e.toString());
         setState(() {
           _clearOcrErrorDetails();
           _errorMessage = message;
           _lastImageImportErrorMessage = message;
         });
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(message)));
+        feedback.show(
+          kind: e is FormatException
+              ? IslandFeedbackKind.warning
+              : IslandFeedbackKind.error,
+          content: Text(message),
+        );
       }
       return false;
     }
@@ -2568,6 +2570,8 @@ class _OcrPageState extends ConsumerState<OcrPage> {
       return;
     }
 
+    final feedback = IslandFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
     // Full-screen preview with left/right swipe paging — the same
     // interaction as the file page's gallery viewer. Pops with the
     // tapped action and the index of the image that was being viewed
@@ -2593,8 +2597,8 @@ class _OcrPageState extends ConsumerState<OcrPage> {
         context,
         action: result.action,
         imageBytes: currentImage.bytes,
-        fileName: AppLocalizations.of(context)!
-            .ocrImageFileName(currentImage.format, editedIndex + 1),
+        fileName:
+            strings.ocrImageFileName(currentImage.format, editedIndex + 1),
         onSaving: () =>
             setState(() => _savingImages[currentImage] = currentImage.bytes),
       );
@@ -2609,9 +2613,10 @@ class _OcrPageState extends ConsumerState<OcrPage> {
       await _applyEditedImage(currentImage, edit.editedBytes);
     } catch (error) {
       if (mounted && _selectedImages.contains(currentImage)) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(AppLocalizations.of(context)!
-                .imageEditorProcessingFailed(error.toString()))));
+        feedback.show(
+          kind: IslandFeedbackKind.error,
+          content: Text(strings.imageEditorProcessingFailed(error.toString())),
+        );
       }
     } finally {
       if (mounted && _savingImages.containsKey(currentImage)) {
@@ -2633,6 +2638,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
         )) {
       return;
     }
+    final feedback = IslandFeedback.capture(context);
 
     try {
       final payload =
@@ -2650,8 +2656,9 @@ class _OcrPageState extends ConsumerState<OcrPage> {
       });
     } on FormatException catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_localizedImagePreparationError(error))),
+        feedback.show(
+          kind: IslandFeedbackKind.warning,
+          content: Text(_localizedImagePreparationError(error)),
         );
       }
     }
