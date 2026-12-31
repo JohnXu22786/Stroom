@@ -8,7 +8,6 @@ import '../models/assistant.dart' show AssistantSettings, CustomParameter;
 import '../models/ai_stream_event.dart';
 import '../models/chat_event.dart';
 import '../models/chat_message.dart';
-import '../models/mcp.dart' show McpServerConfig;
 import '../models/tool_call.dart';
 import '../providers/chat_api_provider.dart';
 import '../providers/provider_config.dart';
@@ -146,6 +145,28 @@ class ChatService {
   final ChatProtocol _protocol;
   bool _isCancelledByUser = false;
   CancelToken? _cancelToken;
+  int _chatRequestGeneration = 0;
+  int? _activeMcpChatGeneration;
+  final Map<McpClient, Set<String>> _activeMcpRequests = {};
+
+  void _cancelMcpRequests([int? generation]) {
+    final activeGeneration = _activeMcpChatGeneration;
+    if (activeGeneration == null ||
+        (generation != null && generation != activeGeneration)) {
+      return;
+    }
+    _activeMcpChatGeneration = null;
+    _chatRequestGeneration++;
+    for (final entry in _activeMcpRequests.entries.toList()) {
+      for (final requestId in entry.value) {
+        unawaited(entry.key
+            .cancelRequest(requestId, reason: 'Chat request stopped.')
+            .timeout(const Duration(milliseconds: 250), onTimeout: () {})
+            .catchError((_) {}));
+      }
+    }
+    _activeMcpRequests.clear();
+  }
 
   /// 内部任务（标题/压缩）进行中的 CancelToken 列表。
   /// 独立于 [_cancelToken]（主请求）；多个内部任务可能并发

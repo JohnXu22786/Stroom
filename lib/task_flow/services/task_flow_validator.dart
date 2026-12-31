@@ -19,6 +19,7 @@ import 'block_executors/chat_executor.dart'
         flowChatImageSizeError,
         flowChatIsTextFileName,
         flowChatTextFileError;
+import 'task_flow_mcp.dart';
 
 /// User-actionable failure, shared by launch, batch launch and history retry.
 class TaskFlowValidationException implements Exception {
@@ -131,6 +132,30 @@ Future<void> validateTaskFlow(
         if (block.params.containsKey(key) && block.params[key] is! bool) {
           fail('资源选择策略或输出类型无效，请在「${def.label}」设置中重新选择');
         }
+      }
+    }
+    if (block.typeKey == BlockType.mcp) {
+      final configId = block.params['configId'];
+      if (configId is! String ||
+          FlowMcpToolService.resolveEnabledConfig(providers, configId) ==
+              null) {
+        fail('MCP 配置未选择、已删除或已停用，请选择已启用的配置');
+      }
+      if (block.params['toolName'] is! String ||
+          (block.params['toolName'] as String).trim().isEmpty) {
+        fail('MCP 工具名称不能为空');
+      }
+      try {
+        parseFlowMcpArguments(
+          block.params['argumentsJson']?.toString() ?? '{}',
+          '',
+        );
+      } on FormatException {
+        fail('MCP 参数必须是有效的 JSON 对象');
+      }
+      final timeout = block.params['timeoutSeconds'];
+      if (timeout is! num || timeout < 1 || timeout % 1 != 0 || timeout > 30) {
+        fail('MCP 超时必须是 1 到 30 的整数秒');
       }
     }
     previousOutput = def.outputType;

@@ -1,18 +1,18 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/assistant.dart';
 import '../../models/built_in_prompts.dart';
-import '../../models/tts_models.dart';
 import '../../providers/assistant_provider.dart';
 import '../../providers/provider_config.dart';
 import '../../utils/file_manifest.dart';
 import '../../utils/provider_models.dart';
 import '../../utils/text_manifest.dart';
 import '../../utils/video_manifest.dart';
+import '../../models/mcp.dart';
+import '../../services/mcp_client.dart';
 import '../../widgets/folder_picker_dialog.dart';
 import '../models/task_flow_definition.dart';
 import '../models/block_type_definition.dart';
@@ -85,6 +85,9 @@ class _BlockEditorDialogState extends ConsumerState<_BlockEditorDialog> {
   late Map<String, dynamic> _params;
   late final BlockTypeDefinition? _definition;
   late final Map<String, TextEditingController> _controllers = {};
+  List<String> _discoveredMcpTools = const [];
+  bool _discoveringMcpTools = false;
+  String? _mcpDiscoveryError;
 
   @override
   void initState() {
@@ -129,6 +132,51 @@ class _BlockEditorDialogState extends ConsumerState<_BlockEditorDialog> {
     _params['modelRef'] = providerModelReference(model);
     _params.remove('modelIndex');
     _params.remove('modelSelectionRequired');
+  }
+
+  Future<void> _discoverMcpTools() async {
+    final selectedId = _params['configId'];
+    final providers = ref.read(providerEntriesProvider);
+    final entry = providers.entries
+        .where((candidate) => candidate.type == 'mcp')
+        .firstOrNull;
+    final item = selectedId is String
+        ? entry?.configs.where((config) => config.id == selectedId).firstOrNull
+        : null;
+    if (entry?.enabled != true ||
+        item == null ||
+        !isMcpProviderConfigEnabled(item, providers.mcpGroups)) {
+      setState(() => _mcpDiscoveryError = '请选择已启用的 MCP 配置');
+      return;
+    }
+    final config = McpServerConfig.fromProviderConfig(
+      providerName: item.providerName,
+      typeConfig: item.models.isNotEmpty ? item.models.first.typeConfig : null,
+    );
+    if (config == null) {
+      setState(() => _mcpDiscoveryError = 'MCP 配置无效');
+      return;
+    }
+    setState(() {
+      _discoveringMcpTools = true;
+      _mcpDiscoveryError = null;
+    });
+    final client = McpClient(config: config);
+    try {
+      final tools = await client.discoverTools();
+      if (!mounted || _params['configId'] != selectedId) return;
+      setState(() {
+        _discoveredMcpTools = tools.map((tool) => tool.name).toList();
+        _mcpDiscoveryError = tools.isEmpty ? '此服务器未发现可用工具' : null;
+      });
+    } catch (error) {
+      if (mounted && _params['configId'] == selectedId) {
+        setState(() => _mcpDiscoveryError = '工具发现失败：$error');
+      }
+    } finally {
+      client.dispose();
+      if (mounted) setState(() => _discoveringMcpTools = false);
+    }
   }
 
   @override
@@ -369,6 +417,97 @@ class _BlockEditorDialogState extends ConsumerState<_BlockEditorDialog> {
     dynamic value,
     ColorScheme cs,
   ) {
+    if (param.type == BlockParamType.mcpConfigSelector) {
+      final providers = ref.read(providerEntriesProvider);
+      final entry = providers.entries
+          .where((candidate) => candidate.type == 'mcp')
+          .firstOrNull;
+      final enabled = (entry?.configs ?? const <ProviderConfigItem>[])
+          .where((config) =>
+              entry?.enabled == true &&
+              isMcpProviderConfigEnabled(config, providers.mcpGroups))
+          .toList();
+      return DropdownButtonFormField<String>(
+        initialValue: enabled.any((config) => config.id == value)
+            ? value as String
+            : null,
+        isExpanded: true,
+        decoration: const InputDecoration(
+          isDense: true,
+          border: OutlineInputBorder(),
+        ),
+        hint: Text(enabled.isEmpty ? '没有已启用的 MCP 配置' : '选择配置'),
+        items: enabled
+            .map((config) => DropdownMenuItem<String>(
+                  value: config.id,
+                  child: Text(config.providerName,
+                      overflow: TextOverflow.ellipsis),
+                ))
+            .toList(),
+        onChanged: (selected) => setState(() {
+          _params[param.key] = selected;
+          _discoveredMcpTools = const [];
+          _mcpDiscoveryError = null;
+        }),
+      );
+    }
+    if (widget.block.typeKey == BlockType.mcp && param.key == 'toolName') {
+      final current = value?.toString() ?? '';
+      final controller =
+          _controllers[param.key] ??= TextEditingController(text: current);
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(
+            child: TextField(
+              controller: controller,
+              decoration: const InputDecoration(
+                isDense: true,
+                border: OutlineInputBorder(),
+              ),
+              onChanged: (next) => setState(() => _params[param.key] = next),
+            ),
+          ),
+          const SizedBox(width: 8),
+          OutlinedButton(
+            onPressed: _discoveringMcpTools ? null : _discoverMcpTools,
+            child: Text(_discoveringMcpTools ? '发现中…' : '发现工具'),
+          ),
+        ]),
+        if (_discoveredMcpTools.isNotEmpty)
+          DropdownButtonFormField<String>(
+            initialValue:
+                _discoveredMcpTools.contains(current) ? current : null,
+            isExpanded: true,
+            hint: const Text('选择发现的工具'),
+            items: _discoveredMcpTools
+                .map((name) => DropdownMenuItem(value: name, child: Text(name)))
+                .toList(),
+            onChanged: (name) => setState(() {
+              if (name != null) {
+                _params[param.key] = name;
+                controller.text = name;
+              }
+            }),
+          ),
+        if (_mcpDiscoveryError != null)
+          Text(_mcpDiscoveryError!,
+              style: TextStyle(color: cs.error, fontSize: 11)),
+      ]);
+    }
+    if (widget.block.typeKey == BlockType.mcp && param.key == 'argumentsJson') {
+      final controller = _controllers[param.key] ??=
+          TextEditingController(text: value?.toString() ?? '');
+      return TextField(
+        controller: controller,
+        minLines: 3,
+        maxLines: 7,
+        onChanged: (next) => _params[param.key] = next,
+        decoration: const InputDecoration(
+          isDense: true,
+          border: OutlineInputBorder(),
+        ),
+      );
+    }
     switch (param.type) {
       case BlockParamType.string:
       case BlockParamType.secret:
@@ -670,6 +809,9 @@ class _BlockEditorDialogState extends ConsumerState<_BlockEditorDialog> {
               ),
           ],
         );
+
+      case BlockParamType.mcpConfigSelector:
+        throw StateError('MCP configuration selector is handled above.');
 
       case BlockParamType.speedSlider:
         // Slider like the TTS page — range from the selected TTS model's

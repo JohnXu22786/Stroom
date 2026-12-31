@@ -5,7 +5,7 @@ import 'io_type.dart';
 // Block type enum
 // ============================================================================
 
-enum BlockType { catcatch, audioSeparation, asr, ocr, tts, chat, custom }
+enum BlockType { catcatch, audioSeparation, asr, ocr, tts, chat, custom, mcp }
 
 BlockType parseBlockType(String name) {
   return BlockType.values.firstWhere(
@@ -48,6 +48,9 @@ enum BlockParamType {
   /// Assistant selector (dropdown of user-defined assistants from
   /// [assistantProvider]; empty = the currently selected assistant).
   assistantSelector,
+
+  /// Selects a saved MCP provider configuration by stable ID.
+  mcpConfigSelector,
 
   /// API key / secret
   secret,
@@ -309,6 +312,42 @@ class BlockTypeDefinition {
     ],
   );
 
+  /// Calls one tool from a currently enabled MCP provider configuration.
+  static const mcp = BlockTypeDefinition(
+    typeKey: BlockType.mcp,
+    label: 'MCP 工具',
+    inputType: IOType.text,
+    outputType: IOType.text,
+    icon: Icons.extension_outlined,
+    color: Color(0xFF607D8B),
+    params: [
+      BlockParamDefinition(
+        key: 'configId',
+        label: 'MCP 配置',
+        type: BlockParamType.mcpConfigSelector,
+        required: true,
+      ),
+      BlockParamDefinition(
+        key: 'toolName',
+        label: '工具名称',
+        required: true,
+        hintText: '从服务器发现的工具名称；执行时会重新验证。',
+      ),
+      BlockParamDefinition(
+        key: 'argumentsJson',
+        label: 'JSON 参数',
+        defaultValue: '{"input":"\$flow_input"}',
+        hintText: '使用 JSON 对象。字符串值 \$flow_input 会替换为上一步文本，不执行表达式。',
+      ),
+      BlockParamDefinition(
+        key: 'timeoutSeconds',
+        label: '超时（秒，整数）',
+        type: BlockParamType.number,
+        defaultValue: 30,
+      ),
+    ],
+  );
+
   /// All registered block types.
   static const List<BlockTypeDefinition> all = [
     ocr,
@@ -317,6 +356,7 @@ class BlockTypeDefinition {
     catcatch,
     tts,
     chat,
+    mcp,
   ];
 
   /// Concrete kinds supported by the existing chat attachment pipeline.

@@ -31,6 +31,8 @@ class FakeRemoteMcp {
 
   /// tools/call 返回 isError: true 的结果。
   bool callIsError = false;
+  bool hangToolCall = false;
+  String? cancelledRequestId;
 
   /// legacy GET 立即关闭且不发 endpoint。
   bool legacyNoEndpoint = false;
@@ -47,6 +49,7 @@ class FakeRemoteMcp {
 
   /// 每次 POST 的 URL（streamable POST 与 legacy endpoint POST）。
   final List<String> postUrls = [];
+  final List<String> postBodies = [];
 
   StreamController<String>? _legacyController;
   final List<StreamController<String>> _legacyControllers = [];
@@ -70,6 +73,7 @@ class FakeRemoteMcp {
   }) async* {
     postRequestHeaders.add(headers);
     postUrls.add(url);
+    postBodies.add(body);
 
     if (_streamableFailures < failStreamableTimes) {
       _streamableFailures++;
@@ -143,6 +147,10 @@ class FakeRemoteMcp {
           })}';
       yield '';
     } else if (method == 'tools/call') {
+      if (hangToolCall) {
+        await cancelToken!.whenCancel;
+        return;
+      }
       if (callError) {
         yield 'event: message';
         yield 'data: ${jsonEncode({
@@ -177,6 +185,9 @@ class FakeRemoteMcp {
             })}';
         yield '';
       }
+    } else if (method == 'notifications/cancelled') {
+      cancelledRequestId =
+          (req['params'] as Map<String, dynamic>)['requestId'] as String?;
     }
     // notifications/initialized 等通知：无响应，流直接结束。
   }
@@ -382,6 +393,56 @@ void main() {
   });
 
   group('McpClient streamable HTTP 传输', () {
+    test('cancels the specific in-flight tool request and keeps its client',
+        () async {
+      final fake = FakeRemoteMcp(name: 'Exa')..hangToolCall = true;
+      final client = McpClient(
+        config: McpServerConfig.sse(name: 'Exa', url: 'https://mcp.exa.ai/mcp'),
+        postLines: fake.postLines,
+        sseConnectFn: fake.sseConnect,
+        ssePostFn: fake.ssePost,
+      );
+      addTearDown(() {
+        client.dispose();
+        fake.dispose();
+      });
+      await client.connect();
+      String? requestId;
+      final call = client.callTool('search', {'q': 'x'},
+          onRequestStarted: (id) => requestId = id);
+      await Future<void>.delayed(Duration.zero);
+      await client.cancelRequest(requestId!, reason: 'Chat request stopped.');
+      expect(await call, startsWith('Error:'));
+      expect(fake.cancelledRequestId, requestId);
+      expect(client.isDisposed, isFalse);
+    });
+
+    test('cancels one request with notifications/cancelled', () async {
+      final fake = FakeRemoteMcp(name: 'Exa');
+      final client = McpClient(
+        config: McpServerConfig.sse(name: 'Exa', url: 'https://mcp.exa.ai/mcp'),
+        postLines: fake.postLines,
+        sseConnectFn: fake.sseConnect,
+        ssePostFn: fake.ssePost,
+      );
+      addTearDown(() {
+        client.dispose();
+        fake.dispose();
+      });
+      await client.connect();
+      String? requestId;
+      await client.callTool('search', {'q': 'x'},
+          onRequestStarted: (id) => requestId = id);
+      await client.cancelRequest(requestId!, reason: 'Chat request stopped.');
+      final notification =
+          jsonDecode(fake.postBodies.last) as Map<String, dynamic>;
+      expect(notification['method'], 'notifications/cancelled');
+      expect(notification['params'], {
+        'requestId': requestId,
+        'reason': 'Chat request stopped.',
+      });
+    });
+
     test('streamable HTTP POST 连接成功并发现/调用工具（Exa/Tavily 场景）', () async {
       final fake = FakeRemoteMcp(name: 'Exa');
       final client = McpClient(
