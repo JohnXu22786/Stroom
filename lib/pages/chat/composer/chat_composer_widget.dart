@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart'
     show kIsWeb, listEquals, visibleForTesting;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -79,9 +80,23 @@ typedef _ComposerInlineReference = ({
   String id,
   String name,
   bool skill,
+  String motionKey,
+  bool animateIn,
   int start,
   int end,
 });
+
+class _InlineTokenExit {
+  const _InlineTokenExit({
+    required this.motionKey,
+    required this.entry,
+    required this.controller,
+  });
+
+  final String motionKey;
+  final OverlayEntry entry;
+  final AnimationController controller;
+}
 
 typedef _InlineEditorSnapshot = ({
   String text,
@@ -136,36 +151,51 @@ class _InlineMentionController extends TextEditingController {
       spans.add(
         WidgetSpan(
           alignment: PlaceholderAlignment.middle,
-          child: Container(
-            key: ValueKey('inline-reference-${ref.id}-${ref.start}'),
-            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: .12),
-              borderRadius: BorderRadius.circular(7),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  ref.skill ? Icons.auto_awesome : Icons.build_outlined,
-                  size: 14,
-                  color: color,
-                ),
-                const SizedBox(width: 3),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 180),
-                  child: Text(
-                    ref.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: color,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
+          child: TweenAnimationBuilder<double>(
+            key: ValueKey('inline-reference-motion-${ref.motionKey}'),
+            tween: Tween<double>(begin: ref.animateIn ? 0 : 1, end: 1),
+            duration: !ref.animateIn || MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: .12),
+                borderRadius: BorderRadius.circular(7),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    ref.skill ? Icons.auto_awesome : Icons.build_outlined,
+                    size: 14,
+                    color: color,
+                  ),
+                  const SizedBox(width: 3),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 180),
+                    child: Text(
+                      ref.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: color,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
+            ),
+            builder: (context, value, child) => ClipRect(
+              child: Align(
+                key: ValueKey('inline-reference-motion-${ref.motionKey}'),
+                alignment: Alignment.centerLeft,
+                widthFactor: value,
+                child: Opacity(opacity: value, child: child),
+              ),
             ),
           ),
         ),
@@ -345,7 +375,7 @@ class _PendingAttachmentImport {
 }
 
 class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, TickerProviderStateMixin {
   late final ConversationsNotifier _conversationsNotifier;
   final _savingImages = <String, ({Completer<void> token, Uint8List bytes})>{};
   late final _InlineMentionController _textController =
@@ -382,6 +412,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
 
   final List<Attachment> _pendingAttachments = [];
   final List<_ComposerInlineReference> _inlineReferences = [];
+  final List<_InlineTokenExit> _inlineTokenExits = [];
   String _previousInlineText = '';
   List<String> _selectedSkillIds = const [];
   final Map<String, String> _skillNames = {};
@@ -391,9 +422,13 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   String? _mentionQuery;
   String _mentionCategory = 'all';
   bool _mentionPanelOpen = false;
+  List<_ReferenceItem>? _mentionExitingItems;
   int? _mentionStartOffset;
   int? _mentionEndOffset;
   OverlayEntry? _mentionOverlayEntry;
+  late final AnimationController _mentionTransitionController;
+  bool _mentionOverlayClosing = false;
+  bool _mentionExitingLoading = false;
   List<LocalSkillDescriptor> _mentionSkillCatalog = const [];
   bool _mentionCatalogLoaded = false;
   bool _mentionCatalogLoading = false;
@@ -414,6 +449,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   }
 
   void _dismissOwnedPanels() {
+    _clearInlineTokenExits();
     // A temporary conversation can expire while a popup covers the chat.
     // Only remove routes owned by this composer, after the frame unlocks
     // navigation. Never pop an unrelated management route.
@@ -536,6 +572,9 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
         )
         .toList();
     if (overlapping.isEmpty) return;
+    for (final reference in overlapping) {
+      _animateInlineTokenExit(reference);
+    }
     unawaited(
       Clipboard.setData(
         ClipboardData(
@@ -700,6 +739,8 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
         id: reference.id,
         name: reference.name,
         skill: reference.skill,
+        motionKey: UniqueKey().toString(),
+        animateIn: false,
         start: internalStart,
         end: internalStart + 1,
       ));
@@ -770,6 +811,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   );
 
   void _restoreInlineEditorSnapshot(_InlineEditorSnapshot snapshot) {
+    _clearInlineTokenExits();
     _restoringEditorSnapshot = true;
     _inlineReferences
       ..clear()
@@ -971,6 +1013,8 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
             id: reference.id,
             name: reference.name,
             skill: reference.skill,
+            motionKey: reference.motionKey,
+            animateIn: reference.animateIn,
             start: reference.start + referenceDelta,
             end: reference.end + referenceDelta,
           ));
@@ -989,6 +1033,8 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
         id: item.id,
         name: item.name,
         skill: item.skill,
+        motionKey: UniqueKey().toString(),
+        animateIn: true,
         start: replacementStart,
         end: replacementStart + 1,
       ));
@@ -1017,9 +1063,6 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
       );
       _onTextChanged(text);
     }
-    _mentionQuery = null;
-    _mentionStartOffset = null;
-    _mentionEndOffset = null;
   }
 
   void _syncMentionPanelFromController() {
@@ -1041,7 +1084,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
       if (_mentionPanelOpen &&
           (_mentionCategory == 'all' || _mentionStartOffset != null)) {
         _dismissReferenceChooser();
-      } else if (!_mentionPanelOpen) {
+      } else if (!_mentionPanelOpen && !_mentionOverlayClosing) {
         _mentionQuery = null;
         _mentionStartOffset = null;
         _mentionEndOffset = null;
@@ -1220,6 +1263,12 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   @override
   void initState() {
     super.initState();
+    _mentionTransitionController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 240),
+      reverseDuration: const Duration(milliseconds: 180),
+    )..addListener(() => _mentionOverlayEntry?.markNeedsBuild());
+    HardwareKeyboard.instance.addHandler(_handleComposerGlobalKey);
     _conversationsNotifier = ref.read(conversationsProvider.notifier);
     _focusNode.addListener(_onComposerFocusChanged);
     _composerFocusScopeNode.addListener(_onComposerFocusChanged);
@@ -1401,6 +1450,22 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     };
   }
 
+  bool _handleComposerGlobalKey(KeyEvent event) {
+    if (event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.escape) {
+      if (_mentionPanelOpen) {
+        _dismissReferenceChooser();
+        return true;
+      }
+      final route = _panelRoutes.where((route) => route.isCurrent).firstOrNull;
+      if (route != null) {
+        route.navigator?.maybePop();
+        return true;
+      }
+    }
+    return false;
+  }
+
   void _syncInlineReferenceRanges() {
     final next = _textController.text;
     if (_restoringEditorSnapshot) return;
@@ -1448,12 +1513,15 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
           id: ref.id,
           name: ref.name,
           skill: ref.skill,
+          motionKey: ref.motionKey,
+          animateIn: ref.animateIn,
           start: ref.start + delta,
           end: ref.end + delta,
         );
       } else if (prefix >= ref.end) {
         continue;
       } else {
+        _animateInlineTokenExit(ref);
         _inlineReferences.removeAt(i);
         removedReference = true;
         if (ref.skill) {
@@ -1487,6 +1555,162 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     if (removedReference && mounted) setState(() {});
   }
 
+  void _animateInlineTokenExit(_ComposerInlineReference reference) {
+    if (!mounted || MediaQuery.disableAnimationsOf(context)) return;
+    if (_inlineTokenExits.any(
+      (exit) => exit.motionKey == reference.motionKey,
+    )) {
+      return;
+    }
+    final fieldContext = _inputTextFieldKey.currentContext;
+    final overlay = Overlay.of(context, rootOverlay: true);
+    final overlayBox = overlay.context.findRenderObject();
+    if (fieldContext == null || overlayBox is! RenderBox) return;
+
+    RenderEditable? editable;
+    void findEditable(Element element) {
+      if (editable != null) return;
+      final renderObject = element.renderObject;
+      if (renderObject is RenderEditable) {
+        editable = renderObject;
+        return;
+      }
+      element.visitChildElements(findEditable);
+    }
+
+    if (fieldContext is Element) findEditable(fieldContext);
+    final renderEditable = editable;
+    if (renderEditable == null || !renderEditable.attached) return;
+    final boxes = renderEditable.getBoxesForSelection(
+      TextSelection(baseOffset: reference.start, extentOffset: reference.end),
+    );
+    if (boxes.isEmpty) return;
+    final box = boxes.first;
+    final topLeft = renderEditable.localToGlobal(
+      Offset(box.left, box.top),
+      ancestor: overlayBox,
+    );
+    final bounds = Rect.fromLTWH(
+      topLeft.dx,
+      topLeft.dy,
+      box.right - box.left,
+      box.bottom - box.top,
+    );
+    if (bounds.width <= 0 || bounds.height <= 0) return;
+
+    late final AnimationController controller;
+    late final OverlayEntry entry;
+    controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 180),
+      reverseDuration: const Duration(milliseconds: 180),
+    );
+    entry = OverlayEntry(
+      builder: (context) {
+        final color = reference.skill
+            ? Theme.of(context).colorScheme.primary
+            : const Color(0xFF16A893);
+        final progress = controller;
+        final maxNameWidth = (bounds.width - 27).clamp(0.0, 180.0).toDouble();
+        return Positioned.fromRect(
+          rect: bounds,
+          child: IgnorePointer(
+            key: ValueKey(
+              'inline-reference-exit-pointer-${reference.motionKey}',
+            ),
+            child: ExcludeSemantics(
+              key: ValueKey(
+                'inline-reference-exit-semantics-${reference.motionKey}',
+              ),
+              child: FadeTransition(
+                key: ValueKey('inline-reference-exit-${reference.motionKey}'),
+                opacity: progress,
+                child: AnimatedBuilder(
+                  animation: progress,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: .12),
+                      borderRadius: BorderRadius.circular(7),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          reference.skill
+                              ? Icons.auto_awesome
+                              : Icons.build_outlined,
+                          size: 14,
+                          color: color,
+                        ),
+                        const SizedBox(width: 3),
+                        ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: maxNameWidth),
+                          child: Text(
+                            reference.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: color,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  builder: (context, child) => ClipRect(
+                    child: Align(
+                      alignment: Directionality.of(context) == TextDirection.rtl
+                          ? Alignment.centerRight
+                          : Alignment.centerLeft,
+                      widthFactor: progress.value,
+                      child: child,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+    _inlineTokenExits.add(
+      _InlineTokenExit(
+        motionKey: reference.motionKey,
+        entry: entry,
+        controller: controller,
+      ),
+    );
+    overlay.insert(entry);
+    controller.value = 1;
+    controller.reverse().whenComplete(() {
+      _removeInlineTokenExit(entry);
+    });
+  }
+
+  void _removeInlineTokenExit(OverlayEntry entry) {
+    final index = _inlineTokenExits.indexWhere(
+      (exit) => identical(exit.entry, entry),
+    );
+    if (index < 0) return;
+    final exit = _inlineTokenExits.removeAt(index);
+    exit.controller.stop();
+    exit.entry.remove();
+    exit.entry.dispose();
+    exit.controller.dispose();
+  }
+
+  void _clearInlineTokenExits() {
+    for (final exit in _inlineTokenExits.toList()) {
+      _removeInlineTokenExit(exit.entry);
+    }
+  }
+
   bool _deleteInlineReferenceForKey(LogicalKeyboardKey key) {
     final selection = _textController.selection;
     if (!selection.isValid) return false;
@@ -1497,6 +1721,9 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
           .where((reference) => start < reference.end && end > reference.start)
           .toList();
       if (overlappingReferences.isEmpty) return false;
+      for (final reference in overlappingReferences) {
+        _animateInlineTokenExit(reference);
+      }
       var deleteStart = start;
       var deleteEnd = end;
       for (final reference in overlappingReferences) {
@@ -1520,6 +1747,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
       return false;
     }).firstOrNull;
     if (ref == null) return false;
+    _animateInlineTokenExit(ref);
     _textController.value = TextEditingValue(
       text: _textController.text.replaceRange(ref.start, ref.end, ''),
       selection: TextSelection.collapsed(offset: ref.start),
@@ -1550,6 +1778,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.conversationId != widget.conversationId ||
         oldWidget.assistantId != widget.assistantId) {
+      _clearInlineTokenExits();
       _selectedSkillIds = const [];
       _selectedToolNames = const [];
       if (oldWidget.conversationId == widget.conversationId) {
@@ -1842,8 +2071,9 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   @override
   void dispose() {
     _invalidateFullscreenEditor();
+    _clearInlineTokenExits();
     _dismissOwnedPanels();
-    _dismissReferenceChooser();
+    _dismissReferenceChooser(immediate: true);
     WidgetsBinding.instance.removeObserver(this);
     _draftTimer?.cancel();
     _pendingAttachmentImports.clear();
@@ -1876,6 +2106,8 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     _composerFocusScopeNode.dispose();
     _addButtonFocusNode.dispose();
     _mentionListScrollController.dispose();
+    _mentionTransitionController.dispose();
+    HardwareKeyboard.instance.removeHandler(_handleComposerGlobalKey);
     super.dispose();
   }
 
@@ -2116,7 +2348,13 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
         }
         return false;
       },
-      child: SizeChangedLayoutNotifier(child: composer),
+      child: PopScope(
+        canPop: !_mentionPanelOpen,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop && _mentionPanelOpen) _dismissReferenceChooser();
+        },
+        child: SizeChangedLayoutNotifier(child: composer),
+      ),
     );
   }
 }

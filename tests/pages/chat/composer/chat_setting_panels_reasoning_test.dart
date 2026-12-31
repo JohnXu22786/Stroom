@@ -201,6 +201,27 @@ void main() {
         expect(find.text('low'), findsNothing);
         expect(find.text('medium'), findsNothing);
         expect(find.text('high'), findsNothing);
+
+        final effortOptions = find.byKey(
+          const ValueKey('reasoning-effort-options'),
+        );
+        await tester.tap(find.byType(Switch).last);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 60));
+        final expandingHeight = tester.getSize(effortOptions).height;
+        expect(expandingHeight, greaterThan(0));
+        await tester.pumpAndSettle();
+        final expandedHeight = tester.getSize(effortOptions).height;
+        expect(expandedHeight, greaterThan(expandingHeight));
+
+        await tester.tap(find.byType(Switch).last);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 60));
+        final collapsingHeight = tester.getSize(effortOptions).height;
+        expect(collapsingHeight, lessThan(expandedHeight));
+        expect(collapsingHeight, greaterThan(0));
+        await tester.pumpAndSettle();
+        expect(tester.getSize(effortOptions).height, 0);
       },
     );
 

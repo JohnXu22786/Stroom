@@ -117,7 +117,7 @@ void main() {
       expect(find.byType(Switch), findsNWidgets(4));
 
       await tester.tap(find.byType(Switch).at(2));
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(toggledParamName, 'budget_tokens');
       expect(toggledValue, isTrue);
       expect(find.text('5000'), findsOneWidget);

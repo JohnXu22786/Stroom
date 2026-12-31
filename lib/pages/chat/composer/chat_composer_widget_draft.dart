@@ -371,6 +371,7 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   }
 
   void _handleSubmitted(String text) async {
+    _clearInlineTokenExits();
     if (_sendingSkillMessage) return;
     if (widget.canSubmit?.call() == false) return;
     if (_savingImages.isNotEmpty || _pendingAttachmentImports.isNotEmpty)
