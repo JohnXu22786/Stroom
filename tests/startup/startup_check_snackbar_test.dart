@@ -126,11 +126,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       for (var frame = 0;
           frame < 20 &&
-              find.text('Local update service error').evaluate().isEmpty;
+              find.text(l10n.aboutUpdateCheckFailed).evaluate().isEmpty;
           frame++) {
         await tester.pump(const Duration(milliseconds: 50));
       }
-      expect(find.text('Local update service error'), findsOneWidget);
+      expect(find.text(l10n.aboutUpdateCheckFailed), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       await tester.pumpWidget(const SizedBox.shrink());

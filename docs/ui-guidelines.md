@@ -119,6 +119,18 @@ action can be read and reached. Keep messages concise, and supply a batch
 message builder for repeated compatible updates instead of flooding the user
 with a queue of identical confirmations.
 
+When progress, retry, and result states belong to one asynchronous operation,
+keep the returned `IslandFeedbackHandle` and call `updateText` or `update` on
+that handle. This preserves its pill and queue position; do not identify an
+operation by matching visible text or a page-wide key. An action callback can
+update the same handle synchronously to progress before it starts another
+`await`. The handle becomes inert after its item is dismissed or replaced.
+
+Keep the shell centered as it resizes over 260 ms with cubic easing. Fade
+out stale content before revealing the new text. On narrow screens or with
+large text, include the stacked action row in the size transition. Respect
+the system reduced-motion preference.
+
 Errors and actionable feedback take priority over queued routine confirmations.
 An error may replace queued routine feedback; action items are presented ahead
 of routine items. Do not use transient feedback for a condition that must stay

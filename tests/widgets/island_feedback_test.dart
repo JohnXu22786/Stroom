@@ -153,6 +153,91 @@ void main() {
     expect(find.text('Image added'), findsNothing);
   });
 
+  testWidgets(
+    'keeps one feedback operation through retry progress and result',
+    (tester) async {
+      late BuildContext caller;
+      var retries = 0;
+      late IslandFeedbackHandle handle;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) {
+              caller = context;
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+
+      handle = IslandFeedback.showText(
+        caller,
+        'Update check failed',
+        kind: IslandFeedbackKind.error,
+        actionLabel: 'Retry',
+        onAction: () {
+          retries++;
+          handle.updateText(
+            'Checking for updates',
+            kind: IslandFeedbackKind.info,
+            duration: const Duration(days: 1),
+          );
+        },
+      );
+      await tester.pumpAndSettle();
+      final surface = find.byKey(const ValueKey('island-feedback-surface'));
+      final start = tester.getRect(surface);
+      await tester.tap(find.text('Retry'));
+      await tester.pump();
+      expect(retries, 1);
+      expect(tester.getRect(surface), start);
+      await tester.pump(const Duration(milliseconds: 130));
+      final mid = tester.getRect(surface);
+      expect(mid.center.dx, closeTo(start.center.dx, .01));
+      expect(mid.width, lessThan(start.width));
+      expect(find.byIcon(Icons.close), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.text('Update check failed'), findsNothing);
+      expect(find.text('Checking for updates'), findsOneWidget);
+      expect(tester.getRect(surface).width, lessThan(mid.width));
+
+      handle.updateText(
+        'You are up to date',
+        kind: IslandFeedbackKind.success,
+        duration: const Duration(seconds: 20),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('You are up to date'), findsOneWidget);
+      expect(find.text('Checking for updates'), findsNothing);
+    },
+  );
+
+  testWidgets('narrow related feedback grows into the stacked action row',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(280, 520);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const MaterialApp(home: Scaffold()));
+    final handle = IslandFeedback.showText(
+        tester.element(find.byType(Scaffold)), 'Wait',
+        kind: IslandFeedbackKind.info);
+    await tester.pumpAndSettle();
+    final surface = find.byKey(const ValueKey('island-feedback-surface'));
+    final start = tester.getRect(surface);
+    handle.updateText('Failed',
+        kind: IslandFeedbackKind.error, actionLabel: 'Retry', onAction: () {});
+    await tester.pump();
+    expect(tester.getRect(surface), start);
+    await tester.pump(const Duration(milliseconds: 130));
+    final mid = tester.getRect(surface);
+    await tester.pumpAndSettle();
+    final end = tester.getRect(surface);
+    expect(mid.height, greaterThan(start.height));
+    expect(mid.height, lessThan(end.height));
+    expect(mid.center.dx, closeTo(start.center.dx, .01));
+    expect(find.text('Retry'), findsOneWidget);
+  });
+
   testWidgets('serializes info replacement and identical message updates', (
     tester,
   ) async {
@@ -444,7 +529,9 @@ void main() {
     handle.dismiss();
     await tester.pump();
     expect(
-        tester.getSize(surface).width, lessThanOrEqualTo(widthBeforeDismiss));
+      tester.getSize(surface).width,
+      lessThanOrEqualTo(widthBeforeDismiss),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Short lived feedback'), findsNothing);
   });
@@ -821,7 +908,7 @@ void main() {
       ),
     );
 
-    IslandFeedback.showText(
+    final first = IslandFeedback.showText(
       caller,
       'First import result',
       duration: const Duration(milliseconds: 500),
@@ -833,13 +920,22 @@ void main() {
     final surface = find.byKey(const ValueKey('island-feedback-surface'));
     final fullWidth = tester.getSize(surface).width;
 
-    IslandFeedback.showText(
+    final second = IslandFeedback.showText(
       caller,
       'Latest import result',
       kind: IslandFeedbackKind.info,
       duration: const Duration(milliseconds: 1000),
       batchCount: 1,
       batchMessageBuilder: (count) => 'Imported $count images',
+    );
+    first.updateText(
+      'Stale operation result',
+      kind: IslandFeedbackKind.error,
+    );
+    second.updateText(
+      'Latest import result',
+      kind: IslandFeedbackKind.info,
+      duration: const Duration(seconds: 30),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 160));
