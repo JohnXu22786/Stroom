@@ -55,13 +55,13 @@ jobs:
     outputs:
       app_version: ${{ steps.extract-version.outputs.app_version }}
       release_time: ${{ steps.build-info.outputs.release_time }}
-      build_android: ${{ steps.platform-selection.outputs.android }}
-      build_ios: ${{ steps.platform-selection.outputs.ios }}
-      build_linux: ${{ steps.platform-selection.outputs.linux }}
-      build_macos_arm64: ${{ steps.platform-selection.outputs.macos_arm64 }}
-      build_macos_x64: ${{ steps.platform-selection.outputs.macos_x64 }}
-      build_web: ${{ steps.platform-selection.outputs.web }}
-      build_windows: ${{ steps.platform-selection.outputs.windows }}
+      build_android: ${{ steps.platform_selection.outputs.android }}
+      build_ios: ${{ steps.platform_selection.outputs.ios }}
+      build_linux: ${{ steps.platform_selection.outputs.linux }}
+      build_macos_arm64: ${{ steps.platform_selection.outputs.macos_arm64 }}
+      build_macos_x64: ${{ steps.platform_selection.outputs.macos_x64 }}
+      build_web: ${{ steps.platform_selection.outputs.web }}
+      build_windows: ${{ steps.platform_selection.outputs.windows }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -86,7 +86,7 @@ jobs:
           if not selected or any(item not in allowed for item in selected) or len(set(selected)) != len(selected):
               raise SystemExit("Invalid platforms input; use all or a unique comma-separated platform list")
           PY
-      - id: platform-selection
+      - id: platform_selection
         env:
           PLATFORMS: ${{ inputs.platforms || 'all' }}
         run: |
