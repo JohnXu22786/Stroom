@@ -110,6 +110,7 @@ Future<String> executeAsrBlock({
     apiKey: selected.config.key,
     model: selected.model,
     providerTypeConfig: selected.config.typeConfig,
+    credentialRef: selected.config.credentialRef,
   );
   if (config.uploadMethod == AudioUploadMethod.url) {
     const message = '当前供应商使用 URL 上传方式，任务流本地音频文件不能使用该配置';
