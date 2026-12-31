@@ -319,6 +319,77 @@ jobs:
           draft: ${{ github.event_name == 'push' }}
           files: stroom-macos-x64-release-*.zip
 
+  # Manual fallback: build both macOS targets in one job so the release can
+  # use the Intel runner pool when Apple Silicon runners are capacity-limited.
+  macos-intel-fallback:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    needs: prepare-version
+    runs-on: ${{ inputs.macos_runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-build-info
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.8
+          cache: true
+          pub-cache: true
+      - run: flutter create --platforms=macos .
+      - run: flutter pub get
+      - name: Clean SwiftPM cache and artifacts
+        run: |
+          rm -rf ~/Library/Caches/org.swift.swiftpm
+          rm -rf ~/Library/Developer/Xcode/DerivedData
+          find ~/Library/Caches/org.swift.swiftpm -name "*.zip" -delete 2>/dev/null || true
+      - name: Configure CocoaPods
+        run: |
+          pod repo add trunk https://github.com/CocoaPods/Specs.git 2>/dev/null || true
+      - name: Build and archive macOS arm64 and x64
+        shell: bash
+        run: |
+          set -euo pipefail
+          for ARCH in arm64 x86_64; do
+            flutter clean
+            flutter pub get
+            FLUTTER_XCODE_ARCHS="$ARCH" flutter build macos --release --dart-define-from-file=build-info.json
+            cd build/macos/Build/Products/Release
+            THINNED=0
+            for bin in "stroom.app/Contents/Frameworks/mdk.framework/Versions/A/"*.dylib \
+                       "stroom.app/Contents/Frameworks/mdk.framework/Versions/A/mdk"; do
+              [ -e "$bin" ] || continue
+              if lipo -info "$bin" | grep -q "Architectures in the fat file"; then
+                lipo -thin "$ARCH" -output "$bin.thin" "$bin" && mv "$bin.thin" "$bin" || {
+                  echo "Could not thin $bin for $ARCH" >&2
+                  exit 1
+                }
+                THINNED=$((THINNED+1))
+              fi
+            done
+            if [ "$THINNED" -eq 0 ]; then
+              echo "WARNING: no mdk binaries were thinned for $ARCH" >&2
+            fi
+            codesign --force --deep --sign - "stroom.app"
+            codesign --force --sign - \
+              --entitlements "$GITHUB_WORKSPACE/macos/Runner/Release.entitlements" "stroom.app"
+            if [ "$ARCH" = "arm64" ]; then
+              OUTPUT="$GITHUB_WORKSPACE/stroom-macos-arm64-release-$TAG.zip"
+            else
+              OUTPUT="$GITHUB_WORKSPACE/stroom-macos-x64-release-$TAG.zip"
+            fi
+            ditto -c -k --keepParent "stroom.app" "$OUTPUT"
+            cd "$GITHUB_WORKSPACE"
+          done
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG }}
+          draft: false
+          files: |
+            stroom-macos-arm64-release-*.zip
+            stroom-macos-x64-release-*.zip
+
   linux:
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',linux,') }}
     needs: prepare-version
