@@ -108,7 +108,12 @@ class _BuiltInPromptSelectorDialogState
                   // action continues to locate that source unambiguously.
                   builtInPromptId: existing == null ? prompt.id : null,
                 );
-            if (assistant == null) return false;
+            if (assistant == null) {
+              if (!ctx.mounted || route?.isCurrent != true) {
+                _showAddFailure();
+              }
+              return false;
+            }
             // If the user dismissed the preview during the save, leave the
             // route stack alone. A still-mounted outgoing route is not safe
             // to pop because its market dialog may already be current. The
@@ -121,6 +126,9 @@ class _BuiltInPromptSelectorDialogState
             _showAddedFeedback(assistant);
             return true;
           } catch (_) {
+            if (!ctx.mounted || route?.isCurrent != true) {
+              _showAddFailure();
+            }
             return false;
           } finally {
             _creatingPromptIds.remove(prompt.id);
