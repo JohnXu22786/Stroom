@@ -261,22 +261,26 @@ void main() {
     final actionStyle = tester
         .widget<TextButton>(find.widgetWithText(TextButton, 'Undo'))
         .style!;
+    expect(actionStyle.splashFactory, NoSplash.splashFactory);
     for (final state in {
       WidgetState.pressed,
       WidgetState.hovered,
       WidgetState.focused,
     }) {
-      final shape = actionStyle.shape!.resolve({state})!;
-      expect(shape, isA<RoundedRectangleBorder>());
-      final inkBounds = (shape as RoundedRectangleBorder)
-          .getOuterPath(actionTarget)
-          .getBounds();
-      expect(inkBounds.left, closeTo(actionTarget.left + 14, 0.01));
-      expect(inkBounds.top, closeTo(actionTarget.top, 0.01));
-      expect(inkBounds.right, closeTo(actionTarget.right, 0.01));
-      expect(inkBounds.bottom, closeTo(actionTarget.bottom, 0.01));
+      expect(
+        actionStyle.overlayColor!.resolve({state}),
+        Colors.transparent,
+      );
+      expect(
+        actionStyle.textStyle!.resolve({state})!.decoration,
+        TextDecoration.underline,
+      );
     }
-    expect(actionInkRect.left, greaterThanOrEqualTo(actionTarget.left + 14));
+    expect(
+      actionStyle.textStyle!.resolve(const {})!.decoration,
+      TextDecoration.none,
+    );
+    expect(actionInkRect.left, greaterThanOrEqualTo(actionTarget.left));
     expect(actionInkRect.right, lessThanOrEqualTo(actionTarget.right + 0.1));
     expect(closeHitArea.width, 48);
     expect(closeHitArea.right, closeTo(surface.right, 0.1));
@@ -377,17 +381,16 @@ void main() {
     expect(inlineClose.left + 5 - inlineActionInk.right, closeTo(17, 1));
     expect(inlineActionTarget.width, greaterThanOrEqualTo(48));
     expect(inlineCloseTarget.width, 48);
-    final inlineShape = tester
-        .widget<TextButton>(find.widgetWithText(TextButton, '撤销'))
-        .style!
-        .shape!
-        .resolve({WidgetState.pressed})!;
-    final inlineInkBounds =
-        inlineShape.getOuterPath(inlineActionTarget).getBounds();
-    expect(inlineActionInk.left, greaterThanOrEqualTo(inlineInkBounds.left));
+    final inlineStyle =
+        tester.widget<TextButton>(find.widgetWithText(TextButton, '撤销')).style!;
+    expect(inlineStyle.splashFactory, NoSplash.splashFactory);
     expect(
-      inlineActionInk.right,
-      lessThanOrEqualTo(inlineInkBounds.right + 0.1),
+      inlineStyle.overlayColor!.resolve({WidgetState.pressed}),
+      Colors.transparent,
+    );
+    expect(
+      inlineStyle.textStyle!.resolve({WidgetState.pressed})!.decoration,
+      TextDecoration.underline,
     );
     expect(inlineActionTarget.right, lessThanOrEqualTo(inlineCloseTarget.left));
 
@@ -952,16 +955,18 @@ void main() {
     expect(actionTargetRect.width, greaterThanOrEqualTo(48));
     expect(actionInkRect.left - closeGlyphRect.right, closeTo(12, 0.5));
     expect(actionInkRect.left - (closeGlyphRect.right - 5), closeTo(17, 1));
-    final rtlActionShape = tester
+    final rtlActionStyle = tester
         .widget<TextButton>(find.widgetWithText(TextButton, actionText))
-        .style!
-        .shape!
-        .resolve({WidgetState.pressed})!;
-    final rtlInkBounds = rtlActionShape
-        .getOuterPath(actionTargetRect, textDirection: TextDirection.rtl)
-        .getBounds();
-    expect(actionInkRect.left, greaterThanOrEqualTo(rtlInkBounds.left));
-    expect(actionInkRect.right, lessThanOrEqualTo(rtlInkBounds.right));
+        .style!;
+    expect(rtlActionStyle.splashFactory, NoSplash.splashFactory);
+    expect(
+      rtlActionStyle.overlayColor!.resolve({WidgetState.focused}),
+      Colors.transparent,
+    );
+    expect(
+      rtlActionStyle.textStyle!.resolve({WidgetState.focused})!.decoration,
+      TextDecoration.underline,
+    );
     expect(closeRect.top, greaterThanOrEqualTo(surfaceRect.top));
     expect(closeRect.bottom, lessThanOrEqualTo(surfaceRect.bottom));
     expect(

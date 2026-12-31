@@ -891,11 +891,6 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
                                     style: TextButton.styleFrom(
                                       minimumSize: const Size(48, 48),
                                       alignment: AlignmentDirectional.centerEnd,
-                                      shape:
-                                          _TrailingInsetRoundedRectangleBorder(
-                                        textDirection:
-                                            Directionality.of(context),
-                                      ),
                                       padding: EdgeInsetsDirectional.only(
                                         top: 8,
                                         bottom: 8,
@@ -903,6 +898,31 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
                                                 TextDirection.ltr
                                             ? 14
                                             : 17,
+                                      ),
+                                    ).copyWith(
+                                      splashFactory: NoSplash.splashFactory,
+                                      overlayColor:
+                                          const WidgetStatePropertyAll(
+                                        Colors.transparent,
+                                      ),
+                                      textStyle:
+                                          WidgetStateProperty.resolveWith(
+                                        (states) {
+                                          final active = states.contains(
+                                                  WidgetState.pressed) ||
+                                              states.contains(
+                                                  WidgetState.hovered) ||
+                                              states.contains(
+                                                  WidgetState.focused);
+                                          return Theme.of(context)
+                                              .textTheme
+                                              .labelLarge
+                                              ?.copyWith(
+                                                decoration: active
+                                                    ? TextDecoration.underline
+                                                    : TextDecoration.none,
+                                              );
+                                        },
                                       ),
                                     ),
                                     onPressed: () =>
@@ -1020,25 +1040,4 @@ class _FeedbackStatusPainter extends CustomPainter {
       color != oldDelegate.color ||
       success != oldDelegate.success ||
       progress != oldDelegate.progress;
-}
-
-class _TrailingInsetRoundedRectangleBorder extends RoundedRectangleBorder {
-  const _TrailingInsetRoundedRectangleBorder({
-    required this.textDirection,
-  }) : super(borderRadius: const BorderRadius.all(Radius.circular(12)));
-
-  final TextDirection textDirection;
-
-  @override
-  Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
-    final direction = textDirection ?? this.textDirection;
-    final visualRect = direction == TextDirection.ltr
-        ? Rect.fromLTRB(rect.left + 14, rect.top, rect.right, rect.bottom)
-        : Rect.fromLTRB(rect.left, rect.top, rect.right - 10, rect.bottom);
-    return super.getOuterPath(visualRect, textDirection: direction);
-  }
-
-  @override
-  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
-      getOuterPath(rect, textDirection: textDirection);
 }
