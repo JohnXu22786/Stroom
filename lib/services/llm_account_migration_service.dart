@@ -17,10 +17,12 @@ abstract interface class LlmAccountPreferences {
 class LlmAccountMigrationException implements Exception {
   final bool preferenceWriteFailure;
   final bool preferenceRollbackFailure;
+  final bool credentialRollbackFailure;
 
   const LlmAccountMigrationException({
     this.preferenceWriteFailure = false,
     this.preferenceRollbackFailure = false,
+    this.credentialRollbackFailure = false,
   });
 
   @override
@@ -600,18 +602,19 @@ class LlmAccountMigrationService {
         modelGroupsCreated: groupsCreated,
       );
     } catch (error) {
-      final preferencesRestored = await _rollbackMigration(
+      final rollback = await _rollbackMigration(
         preferenceSnapshot,
         credentialSnapshot,
         migrationWrites,
         migrationCredentialWrites,
       );
-      if (!preferencesRestored) {
+      if (!rollback.preferencesRestored || !rollback.credentialsRestored) {
         throw LlmAccountMigrationException(
           preferenceWriteFailure:
               error is LlmAccountMigrationException &&
               error.preferenceWriteFailure,
-          preferenceRollbackFailure: true,
+          preferenceRollbackFailure: !rollback.preferencesRestored,
+          credentialRollbackFailure: !rollback.credentialsRestored,
         );
       }
       rethrow;
@@ -910,7 +913,8 @@ class LlmAccountMigrationService {
     return changed;
   }
 
-  Future<bool> _rollbackMigration(
+  Future<({bool preferencesRestored, bool credentialsRestored})>
+      _rollbackMigration(
     Map<String, String?> preferenceSnapshot,
     Map<String, String?> credentialSnapshot,
     Map<String, String> migrationWrites,
@@ -947,28 +951,41 @@ class LlmAccountMigrationService {
         preferencesRestored = false;
       }
     }
-    if (!preferencesRestored) return false;
+    if (!preferencesRestored) {
+      return (preferencesRestored: false, credentialsRestored: true);
+    }
 
+    var credentialsRestored = true;
     for (final entry in credentialSnapshot.entries) {
       try {
         final migrationValue = migrationCredentialWrites[entry.key];
         if (migrationValue == null) continue;
-        if (await credentialStore.read(entry.key) != migrationValue) continue;
+        final current = await credentialStore.read(entry.key);
+        if (current == entry.value) continue;
+        if (current != migrationValue) {
+          credentialsRestored = false;
+          continue;
+        }
         final previous = entry.value;
         if (previous == null) {
           await credentialStore.delete(entry.key);
-          if (await credentialStore.read(entry.key) != null) return true;
+          if (await credentialStore.read(entry.key) != null) {
+            credentialsRestored = false;
+          }
         } else {
           await credentialStore.write(entry.key, previous);
-          if (await credentialStore.read(entry.key) != previous) return true;
+          if (await credentialStore.read(entry.key) != previous) {
+            credentialsRestored = false;
+          }
         }
       } catch (_) {
-        // Keep the failed migration's credential in secure storage. The source
-        // preferences have already been restored before any credential edits.
-        return true;
+        credentialsRestored = false;
       }
     }
-    return true;
+    return (
+      preferencesRestored: true,
+      credentialsRestored: credentialsRestored,
+    );
   }
 
   Future<void> _writeAndVerify(

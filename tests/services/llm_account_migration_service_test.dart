@@ -1501,6 +1501,37 @@ void main() {
     );
 
     test(
+      'reports credential rollback failure after migration preferences restore',
+      () async {
+        const reference = 'stroom.llm.credential.provider-config-1';
+        final source = _legacyProviderEntries();
+        final preferences = _MemoryLlmPreferences({
+          'provider_entries': source,
+        })..failNextWriteKey =
+            LlmAccountMigrationService.accountsPreferenceKey;
+        final credentials = _MemoryCredentialStore()
+          ..values[reference] = 'previous-secret';
+        credentials.onWrite = (writtenReference, _) async {
+          if (writtenReference == reference &&
+              credentials.writeReferences.length == 2) {
+            throw StateError('rollback unavailable');
+          }
+        };
+
+        final failure = await _service(preferences, credentials)
+            .migrate()
+            .then<Object?>((_) => null, onError: (Object error) => error);
+
+        expect(failure, isA<LlmAccountMigrationException>());
+        final migrationFailure = failure as LlmAccountMigrationException;
+        expect(migrationFailure.preferenceRollbackFailure, isFalse);
+        expect(migrationFailure.credentialRollbackFailure, isTrue);
+        expect(preferences.values['provider_entries'], source);
+        expect(credentials.values[reference], _secret);
+      },
+    );
+
+    test(
       'provider notifier hydrates legacy callers but persists only references',
       () async {
         SharedPreferences.setMockInitialValues({
