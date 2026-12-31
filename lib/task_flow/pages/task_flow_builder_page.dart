@@ -941,7 +941,8 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
                 width: double.infinity,
                 child: FilledButton.icon(
                   key: const Key('taskflow_start_run'),
-                  onPressed: !_isStarting && _canStartFlow() ? _startFlow : null,
+                  onPressed:
+                      !_isStarting && _canStartFlow() ? _startFlow : null,
                   icon: const Icon(Icons.play_arrow),
                   label: ConstrainedText(
                     AppLocalizations.of(context)!.taskFlowUiStart,
@@ -1081,10 +1082,22 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     final label = firstDef == null
         ? localizedIoTypeLabel(_inputType.userFacing, strings)
         : localizedBlockTypeLabel(firstDef, strings);
+    final inputIcon =
+        firstDef?.typeKey == BlockType.catcatch || _runInputType == IOType.url
+            ? Icons.link
+            : _runInputType == IOType.image
+                ? Icons.image_outlined
+                : _runInputType == IOType.audio
+                    ? Icons.audiotrack
+                    : _runInputType == IOType.video
+                        ? Icons.videocam_outlined
+                        : _isFileRunInput
+                            ? Icons.insert_drive_file_outlined
+                            : Icons.text_fields;
 
     return Card(
       elevation: 0,
-      color: cs.secondaryContainer,
+      color: cs.surfaceContainerLow,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
       ),
@@ -1095,7 +1108,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
           children: [
             Row(
               children: [
-                Icon(Icons.input, size: 20, color: cs.onSecondaryContainer),
+                Icon(inputIcon, size: 20, color: cs.onSurfaceVariant),
                 const SizedBox(width: 8),
                 Expanded(
                   child: ConstrainedText(
@@ -1103,7 +1116,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
-                      color: cs.onSecondaryContainer,
+                      color: cs.onSurface,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -1124,7 +1137,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  prefixIcon: const Icon(Icons.text_fields, size: 18),
+                  prefixIcon: Icon(inputIcon, size: 18),
                   filled: true,
                   fillColor: cs.surface,
                 ),
@@ -1153,13 +1166,11 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
         if (_catcatchInputs.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Center(
-              child: Text(
-                AppLocalizations.of(context)!.taskFlowUiNoInput,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: cs.onSurfaceVariant.withValues(alpha: 0.6),
-                    ),
-              ),
+            child: Text(
+              AppLocalizations.of(context)!.taskFlowUiNoInput,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: cs.onSurfaceVariant,
+                  ),
             ),
           ),
         const SizedBox(height: 10),
