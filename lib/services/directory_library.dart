@@ -188,7 +188,7 @@ class DirectoryLibrary<T extends FileRecord> {
         final prefix = '${store.root}\u0000$nativePath\u0000$path\u0000';
         _audioProbeCache.removeWhere((entry, _) => entry.startsWith(prefix));
         final probe = audioProbeOverrideForTesting ?? catCatchMediaKindFromPath;
-        final isAudio = await probe(nativePath) == CatCatchMediaKind.audio;
+        final mediaKind = await probe(nativePath);
         final currentVersion = await store.nativeProbeVersion(nativePath);
         if (_audioProbeWasInvalidated(scope, epoch) ||
             currentVersion != version) {
@@ -196,11 +196,14 @@ class DirectoryLibrary<T extends FileRecord> {
         }
         // Windows exposes creation time for FileStat.changed. In-place
         // edits can preserve all three fields while no watcher is active.
-        if (store.canReuseNativeProbes) _audioProbeCache[key] = isAudio;
+        if (store.canReuseNativeProbes &&
+            mediaKind != CatCatchMediaKind.other) {
+          _audioProbeCache[key] = mediaKind == CatCatchMediaKind.audio;
+        }
         while (_audioProbeCache.length > _audioProbeCacheLimit) {
           _audioProbeCache.remove(_audioProbeCache.keys.first);
         }
-        if (isAudio) {
+        if (mediaKind == CatCatchMediaKind.audio) {
           audioPaths.add(path);
         }
       } catch (_) {
