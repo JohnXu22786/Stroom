@@ -62,6 +62,7 @@ class _HomeBottomNavigationBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return ValueListenableBuilder<HomeNavigationTapBlocker?>(
       valueListenable: blocker,
       builder: (context, activeBlocker, child) => Stack(
@@ -92,20 +93,35 @@ class _HomeBottomNavigationBar extends StatelessWidget {
             ),
         ],
       ),
-      child: Material(
-        color: Theme.of(context).scaffoldBackgroundColor,
-        child: SafeArea(
-          top: false,
-          child: SizedBox(
-            height: 56,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final maxWidth = _homeBottomNavigationMaxWidth(
-                  constraints.maxWidth,
-                );
-                return Center(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: maxWidth),
+      child: SafeArea(
+        top: false,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final maxWidth = _homeBottomNavigationMaxWidth(
+              constraints.maxWidth,
+            );
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+              child: Center(
+                heightFactor: 1,
+                child: SizedBox(
+                  width: maxWidth,
+                  height: 56,
+                  child: Material(
+                    color: colors.brightness == Brightness.light
+                        ? colors.surfaceContainerLowest
+                        : colors.surfaceContainerHigh,
+                    elevation: 3,
+                    shadowColor: colors.shadow.withValues(alpha: .09),
+                    surfaceTintColor: Colors.transparent,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(28),
+                      side: BorderSide(
+                        color: colors.outlineVariant.withValues(alpha: .36),
+                        width: .5,
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
                     child: Semantics(
                       key: const ValueKey('home-bottom-navigation'),
                       role: SemanticsRole.tabBar,
@@ -142,10 +158,10 @@ class _HomeBottomNavigationBar extends StatelessWidget {
                       ),
                     ),
                   ),
-                );
-              },
-            ),
-          ),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
