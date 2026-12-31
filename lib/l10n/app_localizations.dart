@@ -23039,6 +23039,2676 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No API key'**
   String get mediaProviderNoCredential;
+
+  /// No description provided for @llmRouteSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get llmRouteSignIn;
+
+  /// No description provided for @llmRouteImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import'**
+  String get llmRouteImport;
+
+  /// No description provided for @llmRouteGateway.
+  ///
+  /// In en, this message translates to:
+  /// **'Gateway'**
+  String get llmRouteGateway;
+
+  /// No description provided for @llmRouteWorkAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Work or school account with a Copilot license. Grants offline access to mail, chats, channels, people, sites, transcripts and external items. Each message creates a retained conversation.'**
+  String get llmRouteWorkAccount;
+
+  /// No description provided for @llmWebCookieHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Browsers prevent web apps from setting the Cookie header. Add this account in the mobile or desktop app.'**
+  String get llmWebCookieHint;
+
+  /// No description provided for @llmNotionRetention.
+  ///
+  /// In en, this message translates to:
+  /// **'Each message saves a new conversation in your Notion workspace.'**
+  String get llmNotionRetention;
+
+  /// No description provided for @llmPersonalSubscription.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal subscription'**
+  String get llmPersonalSubscription;
+
+  /// No description provided for @llmPersonalUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal sign-in is unavailable in this version. An API key cannot renew this account.'**
+  String get llmPersonalUnavailable;
+
+  /// No description provided for @llmApiKeyBillingNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'This key uses API quota and may incur charges. It does not sign you in to your personal chat account.'**
+  String get llmApiKeyBillingNotice;
+
+  /// No description provided for @llmPoeClientId.
+  ///
+  /// In en, this message translates to:
+  /// **'Poe Client ID'**
+  String get llmPoeClientId;
+
+  /// No description provided for @llmPoePoints.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses your Poe points. You can also enter a key manually.'**
+  String get llmPoePoints;
+
+  /// No description provided for @llmPoeClientHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Create client on Poe, then paste the Client ID below. No client secret is needed.'**
+  String get llmPoeClientHelp;
+
+  /// No description provided for @llmLoopbackUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Web cannot receive the localhost callback. Sign in using the Stroom app.'**
+  String get llmLoopbackUnavailable;
+
+  /// No description provided for @llmEmbeddedUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'In-app sign-in is unavailable on this device.'**
+  String get llmEmbeddedUnavailable;
+
+  /// No description provided for @llmSubscriptionGateway.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} subscription gateway'**
+  String llmSubscriptionGateway(Object name);
+
+  /// No description provided for @llmSubscriptionGatewayGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a trusted server already connected to your account. Check billing there. Enter only the gateway key, never cookies or account tokens.'**
+  String get llmSubscriptionGatewayGuide;
+
+  /// No description provided for @llmGatewayKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Gateway key'**
+  String get llmGatewayKey;
+
+  /// No description provided for @llmGatewaySetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a reachable HTTPS /v1 URL. Localhost means this device. On Web, allow the Stroom origin via CORS and avoid redirects. Disable paid fallback on the server. A listed model does not guarantee subscription access or quota.'**
+  String get llmGatewaySetup;
+
+  /// No description provided for @llmClaudeCliGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Install native Claude Code in ~/.local/bin. Sign in through your default browser, then save. Text only, shared with your local Claude account.'**
+  String get llmClaudeCliGuide;
+
+  /// No description provided for @llmAgyGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Install agy in ~/.local/bin. Sign in through your default browser, then save. Text only, shared across Antigravity entries.'**
+  String get llmAgyGuide;
+
+  /// No description provided for @llmCodeAssistGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Code Assist requires interactive Google sign-in in a desktop terminal. Text only.'**
+  String get llmCodeAssistGuide;
+
+  /// No description provided for @llmGeminiCookieScope.
+  ///
+  /// In en, this message translates to:
+  /// **'These cookies may also grant access to other Google services. Stroom sends them only to gemini.google.com.'**
+  String get llmGeminiCookieScope;
+
+  /// No description provided for @llmTwinMindRecovery.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a refresh token for the same Firebase project and user. If the old credential cannot identify the user, add a new account.'**
+  String get llmTwinMindRecovery;
+
+  /// No description provided for @llmCliWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete sign-in in your browser…'**
+  String get llmCliWaiting;
+
+  /// No description provided for @llmCliDesktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Local CLI sign-in requires Windows, macOS or Linux.'**
+  String get llmCliDesktop;
+
+  /// No description provided for @llmCliHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Show setup steps'**
+  String get llmCliHelp;
+
+  /// No description provided for @llmCliSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'1. Install Node 24 in ~/.local/bin and Gemini CLI 0.74.0 under ~/.stroom-gemini (see docs/google-cli.md).\n2. Open a fresh terminal (PowerShell on Windows) outside any project and paste the command.\n3. Choose Login with Google and follow the prompts. Close the terminal, check the CLI and save.'**
+  String get llmCliSteps;
+
+  /// No description provided for @llmCliCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy login command'**
+  String get llmCliCopy;
+
+  /// No description provided for @llmCliCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Command copied'**
+  String get llmCliCopied;
+
+  /// No description provided for @llmCliFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the official installation and login, then try again.'**
+  String get llmCliFailed;
+
+  /// No description provided for @llmCliCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel sign-in'**
+  String get llmCliCancel;
+
+  /// No description provided for @llmCliSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in. Save the account to use it.'**
+  String get llmCliSuccess;
+
+  /// No description provided for @llmClaudeCliChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking Claude Code sign-in…'**
+  String get llmClaudeCliChecking;
+
+  /// No description provided for @llmClaudeCliCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check Claude Code sign-in'**
+  String get llmClaudeCliCheck;
+
+  /// No description provided for @llmClaudeCliReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Claude Code is signed in.'**
+  String get llmClaudeCliReady;
+
+  /// No description provided for @llmCodingPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Coding Plan'**
+  String get llmCodingPlan;
+
+  /// No description provided for @llmApiRegion.
+  ///
+  /// In en, this message translates to:
+  /// **'API region'**
+  String get llmApiRegion;
+
+  /// No description provided for @llmDomesticRegion.
+  ///
+  /// In en, this message translates to:
+  /// **'China'**
+  String get llmDomesticRegion;
+
+  /// No description provided for @llmInternationalRegion.
+  ///
+  /// In en, this message translates to:
+  /// **'International'**
+  String get llmInternationalRegion;
+
+  /// No description provided for @llmAccountAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add account'**
+  String get llmAccountAdd;
+
+  /// Account usage and capability labels.
+  ///
+  /// In en, this message translates to:
+  /// **'Supported'**
+  String get llmAccountCapabilitySupported;
+
+  /// Account usage and capability labels.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get llmAccountCapabilityUnknown;
+
+  /// Account usage and capability labels.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsupported'**
+  String get llmAccountCapabilityUnsupported;
+
+  /// No description provided for @llmAccountEditTitleEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit LLM account'**
+  String get llmAccountEditTitleEdit;
+
+  /// No description provided for @llmAccountEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No LLM accounts yet.'**
+  String get llmAccountEmpty;
+
+  /// No description provided for @llmAccountForThisRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Account for this request'**
+  String get llmAccountForThisRequest;
+
+  /// No description provided for @llmAccountOverrideFallbackNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'The selected account is preferred for this turn. If it cannot be used, the model group may send the conversation and tool results to another member account.'**
+  String get llmAccountOverrideFallbackNotice;
+
+  /// LLM account management UI text.
+  ///
+  /// In en, this message translates to:
+  /// **'Local model-group usage: {usage}'**
+  String llmAccountGroupUsageSummary(String usage);
+
+  /// No description provided for @llmAccountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get llmAccountLabel;
+
+  /// Account usage and capability labels.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown unit'**
+  String get llmAccountMetricUnitUnknown;
+
+  /// No description provided for @llmAccountName.
+  ///
+  /// In en, this message translates to:
+  /// **'Account name'**
+  String get llmAccountName;
+
+  /// No description provided for @llmAccountRecentError.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent error: {error}'**
+  String llmAccountRecentError(Object error);
+
+  /// Account usage and capability labels.
+  ///
+  /// In en, this message translates to:
+  /// **'Remaining quota:'**
+  String get llmAccountRemainingQuotaLabel;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'ACP does not provide a stable model catalog; use the official CLI\'s current default model.'**
+  String get llmAccountUiACPDoes;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Horde uses fixed HTTPS Chat endpoint'**
+  String get llmAccountUiAIHorde;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Horde API Key (optional priority)'**
+  String get llmAccountUiAIHordeAPI;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Horde\'s anonymous key or priority API Key is only sent to its fixed chat service endpoint.'**
+  String get llmAccountUiAIHordeS;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'API Keys can be added as multiple independent connections and polled through model groups. Anonymous mode only displays and calls confirmed free models; the account directory is not used.'**
+  String get llmAccountUiAPIKeys;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'AWS Access + Secret Key (Session Token optional)'**
+  String get llmAccountUiAWSAccess;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'AWS Bedrock user-supplied static credentials'**
+  String get llmAccountUiAWSBedrock;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'AWS Builder ID OAuth Credentials JSON'**
+  String get llmAccountUiAWSBuilder;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'AWS default credential chain'**
+  String get llmAccountUiAWSDefault;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Ability unknown'**
+  String get llmAccountUiAbilityUnknown;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Ability values can only be true or false.'**
+  String get llmAccountUiAbilityValues;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Account and upstream model'**
+  String get llmAccountUiAccountAnd;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Account deletion failed.'**
+  String get llmAccountUiAccountDeletion;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Account saving failed. Please check your account information and secure storage status.'**
+  String get llmAccountUiAccountSaving;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Accounts can participate in their model group routing.'**
+  String get llmAccountUiAccountsCan;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Add model group'**
+  String get llmAccountUiAddModel;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Amazon Q Developer Region'**
+  String get llmAccountUiAmazonQ;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Anonymous (free models only)'**
+  String get llmAccountUiAnonymousFree;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Anonymous mode only allows openrouter/free. After connecting the account, you can use the models in the account directory.'**
+  String get llmAccountUiAnonymousMode;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Auggie CLI model list did not return catalog; fixed model catalog retained.'**
+  String get llmAccountUiAuggieCLI;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Auggie CLI is installed and running.'**
+  String get llmAccountUiAuggieCLIIs;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Available models depend on Openference account plan; offline model catalog does not imply authorization.'**
+  String get llmAccountUiAvailableModels;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'calendar time zone'**
+  String get llmAccountUiCalendarTime;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'calendar window'**
+  String get llmAccountUiCalendarWindow;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'ChatAdapter does not currently support this connector.'**
+  String get llmAccountUiChatAdapterDoes;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'ChatAdapter does not currently support this connector; after saving, the account\'s model group will not appear in the chat and Task Flow model selectors.'**
+  String get llmAccountUiChatAdapterDoesNot;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Check local Codex CLI login status'**
+  String get llmAccountUiCheckLocal;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Cline uses fixed service endpoints'**
+  String get llmAccountUiClineUses;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloudflare Workers AI only provides a catalog of verified fixed models.'**
+  String get llmAccountUiCloudflareWorkers;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'CodeBuddy Domestic Device OAuth'**
+  String get llmAccountUiCodeBuddyDomestic;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'CodeBuddy International Device OAuth'**
+  String get llmAccountUiCodeBuddyInternational;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Code review quota remaining'**
+  String get llmAccountUiCodeReview;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Codex CLI is logged in and ready to run.'**
+  String get llmAccountUiCodexCLI;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Command Code model capabilities can only be declared by upstream directories.'**
+  String get llmAccountUiCommandCode;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Concurrency limit'**
+  String get llmAccountUiConcurrencyLimit;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection status unknown'**
+  String get llmAccountUiConnectionStatus;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'connection status'**
+  String get llmAccountUiConnectionStatusText;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy the full path to the devin executable file from the official Devin installation location.'**
+  String get llmAccountUiCopyThe;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Current model group'**
+  String get llmAccountUiCurrentModel;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom OpenAI compatible endpoint'**
+  String get llmAccountUiCustomOpenAI;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily quota remaining'**
+  String get llmAccountUiDailyQuota;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'daily'**
+  String get llmAccountUiDailyText;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'day window'**
+  String get llmAccountUiDayWindow;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Default API protocol'**
+  String get llmAccountUiDefaultAPI;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete model group'**
+  String get llmAccountUiDeleteModel;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Each Cline API Key needs to be saved as an independent account. The model catalog is refreshed separately by Cline or ClinePass; the catalog itself does not mean that the account has subscription authorization.'**
+  String get llmAccountUiEachCline;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Endpoint address (fill in if required by the connector)'**
+  String get llmAccountUiEndpointAddress;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter Azure OpenAI resource or Azure AI Foundry host; deployment and version are configured separately.'**
+  String get llmAccountUiEnterAzure;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to read the model directory, please check the account authentication and connection settings.'**
+  String get llmAccountUiFailedTo;
+
+  /// No description provided for @llmAccountSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Account saved'**
+  String get llmAccountSaved;
+
+  /// No description provided for @llmAccountOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Name, models and connection settings'**
+  String get llmAccountOptions;
+
+  /// No description provided for @llmAccountCatalogRefreshed.
+  ///
+  /// In en, this message translates to:
+  /// **'Model catalog refreshed'**
+  String get llmAccountCatalogRefreshed;
+
+  /// No description provided for @llmAccountSyncFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Account saved, but synchronization failed. Check your settings.'**
+  String get llmAccountSyncFailed;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Find the Account ID on the right side of the Cloudflare Dashboard.'**
+  String get llmAccountUiFindThe;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed HTTPS API endpoint using Command Code.'**
+  String get llmAccountUiFixedHTTPS;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed HTTPS Chat Completions endpoint using Cline.'**
+  String get llmAccountUiFixedHTTPSChat;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed HTTPS endpoint using Kilo Code model gateway.'**
+  String get llmAccountUiFixedHTTPSEndpoint;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed service endpoint'**
+  String get llmAccountUiFixedService;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'fixed value'**
+  String get llmAccountUiFixedValue;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'For example Asia/Taipei or UTC'**
+  String get llmAccountUiForExample;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Get the User API Key (crsr_… or grok_…) from cursor.com/dashboard/api. Cursor IDE login will not be read.'**
+  String get llmAccountUiGetThe;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub Enterprise Cloud or Server must have Copilot enabled and allow device OAuth. Use the HTTPS instance address; the OAuth application client ID can be provided by the administrator, or left blank to use the public client ID.'**
+  String get llmAccountUiGitHubEnterprise;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'GitLab User Settings → Applications'**
+  String get llmAccountUiGitLabUser;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Cloud project ID'**
+  String get llmAccountUiGoogleCloud;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Google service account'**
+  String get llmAccountUiGoogleService;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Grok Build only opens catalogs of verified subscription models.'**
+  String get llmAccountUiGrokBuild;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Group members under the same model reference must use the same chat protocol.'**
+  String get llmAccountUiGroupMembers;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'5 hour window'**
+  String get llmAccountUiHourWindow;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'5 hours'**
+  String get llmAccountUiHoursText;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'I have installed and trusted this executable from Devin official channels'**
+  String get llmAccountUiIHave;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Import API credentials from Zed'**
+  String get llmAccountUiImportAPI;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Import this account'**
+  String get llmAccountUiImportThis;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Inherit account default agreement'**
+  String get llmAccountUiInheritAccount;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Insufficient upstream quota'**
+  String get llmAccountUiInsufficientUpstream;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep checking'**
+  String get llmAccountUiKeepChecking;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Kilo Code Device OAuth'**
+  String get llmAccountUiKiloCodeDevice;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Kilo Code uses fixed service endpoints'**
+  String get llmAccountUiKiloCodeUses;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Kimi Code accounts can only use verified Coding Plan models.'**
+  String get llmAccountUiKimiCodeAccounts;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Kimi Code CLI only opens the verified Coding Plan model directory.'**
+  String get llmAccountUiKimiCodeCLI;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'LLM account and model group'**
+  String get llmAccountUiLLMAccount;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'least used'**
+  String get llmAccountUiLeastUsed;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave blank to use the official model catalog and API endpoints for this account type.'**
+  String get llmAccountUiLeaveBlank;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave blank to retain current security credentials'**
+  String get llmAccountUiLeaveBlankTo;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave blank to indicate no restriction; account and model group are configured separately.'**
+  String get llmAccountUiLeaveBlankToIndicate;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Legacy AI Studio relay (discontinued)'**
+  String get llmAccountUiLegacyAI;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Legacy AI Studio web session connections have been retired, please use API Key or supported OAuth instead.'**
+  String get llmAccountUiLegacyAIStudio;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Local model reference ID'**
+  String get llmAccountUiLocalModel;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Local observation usage is unknown (routing record cannot be read)'**
+  String get llmAccountUiLocalObservationUsage;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Local references are used for compatibility with existing session model IDs; account members will only participate in selection within this stable group.'**
+  String get llmAccountUiLocalReferences;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Local statistics for the last 62 days do not represent account balance.'**
+  String get llmAccountUiLocalStatistics;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Log back into the official Devin CLI'**
+  String get llmAccountUiLogBack;
+
+  /// Zed keychain import behavior when macOS denies an item request.
+  ///
+  /// In en, this message translates to:
+  /// **'If macOS denies a keychain request, that entry is skipped.'**
+  String get llmAccountUiMacOSDenied;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'macOS may ask, item by item, whether to allow Stroom to check for matching keychain entries when generating an importable manifest.'**
+  String get llmAccountUiMacOSMay;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Main window balance remaining'**
+  String get llmAccountUiMainWindow;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Model API protocol'**
+  String get llmAccountUiModelAPI;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Model group deletion failed.'**
+  String get llmAccountUiModelGroup;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Model group local cumulative usage: unknown'**
+  String get llmAccountUiModelGroupLocal;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Model group local cumulative usage: unknown (routing record cannot be read)'**
+  String get llmAccountUiModelGroupLocalCumulative;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Model group name'**
+  String get llmAccountUiModelGroupName;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Model ID and context length come from a fixed catalog; other capabilities remain unknown.'**
+  String get llmAccountUiModelID;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'model to configure'**
+  String get llmAccountUiModelTo;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Models and capabilities come from the upstream directory; above for each model, select the API protocols it declares to support.'**
+  String get llmAccountUiModelsAndCapabilities;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Models come from the Kilo Code directory; API Key and Device OAuth use their own saved credentials.'**
+  String get llmAccountUiModelsCome;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Models come from Cline\'s Chat Completions catalog; availability is determined by corresponding account and subscription.'**
+  String get llmAccountUiModelsComeFrom;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'month window'**
+  String get llmAccountUiMonthWindow;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly quota remaining'**
+  String get llmAccountUiMonthlyQuota;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'monthly'**
+  String get llmAccountUiMonthlyText;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Native compatible endpoint, no credentials'**
+  String get llmAccountUiNativeCompatible;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'No API key is required; the optional key is used for identification only.'**
+  String get llmAccountUiNoAPI;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'No authentication'**
+  String get llmAccountUiNoCertification;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'No local records (last 62 days)'**
+  String get llmAccountUiNoLocal;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'No readable Zed OpenAI, Anthropic, Google, Mistral or xAI credentials found.'**
+  String get llmAccountUiNoReadable;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Official Devin CLI independent login'**
+  String get llmAccountUiOfficialDevin;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Official Devin CLI executable absolute path'**
+  String get llmAccountUiOfficialDevinCLI;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Old session reference required member'**
+  String get llmAccountUiOldSession;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'One per line: model ID, streaming, vision, tools'**
+  String get llmAccountUiOnePer;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Only launch the official devin CLI. The login configuration is saved in the Stroom application directory independent of this account; the host Devin login or API key will not be read.'**
+  String get llmAccountUiOnlyLaunch;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Only saved in platform secure storage; can be left blank for public clients.'**
+  String get llmAccountUiOnlySaved;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Only stored in platform secure storage.'**
+  String get llmAccountUiOnlyStored;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste Cloud-IDE-JWT'**
+  String get llmAccountUiPasteCloud;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste the JWT itself or the complete “Cloud-IDE-JWT <token>” request header value. Import tokens are not automatically refreshed; credentials for in-app Trae logins are automatically refreshed when they expire.'**
+  String get llmAccountUiPasteThe;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Percentage'**
+  String get llmAccountUiPercentageText;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Please add models to your account first, and then create a model group.'**
+  String get llmAccountUiPleaseAdd;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Please confirm that this executable file comes from Devin official installation channel.'**
+  String get llmAccountUiPleaseConfirm;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter an account name.'**
+  String get llmAccountUiPleaseEnter;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a valid HTTPS Qoder OAuth admin endpoint.'**
+  String get llmAccountUiPleaseEnterA;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a valid Azure HTTPS resource host, deployment ID, and API version.'**
+  String get llmAccountUiPleaseEnterAValid;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a valid Amazon Q OAuth credentials JSON and supported region.'**
+  String get llmAccountUiPleaseEnterAValidAmazon;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a valid Cloudflare Account ID.'**
+  String get llmAccountUiPleaseEnterAValidCloudflare;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a valid GitHub Enterprise HTTPS instance address.'**
+  String get llmAccountUiPleaseEnterAValidGitHub;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter QODER_OAUTH_CLIENT_ID and client secret.'**
+  String get llmAccountUiPleaseEnterQODER;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter the Cursor User API Key starting with crsr_.'**
+  String get llmAccountUiPleaseEnterThe;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter the Amazon Q credentials JSON containing the AWS Builder ID refresh token.'**
+  String get llmAccountUiPleaseEnterTheAmazon;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter your GitLab Duo OAuth client ID.'**
+  String get llmAccountUiPleaseEnterYour;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Please fill in the full path to the official Devin CLI executable.'**
+  String get llmAccountUiPleaseFill;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Please provide the Google OAuth Desktop client ID and corresponding client secret.'**
+  String get llmAccountUiPleaseProvide;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Please refresh the model directory first and select the protocol in its supportedApiProtocols.'**
+  String get llmAccountUiPleaseRefresh;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Please select a supported authentication method before saving this account.'**
+  String get llmAccountUiPleaseSelect;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'polling'**
+  String get llmAccountUiPollingText;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Prioritize consumption of lower balances'**
+  String get llmAccountUiPrioritizeConsumption;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Prioritize higher balances'**
+  String get llmAccountUiPrioritizeHigher;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Qoder administrator configures OAuth'**
+  String get llmAccountUiQoderAdministrator;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Quota and Concurrency Strategy'**
+  String get llmAccountUiQuotaAnd;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Quota and fallback strategy'**
+  String get llmAccountUiQuotaAndFallback;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Quota and usage limit must be non-negative; percentage cannot exceed 100.'**
+  String get llmAccountUiQuotaAndUsage;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Qwen Cloud region ID'**
+  String get llmAccountUiQwenCloud;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
+  String get llmAccountUiReadyText;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh model directory'**
+  String get llmAccountUiRefreshModel;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove member'**
+  String get llmAccountUiRemoveMember;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Request canceled'**
+  String get llmAccountUiRequestCanceled;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Request'**
+  String get llmAccountUiRequestText;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Retrust current CLI executable and update SHA-256'**
+  String get llmAccountUiRetrustCurrent;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'rolling window'**
+  String get llmAccountUiRollingWindow;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'SOLO uses a fixed Trae service endpoint; only send Cloud-IDE-JWT to that endpoint. Pasted tokens will need to be re-entered approximately 14 days later.'**
+  String get llmAccountUiSOLOUses;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Same connector account'**
+  String get llmAccountUiSameConnector;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Same priority selection'**
+  String get llmAccountUiSamePriority;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved in platform secure storage'**
+  String get llmAccountUiSavedIn;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Service account JSON'**
+  String get llmAccountUiServiceAccount;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'session token'**
+  String get llmAccountUiSessionToken;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Stroom Devin CLI login configuration created separately for this account'**
+  String get llmAccountUiStroomDevin;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Stroom fixes the SHA-256 of the current file; refuses to start if the file is changed.'**
+  String get llmAccountUiStroomFixes;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit to platform secure storage only; leave blank to preserve existing OAuth client secret.'**
+  String get llmAccountUiSubmitTo;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscribe to OAuth'**
+  String get llmAccountUiSubscribeTo;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspended'**
+  String get llmAccountUiSuspendedText;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Test the local Auggie CLI'**
+  String get llmAccountUiTestThe;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'The ability is explicitly declared; use vision=false to explicitly disable it, and leave it unknown if not filled in.'**
+  String get llmAccountUiTheAbility;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'The account has been deleted, but the cleanup of the old configuration failed.'**
+  String get llmAccountUiTheAccount;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'The account has been suspended and will not participate in routing.'**
+  String get llmAccountUiTheAccountHas;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'The account needs to be re-authenticated before it can participate in routing.'**
+  String get llmAccountUiTheAccountNeeds;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'The account or model group cannot be read.'**
+  String get llmAccountUiTheAccountOr;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'The account was deleted, but the OAuth revocation failed. Please go to the provider account settings to revoke the authorization.'**
+  String get llmAccountUiTheAccountWas;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'The calendar window needs to be filled in with the time zone.'**
+  String get llmAccountUiTheCalendar;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'The concurrency upper limit must be a positive integer, or left blank to indicate no limit.'**
+  String get llmAccountUiTheConcurrency;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'The connection status is unknown; the route can still try to request, please update the status according to the request result.'**
+  String get llmAccountUiTheConnection;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'The corresponding members and local reference IDs of the old session model references need to be retained.'**
+  String get llmAccountUiTheCorresponding;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'The deployment ID will be used as the account\'s unique upstream model ID.'**
+  String get llmAccountUiTheDeployment;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'The legacy AI Studio web session connection has been retired. Please select an API Key or a supported OAuth and reauthorize.'**
+  String get llmAccountUiTheLegacyAI;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'The model group failed to save. Please confirm that the corresponding upstream model exists in the member account.'**
+  String get llmAccountUiTheModel;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'The model directory can be refreshed after saving the account and modifications.'**
+  String get llmAccountUiTheModelDirectory;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'The model group currently has no members.'**
+  String get llmAccountUiTheModelGroup;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'The optional AI Horde API Key only increases the queuing priority (kudos) and does not increase model permissions. Select \"No authentication\" to use anonymous mode.'**
+  String get llmAccountUiTheOptional;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'The remaining amount of the sub-window'**
+  String get llmAccountUiTheRemaining;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'The routing policy failed to be saved.'**
+  String get llmAccountUiTheRouting;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'The selected CLI path is invalid or not executable.'**
+  String get llmAccountUiTheSelected;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'There are no routable account members'**
+  String get llmAccountUiThereAre;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'This account\'s model group will not appear in chat and Task Flow model selectors.'**
+  String get llmAccountUiThisAccount;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'This step will not save the account; you still need to confirm the accounts you want to import one by one later.'**
+  String get llmAccountUiThisStep;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Trae The login is not completed, please try again or use Cloud-IDE-JWT to import manually.'**
+  String get llmAccountUiTraeThe;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to read system keychain. Please check your system keychain access permissions and try again.'**
+  String get llmAccountUiUnableTo;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'UncloseAI uses fixed OpenAI Chat Completions endpoint'**
+  String get llmAccountUiUncloseAIUses;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'unit'**
+  String get llmAccountUiUnitText;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Upstream connection failed'**
+  String get llmAccountUiUpstreamConnection;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Upstream models and capabilities'**
+  String get llmAccountUiUpstreamModels;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Upstream rejects request'**
+  String get llmAccountUiUpstreamRejects;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Upstream request failed'**
+  String get llmAccountUiUpstreamRequest;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Upstream requests are limited'**
+  String get llmAccountUiUpstreamRequests;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Upstream service error'**
+  String get llmAccountUiUpstreamService;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the native Codex CLI. Please run codex login in the terminal first; Stroom does not read or save CLI login data.'**
+  String get llmAccountUiUseThe;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the native ZCode app-server and GLM Coding Plan. Please log in in the official ZCode app first if needed; Stroom does not read or save ZCode login data.'**
+  String get llmAccountUiUseTheNative;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Using the AWS default credential chain for the run environment'**
+  String get llmAccountUiUsingThe;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Vertex AI Partners requires a valid Google Cloud project and a service account with permissions; Express API Key only supports Gemini.'**
+  String get llmAccountUiVertexAI;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Vertex AI Partners requires a valid project ID; the service account can be read from JSON, and the API Key must be bound to the project.'**
+  String get llmAccountUiVertexAIPartners;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly quota remaining'**
+  String get llmAccountUiWeeklyQuota;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'weekly'**
+  String get llmAccountUiWeeklyText;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'weekly window'**
+  String get llmAccountUiWeeklyWindow;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'WorkBuddy CLI Device OAuth'**
+  String get llmAccountUiWorkBuddyCLI;
+
+  /// Account usage and capability labels.
+  ///
+  /// In en, this message translates to:
+  /// **'Remaining'**
+  String get llmAccountUsageRemainingLabel;
+
+  /// Account usage and capability labels.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get llmAccountUsageTotalLabel;
+
+  /// Account usage and capability labels.
+  ///
+  /// In en, this message translates to:
+  /// **'Used'**
+  String get llmAccountUsageUsedLabel;
+
+  /// No description provided for @llmAccountUseModelGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Use model group routing'**
+  String get llmAccountUseModelGroup;
+
+  /// No description provided for @llmAccountsTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Accounts'**
+  String get llmAccountsTab;
+
+  /// No description provided for @llmAddMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Add member'**
+  String get llmAddMember;
+
+  /// No description provided for @llmAddModelGroupMemberTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add model-group member'**
+  String get llmAddModelGroupMemberTitle;
+
+  /// Azure account API version field label.
+  ///
+  /// In en, this message translates to:
+  /// **'Azure API version'**
+  String get llmAzureApiVersionLabel;
+
+  /// Azure account deployment field label.
+  ///
+  /// In en, this message translates to:
+  /// **'Azure deployment ID'**
+  String get llmAzureDeploymentIdLabel;
+
+  /// No description provided for @llmAzureApiVersionHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'The default follows the Azure model catalog configuration.'**
+  String get llmAzureApiVersionHelp;
+
+  /// No description provided for @llmCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get llmCancel;
+
+  /// No description provided for @llmCliReady.
+  ///
+  /// In en, this message translates to:
+  /// **'{cli} CLI is installed and ready.'**
+  String llmCliReady(Object cli);
+
+  /// No description provided for @llmCloudflareAccountIdLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloudflare account ID'**
+  String get llmCloudflareAccountIdLabel;
+
+  /// No description provided for @llmConcurrencyLimitLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Concurrency limit'**
+  String get llmConcurrencyLimitLabel;
+
+  /// LLM account management UI text.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete “{account}” and remove the account from model groups?'**
+  String llmConfirmDeleteAccount(String account);
+
+  /// LLM account management UI text.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete routing for “{group}”? Existing conversation model references will not be changed.'**
+  String llmConfirmDeleteModelGroup(String group);
+
+  /// No description provided for @llmConnectionStatusLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection status'**
+  String get llmConnectionStatusLabel;
+
+  /// No description provided for @llmDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get llmDelete;
+
+  /// No description provided for @llmEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get llmEdit;
+
+  /// No description provided for @llmFallbackScopeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cross-account fallback scope'**
+  String get llmFallbackScopeLabel;
+
+  /// LLM account import and route diagnostic text.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported {count} account(s), but syncing the legacy configuration failed.'**
+  String llmImportStoppedAfterLegacySyncFailure(int count);
+
+  /// No description provided for @llmImportedAccounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Safely imported {count} provider accounts.'**
+  String llmImportedAccounts(Object count);
+
+  /// No description provided for @llmKeepLegacyGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep model group for older conversations'**
+  String get llmKeepLegacyGroup;
+
+  /// LLM account management UI text.
+  ///
+  /// In en, this message translates to:
+  /// **'Import “{account}” from the local keychain into a Stroom {provider} API account.'**
+  String llmKeychainImportAccountSource(String account, String provider);
+
+  /// LLM account management UI text.
+  ///
+  /// In en, this message translates to:
+  /// **'This updates the Stroom account key and keeps its name, models, and routing settings.'**
+  String get llmKeychainImportExistingAccountNotice;
+
+  /// LLM account management UI text.
+  ///
+  /// In en, this message translates to:
+  /// **'After you confirm, Stroom rereads and verifies the credential. The key is never shown in the interface.'**
+  String get llmKeychainImportSecurityNote;
+
+  /// LLM account import and route diagnostic text.
+  ///
+  /// In en, this message translates to:
+  /// **'Last account attempted'**
+  String get llmLastAttemptedAccount;
+
+  /// No description provided for @llmLocalObservedUsageHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Locally observed usage'**
+  String get llmLocalObservedUsageHeading;
+
+  /// No description provided for @llmMembersHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Members'**
+  String get llmMembersHeading;
+
+  /// No description provided for @llmModelApiProtocolLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Model API protocol'**
+  String get llmModelApiProtocolLabel;
+
+  /// No description provided for @llmModelGroupSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Model group settings'**
+  String get llmModelGroupSettings;
+
+  /// No description provided for @llmModelGroupsTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Model groups'**
+  String get llmModelGroupsTab;
+
+  /// No description provided for @llmModelsCapabilitiesHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Models and capabilities'**
+  String get llmModelsCapabilitiesHeading;
+
+  /// LLM account management UI text.
+  ///
+  /// In en, this message translates to:
+  /// **'No account can handle {model}.'**
+  String llmNoAccountCanProcessModel(String model);
+
+  /// No description provided for @llmNoModelGroups.
+  ///
+  /// In en, this message translates to:
+  /// **'No model groups yet.'**
+  String get llmNoModelGroups;
+
+  /// No description provided for @llmNoModelsConfigured.
+  ///
+  /// In en, this message translates to:
+  /// **'No models configured'**
+  String get llmNoModelsConfigured;
+
+  /// No description provided for @llmOpenferenceCatalogNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Available models depend on the Openference account plan. An offline catalog does not grant access.'**
+  String get llmOpenferenceCatalogNote;
+
+  /// No description provided for @llmPriorityTierLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Priority tier'**
+  String get llmPriorityTierLabel;
+
+  /// LLM account management UI text.
+  ///
+  /// In en, this message translates to:
+  /// **'Tier {tier}'**
+  String llmPriorityTierValue(int tier);
+
+  /// No description provided for @llmQwenCloudRegionHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'The API key is tied to a region. Supported: ap-southeast-1, cn-beijing, eu-central-1, cn-hongkong, ap-northeast-1, us-east-1.'**
+  String get llmQwenCloudRegionHelp;
+
+  /// No description provided for @llmRemainingQuotaFloorLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimum remaining quota'**
+  String get llmRemainingQuotaFloorLabel;
+
+  /// LLM account import and route diagnostic text.
+  ///
+  /// In en, this message translates to:
+  /// **'This request used account'**
+  String get llmRequestUsedAccount;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid account ID'**
+  String get llmRouteDecisionAccountIdInvalid;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Account deleted'**
+  String get llmRouteDecisionAccountMissing;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Account has been suspended or needs to be re-authenticated'**
+  String get llmRouteDecisionAccountUnavailable;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'The balance has reached or fallen below the reserve line'**
+  String get llmRouteDecisionBalanceAtOrBelowReserve;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Quota unknown or units of measurement not comparable'**
+  String get llmRouteDecisionBalanceUnknownOrIncomparable;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'The account model does not support the capabilities required for this request'**
+  String get llmRouteDecisionCapabilityMismatch;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'The account or model group has reached the concurrency limit'**
+  String get llmRouteDecisionConcurrencyLimit;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection status unknown'**
+  String get llmRouteDecisionConnectionUnknown;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'The connector protocol does not apply to this chat model'**
+  String get llmRouteDecisionConnectorProtocolIncompatible;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid conversation ID; session affinity not used'**
+  String get llmRouteDecisionConversationIdInvalid;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'The account is still in the fault cooldown period'**
+  String get llmRouteDecisionCooldown;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Route according to the account selected by the user'**
+  String get llmRouteDecisionExplicitAccountSelection;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'The fallback range does not allow switching to this connector'**
+  String get llmRouteDecisionFallbackScope;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid quota window time zone configuration'**
+  String get llmRouteDecisionInvalidWindowTimezone;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'This model is associated with multiple model groups at the same time'**
+  String get llmRouteDecisionModelGroupAmbiguous;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'No stable model group found for this model'**
+  String get llmRouteDecisionModelGroupMissing;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'The account is not mapped to the selected model'**
+  String get llmRouteDecisionModelMappingMismatch;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'The corresponding upstream model cannot be found in the account'**
+  String get llmRouteDecisionModelNotMapped;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Request canceled'**
+  String get llmRouteDecisionRequestCancelled;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to connect to upstream'**
+  String get llmRouteDecisionRequestConnection;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Upstream rejected the request parameters'**
+  String get llmRouteDecisionRequestInvalidRequest;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Upstream request failed'**
+  String get llmRouteDecisionRequestOther;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Upstream reports that the quota has been exhausted'**
+  String get llmRouteDecisionRequestQuotaExhausted;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Upstream flow control'**
+  String get llmRouteDecisionRequestRateLimited;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Upstream service error'**
+  String get llmRouteDecisionRequestServer;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'The remaining limit is unknown, so the reserve line cannot be determined'**
+  String get llmRouteDecisionReserveBalanceUnknown;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'The remaining quota is below the reserve line'**
+  String get llmRouteDecisionReserveFloor;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'The remaining credit limit is below the reserve line'**
+  String get llmRouteDecisionReserveFloorReached;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'The usage of requests in progress is unknown, so the reserve line cannot be determined.'**
+  String get llmRouteDecisionReserveInFlightUsageUnknown;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'The total quota amount is unknown, so the reserve line cannot be calculated'**
+  String get llmRouteDecisionReserveTotalUnknown;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Total limit amount is unknown or not comparable'**
+  String get llmRouteDecisionReserveTotalUnknownOrIncomparable;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'The unit of measurement for the reserve line is unknown or not comparable'**
+  String get llmRouteDecisionReserveUnitUnknownOrIncomparable;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'The estimated request usage is unknown, so the reserve line cannot be determined.'**
+  String get llmRouteDecisionReserveUsageEstimateUnknown;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'The selected account does not belong to the current model group'**
+  String get llmRouteDecisionSelectedAccountOutsideGroup;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the most recent successful account from this conversation'**
+  String get llmRouteDecisionSessionAffinity;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Account continuity could not be saved this time'**
+  String get llmRouteDecisionSessionAffinityPersistenceFailed;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Usage limit reached'**
+  String get llmRouteDecisionUsageCeiling;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Usage limit reached'**
+  String get llmRouteDecisionUsageCeilingReached;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'The total amount used is unknown, so the upper limit cannot be determined'**
+  String get llmRouteDecisionUsageCeilingTotalUnknown;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'The estimated usage of the request is unknown, and the upper limit cannot be determined'**
+  String get llmRouteDecisionUsageEstimateUnknown;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'The usage of the request in progress is unknown, and the upper limit cannot be determined'**
+  String get llmRouteDecisionUsageInFlightUnknown;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'The usage amount does not match the data source of the quota'**
+  String get llmRouteDecisionUsageSourceMismatch;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Usage measurement units do not match'**
+  String get llmRouteDecisionUsageUnitMismatch;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Usage unknown, unable to determine limit'**
+  String get llmRouteDecisionUsageUnknown;
+
+  /// No description provided for @llmRoutingPolicyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Routing policy for {target}'**
+  String llmRoutingPolicyTitle(Object target);
+
+  /// No description provided for @llmSamePrioritySelectionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Selection among same-priority accounts'**
+  String get llmSamePrioritySelectionLabel;
+
+  /// No description provided for @llmSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get llmSave;
+
+  /// No description provided for @llmSaveBeforeModelRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'After saving, refresh the model list from your account.'**
+  String get llmSaveBeforeModelRefresh;
+
+  /// No description provided for @llmSavePolicy.
+  ///
+  /// In en, this message translates to:
+  /// **'Save policy'**
+  String get llmSavePolicy;
+
+  /// No description provided for @llmTestLocalCli.
+  ///
+  /// In en, this message translates to:
+  /// **'Test local {cli} CLI'**
+  String llmTestLocalCli(Object cli);
+
+  /// No description provided for @llmTypeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get llmTypeLabel;
+
+  /// No description provided for @llmUpstreamModelLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Upstream model'**
+  String get llmUpstreamModelLabel;
+
+  /// No description provided for @llmUsageQuotaHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Usage and quota'**
+  String get llmUsageQuotaHeading;
+
+  /// No description provided for @llmValueLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Value'**
+  String get llmValueLabel;
+
+  /// No description provided for @llmWindowModeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Window mode'**
+  String get llmWindowModeLabel;
+
+  /// No description provided for @llmWindowUsageCeilingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Window usage ceiling'**
+  String get llmWindowUsageCeilingLabel;
+
+  /// No description provided for @llmAccountUiEditAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit account settings'**
+  String get llmAccountUiEditAccount;
+
+  /// No description provided for @llmGroupMemberCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No members} one{1 member} other{{count} members}}'**
+  String llmGroupMemberCount(int count);
+
+  /// No description provided for @llmAccountUiModelName.
+  ///
+  /// In en, this message translates to:
+  /// **'Model name'**
+  String get llmAccountUiModelName;
+
+  /// No description provided for @llmAccountUiRemainingQuota.
+  ///
+  /// In en, this message translates to:
+  /// **'Remaining quota'**
+  String get llmAccountUiRemainingQuota;
+
+  /// No description provided for @llmAccountUiCatalogSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Catalog source'**
+  String get llmAccountUiCatalogSource;
+
+  /// No description provided for @llmAccountUiInheritProtocol.
+  ///
+  /// In en, this message translates to:
+  /// **'Inherit account default'**
+  String get llmAccountUiInheritProtocol;
+
+  /// No description provided for @llmGroupNeedsAttention.
+  ///
+  /// In en, this message translates to:
+  /// **'A member needs attention'**
+  String get llmGroupNeedsAttention;
+
+  /// No description provided for @llmAccountUiManageCatalog.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage catalog'**
+  String get llmAccountUiManageCatalog;
+
+  /// No description provided for @llmAccountUiEditModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit model'**
+  String get llmAccountUiEditModel;
+
+  /// No description provided for @llmAccountUiPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause account'**
+  String get llmAccountUiPause;
+
+  /// No description provided for @llmAccountUiResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume account'**
+  String get llmAccountUiResume;
+
+  /// No description provided for @llmAccountUiSearchModels.
+  ///
+  /// In en, this message translates to:
+  /// **'Search models'**
+  String get llmAccountUiSearchModels;
+
+  /// No description provided for @llmAccountUiSearchModelsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Name or upstream ID'**
+  String get llmAccountUiSearchModelsHint;
+
+  /// No description provided for @llmAccountUiCatalogGuidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider catalog entries can be refreshed; local model settings remain editable.'**
+  String get llmAccountUiCatalogGuidance;
+
+  /// No description provided for @llmAccountUiManualGuidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual model entries can be managed in the catalog editor.'**
+  String get llmAccountUiManualGuidance;
+
+  /// No description provided for @llmAccountUiNoMatchingModels.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching models.'**
+  String get llmAccountUiNoMatchingModels;
+
+  /// No description provided for @llmAccountUiDuplicateAlias.
+  ///
+  /// In en, this message translates to:
+  /// **'This account already uses that local model reference in this group.'**
+  String get llmAccountUiDuplicateAlias;
+
+  /// No description provided for @llmAccountCapabilityChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat'**
+  String get llmAccountCapabilityChat;
+
+  /// No description provided for @llmAccountCapabilityVision.
+  ///
+  /// In en, this message translates to:
+  /// **'Vision'**
+  String get llmAccountCapabilityVision;
+
+  /// No description provided for @llmAccountCapabilityTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools'**
+  String get llmAccountCapabilityTools;
+
+  /// No description provided for @llmAccountCapabilityReasoning.
+  ///
+  /// In en, this message translates to:
+  /// **'Reasoning'**
+  String get llmAccountCapabilityReasoning;
+
+  /// No description provided for @llmAccountCapabilityAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get llmAccountCapabilityAudio;
+
+  /// No description provided for @llmAccountCapabilityStreaming.
+  ///
+  /// In en, this message translates to:
+  /// **'Streaming'**
+  String get llmAccountCapabilityStreaming;
+
+  /// No description provided for @llmAccountCapabilityTextOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Text only'**
+  String get llmAccountCapabilityTextOnly;
+
+  /// No description provided for @llmAccountUiSupportedProtocols.
+  ///
+  /// In en, this message translates to:
+  /// **'Supported protocols'**
+  String get llmAccountUiSupportedProtocols;
+
+  /// Account authentication label.
+  ///
+  /// In en, this message translates to:
+  /// **'Setup token'**
+  String get llmAccountUiSetupToken;
+
+  /// Account authentication label.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal access token'**
+  String get llmAccountUiPersonalAccessToken;
+
+  /// No description provided for @siwcWelcomeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You’re using your ChatGPT plan'**
+  String get siwcWelcomeTitle;
+
+  /// No description provided for @siwcWelcomeMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Eligible AI requests in Stroom use the ChatGPT plan for this account. Manage plan usage and limits in ChatGPT settings.'**
+  String get siwcWelcomeMessage;
+
+  /// No description provided for @siwcWelcomeDismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get siwcWelcomeDismiss;
+
+  /// No description provided for @siwcManageUsage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage usage'**
+  String get siwcManageUsage;
+
+  /// No description provided for @siwcManageUsageFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open ChatGPT usage settings. Please try again.'**
+  String get siwcManageUsageFailed;
+
+  /// No description provided for @llmChatGptSignInGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Use your ChatGPT subscription allowance without an API key. Sign in and approve access in the browser. Keep Stroom open so it can save your account automatically.'**
+  String get llmChatGptSignInGuide;
+
+  /// No description provided for @llmChatGptSubscription.
+  ///
+  /// In en, this message translates to:
+  /// **'ChatGPT subscription'**
+  String get llmChatGptSubscription;
+
+  /// No description provided for @llmLocalCodexCli.
+  ///
+  /// In en, this message translates to:
+  /// **'Local Codex CLI'**
+  String get llmLocalCodexCli;
+
+  /// Local CLI onboarding and platform availability guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Requires a local CLI on desktop; not available on web or mobile.'**
+  String get llmAccountUiLocalCliUnavailable;
+
+  /// Local CLI onboarding and platform availability guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Use {alternative} instead'**
+  String llmAccountUiLocalCliAlternative(String alternative);
+
+  /// Local CLI onboarding and platform availability guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Current action: {action}'**
+  String llmAccountUiLocalCliCurrentAction(String action);
+
+  /// Local CLI onboarding and platform availability guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected: {result}'**
+  String llmAccountUiLocalCliExpected(String result);
+
+  /// Local CLI onboarding and platform availability guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'If it fails: {recovery}'**
+  String llmAccountUiLocalCliRecovery(String recovery);
+
+  /// Local CLI onboarding and platform availability guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Prepare the local CLI'**
+  String get llmAccountUiLocalCliStepPrepare;
+
+  /// Local CLI onboarding and platform availability guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect in Stroom'**
+  String get llmAccountUiLocalCliStepConnect;
+
+  /// Local CLI onboarding and platform availability guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'The account is saved and Stroom can start the local CLI.'**
+  String get llmAccountUiLocalCliExpectedReady;
+
+  /// Local CLI onboarding and platform availability guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm the official CLI is installed and signed in, then retry the check or save the account.'**
+  String get llmAccountUiLocalCliRecoverySteps;
+
+  /// Local CLI onboarding and platform availability guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Install and sign in from the official app or terminal.'**
+  String get llmAccountUiLocalCliStepActionPrepare;
+
+  /// Local CLI onboarding and platform availability guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Save the account; run its check button first when available.'**
+  String get llmAccountUiLocalCliStepActionConnect;
+
+  /// Local CLI onboarding guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'The local CLI is ready for Stroom to launch on this desktop.'**
+  String get llmAccountUiLocalCliPrepared;
+
+  /// Local CLI onboarding guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Install Auggie CLI and sign in with `auggie login`; use Test below after saving the account.'**
+  String get llmAccountUiLocalCliAuggiePreparation;
+
+  /// Local CLI onboarding guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Install the official Devin CLI, enter its full path below, and confirm that you trust the executable.'**
+  String get llmAccountUiLocalCliDevinPreparation;
+
+  /// Devin CLI reconnection guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'New account: save to start its isolated login. Existing account: select Reconnect official Devin CLI, then save.'**
+  String get llmAccountUiLocalCliDevinConnectAction;
+
+  /// Devin CLI reconnection guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the executable path and trust setting below, then save again; for an existing account, enable reconnect first.'**
+  String get llmAccountUiLocalCliDevinRecovery;
+
+  /// Qoder PAT setup steps.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a Qoder Personal Access Token in the official Qoder account settings and copy the token beginning with pt-. Keep it private.'**
+  String get llmAccountUiQoderPatPreparation;
+
+  /// Qoder PAT setup steps.
+  ///
+  /// In en, this message translates to:
+  /// **'You have a private Qoder token that starts with pt-.'**
+  String get llmAccountUiQoderPatPrepared;
+
+  /// Qoder PAT setup steps.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the pt- token in the Qoder PAT field below, then save the account.'**
+  String get llmAccountUiQoderPatConnectAction;
+
+  /// Qoder PAT setup steps.
+  ///
+  /// In en, this message translates to:
+  /// **'The saved token is ready for Qoder requests through the local qodercli.'**
+  String get llmAccountUiQoderPatExpectedReady;
+
+  /// Qoder PAT setup steps.
+  ///
+  /// In en, this message translates to:
+  /// **'If the token is rejected, create a new pt- token in Qoder and replace the saved token.'**
+  String get llmAccountUiQoderPatRecovery;
+
+  /// Qoder PAT capability details.
+  ///
+  /// In en, this message translates to:
+  /// **'Requests use the local qodercli, support text chat only, and can take up to 45 seconds.'**
+  String get llmAccountUiQoderPatDetails;
+
+  /// First step in the LLM account setup guide.
+  ///
+  /// In en, this message translates to:
+  /// **'Prepare'**
+  String get llmAccountGuidePrepare;
+
+  /// Second step in the LLM account setup guide.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter and save'**
+  String get llmAccountGuideConnect;
+
+  /// Third step in the LLM account setup guide.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify models'**
+  String get llmAccountGuideVerify;
+
+  /// Guidance for anonymous provider access.
+  ///
+  /// In en, this message translates to:
+  /// **'This mode needs no credential; only confirmed free models are available.'**
+  String get llmAccountGuideAnonymous;
+
+  /// Where to obtain cloud credential JSON.
+  ///
+  /// In en, this message translates to:
+  /// **'Download the matching service-account or cloud credential JSON from your provider’s cloud console.'**
+  String get llmAccountGuideJson;
+
+  /// How to save account credentials safely.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill the required fields above and save. Secrets are kept in platform secure storage. Changing authentication method clears the unsaved credential draft.'**
+  String get llmAccountGuideFillAndSave;
+
+  /// How to verify model discovery and recover from errors.
+  ///
+  /// In en, this message translates to:
+  /// **'Save first, then refresh the model catalog. If discovery fails, check the base URL, protocol, region, key permissions and model access; correct the fields and retry, or enter model IDs manually.'**
+  String get llmAccountGuideModelRecovery;
+
+  /// Azure model verification and recovery guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Save first, then check that the Azure host and API version match your resource and that the key can use the deployment. This connector uses the deployment ID as its model. If verification fails, correct the host, deployment ID, API version, or permissions and retry.'**
+  String get llmAccountGuideAzureModelRecovery;
+
+  /// Button to open a verified official API key console.
+  ///
+  /// In en, this message translates to:
+  /// **'Open official key console'**
+  String get llmAccountGuideOpenConsole;
+
+  /// Paste a credential from the clipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste'**
+  String get llmAccountGuidePaste;
+
+  /// Choose a JSON credential file.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose JSON file'**
+  String get llmAccountGuideChooseJson;
+
+  /// Invalid JSON credential file feedback.
+  ///
+  /// In en, this message translates to:
+  /// **'Credential content is not valid JSON for this authentication method.'**
+  String get llmAccountGuideInvalidJson;
+
+  /// Clipboard read failure shown below credential input.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the clipboard. Copy the credential again and try Paste.'**
+  String get llmAccountGuideClipboardFailed;
+
+  /// JSON credential file read failure feedback.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read that JSON file. Choose another file or paste the JSON.'**
+  String get llmAccountGuideJsonImportFailed;
+
+  /// Unable to open the official provider console.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the provider console. Try opening its official address in a browser.'**
+  String get llmAccountGuideOpenLinkFailed;
+
+  /// No description provided for @llmAccountGoogleClientId.
+  ///
+  /// In en, this message translates to:
+  /// **'Google OAuth Desktop client ID'**
+  String get llmAccountGoogleClientId;
+
+  /// No description provided for @llmAccountGoogleClientSecret.
+  ///
+  /// In en, this message translates to:
+  /// **'Google OAuth client secret'**
+  String get llmAccountGoogleClientSecret;
+
+  /// No description provided for @llmAccountGitHubEnterpriseClientId.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub Enterprise OAuth client ID (optional)'**
+  String get llmAccountGitHubEnterpriseClientId;
+
+  /// No description provided for @llmAccountGitLabClientId.
+  ///
+  /// In en, this message translates to:
+  /// **'GitLab Duo OAuth client ID'**
+  String get llmAccountGitLabClientId;
+
+  /// No description provided for @llmAccountGitLabClientSecret.
+  ///
+  /// In en, this message translates to:
+  /// **'GitLab Duo OAuth client secret'**
+  String get llmAccountGitLabClientSecret;
+
+  /// No description provided for @llmAccountGuideCookie.
+  ///
+  /// In en, this message translates to:
+  /// **'Only use a trusted API that accepts Cookie directly. Paste the value manually (for example, sid=abc). Stroom won’t open a website or renew the Cookie.'**
+  String get llmAccountGuideCookie;
+
+  /// No description provided for @llmAccountGuideCookieUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an HTTPS API base URL with its version and no login details, query or fragment.'**
+  String get llmAccountGuideCookieUrl;
+
+  /// No description provided for @llmAccountGuideCookieInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid Cookie value without the header name or attributes. Enter it again if the server or port changes.'**
+  String get llmAccountGuideCookieInvalid;
+
+  /// No description provided for @llmAccountGuideOmniRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a trusted OmniRoute server with Web Cookie already connected. Check billing there. Enter only the gateway key, never cookies.'**
+  String get llmAccountGuideOmniRoute;
+
+  /// No description provided for @llmAccountGuideLmStudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the full LM Studio chat URL. On a phone, replace localhost with the address of your computer.'**
+  String get llmAccountGuideLmStudio;
+
+  /// Custom compatible endpoint base URL format.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the API base URL, for example https://api.example.com/v1. Do not add a chat/completions path; Stroom adds the selected protocol path.'**
+  String get llmAccountGuideBaseUrl;
+
+  /// AWS credential chain setup guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Configure the host AWS profile or instance role with Bedrock invoke permission; Stroom reads the default credential chain.'**
+  String get llmAccountGuideAwsChain;
+
+  /// Ollama localhost guidance for mobile and desktop.
+  ///
+  /// In en, this message translates to:
+  /// **'For same-device Ollama use http://localhost:11434. On a phone, localhost means the phone; use the reachable host address and allow LAN access.'**
+  String get llmAccountGuideOllamaLocal;
+
+  /// Guidance for providers with managed or fixed model catalogs.
+  ///
+  /// In en, this message translates to:
+  /// **'Save first and refresh the model catalog when enabled. If refresh is disabled, this connector supplies the models shown and they cannot be edited manually.'**
+  String get llmAccountGuideCatalogManaged;
+
+  /// Bedrock static AWS credential JSON fields and source.
+  ///
+  /// In en, this message translates to:
+  /// **'Create JSON with AccessKeyId and SecretAccessKey from AWS IAM security credentials; include SessionToken for temporary keys.'**
+  String get llmAccountGuideBedrockJson;
+
+  /// Amazon Q Builder ID OAuth JSON setup.
+  ///
+  /// In en, this message translates to:
+  /// **'Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.'**
+  String get llmAccountGuideAmazonQJson;
 }
 
 class _AppLocalizationsDelegate
