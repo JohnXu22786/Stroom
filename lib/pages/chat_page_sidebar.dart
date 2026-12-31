@@ -1418,10 +1418,10 @@ class _SidebarPanelMotionState extends State<_SidebarPanelMotion>
     CurveTween(curve: Curves.fastOutSlowIn),
   );
   late final _namesPosition = _progress.drive(
-    Tween<Offset>(begin: const Offset(1, 0), end: Offset.zero),
+    Tween<Offset>(begin: const Offset(-1, 0), end: Offset.zero),
   );
   late final _topicsPosition = _progress.drive(
-    Tween<Offset>(begin: Offset.zero, end: const Offset(-.18, 0)),
+    Tween<Offset>(begin: Offset.zero, end: const Offset(.18, 0)),
   );
   late final _topicsOpacity = _progress.drive(
     Tween<double>(begin: 1, end: .75),
