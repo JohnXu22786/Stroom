@@ -18,8 +18,11 @@ import 'directory_mode.dart';
 /// The root-relative filename doubles as the selection and playback key.
 class DirectoryLibrary<T extends FileRecord> {
   static const _audioProbeCacheLimit = 512;
-  static final LinkedHashMap<String, bool> _audioProbeCache =
-      LinkedHashMap<String, bool>();
+  static final LinkedHashMap<String, _AudioProbeCacheEntry> _audioProbeCache =
+      LinkedHashMap<String, _AudioProbeCacheEntry>();
+  static final LinkedHashMap<String, int> _audioProbeCacheCandidates =
+      LinkedHashMap<String, int>();
+  static int _audioProbeScanId = 0;
   static final Map<String, int> _activeAudioProbeCounts = {};
   static final Map<String, int> _audioProbeInvalidationEpochs = {};
   static Future<CatCatchMediaKind> Function(String path)?
@@ -59,6 +62,14 @@ class DirectoryLibrary<T extends FileRecord> {
       }
     }
     _audioProbeCache.removeWhere((key, _) {
+      final parts = key.split('\u0000');
+      if (parts.length != 4 || parts[0] != canonicalRoot) return false;
+      final cachedPath = parts[2];
+      return path.isEmpty ||
+          cachedPath == path ||
+          (recursive && cachedPath.startsWith('$path/'));
+    });
+    _audioProbeCacheCandidates.removeWhere((key, _) {
       final parts = key.split('\u0000');
       if (parts.length != 4 || parts[0] != canonicalRoot) return false;
       final cachedPath = parts[2];
@@ -161,6 +172,7 @@ class DirectoryLibrary<T extends FileRecord> {
   ) async {
     if (kIsWeb) return {};
     _ensureAudioCacheListener();
+    final scanId = ++_audioProbeScanId;
     const ambiguousExtensions = {'avi', 'flv', 'mov', 'mpeg', 'mpg'};
     final audioPaths = <String>{};
     for (final path in paths) {
@@ -180,13 +192,11 @@ class DirectoryLibrary<T extends FileRecord> {
         final cached = _audioProbeCache.remove(key);
         if (cached != null && store.canReuseNativeProbes) {
           if (_audioProbeWasInvalidated(scope, epoch)) continue;
-          _audioProbeCache[key] = cached;
-          if (cached) audioPaths.add(path);
+          _audioProbeCacheCandidates.remove(key);
+          _audioProbeCache[key] = cached.recordHit(scanId);
+          if (cached.isAudio) audioPaths.add(path);
           continue;
         }
-        // A changed version makes older guesses for this path obsolete.
-        final prefix = '${store.root}\u0000$nativePath\u0000$path\u0000';
-        _audioProbeCache.removeWhere((entry, _) => entry.startsWith(prefix));
         final probe = audioProbeOverrideForTesting ?? catCatchMediaKindFromPath;
         final mediaKind = await probe(nativePath);
         final currentVersion = await store.nativeProbeVersion(nativePath);
@@ -196,12 +206,47 @@ class DirectoryLibrary<T extends FileRecord> {
         }
         // Windows exposes creation time for FileStat.changed. In-place
         // edits can preserve all three fields while no watcher is active.
+        // Inconclusive probes are retried and cannot affect candidate state.
         if (store.canReuseNativeProbes &&
             mediaKind != CatCatchMediaKind.other) {
-          _audioProbeCache[key] = mediaKind == CatCatchMediaKind.audio;
-        }
-        while (_audioProbeCache.length > _audioProbeCacheLimit) {
-          _audioProbeCache.remove(_audioProbeCache.keys.first);
+          final candidateScanId = _audioProbeCacheCandidates[key];
+          final repeatedCandidate =
+              candidateScanId != null && candidateScanId < scanId;
+          if (_audioProbeCache.length < _audioProbeCacheLimit) {
+            _audioProbeCacheCandidates.remove(key);
+            _audioProbeCache[key] = _AudioProbeCacheEntry(
+              mediaKind == CatCatchMediaKind.audio,
+              scanId,
+            );
+          } else if (repeatedCandidate) {
+            // A candidate can replace only entries the current scan did not
+            // use, so a large repeated listing cannot evict its hot prefix.
+            final staleKeys = _audioProbeCache.entries
+                .where((entry) => entry.value.lastUsedScanId != scanId);
+            if (staleKeys.isNotEmpty) {
+              _audioProbeCache.remove(staleKeys.first.key);
+              _audioProbeCacheCandidates.remove(key);
+              _audioProbeCache[key] = _AudioProbeCacheEntry(
+                mediaKind == CatCatchMediaKind.audio,
+                scanId,
+              );
+            } else {
+              _audioProbeCacheCandidates[key] = scanId;
+            }
+          } else if (candidateScanId != scanId) {
+            _audioProbeCacheCandidates[key] = scanId;
+            if (_audioProbeCacheCandidates.length > _audioProbeCacheLimit) {
+              // Preserve candidates seen in this scan until their next pass.
+              final staleCandidate = _audioProbeCacheCandidates.entries
+                  .where((entry) => entry.value != scanId)
+                  .firstOrNull;
+              if (staleCandidate != null) {
+                _audioProbeCacheCandidates.remove(staleCandidate.key);
+              } else {
+                _audioProbeCacheCandidates.remove(key);
+              }
+            }
+          }
         }
         if (mediaKind == CatCatchMediaKind.audio) {
           audioPaths.add(path);
@@ -1023,6 +1068,16 @@ class DirectoryLibrary<T extends FileRecord> {
       await delete(path);
     }
   }
+}
+
+class _AudioProbeCacheEntry {
+  const _AudioProbeCacheEntry(this.isAudio, this.lastUsedScanId);
+
+  final bool isAudio;
+  final int lastUsedScanId;
+
+  _AudioProbeCacheEntry recordHit(int scanId) =>
+      _AudioProbeCacheEntry(isAudio, scanId);
 }
 
 class _SerialQueue {
