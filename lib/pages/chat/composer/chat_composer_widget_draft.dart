@@ -220,6 +220,8 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   /// 对话状态，撑爆持久化。
   void _restoreDraftAttachments(List<Attachment> attachments) {
     _pendingAttachmentDraftGeneration++;
+    _cameraPreviewAttachmentKeys.clear();
+    _cameraCapturePreviewMotionKey = null;
     _pendingAttachmentImports.clear();
     _pendingAttachmentEditRequests.clear();
     _savingImages.clear();
@@ -311,6 +313,8 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   /// bytes from storage so the preview chip can display the thumbnail.
   void _loadEditingAttachments(List<Attachment>? attachments) {
     _pendingAttachmentDraftGeneration++;
+    _cameraPreviewAttachmentKeys.clear();
+    _cameraCapturePreviewMotionKey = null;
     _pendingAttachmentImports.clear();
     _pendingAttachmentEditRequests.clear();
     _savingImages.clear();
@@ -517,6 +521,8 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   /// 编辑提交后未被引用的孤儿文件由删除整个对话时的附件清理兜底。
   void _clearPendingAttachments() {
     _pendingAttachmentDraftGeneration++;
+    _cameraPreviewAttachmentKeys.clear();
+    _cameraCapturePreviewMotionKey = null;
     _pendingAttachmentImports.clear();
     _pendingAttachmentEditRequests.clear();
     _savingImages.clear();

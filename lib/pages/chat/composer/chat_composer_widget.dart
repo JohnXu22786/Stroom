@@ -334,12 +334,16 @@ class _PendingAttachmentImport {
     required this.fileName,
     required this.bytes,
     required this.origin,
+    this.previewBytes,
+    this.previewMotionKey,
   });
 
   final String id;
   final String fileName;
   final Uint8List bytes;
   final _PendingAttachmentOrigin origin;
+  final Uint8List? previewBytes;
+  final String? previewMotionKey;
   bool saving = true;
   Object? error;
 }
@@ -366,6 +370,8 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     debugLabel: 'chat camera preview destination',
   );
   Uint8List? _cameraCapturePreview;
+  String? _cameraCapturePreviewMotionKey;
+  final Map<String, String> _cameraPreviewAttachmentKeys = {};
 
   /// A UI action can only prepare a draft. The user still reviews and sends it.
   void insertUiDraft(String text) {
@@ -1705,6 +1711,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
       // import finishes.
       if (oldWidget.editingMessageId != null) {
         _pendingAttachmentDraftGeneration++;
+        _cameraPreviewAttachmentKeys.clear();
         _pendingAttachmentImports.clear();
         _savingImages.clear();
       }
@@ -1986,10 +1993,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // ── Pending attachments row (reorderable) ──
-              if (hasAttachments ||
-                  _pendingAttachmentImports.isNotEmpty ||
-                  _cameraCapturePreview != null)
-                _buildPendingAttachmentsRow(),
+              _buildPendingAttachmentsRow(),
 
               // Keep the safety note separate from the edit controls so the
               // user can read it and still cancel editing from this row.

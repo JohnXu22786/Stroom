@@ -11,6 +11,7 @@ import 'constrained_text.dart';
 class FilePreviewChip extends StatelessWidget {
   final Attachment attachment;
   final Uint8List? imageBytes;
+  final bool immediateImage;
   final VoidCallback? onRemove;
   final VoidCallback? onTap;
 
@@ -18,6 +19,7 @@ class FilePreviewChip extends StatelessWidget {
     super.key,
     required this.attachment,
     this.imageBytes,
+    this.immediateImage = false,
     this.onRemove,
     this.onTap,
   });
@@ -62,17 +64,25 @@ class FilePreviewChip extends StatelessWidget {
                     width: isImage ? 64 : 48,
                     height: 48,
                     child: isImage
-                        ? ExtendedImage.memory(
-                            imageBytes!,
-                            fit: BoxFit.cover,
-                            loadStateChanged: (state) {
-                              if (state.extendedImageLoadState ==
-                                  LoadState.failed) {
-                                return const Icon(Icons.image_outlined);
-                              }
-                              return null;
-                            },
-                          )
+                        ? immediateImage
+                              ? Image.memory(
+                                  imageBytes!,
+                                  fit: BoxFit.cover,
+                                  gaplessPlayback: true,
+                                  errorBuilder: (_, __, ___) =>
+                                      const Icon(Icons.image_outlined),
+                                )
+                              : ExtendedImage.memory(
+                                  imageBytes!,
+                                  fit: BoxFit.cover,
+                                  loadStateChanged: (state) {
+                                    if (state.extendedImageLoadState ==
+                                        LoadState.failed) {
+                                      return const Icon(Icons.image_outlined);
+                                    }
+                                    return null;
+                                  },
+                                )
                         : ColoredBox(
                             color: cs.surfaceContainerHighest,
                             child: Icon(
