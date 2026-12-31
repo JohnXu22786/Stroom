@@ -9545,6 +9545,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get errorOperationFailed => 'The operation could not be completed.';
+
+  @override
   String get errorOperationFailedTryAgain =>
       'The operation could not be completed. Please try again.';
 
@@ -22375,6 +22378,9 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String galleryUnsupportedPreview(String format) {
     return 'Preview is not supported for .$format files';
   }
+
+  @override
+  String get errorOperationFailed => 'The operation could not be completed.';
 
   @override
   String get errorOperationFailedTryAgain =>

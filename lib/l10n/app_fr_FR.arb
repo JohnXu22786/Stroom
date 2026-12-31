@@ -5129,6 +5129,7 @@
   "platformTutorialPageTitle": "Tutoriels selon la plateforme",
   "browserRecoveryOpenPage": "Ouvrir la page de récupération",
   "galleryUnsupportedPreview": "L’aperçu des fichiers .{format} n’est pas pris en charge",
+  "errorOperationFailed": "Impossible de terminer l’opération.",
   "errorOperationFailedTryAgain": "Impossible de terminer l’opération. Veuillez réessayer.",
   "galleryCameraFailed": "Impossible de prendre une photo : {error}",
   "galleryPhotoSaved": "Photo enregistrée",

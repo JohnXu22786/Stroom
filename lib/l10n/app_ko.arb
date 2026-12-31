@@ -5132,6 +5132,7 @@
   "platformTutorialPageTitle": "플랫폼별 안내",
   "browserRecoveryOpenPage": "복구 페이지 열기",
   "galleryUnsupportedPreview": ".{format} 파일은 미리보기를 지원하지 않습니다",
+  "errorOperationFailed": "작업을 완료하지 못했습니다.",
   "errorOperationFailedTryAgain": "작업을 완료하지 못했습니다. 다시 시도해 주세요.",
   "galleryCameraFailed": "사진을 찍을 수 없습니다: {error}",
   "galleryPhotoSaved": "사진 저장됨",

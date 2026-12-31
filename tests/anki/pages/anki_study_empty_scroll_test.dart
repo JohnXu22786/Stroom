@@ -169,17 +169,7 @@ void main() {
     )!
         .ankiNoCardsToStudy;
     expect(find.text(noCardsLabel), findsNothing);
-    expect(
-      find.text(
-        AppLocalizations.of(tester.element(find.byType(Scaffold)))!
-            .ankiCardBrowserLoadError(
-              AppLocalizations.of(tester.element(find.byType(Scaffold)))!
-                  .errorOperationFailedTryAgain,
-            ),
-      ),
-      findsOneWidget,
-    );
-    expect(find.textContaining('database unavailable'), findsNothing);
+    expect(find.textContaining('database unavailable'), findsOneWidget);
     final retryLabel = AppLocalizations.of(
       tester.element(find.byType(Scaffold)),
     )!
@@ -444,6 +434,13 @@ void main() {
       (12, 4),
     ]);
     expect(find.text('Última'), findsOneWidget);
+    expect(
+      find.text(
+        AppLocalizations.of(tester.element(find.byType(Scaffold)))!
+            .errorOperationFailed,
+      ),
+      findsOneWidget,
+    );
     final ratingButtons = tester.widgetList<ElevatedButton>(
       find.byType(ElevatedButton),
     );

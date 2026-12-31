@@ -1393,7 +1393,8 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other:
           'Die $count ausgewählten Gespräche löschen? Dies kann nicht rückgängig gemacht werden.',
-      one: 'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
+      one:
+          'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
     );
     return '$_temp0';
   }
@@ -9682,6 +9683,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String galleryUnsupportedPreview(String format) {
     return 'Vorschau für .$format-Dateien nicht verfügbar';
   }
+
+  @override
+  String get errorOperationFailed =>
+      'Der Vorgang konnte nicht abgeschlossen werden.';
 
   @override
   String get errorOperationFailedTryAgain =>
@@ -14396,7 +14401,8 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
       locale: localeName,
       other:
           'Die $count ausgewählten Gespräche löschen? Dies kann nicht rückgängig gemacht werden.',
-      one: 'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
+      one:
+          'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
     );
     return '$_temp0';
   }
@@ -22685,6 +22691,10 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   String galleryUnsupportedPreview(String format) {
     return 'Vorschau für .$format-Dateien nicht verfügbar';
   }
+
+  @override
+  String get errorOperationFailed =>
+      'Der Vorgang konnte nicht abgeschlossen werden.';
 
   @override
   String get errorOperationFailedTryAgain =>

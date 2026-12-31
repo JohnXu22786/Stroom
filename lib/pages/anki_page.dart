@@ -78,9 +78,7 @@ class AnkiDroidPage extends ConsumerWidget {
                 child: Text(
                   e is AnkiStatsUnsupportedException
                       ? l10n.ankiWebDecksUnsupportedPlatform
-                      : l10n.ankiDeckLoadError(
-                          l10n.errorOperationFailedTryAgain,
-                        ),
+                      : l10n.ankiDeckLoadError(e.toString()),
                 ),
               ),
             ),
@@ -786,7 +784,7 @@ class _AnkiStudyPageState extends ConsumerState<AnkiStudyPage> {
         _answerFeedback = IslandFeedback.show(
           context,
           content: Text(
-            AppLocalizations.of(context)!.errorOperationFailedTryAgain,
+            AppLocalizations.of(context)!.errorOperationFailed,
           ),
           kind: IslandFeedbackKind.error,
           actionLabel:
@@ -918,9 +916,7 @@ class _AnkiStudyPageState extends ConsumerState<AnkiStudyPage> {
                   Icon(Icons.error_outline, size: 64, color: cs.error),
                   const SizedBox(height: 16),
                   Text(
-                    l10n.ankiCardBrowserLoadError(
-                      l10n.errorOperationFailedTryAgain,
-                    ),
+                    l10n.ankiCardBrowserLoadError(_initialLoadError.toString()),
                     style: TextStyle(fontSize: 16, color: cs.onSurface),
                     textAlign: TextAlign.center,
                   ),

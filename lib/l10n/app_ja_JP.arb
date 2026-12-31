@@ -2695,6 +2695,7 @@
   "platformTutorialPageTitle": "プラットフォームのチュートリアル",
   "browserRecoveryOpenPage": "回復ページを開く",
   "galleryUnsupportedPreview": ".{format} ファイルではプレビューはサポートされていません",
+  "errorOperationFailed": "操作を完了できませんでした。",
   "errorOperationFailedTryAgain": "操作を完了できませんでした。もう一度お試しください。",
   "galleryCameraFailed": "写真を撮影できませんでした: {error}",
   "galleryPhotoSaved": "写真を保存しました",

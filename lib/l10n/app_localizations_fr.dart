@@ -9729,6 +9729,9 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get errorOperationFailed => 'Impossible de terminer l’opération.';
+
+  @override
   String get errorOperationFailedTryAgain =>
       'Impossible de terminer l’opération. Veuillez réessayer.';
 
@@ -22791,6 +22794,9 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   String galleryUnsupportedPreview(String format) {
     return 'L’aperçu des fichiers .$format n’est pas pris en charge';
   }
+
+  @override
+  String get errorOperationFailed => 'Impossible de terminer l’opération.';
 
   @override
   String get errorOperationFailedTryAgain =>

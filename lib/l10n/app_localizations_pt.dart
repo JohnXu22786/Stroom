@@ -9676,6 +9676,9 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get errorOperationFailed => 'Não foi possível concluir a operação.';
+
+  @override
   String get errorOperationFailedTryAgain =>
       'Não foi possível concluir a operação. Tente novamente.';
 
@@ -22672,6 +22675,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String galleryUnsupportedPreview(String format) {
     return 'A pré-visualização não é compatível com arquivos .$format';
   }
+
+  @override
+  String get errorOperationFailed => 'Não foi possível concluir a operação.';
 
   @override
   String get errorOperationFailedTryAgain =>

@@ -9279,6 +9279,9 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get errorOperationFailed => '작업을 완료하지 못했습니다.';
+
+  @override
   String get errorOperationFailedTryAgain => '작업을 완료하지 못했습니다. 다시 시도해 주세요.';
 
   @override
@@ -21780,6 +21783,12 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String galleryUnsupportedPreview(String format) {
     return '.$format 파일은 미리보기를 지원하지 않습니다';
   }
+
+  @override
+  String get errorOperationFailed => '작업을 완료하지 못했습니다.';
+
+  @override
+  String get errorOperationFailedTryAgain => '작업을 완료하지 못했습니다. 다시 시도해 주세요.';
 
   @override
   String galleryCameraFailed(String error) {
