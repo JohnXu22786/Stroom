@@ -76,13 +76,21 @@ class BackupValidationException implements Exception {
   String toString() => message;
 }
 
-String? _legacyAudioCompanionName(String primary, Iterable<String> paths) {
-  final matches = paths
-      .where((path) =>
-          path.length == primary.length + 4 &&
-          path.startsWith(primary) &&
-          path.substring(primary.length).toLowerCase() == '.txt')
-      .toList();
+Map<String, List<String>> _legacyAudioCompanions(Iterable<String> paths) {
+  final candidates = <String, List<String>>{};
+  for (final path in paths) {
+    if (!path.toLowerCase().endsWith('.txt')) continue;
+    final primary = path.substring(0, path.length - 4);
+    candidates.putIfAbsent(primary, () => []).add(path);
+  }
+  return candidates;
+}
+
+String? _legacyAudioCompanionName(
+  String primary,
+  Map<String, List<String>> companions,
+) {
+  final matches = companions[primary] ?? const <String>[];
   if (matches.length > 1) {
     throw BackupValidationException(
       'Ambiguous audio source companion for $primary',
@@ -2192,8 +2200,7 @@ class BackupService {
       DirectoryFileKindClassifier.matches(path, DirectoryFileKind.audio) ||
       audioPaths.contains(_unifiedAudioCompanionPath(path));
 
-  static String _unifiedAudioCompanionPath(String path) =>
-      _expandedCaseInsensitiveRestorePath(unorm.nfc(path.toLowerCase()));
+  static String _unifiedAudioCompanionPath(String path) => path;
 
   static bool _unifiedSelectionIncludesPath(
     String path,
@@ -6588,6 +6595,9 @@ class BackupService {
         for (final entry in entries)
           if (entry.subDir == schema.root) entry.fileName: entry,
       };
+      final companions = schema.root == 'tts_audio'
+          ? _legacyAudioCompanions(byPath.keys)
+          : const <String, List<String>>{};
       final files = <LegacyDirectoryFile>[];
       for (final raw in recordList.whereType<Map>()) {
         final hash = raw['hash'];
@@ -6606,7 +6616,11 @@ class BackupService {
         final entry = byPath[oldName];
         if (entry == null) continue;
         final companionName = schema.root == 'tts_audio'
-            ? _legacyAudioCompanionName(oldName, byPath.keys)
+            ? directoryRecordPath is String
+                ? _legacyAudioCompanionName(oldName, companions)
+                : byPath.containsKey('$hash.txt')
+                    ? '$hash.txt'
+                    : null
             : null;
         final companion = companionName == null ? null : byPath[companionName];
         final id = raw['id'] is String && (raw['id'] as String).isNotEmpty
@@ -7174,6 +7188,9 @@ class BackupService {
         for (final entry in entries)
           if (entry.subDir == schema.root) entry.fileName: entry,
       };
+      final companions = schema.root == 'tts_audio'
+          ? _legacyAudioCompanions(byPath.keys)
+          : const <String, List<String>>{};
       final files = <LegacyDirectoryFile>[];
       for (final raw in recordList.whereType<Map>()) {
         final rawHash = raw['hash'];
@@ -7192,7 +7209,11 @@ class BackupService {
         final source = byPath[sourceName];
         if (source == null) continue;
         final companionName = schema.root == 'tts_audio'
-            ? _legacyAudioCompanionName(sourceName, byPath.keys)
+            ? directoryRecordPath is String
+                ? _legacyAudioCompanionName(sourceName, companions)
+                : byPath.containsKey('$rawHash.txt')
+                    ? '$rawHash.txt'
+                    : null
             : null;
         final companion = companionName == null ? null : byPath[companionName];
         final name = raw['name'] is String && (raw['name'] as String).isNotEmpty
