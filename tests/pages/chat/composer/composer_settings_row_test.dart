@@ -163,6 +163,7 @@ void main() {
       expect(hitTargetRect.height, greaterThanOrEqualTo(48));
       expect(fieldRect.contains(blankTargetTap), isFalse);
       await tester.tapAt(blankTargetTap);
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
       expect(
         tester
@@ -176,11 +177,12 @@ void main() {
       // Focus exposes the complete toolbar and its existing controls.
       expect(find.text('模型'), findsOneWidget);
 
-      expect(find.text('effort'), findsOneWidget);
+      expect(find.byKey(const ValueKey('chat-reasoning-chip')), findsOneWidget);
       tester
           .widget<TextField>(find.byType(TextField).first)
           .focusNode!
           .unfocus();
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
       expect(find.text('模型'), findsNothing);
 
@@ -194,6 +196,27 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('工具'), findsOneWidget);
       expect(find.text('自定义参数'), findsOneWidget);
+    });
+
+    testWidgets('soft-wrapped draft grows above the toolbar without overlap', (
+      tester,
+    ) async {
+      await setupSurface(tester);
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(createChatTestApp());
+      await tester.pump();
+
+      final field = find.byType(TextField).first;
+      await tester.enterText(field, 'wrapped words for composer layout ' * 24);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      final editable = tester.getRect(find.byType(EditableText).first);
+      final send = tester.getRect(find.byKey(const ValueKey('chat-send')));
+      expect(editable.height, greaterThan(48));
+      expect(editable.bottom, lessThanOrEqualTo(send.top));
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('compact input tap target scales with accessibility text', (
@@ -255,6 +278,7 @@ void main() {
       final add = find.byKey(const ValueKey('chat-add'));
       final addFocusNode = tester.widget<IconButton>(add).focusNode!;
       addFocusNode.requestFocus();
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
 
       expect(find.text('模型'), findsOneWidget);
