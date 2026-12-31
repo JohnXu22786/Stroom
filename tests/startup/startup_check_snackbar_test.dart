@@ -124,6 +124,12 @@ void main() {
       );
       failureNotifier.check.complete();
       await tester.pump(const Duration(milliseconds: 500));
+      for (var frame = 0;
+          frame < 20 &&
+              find.text('Local update service error').evaluate().isEmpty;
+          frame++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
       expect(find.text('Local update service error'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
@@ -131,6 +137,12 @@ void main() {
       final upToDateNotifier = await startCheck(const UpdateState());
       upToDateNotifier.check.complete();
       await tester.pump(const Duration(milliseconds: 500));
+      for (var frame = 0;
+          frame < 20 &&
+              find.text(l10n.startupSafetyUpToDate).evaluate().isEmpty;
+          frame++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
       expect(find.text(l10n.startupSafetyUpToDate), findsOneWidget);
       expect(tester.takeException(), isNull);
 
@@ -141,6 +153,15 @@ void main() {
       updateNotifier.check.complete();
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.byType(UpdateDialog), findsOneWidget);
+      for (var frame = 0;
+          frame < 20 &&
+              find
+                  .text(l10n.startupSafetyCheckingUpdates)
+                  .evaluate()
+                  .isNotEmpty;
+          frame++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
       expect(find.text(l10n.startupSafetyCheckingUpdates), findsNothing);
       expect(tester.takeException(), isNull);
     },
