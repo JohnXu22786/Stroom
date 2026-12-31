@@ -3573,6 +3573,18 @@ void main() {
 
     if (Platform.isMacOS || Platform.isLinux || Platform.isWindows) {
       expect(find.byTooltip('从 Zed 导入 API 凭据'), findsOneWidget);
+      final searchField = find.descendant(
+        of: find.byKey(const ValueKey('llm_provider_search')),
+        matching: find.byType(TextField),
+      );
+      final importButton = find.descendant(
+        of: find.byTooltip('从 Zed 导入 API 凭据'),
+        matching: find.byType(OutlinedButton),
+      );
+      expect(
+        tester.getTopLeft(importButton).dx,
+        tester.getTopLeft(searchField).dx,
+      );
     } else {
       expect(find.byTooltip('从 Zed 导入 API 凭据'), findsNothing);
     }
