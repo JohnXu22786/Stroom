@@ -642,7 +642,11 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
               kind: IslandFeedbackKind.info,
               content: Text(strings.audioPlayerStartStreaming(opt.model.name)),
               actionLabel: strings.ttsPlay,
-              onAction: () => unawaited(player.play()),
+              onAction: () {
+                if (mounted && identical(player, _player)) {
+                  unawaited(player.play());
+                }
+              },
             );
           }
         },

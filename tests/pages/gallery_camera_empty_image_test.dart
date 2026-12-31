@@ -106,7 +106,7 @@ void main() {
     expect(find.byType(SnackBar), findsNothing);
   });
 
-  testWidgets('rapid camera saves keep their photo confirmation', (
+  testWidgets('rapid camera saves count photos separately from imports', (
     tester,
   ) async {
     var cameraSave = 0;
@@ -138,10 +138,11 @@ void main() {
     await tester.tap(find.text('Take photo'));
     await _pumpUntil(
       tester,
-      () async => (await ImageManifest.loadRecords()).length == 2,
+      () async => find.text('Photo saved ×2').evaluate().isNotEmpty,
     );
 
-    expect(find.text('Photo saved'), findsOneWidget);
+    expect(await ImageManifest.loadRecords(), hasLength(2));
+    expect(find.text('Photo saved ×2'), findsOneWidget);
     expect(find.textContaining('Imported'), findsNothing);
     expect(find.byType(SnackBar), findsNothing);
   });

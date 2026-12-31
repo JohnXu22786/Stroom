@@ -433,8 +433,10 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
       feedback.show(
         kind: IslandFeedbackKind.success,
         content: Text(strings.galleryPhotoSaved),
-        mergeKey: 'gallery-camera-${_currentFolder}',
+        mergeKey: 'gallery-camera-${identityHashCode(this)}-$_currentFolder',
         batchCount: 1,
+        batchMessageBuilder: (count) =>
+            '${strings.galleryPhotoSaved} ×${NumberFormat.decimalPattern(strings.localeName).format(count)}',
       );
     }
   }
@@ -571,7 +573,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
         IslandFeedback.capture(context).show(
           kind: IslandFeedbackKind.success,
           content: Text(_galleryImportCountMessage(strings, count)),
-          mergeKey: 'gallery-import-${_currentFolder}',
+          mergeKey: 'gallery-import-${identityHashCode(this)}-$_currentFolder',
           batchCount: count,
           batchMessageBuilder: (count) =>
               _galleryImportCountMessage(strings, count),
