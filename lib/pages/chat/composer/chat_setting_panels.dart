@@ -44,6 +44,80 @@ class _ReasoningEffortTrack extends RoundedRectSliderTrackShape {
   }
 }
 
+class _EffortOptionLabel extends StatefulWidget {
+  const _EffortOptionLabel({
+    required this.value,
+    required this.index,
+    required this.style,
+  });
+
+  final String value;
+  final int index;
+  final TextStyle? style;
+
+  @override
+  State<_EffortOptionLabel> createState() => _EffortOptionLabelState();
+}
+
+class _EffortOptionLabelState extends State<_EffortOptionLabel> {
+  double _direction = 1;
+
+  @override
+  void didUpdateWidget(covariant _EffortOptionLabel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index != widget.index) {
+      _direction = widget.index > oldWidget.index ? 1 : -1;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reducedMotion = MediaQuery.disableAnimationsOf(context);
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final labelHeight =
+        (widget.style?.fontSize ?? 19) *
+        textScale *
+        (widget.style?.height ?? 1.2);
+    return ClipRect(
+      child: SizedBox(
+        height: labelHeight,
+        child: AnimatedSwitcher(
+          duration: reducedMotion ? Duration.zero : const Duration(milliseconds: 210),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          layoutBuilder: (currentChild, previousChildren) => Stack(
+            alignment: Alignment.center,
+            children: <Widget>[
+              ...previousChildren,
+              if (currentChild != null) currentChild,
+            ],
+          ),
+          transitionBuilder: (child, animation) {
+            final incoming = child.key == ValueKey<int>(widget.index);
+            final position = incoming
+                ? Tween<Offset>(begin: Offset(0, _direction), end: Offset.zero)
+                    .animate(animation)
+                : Tween<Offset>(begin: Offset(0, -_direction), end: Offset.zero)
+                    .animate(animation);
+            return FadeTransition(
+              opacity: animation,
+              child: SlideTransition(position: position, child: child),
+            );
+          },
+          child: Text(
+            widget.value,
+            key: ValueKey<int>(widget.index),
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: widget.style,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 Widget _panelHeading(BuildContext context, String title, {bool back = false}) {
   final cs = Theme.of(context).colorScheme;
   final l = AppLocalizations.of(context)!;
@@ -901,15 +975,9 @@ void showReasoningPanel({
                               ),
                             )
                           else
-                            AnimatedSize(
-                              key: const ValueKey('reasoning-effort-options'),
-                              alignment: Alignment.topCenter,
-                              duration: MediaQuery.disableAnimationsOf(context)
-                                  ? Duration.zero
-                                  : const Duration(milliseconds: 180),
-                              curve: Curves.easeOutCubic,
-                              clipBehavior: Clip.hardEdge,
-                              child: Column(
+                            Builder(
+                              builder: (context) {
+                                final options = Column(
                                 children: [
                                   if (effortUsable &&
                                       localEffortEnabled &&
@@ -934,9 +1002,9 @@ void showReasoningPanel({
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.stretch,
                                             children: [
-                                              Text(
-                                                current,
-                                                textAlign: TextAlign.center,
+                                              _EffortOptionLabel(
+                                                value: current,
+                                                index: selectedIndex,
                                                 style: Theme.of(context)
                                                     .textTheme
                                                     .titleLarge
@@ -1093,7 +1161,21 @@ void showReasoningPanel({
                                       ),
                                   ],
                                 ],
-                              ),
+                                );
+                                if (MediaQuery.disableAnimationsOf(context)) {
+                                  return options;
+                                }
+                                return AnimatedSize(
+                                  key: const ValueKey(
+                                    'reasoning-effort-options',
+                                  ),
+                                  alignment: Alignment.topCenter,
+                                  duration: const Duration(milliseconds: 180),
+                                  curve: Curves.easeOutCubic,
+                                  clipBehavior: Clip.hardEdge,
+                                  child: options,
+                                );
+                              },
                             ),
                           if (additionalReasoningParams.isNotEmpty) ...[
                             Divider(
