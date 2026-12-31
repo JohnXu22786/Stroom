@@ -401,7 +401,9 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
     double width = 460,
     VoidCallback? back,
   }) {
-    final box = context.findRenderObject() as RenderBox;
+    final box =
+        _composerSurfaceKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.attached) return;
     final overlay =
         Navigator.of(context).overlay!.context.findRenderObject() as RenderBox;
     final origin = box.localToGlobal(Offset.zero, ancestor: overlay);
@@ -435,7 +437,7 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
       final space = top - media.padding.top;
       // A standalone composer at the very top has no space above it.
       if (space <= 0) return available / 2;
-      return (available - space).clamp(0.0, available / 2);
+      return (available - space).clamp(0.0, available);
     }
 
     var bottom = composerInset();
