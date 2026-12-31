@@ -765,13 +765,6 @@ abstract final class UnifiedFileExchange {
       }
       final companionPath = '${audio.path}.txt';
       final audioCandidates = filesByPath[(audio.familyGroup, audio.path)];
-      final companionCandidates = files
-          .where((file) =>
-              file.familyGroup == audio.familyGroup &&
-              file.path.length == audio.path.length + 4 &&
-              file.path.startsWith(audio.path) &&
-              file.path.substring(audio.path.length).toLowerCase() == '.txt')
-          .toList();
       final audioComparisonCandidates = filesByComparisonPath[(
         audio.familyGroup,
         userVisibleExportPathComparisonKey(audio.path),
@@ -780,6 +773,12 @@ abstract final class UnifiedFileExchange {
         audio.familyGroup,
         userVisibleExportPathComparisonKey(companionPath),
       )];
+      final companionCandidates = (companionComparisonCandidates ?? const [])
+          .where((file) =>
+              file.path.length == audio.path.length + 4 &&
+              file.path.startsWith(audio.path) &&
+              file.path.substring(audio.path.length).toLowerCase() == '.txt')
+          .toList();
       final companion =
           companionCandidates.length == 1 ? companionCandidates.single : null;
       if (audioCandidates?.length == 1 &&

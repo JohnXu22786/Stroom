@@ -1,7 +1,6 @@
 import 'package:path/path.dart' as p;
 
 import 'batch_rename.dart';
-import 'directory_store.dart' show directoryPathKey;
 import 'manifest_bridge.dart';
 
 /// A detached view of the names and paths affected by a batch. File contents,
@@ -79,9 +78,10 @@ class BatchRenameSnapshot {
       companions: companions
           ?.map(
             (path) => !entry.isFolder &&
-                    directoryPathKey(path) ==
-                        directoryPathKey('${entry.id}.txt')
-                ? '${_renamedId(entry.id, entry)}.txt'
+                    path.length == entry.id.length + 4 &&
+                    path.startsWith(entry.id) &&
+                    path.substring(entry.id.length).toLowerCase() == '.txt'
+                ? '${_renamedId(entry.id, entry)}${path.substring(entry.id.length)}'
                 : move(path),
           )
           .toSet(),

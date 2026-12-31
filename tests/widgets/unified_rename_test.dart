@@ -85,6 +85,44 @@ void main() {
     expect(session.changes.single.newPath, 'renamed.avi');
   });
 
+  test('single rename preserves uppercase companion suffix in undo history',
+      () async {
+    final fixture =
+        await File('tests/fixtures/catcatch/audio_only.avi').readAsBytes();
+    await store.write('clip.avi', Uint8List.fromList(fixture));
+    await File('${temp.path}/files/clip.avi.TXT')
+        .writeAsBytes(Uint8List.fromList([65]));
+
+    final session = await UnifiedRenameAdapter.renamePaths({
+      'clip.avi': 'renamed.avi',
+    });
+
+    expect(await store.read('renamed.avi.TXT'), [65]);
+    expect(session.canUndo, isTrue);
+    await session.validateUndo();
+  });
+
+  test('single rename fails closed on duplicate companion suffixes', () async {
+    final fixture =
+        await File('tests/fixtures/catcatch/audio_only.avi').readAsBytes();
+    await store.write('duplicate.avi', Uint8List.fromList(fixture));
+    await store.write('duplicate.avi.txt', Uint8List.fromList([2]));
+    await File('${temp.path}/files/duplicate.avi.TXT')
+        .writeAsBytes(Uint8List.fromList([3]));
+
+    await expectLater(
+      UnifiedRenameAdapter.renamePaths({'duplicate.avi': 'renamed.avi'}),
+      throwsA(isA<DirectoryConflict>()),
+    );
+    expect(await store.read('duplicate.avi'), Uint8List.fromList(fixture));
+    expect(await store.read('duplicate.avi.txt'), [2]);
+    expect(
+      await File('${temp.path}/files/duplicate.avi.TXT').readAsBytes(),
+      [3],
+    );
+    expect((await store.scanFiles()).containsKey('renamed.avi'), isFalse);
+  });
+
   testWidgets('undo of audio-only AVI rename moves its text companion back',
       (tester) async {
     final fixture =
@@ -112,6 +150,37 @@ void main() {
     });
     expect(result!.companion, [65]);
     expect(result.renamedExists, isFalse);
+  });
+
+  testWidgets('undo preserves uppercase audio companion suffix',
+      (tester) async {
+    final fixture =
+        File('tests/fixtures/catcatch/audio_only.avi').readAsBytesSync();
+    late UnifiedRenameSession session;
+    await tester.runAsync(() async {
+      await store.write('upper.avi', Uint8List.fromList(fixture));
+      await File('${temp.path}/files/upper.avi.TXT')
+          .writeAsBytes(Uint8List.fromList([65]));
+      session = await UnifiedRenameAdapter.renamePaths({
+        'upper.avi': 'renamed.avi',
+      });
+    });
+    await tester.pumpWidget(_app(const SizedBox.shrink()));
+    await tester.runAsync(
+      () => session.undo(tester.element(find.byType(Scaffold))),
+    );
+    final result = await tester.runAsync(() async {
+      final files = await store.scanFiles();
+      return (
+        originalCompanion: files.containsKey('upper.avi.TXT')
+            ? await File('${temp.path}/files/upper.avi.TXT').readAsBytes()
+            : null,
+        renamedCompanionExists:
+            files.keys.any((path) => path.toLowerCase() == 'renamed.avi.txt'),
+      );
+    });
+    expect(result!.originalCompanion, [65]);
+    expect(result.renamedCompanionExists, isFalse);
   });
 
   test('folder undo rejects newly added descendants', () async {
@@ -295,7 +364,31 @@ void main() {
         newBaseName: 'renamed',
       ),
     );
-    expect(renamed.companions, {'renamed.wav.txt'});
+    expect(renamed.companions, {'renamed.wav.TXT'});
+  });
+
+  test('batch snapshot does not rename a case-distinct primary companion', () {
+    final snapshot = BatchRenameSnapshot(
+      const [
+        BatchRenameItem(
+          id: 'track.wav',
+          isFolder: false,
+          name: 'track',
+          format: 'wav',
+        ),
+      ],
+      const {},
+      companions: const {'track.wav.TXT', 'Track.wav.txt'},
+    );
+    final renamed = snapshot.renamed(
+      const BatchRenameEntry(
+        isFolder: false,
+        id: 'track.wav',
+        newBaseName: 'renamed',
+      ),
+    );
+
+    expect(renamed.companions, {'renamed.wav.TXT', 'Track.wav.txt'});
   });
 
   test('single-folder input accepts its full relative path as a no-op', () {

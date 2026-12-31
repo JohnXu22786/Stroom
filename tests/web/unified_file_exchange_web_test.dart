@@ -525,6 +525,42 @@ void main() {
     expect(await store.read('lesson (1).wav.TXT'), [2]);
   });
 
+  test('browser import leaves a case-distinct primary text independent',
+      () async {
+    if (!kIsWeb) return;
+    const databaseName = 'stroom_directory_case_distinct_family';
+    await idbFactoryBrowser.deleteDatabase(databaseName);
+    WebFileStore.enableTestMode();
+    DirectoryMode.enabled = true;
+    DirectoryMode.unified = true;
+    final store = DirectoryStore.web('files', databaseName: databaseName);
+    DirectoryMode.open = (_) => store;
+    addTearDown(() async {
+      DirectoryMode.enabled = false;
+      DirectoryMode.unified = false;
+      DirectoryMode.open = null;
+      WebFileStore.disableTestMode();
+      await idbFactoryBrowser.deleteDatabase(databaseName);
+    });
+
+    final result = await UnifiedFileExchange.importEntries(
+      destinationFolder: '',
+      entries: [
+        UnifiedImportEntry.file('lesson.wav', Uint8List.fromList([1]),
+            familyGroup: 'case-distinct'),
+        UnifiedImportEntry.file('Lesson.wav.TXT', Uint8List.fromList([2]),
+            familyGroup: 'case-distinct'),
+      ],
+    );
+
+    final files = await store.scanFiles();
+    expect(result.importedFiles, 2);
+    expect(result.failures, isEmpty);
+    expect(files.keys, contains('lesson (1).wav'));
+    expect(files.keys, contains('Lesson.wav.TXT'));
+    expect(files.keys, isNot(contains('lesson (1).wav.TXT')));
+  });
+
   test('browser root files with unknown source paths remain independent',
       () async {
     if (!kIsWeb) return;
