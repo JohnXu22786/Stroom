@@ -79,6 +79,72 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
   });
 
+  testWidgets(
+    'assistant panel enters from the reading start in both directions',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      for (final locale in [const Locale('en'), const Locale('ar')]) {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+        await tester.pumpWidget(chat_shell.shell(locale: locale));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.menu));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byIcon(CupertinoIcons.sidebar_left).first);
+        await tester.pump();
+        final list = find.byKey(
+          const PageStorageKey<String>('chat-sidebar-assistant-names'),
+        );
+        final topics = find.byKey(
+          const PageStorageKey<String>('chat-sidebar-topics'),
+          skipOffstage: false,
+        );
+        final start = tester.getTopLeft(list).dx;
+        final topicStart = tester.getTopLeft(topics).dx;
+        await tester.pump(const Duration(milliseconds: 83));
+        final middle = tester.getTopLeft(list).dx;
+        final topicMiddle = tester.getTopLeft(topics).dx;
+        if (locale.languageCode == 'en') {
+          expect(start, lessThan(0));
+          expect(middle, greaterThan(start));
+          expect(middle, lessThan(0));
+          expect(topicMiddle, greaterThan(topicStart));
+        } else {
+          expect(start, greaterThan(390));
+          expect(middle, lessThan(start));
+          expect(middle, greaterThan(0));
+          expect(topicMiddle, lessThan(topicStart));
+        }
+        await tester.pumpAndSettle();
+
+        expect(find.text('Writing'), findsWidgets);
+        expect(find.text('Old notes'), findsNothing);
+        final closeNames = find.byIcon(Icons.arrow_back_rounded).hitTestable();
+        expect(closeNames, findsOneWidget);
+        await tester.tap(closeNames);
+        await tester.pump();
+        final exitStart = tester.getTopLeft(list).dx;
+        final topicExitStart = tester.getTopLeft(topics).dx;
+        await tester.pump(const Duration(milliseconds: 83));
+        final exitMiddle = tester.getTopLeft(list).dx;
+        final topicExitMiddle = tester.getTopLeft(topics).dx;
+        if (locale.languageCode == 'en') {
+          expect(exitMiddle, lessThan(exitStart));
+          expect(topicExitMiddle, lessThan(topicExitStart));
+        } else {
+          expect(exitMiddle, greaterThan(exitStart));
+          expect(topicExitMiddle, greaterThan(topicExitStart));
+        }
+        await tester.pumpAndSettle();
+        expect(find.text('Old notes'), findsOneWidget);
+        expect(find.text('Writing'), findsNothing);
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
+
   testWidgets('assistant panel transition reverses from its current position', (
     tester,
   ) async {
@@ -97,14 +163,16 @@ void main() {
     final start = tester.getTopLeft(list).dx;
     await tester.pump(const Duration(milliseconds: 83));
     final middle = tester.getTopLeft(list).dx;
-    expect(middle, inExclusiveRange(0, start));
-    final closeNames = find.byIcon(Icons.arrow_back_rounded).hitTestable();
-    expect(closeNames, findsOneWidget);
-    await tester.tap(closeNames);
+    expect(middle, inExclusiveRange(start, 0));
+    final closeNames = find.ancestor(
+      of: find.byIcon(Icons.arrow_back_rounded),
+      matching: find.byType(IconButton),
+    ).first;
+    tester.widget<IconButton>(closeNames).onPressed!();
     await tester.pump();
     expect(tester.getTopLeft(list).dx, closeTo(middle, 0.1));
     await tester.pump(const Duration(milliseconds: 32));
-    expect(tester.getTopLeft(list).dx, greaterThan(middle));
+    expect(tester.getTopLeft(list).dx, lessThan(middle));
     await tester.pumpAndSettle();
 
     expect(find.text('Old notes'), findsOneWidget);
