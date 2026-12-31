@@ -109,6 +109,7 @@ class FlowBlockCard extends ConsumerWidget {
         // Block card
         Card(
           elevation: 0,
+          color: cs.surfaceContainerLow,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
             side: BorderSide(
@@ -116,7 +117,7 @@ class FlowBlockCard extends ConsumerWidget {
                   ? cs.error
                   : selected
                       ? cs.primary
-                      : def.color.withValues(alpha: 0.4),
+                      : Colors.transparent,
               width: selected ? 2 : 1,
             ),
           ),
@@ -128,7 +129,7 @@ class FlowBlockCard extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Header: icon + label + index
+                  // Header: category icon, localized label, and actions.
                   LayoutBuilder(
                     builder: (context, constraints) {
                       final narrow = constraints.maxWidth < 480;
@@ -136,7 +137,7 @@ class FlowBlockCard extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           ConstrainedText(
-                            '$index. $localizedBlockLabel',
+                            localizedBlockLabel,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -145,23 +146,16 @@ class FlowBlockCard extends ConsumerWidget {
                               color: cs.onSurface,
                             ),
                           ),
-                          Text(
-                            def.typeKey.name,
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: cs.onSurfaceVariant,
-                            ),
-                          ),
                         ],
                       );
                       final icon = Container(
-                        width: 32,
-                        height: 32,
+                        width: 40,
+                        height: 40,
                         decoration: BoxDecoration(
                           color: def.color.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(12),
                         ),
-                        child: Icon(def.icon, size: 18, color: def.color),
+                        child: Icon(def.icon, size: 20, color: def.color),
                       );
                       final leading = Row(
                         children: [

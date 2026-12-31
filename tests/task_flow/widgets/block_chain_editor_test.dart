@@ -92,6 +92,10 @@ void main() {
       ),
     ));
     await tester.ensureVisible(find.byKey(const ValueKey('insert-block-1')));
+    expect(
+      tester.getSize(find.byKey(const ValueKey('insert-block-1'))),
+      const Size(48, 48),
+    );
     await tester.tap(find.byKey(const ValueKey('insert-block-1')));
     await tester.pumpAndSettle();
     expect(find.text('助手对话'), findsOneWidget);
@@ -128,13 +132,14 @@ void main() {
         ),
       ),
     ));
-    final insertion =
-        tester.widget<TextButton>(find.byKey(const ValueKey('insert-block-1')));
+    final insertion = tester.widget<IconButton>(
+      find.byKey(const ValueKey('insert-block-1')),
+    );
     expect(insertion.onPressed, isNull);
     expect(find.byTooltip('没有同时兼容相邻步骤的功能块，请先调整相邻步骤'), findsOneWidget);
   });
 
-  testWidgets('temporary output controls reflow at narrow large-text widths',
+  testWidgets('temporary output control stays in the list above the add bar',
       (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(320, 640);
@@ -172,10 +177,14 @@ void main() {
 
     expect(tester.takeException(), isNull);
     final bottomBar = find.byType(SafeArea);
-    final checkbox = tester.getRect(
+    expect(
       find.descendant(of: bottomBar, matching: find.byType(Checkbox)),
+      findsNothing,
     );
-    final addButton = tester.getRect(find.byType(OutlinedButton));
+    final checkbox = tester.getRect(find.byType(Checkbox));
+    final addButton = tester.getRect(find.byType(FilledButton));
+    expect(addButton.left, closeTo(16, 1));
+    expect(addButton.right, closeTo(304, 1));
     expect(addButton.top, greaterThan(checkbox.bottom));
   });
 }
