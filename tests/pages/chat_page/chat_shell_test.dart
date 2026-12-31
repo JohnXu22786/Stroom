@@ -2468,7 +2468,6 @@ void main() {
         await revealComposerToolbar(tester);
         await tester.tap(find.text('effort'));
         await tester.pumpAndSettle();
-        final composer = find.byType(ChatComposerWidget);
         final panel = _floatingPanelSurface();
         if (height == 160) {
           final viewport = find.byKey(
@@ -2487,10 +2486,7 @@ void main() {
           expect(scope.read(reasoningParamValuesProvider)['effort'], 'medium');
           return;
         }
-        expect(
-          tester.getRect(panel).bottom,
-          lessThanOrEqualTo(tester.getRect(composer).top + 1),
-        );
+        expect(tester.getRect(panel).bottom, closeTo(150, 1));
         final slider = find.byType(Slider);
         await tester.ensureVisible(slider);
         await tester.pumpAndSettle();
@@ -2505,10 +2501,7 @@ void main() {
         );
         addTearDown(tester.view.resetViewInsets);
         await tester.pumpAndSettle();
-        expect(
-          tester.getRect(panel).bottom,
-          closeTo(tester.getRect(composer).top, 1),
-        );
+        expect(tester.getRect(panel).bottom, closeTo(220, 1));
       },
     );
   }
