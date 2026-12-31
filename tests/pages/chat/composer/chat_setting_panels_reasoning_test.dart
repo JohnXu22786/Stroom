@@ -565,6 +565,141 @@ void main() {
       expect(slider.semanticFormatterCallback!(2), 'min');
     });
 
+    testWidgets('effort label moves vertically with the selected option', (
+      tester,
+    ) async {
+      final reasoningParams = [
+        ReasoningParam(
+          paramName: 'reasoning_effort',
+          isEffortParam: true,
+          options: ['low', 'medium', 'high'],
+        ),
+      ];
+      await tester.pumpWidget(
+        MaterialApp(
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => showReasoningPanel(
+                  context: context,
+                  reasoningEnabled: true,
+                  reasoningEffortEnabled: true,
+                  reasoningParamSelections: const {
+                    'reasoning_effort': 'medium',
+                  },
+                  reasoningParams: reasoningParams,
+                  onReasoningToggle: (_) {},
+                  onReasoningEffortToggle: (_) {},
+                  onReasoningParamChanged: (_, _) {},
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await openPanel(tester);
+      tester.widget<Slider>(find.byType(Slider)).onChanged!(2);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 105));
+
+      final incoming = find.ancestor(
+        of: find.text('high'),
+        matching: find.byType(SlideTransition),
+      );
+      final outgoing = find.ancestor(
+        of: find.text('medium'),
+        matching: find.byType(SlideTransition),
+      );
+      expect(
+        tester.getTopLeft(find.text('high')).dy,
+        greaterThan(tester.getTopLeft(find.text('medium')).dy),
+      );
+      expect(
+        tester.widget<SlideTransition>(incoming).position.value.dy,
+        greaterThan(0),
+      );
+      expect(
+        tester.widget<SlideTransition>(outgoing).position.value.dy,
+        lessThan(0),
+      );
+      await tester.pumpAndSettle();
+      final settled = find.ancestor(
+        of: find.text('high'),
+        matching: find.byType(SlideTransition),
+      );
+      expect(
+        tester.widget<SlideTransition>(settled).position.value,
+        Offset.zero,
+      );
+    });
+
+    testWidgets('effort label changes immediately with reduced motion', (
+      tester,
+    ) async {
+      final reasoningParams = [
+        ReasoningParam(
+          paramName: 'reasoning_effort',
+          isEffortParam: true,
+          options: ['low', 'medium', 'high'],
+        ),
+      ];
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => showReasoningPanel(
+                  context: context,
+                  reasoningEnabled: true,
+                  reasoningEffortEnabled: true,
+                  reasoningParamSelections: const {
+                    'reasoning_effort': 'medium',
+                  },
+                  reasoningParams: reasoningParams,
+                  onReasoningToggle: (_) {},
+                  onReasoningEffortToggle: (_) {},
+                  onReasoningParamChanged: (_, _) {},
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await openPanel(tester);
+      tester.widget<Slider>(find.byType(Slider)).onChanged!(2);
+      await tester.pump();
+      expect(find.text('high'), findsOneWidget);
+      expect(find.text('medium'), findsNothing);
+      final transition = find.ancestor(
+        of: find.text('high'),
+        matching: find.byType(SlideTransition),
+      );
+      expect(
+        tester.widget<SlideTransition>(transition).position.value,
+        Offset.zero,
+      );
+    });
+
     testWidgets('shows non-effort params inline with reasoning settings', (
       tester,
     ) async {

@@ -99,6 +99,38 @@ class _InlineTokenExit {
   final AnimationController controller;
 }
 
+class _InlineTrailingTextShift {
+  const _InlineTrailingTextShift({
+    required this.start,
+    required this.end,
+    required this.text,
+    required this.fragments,
+    required this.entry,
+    required this.controller,
+  });
+
+  final int start;
+  final int end;
+  final String text;
+  final List<_InlineTrailingTextFragment> fragments;
+  final OverlayEntry entry;
+  final AnimationController controller;
+}
+
+class _InlineTrailingTextFragment {
+  const _InlineTrailingTextFragment({
+    required this.text,
+    required this.from,
+    required this.to,
+    required this.crossesLines,
+  });
+
+  final String text;
+  final Offset from;
+  final Offset to;
+  final bool crossesLines;
+}
+
 typedef _InlineEditorSnapshot = ({
   String text,
   TextSelection selection,
@@ -110,9 +142,10 @@ typedef _InlineEditorSnapshot = ({
 });
 
 class _InlineMentionController extends TextEditingController {
-  _InlineMentionController(this.references);
+  _InlineMentionController(this.references, this.hiddenTextRange);
 
   final List<_ComposerInlineReference> Function() references;
+  final (int, int)? Function() hiddenTextRange;
 
   @override
   TextSpan buildTextSpan({
@@ -133,7 +166,8 @@ class _InlineMentionController extends TextEditingController {
             )
             .toList()
           ..sort((a, b) => a.start.compareTo(b.start));
-    if (refs.isEmpty) {
+    final hiddenRange = hiddenTextRange();
+    if (refs.isEmpty && hiddenRange == null) {
       return super.buildTextSpan(
         context: context,
         style: style,
@@ -141,11 +175,34 @@ class _InlineMentionController extends TextEditingController {
       );
     }
     final spans = <InlineSpan>[];
+    void addText(int start, int end) {
+      if (end <= start) return;
+      final hiddenStart = hiddenRange == null
+          ? end
+          : hiddenRange.$1.clamp(start, end);
+      final hiddenEnd = hiddenRange == null
+          ? end
+          : hiddenRange.$2.clamp(start, end);
+      if (start < hiddenStart) {
+        spans.add(TextSpan(text: value.substring(start, hiddenStart)));
+      }
+      if (hiddenEnd > hiddenStart) {
+        spans.add(
+          TextSpan(
+            text: value.substring(hiddenStart, hiddenEnd),
+            style: const TextStyle(color: Colors.transparent),
+          ),
+        );
+      }
+      if (hiddenEnd < end) {
+        spans.add(TextSpan(text: value.substring(hiddenEnd, end)));
+      }
+    }
+
     var cursor = 0;
     for (final ref in refs) {
       if (ref.start < cursor) continue;
-      if (ref.start > cursor)
-        spans.add(TextSpan(text: value.substring(cursor, ref.start)));
+      if (ref.start > cursor) addText(cursor, ref.start);
       final color = ref.skill
           ? Theme.of(context).colorScheme.primary
           : const Color(0xFF16A893);
@@ -203,8 +260,7 @@ class _InlineMentionController extends TextEditingController {
       );
       cursor = ref.end;
     }
-    if (cursor < value.length)
-      spans.add(TextSpan(text: value.substring(cursor)));
+    if (cursor < value.length) addText(cursor, value.length);
     return TextSpan(style: style, children: spans);
   }
 }
@@ -384,7 +440,12 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   late final ConversationsNotifier _conversationsNotifier;
   final _savingImages = <String, ({Completer<void> token, Uint8List bytes})>{};
   late final _InlineMentionController _textController =
-      _InlineMentionController(() => _inlineReferences);
+      _InlineMentionController(
+        () => _inlineReferences,
+        () => _inlineTrailingTextShift == null
+            ? null
+            : (_inlineTrailingTextShift!.start, _inlineTrailingTextShift!.end),
+      );
   final List<_InlineEditorSnapshot> _undoStack = [];
   final List<_InlineEditorSnapshot> _redoStack = [];
   TextSelection _previousInlineSelection = const TextSelection.collapsed(
@@ -420,6 +481,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   final List<Attachment> _pendingAttachments = [];
   final List<_ComposerInlineReference> _inlineReferences = [];
   final List<_InlineTokenExit> _inlineTokenExits = [];
+  _InlineTrailingTextShift? _inlineTrailingTextShift;
   String _previousInlineText = '';
   List<String> _selectedSkillIds = const [];
   final Map<String, String> _skillNames = {};
@@ -458,6 +520,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
 
   void _dismissOwnedPanels() {
     _clearInlineTokenExits();
+    _clearInlineTrailingTextShift();
     // A temporary conversation can expire while a popup covers the chat.
     // Only remove routes owned by this composer, after the frame unlocks
     // navigation. Never pop an unrelated management route.
@@ -818,8 +881,14 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     skillSnapshots: Map.of(_selectedSkillContentSnapshots),
   );
 
-  void _restoreInlineEditorSnapshot(_InlineEditorSnapshot snapshot) {
-    _clearInlineTokenExits();
+  void _restoreInlineEditorSnapshot(
+    _InlineEditorSnapshot snapshot, {
+    bool preserveReferenceExit = false,
+  }) {
+    if (!preserveReferenceExit) {
+      _clearInlineTokenExits();
+      _clearInlineTrailingTextShift();
+    }
     _restoringEditorSnapshot = true;
     _inlineReferences
       ..clear()
@@ -842,13 +911,46 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     if (mounted) setState(() {});
   }
 
+  _InlineEditorSnapshot _animateRestoredReferenceInsertions(
+    _InlineEditorSnapshot snapshot,
+  ) {
+    final currentMotionKeys = _inlineReferences
+        .map((reference) => reference.motionKey)
+        .toSet();
+    final references = snapshot.references.map((reference) {
+      if (currentMotionKeys.contains(reference.motionKey)) return reference;
+      return (
+        id: reference.id,
+        name: reference.name,
+        skill: reference.skill,
+        motionKey: reference.motionKey,
+        animateIn: true,
+        start: reference.start,
+        end: reference.end,
+      );
+    }).toList();
+    return (
+      text: snapshot.text,
+      selection: snapshot.selection,
+      references: references,
+      skillIds: snapshot.skillIds,
+      toolNames: snapshot.toolNames,
+      skillNames: snapshot.skillNames,
+      skillSnapshots: snapshot.skillSnapshots,
+    );
+  }
+
   bool _undoInlineEdit({required bool redo}) {
     final source = redo ? _redoStack : _undoStack;
     final destination = redo ? _undoStack : _redoStack;
     if (source.isEmpty) return false;
     destination.add(_captureInlineEditorSnapshot());
-    final snapshot = source.removeLast();
-    _restoreInlineEditorSnapshot(snapshot);
+    final snapshot = _animateRestoredReferenceInsertions(source.removeLast());
+    final animateReferences = _animateInlineReferenceSnapshotChange(snapshot);
+    _restoreInlineEditorSnapshot(
+      snapshot,
+      preserveReferenceExit: animateReferences,
+    );
     return true;
   }
 
@@ -859,9 +961,15 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     if (undoIndex >= 0) {
       final current = _captureInlineEditorSnapshot();
       _redoStack.add(current);
-      final snapshot = _undoStack[undoIndex];
+      final snapshot = _animateRestoredReferenceInsertions(
+        _undoStack[undoIndex],
+      );
       _undoStack.removeRange(undoIndex, _undoStack.length);
-      _restoreInlineEditorSnapshot(snapshot);
+      final animateReferences = _animateInlineReferenceSnapshotChange(snapshot);
+      _restoreInlineEditorSnapshot(
+        snapshot,
+        preserveReferenceExit: animateReferences,
+      );
       return true;
     }
     final redoIndex = _redoStack.lastIndexWhere(
@@ -870,12 +978,65 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     if (redoIndex >= 0) {
       final current = _captureInlineEditorSnapshot();
       _undoStack.add(current);
-      final snapshot = _redoStack[redoIndex];
+      final snapshot = _animateRestoredReferenceInsertions(
+        _redoStack[redoIndex],
+      );
       _redoStack.removeRange(redoIndex, _redoStack.length);
-      _restoreInlineEditorSnapshot(snapshot);
+      final animateReferences = _animateInlineReferenceSnapshotChange(snapshot);
+      _restoreInlineEditorSnapshot(
+        snapshot,
+        preserveReferenceExit: animateReferences,
+      );
       return true;
     }
     return false;
+  }
+
+  bool _animateInlineReferenceSnapshotChange(_InlineEditorSnapshot snapshot) {
+    final removedReferences = _inlineReferences
+        .where(
+          (reference) => !snapshot.references.any(
+            (candidate) => candidate.motionKey == reference.motionKey,
+          ),
+        )
+        .toList();
+    if (removedReferences.isEmpty) return false;
+
+    final oldText = _previousInlineText;
+    final nextText = snapshot.text;
+    var prefix = 0;
+    final limit = oldText.length < nextText.length
+        ? oldText.length
+        : nextText.length;
+    while (prefix < limit &&
+        oldText.codeUnitAt(prefix) == nextText.codeUnitAt(prefix)) {
+      prefix++;
+    }
+    var oldSuffix = oldText.length;
+    var newSuffix = nextText.length;
+    while (oldSuffix > prefix &&
+        newSuffix > prefix &&
+        oldText.codeUnitAt(oldSuffix - 1) ==
+            nextText.codeUnitAt(newSuffix - 1)) {
+      oldSuffix--;
+      newSuffix--;
+    }
+    for (final reference in removedReferences) {
+      _animateInlineTokenExit(reference);
+    }
+    if (newSuffix < nextText.length) {
+      final trailingEnd = nextText.indexOf(_inlineMentionObject, newSuffix);
+      _animateInlineTrailingTextShift(
+        oldOffset: oldSuffix,
+        newOffset: newSuffix,
+        text: nextText.substring(
+          newSuffix,
+          trailingEnd < 0 ? nextText.length : trailingEnd,
+        ),
+        textLength: nextText.length,
+      );
+    }
+    return true;
   }
 
   List<InlineMessageReference> get _inlineReferenceSnapshot {
@@ -1496,6 +1657,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
       _previousInlineSelection = _textController.selection;
       return;
     }
+    _clearInlineTrailingTextShift();
     if (_restoreNativeUndoSnapshot(next)) return;
     _undoStack.add((
       text: _previousInlineText,
@@ -1544,6 +1706,19 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
       } else if (prefix >= ref.end) {
         continue;
       } else {
+        final trailingEnd = next.indexOf(_inlineMentionObject, newSuffix);
+        if (next.length != _previousInlineText.length &&
+            newSuffix < next.length) {
+          _animateInlineTrailingTextShift(
+            oldOffset: oldSuffix,
+            newOffset: newSuffix,
+            text: next.substring(
+              newSuffix,
+              trailingEnd < 0 ? next.length : trailingEnd,
+            ),
+            textLength: next.length,
+          );
+        }
         _animateInlineTokenExit(ref);
         _inlineReferences.removeAt(i);
         removedReference = true;
@@ -1576,6 +1751,345 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     _previousInlineText = next;
     _previousInlineSelection = _textController.selection;
     if (removedReference && mounted) setState(() {});
+  }
+
+  void _animateInlineTrailingTextShift({
+    required int oldOffset,
+    required int newOffset,
+    required String text,
+    required int textLength,
+  }) {
+    if (!mounted || MediaQuery.disableAnimationsOf(context) || text.isEmpty) {
+      return;
+    }
+    final fieldContext = _inputTextFieldKey.currentContext;
+    final overlay = Overlay.of(context, rootOverlay: true);
+    final overlayBox = overlay.context.findRenderObject();
+    if (fieldContext == null || overlayBox is! RenderBox) {
+      return;
+    }
+    RenderEditable? editable;
+    void findEditable(Element element) {
+      if (editable != null) return;
+      final renderObject = element.renderObject;
+      if (renderObject is RenderEditable) {
+        editable = renderObject;
+        return;
+      }
+      element.visitChildElements(findEditable);
+    }
+
+    if (fieldContext is Element) findEditable(fieldContext);
+    final renderEditable = editable;
+    if (renderEditable == null || !renderEditable.attached) {
+      return;
+    }
+    final fontSize = renderEditable.text?.style?.fontSize ?? 14;
+    final safeFontSize = fontSize > 0 ? fontSize : 14.0;
+    // Use a narrow average glyph width and two extra rows so all text that can
+    // be visible in this viewport is covered without walking an unbounded tail.
+    final maxCharsPerLine = (renderEditable.size.width / (safeFontSize * 0.15))
+        .ceil();
+    final visibleLineBudget =
+        (renderEditable.size.height / (safeFontSize * 1.3)).ceil() + 2;
+    final visibleCodeUnitBudget = maxCharsPerLine * visibleLineBudget + 32;
+    var animatedEnd = text.length > visibleCodeUnitBudget
+        ? visibleCodeUnitBudget
+        : text.length;
+    if (animatedEnd < text.length &&
+        animatedEnd > 0 &&
+        text.codeUnitAt(animatedEnd - 1) >= 0xD800 &&
+        text.codeUnitAt(animatedEnd - 1) <= 0xDBFF) {
+      animatedEnd--;
+    }
+    final shiftedText = text.substring(0, animatedEnd);
+
+    RenderEditable? currentEditable() {
+      RenderEditable? current;
+      void findCurrent(Element element) {
+        if (current != null) return;
+        final renderObject = element.renderObject;
+        if (renderObject is RenderEditable) {
+          current = renderObject;
+          return;
+        }
+        element.visitChildElements(findCurrent);
+      }
+
+      if (fieldContext is Element) findCurrent(fieldContext);
+      return current;
+    }
+
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    List<({int start, int end, Offset position})?>? glyphLayout(
+      RenderEditable activeEditable,
+      int offset,
+      int limit,
+    ) {
+      if (offset < 0 || offset + shiftedText.length > limit) return null;
+      final glyphs = <({int start, int end, Offset position})?>[];
+      var index = 0;
+      while (index < shiftedText.length) {
+        final start = index;
+        final codeUnit = shiftedText.codeUnitAt(index);
+        final isPair =
+            codeUnit >= 0xD800 &&
+            codeUnit <= 0xDBFF &&
+            index + 1 < shiftedText.length &&
+            shiftedText.codeUnitAt(index + 1) >= 0xDC00 &&
+            shiftedText.codeUnitAt(index + 1) <= 0xDFFF;
+        final end = index + (isPair ? 2 : 1);
+        if (codeUnit == 0x000A) {
+          glyphs.add(null);
+          index = end;
+          continue;
+        }
+        final boxes = activeEditable.getBoxesForSelection(
+          TextSelection(baseOffset: offset + start, extentOffset: offset + end),
+        );
+        if (boxes.isEmpty) return null;
+        final box = boxes.first;
+        final position = activeEditable.localToGlobal(
+          Offset(rtl ? box.right : box.left, box.top),
+          ancestor: overlayBox,
+        );
+        glyphs.add((start: start, end: end, position: position));
+        index = end;
+      }
+      return glyphs;
+    }
+
+    List<_InlineTrailingTextFragment> makeFragments(
+      List<({int start, int end, Offset position})?> oldGlyphs,
+      List<({int start, int end, Offset position})?> newGlyphs,
+    ) {
+      final fragments = <_InlineTrailingTextFragment>[];
+      var start = -1;
+      var end = -1;
+      Offset? from;
+      Offset? to;
+      Offset? priorOld;
+      Offset? priorNew;
+      void flush() {
+        if (start >= 0 && from != null && to != null) {
+          fragments.add(
+            _InlineTrailingTextFragment(
+              text: shiftedText.substring(start, end),
+              from: from!,
+              to: to!,
+              crossesLines: (from!.dy - to!.dy).abs() > 0.5,
+            ),
+          );
+        }
+        start = -1;
+        end = -1;
+        from = null;
+        to = null;
+        priorOld = null;
+        priorNew = null;
+      }
+
+      for (var index = 0; index < oldGlyphs.length; index++) {
+        final oldGlyph = oldGlyphs[index];
+        final newGlyph = newGlyphs[index];
+        if (oldGlyph == null || newGlyph == null) {
+          flush();
+          continue;
+        }
+        final previousOldPosition = priorOld;
+        final previousNewPosition = priorNew;
+        final lineChanged =
+            previousOldPosition != null &&
+            previousNewPosition != null &&
+            ((oldGlyph.position.dy - previousOldPosition.dy).abs() > 0.5 ||
+                (newGlyph.position.dy - previousNewPosition.dy).abs() > 0.5);
+        if (lineChanged) flush();
+        if (start < 0) {
+          start = oldGlyph.start;
+          from = oldGlyph.position;
+          to = newGlyph.position;
+        }
+        end = oldGlyph.end;
+        priorOld = oldGlyph.position;
+        priorNew = newGlyph.position;
+      }
+      flush();
+      return fragments;
+    }
+
+    final oldEditable = currentEditable();
+    if (oldEditable == null) return;
+    final oldGlyphs = glyphLayout(
+      oldEditable,
+      oldOffset,
+      _previousInlineText.length,
+    );
+    if (oldGlyphs == null || oldGlyphs.isEmpty) return;
+    final oldFragments = makeFragments(oldGlyphs, oldGlyphs);
+    if (oldFragments.isEmpty) return;
+    final hiddenStart = newOffset.clamp(0, textLength);
+    final hiddenEnd = (newOffset + shiftedText.length).clamp(0, textLength);
+    final fieldTopLeft = renderEditable.localToGlobal(
+      Offset.zero,
+      ancestor: overlayBox,
+    );
+    final fieldRect = fieldTopLeft & renderEditable.size;
+    late final AnimationController controller;
+    late final OverlayEntry entry;
+    controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 220),
+    );
+    entry = OverlayEntry(
+      builder: (context) => AnimatedBuilder(
+        animation: controller,
+        builder: (context, child) {
+          final shift = _inlineTrailingTextShift;
+          if (shift == null || !identical(shift.entry, entry)) {
+            return const SizedBox.shrink();
+          }
+          Widget textFor(_InlineTrailingTextFragment fragment, Key key) =>
+              IgnorePointer(
+                child: ExcludeSemantics(
+                  child: Text(
+                    fragment.text,
+                    key: key,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: renderEditable.text?.style?.copyWith(
+                      decoration: TextDecoration.none,
+                    ),
+                    textDirection: Directionality.of(context),
+                  ),
+                ),
+              );
+          Widget positionedText(
+            _InlineTrailingTextFragment fragment,
+            Offset position,
+            Key key, {
+            double opacity = 1,
+          }) => Positioned(
+            left: rtl ? null : position.dx - fieldRect.left,
+            right: rtl ? fieldRect.right - position.dx : null,
+            top: position.dy - fieldRect.top,
+            child: Opacity(opacity: opacity, child: textFor(fragment, key)),
+          );
+          return Positioned.fromRect(
+            rect: fieldRect,
+            child: ClipRect(
+              child: Stack(
+                children: [
+                  for (var index = 0; index < shift.fragments.length; index++)
+                    Builder(
+                      builder: (context) {
+                        final fragment = shift.fragments[index];
+                        if (fragment.crossesLines) {
+                          return Stack(
+                            children: [
+                              positionedText(
+                                fragment,
+                                fragment.from,
+                                ValueKey(
+                                  index == 0
+                                      ? 'inline-trailing-text-shift'
+                                      : 'inline-trailing-text-shift-from-$index',
+                                ),
+                                opacity: 1 - controller.value,
+                              ),
+                              positionedText(
+                                fragment,
+                                fragment.to,
+                                ValueKey(
+                                  'inline-trailing-text-shift-to-$index',
+                                ),
+                                opacity: controller.value,
+                              ),
+                            ],
+                          );
+                        }
+                        final position = Offset.lerp(
+                          fragment.from,
+                          fragment.to,
+                          controller.value,
+                        )!;
+                        return positionedText(
+                          fragment,
+                          position,
+                          ValueKey(
+                            index == 0
+                                ? 'inline-trailing-text-shift'
+                                : 'inline-trailing-text-shift-line-$index',
+                          ),
+                        );
+                      },
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    final initial = _InlineTrailingTextShift(
+      start: hiddenStart,
+      end: hiddenEnd,
+      text: shiftedText,
+      fragments: oldFragments,
+      entry: entry,
+      controller: controller,
+    );
+    final previous = _inlineTrailingTextShift;
+    if (previous != null) _finishInlineTrailingTextShift(previous);
+    _inlineTrailingTextShift = initial;
+    overlay.insert(entry);
+    setState(() {});
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !identical(_inlineTrailingTextShift, initial)) return;
+      final newEditable = currentEditable();
+      final newGlyphs = newEditable == null
+          ? null
+          : glyphLayout(newEditable, newOffset, textLength);
+      if (newGlyphs == null) {
+        _finishInlineTrailingTextShift(initial);
+        return;
+      }
+      final fragments = makeFragments(oldGlyphs, newGlyphs);
+      if (fragments.isEmpty) {
+        _finishInlineTrailingTextShift(initial);
+        return;
+      }
+      _inlineTrailingTextShift = _InlineTrailingTextShift(
+        start: initial.start,
+        end: initial.end,
+        text: initial.text,
+        fragments: fragments,
+        entry: entry,
+        controller: controller,
+      );
+      controller.forward().whenComplete(() {
+        _finishInlineTrailingTextShift(initial);
+      });
+    });
+  }
+
+  void _finishInlineTrailingTextShift(_InlineTrailingTextShift shift) {
+    if (!identical(_inlineTrailingTextShift?.entry, shift.entry)) return;
+    _inlineTrailingTextShift = null;
+    shift.controller.stop();
+    shift.entry.remove();
+    shift.entry.dispose();
+    shift.controller.dispose();
+    if (mounted) setState(() {});
+  }
+
+  void _clearInlineTrailingTextShift() {
+    final shift = _inlineTrailingTextShift;
+    if (shift == null) return;
+    _inlineTrailingTextShift = null;
+    shift.controller.stop();
+    shift.entry.remove();
+    shift.entry.dispose();
+    shift.controller.dispose();
   }
 
   void _animateInlineTokenExit(_ComposerInlineReference reference) {
@@ -1680,6 +2194,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
                               color: color,
                               fontSize: 14,
                               fontWeight: FontWeight.w500,
+                              decoration: TextDecoration.none,
                             ),
                           ),
                         ),
@@ -1802,6 +2317,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     if (oldWidget.conversationId != widget.conversationId ||
         oldWidget.assistantId != widget.assistantId) {
       _clearInlineTokenExits();
+      _clearInlineTrailingTextShift();
       _selectedSkillIds = const [];
       _selectedToolNames = const [];
       if (oldWidget.conversationId == widget.conversationId) {
@@ -2104,6 +2620,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   void dispose() {
     _invalidateFullscreenEditor();
     _clearInlineTokenExits();
+    _clearInlineTrailingTextShift();
     _dismissOwnedPanels();
     _dismissReferenceChooser(immediate: true);
     WidgetsBinding.instance.removeObserver(this);
@@ -2273,35 +2790,38 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
           hasText: hasText,
           hasAttachments: hasAttachments,
         );
-        final composerContent = AnimatedSize(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOutCubic,
-          alignment: Alignment.bottomCenter,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // ── Pending attachments row (reorderable) ──
-              _buildPendingAttachmentsRow(),
+        final reducedMotion = MediaQuery.disableAnimationsOf(context);
+        final composerContents = Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // ── Pending attachments row (reorderable) ──
+            _buildPendingAttachmentsRow(),
 
-              // Keep the safety note separate from the edit controls so the
-              // user can read it and still cancel editing from this row.
-              if (widget.editingMessageId != null &&
-                  _editWarningVisible &&
-                  !pinEditWarning)
-                _buildEditWarningPill(cs: cs, fadingOut: _editWarningFadingOut),
-              if (widget.editingMessageId != null)
-                _buildEditModeCapsule(cs: cs),
-              // ── Input row ──
-              _buildInputRow(
-                cs: cs,
-                compact: !expanded,
-                isStreaming: isStreaming,
-              ),
-              if (expanded) chipsSettingsRow,
-            ],
-          ),
+            // Keep the safety note separate from the edit controls so the
+            // user can read it and still cancel editing from this row.
+            if (widget.editingMessageId != null &&
+                _editWarningVisible &&
+                !pinEditWarning)
+              _buildEditWarningPill(cs: cs, fadingOut: _editWarningFadingOut),
+            if (widget.editingMessageId != null) _buildEditModeCapsule(cs: cs),
+            // ── Input row ──
+            _buildInputRow(
+              cs: cs,
+              compact: !expanded,
+              isStreaming: isStreaming,
+            ),
+            if (expanded) chipsSettingsRow,
+          ],
         );
+        final composerContent = reducedMotion
+            ? composerContents
+            : AnimatedSize(
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.bottomCenter,
+                child: composerContents,
+              );
 
         final composerContentViewport = shortHeightViewport
             ? SingleChildScrollView(

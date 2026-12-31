@@ -59,6 +59,7 @@ const _skills = [
 
 Widget _composerApp({
   required Brightness brightness,
+  bool disableAnimations = false,
   List<String> skillIds = const ['skill-translate', 'skill-polish'],
   List<ToolDefinition> tools = const [
     ToolDefinition(
@@ -111,8 +112,11 @@ Widget _composerApp({
       GlobalWidgetsLocalizations.delegate,
       GlobalCupertinoLocalizations.delegate,
     ],
-    builder: (context, child) =>
-        RepaintBoundary(key: _captureKey, child: child!),
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context)
+          .copyWith(disableAnimations: disableAnimations),
+      child: RepaintBoundary(key: _captureKey, child: child!),
+    ),
     home: Scaffold(
       body: Align(
         alignment: Alignment.bottomCenter,
@@ -437,6 +441,7 @@ void main() {
             },
       ),
     );
+    await tester.pumpAndSettle();
     final input = find.byType(TextField).first;
     await tester.tap(input);
     await tester.pumpAndSettle();
@@ -651,6 +656,505 @@ void main() {
       expect(exitFade, findsNothing);
     },
   );
+
+  testWidgets('removing a token moves the visible trailing text', (
+    tester,
+  ) async {
+    const text = 'left @Writing Polish tail';
+    await tester.pumpWidget(
+      _composerApp(
+        brightness: Brightness.light,
+        initialText: text,
+        initialDraftInlineReferences: const [
+          InlineMessageReference(
+            id: 'skill-polish',
+            name: 'Writing Polish',
+            skill: true,
+            start: 5,
+            end: 20,
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    final input = find.byType(TextField).first;
+    await tester.tap(input);
+    await tester.pump();
+    final controller = tester.widget<TextField>(input).controller!;
+    final editableFinder = find.descendant(
+      of: input,
+      matching: find.byElementPredicate(
+        (element) => element.renderObject is RenderEditable,
+      ),
+    );
+    final editable = tester.renderObject<RenderEditable>(editableFinder.first);
+    final oldTailCaret = editable.getLocalRectForCaret(
+      const TextPosition(offset: 20),
+    );
+    final oldTail = editable
+        .localToGlobal(Offset(oldTailCaret.left, oldTailCaret.top))
+        .dx;
+
+    controller.value = const TextEditingValue(
+      text: 'left  tail',
+      selection: TextSelection.collapsed(offset: 5),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final movingTail = find.byKey(const ValueKey('inline-trailing-text-shift'));
+    expect(movingTail, findsOneWidget);
+    final intermediateLeft = tester.getTopLeft(movingTail).dx;
+    final newTailCaret = editable.getLocalRectForCaret(
+      const TextPosition(offset: 5),
+    );
+    final newTail = editable
+        .localToGlobal(Offset(newTailCaret.left, newTailCaret.top))
+        .dx;
+    expect(intermediateLeft, lessThan(oldTail));
+    expect(intermediateLeft, greaterThan(newTail));
+
+    await tester.pump(const Duration(milliseconds: 110));
+    await tester.pump(const Duration(milliseconds: 9));
+    final overlayText = tester.renderObject<RenderParagraph>(movingTail);
+    final overlayGlyphBox = overlayText
+        .getBoxesForSelection(
+          const TextSelection(baseOffset: 1, extentOffset: 2),
+        )
+        .single;
+    final overlayGlyphLeft =
+        tester.getTopLeft(movingTail).dx + overlayGlyphBox.left;
+    await tester.pumpAndSettle();
+    expect(movingTail, findsNothing);
+    final finalEditable = tester.renderObject<RenderEditable>(
+      find
+          .byElementPredicate(
+            (element) => element.renderObject is RenderEditable,
+          )
+          .first,
+    );
+    final finalTailBox = finalEditable
+        .getBoxesForSelection(
+          const TextSelection(baseOffset: 6, extentOffset: 7),
+        )
+        .single;
+    expect(
+      finalEditable
+          .localToGlobal(Offset(finalTailBox.left, finalTailBox.top))
+          .dx,
+      closeTo(overlayGlyphLeft, 2),
+    );
+    expect(controller.text, 'left  tail');
+  });
+
+  testWidgets('a new edit interrupts the trailing-text shift', (tester) async {
+    await tester.pumpWidget(
+      _composerApp(
+        brightness: Brightness.light,
+        initialText: 'left @Writing Polish tail',
+        initialDraftInlineReferences: const [
+          InlineMessageReference(
+            id: 'skill-polish',
+            name: 'Writing Polish',
+            skill: true,
+            start: 5,
+            end: 20,
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    final input = find.byType(TextField).first;
+    await tester.tap(input);
+    await tester.pump();
+    final controller = tester.widget<TextField>(input).controller!;
+    controller.value = const TextEditingValue(
+      text: 'left  tail',
+      selection: TextSelection.collapsed(offset: 5),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(
+      find.byKey(const ValueKey('inline-trailing-text-shift')),
+      findsOneWidget,
+    );
+
+    controller.value = const TextEditingValue(
+      text: 'left finished',
+      selection: TextSelection.collapsed(offset: 13),
+    );
+    await tester.pump();
+    expect(
+      find.byKey(const ValueKey('inline-trailing-text-shift')),
+      findsNothing,
+    );
+    expect(controller.text, 'left finished');
+  });
+
+  testWidgets('removing a token moves a multiline trailing run', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _composerApp(
+        brightness: Brightness.light,
+        initialText: 'top @Writing Polish first line\nsecond line',
+        initialDraftInlineReferences: const [
+          InlineMessageReference(
+            id: 'skill-polish',
+            name: 'Writing Polish',
+            skill: true,
+            start: 4,
+            end: 19,
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    final input = find.byType(TextField).first;
+    final controller = tester.widget<TextField>(input).controller!;
+    final editableFinder = find.descendant(
+      of: input,
+      matching: find.byElementPredicate(
+        (element) => element.renderObject is RenderEditable,
+      ),
+    );
+    final editable = tester.renderObject<RenderEditable>(editableFinder.first);
+    final oldTailBox = editable
+        .getBoxesForSelection(
+          const TextSelection(baseOffset: 5, extentOffset: 6),
+        )
+        .single;
+    final oldLeft = editable
+        .localToGlobal(Offset(oldTailBox.left, oldTailBox.top))
+        .dx;
+
+    controller.value = const TextEditingValue(
+      text: 'top  first line\nsecond line',
+      selection: TextSelection.collapsed(offset: 4),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final movingRun = find.byKey(const ValueKey('inline-trailing-text-shift'));
+    expect(movingRun, findsOneWidget);
+    final movingLeft = tester.getTopLeft(movingRun).dx;
+    final newTailBox = editable
+        .getBoxesForSelection(
+          const TextSelection(baseOffset: 4, extentOffset: 5),
+        )
+        .single;
+    final newLeft = editable
+        .localToGlobal(Offset(newTailBox.left, newTailBox.top))
+        .dx;
+    expect(movingLeft, isNot(closeTo(oldLeft, 1)));
+    expect(movingLeft, isNot(closeTo(newLeft, 1)));
+    expect(
+      movingLeft,
+      inInclusiveRange(
+        oldLeft < newLeft ? oldLeft : newLeft,
+        oldLeft > newLeft ? oldLeft : newLeft,
+      ),
+    );
+    final movingSecondLine = find.byKey(
+      const ValueKey('inline-trailing-text-shift-line-1'),
+    );
+    expect(movingSecondLine, findsOneWidget);
+    final newSecondLineBox = editable
+        .getBoxesForSelection(
+          const TextSelection(baseOffset: 16, extentOffset: 17),
+        )
+        .single;
+    expect(
+      tester.getTopLeft(movingSecondLine).dx,
+      closeTo(
+        editable
+            .localToGlobal(Offset(newSecondLineBox.left, newSecondLineBox.top))
+            .dx,
+        1,
+      ),
+    );
+
+    await tester.pumpAndSettle();
+    expect(movingRun, findsNothing);
+    expect(controller.text, 'top  first line\nsecond line');
+  });
+
+  testWidgets('long wrapped suffixes crossfade between line positions', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    final suffix = List.generate(
+      100,
+      (index) => 'word$index alpha beta',
+    ).join(' ');
+    await tester.pumpWidget(
+      _composerApp(
+        brightness: Brightness.light,
+        initialText: 'Check @Writing Polish $suffix',
+        initialDraftInlineReferences: const [
+          InlineMessageReference(
+            id: 'skill-polish',
+            name: 'Writing Polish',
+            skill: true,
+            start: 6,
+            end: 21,
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    final input = find.byType(TextField).first;
+    final controller = tester.widget<TextField>(input).controller!;
+    controller.selection = const TextSelection.collapsed(offset: 6);
+    await tester.pump();
+    controller.value = TextEditingValue(
+      text: 'Check  $suffix',
+      selection: const TextSelection.collapsed(offset: 6),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    int? crossLineIndex;
+    for (var index = 0; index < 100; index++) {
+      final from = find.byKey(
+        ValueKey('inline-trailing-text-shift-from-$index'),
+      );
+      final to = find.byKey(ValueKey('inline-trailing-text-shift-to-$index'));
+      if (from.evaluate().isNotEmpty && to.evaluate().isNotEmpty) {
+        crossLineIndex = index;
+        expect(
+          (tester.getTopLeft(from).dy - tester.getTopLeft(to).dy).abs(),
+          greaterThan(1),
+        );
+        final fromOpacity = tester.widget<Opacity>(
+          find.ancestor(of: from, matching: find.byType(Opacity)).first,
+        );
+        final toOpacity = tester.widget<Opacity>(
+          find.ancestor(of: to, matching: find.byType(Opacity)).first,
+        );
+        expect(fromOpacity.opacity, greaterThan(0));
+        expect(fromOpacity.opacity, lessThan(1));
+        expect(toOpacity.opacity, greaterThan(0));
+        expect(toOpacity.opacity, lessThan(1));
+        break;
+      }
+    }
+    expect(crossLineIndex, isNotNull);
+    await tester.pumpAndSettle();
+    expect(controller.text, 'Check  $suffix');
+  });
+
+  testWidgets('keyboard reference deletion moves the following text', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _composerApp(brightness: Brightness.light, initialText: '请用处理这段话'),
+    );
+    await tester.pumpAndSettle();
+    final input = find.byType(TextField).first;
+    await tester.tap(input);
+    await tester.pump();
+    final controller = tester.widget<TextField>(input).controller!;
+    controller.value = const TextEditingValue(
+      text: '请用@处理这段话',
+      selection: TextSelection.collapsed(offset: 3),
+    );
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+
+    expect(controller.text, contains('\uFFFC'));
+    final editable = tester.renderObject<RenderEditable>(
+      find
+          .byElementPredicate(
+            (element) => element.renderObject is RenderEditable,
+          )
+          .first,
+    );
+    final oldSuffixBox = editable
+        .getBoxesForSelection(
+          TextSelection(baseOffset: 3, extentOffset: controller.text.length),
+        )
+        .first;
+    final oldSuffixLeft = editable
+        .localToGlobal(Offset(oldSuffixBox.left, oldSuffixBox.top))
+        .dx;
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(controller.text, '请用处理这段话');
+    final movingSuffix = find.byKey(
+      const ValueKey('inline-trailing-text-shift'),
+    );
+    expect(movingSuffix, findsOneWidget);
+    expect(tester.getTopLeft(movingSuffix).dx, lessThan(oldSuffixLeft));
+    await tester.pumpAndSettle();
+    expect(movingSuffix, findsNothing);
+  });
+
+  testWidgets('explicit undo and redo animate reference reflow', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _composerApp(
+        brightness: Brightness.light,
+        initialText: 'left @Writing Polish tail',
+        initialDraftInlineReferences: const [
+          InlineMessageReference(
+            id: 'skill-polish',
+            name: 'Writing Polish',
+            skill: true,
+            start: 5,
+            end: 20,
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    final input = find.byType(TextField).first;
+    await tester.tap(input);
+    await tester.pump();
+    final controller = tester.widget<TextField>(input).controller!;
+    controller.selection = const TextSelection.collapsed(offset: 5);
+    await tester.pump();
+    controller.value = const TextEditingValue(
+      text: 'left  tail',
+      selection: TextSelection.collapsed(offset: 5),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+    expect(controller.text, 'left \uFFFC tail');
+    expect(controller.selection, const TextSelection.collapsed(offset: 5));
+    await tester.pump(const Duration(milliseconds: 60));
+    final editableFinder = find.descendant(
+      of: input,
+      matching: find.byElementPredicate(
+        (element) => element.renderObject is RenderEditable,
+      ),
+    );
+    final editable = tester.renderObject<RenderEditable>(editableFinder.first);
+    final intermediateTail = editable
+        .getBoxesForSelection(
+          const TextSelection(baseOffset: 6, extentOffset: 7),
+        )
+        .single;
+    final intermediateLeft = editable
+        .localToGlobal(Offset(intermediateTail.left, intermediateTail.top))
+        .dx;
+    await tester.pumpAndSettle();
+    final finalTail = editable
+        .getBoxesForSelection(
+          const TextSelection(baseOffset: 6, extentOffset: 7),
+        )
+        .single;
+    final finalLeft = editable
+        .localToGlobal(Offset(finalTail.left, finalTail.top))
+        .dx;
+    expect(intermediateLeft, isNot(closeTo(finalLeft, 1)));
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyY);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+    expect(controller.text, 'left  tail');
+    expect(controller.selection, const TextSelection.collapsed(offset: 5));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      find.byKey(const ValueKey('inline-trailing-text-shift')),
+      findsOneWidget,
+    );
+    await tester.pumpAndSettle();
+    expect(controller.text, 'left  tail');
+  });
+
+  testWidgets('inserting a token moves the visible trailing text', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _composerApp(brightness: Brightness.light, initialText: 'start @ tail'),
+    );
+    await tester.pumpAndSettle();
+    final input = find.byType(TextField).first;
+    final controller = tester.widget<TextField>(input).controller!;
+    await tester.tap(input);
+    controller.selection = const TextSelection.collapsed(offset: 7);
+    await tester.pump();
+    await tester.pumpAndSettle();
+    final editable = tester.renderObject<RenderEditable>(
+      find
+          .byElementPredicate(
+            (element) => element.renderObject is RenderEditable,
+          )
+          .first,
+    );
+    final oldTailBox = editable
+        .getBoxesForSelection(
+          const TextSelection(baseOffset: 7, extentOffset: 8),
+        )
+        .single;
+    final oldTail = editable
+        .localToGlobal(Offset(oldTailBox.left, oldTailBox.top))
+        .dx;
+
+    await tester.tap(find.text('Writing Polish'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(controller.text, 'start \uFFFC tail');
+    final currentEditable = tester.renderObject<RenderEditable>(
+      find
+          .byElementPredicate(
+            (element) => element.renderObject is RenderEditable,
+          )
+          .first,
+    );
+    final newTailBox = currentEditable
+        .getBoxesForSelection(
+          const TextSelection(baseOffset: 7, extentOffset: 12),
+        )
+        .first;
+    final newTailLeft = currentEditable
+        .localToGlobal(Offset(newTailBox.left, newTailBox.top))
+        .dx;
+    await tester.pumpAndSettle();
+    final finalEditable = tester.renderObject<RenderEditable>(
+      find
+          .byElementPredicate(
+            (element) => element.renderObject is RenderEditable,
+          )
+          .first,
+    );
+    final finalTailBox = finalEditable
+        .getBoxesForSelection(
+          const TextSelection(baseOffset: 7, extentOffset: 12),
+        )
+        .first;
+    final finalTailLeft = finalEditable
+        .localToGlobal(Offset(finalTailBox.left, finalTailBox.top))
+        .dx;
+    expect(finalTailLeft, isNot(closeTo(oldTail, 1)));
+    expect(newTailLeft, isNot(closeTo(finalTailLeft, 1)));
+    expect(
+      newTailLeft,
+      inInclusiveRange(
+        oldTail < finalTailLeft ? oldTail : finalTailLeft,
+        oldTail > finalTailLeft ? oldTail : finalTailLeft,
+      ),
+    );
+  });
 
   testWidgets('deleting a selection removes its text and every mention', (
     tester,
