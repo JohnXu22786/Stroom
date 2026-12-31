@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
 
 import '../services/directory_mode.dart';
 import '../services/task_references.dart';
@@ -118,6 +119,11 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
             : configured;
   }
 
+  bool get _hasOverwriteIntent =>
+      widget.isOverwrite ||
+      widget.replaceRecordId != null ||
+      widget.retryTask?.replaceRecordId != null;
+
   bool get _keepsOriginalOverwriteTarget {
     final replaceRecordId = _replaceRecordId;
     if (replaceRecordId == null) return false;
@@ -128,6 +134,9 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
         _saveFolder == _overwriteFolder &&
         _requestedOutputFormat.toLowerCase() == extension.toLowerCase();
   }
+
+  bool get _isActualOverwrite =>
+      _hasOverwriteIntent && _keepsOriginalOverwriteTarget;
 
   /// 重试任务预设的模型 ID。provider 异步加载完成前，_refreshModels
   /// 可能先以空条目集运行 —— 保留该 ID 以便加载完成后仍能匹配到
@@ -516,11 +525,11 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
             customParams: customParams,
             trimPreset: trimPreset,
             folder: _saveFolder,
-            replaceVersion: _keepsOriginalOverwriteTarget
+            replaceVersion: _isActualOverwrite
                 ? widget.replaceVersion ?? widget.retryTask?.replaceVersion
                 : null,
             replaceRecordId:
-                _keepsOriginalOverwriteTarget ? _replaceRecordId : null,
+                _isActualOverwrite ? _replaceRecordId : null,
           );
     }
 
@@ -579,8 +588,8 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // 覆盖提示横幅
-                  if (widget.isOverwrite) _buildOverwriteBanner(),
-                  if (widget.isOverwrite) const SizedBox(height: 16),
+                  if (_hasOverwriteIntent) _buildOverwriteBanner(),
+                  if (_hasOverwriteIntent) const SizedBox(height: 16),
 
                   // 标题 + 文本输入区域（合并）
                   _buildCombinedInputSection(),
@@ -852,28 +861,32 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
 
   Widget _buildOverwriteBanner() {
     final l10n = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
+    final isOverwrite = _isActualOverwrite;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.orange.withValues(alpha: 0.1),
-        border: Border.all(color: Colors.orange.shade300),
+        color: isOverwrite
+            ? Colors.orange.withValues(alpha: 0.1)
+            : cs.surfaceContainerHigh,
+        border: Border.all(
+          color: isOverwrite ? Colors.orange.shade300 : cs.outlineVariant,
+        ),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
         children: [
           Icon(
-            Icons.warning_amber_rounded,
+            isOverwrite ? Icons.warning_amber_rounded : Icons.info_outline,
             size: 20,
-            color: Colors.orange[700],
+            color: isOverwrite ? Colors.orange[700] : cs.onSurfaceVariant,
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              _keepsOriginalOverwriteTarget
-                  ? l10n.ttsRegenerateOverwrite
-                  : _filePathPreview(),
+              isOverwrite ? l10n.ttsRegenerateOverwrite : _filePathPreview(),
               style: TextStyle(
-                color: Colors.orange[800],
+                color: isOverwrite ? Colors.orange[800] : cs.onSurfaceVariant,
                 fontWeight: FontWeight.w500,
                 fontSize: 13,
               ),
@@ -1621,6 +1634,15 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
   /// 文件夹为应用内音频库（tts_audio）中的 manifest 分组路径。
   String _filePathPreview() {
     final l10n = AppLocalizations.of(context)!;
+    final overwriteTarget = _isActualOverwrite ? _replaceRecordId : null;
+    if (overwriteTarget != null) {
+      final targetFolder = p.posix.dirname(overwriteTarget);
+      return l10n.ttsSaveAs(
+        targetFolder == '.' ? l10n.rootFolder : targetFolder,
+        p.posix.basenameWithoutExtension(overwriteTarget),
+        p.posix.extension(overwriteTarget).replaceFirst('.', ''),
+      );
+    }
     final folder = _saveFolder.isEmpty ? l10n.rootFolder : _saveFolder;
     final title = _titleController.text.trim();
     final text = _textController.text.trim();

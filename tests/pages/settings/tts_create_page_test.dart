@@ -1012,6 +1012,97 @@ void main() {
     });
   });
 
+  group('TTSCreatePage - retry overwrite intent', () {
+    testWidgets('retry keeps matching overwrite target and submission version', (
+      tester,
+    ) async {
+      final retry = _retryTask(folder: 'recordings').copyWith(
+        replaceRecordId: 'recordings/任务.wav',
+        replaceVersion: 'audio|source',
+      );
+      await tester.pumpWidget(_buildTestApp(
+        entries: [_createTtsEntry(withModels: true)],
+        retry: retry,
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.text('重新生成后将覆盖原音频文件。'), findsOneWidget);
+      await tester.tap(find.text('生成录音'));
+      await tester.pump();
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(TTSCreatePage)),
+      );
+      final task = container.read(taskListProvider).single;
+      expect(task.replaceRecordId, retry.replaceRecordId);
+      expect(task.replaceVersion, retry.replaceVersion);
+    });
+
+    testWidgets('overwrite preview shows the exact replacement target', (
+      tester,
+    ) async {
+      final retry = _retryTask(folder: 'recordings').copyWith(
+        replaceRecordId: 'recordings/existing-name.wav',
+        replaceVersion: 'audio|source',
+      );
+      await tester.pumpWidget(_buildTestApp(
+        entries: [_createTtsEntry(withModels: true)],
+        retry: retry,
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.text('将保存为: recordings/existing-name.wav'), findsOneWidget);
+    });
+
+    testWidgets('overwrite preview follows a folder move', (tester) async {
+      DirectoryMode.enabled = true;
+      DirectoryMode.unified = true;
+      addTearDown(() {
+        DirectoryMode.enabled = false;
+        DirectoryMode.unified = false;
+      });
+      final retry = _retryTask(folder: 'old').copyWith(
+        replaceRecordId: 'old/existing-name.wav',
+        replaceVersion: 'audio|source',
+      );
+      await tester.pumpWidget(_buildTestApp(
+        entries: [_createTtsEntry(withModels: true)],
+        retry: retry,
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('将保存为: old/existing-name.wav'), findsOneWidget);
+
+      await DirectoryMode.change('tts_audio', 'old', 'new', () async {});
+      await tester.pumpAndSettle();
+
+      expect(find.text('将保存为: new/existing-name.wav'), findsOneWidget);
+    });
+
+    testWidgets('retry changing title removes overwrite warning and target', (
+      tester,
+    ) async {
+      final retry = _retryTask().copyWith(
+        replaceRecordId: '任务.wav',
+        replaceVersion: 'audio|source',
+      );
+      await tester.pumpWidget(_buildTestApp(
+        entries: [_createTtsEntry(withModels: true)],
+        retry: retry,
+      ));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).at(0), '新的录音');
+      await tester.pump();
+
+      expect(find.text('重新生成后将覆盖原音频文件。'), findsNothing);
+      expect(find.textContaining('新的录音.wav'), findsNWidgets(2));
+      await tester.tap(find.text('生成录音'));
+      await tester.pump();
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(TTSCreatePage)),
+      );
+      expect(container.read(taskListProvider).single.replaceRecordId, isNull);
+    });
+  });
+
   group('TTSCreatePage - file path preview', () {
     testWidgets('shows full save path preview when text is entered', (
       tester,
