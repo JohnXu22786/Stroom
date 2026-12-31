@@ -38,7 +38,7 @@ void main() {
     addTearDown(() => server.close(force: true));
     server.listen((request) async {
       expect(request.method, 'GET');
-      expect(request.uri.path, '/v1/models');
+      expect(request.uri.path, '/proxy/v1/models');
       expect(
         request.headers.value(HttpHeaders.authorizationHeader),
         'Bearer test-key',
@@ -51,7 +51,7 @@ void main() {
       config: ProviderConfigItem(
         providerName: 'ASR fixture',
         host:
-            'http://${server.address.address}:${server.port}/v1/audio/transcriptions',
+            'http://${server.address.address}:${server.port}/proxy/v1/audio/transcriptions',
       ),
       apiKey: 'test-key',
       testContent: '{"method":"GET","path":"/models"}',

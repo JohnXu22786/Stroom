@@ -63,16 +63,18 @@ class ConnectivityTestService {
           localizations,
         );
       }
-      final version = endpoint.pathSegments
-          .firstWhere(
-            (segment) => RegExp(r'^v[0-9]+$').hasMatch(segment),
-            orElse: () => 'v1',
+      // Keep reverse-proxy prefixes and remove only the operation suffix.
+      final basePath = endpoint.path
+          .replaceFirst(RegExp(r'/+$'), '')
+          .replaceFirst(
+            RegExp(r'/(?:audio/(?:speech|transcriptions)|chat/completions|responses|models)$'),
+            '',
           );
       final url = Uri(
         scheme: endpoint.scheme,
         host: endpoint.host,
         port: endpoint.hasPort ? endpoint.port : null,
-        path: '/$version/models',
+        path: basePath.isEmpty ? '/v1/models' : '$basePath/models',
       );
       final response = await (dio ?? Dio(
         BaseOptions(
