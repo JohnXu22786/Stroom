@@ -322,7 +322,7 @@ jobs:
   # Manual fallback: build both macOS targets in one job so the release can
   # use the Intel runner pool when Apple Silicon runners are capacity-limited.
   macos-intel-fallback:
-    if: ${{ github.event_name == 'workflow_dispatch' }}
+    if: ${{ always() && github.event_name == 'workflow_dispatch' }}
     needs: prepare-version
     runs-on: ${{ inputs.macos_runner }}
     steps:
