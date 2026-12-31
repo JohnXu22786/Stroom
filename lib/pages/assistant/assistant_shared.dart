@@ -170,6 +170,8 @@ class AssistantEditorFields extends StatelessWidget {
   final Set<String> lockedSkillIds;
   final String? assistantName;
   final ValueChanged<List<String>>? onSkillIdsChanged;
+  final Future<Set<String>?> Function()? onOpenGlobalSkillSettings;
+  final int? effectiveSkillCount;
   final String? defaultModelSummary;
   final String? toolsSummary;
   final VoidCallback? onDefaultsTap;
@@ -191,6 +193,8 @@ class AssistantEditorFields extends StatelessWidget {
     this.lockedSkillIds = const {},
     this.assistantName,
     this.onSkillIdsChanged,
+    this.onOpenGlobalSkillSettings,
+    this.effectiveSkillCount,
     this.defaultModelSummary,
     this.toolsSummary,
     this.onDefaultsTap,
@@ -339,12 +343,12 @@ class AssistantEditorFields extends StatelessWidget {
                               title: Text(AppLocalizations.of(context)!
                                   .assistantSkillsTitle),
                               subtitle: Text(
-                                skillIds.isEmpty
+                                (effectiveSkillCount ?? skillIds.length) == 0
                                     ? AppLocalizations.of(context)!
                                         .assistantNoDefault
                                     : AppLocalizations.of(context)!
                                         .assistantSelectedSkillCount(
-                                        '${skillIds.length}',
+                                        '${effectiveSkillCount ?? skillIds.length}',
                                       ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -356,9 +360,12 @@ class AssistantEditorFields extends StatelessWidget {
                                   skillIds,
                                   lockedIds: lockedSkillIds,
                                   assistantName:
-                                      assistantName ??
-                                      nameController.text.trim(),
+                                      assistantName?.trim().isNotEmpty == true
+                                          ? assistantName!.trim()
+                                          : nameController.text.trim(),
                                   assistantEmoji: selectedEmoji,
+                                  onOpenGlobalSettings:
+                                      onOpenGlobalSkillSettings,
                                 );
                                 if (selected != null) {
                                   onSkillIdsChanged!(selected);

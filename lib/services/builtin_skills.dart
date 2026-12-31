@@ -8,6 +8,7 @@ const _chemicalStructure = LocalSkill(
   name: 'Chemical Structure Drawing',
   description: 'Use for molecular structures, skeletal formulas, rings, stereochemistry or reaction mechanisms with structures (e.g. draw aspirin). Skip for plain formulas and equations (e.g. balance ethanol combustion).',
   body: '',
+  defaultAllAssistants: true,
 );
 
 const _drawingInstructions = r'''

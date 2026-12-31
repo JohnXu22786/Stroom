@@ -7,6 +7,7 @@ import 'http_tool_service.dart';
 import 'todo_tool_service.dart';
 import 'web_search_service.dart';
 import 'skill_tool_service.dart';
+import 'builtin_skills.dart';
 
 bool assistantAllowsTool(
   Assistant? assistant,
@@ -50,10 +51,18 @@ AssistantSkillSelection reconcileAssistantSkillSelection({
   final skillsById = {for (final skill in skills) skill.id: skill};
   final selectedIds = selectedSkillIds.toSet();
   final nextSkillIds = <String>{
-    ...assistant.skillIds.where(lockedSkillIds.contains),
+    ...assistant.skillIds.where(
+      (id) =>
+          lockedSkillIds.contains(id) &&
+          !BuiltinSkills.contains(id) &&
+          skillsById[id]?.defaultAllAssistants != true,
+    ),
   };
   for (final id in selectedIds) {
-    if (skillsById[id]?.defaultAllAssistants != true) nextSkillIds.add(id);
+    if (!BuiltinSkills.contains(id) &&
+        skillsById[id]?.defaultAllAssistants != true) {
+      nextSkillIds.add(id);
+    }
   }
 
   final deniedSkillIds = Set<String>.from(assistant.deniedSkillIds);

@@ -11,6 +11,8 @@ import '../../models/local_skill.dart';
 import '../../providers/assistant_provider.dart';
 import '../../services/skill_library.dart';
 import '../../services/skill_tool_service.dart';
+import '../../services/builtin_skills.dart';
+import '../../services/capability_permissions.dart';
 import '../../widgets/constrained_text.dart';
 
 /// Selects the local skills enabled for one assistant.
@@ -22,6 +24,7 @@ class SkillPicker {
     Set<String>? lockedIds,
     String? assistantName,
     String? assistantEmoji,
+    Future<Set<String>?> Function()? onOpenGlobalSettings,
   }) => showDialog<List<String>>(
     context: context,
     barrierDismissible: false,
@@ -31,6 +34,7 @@ class SkillPicker {
       lockedIds: lockedIds,
       assistantName: assistantName,
       assistantEmoji: assistantEmoji,
+      onOpenGlobalSettings: onOpenGlobalSettings,
     ),
   );
 
@@ -64,12 +68,14 @@ class _SkillPickerDialog extends StatefulWidget {
   final Set<String>? lockedIds;
   final String? assistantName;
   final String? assistantEmoji;
+  final Future<Set<String>?> Function()? onOpenGlobalSettings;
   const _SkillPickerDialog({
     required this.initialIds,
     this.allowedIds,
     this.lockedIds,
     this.assistantName,
     this.assistantEmoji,
+    this.onOpenGlobalSettings,
   });
 
   @override
@@ -84,12 +90,16 @@ class _SkillPickerDialogState extends State<_SkillPickerDialog> {
       )
       .toSet();
   List<LocalSkill> _skills = const [];
+  CapabilityPermissions _permissions = const CapabilityPermissions();
+  late Set<String> _lockedIds;
   bool _loading = true;
+  bool _hasLoadedInventory = false;
   String? _error;
 
   @override
   void initState() {
     super.initState();
+    _lockedIds = Set<String>.from(widget.lockedIds ?? const {});
     _load();
   }
 
@@ -101,14 +111,38 @@ class _SkillPickerDialogState extends State<_SkillPickerDialog> {
 
   Future<void> _load() async {
     try {
-      // The assistant editor binds local IDs only. Built-in access is managed
-      // in Capabilities. The composer passes the actual permission set.
-      final skills = widget.allowedIds == null
-          ? await SkillLibrary.instance.list()
-          : await SkillToolService.availableSkills();
+      // Both assistant editors and the composer use the registered built-ins;
+      // the composer additionally limits rows to the current allowed IDs.
+      final results = await Future.wait<Object>([
+        widget.allowedIds == null
+            ? SkillLibrary.instance.list()
+            : SkillToolService.availableSkills(),
+        CapabilityPermissionStore.instance.read(),
+      ]);
+      final skills = results[0] as List<LocalSkill>;
       if (!mounted) return;
       setState(() {
-        _skills = skills;
+        final previousIds = _skills.map((skill) => skill.id).toSet();
+        _skills = [
+          ...BuiltinSkills.listings,
+          ...skills.where((skill) => !BuiltinSkills.contains(skill.id)),
+        ];
+        // A newly created default-all skill should join this assistant's draft
+        // when returning from Manage. Do not apply this on the initial load:
+        // that would erase a saved per-assistant opt-out.
+        if (_hasLoadedInventory && widget.assistantName != null) {
+          _selected.addAll(
+            _skills
+                .where(
+                  (skill) =>
+                      skill.defaultAllAssistants &&
+                      !previousIds.contains(skill.id),
+                )
+                .map((skill) => skill.id),
+          );
+        }
+        _hasLoadedInventory = true;
+        _permissions = results[1] as CapabilityPermissions;
         _loading = false;
         _error = null;
       });
@@ -135,6 +169,70 @@ class _SkillPickerDialogState extends State<_SkillPickerDialog> {
     }
   }
 
+  bool _isGloballyAvailable(LocalSkill skill) =>
+      _permissions.allowsSkill(skill.id);
+
+  int get _effectiveSelectedCount => _selected
+      .where(
+        (id) =>
+            _permissions.allowsSkill(id) &&
+            _skills.any((skill) => skill.id == id) &&
+            (widget.allowedIds == null || widget.allowedIds!.contains(id)),
+      )
+      .length;
+
+  Widget _skillGroup(List<Widget> tiles, ThemeData theme) => Material(
+    color: theme.colorScheme.surfaceContainerLow,
+    borderRadius: BorderRadius.circular(16),
+    clipBehavior: Clip.antiAlias,
+    child: Column(
+      children: [
+        for (var index = 0; index < tiles.length; index++) ...[
+          if (index > 0) const Divider(height: 1, indent: 16, endIndent: 16),
+          tiles[index],
+        ],
+      ],
+    ),
+  );
+
+  Widget _skillTile(LocalSkill skill, AppLocalizations l10n) {
+    final selected = _selected.contains(skill.id);
+    final globallyAvailable = _isGloballyAvailable(skill);
+    final subtitle = BuiltinSkills.contains(skill.id)
+        ? !globallyAvailable
+              ? l10n.capabilitiesDisabledGlobally
+              : selected
+              ? l10n.capabilitiesAssistantFollowGlobal
+              : l10n.capabilitiesAssistantDisabled
+        : skill.description;
+    final locked = !globallyAvailable || _lockedIds.contains(skill.id);
+    return SwitchListTile(
+      value: selected && globallyAvailable,
+      onChanged: locked
+          ? null
+          : (value) => setState(() {
+              if (value) {
+                _selected.add(skill.id);
+              } else {
+                _selected.remove(skill.id);
+              }
+            }),
+      title: Text(skill.name),
+      subtitle: subtitle.isEmpty
+          ? null
+          : ConstrainedText(subtitle, maxLines: 2),
+      controlAffinity: ListTileControlAffinity.trailing,
+    );
+  }
+
+  Future<void> _openGlobalSettings() async {
+    final refreshedLockedIds = await widget.onOpenGlobalSettings?.call();
+    await _load();
+    if (refreshedLockedIds != null && mounted) {
+      setState(() => _lockedIds = refreshedLockedIds);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -150,18 +248,28 @@ class _SkillPickerDialogState extends State<_SkillPickerDialog> {
                   skill.description.toLowerCase().contains(query)),
         )
         .toList();
+    final builtinSkills = visible
+        .where((skill) => BuiltinSkills.contains(skill.id))
+        .toList();
+    final customSkills = visible
+        .where((skill) => !BuiltinSkills.contains(skill.id))
+        .toList();
     final missingIds = _selected
         .where((id) => !_skills.any((skill) => skill.id == id))
         .toList();
     final narrow = MediaQuery.sizeOf(context).width < 648;
     final size = MediaQuery.sizeOf(context);
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
     final dialogContent = SafeArea(
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 600),
           child: SizedBox(
             width: narrow ? double.infinity : 600,
-            height: (size.height - (narrow ? 48 : 96)).clamp(320, 760),
+            height: (size.height - (narrow ? keyboardInset + 48 : 96)).clamp(
+              0.0,
+              760.0,
+            ),
             child: Padding(
               padding: EdgeInsets.symmetric(horizontal: narrow ? 20 : 28),
               child: Column(
@@ -220,7 +328,9 @@ class _SkillPickerDialogState extends State<_SkillPickerDialog> {
                                     maxLines: 1,
                                   ),
                                   ConstrainedText(
-                                    l10n.skillPickerSelected(_selected.length),
+                                    l10n.skillPickerSelected(
+                                      _effectiveSelectedCount,
+                                    ),
                                     maxLines: 1,
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       color: theme.colorScheme.onSurfaceVariant,
@@ -271,16 +381,28 @@ class _SkillPickerDialogState extends State<_SkillPickerDialog> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text(
-                      widget.allowedIds == null
-                          ? l10n.capabilitiesMySkillsSection
-                          : l10n.capabilitiesSkillsTab,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        color: theme.colorScheme.primary,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          builtinSkills.isNotEmpty
+                              ? l10n.capabilitiesBuiltInSection
+                              : l10n.capabilitiesMySkillsSection,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: theme.colorScheme.primary,
+                          ),
+                        ),
                       ),
-                    ),
+                      if (widget.onOpenGlobalSettings != null &&
+                          BuiltinSkills.listings.any(
+                            (skill) => !_permissions.allowsSkill(skill.id),
+                          ))
+                        TextButton.icon(
+                          onPressed: _openGlobalSettings,
+                          icon: const Icon(Icons.settings_outlined),
+                          label: Text(l10n.capabilitiesSettingsTitle),
+                        ),
+                    ],
                   ),
                   const SizedBox(height: 4),
                   Expanded(
@@ -314,93 +436,53 @@ class _SkillPickerDialogState extends State<_SkillPickerDialog> {
                         : ListView(
                             padding: const EdgeInsets.only(bottom: 20),
                             children: [
-                              Material(
-                                color: theme.colorScheme.surfaceContainerLow,
-                                borderRadius: BorderRadius.circular(16),
-                                clipBehavior: Clip.antiAlias,
-                                child: Column(
-                                  children: [
-                                    for (
-                                      var index = 0;
-                                      index <
-                                          visible.length + missingIds.length;
-                                      index++
-                                    ) ...[
-                                      if (index > 0)
-                                        const Divider(
-                                          height: 1,
-                                          indent: 16,
-                                          endIndent: 16,
-                                        ),
-                                      if (index < missingIds.length)
-                                        SwitchListTile(
-                                          value: true,
-                                          title: Text(
-                                            l10n.skillUnavailable(
-                                              missingIds[index],
-                                            ),
+                              if (builtinSkills.isNotEmpty)
+                                _skillGroup([
+                                  for (final skill in builtinSkills)
+                                    _skillTile(skill, l10n),
+                                ], theme),
+                              if (builtinSkills.isNotEmpty &&
+                                  (customSkills.isNotEmpty ||
+                                      missingIds.isNotEmpty))
+                                Padding(
+                                  padding: const EdgeInsetsDirectional.fromSTEB(
+                                    4,
+                                    16,
+                                    4,
+                                    4,
+                                  ),
+                                  child: Align(
+                                    alignment: AlignmentDirectional.centerStart,
+                                    child: Text(
+                                      l10n.capabilitiesMySkillsSection,
+                                      style: theme.textTheme.titleSmall
+                                          ?.copyWith(
+                                            color: theme.colorScheme.primary,
                                           ),
-                                          subtitle: Text(
-                                            l10n.skillPickerMissingHelp,
-                                          ),
-                                          onChanged:
-                                              widget.lockedIds?.contains(
-                                                    missingIds[index],
-                                                  ) ==
-                                                  true
-                                              ? null
-                                              : (_) => setState(
-                                                  () => _selected.remove(
-                                                    missingIds[index],
-                                                  ),
-                                                ),
-                                          controlAffinity:
-                                              ListTileControlAffinity.trailing,
-                                        )
-                                      else
-                                        Builder(
-                                          builder: (_) {
-                                            final skill =
-                                                visible[index -
-                                                    missingIds.length];
-                                            final selected = _selected.contains(
-                                              skill.id,
-                                            );
-                                            return SwitchListTile(
-                                              value: selected,
-                                              onChanged:
-                                                  widget.lockedIds?.contains(
-                                                        skill.id,
-                                                      ) ==
-                                                      true
-                                                  ? null
-                                                  : (value) => setState(() {
-                                                      if (value) {
-                                                        _selected.add(skill.id);
-                                                      } else {
-                                                        _selected.remove(
-                                                          skill.id,
-                                                        );
-                                                      }
-                                                    }),
-                                              title: Text(skill.name),
-                                              subtitle:
-                                                  skill.description.isEmpty
-                                                  ? null
-                                                  : ConstrainedText(
-                                                      skill.description,
-                                                      maxLines: 2,
-                                                    ),
-                                              controlAffinity:
-                                                  ListTileControlAffinity
-                                                      .trailing,
-                                            );
-                                          },
-                                        ),
-                                    ],
-                                  ],
+                                    ),
+                                  ),
                                 ),
-                              ),
+                              if (customSkills.isNotEmpty ||
+                                  missingIds.isNotEmpty)
+                                _skillGroup([
+                                  for (final id in missingIds)
+                                    SwitchListTile(
+                                      value: true,
+                                      title: Text(l10n.skillUnavailable(id)),
+                                      subtitle: Text(
+                                        l10n.skillPickerMissingHelp,
+                                      ),
+                                      onChanged: _lockedIds.contains(id)
+                                          ? null
+                                          : (_) => setState(
+                                              () => _selected.remove(id),
+                                            ),
+                                      controlAffinity:
+                                          ListTileControlAffinity.trailing,
+                                    ),
+                                  for (final skill in customSkills)
+                                    _skillTile(skill, l10n),
+                                ], theme),
                             ],
                           ),
                   ),
@@ -505,7 +587,15 @@ class _CreateSkillDialogState extends State<_CreateSkillDialog> {
     final narrow = MediaQuery.sizeOf(context).width < 608;
     final size = MediaQuery.sizeOf(context);
     return Dialog(
-      constraints: BoxConstraints(maxWidth: 560, maxHeight: size.height),
+      constraints: BoxConstraints(
+        maxWidth: 560,
+        maxHeight: narrow
+            ? (size.height - MediaQuery.viewInsetsOf(context).bottom).clamp(
+                0.0,
+                size.height,
+              )
+            : size.height,
+      ),
       insetPadding: narrow
           ? EdgeInsets.zero
           : const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
@@ -520,7 +610,7 @@ class _CreateSkillDialogState extends State<_CreateSkillDialog> {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
               child: Column(
-                mainAxisSize: MainAxisSize.min,
+                mainAxisSize: narrow ? MainAxisSize.max : MainAxisSize.min,
                 children: [
                   Row(
                     children: [
@@ -541,6 +631,7 @@ class _CreateSkillDialogState extends State<_CreateSkillDialog> {
                     ],
                   ),
                   Flexible(
+                    fit: narrow ? FlexFit.tight : FlexFit.loose,
                     child: SingleChildScrollView(
                       child: Column(
                         children: [
@@ -659,7 +750,9 @@ class _ManageSkillsDialog extends ConsumerStatefulWidget {
 }
 
 class _ManageSkillsDialogState extends ConsumerState<_ManageSkillsDialog> {
-  late List<LocalSkill> _skills = widget.skills;
+  late List<LocalSkill> _skills = widget.skills
+      .where((skill) => !BuiltinSkills.contains(skill.id))
+      .toList();
   final _search = TextEditingController();
   bool _busy = false;
 
