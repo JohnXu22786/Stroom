@@ -228,6 +228,14 @@ class _MediaProviderConfigEditorPageState
                 }
               : {},
         );
+    if (widget.providerType == 'asr') {
+      _initialConfig.typeConfig = {
+        'chunking': 'silence',
+        'compression': 'flac',
+        'fallbackMethod': 'all',
+        ..._initialConfig.typeConfig,
+      };
+    }
     _credentialConnector = _storedConnector(_initialConfig);
     _endpointType = widget.providerType == 'ocr'
         ? _initialOcrProtocol

@@ -478,7 +478,17 @@ class ChatAdapter {
       }
     }
 
-    if (_hasConfiguredAssistantModelReference(assistant)) return null;
+    final explicitAssistantModelId =
+        assistant?.modelId?.trim().isNotEmpty == true
+            ? assistant!.modelId
+            : assistant?.defaultModelId;
+    if (explicitAssistantModelId != null &&
+        llmModelGroupMemberReferenceForModelId(explicitAssistantModelId) !=
+            null) {
+      // A stable gateway group reference is explicit. If that group was
+      // removed or became ambiguous, never route it to another supplier.
+      return null;
+    }
 
     // Fallback: the global cached model (requires the adapter to have
     // been configured — e.g. the chat page opened this session).
@@ -635,6 +645,14 @@ class ChatAdapter {
                     pair.$2.id == groupReference.localModelId,
               )
               .toList(growable: false);
+      if (groupReference != null) {
+        if (stableGroupMatches.length == 1) return stableGroupMatches.single;
+        if (stableGroupMatches.length > 1) {
+          final byName = stableGroupMatches.where(matchesDisplayName).toList();
+          return byName.length == 1 ? byName.single : null;
+        }
+        return null;
+      }
       final preferred = hasProvider
           ? providerMatches.isNotEmpty
               ? providerMatches
@@ -643,7 +661,7 @@ class ChatAdapter {
       if (preferred.length == 1) return preferred.single;
       if (preferred.length > 1) {
         final byName = preferred.where(matchesDisplayName).toList();
-        return byName.length == 1 ? byName.single : null;
+        return byName.length == 1 ? byName.single : preferred.first;
       }
       // A saved stable ID is authoritative. Display-name lookup remains for
       // legacy references that never stored an ID, not as a replacement when
@@ -726,11 +744,10 @@ class ChatAdapter {
         endpointType,
         convId: convId,
       );
-    } else if ((modelId == null || modelId.isEmpty) &&
-        (modelDisplayName == null || modelDisplayName.isEmpty)) {
-      svc = createTransientService(convId: convId);
     } else {
-      return null;
+      // Internal title/compaction tasks follow the active chat model when a
+      // saved assistant reference is absent or no longer resolves.
+      svc = createTransientService(convId: convId);
     }
     if (svc == null) return null;
     if (convId != null && convId.isNotEmpty) {
@@ -1349,13 +1366,12 @@ AvailableModel? resolveModelRef({
 }) {
   AvailableModel? selectUnique(Iterable<AvailableModel> candidates) {
     final matches = candidates.toList(growable: false);
-    if (matches.length == 1) return matches.single;
-    if (matches.length < 2 || displayName == null || displayName.isEmpty) {
-      return null;
+    if (matches.isEmpty) return null;
+    if (displayName != null && displayName.isNotEmpty) {
+      final named = matches.where((model) => model.displayName == displayName);
+      if (named.isNotEmpty) return named.first;
     }
-    final named =
-        matches.where((model) => model.displayName == displayName).toList();
-    return named.length == 1 ? named.single : null;
+    return matches.first;
   }
 
   final id = modelId;
@@ -1387,7 +1403,6 @@ AvailableModel? resolveModelRef({
         return selectUnique(models.where(
             (m) => m.modelId == id && m.providerConfigId == member.groupId));
       }
-      return null;
     }
     return selectUnique(models.where((m) => m.modelId == id));
   }

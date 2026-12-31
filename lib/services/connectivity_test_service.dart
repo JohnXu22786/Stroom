@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb, visibleForTesting;
 import 'package:flutter/widgets.dart' show Locale;
-import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/app_localizations.dart';
@@ -31,9 +31,8 @@ class ConnectivityTestResult {
 
 /// Runs safe, user-configurable connectivity probes for the MCP tools page.
 class ConnectivityTestService {
-  /// Sends a read-only model-catalog request to the endpoint's versioned API
-  /// root. Media providers use different request bodies, so this keeps tests
-  /// side-effect free and avoids generating audio, uploading files, or OCR.
+  /// Probes the read-only model catalog without sending media or generating
+  /// speech. The configured API key may be supplied from a linked credential.
   static Future<ConnectivityTestResult> runMediaProviderTest({
     required ProviderConfigItem config,
     required String apiKey,
@@ -63,7 +62,6 @@ class ConnectivityTestService {
           localizations,
         );
       }
-      // Keep reverse-proxy prefixes and remove only the operation suffix.
       final basePath = endpoint.path
           .replaceFirst(RegExp(r'/+$'), '')
           .replaceFirst(
@@ -303,10 +301,7 @@ class ConnectivityTestService {
                   : Map<String, dynamic>.from(rawParams as Map),
             )
             .timeout(const Duration(seconds: 35));
-        final names = tools.map((tool) => tool.name).take(12).join(', ');
-        final suffix = tools.length > 12
-            ? localizations.connectivityTestRemainingToolsOmitted
-            : '';
+        final names = tools.map((tool) => tool.name).join(', ');
         return _finish(
           stopwatch,
           true,
@@ -314,7 +309,7 @@ class ConnectivityTestService {
           localizations.connectivityTestMcpSuccessDetails(
             tools.length,
             names.isEmpty ? '' : localizations.connectivityTestToolNames(names),
-            suffix,
+            '',
           ),
           localizations,
         );
@@ -400,31 +395,12 @@ class ConnectivityTestService {
     AppLocalizations localizations,
   ) {
     stopwatch.stop();
-    const maxDetailsLength = 4000;
-    final visibleDetails = details.length <= maxDetailsLength
-        ? details
-        : '${details.substring(
-            0,
-            _splitsSurrogatePairAt(details, maxDetailsLength)
-                ? maxDetailsLength - 1
-                : maxDetailsLength,
-          )}\n${localizations.connectivityTestResultTruncated}';
     return ConnectivityTestResult(
       succeeded: succeeded,
       summary: summary,
-      details: visibleDetails,
+      details: details,
       elapsed: stopwatch.elapsed,
     );
-  }
-
-  static bool _splitsSurrogatePairAt(String value, int index) {
-    if (index <= 0 || index >= value.length) return false;
-    final previousCodeUnit = value.codeUnitAt(index - 1);
-    final nextCodeUnit = value.codeUnitAt(index);
-    return previousCodeUnit >= 0xD800 &&
-        previousCodeUnit <= 0xDBFF &&
-        nextCodeUnit >= 0xDC00 &&
-        nextCodeUnit <= 0xDFFF;
   }
 
   static String _readableError(Object error, AppLocalizations localizations) {

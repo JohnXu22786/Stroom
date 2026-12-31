@@ -2011,7 +2011,7 @@ class _McpConfigCard extends StatelessWidget {
         4 +
         24;
     final leadingWidth = 24 + 8 + (isMcp ? 0 : 22 + 14);
-    final minimumReadableTitleWidth = 48.0;
+    final minimumReadableTitleWidth = 120.0;
     final trailingActions = <Widget>[
       if (onSettings != null)
         IconButton(

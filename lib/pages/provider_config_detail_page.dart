@@ -453,7 +453,11 @@ class _ProviderConfigDetailPageState
           };
           configs[savedConfigIndex] = result.copy()
             ..credentialRef = existingConfig.credentialRef
-            ..typeConfig = {...result.typeConfig, ...preservedCredentialFields}
+            ..typeConfig = {
+              ...existingConfig.typeConfig,
+              ...result.typeConfig,
+              ...preservedCredentialFields,
+            }
             ..legacyFields.addAll(existingConfig.legacyFields);
           if (existingConfig.credentialRef == null &&
               result.key.trim().isNotEmpty) {

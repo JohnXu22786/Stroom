@@ -220,14 +220,12 @@ void main() {
         expect(tester.takeException(), isNull);
       }
       await tester.ensureVisible(customCard);
-      await tester.tap(
-        find.descendant(of: customCard, matching: find.byIcon(Icons.more_vert)),
+      final deleteAction = find.descendant(
+        of: customCard,
+        matching: find.byTooltip(l10n.providerDeleteTooltip),
       );
-      await tester.pumpAndSettle();
-      expect(find.text(l10n.providerDeleteTooltip), findsOneWidget);
-      expect(find.byType(PopupMenuDivider), findsOneWidget);
-      await tester.tapAt(const Offset(4, 4));
-      await tester.pumpAndSettle();
+      expect(deleteAction, findsOneWidget);
+      expect(deleteAction.hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
