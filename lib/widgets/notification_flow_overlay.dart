@@ -1661,10 +1661,16 @@ class _NotificationRow extends ConsumerWidget {
       }
     }
 
-    final action = FilledButton.tonalIcon(
-      style: FilledButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          minimumSize: const Size(48, 36)),
+    final action = TextButton(
+      style: TextButton.styleFrom(
+        alignment: AlignmentDirectional.centerStart,
+        foregroundColor: theme.colorScheme.primary,
+        minimumSize: const Size(48, 48),
+        padding: EdgeInsets.zero,
+        textStyle: theme.textTheme.labelLarge?.copyWith(
+          fontWeight: FontWeight.w500,
+        ),
+      ),
       onPressed: isPreview
           ? null
           : retry
@@ -1672,14 +1678,7 @@ class _NotificationRow extends ConsumerWidget {
               : result != null
                   ? () => onOpenResult(result)
                   : onOpenTask,
-      icon: Icon(
-          retry
-              ? Icons.refresh
-              : result == null
-                  ? Icons.open_in_new
-                  : Icons.folder_open,
-          size: 18),
-      label: Text(
+      child: Text(
         retry
             ? strings.unifiedTaskRetry
             : payload.source == NotificationSource.conversation
@@ -1739,17 +1738,27 @@ class _NotificationRow extends ConsumerWidget {
               if (box.maxWidth < 240 ||
                   MediaQuery.textScalerOf(context).scale(14) > 21) {
                 return Column(children: [
-                  Align(alignment: Alignment.centerLeft, child: action),
-                  Align(alignment: Alignment.centerRight, child: read)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 33),
+                    child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: action),
+                  ),
+                  Align(alignment: AlignmentDirectional.centerEnd, child: read)
                 ]);
               }
               return Row(children: [
                 Expanded(
                     flex: 2,
-                    child:
-                        Align(alignment: Alignment.centerLeft, child: action)),
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.only(start: 33),
+                      child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: action),
+                    )),
                 Flexible(
-                    child: Align(alignment: Alignment.centerRight, child: read))
+                    child: Align(
+                        alignment: AlignmentDirectional.centerEnd, child: read))
               ]);
             }),
             if (collapse == null) const Divider(height: 1, endIndent: 10),

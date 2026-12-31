@@ -225,6 +225,33 @@ void main() {
     expect(container.read(notificationInboxProvider), hasLength(3));
   });
 
+  testWidgets('notification actions use aligned plain text controls',
+      (tester) async {
+    final container = await _pumpOverlay(tester);
+    await _announce(
+        tester, container, _payload('plain-actions:1', 'Action title'));
+    await _waitForBall(tester);
+    await tester.tap(find.byIcon(Icons.notifications_active));
+    await tester.pumpAndSettle();
+
+    final action = find.text('Open task');
+    final read = find.text('Read');
+    expect(action, findsOneWidget);
+    expect(read, findsOneWidget);
+    expect(find.ancestor(of: action, matching: find.byType(TextButton)),
+        findsOneWidget);
+    expect(find.byIcon(Icons.open_in_new), findsNothing);
+    expect(find.byIcon(Icons.folder_open), findsNothing);
+
+    final titleRect = tester.getRect(find.text('Action title'));
+    final actionRect = tester.getRect(action);
+    final readRect = tester.getRect(read);
+    expect(actionRect.left, closeTo(titleRect.left, 1));
+    expect(readRect.center.dy, closeTo(actionRect.center.dy, 1));
+    expect(readRect.right, greaterThan(actionRect.right));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('open banner appends new rows without moving existing rows',
       (tester) async {
     final container = await _pumpOverlay(tester);
