@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb, visibleForTesting;
 import 'package:flutter/widgets.dart' show Locale;
+import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/app_localizations.dart';
@@ -30,6 +31,101 @@ class ConnectivityTestResult {
 
 /// Runs safe, user-configurable connectivity probes for the MCP tools page.
 class ConnectivityTestService {
+  /// Sends a read-only model-catalog request to the endpoint's versioned API
+  /// root. Media providers use different request bodies, so this keeps tests
+  /// side-effect free and avoids generating audio, uploading files, or OCR.
+  static Future<ConnectivityTestResult> runMediaProviderTest({
+    required ProviderConfigItem config,
+    required String apiKey,
+    required String testContent,
+    required AppLocalizations localizations,
+    Dio? dio,
+  }) async {
+    final stopwatch = Stopwatch()..start();
+    try {
+      final content = decodeTestContent(testContent);
+      if (content['method'] != 'GET' || content['path'] != '/models') {
+        return _finish(
+          stopwatch,
+          false,
+          localizations.connectivityTestHttpFailure,
+          localizations.connectivityTestUnsupportedMethod,
+          localizations,
+        );
+      }
+      final endpoint = Uri.tryParse(config.host.trim());
+      if (endpoint == null || !endpoint.hasScheme || endpoint.host.isEmpty) {
+        return _finish(
+          stopwatch,
+          false,
+          localizations.connectivityTestHttpFailure,
+          localizations.providerApiUrlLabel,
+          localizations,
+        );
+      }
+      // Keep reverse-proxy prefixes and remove only the operation suffix.
+      final basePath = endpoint.path
+          .replaceFirst(RegExp(r'/+$'), '')
+          .replaceFirst(
+            RegExp(r'/(?:audio/(?:speech|transcriptions)|chat/completions|responses|models)$'),
+            '',
+          );
+      final url = Uri(
+        scheme: endpoint.scheme,
+        host: endpoint.host,
+        port: endpoint.hasPort ? endpoint.port : null,
+        path: basePath.isEmpty ? '/v1/models' : '$basePath/models',
+      );
+      final response = await (dio ?? Dio(
+        BaseOptions(
+          connectTimeout: const Duration(seconds: 12),
+          receiveTimeout: const Duration(seconds: 20),
+          sendTimeout: const Duration(seconds: 12),
+          followRedirects: false,
+        ),
+      )).getUri<dynamic>(
+        url,
+        options: Options(
+          followRedirects: false,
+          headers: apiKey.trim().isEmpty
+              ? const {}
+              : {'Authorization': 'Bearer ${apiKey.trim()}'},
+          validateStatus: (status) => status != null,
+        ),
+      );
+      final status = response.statusCode ?? 0;
+      final succeeded = status >= 200 && status < 300;
+      return _finish(
+        stopwatch,
+        succeeded,
+        succeeded
+            ? localizations.connectivityTestHttpSuccess
+            : localizations.connectivityTestHttpFailure,
+        'GET $url · HTTP $status',
+        localizations,
+      );
+    } on DioException catch (error) {
+      return _finish(
+        stopwatch,
+        false,
+        localizations.connectivityTestHttpFailure,
+        error.type == DioExceptionType.connectionTimeout ||
+                error.type == DioExceptionType.receiveTimeout
+            ? localizations.connectivityTestRequestTimeout
+            : localizations.connectivityTestHttpFailure,
+        localizations,
+      );
+    } catch (_) {
+      return _finish(
+        stopwatch,
+        false,
+        localizations.connectivityTestHttpFailure,
+        localizations.connectivityTestHttpFailure,
+        localizations,
+      );
+    }
+  }
+
   static const _builtinPreferencePrefix = 'mcp_connectivity_test_';
 
   static final _jsonEncoder = const JsonEncoder.withIndent('  ');

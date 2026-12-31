@@ -16,15 +16,29 @@ import 'simple_model_config_page.dart';
 import 'provider_connection_setup.dart';
 import 'provider_settings_panel.dart';
 import '../widgets/constrained_text.dart';
+import '../widgets/provider_surfaces/provider_surfaces.dart';
+import 'media_provider_setup_page.dart';
 
 class ProviderConfigDetailPage extends ConsumerStatefulWidget {
   final String entryId;
   final int configIndex; // -1 for new config
+  final String? initialModelConfigId;
+  final bool initialAddModel;
+  final String? initialProviderName;
+  final String? initialHost;
+  final String? initialEndpointType;
+  final String? initialCredentialConnector;
 
   const ProviderConfigDetailPage({
     super.key,
     required this.entryId,
     required this.configIndex,
+    this.initialModelConfigId,
+    this.initialAddModel = false,
+    this.initialProviderName,
+    this.initialHost,
+    this.initialEndpointType,
+    this.initialCredentialConnector,
   });
 
   @override
@@ -49,6 +63,7 @@ class _ProviderConfigDetailPageState
 
   bool get _isExistingConfig => _configIndex >= 0;
   final List<ModelConfig> _pendingModels = [];
+  ProviderCredentialCandidate? _selectedReusableCredential;
 
   /// 保存的全局模型顺序（SharedPreferences `model_order`，全部 LLM 模型
   /// 显示名的合并顺序）。对话页面模型选择面板与这里共享同一份顺序：
@@ -89,8 +104,9 @@ class _ProviderConfigDetailPageState
           for (final model in providerConfig.models)
             (model: model, config: providerConfig),
       ];
-      final currentRecords =
-          records.where((record) => record.config.id == config.id).toList();
+      final currentRecords = records
+          .where((record) => record.config.id == config.id)
+          .toList();
       final hasSavedIdentity = currentRecords.any((record) {
         return identities.any(
           (savedIdentity) => providerModelIdentityMatchesInModels(
@@ -104,24 +120,26 @@ class _ProviderConfigDetailPageState
           ),
         );
       });
-      final orderedModels = orderProviderModelsByIdentity(
-        models: records,
-        savedIdentities: identities,
-        configId: (record) => record.config.id,
-        providerName: (record) => record.config.providerName,
-        modelId: (record) => record.model.modelId,
-        legacyAliases: _savedModelIdentityAliases,
-      )
-          .where((record) => record.config.id == config.id)
-          .map((record) => record.model)
-          .toList();
+      final orderedModels =
+          orderProviderModelsByIdentity(
+                models: records,
+                savedIdentities: identities,
+                configId: (record) => record.config.id,
+                providerName: (record) => record.config.providerName,
+                modelId: (record) => record.model.modelId,
+                legacyAliases: _savedModelIdentityAliases,
+              )
+              .where((record) => record.config.id == config.id)
+              .map((record) => record.model)
+              .toList();
       if (orderedModels.isNotEmpty && hasSavedIdentity) {
         return orderedModels;
       }
     }
 
-    final names =
-        models.map((m) => _modelDisplayName(m, config.providerName)).toList();
+    final names = models
+        .map((m) => _modelDisplayName(m, config.providerName))
+        .toList();
     final orderedNames = applySavedOrder(names, _savedModelOrder);
     // 按名字逐个配对回模型对象（处理重名：每个名字按出现顺序消费）
     final remaining = List<ModelConfig>.of(models);
@@ -157,21 +175,19 @@ class _ProviderConfigDetailPageState
   ProviderEntry _entryWithConfigs(
     ProviderEntry entry,
     List<ProviderConfigItem> configs,
-  ) =>
-      ProviderEntry(
-        id: entry.id,
-        type: entry.type,
-        name: entry.name,
-        configs: configs,
-        enabled: entry.enabled,
-        legacyFields: entry.legacyFields,
-      );
+  ) => ProviderEntry(
+    id: entry.id,
+    type: entry.type,
+    name: entry.name,
+    configs: configs,
+    enabled: entry.enabled,
+    legacyFields: entry.legacyFields,
+  );
 
   void _showSaveFailure() {
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('保存失败，供应商配置未更新')));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('保存失败，供应商配置未更新')));
   }
 
   Future<bool> _saveModelUpdate(ProviderEntry updated) async {
@@ -200,6 +216,21 @@ class _ProviderConfigDetailPageState
         if (mounted) _openSettingsPanel();
       });
     }
+    final initialModelConfigId = widget.initialModelConfigId;
+    if (initialModelConfigId != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final displayIndex = _displayModels.indexWhere(
+          (model) => model.id == initialModelConfigId,
+        );
+        if (displayIndex >= 0) _editModel(displayIndex);
+      });
+    }
+    if (widget.initialAddModel) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _addModel();
+      });
+    }
   }
 
   /// 加载对话页面保存的全局模型顺序（拖动排序的持久化数据）。
@@ -213,7 +244,7 @@ class _ProviderConfigDetailPageState
       final savedIdentities = prefs.getStringList('model_order_identities');
       final savedAliases =
           prefs.getStringList(providerModelIdentityAliasesPreferenceKey) ??
-              const <String>[];
+          const <String>[];
       final configs = _entry?.configs ?? const <ProviderConfigItem>[];
       final records = <({ModelConfig model, ProviderConfigItem config})>[
         for (final providerConfig in configs)
@@ -281,6 +312,9 @@ class _ProviderConfigDetailPageState
       _providerNameController.text = config.providerName;
       _hostController.text = config.host;
       _keyController.text = config.key;
+    } else {
+      _providerNameController.text = widget.initialProviderName ?? '';
+      _hostController.text = widget.initialHost ?? '';
     }
   }
 
@@ -298,6 +332,26 @@ class _ProviderConfigDetailPageState
     if (entry == null) return;
     final editingConfigId = _isExistingConfig ? _config?.id : null;
 
+    if (const {'ocr', 'asr', 'tts'}.contains(entry.type) &&
+        editingConfigId != null) {
+      await showMediaProviderConfigEditor(
+        context: context,
+        entryId: entry.id,
+        providerType: entry.type,
+        configId: editingConfigId,
+      );
+      if (!mounted) return;
+      final latestIndex =
+          _entry?.configs.indexWhere(
+            (config) => config.id == editingConfigId,
+          ) ??
+          -1;
+      if (latestIndex >= 0) _savedConfigIndex = latestIndex;
+      _loadConfig();
+      setState(() {});
+      return;
+    }
+
     // Build a ProviderConfigItem from current state (including pending models for new configs)
     final currentConfig = _isExistingConfig && _config != null
         ? _config!.copy()
@@ -314,10 +368,32 @@ class _ProviderConfigDetailPageState
                     'fallbackMethod': 'all',
                   }
                 : {},
+            endpointType: widget.initialEndpointType ?? 'openai',
             reasoningParams: entry.type == 'llm'
                 ? defaultLlmProviderReasoningParams()
                 : const [],
           );
+
+    List<ProviderCredentialCandidate> reusableCredentials = const [];
+    if (!_isExistingConfig && widget.initialCredentialConnector != null) {
+      final probe = currentConfig.copy();
+      if (probe.host.trim().isEmpty) {
+        probe.host =
+            'https://api.openai.com${mediaModuleEndpointPath(entry.type)}';
+      }
+      try {
+        reusableCredentials = await ref
+            .read(providerEntriesProvider.notifier)
+            .eligibleServiceCredentialCandidates(
+              entryId: entry.id,
+              target: probe,
+              targetConnectorType: widget.initialCredentialConnector!,
+            );
+      } catch (_) {
+        reusableCredentials = const [];
+      }
+    }
+    if (!mounted) return;
 
     final result = !_isExistingConfig && entry.type == 'llm'
         ? await showProviderConnectionSetup(
@@ -328,9 +404,14 @@ class _ProviderConfigDetailPageState
             context: context,
             config: currentConfig,
             providerType: entry.type,
+            reusableAccountCount: reusableCredentials.length,
+            onReuseCredential: reusableCredentials.isEmpty
+                ? null
+                : () => _chooseReusableCredential(entry, reusableCredentials),
           );
 
     if (result != null && mounted) {
+      if (result.key.trim().isNotEmpty) _selectedReusableCredential = null;
       try {
         final currentState = ref.read(providerEntriesProvider);
         ProviderEntry? currentEntry;
@@ -346,6 +427,7 @@ class _ProviderConfigDetailPageState
 
         final configs = currentEntry.configs.map((c) => c.copy()).toList();
         var savedConfigIndex = _configIndex;
+        var savedByCredentialApi = false;
         if (_isExistingConfig) {
           final configId = editingConfigId;
           if (configId == null) {
@@ -358,27 +440,213 @@ class _ProviderConfigDetailPageState
             throw StateError('Provider config was removed before save.');
           }
           final existingConfig = configs[savedConfigIndex];
+          final preservedCredentialFields = <String, dynamic>{
+            for (final key in [
+              'credentialOrigin',
+              'credentialConnector',
+              'credentialConnectorType',
+              'credentialOwnerType',
+              'providerConnectorType',
+            ])
+              if (existingConfig.typeConfig.containsKey(key))
+                key: existingConfig.typeConfig[key],
+          };
           configs[savedConfigIndex] = result.copy()
             ..credentialRef = existingConfig.credentialRef
+            ..typeConfig = {...result.typeConfig, ...preservedCredentialFields}
             ..legacyFields.addAll(existingConfig.legacyFields);
+          if (existingConfig.credentialRef == null &&
+              result.key.trim().isNotEmpty) {
+            final connector =
+                existingConfig.typeConfig['providerConnectorType'] as String? ??
+                (_providerOrigin(result.host) == 'https://api.openai.com' &&
+                        result.host.trim().endsWith(
+                          mediaModuleEndpointPath(currentEntry.type),
+                        )
+                    ? 'openai-api'
+                    : 'openai-compatibility');
+            final officialEndpoint =
+                'https://api.openai.com${mediaModuleEndpointPath(currentEntry.type)}';
+            final trustedOpenAiEndpoint =
+                result.host.trim().replaceFirst(RegExp(r'/+$'), '') ==
+                    officialEndpoint &&
+                connector == 'openai-api';
+            final approved =
+                trustedOpenAiEndpoint ||
+                await _confirmCredentialDestination(
+                  'Credentials will be sent to',
+                  result.host,
+                );
+            if (!approved) return;
+
+            final edited = configs[savedConfigIndex];
+            final stagedConfig = ProviderConfigItem(
+              providerName: edited.providerName,
+              groupId: edited.groupId,
+              host: edited.host,
+              enabled: edited.enabled,
+              models: edited.models.map((model) => model.copy()).toList(),
+              typeConfig: Map<String, dynamic>.from(edited.typeConfig),
+              customParams: edited.customParams
+                  .map((item) => item.copy())
+                  .toList(),
+              reasoningParams: edited.reasoningParams
+                  .map((item) => item.copy())
+                  .toList(),
+              endpointType: edited.endpointType,
+              apiProtocol: edited.apiProtocol,
+              legacyFields: Map<String, dynamic>.from(edited.legacyFields),
+            );
+            final savedCredential = await ref
+                .read(providerEntriesProvider.notifier)
+                .addServiceCredential(
+                  entryId: currentEntry.id,
+                  config: stagedConfig,
+                  connectorType: connector,
+                  secret: result.key,
+                  allowUntrustedDestination: true,
+                );
+            result.key = '';
+            configs[savedConfigIndex] = await ref
+                .read(providerEntriesProvider.notifier)
+                .linkServiceCredentialCandidate(
+                  entryId: currentEntry.id,
+                  config: edited,
+                  credentialReference: savedCredential.credentialRef!,
+                  targetConnectorType: connector,
+                  allowDifferentOrigin: false,
+                );
+            savedByCredentialApi = true;
+          }
         } else {
+          final selectedCredential = _selectedReusableCredential;
+          final needsOriginApproval =
+              selectedCredential != null &&
+              _providerOrigin(result.host) != selectedCredential.origin;
+          final allowDifferentOrigin = needsOriginApproval
+              ? await _confirmCredentialDestination(
+                  selectedCredential.origin,
+                  result.host,
+                )
+              : false;
+          if (needsOriginApproval && !allowDifferentOrigin) return;
           final configWithModels = result.copy()
             ..models = result.models.isNotEmpty
                 ? result.models.map((model) => model.copy()).toList()
                 : _pendingModels.map((model) => model.copy()).toList();
-          configs.insert(0, configWithModels);
+          configWithModels.credentialRef = null;
+          if (widget.initialCredentialConnector != null &&
+              widget.initialProviderName != null &&
+              widget.initialProviderName!.isNotEmpty) {
+            configWithModels.typeConfig['providerConnectorType'] =
+                widget.initialCredentialConnector;
+          }
+          final targetConnector = widget.initialCredentialConnector;
+          if (selectedCredential != null && targetConnector != null) {
+            final linkedConfig = await ref
+                .read(providerEntriesProvider.notifier)
+                .linkServiceCredentialCandidate(
+                  entryId: currentEntry.id,
+                  config: configWithModels,
+                  credentialReference: selectedCredential.reference,
+                  targetConnectorType: targetConnector,
+                  allowDifferentOrigin:
+                      _providerOrigin(result.host) != selectedCredential.origin,
+                  createIfMissing: true,
+                );
+            configs.insert(0, linkedConfig);
+            savedByCredentialApi = true;
+          } else if (result.key.trim().isNotEmpty && targetConnector != null) {
+            final officialEndpoint =
+                'https://api.openai.com${mediaModuleEndpointPath(currentEntry.type)}';
+            final trustedOpenAiEndpoint =
+                result.host.trim().replaceFirst(RegExp(r'/+$'), '') ==
+                    officialEndpoint &&
+                targetConnector == 'openai-api';
+            final approved =
+                trustedOpenAiEndpoint ||
+                await _confirmCredentialDestination(
+                  'Credentials will be sent to',
+                  result.host,
+                );
+            if (!approved) return;
+            final saved = await ref
+                .read(providerEntriesProvider.notifier)
+                .addServiceCredential(
+                  entryId: currentEntry.id,
+                  config: configWithModels,
+                  connectorType: targetConnector,
+                  secret: result.key,
+                  allowUntrustedDestination: true,
+                );
+            configs.insert(0, saved);
+            savedByCredentialApi = true;
+            result.key = '';
+          } else {
+            configs.insert(0, configWithModels);
+          }
           savedConfigIndex = 0;
+        }
+        if (_isExistingConfig) {
+          final currentConfig = configs[savedConfigIndex];
+          final reference = currentConfig.credentialRef;
+          final connector =
+              currentConfig.typeConfig['credentialConnector'] as String? ??
+              currentConfig.typeConfig['credentialConnectorType'] as String?;
+          final original = _config;
+          if (reference != null &&
+              connector != null &&
+              original != null &&
+              _providerOrigin(original.host) != _providerOrigin(result.host)) {
+            final approved = await _confirmCredentialDestination(
+              original.host,
+              result.host,
+            );
+            if (!approved) return;
+            configs[savedConfigIndex] = await ref
+                .read(providerEntriesProvider.notifier)
+                .linkServiceCredentialCandidate(
+                  entryId: currentEntry.id,
+                  config: currentConfig,
+                  credentialReference: reference,
+                  targetConnectorType: connector,
+                  allowDifferentOrigin: true,
+                );
+          }
         }
         final updated = ProviderEntry(
           id: currentEntry.id,
           type: currentEntry.type,
           name: currentEntry.name,
           configs: configs,
+          enabled: currentEntry.enabled,
           legacyFields: currentEntry.legacyFields,
         );
-        await ref
-            .read(providerEntriesProvider.notifier)
-            .update(currentEntry.id, updated, requirePersistence: true);
+        if (_isExistingConfig && result.key.trim().isNotEmpty) {
+          final existing = configs[savedConfigIndex];
+          if (existing.credentialRef != null) {
+            final confirmed = await _confirmCredentialRotation(
+              currentEntry.id,
+              existing,
+            );
+            if (!confirmed) return;
+            await ref
+                .read(providerEntriesProvider.notifier)
+                .rotateServiceCredential(
+                  entryId: currentEntry.id,
+                  configId: existing.id,
+                  secret: result.key,
+                  confirmSharedRotation: true,
+                );
+            configs[savedConfigIndex] = existing.copy()..key = '';
+            result.key = '';
+          }
+        }
+        if (!savedByCredentialApi || _isExistingConfig) {
+          await ref
+              .read(providerEntriesProvider.notifier)
+              .update(currentEntry.id, updated, requirePersistence: true);
+        }
         if (!mounted) return;
         _providerNameController.text = result.providerName;
         _hostController.text = result.host;
@@ -392,6 +660,104 @@ class _ProviderConfigDetailPageState
     }
   }
 
+  Future<({String accountName, String host})?> _chooseReusableCredential(
+    ProviderEntry entry,
+    List<ProviderCredentialCandidate> candidates,
+  ) async {
+    final l10n = AppLocalizations.of(context)!;
+    final selected = await showProviderAccountPicker(
+      context: context,
+      accounts: [
+        for (final candidate in candidates)
+          ProviderReusableAccount(
+            id: candidate.reference,
+            name: candidate.displayName,
+            authSummary: l10n.providerSurfacesApiKey,
+          ),
+      ],
+    );
+    if (selected == null) return null;
+    final candidate = candidates
+        .where((item) => item.reference == selected.id)
+        .firstOrNull;
+    if (candidate == null) return null;
+    _selectedReusableCredential = candidate;
+    return (
+      accountName: candidate.displayName,
+      host: '${candidate.origin}${mediaModuleEndpointPath(entry.type)}',
+    );
+  }
+
+  String? _providerOrigin(String value) {
+    final uri = Uri.tryParse(value.trim());
+    if (uri == null || !uri.hasScheme || uri.host.isEmpty) return null;
+    return '${uri.scheme.toLowerCase()}://${uri.host.toLowerCase()}${uri.hasPort ? ':${uri.port}' : ''}';
+  }
+
+  Future<bool> _confirmCredentialDestination(
+    String source,
+    String target,
+  ) async {
+    final l10n = AppLocalizations.of(context)!;
+    return await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(l10n.providerApiUrlLabel),
+            content: Text('$source\n→\n$target'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(l10n.batchDlgCancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: Text(l10n.mermaidSaveButton),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
+  Future<bool> _confirmCredentialRotation(
+    String entryId,
+    ProviderConfigItem config,
+  ) async {
+    final reference = config.credentialRef;
+    final impact = reference == null
+        ? const <
+            ({String entryId, String entryType, String configId, String name})
+          >[]
+        : ref
+              .read(providerEntriesProvider.notifier)
+              .credentialImpact(reference)
+              .where(
+                (item) => item.entryId != entryId || item.configId != config.id,
+              )
+              .toList();
+    final message = impact.isEmpty
+        ? '${config.host}\n\n${AppLocalizations.of(context)!.providerSurfacesApiKey}'
+        : '${config.host}\n\n${impact.map((item) => item.name).join('\n')}';
+    return await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(AppLocalizations.of(context)!.providerSurfacesApiKey),
+            content: Text(message),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(AppLocalizations.of(context)!.batchDlgCancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: Text(AppLocalizations.of(context)!.mermaidSaveButton),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
   // ----------------------------------------------------------------
   // 模型管理
   // ----------------------------------------------------------------
@@ -401,7 +767,8 @@ class _ProviderConfigDetailPageState
     if (entry == null) return;
     final selectedConfigId = _isExistingConfig ? _config?.id : null;
 
-    final style = ProviderTypeRegistry.get(entry.type)?.modelConfigStyle ??
+    final style =
+        ProviderTypeRegistry.get(entry.type)?.modelConfigStyle ??
         ModelConfigStyle.tts;
 
     switch (style) {
@@ -445,9 +812,9 @@ class _ProviderConfigDetailPageState
               builder: (_) => OcrModelConfigPage(
                 providerRequestSizeBudgetBytes:
                     providerRequestSizeBudget is num &&
-                            providerRequestSizeBudget > 0
-                        ? providerRequestSizeBudget.toInt()
-                        : null,
+                        providerRequestSizeBudget > 0
+                    ? providerRequestSizeBudget.toInt()
+                    : null,
               ),
             ),
           );
@@ -532,7 +899,8 @@ class _ProviderConfigDetailPageState
     if (entry == null) return;
     final editingConfigId = _isExistingConfig ? _config?.id : null;
 
-    final style = ProviderTypeRegistry.get(entry.type)?.modelConfigStyle ??
+    final style =
+        ProviderTypeRegistry.get(entry.type)?.modelConfigStyle ??
         ModelConfigStyle.tts;
 
     switch (style) {
@@ -640,9 +1008,9 @@ class _ProviderConfigDetailPageState
                   model: config.models[modelIndex].copy(),
                   providerRequestSizeBudgetBytes:
                       providerRequestSizeBudget is num &&
-                              providerRequestSizeBudget > 0
-                          ? providerRequestSizeBudget.toInt()
-                          : null,
+                          providerRequestSizeBudget > 0
+                      ? providerRequestSizeBudget.toInt()
+                      : null,
                 ),
               ),
             );
@@ -662,9 +1030,9 @@ class _ProviderConfigDetailPageState
                   model: _pendingModels[modelIndex].copy(),
                   providerRequestSizeBudgetBytes:
                       providerRequestSizeBudget is num &&
-                              providerRequestSizeBudget > 0
-                          ? providerRequestSizeBudget.toInt()
-                          : null,
+                          providerRequestSizeBudget > 0
+                      ? providerRequestSizeBudget.toInt()
+                      : null,
                 ),
               ),
             );
@@ -806,8 +1174,9 @@ class _ProviderConfigDetailPageState
 
     // 计算新的全局顺序：以全部 LLM 模型的当前合并顺序为基准
     final entriesState = ref.read(providerEntriesProvider);
-    final llmEntry =
-        entriesState.entries.where((e) => e.type == 'llm').firstOrNull;
+    final llmEntry = entriesState.entries
+        .where((e) => e.type == 'llm')
+        .firstOrNull;
     final allNames = <String>[];
     if (llmEntry != null) {
       for (final c in llmEntry.configs) {
@@ -865,10 +1234,12 @@ class _ProviderConfigDetailPageState
       }
       currentGlobalIdentities.addAll(remainingIdentities);
     }
-    final thisProviderIdentities =
-        config.models.map((m) => _modelIdentity(m, config.id)).toSet();
-    final newProviderIdentityOrder =
-        reordered.map((m) => _modelIdentity(m, config.id)).toList();
+    final thisProviderIdentities = config.models
+        .map((m) => _modelIdentity(m, config.id))
+        .toSet();
+    final newProviderIdentityOrder = reordered
+        .map((m) => _modelIdentity(m, config.id))
+        .toList();
     final newGlobalIdentities = rebuildGlobalOrder(
       currentGlobal: currentGlobalIdentities,
       inProvider: thisProviderIdentities,
@@ -976,8 +1347,8 @@ class _ProviderConfigDetailPageState
     final entryName = _entry?.name ?? '';
     final title = _isExistingConfig
         ? (_providerNameController.text.isNotEmpty
-            ? _providerNameController.text
-            : AppLocalizations.of(context)!.providerEditConfig)
+              ? _providerNameController.text
+              : AppLocalizations.of(context)!.providerEditConfig)
         : AppLocalizations.of(context)!.providerCreateNamedConfig(entryName);
 
     final models = _displayModels;
@@ -1109,8 +1480,9 @@ class _ProviderConfigDetailPageState
     final displayModels = _displayModels;
     final model = displayModels[displayIndex];
     final config = _config;
-    final storageIndex =
-        config != null ? config.models.indexOf(model) : displayIndex;
+    final storageIndex = config != null
+        ? config.models.indexOf(model)
+        : displayIndex;
     final reorderable = _enableModelReorder;
     final l10n = AppLocalizations.of(context)!;
     final title = model.name.isNotEmpty ? model.name : l10n.providerUnnamed;

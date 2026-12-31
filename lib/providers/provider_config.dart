@@ -1420,6 +1420,65 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
     return result;
   }
 
+  /// Resolves a picker-selected credential only after recomputing its live
+  /// eligibility against the current source and target. Callers should use
+  /// this only for an explicit reveal or an approved, read-only test request.
+  Future<String> resolveServiceCredentialCandidate({
+    required String entryId,
+    required ProviderConfigItem target,
+    required ProviderCredentialCandidate candidate,
+    required String targetConnectorType,
+    bool allowDifferentOrigin = false,
+  }) async {
+    final targetOrigin = _providerOrigin(target.host);
+    final connector = _canonicalCredentialConnector(targetConnectorType);
+    if (targetOrigin == null || connector.isEmpty) {
+      throw StateError('Provider destination is invalid.');
+    }
+
+    final liveCandidates = await eligibleServiceCredentialCandidates(
+      entryId: entryId,
+      target: target,
+      targetConnectorType: connector,
+    );
+    final liveCandidate = liveCandidates
+        .where((item) => item.reference == candidate.reference)
+        .firstOrNull;
+    if (liveCandidate == null ||
+        liveCandidate.connectorType != connector ||
+        liveCandidate.origin != candidate.origin ||
+        liveCandidate.source != candidate.source ||
+        liveCandidate.sourceAccountId != candidate.sourceAccountId ||
+        liveCandidate.sourceEntryId != candidate.sourceEntryId ||
+        liveCandidate.sourceConfigId != candidate.sourceConfigId) {
+      throw StateError('Selected credential changed before use.');
+    }
+    if (targetOrigin != liveCandidate.origin && !allowDifferentOrigin) {
+      throw StateError('Explicit approval is required for this destination.');
+    }
+
+    if (liveCandidate.source == ProviderCredentialCandidateSource.retained) {
+      final secret = await _credentialStore.read(liveCandidate.reference);
+      if (secret == null || secret.isEmpty) {
+        throw StateError('Credential is unavailable.');
+      }
+      return secret;
+    }
+
+    return resolveProviderCredential(
+      reference: liveCandidate.reference,
+      host: target.host,
+      approvedOrigin: targetOrigin,
+      connectorType: connector,
+      ownerType: liveCandidate.source ==
+              ProviderCredentialCandidateSource.llmAccount
+          ? 'account'
+          : 'service',
+      credentialStore: _credentialStore,
+      gatewayFactory: _gatewayFactory,
+    );
+  }
+
   int _candidatePriority(ProviderCredentialCandidate candidate) => switch (
         candidate.source
       ) {

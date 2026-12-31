@@ -394,8 +394,16 @@ class ProviderAccountRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = _providerSurfaceL10n(context);
     return ListTile(
-      leading: const Icon(Icons.person_outline),
-      title: _providerLabel(title),
+      leading: Icon(
+        Icons.person_outline,
+        color: enabled ? null : Theme.of(context).colorScheme.outline,
+      ),
+      title: DefaultTextStyle.merge(
+        style: enabled
+            ? null
+            : TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        child: _providerLabel(title),
+      ),
       subtitle: _providerLabel(
         '$authSummary · ${l10n.providerSurfacesModelCount(modelCount)}',
         maxLines: 2,
@@ -408,7 +416,8 @@ class ProviderAccountRow extends StatelessWidget {
             onPressed: onMenu,
             icon: const Icon(Icons.more_vert),
           ),
-      enabled: enabled,
+      // Disabled accounts still need edit, enable and delete controls.
+      enabled: true,
     );
   }
 }
@@ -420,13 +429,15 @@ class ProviderModelControls extends StatelessWidget {
     super.key,
     required this.searchController,
     required this.filters,
-    this.filterLabels = const {},
     required this.selectedFilter,
     required this.onFilterChanged,
+    this.filterLabels = const {},
     this.onManageGroups,
     this.trailing,
   });
   final TextEditingController searchController;
+
+  /// Stable filter keys; callers can provide compact user-facing labels.
   final List<String> filters;
   final Map<String, String> filterLabels;
   final String selectedFilter;

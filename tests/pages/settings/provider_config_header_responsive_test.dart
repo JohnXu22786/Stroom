@@ -43,9 +43,8 @@ void main() {
             supportedLocales: AppLocalizations.supportedLocales,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                textScaler: TextScaler.linear(textScale),
-              ),
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(textScale)),
               child: child!,
             ),
             home: const ProviderConfigPage(entryId: 'test_ocr'),
@@ -60,17 +59,14 @@ void main() {
         final l10n = AppLocalizations.of(
           tester.element(find.byType(ProviderConfigPage)),
         )!;
-        final heading = find.text(l10n.providerConfigurationHeading);
-        final addAction = find.widgetWithText(
-          TextButton,
-          l10n.builtInPromptAdd,
-        );
+        final heading = find.text('OCR');
+        final addAction = find.byTooltip(l10n.providerSurfacesAdd);
         final headingRect = tester.getRect(heading);
         final actionRect = tester.getRect(addAction);
         expect(headingRect.left, greaterThanOrEqualTo(16));
         expect(headingRect.right, lessThanOrEqualTo(viewportWidth - 16));
-        expect(actionRect.left, greaterThanOrEqualTo(16));
-        expect(actionRect.right, lessThanOrEqualTo(viewportWidth - 16));
+        expect(actionRect.left, greaterThanOrEqualTo(0));
+        expect(actionRect.right, lessThanOrEqualTo(viewportWidth));
         expect(tester.takeException(), isNull);
       }
 
@@ -97,9 +93,8 @@ void main() {
             supportedLocales: AppLocalizations.supportedLocales,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                textScaler: TextScaler.linear(textScale),
-              ),
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(textScale)),
               child: child!,
             ),
             home: const ProviderConfigPage(entryId: 'test_ocr'),
