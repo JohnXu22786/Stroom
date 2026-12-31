@@ -569,8 +569,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
   bool _assistantPreviewVisible = false;
   final _compactSidebarShowsNames = ValueNotifier(false);
   bool? _lastCompactSidebarLayout;
-  bool _railVisible = true;
-  bool _topicsVisible = true;
+  bool _sidebarVisible = true;
   int _switchRequest = 0;
 
   bool _developerMode = false;
@@ -1064,12 +1063,11 @@ class _ChatPageState extends ConsumerState<ChatPage>
         // ── Top bar ──
         RepaintBoundary(
           key: const ValueKey('chat-page-topbar'),
-          child: LayoutBuilder(
-            builder: (ctx, constraints) {
-              final desktop = !Scaffold.of(ctx).hasDrawer;
+          child: Builder(
+            builder: (ctx) {
+              final desktop = !Scaffold.hasDrawer(ctx);
               return _buildTopBar(
                 desktop: desktop,
-                wide: desktop && constraints.maxWidth >= 600,
                 title: title,
                 conversation: currentConversation,
                 assistant: assistant,

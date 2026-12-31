@@ -131,8 +131,6 @@ extension _ChatNavigation on _ChatPageState {
       final panelWidth = (constraints.maxWidth - 32).clamp(200.0, 340.0);
       Widget sidebar({bool expanded = false}) {
         final child = _ChatSidebar(
-          rail: compact || _railVisible,
-          topics: compact || _topicsVisible,
           compact: compact,
           topicWidth: (constraints.maxWidth * .28).clamp(220.0, 280.0),
           compactShowNames: expanded,
@@ -182,8 +180,7 @@ extension _ChatNavigation on _ChatPageState {
           onNew: () => _newTopic(assistant),
           onClose: compact
               ? _closeDrawer
-              : () => setState(() => _topicsVisible = false),
-          onRail: () => setState(() => _railVisible = !_railVisible),
+              : () => setState(() => _sidebarVisible = false),
           manageTopics: () async {
             final admission = _savingUserMessage;
             if (admission != null) await admission.future;
@@ -229,7 +226,7 @@ extension _ChatNavigation on _ChatPageState {
                 ))
             : null,
         body: Row(children: [
-          if (!compact && (_railVisible || _topicsVisible)) sidebar(),
+          if (!compact && _sidebarVisible) sidebar(),
           Expanded(key: const ValueKey('chat-pane'), child: page),
         ]),
       );
@@ -241,19 +238,14 @@ extension _ChatNavigation on _ChatPageState {
     if (scaffold.hasDrawer) {
       scaffold.openDrawer();
     } else {
-      setState(() {
-        if (!_topicsVisible) _railVisible = true;
-        _topicsVisible = !_topicsVisible;
-      });
+      setState(() => _sidebarVisible = !_sidebarVisible);
     }
   }
 }
 
 class _ChatSidebar extends ConsumerStatefulWidget {
   const _ChatSidebar(
-      {required this.rail,
-      required this.topics,
-      required this.compact,
+      {required this.compact,
       required this.topicWidth,
       required this.assistant,
       required this.onAssistant,
@@ -271,9 +263,8 @@ class _ChatSidebar extends ConsumerStatefulWidget {
       required this.onDeleteTopic,
       required this.onNew,
       required this.onClose,
-      required this.onRail,
       required this.manageTopics});
-  final bool rail, topics, compact;
+  final bool compact;
   final double topicWidth;
   final Assistant? assistant;
   final ValueChanged<Assistant> onAssistant, onEdit;
@@ -286,7 +277,7 @@ class _ChatSidebar extends ConsumerStatefulWidget {
   final ValueChanged<Conversation> onTopic;
   final ValueChanged<Conversation> onSearchTopic;
   final ValueChanged<Conversation> onRenameTopic, onDeleteTopic;
-  final VoidCallback onNew, onClose, onRail, manageTopics;
+  final VoidCallback onNew, onClose, manageTopics;
   @override
   ConsumerState<_ChatSidebar> createState() => _ChatSidebarState();
 }
@@ -400,16 +391,13 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
         }
       });
     }
-    if (oldWidget.assistant?.id != widget.assistant?.id ||
-        oldWidget.topics != widget.topics) {
+    if (oldWidget.assistant?.id != widget.assistant?.id) {
       _topicSearchFocus.unfocus();
       _topicSearch.clear();
       _topicSearching = false;
-      if (oldWidget.assistant?.id != widget.assistant?.id) {
-        _assistantSearchFocus.unfocus();
-        _assistantSearch.clear();
-        _assistantSearching = false;
-      }
+      _assistantSearchFocus.unfocus();
+      _assistantSearch.clear();
+      _assistantSearching = false;
       names = false;
       if (widget.compact && widget.compactShowNames) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -417,7 +405,6 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
         });
       }
     }
-    if (!widget.rail) _hidePreview();
   }
 
   void _installNamesHistory() {
@@ -601,7 +588,7 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
     final panel = _SidebarPanelMotion(
         onParked: (names) => _headerKeys[names] = UniqueKey(),
         names: showNames,
-        animate: widget.topics && !MediaQuery.disableAnimationsOf(context),
+        animate: !MediaQuery.disableAnimationsOf(context),
         background: Color.alphaBlend(cs.onSurface.withValues(alpha: .025), cs.surface),
         compact: widget.compact,
         prepareNames: () => buildPanel(true),
@@ -640,11 +627,8 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
       child: panel,
     );
     if (widget.compact) return namesDismissPortal;
-    // Opening names temporarily expands the rail without changing the user's
-    // topic visibility preference. Closing or selecting restores its width.
     return SizedBox(
-      width: (widget.rail ? 64.0 : 0) +
-          (widget.topics || showNames ? widget.topicWidth : 0),
+      width: 64 + widget.topicWidth,
       child: namesDismissPortal,
     );
   }
@@ -992,7 +976,7 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
         color:
             Color.alphaBlend(cs.onSurface.withValues(alpha: .025), cs.surface),
         child: Row(children: [
-          if (widget.rail && !showNames)
+          if (!showNames)
             Container(
                 width: 64,
                 color: Color.alphaBlend(
@@ -1019,72 +1003,63 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                       tooltip: l.assistantCreateNew,
                       onPressed: widget.onCreate),
                 ])),
-          if (widget.topics || showNames)
-            Expanded(
-                child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Column(children: [
-                      Row(key: _headerKeys[showNames], children: [
-                        if (!widget.rail && !showNames)
-                          Semantics(
-                              expanded: false,
-                              child: IconButton(
-                                  onPressed: widget.onRail,
-                                  tooltip: l.chatAssistantRail,
-                                  icon:
-                                      const Icon(CupertinoIcons.sidebar_left))),
-                        Expanded(
-                            child: Semantics(
-                                expanded: showNames,
-                                child: namesEntry(Tooltip(
-                                    message: l.chatAssistantNames,
-                                    child: TextButton(
-                                        onPressed: toggleNames,
-                                        child: Row(children: [
-                                          Flexible(
-                                              child: ConstrainedText(
-                                                  showNames
-                                                      ? l.chatAssistants
-                                                      : assistant?.name ??
-                                                          l
-                                                              .assistantSelectionTitle,
-                                                  maxLines: 1,
-                                                  style: Theme.of(context)
-                                                      .textTheme
-                                                      .titleSmall)),
-                                          Icon(
-                                              showNames
-                                                  ? Icons.expand_less
-                                                  : Icons.expand_more,
-                                              size: 18)
-                                        ])))))),
-                        IconButton(
-                            onPressed: showNames ? toggleNames : widget.onClose,
-                            tooltip: l.actionClose,
-                            icon: const Icon(Icons.close_rounded, size: 18))
-                      ]),
+          Expanded(
+              child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Column(children: [
+                    Row(key: _headerKeys[showNames], children: [
                       Expanded(
-                          child: panelList()),
-                      Row(children: [
-                        if (showNames)
-                          IconButton(
-                              icon: const Icon(Icons.add),
-                              tooltip: l.assistantCreateNew,
-                              onPressed: widget.onCreate),
-                        if (!showNames)
-                          Expanded(
-                            child: TextButton(
-                                onPressed: widget.manageTopics,
-                                child: ConstrainedText(
-                                    l.conversationsTitle,
-                                    maxLines: 1))),
-                        if (showNames)
-                          IconButton(
-                              onPressed: widget.onMarket,
-                              tooltip: l.assistantMarketTooltip,
-                              icon: const Icon(Icons.storefront_outlined)),
-                      ])
-                    ])))
+                          child: Semantics(
+                              expanded: showNames,
+                              child: namesEntry(Tooltip(
+                                  message: l.chatAssistantNames,
+                                  child: TextButton(
+                                      onPressed: toggleNames,
+                                      child: Row(children: [
+                                        Flexible(
+                                            child: ConstrainedText(
+                                                showNames
+                                                    ? l.chatAssistants
+                                                    : assistant?.name ??
+                                                        l
+                                                            .assistantSelectionTitle,
+                                                maxLines: 1,
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .titleSmall)),
+                                        Icon(
+                                            showNames
+                                                ? Icons.expand_less
+                                                : Icons.expand_more,
+                                            size: 18)
+                                      ])))))),
+                      IconButton(
+                          onPressed: showNames ? toggleNames : widget.onClose,
+                          tooltip: l.actionClose,
+                          icon: const Icon(Icons.close_rounded, size: 18))
+                    ]),
+                    Expanded(
+                        child: panelList()),
+                    Row(children: [
+                      if (showNames)
+                        IconButton(
+                            icon: const Icon(Icons.add),
+                            tooltip: l.assistantCreateNew,
+                            onPressed: widget.onCreate),
+                      if (!showNames)
+                        Expanded(
+                          child: TextButton(
+                              onPressed: widget.manageTopics,
+                              child: ConstrainedText(
+                                  l.conversationsTitle,
+                                  maxLines: 1))),
+                      if (showNames)
+                        IconButton(
+                            onPressed: widget.onMarket,
+                            tooltip: l.assistantMarketTooltip,
+                            icon: const Icon(Icons.storefront_outlined)),
+                    ])
+                  ])))
         ]));
     return IconButtonTheme(
         data: IconButtonThemeData(
@@ -1201,7 +1176,6 @@ class _SidebarPanelMotionState extends State<_SidebarPanelMotion>
   @override
   void didUpdateWidget(covariant _SidebarPanelMotion oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // A standalone rail cannot lay out a full panel in its 64px slot.
     if (!widget.animate || !oldWidget.animate) {
       _warmup?.cancel();
       _parked = false;
