@@ -418,6 +418,629 @@ void main() {
         reason: 'audio packets before later video do not become audio-only');
   });
 
+  test('single-track FLV classification validates long container structure',
+      () async {
+    const repeatedTags = 10000;
+    for (final fixture in [
+      (tagType: 8, flags: 4, kind: CatCatchMediaKind.audio),
+      (tagType: 9, flags: 1, kind: CatCatchMediaKind.video),
+    ]) {
+      final payload = [0x12, 0, 0x55, ...List<int>.filled(600, 0x55)];
+      final tag = [
+        fixture.tagType,
+        (payload.length >> 16) & 0xff,
+        (payload.length >> 8) & 0xff,
+        payload.length & 0xff,
+        ...List<int>.filled(7, 0),
+        ...payload,
+        0,
+        (11 + payload.length) >> 16,
+        ((11 + payload.length) >> 8) & 0xff,
+        (11 + payload.length) & 0xff,
+      ];
+      final bytes = BytesBuilder(copy: false)
+        ..add([...'FLV'.codeUnits, 1, fixture.flags, 0, 0, 0, 9, 0, 0, 0, 0]);
+      for (var i = 0; i < repeatedTags; i++) {
+        bytes.add(tag);
+      }
+      final path = p.join(directory.path, 'long_${fixture.kind.name}.flv');
+      await File(path).writeAsBytes(bytes.takeBytes());
+      expect(await catCatchMediaKindFromPath(path), fixture.kind,
+          reason: 'one declared track is established by an early sample');
+    }
+  });
+
+  test('long audio-only FLV rejects an observed final video sample', () async {
+    List<int> tag(int type, List<int> payload) => [
+          type,
+          (payload.length >> 16) & 0xff,
+          (payload.length >> 8) & 0xff,
+          payload.length & 0xff,
+          ...List<int>.filled(7, 0),
+          ...payload,
+          0,
+          ((11 + payload.length) >> 16) & 0xff,
+          ((11 + payload.length) >> 8) & 0xff,
+          (11 + payload.length) & 0xff,
+        ];
+    final audioPayload = [0x12, 0, 0x55, ...List<int>.filled(600, 0x55)];
+    final path = p.join(directory.path, 'long-audio-with-final-video.flv');
+    final bytes = BytesBuilder(copy: false)
+      ..add([...'FLV'.codeUnits, 1, 4, 0, 0, 0, 9, 0, 0, 0, 0]);
+    for (var i = 0; i < 10000; i++) {
+      bytes.add(tag(8, audioPayload));
+    }
+    bytes.add(tag(9, [0x12, 0, 0x55]));
+    await File(path).writeAsBytes(bytes.takeBytes());
+    expect(await catCatchMediaKindFromPath(path), CatCatchMediaKind.other);
+  });
+
+  test('long FLV tail scan rejects an earlier video sample', () async {
+    List<int> tag(int type, List<int> payload) => [
+          type,
+          (payload.length >> 16) & 0xff,
+          (payload.length >> 8) & 0xff,
+          payload.length & 0xff,
+          ...List<int>.filled(7, 0),
+          ...payload,
+          0,
+          ((11 + payload.length) >> 16) & 0xff,
+          ((11 + payload.length) >> 8) & 0xff,
+          (11 + payload.length) & 0xff,
+        ];
+    final audioPayload = [0x12, 0, 0x55, ...List<int>.filled(600, 0x55)];
+    final path = p.join(directory.path, 'long-flv-earlier-video.flv');
+    final bytes = BytesBuilder(copy: false)
+      ..add([...'FLV'.codeUnits, 1, 4, 0, 0, 0, 9, 0, 0, 0, 0]);
+    bytes.add(tag(8, audioPayload));
+    bytes.add(tag(9, [0x12, 0, 0x55]));
+    for (var i = 0; i < 10000; i++) {
+      bytes.add(tag(8, audioPayload));
+    }
+    await File(path).writeAsBytes(bytes.takeBytes());
+    expect(await catCatchMediaKindFromPath(path), CatCatchMediaKind.other);
+  });
+
+  test('FLV video sequence header blocks audio-only classification', () async {
+    List<int> tag(int type, List<int> payload) => [
+          type,
+          (payload.length >> 16) & 0xff,
+          (payload.length >> 8) & 0xff,
+          payload.length & 0xff,
+          ...List<int>.filled(7, 0),
+          ...payload,
+          0,
+          ((11 + payload.length) >> 16) & 0xff,
+          ((11 + payload.length) >> 8) & 0xff,
+          (11 + payload.length) & 0xff,
+        ];
+    final path = p.join(directory.path, 'long-audio-with-video-config.flv');
+    final audioPayload = [0xaf, 1, 0x12, ...List<int>.filled(600, 0x55)];
+    final bytes = BytesBuilder(copy: false)
+      ..add([...'FLV'.codeUnits, 1, 4, 0, 0, 0, 9, 0, 0, 0, 0]);
+    for (var i = 0; i < 10000; i++) {
+      bytes.add(tag(8, audioPayload));
+    }
+    bytes.add(tag(9, [0x17, 0, 1, 0, 0]));
+    await File(path).writeAsBytes(bytes.takeBytes());
+    expect(await catCatchMediaKindFromPath(path), CatCatchMediaKind.other);
+  });
+
+  test('FLV HEVC sequence header blocks audio-only classification', () async {
+    List<int> tag(int type, List<int> payload) => [
+          type,
+          (payload.length >> 16) & 0xff,
+          (payload.length >> 8) & 0xff,
+          payload.length & 0xff,
+          ...List<int>.filled(7, 0),
+          ...payload,
+          0,
+          ((11 + payload.length) >> 16) & 0xff,
+          ((11 + payload.length) >> 8) & 0xff,
+          (11 + payload.length) & 0xff,
+        ];
+    final path = p.join(directory.path, 'long-audio-with-hevc-config.flv');
+    final audioPayload = [0xaf, 1, 0x12, ...List<int>.filled(600, 0x55)];
+    final bytes = BytesBuilder(copy: false)
+      ..add([...'FLV'.codeUnits, 1, 4, 0, 0, 0, 9, 0, 0, 0, 0]);
+    for (var i = 0; i < 10000; i++) {
+      bytes.add(tag(8, audioPayload));
+    }
+    bytes.add(tag(9, [0x1c, 0, 0, 0, 0]));
+    await File(path).writeAsBytes(bytes.takeBytes());
+    expect(await catCatchMediaKindFromPath(path), CatCatchMediaKind.other);
+  });
+
+  test('FLV video in the unsampled middle does not trigger full-file scan',
+      () async {
+    List<int> tag(int type, List<int> payload) => [
+          type,
+          (payload.length >> 16) & 0xff,
+          (payload.length >> 8) & 0xff,
+          payload.length & 0xff,
+          ...List<int>.filled(7, 0),
+          ...payload,
+          0,
+          ((11 + payload.length) >> 16) & 0xff,
+          ((11 + payload.length) >> 8) & 0xff,
+          (11 + payload.length) & 0xff,
+        ];
+    final path = p.join(directory.path, 'mid-gap-video.flv');
+    final audioPayload = [0x12, 0, 0x55, ...List<int>.filled(600, 0x55)];
+    final bytes = BytesBuilder(copy: false)
+      ..add([...'FLV'.codeUnits, 1, 4, 0, 0, 0, 9, 0, 0, 0, 0]);
+    for (var i = 0; i < 10000; i++) {
+      bytes.add(
+          tag(i == 5000 ? 9 : 8, i == 5000 ? [0x12, 0, 0x55] : audioPayload));
+    }
+    await File(path).writeAsBytes(bytes.takeBytes());
+    expect(await catCatchMediaKindFromPath(path), CatCatchMediaKind.audio);
+  });
+
+  test('long mixed-track FLV recognizes a sampled video track', () async {
+    List<int> tag(int type, List<int> payload) => [
+          type,
+          (payload.length >> 16) & 0xff,
+          (payload.length >> 8) & 0xff,
+          payload.length & 0xff,
+          ...List<int>.filled(7, 0),
+          ...payload,
+          0,
+          ((11 + payload.length) >> 16) & 0xff,
+          ((11 + payload.length) >> 8) & 0xff,
+          (11 + payload.length) & 0xff,
+        ];
+    final path = p.join(directory.path, 'long-mixed-flv.flv');
+    final audioPayload = [0x12, 0, 0x55, ...List<int>.filled(600, 0x55)];
+    final bytes = BytesBuilder(copy: false)
+      ..add([...'FLV'.codeUnits, 1, 5, 0, 0, 0, 9, 0, 0, 0, 0]);
+    for (var i = 0; i < 10000; i++) {
+      bytes.add(
+          tag(i == 500 ? 9 : 8, i == 500 ? [0x12, 0, 0x55] : audioPayload));
+    }
+    await File(path).writeAsBytes(bytes.takeBytes());
+    expect(await catCatchMediaKindFromPath(path), CatCatchMediaKind.video);
+  });
+
+  test(
+      'MPEG audio-only map validates a long container without rereading samples',
+      () async {
+    final map = mpegProgramMap(video: false);
+    final audioPacket =
+        mpegFixturePes(0xc0, [0x0f, ...List<int>.filled(600, 0x55)]);
+    final path = p.join(directory.path, 'mapped-long-audio.mpg');
+    await File(path).writeAsBytes(await mpegProgramWithPackets([
+      map,
+      for (var i = 0; i < 10000; i++) audioPacket,
+    ]));
+    expect(await catCatchMediaKindFromPath(path), CatCatchMediaKind.audio);
+  });
+
+  test('unknown MPEG map track type blocks audio-only classification',
+      () async {
+    final path = p.join(directory.path, 'mapped-avs-video.mpg');
+    final audioPacket =
+        mpegFixturePes(0xc0, [0x0f, ...List<int>.filled(600, 0x55)]);
+    await File(path).writeAsBytes(await mpegProgramWithPackets([
+      mpegProgramMap(video: true, videoStreamType: 0x42),
+      for (var i = 0; i < 10000; i++) audioPacket,
+    ]));
+    expect(await catCatchMediaKindFromPath(path), CatCatchMediaKind.other);
+  });
+
+  test('long mixed-track MPEG recognizes a sampled video track', () async {
+    final path = p.join(directory.path, 'mapped-long-mixed.mpg');
+    final audioPacket = mpegFixturePes(0xc0, [0x0f, 0x55]);
+    final videoPacket = await mpegVideoSamplePacket();
+    await File(path).writeAsBytes(await mpegProgramWithPackets([
+      mpegProgramMap(video: true),
+      audioPacket,
+      for (var i = 0; i < 10000; i++) videoPacket,
+    ]));
+    expect(await catCatchMediaKindFromPath(path), CatCatchMediaKind.video);
+  });
+
+  test('conflicting PSM in MPEG tail blocks a mixed video result', () async {
+    final path = p.join(directory.path, 'mapped-long-mixed-changed-tail.mpg');
+    final audioPacket = mpegFixturePes(0xc0, [0x0f, 0x55]);
+    final videoPacket = await mpegVideoSamplePacket();
+    await File(path).writeAsBytes(await mpegProgramWithPackets([
+      mpegProgramMap(video: true),
+      audioPacket,
+      for (var i = 0; i < 10000; i++) videoPacket,
+      mpegProgramMap(video: false),
+    ]));
+    expect(await catCatchMediaKindFromPath(path), CatCatchMediaKind.other);
+  });
+
+  test('observed unlisted MPEG video blocks mapped audio fast path', () async {
+    final path = p.join(directory.path, 'observed-unlisted-video.mpg');
+    final audioPacket =
+        mpegFixturePes(0xc0, [0x0f, ...List<int>.filled(600, 0x55)]);
+    await File(path).writeAsBytes(await mpegProgramWithPackets([
+      mpegProgramMap(video: false),
+      await mpegVideoSamplePacket(),
+      for (var i = 0; i < 10000; i++) audioPacket,
+    ]));
+    expect(await catCatchMediaKindFromPath(path), CatCatchMediaKind.other);
+  });
+
+  test('MPEG video observed before its audio-only map blocks audio', () async {
+    final path = p.join(directory.path, 'video-before-audio-map.mpg');
+    final audioPacket =
+        mpegFixturePes(0xc0, [0x0f, ...List<int>.filled(600, 0x55)]);
+    await File(path).writeAsBytes(await mpegProgramWithPackets([
+      await mpegVideoSamplePacket(),
+      mpegProgramMap(video: false),
+      for (var i = 0; i < 10000; i++) audioPacket,
+    ]));
+    expect(await catCatchMediaKindFromPath(path), CatCatchMediaKind.other);
+  });
+
+  test('unproven MPEG video before an audio-only map still blocks audio',
+      () async {
+    final path = p.join(directory.path, 'unproven-video-before-map.mpg');
+    final audioPacket =
+        mpegFixturePes(0xc0, [0x0f, ...List<int>.filled(600, 0x55)]);
+    await File(path).writeAsBytes(await mpegProgramWithPackets([
+      mpegFixturePes(0xe0, [0x0f, 0x55]),
+      mpegProgramMap(video: false),
+      for (var i = 0; i < 10000; i++) audioPacket,
+    ]));
+    expect(await catCatchMediaKindFromPath(path), CatCatchMediaKind.other);
+  });
+
+  test('MPEG video map in bounded tail blocks mapped audio fast path',
+      () async {
+    final path = p.join(directory.path, 'tail-video-map.mpg');
+    final audioPacket =
+        mpegFixturePes(0xc0, [0x0f, ...List<int>.filled(600, 0x55)]);
+    await File(path).writeAsBytes(await mpegProgramWithPackets([
+      mpegProgramMap(video: false),
+      for (var i = 0; i < 10000; i++) audioPacket,
+      mpegProgramMap(video: true, audio: false),
+    ]));
+    expect(await catCatchMediaKindFromPath(path), CatCatchMediaKind.other);
+  });
+
+  test('MPEG video before a later tail pack blocks audio classification',
+      () async {
+    final path = p.join(directory.path, 'tail-video-before-pack.mpg');
+    final audioPacket =
+        mpegFixturePes(0xc0, [0x0f, ...List<int>.filled(600, 0x55)]);
+    final packets = <List<int>>[
+      mpegProgramMap(video: false),
+      for (var i = 0; i < 10000; i++) audioPacket,
+      [0, 0, 1, 0xe0, 0, 0],
+      for (var i = 0; i < 12; i++) audioPacket,
+    ];
+    await File(path).writeAsBytes(await mpegProgramWithPackets(packets));
+    expect(await catCatchMediaKindFromPath(path), CatCatchMediaKind.other);
+  });
+
+  test('malformed MPEG packet before a later tail pack is inconclusive',
+      () async {
+    final path = p.join(directory.path, 'tail-pack-after-malformed-pes.mpg');
+    final audioPacket =
+        mpegFixturePes(0xc0, [0x0f, ...List<int>.filled(600, 0x55)]);
+    final bytes = await mpegProgramWithPackets([mpegProgramMap(video: false)]);
+    bytes.removeRange(bytes.length - 4, bytes.length);
+    final repeatedPack = await mpegProgramWithPackets([]);
+    bytes.addAll([
+      for (var i = 0; i < 10000; i++) ...audioPacket,
+      ...mpegFixturePes(0xc0, [0x80, 0, 10]),
+      ...repeatedPack.sublist(0, 12),
+      ...audioPacket,
+      0,
+      0,
+      1,
+      0xb9,
+    ]);
+    await File(path).writeAsBytes(bytes);
+    expect(await catCatchMediaKindFromPath(path), CatCatchMediaKind.other);
+  });
+
+  test('MPEG malformed unlisted video in tail blocks mapped audio', () async {
+    final path = p.join(directory.path, 'tail-malformed-unlisted-video.mpg');
+    final filler = mpegFixturePes(0xc0, [0x0f, ...List<int>.filled(600, 0x55)]);
+    await File(path).writeAsBytes(await mpegProgramWithPackets([
+      mpegProgramMap(video: false),
+      for (var i = 0; i < 10000; i++) filler,
+      [0, 0, 1, 0xe0, 0, 0],
+      mpegFixturePes(0xc0, [0x0f, 0x55]),
+    ]));
+    expect(await catCatchMediaKindFromPath(path), CatCatchMediaKind.other);
+  });
+
+  test('MPEG unlisted framed video PES blocks mapped audio fast path',
+      () async {
+    final path = p.join(directory.path, 'tail-unlisted-video-pes.mpg');
+    await File(path).writeAsBytes(await mpegProgramWithPackets([
+      mpegProgramMap(video: false),
+      mpegFixturePes(0xc0, [0x0f, 0x55]),
+      mpegFixturePes(0xe0, [0x0f, 0x55]),
+    ]));
+    expect(await catCatchMediaKindFromPath(path), CatCatchMediaKind.other);
+  });
+
+  test('MPEG audio payload start-code bytes do not fake a video packet',
+      () async {
+    final path = p.join(directory.path, 'mapped-audio-with-start-code.mpg');
+    await File(path).writeAsBytes(await mpegProgramWithPackets([
+      mpegProgramMap(video: false),
+      for (var i = 0; i < 10000; i++)
+        mpegFixturePes(
+            0xc0, [0x0f, 0x55, 0, 0, 1, 0xe0, ...List<int>.filled(600, 0x55)]),
+    ]));
+    expect(await catCatchMediaKindFromPath(path), CatCatchMediaKind.audio);
+  });
+
+  test('MPEG tail payload start code cannot fake an end-aligned PES packet',
+      () async {
+    final path = p.join(directory.path, 'tail-payload-fake-packet.mpg');
+    final audioPacket =
+        mpegFixturePes(0xc0, [0x0f, ...List<int>.filled(600, 0x55)]);
+    final fakeTail = [
+      0,
+      0,
+      1,
+      0xc0,
+      0,
+      100,
+      0x0f,
+      0,
+      0,
+      1,
+      0xc0,
+      0,
+      5,
+      0x0f,
+      0,
+      0,
+      1,
+      0xb9,
+    ];
+    await File(path).writeAsBytes(await mpegProgramWithPackets([
+      mpegProgramMap(video: false),
+      for (var i = 0; i < 10000; i++) audioPacket,
+      fakeTail,
+    ]));
+    expect(await catCatchMediaKindFromPath(path), CatCatchMediaKind.other);
+  });
+
+  test('MPEG tail payload cannot fake a framed video PES', () async {
+    final path = p.join(directory.path, 'tail-payload-fake-video.mpg');
+    final audioPacket =
+        mpegFixturePes(0xc0, [0x0f, ...List<int>.filled(600, 0x55)]);
+    final payloadWithFakeVideo = mpegFixturePes(0xc0, [
+      0x0f,
+      0,
+      0,
+      1,
+      0xe0,
+      0,
+      5,
+      0x0f,
+      0,
+      0,
+      1,
+      0xb9,
+    ]);
+    await File(path).writeAsBytes(await mpegProgramWithPackets([
+      mpegProgramMap(video: false),
+      for (var i = 0; i < 10000; i++) audioPacket,
+      payloadWithFakeVideo,
+    ]));
+    expect(await catCatchMediaKindFromPath(path), CatCatchMediaKind.audio);
+  });
+
+  test('MPEG pack-shaped bytes inside PES payload are not a tail anchor',
+      () async {
+    final path = p.join(directory.path, 'tail-payload-fake-pack.mpg');
+    final audioPacket =
+        mpegFixturePes(0xc0, [0x0f, ...List<int>.filled(600, 0x55)]);
+    final fakePackPayload = [
+      0,
+      0,
+      1,
+      0xc0,
+      0,
+      100,
+      0x0f,
+      0,
+      0,
+      1,
+      0xba,
+      0x21,
+      0,
+      1,
+      0,
+      1,
+      0xc3,
+      0x33,
+      0x67,
+      0,
+      0,
+      1,
+      0xc0,
+      0,
+      1,
+      0x0f,
+    ];
+    final bytes = await mpegProgramWithPackets([mpegProgramMap(video: false)]);
+    bytes.removeRange(bytes.length - 4, bytes.length);
+    bytes.addAll([
+      for (var i = 0; i < 10000; i++) ...audioPacket,
+      ...fakePackPayload,
+      0,
+      0,
+      1,
+      0xb9,
+    ]);
+    await File(path).writeAsBytes(bytes);
+    expect(await catCatchMediaKindFromPath(path), CatCatchMediaKind.other);
+  });
+
+  test('MPEG video-only map validates long container structure', () async {
+    final path = p.join(directory.path, 'mapped-long-video.mpg');
+    final sample = await mpegVideoSamplePacket();
+    await File(path).writeAsBytes(await mpegProgramWithPackets([
+      mpegProgramMap(video: true, audio: false),
+      for (var i = 0; i < 10000; i++) sample,
+    ]));
+    expect(await catCatchMediaKindFromPath(path), CatCatchMediaKind.video);
+  });
+
+  test('single-track probes reject truncated tails after valid samples',
+      () async {
+    final flvTag = [
+      8,
+      0,
+      0,
+      3,
+      ...List<int>.filled(7, 0),
+      0x12,
+      0,
+      0x55,
+      0,
+      0,
+      0,
+      14,
+    ];
+    final flvPath = p.join(directory.path, 'truncated-tail.flv');
+    await File(flvPath).writeAsBytes([
+      ...'FLV'.codeUnits,
+      1,
+      4,
+      0,
+      0,
+      0,
+      9,
+      0,
+      0,
+      0,
+      0,
+      ...flvTag,
+      8,
+      0,
+      0,
+    ]);
+    expect(await catCatchMediaKindFromPath(flvPath), CatCatchMediaKind.other);
+
+    final mpegPath = p.join(directory.path, 'truncated-tail.mpg');
+    await File(mpegPath).writeAsBytes(await mpegProgramWithPackets([
+      mpegProgramMap(video: false),
+      mpegFixturePes(0xc0, [0x0f, 0x55]),
+      [0, 0, 1, 0xc0, 0, 100, 0x0f],
+    ]));
+    expect(await catCatchMediaKindFromPath(mpegPath), CatCatchMediaKind.other);
+  });
+
+  test('MPEG stream map with possible video retains late-video guard',
+      () async {
+    final path = p.join(directory.path, 'mapped-mixed.mpg');
+    await File(path).writeAsBytes(await mpegProgramWithPackets([
+      mpegProgramMap(video: true),
+      for (var i = 0; i < 4097; i++) mpegFixturePes(0xc0, [0x0f, 0x55]),
+      await mpegVideoSamplePacket(),
+    ]));
+    expect(await catCatchMediaKindFromPath(path), CatCatchMediaKind.video);
+  });
+
+  test('declared video without a recognized sample never becomes audio',
+      () async {
+    final map = mpegProgramMap(video: true);
+    final mpegPath = p.join(directory.path, 'unaccounted-map-video.mpg');
+    await File(mpegPath).writeAsBytes(await mpegProgramWithPackets([
+      map,
+      mpegFixturePes(0xc0, [0x0f, 0x55]),
+    ]));
+    expect(await catCatchMediaKindFromPath(mpegPath), CatCatchMediaKind.other);
+
+    List<int> tag(int type, List<int> payload) => [
+          type,
+          0,
+          0,
+          payload.length,
+          ...List<int>.filled(7, 0),
+          ...payload,
+          0,
+          0,
+          0,
+          11 + payload.length,
+        ];
+    final flvPath = p.join(directory.path, 'unaccounted-flv-video.flv');
+    await File(flvPath).writeAsBytes([
+      ...'FLV'.codeUnits,
+      1,
+      5,
+      0,
+      0,
+      0,
+      9,
+      0,
+      0,
+      0,
+      0,
+      ...tag(8, [0x12, 0, 0x55]),
+      ...tag(9, [0x17, 0, 0, 0, 1]),
+    ]);
+    expect(await catCatchMediaKindFromPath(flvPath), CatCatchMediaKind.other);
+  });
+
+  test('MPEG tail video packet blocks an audio-only early decision', () async {
+    final path = p.join(directory.path, 'tail-video-after-audio-map.mpg');
+    await File(path).writeAsBytes(await mpegProgramWithPackets([
+      mpegProgramMap(video: false),
+      mpegFixturePes(0xc0, [0x0f, 0x55]),
+      await mpegVideoSamplePacket(),
+    ]));
+    expect(await catCatchMediaKindFromPath(path), CatCatchMediaKind.other);
+  });
+
+  test('MPEG mapped AC-3 private stream is recognized as audio', () async {
+    final path = p.join(directory.path, 'mapped-ac3.mpg');
+    await File(path).writeAsBytes(await mpegProgramWithPackets([
+      mpegProgramMap(
+        video: false,
+        audioStreamId: 0xbd,
+        audioStreamType: 0x81,
+      ),
+      mpegFixturePes(0xbd, [0x80, 0, 0, 0x80, 0x0b, 0x77, 1, 2, 3]),
+    ]));
+    expect(await catCatchMediaKindFromPath(path), CatCatchMediaKind.audio);
+  });
+
+  test('MPEG video sample must match the declared stream ID', () async {
+    final path = p.join(directory.path, 'wrong-map-video-stream.mpg');
+    await File(path).writeAsBytes(await mpegProgramWithPackets([
+      mpegProgramMap(video: false),
+      await mpegVideoSamplePacket(),
+    ]));
+    expect(await catCatchMediaKindFromPath(path), CatCatchMediaKind.other);
+  });
+
+  test('MPEG PES evidence must match the declared stream ID', () async {
+    final path = p.join(directory.path, 'wrong-map-stream.mpg');
+    await File(path).writeAsBytes(await mpegProgramWithPackets([
+      mpegProgramMap(video: false),
+      mpegFixturePes(0xc1, [0x0f, 0x55]),
+    ]));
+    expect(await catCatchMediaKindFromPath(path), CatCatchMediaKind.other);
+  });
+
+  test('MPEG invalid stream map does not authorize early track decisions',
+      () async {
+    final map = mpegProgramMap(video: false);
+    map[map.length - 1] ^= 1;
+    final path = p.join(directory.path, 'bad-map.mpg');
+    await File(path).writeAsBytes(await mpegProgramWithPackets([
+      map,
+      mpegFixturePes(0xc0, [0x0f, 0x55]),
+    ]));
+    expect(await catCatchMediaKindFromPath(path), CatCatchMediaKind.other);
+  });
+
   test('FLV samples survive more than 4096 tags and find late video', () async {
     const sampleCount = 4097;
     for (final fixture in [
@@ -1007,4 +1630,45 @@ void main() {
       });
     }
   }
+}
+
+List<int> mpegProgramMap({
+  required bool video,
+  bool audio = true,
+  int audioStreamId = 0xc0,
+  int audioStreamType = 0x03,
+  int videoStreamType = 0x02,
+}) {
+  final entries = <int>[];
+  if (audio) entries.addAll([audioStreamType, audioStreamId, 0, 0]);
+  if (video) entries.addAll([videoStreamType, 0xe0, 0, 0]);
+  final payload = [
+    0xe0,
+    0xff,
+    0,
+    0,
+    entries.length >> 8,
+    entries.length & 0xff,
+    ...entries,
+  ];
+  var crc = 0xffffffff;
+  for (final byte in payload) {
+    crc ^= byte << 24;
+    for (var bit = 0; bit < 8; bit++) {
+      crc = (crc & 0x80000000) != 0
+          ? ((crc << 1) ^ 0x04c11db7) & 0xffffffff
+          : (crc << 1) & 0xffffffff;
+    }
+  }
+  payload
+      .addAll([crc >> 24, (crc >> 16) & 0xff, (crc >> 8) & 0xff, crc & 0xff]);
+  return [
+    0,
+    0,
+    1,
+    0xbc,
+    payload.length >> 8,
+    payload.length & 0xff,
+    ...payload
+  ];
 }

@@ -198,7 +198,7 @@ class DirectoryLibrary<T extends FileRecord> {
           continue;
         }
         final probe = audioProbeOverrideForTesting ?? catCatchMediaKindFromPath;
-        final isAudio = await probe(nativePath) == CatCatchMediaKind.audio;
+        final mediaKind = await probe(nativePath);
         final currentVersion = await store.nativeProbeVersion(nativePath);
         if (_audioProbeWasInvalidated(scope, epoch) ||
             currentVersion != version) {
@@ -206,13 +206,18 @@ class DirectoryLibrary<T extends FileRecord> {
         }
         // Windows exposes creation time for FileStat.changed. In-place
         // edits can preserve all three fields while no watcher is active.
-        if (store.canReuseNativeProbes) {
+        // Inconclusive probes are retried and cannot affect candidate state.
+        if (store.canReuseNativeProbes &&
+            mediaKind != CatCatchMediaKind.other) {
           final candidateScanId = _audioProbeCacheCandidates[key];
           final repeatedCandidate =
               candidateScanId != null && candidateScanId < scanId;
           if (_audioProbeCache.length < _audioProbeCacheLimit) {
             _audioProbeCacheCandidates.remove(key);
-            _audioProbeCache[key] = _AudioProbeCacheEntry(isAudio, scanId);
+            _audioProbeCache[key] = _AudioProbeCacheEntry(
+              mediaKind == CatCatchMediaKind.audio,
+              scanId,
+            );
           } else if (repeatedCandidate) {
             // A candidate can replace only entries the current scan did not
             // use, so a large repeated listing cannot evict its hot prefix.
@@ -221,7 +226,10 @@ class DirectoryLibrary<T extends FileRecord> {
             if (staleKeys.isNotEmpty) {
               _audioProbeCache.remove(staleKeys.first.key);
               _audioProbeCacheCandidates.remove(key);
-              _audioProbeCache[key] = _AudioProbeCacheEntry(isAudio, scanId);
+              _audioProbeCache[key] = _AudioProbeCacheEntry(
+                mediaKind == CatCatchMediaKind.audio,
+                scanId,
+              );
             } else {
               _audioProbeCacheCandidates[key] = scanId;
             }
@@ -240,7 +248,7 @@ class DirectoryLibrary<T extends FileRecord> {
             }
           }
         }
-        if (isAudio) {
+        if (mediaKind == CatCatchMediaKind.audio) {
           audioPaths.add(path);
         }
       } catch (_) {

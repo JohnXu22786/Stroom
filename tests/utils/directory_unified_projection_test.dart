@@ -230,6 +230,31 @@ void main() {
     expect(probes, 2);
   }, skip: kIsWeb);
 
+  test('unrecognized media probes are retried instead of cached', () async {
+    final store = _SyntheticMediaStore(base.path);
+    var probes = 0;
+    DirectoryLibrary.audioProbeOverrideForTesting = (_) async {
+      probes++;
+      return probes == 1 ? CatCatchMediaKind.other : CatCatchMediaKind.audio;
+    };
+
+    expect(
+      await DirectoryLibrary.audioOnlySharedContainerPathsForPaths(
+        store,
+        ['uncertain.avi'],
+      ),
+      isEmpty,
+    );
+    expect(
+      await DirectoryLibrary.audioOnlySharedContainerPathsForPaths(
+        store,
+        ['uncertain.avi'],
+      ),
+      {'uncertain.avi'},
+    );
+    expect(probes, 2);
+  }, skip: kIsWeb);
+
   test('in-place media replacement invalidates a same-version probe', () async {
     final store = await DirectoryMode.store('files');
     await store.write('clip.avi', Uint8List.fromList([1]));

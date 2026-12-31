@@ -419,14 +419,18 @@ Future<List<int>> mpegProgramWithPackets(List<List<int>> packets,
           mpeg2 ? 'video_mpeg2_program.mpg' : 'video_program.mpg'))
       .readAsBytes();
   final size = mpeg2 ? 14 + (source[13] & 7) : 12;
-  return [
-    ...source.sublist(0, size),
-    for (final packet in packets) ...packet,
-    0,
-    0,
-    1,
-    0xb9
-  ];
+  final program = <int>[...source.sublist(0, size)];
+  // Keep long synthetic streams realistic enough for bounded-tail tests:
+  // Program Streams repeat pack headers, so the suffix has an anchor from
+  // which packet boundaries can be checked forward.
+  for (var index = 0; index < packets.length; index++) {
+    if (index > 0 && index % 128 == 0) {
+      program.addAll(source.sublist(0, size));
+    }
+    program.addAll(packets[index]);
+  }
+  program.addAll([0, 0, 1, 0xb9]);
+  return program;
 }
 
 List<int> mpegFixturePes(int streamId, List<int> data) => [
