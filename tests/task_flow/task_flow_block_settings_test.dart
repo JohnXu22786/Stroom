@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/legacy.dart' show StateNotifier;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 
 import 'package:stroom/models/assistant.dart';
-import 'package:stroom/models/tts_models.dart';
 import 'package:stroom/providers/assistant_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/services/manifest_database.dart';
@@ -715,45 +713,11 @@ void main() {
     expect(find.text('deleted-voice-id'), findsNothing);
   });
 
-  testWidgets('block card shows friendly param names, not raw ids',
+  testWidgets('parameter details open from compact cards, not inline summaries',
       (tester) async {
-    final entries = ProviderEntriesState(
-      entries: [
-        ProviderEntry(
-          id: 'tts-1',
-          type: 'tts',
-          name: 'TTS',
-          configs: [
-            ProviderConfigItem(
-              providerName: 'EdgeTTS',
-              host: 'https://example.com',
-              key: 'k',
-              models: [
-                ModelConfig(
-                  name: 'edge-a',
-                  modelId: 'edge-a',
-                  voices: [
-                    VoiceEntry(name: '晓晓', id: 'zh-CN-XiaoxiaoNeural'),
-                  ],
-                ),
-              ],
-            ),
-          ],
-        ),
-      ],
-    );
+    final tapped = <String>[];
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          providerEntriesProvider.overrideWith(
-            (ref) => _FakeEntriesNotifier(entries),
-          ),
-          assistantProvider.overrideWith(
-            (ref) => _FakeAssistantsNotifier([
-              Assistant(id: 'a1', name: '翻译助手', prompt: 'p', emoji: '🌐'),
-            ]),
-          ),
-        ],
         child: MaterialApp(
           locale: const Locale('zh', 'CN'),
           supportedLocales: AppLocalizations.supportedLocales,
@@ -764,62 +728,10 @@ void main() {
                 FlowBlockCard(
                   block: TaskFlowBlock(
                     typeKey: BlockType.tts,
-                    params: {
-                      'voice': 'zh-CN-XiaoxiaoNeural',
-                      'modelRef': providerModelReference(
-                          flattenProviderModels(entries, 'tts').first),
-                    },
+                    params: {'voice': 'zh-CN-XiaoxiaoNeural'},
                   ),
                   index: 1,
-                ),
-                FlowBlockCard(
-                  block: TaskFlowBlock(
-                    typeKey: BlockType.chat,
-                    params: {'assistantId': 'a1'},
-                  ),
-                  index: 2,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    // Friendly names, never raw ids.
-    expect(find.text('语音: 晓晓'), findsOneWidget);
-    expect(find.textContaining('zh-CN-XiaoxiaoNeural'), findsNothing);
-    expect(find.text('助手: 🌐 翻译助手'), findsOneWidget);
-    expect(find.textContaining('a1'), findsNothing);
-  });
-
-  testWidgets(
-      'block card shows the save folder even when it is the root folder '
-      '(empty value → 根目录, not hidden)', (tester) async {
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          providerEntriesProvider.overrideWith(
-            (ref) => _FakeEntriesNotifier(_asrEntries()),
-          ),
-          assistantProvider.overrideWith(
-            (ref) => _FakeAssistantsNotifier(const []),
-          ),
-        ],
-        child: MaterialApp(
-          locale: const Locale('zh', 'CN'),
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          home: Scaffold(
-            body: Column(
-              children: [
-                FlowBlockCard(
-                  block: TaskFlowBlock(
-                    typeKey: BlockType.asr,
-                    params: {'saveFolder': ''},
-                  ),
-                  index: 1,
+                  onTap: () => tapped.add('tts'),
                 ),
                 FlowBlockCard(
                   block: TaskFlowBlock(
@@ -827,6 +739,7 @@ void main() {
                     params: {'saveFolder': 'records/会议'},
                   ),
                   index: 2,
+                  onTap: () => tapped.add('asr'),
                 ),
               ],
             ),
@@ -836,49 +749,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Root folder must appear (it was previously filtered as "default").
-    expect(find.text('保存文件夹: 根目录'), findsOneWidget);
-    expect(find.text('保存文件夹: records/会议'), findsOneWidget);
-  });
-
-  testWidgets(
-      'block card shows the MODEL name for modelSelector params '
-      '(no raw index)', (tester) async {
-    final entries = _asrEntries();
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          providerEntriesProvider.overrideWith(
-            (ref) => _FakeEntriesNotifier(entries),
-          ),
-          assistantProvider.overrideWith(
-            (ref) => _FakeAssistantsNotifier(const []),
-          ),
-        ],
-        child: MaterialApp(
-          locale: const Locale('zh', 'CN'),
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          home: Scaffold(
-            body: FlowBlockCard(
-              block: TaskFlowBlock(
-                typeKey: BlockType.asr,
-                params: {
-                  'modelRef': providerModelReference(
-                      flattenProviderModels(entries, 'asr')[1])
-                },
-              ),
-              index: 1,
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    // Index 1 = whisper-large | OpenAI in the shared flattened list.
-    expect(find.text('识别模型: whisper-large | OpenAI'), findsOneWidget);
-    expect(find.textContaining('modelIndex'), findsNothing);
+    expect(find.textContaining('zh-CN-XiaoxiaoNeural'), findsNothing);
+    expect(find.textContaining('records/会议'), findsNothing);
+    await tester.tap(find.byType(FlowBlockCard).first);
+    expect(tapped, ['tts']);
   });
 
   testWidgets('TTS voice dropdown lists ALL models voices', (tester) async {

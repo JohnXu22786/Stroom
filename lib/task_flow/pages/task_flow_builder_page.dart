@@ -241,7 +241,6 @@ String flowMediaRecordFileName(String name, String format) {
 
 class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
   late final TextEditingController _nameController;
-  final _nameHintStates = MaterialStatesController();
   late final TextEditingController _descController;
   late final TextEditingController _inputController;
 
@@ -355,7 +354,6 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
       _discardAllUnsubmittedInputs();
     }
     _nameController.dispose();
-    _nameHintStates.dispose();
     _descController.dispose();
     _inputController.dispose();
     for (final entry in _catcatchInputs) {
@@ -579,13 +577,17 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
               icon: const Icon(Icons.undo),
               onPressed: _isSaving || !_chain.canUndo ? null : _undoBlockEdit,
             ),
-            TextButton.icon(
+            FilledButton.icon(
               onPressed: _isSaving ? null : _saveFlow,
               icon: const Icon(Icons.save, size: 18),
               label: ConstrainedText(
                 AppLocalizations.of(context)!.taskFlowUiSave,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
+              ),
+              style: FilledButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
               ),
             ),
           ],
@@ -596,9 +598,9 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
             onTap: () => FocusScope.of(context).unfocus(),
             child: Column(
               children: [
-                _buildEditHeader(cs),
                 Expanded(
                   child: BlockChainEditor(
+                    editorHeader: _buildEditHeader(cs),
                     blocks: _blocks,
                     inputType: _inputType,
                     selectedBlockId: _chain.selectedBlockId,
@@ -638,37 +640,26 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
 
   Widget _buildEditHeader(ColorScheme cs) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      margin: const EdgeInsets.only(bottom: 24),
       decoration: BoxDecoration(
-        color: cs.surface,
-        border: Border(
-          bottom: BorderSide(color: cs.outlineVariant, width: 0.5),
-        ),
+        color: cs.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         children: [
-          Semantics(
-            hint: AppLocalizations.of(context)!.taskFlowUiNameHint,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: TextField(
               controller: _nameController,
-              statesController: _nameHintStates,
               enabled: !_isSaving,
               decoration: InputDecoration(
-                hint: ExcludeSemantics(
-                  child: ConstrainedInputHint(
-                    AppLocalizations.of(context)!.taskFlowUiNameHint,
-                    statesController: _nameHintStates,
-                  ),
+                label: ConstrainedText(
+                  AppLocalizations.of(context)!.taskFlowUiNameHint,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                filled: true,
-                fillColor: cs.surfaceContainerLow,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
+                border: InputBorder.none,
+                contentPadding: const EdgeInsets.symmetric(vertical: 12),
               ),
               style: TextStyle(
                 fontSize: 15,
@@ -677,28 +668,29 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
               ),
             ),
           ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _descController,
-            enabled: !_isSaving,
-            decoration: InputDecoration(
-              hintText: AppLocalizations.of(context)!.taskFlowUiDescriptionHint,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
+          Divider(
+              height: 1, indent: 16, endIndent: 16, color: cs.outlineVariant),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: TextField(
+              controller: _descController,
+              enabled: !_isSaving,
+              decoration: InputDecoration(
+                label: ConstrainedText(
+                  AppLocalizations.of(context)!.taskFlowUiDescriptionHint,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                border: InputBorder.none,
+                contentPadding: const EdgeInsets.symmetric(vertical: 12),
               ),
-              filled: true,
-              fillColor: cs.surfaceContainerLow,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 8,
-              ),
+              maxLines: 2,
+              minLines: 1,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(color: cs.onSurfaceVariant),
             ),
-            maxLines: 2,
-            minLines: 1,
-            style: Theme.of(context)
-                .textTheme
-                .bodyMedium
-                ?.copyWith(color: cs.onSurfaceVariant),
           ),
         ],
       ),

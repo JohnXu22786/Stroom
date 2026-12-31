@@ -59,7 +59,7 @@ void main() {
     expect(notifier.writes, hasLength(1));
     expect(
         tester
-            .widget<TextButton>(find.widgetWithIcon(TextButton, Icons.save))
+            .widget<FilledButton>(find.widgetWithIcon(FilledButton, Icons.save))
             .onPressed,
         isNull);
     final id = notifier.state.single.id;
