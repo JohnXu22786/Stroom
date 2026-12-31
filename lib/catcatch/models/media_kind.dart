@@ -17,9 +17,14 @@ typedef CatCatchVerifiedMedia = ({CatCatchMediaKind kind, String extension});
 class _MediaProbeBudget {
   static const maxSkippedSteps = 4096;
   static const maxReadBytes = 4 * 1024 * 1024;
+  // Long FLV decisions inspect a bounded prefix and suffix. MPEG tail
+  // evidence uses this same suffix cap; changes in the unsampled gap remain
+  // outside the probe's representative identification guarantee.
+  static const maxTailSampleBytes = 256 * 1024;
 
   var _remainingSkippedSteps = maxSkippedSteps;
   var _remainingReadBytes = maxReadBytes;
+  int get remainingReadBytes => _remainingReadBytes;
   var exhausted = false;
 
   bool take({
@@ -754,7 +759,9 @@ Future<CatCatchMediaKind> _probeAsfKind(String path) async {
       return CatCatchMediaKind.other;
     }
     if (hasVideo) return CatCatchMediaKind.video;
-    if (hasAudio) return CatCatchMediaKind.audio;
+    if (hasAudio) {
+      return CatCatchMediaKind.audio;
+    }
   } on FileSystemException {
     return CatCatchMediaKind.other;
   } finally {
@@ -1054,8 +1061,15 @@ Future<CatCatchMediaKind> _probeMpegKind(
 
     var offset = 0;
     var hasAudio = false;
+    ({Set<int> audio, Set<int> video, Set<int> unknown})? declaredTracks;
+    final verifiedAudioStreams = <int>{};
     final videoPayloads = <int, List<int>>{};
+    final provenVideoStreams = <int>{};
     var hasPrivateStream = false;
+    var hasUnmappedVideo = false;
+    var hasObservedVideo = false;
+    var checkedMappedAudioTail = false;
+    var checkedMappedVideoTail = false;
     while (offset + 4 <= length) {
       await reader.setPosition(offset);
       final header =
@@ -1094,21 +1108,61 @@ Future<CatCatchMediaKind> _probeMpegKind(
       if (packetLength == 0 || packetLength > length - offset - 6) {
         return CatCatchMediaKind.other;
       }
+      if (streamId == 0xbc) {
+        if (packetLength > 4096) return CatCatchMediaKind.other;
+        await reader.setPosition(offset + 6);
+        final map = await reader.read(packetLength);
+        final tracks = _mpegProgramStreamMapTracks(map);
+        if (tracks == null ||
+            (declaredTracks != null &&
+                (!_sameStreamIds(declaredTracks.audio, tracks.audio) ||
+                    !_sameStreamIds(declaredTracks.video, tracks.video) ||
+                    !_sameStreamIds(declaredTracks.unknown, tracks.unknown))) ||
+            !budget.take(
+                structuralOnly: true, bytesRead: header.length + map.length)) {
+          return CatCatchMediaKind.other;
+        }
+        declaredTracks = tracks;
+        offset += 6 + packetLength;
+        continue;
+      }
       final audioPacket = streamId >= 0xc0 && streamId <= 0xdf;
       final videoPacket = streamId >= 0xe0 && streamId <= 0xef;
+      hasObservedVideo |= videoPacket;
+      final mappedVideoPacket = videoPacket &&
+          (declaredTracks == null || declaredTracks.video.contains(streamId));
+      if (videoPacket && !mappedVideoPacket) hasUnmappedVideo = true;
       var mediaEvidence = false;
       var bytesRead = header.length;
-      if (audioPacket || videoPacket || streamId == 0xbd) {
+      final mappedPrivateAudio =
+          streamId == 0xbd && declaredTracks?.audio.contains(streamId) == true;
+      final provenMappedAudio = (audioPacket || mappedPrivateAudio) &&
+          verifiedAudioStreams.contains(streamId) &&
+          declaredTracks?.audio.contains(streamId) == true &&
+          declaredTracks?.video.isEmpty == true;
+      final provenMappedVideo = mappedVideoPacket &&
+          declaredTracks?.video.contains(streamId) == true &&
+          declaredTracks?.audio.isEmpty == true &&
+          provenVideoStreams.contains(streamId);
+      if (provenMappedAudio || provenMappedVideo) {
+        mediaEvidence = true;
+      } else if (audioPacket || videoPacket || streamId == 0xbd) {
         await reader.setPosition(offset + 6);
         final prefix = await reader.read(packetLength < 28 ? packetLength : 28);
         bytesRead += prefix.length;
         final payloadStart = _mpegPesPayloadStart(prefix, packetLength);
         if (payloadStart == null) return CatCatchMediaKind.other;
         if (payloadStart < packetLength) {
-          mediaEvidence = audioPacket || videoPacket;
-          hasAudio |= audioPacket;
-          hasPrivateStream |= streamId == 0xbd;
-          if (videoPacket) {
+          final privateAudioSample = mappedPrivateAudio &&
+              payloadStart < prefix.length &&
+              prefix[payloadStart] >= 0x80 &&
+              prefix[payloadStart] <= 0x87;
+          final audioSample = audioPacket || privateAudioSample;
+          mediaEvidence = audioSample || mappedVideoPacket;
+          hasAudio |= audioSample;
+          if (audioSample) verifiedAudioStreams.add(streamId);
+          hasPrivateStream |= streamId == 0xbd && !privateAudioSample;
+          if (mappedVideoPacket) {
             // Keep packet continuity within each video stream, with a bounded
             // prefix just like the elementary probe. Other IDs never join it.
             final sample = videoPayloads.putIfAbsent(streamId, () => <int>[]);
@@ -1120,6 +1174,9 @@ Future<CatCatchMediaKind> _probeMpegKind(
                   await reader.read(size < remaining ? size : remaining);
               bytesRead += mediaBytes.length;
               sample.addAll(mediaBytes);
+              if (_mpegElementaryHasVideo(sample)) {
+                provenVideoStreams.add(streamId);
+              }
             }
           }
         }
@@ -1132,22 +1189,323 @@ Future<CatCatchMediaKind> _probeMpegKind(
       if (!budget.take(mediaEvidence: mediaEvidence, bytesRead: bytesRead)) {
         return CatCatchMediaKind.other;
       }
+      if (!checkedMappedAudioTail &&
+          length > _MediaProbeBudget.maxReadBytes &&
+          !hasUnmappedVideo &&
+          !hasObservedVideo &&
+          declaredTracks?.video.isEmpty == true &&
+          declaredTracks?.unknown.isEmpty == true &&
+          declaredTracks!.audio.any(verifiedAudioStreams.contains)) {
+        checkedMappedAudioTail = true;
+        if (await _mpegHasVerifiedProgramEndMarker(reader, length, budget,
+            rejectVideoPackets: true, expectedTracks: declaredTracks!)) {
+          return CatCatchMediaKind.audio;
+        }
+        return CatCatchMediaKind.other;
+      }
+      if (!checkedMappedVideoTail &&
+          length > _MediaProbeBudget.maxReadBytes &&
+          declaredTracks?.unknown.isEmpty == true &&
+          declaredTracks != null &&
+          declaredTracks.video.any(provenVideoStreams.contains)) {
+        checkedMappedVideoTail = true;
+        if (await _mpegHasVerifiedProgramEndMarker(reader, length, budget,
+            expectedTracks: declaredTracks!)) {
+          return CatCatchMediaKind.video;
+        }
+      }
       // Private stream 2 (DVD navigation) is opaque, not an audio/video PES.
       // Its packet bounds were checked above; skip it without inferring tracks.
       offset += 6 + packetLength;
     }
     if (offset != length) return CatCatchMediaKind.other;
-    if (videoPayloads.values.any(_mpegElementaryHasVideo)) {
-      return CatCatchMediaKind.video;
+    if (hasUnmappedVideo) return CatCatchMediaKind.other;
+    final hasVerifiedVideo = videoPayloads.values.any(_mpegElementaryHasVideo);
+    if (hasVerifiedVideo) {
+      return hasAudio &&
+              declaredTracks != null &&
+              declaredTracks.video.isEmpty &&
+              declaredTracks.unknown.isEmpty
+          ? CatCatchMediaKind.other
+          : CatCatchMediaKind.video;
     }
     if (hasPrivateStream) return CatCatchMediaKind.other;
-    if (hasAudio) return CatCatchMediaKind.audio;
+    final declaredAudioIsVerified = declaredTracks == null
+        ? hasAudio
+        : declaredTracks.audio.any(verifiedAudioStreams.contains);
+    if (declaredAudioIsVerified &&
+        (declaredTracks == null ||
+            (declaredTracks.video.isEmpty && declaredTracks.unknown.isEmpty)) &&
+        !hasObservedVideo) {
+      return CatCatchMediaKind.audio;
+    }
   } on FileSystemException {
     return CatCatchMediaKind.other;
   } finally {
     await reader?.close();
   }
   return CatCatchMediaKind.other;
+}
+
+Future<bool> _mpegHasVerifiedProgramEndMarker(
+  RandomAccessFile reader,
+  int length,
+  _MediaProbeBudget budget, {
+  bool rejectVideoPackets = false,
+  required ({Set<int> audio, Set<int> video, Set<int> unknown}) expectedTracks,
+}) async {
+  if (length < 10) return false;
+  final sampleLimit =
+      budget.remainingReadBytes < _MediaProbeBudget.maxTailSampleBytes
+          ? budget.remainingReadBytes
+          : _MediaProbeBudget.maxTailSampleBytes;
+  final sampleLength = length < sampleLimit ? length : sampleLimit;
+  if (sampleLength <= 4 ||
+      !budget.take(structuralOnly: true, bytesRead: sampleLength)) {
+    return false;
+  }
+  final sampleStart = length - sampleLength;
+  await reader.setPosition(sampleStart);
+  final tail = await reader.read(sampleLength);
+  if (tail.length != sampleLength ||
+      !_hasBytes(tail, const [0, 0, 1, 0xb9], at: tail.length - 4)) {
+    return false;
+  }
+  final markerOffset = tail.length - 4;
+  // A start-code-like sequence in PES payload is not a packet boundary. Find
+  // a pack header in the bounded suffix, then parse packet lengths and PES
+  // headers forward from that anchor through the end marker.
+  if (!_tailHasVerifiedMpegPacketRun(tail, markerOffset,
+      rejectVideoPackets: rejectVideoPackets, expectedTracks: expectedTracks)) {
+    return false;
+  }
+  return true;
+}
+
+bool _tailHasVerifiedMpegPacketRun(List<int> tail, int markerOffset,
+    {required bool rejectVideoPackets,
+    required ({
+      Set<int> audio,
+      Set<int> video,
+      Set<int> unknown
+    }) expectedTracks}) {
+  final packetEvidence = _tailPacketEvidence(tail, markerOffset);
+  if (rejectVideoPackets) {
+    for (final packet in packetEvidence.ranges) {
+      if (!packet.topLevel) continue;
+      if (!packet.valid) return false;
+      if (packet.streamId >= 0xe0 && packet.streamId <= 0xef) return false;
+      if (packet.streamId == 0xbc && packet.end <= markerOffset) {
+        final tracks = _mpegProgramStreamMapTracks(
+            tail.sublist(packet.start + 6, packet.end));
+        if (tracks == null || !_sameMpegTrackSets(tracks, expectedTracks)) {
+          return false;
+        }
+        if (tracks.video.isNotEmpty || tracks.unknown.isNotEmpty) return false;
+      }
+    }
+  }
+  for (var anchor = 0; anchor + 12 <= markerOffset; anchor++) {
+    if (!_hasBytes(tail, const [0, 0, 1, 0xba], at: anchor)) continue;
+    // A tail sample may begin mid-packet. Do not trust its first byte or a
+    // packet-shaped sequence embedded in another packet's payload. Keep a
+    // full maximum-length PES window before each candidate anchor.
+    if (anchor < 65541 ||
+        !packetEvidence.ends.contains(anchor) ||
+        packetEvidence.ranges.any((range) =>
+            range.topLevel && range.start < anchor && anchor < range.end)) {
+      continue;
+    }
+    final isMpeg1 = (tail[anchor + 4] & 0xf0) == 0x20;
+    final isMpeg2 = (tail[anchor + 4] & 0xc0) == 0x40 &&
+        anchor + 14 <= markerOffset &&
+        (tail[anchor + 6] & 0x04) != 0 &&
+        (tail[anchor + 8] & 0x04) != 0 &&
+        (tail[anchor + 9] & 0x01) != 0 &&
+        (tail[anchor + 12] & 0x03) == 0x03;
+    if (!isMpeg1 && !isMpeg2) continue;
+    final packLength = isMpeg1 ? 12 : 14 + (tail[anchor + 13] & 7);
+    var offset = anchor + packLength;
+    if (offset > markerOffset) continue;
+    while (offset + 4 <= tail.length &&
+        _hasBytes(tail, const [0, 0, 1], at: offset)) {
+      final streamId = tail[offset + 3];
+      if (streamId == 0xb9) return offset == markerOffset;
+      if (streamId == 0xba) {
+        if (offset + 12 > markerOffset) break;
+        final mpeg1Pack = (tail[offset + 4] & 0xf0) == 0x20;
+        final mpeg2Pack = (tail[offset + 4] & 0xc0) == 0x40 &&
+            offset + 14 <= markerOffset &&
+            (tail[offset + 13] & 0xf8) == 0xf8;
+        if (!mpeg1Pack && !mpeg2Pack) break;
+        offset += mpeg1Pack ? 12 : 14 + (tail[offset + 13] & 7);
+        continue;
+      }
+      if (offset + 6 > markerOffset) break;
+      final packetLength = (tail[offset + 4] << 8) | tail[offset + 5];
+      final packetEnd = offset + 6 + packetLength;
+      if (packetLength == 0 || packetEnd > markerOffset) break;
+      if ((streamId >= 0xc0 && streamId <= 0xef) || streamId == 0xbd) {
+        if (rejectVideoPackets && streamId >= 0xe0 && streamId <= 0xef) {
+          return false;
+        }
+        final available = packetLength < 28 ? packetLength : 28;
+        if (_mpegPesPayloadStart(
+                tail.sublist(offset + 6, offset + 6 + available),
+                packetLength) ==
+            null) {
+          break;
+        }
+      } else if (streamId == 0xbc) {
+        if (packetLength > 4096) break;
+        final tracks =
+            _mpegProgramStreamMapTracks(tail.sublist(offset + 6, packetEnd));
+        if (tracks == null ||
+            !_sameMpegTrackSets(tracks, expectedTracks) ||
+            (rejectVideoPackets &&
+                (tracks.video.isNotEmpty || tracks.unknown.isNotEmpty))) {
+          return false;
+        }
+      } else if (streamId != 0xbb &&
+          streamId != 0xbc &&
+          streamId != 0xbe &&
+          streamId != 0xbf) {
+        break;
+      }
+      offset = packetEnd;
+    }
+  }
+  return false;
+}
+
+({
+  Set<int> ends,
+  List<({int start, int end, int streamId, bool topLevel, bool valid})> ranges
+}) _tailPacketEvidence(List<int> tail, int markerOffset) {
+  final offsets = <int>{};
+  final ranges =
+      <({int start, int end, int streamId, bool topLevel, bool valid})>[];
+  var furthestPacketEnd = 0;
+  for (var offset = 0; offset + 6 <= markerOffset; offset++) {
+    if (!_hasBytes(tail, const [0, 0, 1], at: offset)) continue;
+    final streamId = tail[offset + 3];
+    if ((streamId < 0xc0 || streamId > 0xef) &&
+        streamId != 0xbd &&
+        streamId != 0xbb &&
+        streamId != 0xbc &&
+        streamId != 0xbe &&
+        streamId != 0xbf) {
+      continue;
+    }
+    final packetLength = (tail[offset + 4] << 8) | tail[offset + 5];
+    final packetEnd = offset + 6 + packetLength;
+    final topLevel = offset >= furthestPacketEnd;
+    if (packetLength == 0) {
+      ranges.add((
+        start: offset,
+        end: tail.length,
+        streamId: streamId,
+        topLevel: topLevel,
+        valid: false,
+      ));
+      continue;
+    }
+    var valid = true;
+    if ((streamId >= 0xc0 && streamId <= 0xef) || streamId == 0xbd) {
+      final prefixLength = packetLength < 28 ? packetLength : 28;
+      final available = tail.length - offset - 6;
+      valid = _mpegPesPayloadStart(
+              tail.sublist(
+                  offset + 6,
+                  offset +
+                      6 +
+                      (prefixLength < available ? prefixLength : available)),
+              packetLength) !=
+          null;
+    }
+    ranges.add((
+      start: offset,
+      end: packetEnd,
+      streamId: streamId,
+      topLevel: topLevel,
+      valid: valid,
+    ));
+    if (topLevel && packetEnd > furthestPacketEnd) {
+      furthestPacketEnd = packetEnd;
+    }
+    if (packetEnd > markerOffset) continue;
+    if ((streamId >= 0xc0 && streamId <= 0xef) || streamId == 0xbd) {
+      final prefixLength = packetLength < 28 ? packetLength : 28;
+      if (_mpegPesPayloadStart(
+              tail.sublist(offset + 6, offset + 6 + prefixLength),
+              packetLength) ==
+          null) {
+        continue;
+      }
+    }
+    offsets.add(packetEnd);
+  }
+  return (ends: offsets, ranges: ranges);
+}
+
+bool _sameStreamIds(Set<int> first, Set<int> second) =>
+    first.length == second.length && first.containsAll(second);
+
+bool _sameMpegTrackSets(
+        ({Set<int> audio, Set<int> video, Set<int> unknown}) first,
+        ({Set<int> audio, Set<int> video, Set<int> unknown}) second) =>
+    _sameStreamIds(first.audio, second.audio) &&
+    _sameStreamIds(first.video, second.video) &&
+    _sameStreamIds(first.unknown, second.unknown);
+
+/// Returns audio and video declarations from a bounded Program Stream Map.
+/// Reject incomplete maps and CRC mismatches instead of treating them as proof.
+({Set<int> audio, Set<int> video, Set<int> unknown})?
+    _mpegProgramStreamMapTracks(List<int> map) {
+  if (map.length < 10 || (map[0] & 0xe0) != 0xe0 || (map[1] & 0x80) == 0) {
+    return null;
+  }
+  final programInfoLength = (map[2] << 8) | map[3];
+  final streamMapLengthOffset = 4 + programInfoLength;
+  if (streamMapLengthOffset + 2 > map.length - 4) return null;
+  final streamMapLength =
+      (map[streamMapLengthOffset] << 8) | map[streamMapLengthOffset + 1];
+  final entriesStart = streamMapLengthOffset + 2;
+  final entriesEnd = entriesStart + streamMapLength;
+  if (entriesEnd != map.length - 4) return null;
+  var offset = entriesStart;
+  final audio = <int>{};
+  final video = <int>{};
+  final unknown = <int>{};
+  while (offset < entriesEnd) {
+    if (entriesEnd - offset < 4) return null;
+    final streamType = map[offset];
+    final streamId = map[offset + 1];
+    final infoLength = (map[offset + 2] << 8) | map[offset + 3];
+    offset += 4 + infoLength;
+    if (offset > entriesEnd) return null;
+    if (const {0x03, 0x04, 0x0f, 0x11, 0x81}.contains(streamType)) {
+      audio.add(streamId);
+    }
+    if (const {0x01, 0x02, 0x10, 0x1b, 0x24}.contains(streamType)) {
+      video.add(streamId);
+    }
+    if (!const {0x03, 0x04, 0x0f, 0x11, 0x81, 0x01, 0x02, 0x10, 0x1b, 0x24}
+        .contains(streamType)) {
+      unknown.add(streamId);
+    }
+  }
+  var crc = 0xffffffff;
+  for (final byte in map) {
+    crc ^= byte << 24;
+    for (var bit = 0; bit < 8; bit++) {
+      crc = (crc & 0x80000000) != 0
+          ? ((crc << 1) ^ 0x04c11db7) & 0xffffffff
+          : (crc << 1) & 0xffffffff;
+    }
+  }
+  if (crc != 0) return null;
+  return (audio: audio, video: video, unknown: unknown);
 }
 
 /// Picture and slice start codes also occur in initialization-only files.
@@ -1268,6 +1626,7 @@ Future<CatCatchMediaKind> _probeFlvKind(
     var offset = dataOffset + 4;
     var hasAudio = false;
     var hasVideo = false;
+    var hasUnmappedTrack = false;
     while (offset < length) {
       if (length - offset < 15) return CatCatchMediaKind.other;
       await reader.setPosition(offset);
@@ -1280,16 +1639,28 @@ Future<CatCatchMediaKind> _probeFlvKind(
       final payloadStart = offset + 11;
       var mediaEvidence = false;
       var bytesRead = tag.length;
-      if (payloadLength > 1 &&
-          ((tag[0] == 8 && (flags & 4) != 0) ||
-              (tag[0] == 9 && (flags & 1) != 0))) {
+      final provenSingleTrack =
+          ((tag[0] == 8 && hasAudio && (flags & 1) == 0) ||
+              (tag[0] == 9 && hasVideo && (flags & 4) == 0));
+      if (provenSingleTrack) {
+        mediaEvidence = true;
+      } else if (payloadLength > 1 && (tag[0] == 8 || tag[0] == 9)) {
         await reader.setPosition(payloadStart);
         final prefix = await reader.read(payloadLength < 9 ? payloadLength : 9);
         bytesRead += prefix.length;
+        if (_flvTagHasVideoTrackDeclaration(prefix, payloadLength)) {
+          hasUnmappedTrack |= (flags & 0x01) == 0;
+        }
         if (_flvTagHasMediaPayload(tag[0], prefix, payloadLength)) {
           mediaEvidence = true;
-          if (tag[0] == 9) hasVideo = true;
-          if (tag[0] == 8) hasAudio = true;
+          if (tag[0] == 9) {
+            hasVideo = true;
+            hasUnmappedTrack |= (flags & 1) == 0;
+          }
+          if (tag[0] == 8) {
+            hasAudio = true;
+            hasUnmappedTrack |= (flags & 4) == 0;
+          }
         }
       }
       final previousSizeOffset = payloadStart + payloadLength;
@@ -1303,16 +1674,85 @@ Future<CatCatchMediaKind> _probeFlvKind(
       if (!budget.take(mediaEvidence: mediaEvidence, bytesRead: bytesRead)) {
         return CatCatchMediaKind.other;
       }
+      if (length > _MediaProbeBudget.maxReadBytes &&
+          offset - dataOffset >= _MediaProbeBudget.maxTailSampleBytes &&
+          !hasUnmappedTrack &&
+          (hasVideo || (mediaEvidence && tag[0] == 8 && (flags & 1) == 0))) {
+        final kind =
+            hasVideo ? CatCatchMediaKind.video : CatCatchMediaKind.audio;
+        return await _flvFinalTagIsAligned(
+                reader, length, dataOffset, budget, kind)
+            ? kind
+            : CatCatchMediaKind.other;
+      }
       offset = previousSizeOffset + 4;
     }
+    if (hasUnmappedTrack) return CatCatchMediaKind.other;
     if (hasVideo) return CatCatchMediaKind.video;
-    if (hasAudio) return CatCatchMediaKind.audio;
+    if (hasAudio && (flags & 0x01) == 0) return CatCatchMediaKind.audio;
   } on FileSystemException {
     return CatCatchMediaKind.other;
   } finally {
     await reader?.close();
   }
   return CatCatchMediaKind.other;
+}
+
+Future<bool> _flvFinalTagIsAligned(
+  RandomAccessFile reader,
+  int length,
+  int dataOffset,
+  _MediaProbeBudget budget,
+  CatCatchMediaKind provenKind,
+) async {
+  if (length < dataOffset + 19) return false;
+  final tailStart = length - _MediaProbeBudget.maxTailSampleBytes;
+  var tagEnd = length;
+  var checkedTag = false;
+  while (tagEnd >= tailStart + 4 && tagEnd >= dataOffset + 19) {
+    final previousSizeOffset = tagEnd - 4;
+    await reader.setPosition(previousSizeOffset);
+    final previousSizeBytes = await reader.read(4);
+    if (previousSizeBytes.length != 4) return false;
+    final previousSize = _readMp4Uint(previousSizeBytes, 0, 4);
+    if (previousSize < 11 || previousSize > tagEnd - dataOffset - 8) {
+      return false;
+    }
+    final tagStart = tagEnd - 4 - previousSize;
+    if (tagStart < dataOffset + 4) return false;
+    if (tagStart < tailStart) return checkedTag;
+    await reader.setPosition(tagStart);
+    final tag = await reader.read(11);
+    if (tag.length != 11) return false;
+    final payloadLength = _readMp4Uint(tag, 1, 3);
+    if (previousSize != 11 + payloadLength ||
+        tagStart + previousSize + 4 != tagEnd) {
+      return false;
+    }
+    final prefixLength = payloadLength > 1 && (tag[0] == 8 || tag[0] == 9)
+        ? (payloadLength < 9 ? payloadLength : 9)
+        : 0;
+    if (!budget.take(structuralOnly: true, bytesRead: 15 + prefixLength)) {
+      return false;
+    }
+    if (prefixLength > 0) {
+      await reader.setPosition(tagStart + 11);
+      final prefix = await reader.read(prefixLength);
+      if (prefix.length != prefixLength) return false;
+      final hasMedia = _flvTagHasMediaPayload(tag[0], prefix, payloadLength);
+      final hasUnmappedVideoTrack =
+          tag[0] == 9 && _flvTagHasVideoTrackDeclaration(prefix, payloadLength);
+      if (hasMedia && provenKind == CatCatchMediaKind.audio && tag[0] == 9) {
+        return false;
+      }
+      if (hasUnmappedVideoTrack && provenKind == CatCatchMediaKind.audio) {
+        return false;
+      }
+    }
+    checkedTag = true;
+    tagEnd = tagStart;
+  }
+  return true;
 }
 
 bool _flvTagHasMediaPayload(int type, List<int> prefix, int length) {
@@ -1339,6 +1779,16 @@ bool _flvTagHasMediaPayload(int type, List<int> prefix, int length) {
     return true;
   }
   return false;
+}
+
+bool _flvTagHasVideoTrackDeclaration(List<int> prefix, int length) {
+  if (prefix.length < 2 || length < 2) return false;
+  final codecId = prefix[0] & 0x0f;
+  if (codecId == 7) return true;
+  if (codecId != 12) return false;
+  final fourCcLayout = _hasBytes(prefix, 'hvc1'.codeUnits, at: 1) ||
+      _hasBytes(prefix, 'hev1'.codeUnits, at: 1);
+  return fourCcLayout ? prefix.length >= 6 && prefix[5] == 0 : prefix[1] == 0;
 }
 
 CatCatchMediaKind _fromProbedTrackKind(ProbedTrackKind kind) => switch (kind) {
