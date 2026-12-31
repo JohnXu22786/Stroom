@@ -318,7 +318,7 @@ class _ExtendedImageEditorPageState extends State<ExtendedImageEditorPage> {
 /// Runs the crop/rotate/flip pipeline and returns the processed bytes.
 ///
 /// Throws on failure — the caller decides how to surface it (the editor
-/// page shows a snackbar). [decodedSource] is the full-resolution display
+/// page shows island feedback). [decodedSource] is the full-resolution display
 /// frame for [rawData]. A clone keeps it alive without taking ownership.
 ///
 /// 需要重编码时：JPEG 照片源 → 质量 90 的 JPEG；其余源 → 无损 PNG
