@@ -396,8 +396,7 @@ abstract final class UnifiedFileActions {
       store,
       [relativePath],
     );
-    if (!context.mounted ||
-        !await _isCurrent(store, relativePath, version)) {
+    if (!context.mounted || !await _isCurrent(store, relativePath, version)) {
       if (context.mounted) {
         _showUnavailable(context);
         await onChanged();
@@ -410,9 +409,14 @@ abstract final class UnifiedFileActions {
       return [
         _action(context, l10n.imagePreviewEdit, Icons.edit_outlined, () async {
           if (await _isCurrentOrReport(
-              context, store, relativePath, version, onChanged) &&
+                  context, store, relativePath, version, onChanged) &&
               context.mounted) {
-            await _openImage(context, relativePath, expectedVersion: version);
+            await _openImage(
+              context,
+              relativePath,
+              expectedVersion: version,
+              onStale: () => _showUnavailable(context),
+            );
             if (context.mounted) await onChanged();
           }
         }),
@@ -422,12 +426,13 @@ abstract final class UnifiedFileActions {
           Icons.document_scanner_outlined,
           () async {
             if (await _isCurrentOrReport(
-              context, store, relativePath, version, onChanged) &&
-              context.mounted) {
+                    context, store, relativePath, version, onChanged) &&
+                context.mounted) {
               await _recognizeImage(
                 context,
                 relativePath,
                 expectedVersion: version,
+                onStale: () => _showUnavailable(context),
               );
               if (context.mounted) await onChanged();
             }
@@ -450,8 +455,8 @@ abstract final class UnifiedFileActions {
         if (hasSourceText)
           _action(context, l10n.ttsRegenerate, Icons.refresh, () async {
             if (await _isCurrentOrReport(
-              context, store, relativePath, version, onChanged) &&
-              context.mounted) {
+                    context, store, relativePath, version, onChanged) &&
+                context.mounted) {
               final started = await _regenerateAudio(
                 context,
                 relativePath,
@@ -553,18 +558,21 @@ abstract final class UnifiedFileActions {
     String path, {
     String? expectedVersion,
     bool Function()? canOpen,
+    VoidCallback? onStale,
   }) async {
     if (_kindForPath(path) != _EntryKind.image) return;
     final record = await ImageManifest.library.recordAt(path);
     if (record == null ||
-        !(context.mounted && (canOpen?.call() ?? true)) ||
         (expectedVersion != null && record.fileVersion != expectedVersion)) {
+      if (context.mounted) onStale?.call();
       return;
     }
-    if (await ImageManifest.library.readSelected(record) == null ||
-        !(context.mounted && (canOpen?.call() ?? true))) {
+    if (!(context.mounted && (canOpen?.call() ?? true))) return;
+    if (await ImageManifest.library.readSelected(record) == null) {
+      if (context.mounted) onStale?.call();
       return;
     }
+    if (!(context.mounted && (canOpen?.call() ?? true))) return;
     await Navigator.of(context).push<void>(
       MaterialPageRoute(builder: (_) => GalleryViewerPage(images: [record])),
     );
@@ -574,15 +582,21 @@ abstract final class UnifiedFileActions {
     BuildContext context,
     String path, {
     String? expectedVersion,
+    VoidCallback? onStale,
   }) async {
     if (_kindForPath(path) != _EntryKind.image) return;
     final record = await ImageManifest.library.recordAt(path);
     if (record == null ||
         (expectedVersion != null && record.fileVersion != expectedVersion)) {
+      if (context.mounted) onStale?.call();
       return;
     }
     final bytes = await ImageManifest.library.readSelected(record);
-    if (bytes == null || !context.mounted) return;
+    if (bytes == null) {
+      if (context.mounted) onStale?.call();
+      return;
+    }
+    if (!context.mounted) return;
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => OcrPage(

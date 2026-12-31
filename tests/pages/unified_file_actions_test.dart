@@ -93,8 +93,7 @@ class _ActionsHarnessState extends ConsumerState<_ActionsHarness> {
             context,
             ref,
             relativePath: widget.path!,
-            expectedVersion:
-                widget.expectedVersion ??
+            expectedVersion: widget.expectedVersion ??
                 await DirectoryMode.store('files').then(
                   (store) => store.version(widget.path!),
                 ),
@@ -695,7 +694,8 @@ void main() {
     expect(find.byType(GalleryViewerPage), findsNothing);
   });
 
-  testWidgets('specialized file action rejects a replacement before menu load', (
+  testWidgets('specialized file action rejects a replacement before menu load',
+      (
     tester,
   ) async {
     final record = await ImageManifest.library.save(
@@ -829,10 +829,10 @@ void main() {
     tester,
   ) async {
     final previousProbe = DirectoryLibrary.audioProbeOverrideForTesting;
-    DirectoryLibrary.audioProbeOverrideForTesting = (_) async =>
-        CatCatchMediaKind.audio;
-    addTearDown(() =>
-        DirectoryLibrary.audioProbeOverrideForTesting = previousProbe);
+    DirectoryLibrary.audioProbeOverrideForTesting =
+        (_) async => CatCatchMediaKind.audio;
+    addTearDown(
+        () => DirectoryLibrary.audioProbeOverrideForTesting = previousProbe);
     final store = await FileManifest.library.store;
     await store.write('clip.avi', Uint8List.fromList([1, 2, 3]), exact: true);
     await store.write(

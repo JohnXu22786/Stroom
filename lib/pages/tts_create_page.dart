@@ -528,8 +528,7 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
             replaceVersion: _isActualOverwrite
                 ? widget.replaceVersion ?? widget.retryTask?.replaceVersion
                 : null,
-            replaceRecordId:
-                _isActualOverwrite ? _replaceRecordId : null,
+            replaceRecordId: _isActualOverwrite ? _replaceRecordId : null,
           );
     }
 

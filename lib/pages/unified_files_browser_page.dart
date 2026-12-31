@@ -2286,14 +2286,17 @@ class _UnifiedFilesBrowserPageState
     if (_isAudioCompanion(path)) return;
     final strings = AppLocalizations.of(context)!;
     void showUnavailable() {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(strings.taskFlowUiSelectedFilesUnavailable(1)),
         ),
       );
     }
+
     final isFolder = _snapshot.folders.contains(path);
-    final displayedVersion = isFolder ? null : _versionForStat(_snapshot.files[path]);
+    final displayedVersion =
+        isFolder ? null : _versionForStat(_snapshot.files[path]);
     if (!isFolder && displayedVersion == null) {
       showUnavailable();
       unawaited(_refresh.refresh());
@@ -2301,6 +2304,14 @@ class _UnifiedFilesBrowserPageState
     }
     _prepareItemSelection(path);
     final selectedAtOpen = _activeSelection.toSet();
+    bool selectionIsCurrent() {
+      final selectedNow = _activeSelection.toSet();
+      return mounted &&
+          widget.isVisible &&
+          selectedAtOpen.length == selectedNow.length &&
+          selectedAtOpen.containsAll(selectedNow);
+    }
+
     var toolActions = const <media_actions.UnifiedFileAction>[];
     var specializedRefreshNotified = false;
     if (!isFolder) {
@@ -2320,13 +2331,7 @@ class _UnifiedFilesBrowserPageState
         // resolve stale or legacy media metadata for this selection.
       }
     }
-    final selectedNow = _activeSelection.toSet();
-    if (!mounted ||
-        !widget.isVisible ||
-        selectedAtOpen.length != selectedNow.length ||
-        !selectedAtOpen.containsAll(selectedNow)) {
-      return;
-    }
+    if (!selectionIsCurrent()) return;
     if (isFolder) {
       if (!_snapshot.folders.contains(path)) return;
     } else {
@@ -2343,12 +2348,13 @@ class _UnifiedFilesBrowserPageState
           unawaited(_refresh.refresh());
           return;
         }
+        if (!selectionIsCurrent()) return;
       } on DirectoryEntryUnavailable {
         if (!specializedRefreshNotified) showUnavailable();
         unawaited(_refresh.refresh());
         return;
       }
-      if (!mounted || !widget.isVisible) return;
+      if (!selectionIsCurrent()) return;
     }
     final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
     final local = overlay.globalToLocal(position);
@@ -2394,7 +2400,7 @@ class _UnifiedFilesBrowserPageState
         ),
       ],
     );
-    if (!mounted) return;
+    if (!selectionIsCurrent()) return;
     if (result != null && !isFolder) {
       try {
         final store = await DirectoryMode.store('files');
@@ -2403,6 +2409,7 @@ class _UnifiedFilesBrowserPageState
           unawaited(_refresh.refresh());
           return;
         }
+        if (!selectionIsCurrent()) return;
       } on DirectoryEntryUnavailable {
         showUnavailable();
         unawaited(_refresh.refresh());

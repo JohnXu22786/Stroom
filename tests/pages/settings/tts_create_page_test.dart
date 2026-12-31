@@ -1013,7 +1013,8 @@ void main() {
   });
 
   group('TTSCreatePage - retry overwrite intent', () {
-    testWidgets('retry keeps matching overwrite target and submission version', (
+    testWidgets('retry keeps matching overwrite target and submission version',
+        (
       tester,
     ) async {
       final retry = _retryTask(folder: 'recordings').copyWith(
