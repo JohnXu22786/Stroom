@@ -1752,14 +1752,15 @@ void main() {
     });
 
     test('service with assistant resolves its modelId and applies prompt', () {
-      // Assistant bound to 'claude-3' (config 1, model 0).
+      // Assistant bound to the configured model id (config 1, model 0).
       final svc = adapter.getOrCreateService(
         'conv-assistant',
-        assistant: _assistant(modelId: 'claude-3'),
+        assistant: _assistant(modelId: 'claude-3-opus'),
         entriesState: entriesState,
       );
       expect(svc, isNotNull);
       expect(svc!.assistantPrompt, '你是测试助手');
+      expect(svc.modelConfig?.modelId, 'claude-3-opus');
       // The global selection must NOT have changed.
       expect(adapter.currentConfigIndex, equals(0));
       expect(adapter.currentModelIndex, equals(0));
