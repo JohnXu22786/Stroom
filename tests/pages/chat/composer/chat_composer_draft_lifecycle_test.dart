@@ -91,6 +91,67 @@ void main() {
     return (conversations.single as Map)['draftText'] as String;
   }
 
+  testWidgets('typing is durable at the 500ms idle deadline', (tester) async {
+    await seedConversation();
+    await tester.pumpWidget(
+      _composerApp(brightness: Brightness.light, initialText: 'old'),
+    );
+    await tester.pumpAndSettle();
+    final notifier = ProviderScope.containerOf(
+      tester.element(find.byType(ChatComposerWidget)),
+      listen: false,
+    ).read(conversationsProvider.notifier);
+    await tester.runAsync(() => notifier.loadForTesting());
+    await tester.enterText(find.byType(TextField).first, 'quick draft');
+    await tester.pump(const Duration(milliseconds: 499));
+    expect(await savedDraft(), 'old');
+
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 150)),
+    );
+    await tester.pump();
+    await tester.runAsync(() => notifier.waitForPersistenceQueueForTesting());
+    expect(await savedDraft(), 'quick draft');
+  });
+
+  testWidgets('continuous typing saves at three seconds and then at idle', (
+    tester,
+  ) async {
+    await seedConversation();
+    await tester.pumpWidget(
+      _composerApp(brightness: Brightness.light, initialText: 'old'),
+    );
+    await tester.pumpAndSettle();
+    final notifier = ProviderScope.containerOf(
+      tester.element(find.byType(ChatComposerWidget)),
+      listen: false,
+    ).read(conversationsProvider.notifier);
+    await tester.runAsync(() => notifier.loadForTesting());
+
+    for (var edit = 1; edit <= 6; edit++) {
+      await tester.enterText(find.byType(TextField).first, 'edit $edit');
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump();
+    await tester.runAsync(() => notifier.waitForPersistenceQueueForTesting());
+    expect(await savedDraft(), 'edit 6');
+
+    await tester.enterText(find.byType(TextField).first, 'final edit');
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump();
+    await tester.runAsync(() => notifier.waitForPersistenceQueueForTesting());
+    expect(await savedDraft(), 'final edit');
+  });
+
   testWidgets('whole scope teardown persists typing before the debounce', (
     tester,
   ) async {

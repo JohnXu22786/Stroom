@@ -1392,6 +1392,12 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   final List<Attachment> _removedEditAttachments = [];
 
   Timer? _draftTimer;
+  Timer? _draftMaxTimer;
+  int _draftSaveGeneration = 0;
+  bool _draftPersistInFlight = false;
+  bool _draftPersistPending = false;
+  int _draftRetryCount = 0;
+  bool _wasDraftComposing = false;
   bool _flushedDraftForBackground = false;
 
   /// Tracks the last draft text that was saved, so we can avoid redundant
@@ -1457,6 +1463,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     _composerFocusScopeNode.addListener(_onComposerFocusChanged);
     _textController.addListener(_syncInlineReferenceRanges);
     _textController.addListener(_syncMentionPanelFromController);
+    _textController.addListener(_trackDraftComposition);
     if (widget.skillIds.isNotEmpty) {
       unawaited(_loadMentionSkillCatalog());
     }
@@ -2373,7 +2380,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
       _inlineReferences.clear();
       _undoStack.clear();
       _redoStack.clear();
-      _draftTimer?.cancel();
+      _cancelDraftSaveTimers();
       if (widget.editingMessageId != null &&
           widget.editingMessageText != null) {
         // Entering edit mode (or switching to a different message)
@@ -2420,7 +2427,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
         // cancel and the "switched conversation while editing" case (the
         // page clears edit state asynchronously after the history load —
         // the switch branch skipped the restore, this branch does it).
-        _draftTimer?.cancel();
+        _cancelDraftSaveTimers();
         _textController.clear();
         _selectedSkillContentSnapshots.clear();
         _lastDraftInMemory = '';
@@ -2485,7 +2492,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
       _disarmEditWarning();
       // Cancel any pending debounced save to avoid it firing with a stale
       // text value for the wrong conversation after the switch.
-      _draftTimer?.cancel();
+      _cancelDraftSaveTimers();
       // 编辑中切换对话：不保存、不恢复草稿——页面清除编辑态是异步的
       // （历史加载完成后），此帧 editingMessageId 仍非空，保存会把
       // "正在编辑的消息内容"当成旧对话草稿写进去；恢复会把编辑文本
@@ -2624,7 +2631,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     _dismissOwnedPanels();
     _dismissReferenceChooser(immediate: true);
     WidgetsBinding.instance.removeObserver(this);
-    _draftTimer?.cancel();
+    _cancelDraftSaveTimers();
     _pendingAttachmentImports.clear();
     _editWarningTimer?.cancel();
     _editWarningFadeOutTimer?.cancel();
@@ -2650,6 +2657,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     _composerFocusScopeNode.removeListener(_onComposerFocusChanged);
     _textController.removeListener(_syncInlineReferenceRanges);
     _textController.removeListener(_syncMentionPanelFromController);
+    _textController.removeListener(_trackDraftComposition);
     _textController.dispose();
     _focusNode.dispose();
     _composerFocusScopeNode.dispose();
@@ -2674,7 +2682,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
         state == AppLifecycleState.hidden) {
       if (_flushedDraftForBackground) return;
       _flushedDraftForBackground = true;
-      _draftTimer?.cancel();
+      _cancelDraftSaveTimers();
       // Flush the provider's own 500ms timer too. The composer may already
       // regard this exact snapshot as saved even though it is not durable yet.
       unawaited(
