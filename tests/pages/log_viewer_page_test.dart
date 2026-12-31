@@ -438,7 +438,7 @@ void main() {
       final listCallsBeforeFeedbackAction = listCalls;
 
       await tester.tap(find.text('Refresh'));
-      await tester.pump();
+      await tester.pumpAndSettle();
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
       );

@@ -7332,8 +7332,10 @@ void main() {
         tester,
         () => find.byKey(const Key('ocr_grid_item_0')).evaluate().isNotEmpty,
       );
-      await tester.pump(const Duration(milliseconds: 3500));
-      await tester.pump();
+      await _pumpUntil(
+        tester,
+        () => find.text('已加载 1 张图片').evaluate().isNotEmpty,
+      );
 
       expect(find.text('已加载 1 张图片'), findsOneWidget);
       expect(find.text('已加载 2 张图片'), findsNothing);

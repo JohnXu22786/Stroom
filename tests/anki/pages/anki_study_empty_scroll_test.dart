@@ -417,7 +417,18 @@ void main() {
       tester.element(find.byType(Scaffold)),
     )!
         .actionRetry;
-    await tester.tap(find.text(retryLabel));
+    await tester.pumpAndSettle();
+    final retryButton = find.text(retryLabel);
+    expect(retryButton, findsOneWidget);
+    final retryRect = tester.getRect(retryButton);
+    final feedbackRect = tester.getRect(
+      find.byKey(const ValueKey('island-feedback-surface')),
+    );
+    expect(retryRect.left, greaterThanOrEqualTo(feedbackRect.left));
+    expect(retryRect.right, lessThanOrEqualTo(feedbackRect.right));
+    expect(retryRect.top, greaterThanOrEqualTo(feedbackRect.top));
+    expect(retryRect.bottom, lessThanOrEqualTo(feedbackRect.bottom));
+    await tester.tap(retryButton);
     await tester.pumpAndSettle();
 
     expect(find.text('Última'), findsOneWidget);

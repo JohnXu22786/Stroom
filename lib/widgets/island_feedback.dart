@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 /// A short, app-local confirmation shown in the top island surface.
 ///
@@ -429,11 +430,21 @@ class _FeedbackHost {
     if (item == null || item.id != id || _exitingId == id) return;
     _exitingId = id;
     final revision = item.revision;
-    final exit = _exitPresentation;
-    if (exit == null) {
-      complete(id, revision);
+    void startExit() {
+      if (_exitingId != id || current?.id != id) return;
+      final exit = _exitPresentation;
+      if (exit == null) {
+        complete(id, revision);
+      } else {
+        exit(id, () => complete(id, revision));
+      }
+    }
+
+    if (WidgetsBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => startExit());
     } else {
-      exit(id, () => complete(id, revision));
+      startExit();
     }
   }
 
@@ -493,7 +504,6 @@ class _FeedbackHost {
       _queue.remove(item);
       _cancelItemTimers(item);
     }
-    _refresh();
   }
 
   void _ensureEntry() {
