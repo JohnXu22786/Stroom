@@ -123,6 +123,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
     await tester.pump(const Duration(milliseconds: 400));
     expect(session.initialized, isTrue);
+    final originRect = tester.getRect(find.byKey(originKey));
+    final cameraRect = tester.getRect(
+      find.byKey(const ValueKey('inline-camera-overlay-surface')),
+    );
     expect(
       tester
           .widget<IconButton>(find.byKey(const ValueKey('inline-camera-back')))
@@ -132,12 +136,112 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('inline-camera-back')));
     await tester.pump();
+    final closingSurface = find.byKey(
+      const ValueKey('inline-camera-overlay-surface'),
+    );
+    expect(closingSurface, findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 175));
+    final closingMidpoint = tester.getRect(closingSurface);
+    expect(closingMidpoint, isNot(originRect));
+    expect(closingMidpoint, isNot(cameraRect));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(await capture, isNull);
+    expect(closingSurface, findsNothing);
+    expect(find.text('Draft remains here'), findsOneWidget);
+  });
+
+  testWidgets('system back reverses the camera from its current frame', (
+    tester,
+  ) async {
+    final originKey = GlobalKey();
+    final destinationKey = GlobalKey();
+    Future<XFile?>? capture;
+
+    await tester.pumpWidget(
+      _cameraHarness(
+        originKey: originKey,
+        destinationKey: destinationKey,
+        onOpen: (context) {
+          capture = pickPhotoWithStroomCamera(
+            context,
+            systemPicker: () async => null,
+            originKey: originKey,
+            captureDestinationKey: destinationKey,
+            testCameraSessions: () async => [_FakeCameraSession()],
+            testPlatform: TargetPlatform.android,
+          );
+        },
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('open-camera')));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump(const Duration(milliseconds: 175));
+    final openingMidpoint = tester.getRect(
+      find.byKey(const ValueKey('inline-camera-overlay-surface')),
+    );
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    final reverseMidpoint = tester.getRect(
+      find.byKey(const ValueKey('inline-camera-overlay-surface')),
+    );
+    await tester.pump(const Duration(milliseconds: 175));
+    final laterReverseFrame = tester.getRect(
+      find.byKey(const ValueKey('inline-camera-overlay-surface')),
+    );
+    expect(laterReverseFrame, isNot(openingMidpoint));
+    expect(laterReverseFrame, isNot(reverseMidpoint));
+
+    await tester.pump(const Duration(milliseconds: 200));
     expect(await capture, isNull);
     expect(
       find.byKey(const ValueKey('inline-camera-overlay-surface')),
       findsNothing,
     );
-    expect(find.text('Draft remains here'), findsOneWidget);
+  });
+
+  testWidgets('reduced motion removes a cancelled camera overlay immediately', (
+    tester,
+  ) async {
+    final originKey = GlobalKey();
+    final destinationKey = GlobalKey();
+    Future<XFile?>? capture;
+
+    await tester.pumpWidget(
+      _cameraHarness(
+        originKey: originKey,
+        destinationKey: destinationKey,
+        disableAnimations: true,
+        onOpen: (context) {
+          capture = pickPhotoWithStroomCamera(
+            context,
+            systemPicker: () async => null,
+            originKey: originKey,
+            captureDestinationKey: destinationKey,
+            testCameraSessions: () async => [_FakeCameraSession()],
+            testPlatform: TargetPlatform.android,
+          );
+        },
+      ),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('open-camera')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(
+      find.byKey(const ValueKey('inline-camera-overlay-surface')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('inline-camera-back')));
+    await tester.pump();
+    expect(await capture, isNull);
+    expect(
+      find.byKey(const ValueKey('inline-camera-overlay-surface')),
+      findsNothing,
+    );
   });
 
   testWidgets('camera overlay blocks controls behind its transparent area', (
@@ -191,6 +295,7 @@ void main() {
     expect(find.byKey(const ValueKey('inline-camera-options')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('inline-camera-back')));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
     expect(await capture, isNull);
   });
 
@@ -237,6 +342,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('inline-camera-back')));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
     expect(await capture, isNull);
   });
 
@@ -281,6 +387,7 @@ void main() {
     expect(session.initializeCalls, 2);
     await tester.tap(find.byKey(const ValueKey('inline-camera-back')));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
     expect(await capture, isNull);
   });
 
@@ -338,6 +445,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('inline-camera-back')));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
     expect(await capture, isNull);
   });
 
@@ -532,6 +640,7 @@ void main() {
       expect(session.captureCalls, 1);
       await tester.tap(find.byKey(const ValueKey('inline-camera-back')));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
       expect(await capture, isNull);
     },
   );
@@ -543,10 +652,15 @@ Widget _cameraHarness({
   required void Function(BuildContext context) onOpen,
   ValueNotifier<bool>? previewVisible,
   VoidCallback? onBackgroundTap,
+  bool disableAnimations = false,
 }) => MaterialApp(
   locale: const Locale('en', 'US'),
   supportedLocales: AppLocalizations.supportedLocales,
   localizationsDelegates: AppLocalizations.localizationsDelegates,
+  builder: (context, child) => MediaQuery(
+    data: MediaQuery.of(context).copyWith(disableAnimations: disableAnimations),
+    child: child!,
+  ),
   home: Builder(
     builder: (context) => Scaffold(
       body: Column(

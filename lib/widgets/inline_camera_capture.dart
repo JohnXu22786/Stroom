@@ -158,6 +158,7 @@ Future<XFile?> _showAnchoredCamera(
       ? Duration.zero
       : const Duration(milliseconds: 350);
   final result = Completer<XFile?>();
+  final cameraKey = GlobalKey<_AnchoredInlineCameraState>();
   late final OverlayEntry entry;
   late final LocalHistoryEntry history;
   var finished = false;
@@ -172,6 +173,7 @@ Future<XFile?> _showAnchoredCamera(
 
   entry = OverlayEntry(
     builder: (_) => _AnchoredInlineCamera(
+      key: cameraKey,
       origin: origin,
       cameraRect: cameraRect,
       destinationKey: captureDestinationKey,
@@ -186,7 +188,16 @@ Future<XFile?> _showAnchoredCamera(
       onComplete: finish,
     ),
   );
-  history = LocalHistoryEntry(onRemove: () => finish(null));
+  history = LocalHistoryEntry(
+    onRemove: () {
+      final camera = cameraKey.currentState;
+      if (camera == null) {
+        finish(null);
+      } else {
+        camera.dismiss();
+      }
+    },
+  );
   ModalRoute.of(context)?.addLocalHistoryEntry(history);
   overlay.insert(entry);
   return result.future;
@@ -207,6 +218,7 @@ Rect? _rectForKey(GlobalKey key, RenderBox overlayBox) {
 
 class _AnchoredInlineCamera extends StatefulWidget {
   const _AnchoredInlineCamera({
+    super.key,
     required this.origin,
     required this.cameraRect,
     required this.destinationKey,
@@ -241,14 +253,36 @@ class _AnchoredInlineCamera extends StatefulWidget {
 class _AnchoredInlineCameraState extends State<_AnchoredInlineCamera> {
   late Rect _rect = widget.origin;
   bool _animatingToCapture = false;
+  bool _overlayVisible = false;
+  bool _completionStarted = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) setState(() => _rect = widget.cameraRect);
+      if (mounted) {
+        setState(() {
+          _rect = widget.cameraRect;
+          _overlayVisible = true;
+        });
+      }
     });
   }
+
+  Future<void> _complete(XFile? file) async {
+    if (_completionStarted) return;
+    _completionStarted = true;
+    if (file == null && widget.duration > Duration.zero && mounted) {
+      setState(() {
+        _overlayVisible = false;
+        _rect = widget.origin;
+      });
+      await Future<void>.delayed(widget.duration);
+    }
+    widget.onComplete(file);
+  }
+
+  void dismiss() => unawaited(_complete(null));
 
   Future<void> _animateCapturePreview(Uint8List bytes) async {
     await widget.onCapturedPreview?.call(bytes);
@@ -257,6 +291,7 @@ class _AnchoredInlineCameraState extends State<_AnchoredInlineCamera> {
     final destination = _rectForKey(widget.destinationKey, widget.overlayBox);
     setState(() {
       _animatingToCapture = true;
+      _overlayVisible = false;
       _rect = destination != null && !destination.isEmpty
           ? destination
           : Rect.fromCenter(
@@ -282,6 +317,17 @@ class _AnchoredInlineCameraState extends State<_AnchoredInlineCamera> {
               barrierSemanticsDismissible: false,
             ),
           ),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: AnimatedOpacity(
+                key: const ValueKey('inline-camera-overlay-dimming'),
+                opacity: _overlayVisible ? .36 : 0,
+                duration: widget.duration,
+                curve: Curves.easeOutCubic,
+                child: const ColoredBox(color: Colors.black),
+              ),
+            ),
+          ),
           AnimatedPositioned.fromRect(
             key: const ValueKey('inline-camera-overlay-position'),
             rect: _rect,
@@ -299,7 +345,7 @@ class _AnchoredInlineCameraState extends State<_AnchoredInlineCamera> {
                     transitionDuration: widget.duration,
                     systemPicker: widget.systemPicker,
                     onCapturedPreview: _animateCapturePreview,
-                    onComplete: widget.onComplete,
+                    onComplete: _complete,
                     testCameraSessions: widget.testCameraSessions,
                     maxWidth: widget.maxWidth,
                     maxHeight: widget.maxHeight,

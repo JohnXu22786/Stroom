@@ -246,5 +246,55 @@ void main() {
             reason: '未拖拽时发送顺序保持原待发顺序');
       },
     );
+
+    testWidgets('pending chips shrink out and reflow through the last removal',
+        (tester) async {
+      final container = _buildContainer();
+      await tester.pumpWidget(_composer(
+        container: container,
+        initialDraftAttachments: [
+          _docAttachment('a', 'a.txt'),
+          _docAttachment('b', 'b.txt'),
+          _docAttachment('c', 'c.txt'),
+        ],
+        onSend: (text, attachments) {},
+      ));
+      await tester.pump();
+
+      final a = find.byKey(const ValueKey('pending_att_a'));
+      final b = find.byKey(const ValueKey('pending_att_b'));
+      final c = find.byKey(const ValueKey('pending_att_c'));
+      final cBeforeRemoval = tester.getRect(c);
+      await tester.tap(
+        find.descendant(of: b, matching: find.byIcon(Icons.close)),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 175));
+      final cDuringRemoval = tester.getRect(c);
+      expect(cDuringRemoval.left, lessThan(cBeforeRemoval.left));
+      expect(cDuringRemoval.left, greaterThan(tester.getRect(a).right));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(b, findsNothing);
+      expect(tester.getRect(c).left, lessThan(cDuringRemoval.left));
+
+      await tester.tap(
+        find.descendant(of: a, matching: find.byIcon(Icons.close)),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.tap(
+        find.descendant(of: c, matching: find.byIcon(Icons.close)),
+      );
+      await tester.pump();
+      expect(c, findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 175));
+      final exitingChip = find.byKey(
+        const ValueKey('pending-attachment-exit-2'),
+      );
+      expect(exitingChip, findsOneWidget);
+      expect(tester.getSize(exitingChip).width, lessThan(80));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(c, findsNothing);
+    });
   });
 }
