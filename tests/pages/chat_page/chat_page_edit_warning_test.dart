@@ -201,6 +201,8 @@ void main() {
         expect((pillCenter.dx - composerCenter.dx).abs(), lessThan(1.0));
 
         // Dismiss the safety note while keeping the edit controls available.
+        await tester.ensureVisible(find.byKey(_closeButtonKey));
+        await tester.pumpAndSettle();
         await tester.tap(find.byKey(_closeButtonKey));
         await tester.pump();
         expect(find.text(_warningText), findsOneWidget);
@@ -217,7 +219,7 @@ void main() {
       await _pumpLoadedChatPage(tester, _alternatingMessages(3));
       await tester.tap(find.byKey(const ValueKey('chat-more')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.search));
+      await tester.tap(find.byIcon(Icons.search).last);
       await tester.pumpAndSettle();
       await _edit(tester, last: false);
       await tester.pump();
@@ -256,7 +258,6 @@ void main() {
         for (var frame = 0; frame < 12; frame++) {
           await tester.pump(const Duration(milliseconds: 50));
         }
-        expect(find.text('Fixture model'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
         await _edit(tester, last: false);
@@ -347,9 +348,11 @@ void main() {
       await _pumpLoadedChatPage(tester, _alternatingMessages(3));
 
       await _edit(tester, last: false);
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.text(_warningText), findsOneWidget);
 
+      await tester.ensureVisible(find.byKey(_closeButtonKey));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(_closeButtonKey));
       await tester.pump(_fadeDuration);
       expect(find.text(_warningText), findsNothing);

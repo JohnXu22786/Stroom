@@ -66,36 +66,36 @@ class _TestFileRecord
     DateTime? modifiedAt,
     this.size = 1024,
     this.folder = '',
-  }) : id = id ?? 'file_${DateTime.now().millisecondsSinceEpoch}',
-       createdAt = createdAt ?? DateTime.now(),
-       modifiedAt = modifiedAt ?? createdAt ?? DateTime.now();
+  })  : id = id ?? 'file_${DateTime.now().millisecondsSinceEpoch}',
+        createdAt = createdAt ?? DateTime.now(),
+        modifiedAt = modifiedAt ?? createdAt ?? DateTime.now();
 
   @override
   String get storagePath => '$hash.$format';
 
   @override
   _TestFileRecord copyWithName(String name) => _TestFileRecord(
-    id: id,
-    name: name,
-    hash: hash,
-    format: format,
-    createdAt: createdAt,
-    modifiedAt: modifiedAt,
-    size: size,
-    folder: folder,
-  );
+        id: id,
+        name: name,
+        hash: hash,
+        format: format,
+        createdAt: createdAt,
+        modifiedAt: modifiedAt,
+        size: size,
+        folder: folder,
+      );
 
   @override
   _TestFileRecord copyWithFolder(String folder) => _TestFileRecord(
-    id: id,
-    name: name,
-    hash: hash,
-    format: format,
-    createdAt: createdAt,
-    modifiedAt: modifiedAt,
-    size: size,
-    folder: folder,
-  );
+        id: id,
+        name: name,
+        hash: hash,
+        format: format,
+        createdAt: createdAt,
+        modifiedAt: modifiedAt,
+        size: size,
+        folder: folder,
+      );
 }
 
 final testFiles = [
@@ -123,15 +123,17 @@ final sortConfig = SortConfig(
 /// Used by file_manager_view_test.dart style tests (a getter returning a new
 /// instance per call).
 ManifestBridge get testManifestBridge => ManifestBridge(
-  getFolderBaseName: (path) => path.split('/').last,
-  getParentFolderPath: (path) {
-    final parts = path.split('/');
-    return parts.length > 1 ? parts.sublist(0, parts.length - 1).join('/') : '';
-  },
-  getChildFolderPaths: (parent, allPaths) => [],
-  validateFolderName: (_) => null,
-  getAllDescendantFolderPaths: (parentPath, allPaths) => [],
-);
+      getFolderBaseName: (path) => path.split('/').last,
+      getParentFolderPath: (path) {
+        final parts = path.split('/');
+        return parts.length > 1
+            ? parts.sublist(0, parts.length - 1).join('/')
+            : '';
+      },
+      getChildFolderPaths: (parent, allPaths) => [],
+      validateFolderName: (_) => null,
+      getAllDescendantFolderPaths: (parentPath, allPaths) => [],
+    );
 
 /// Shared manifest bridge for file_manager_back_navigation_test.dart style
 /// tests — includes an empty-path guard required by nested-folder tests.
@@ -292,7 +294,8 @@ void main() {
       final bytes = File('$fontDirectory/$fileName').readAsBytesSync();
       await (FontLoader(
         family,
-      )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+      )..addFont(Future.value(ByteData.sublistView(bytes))))
+          .load();
     }
   });
 
@@ -586,13 +589,13 @@ void main() {
         // The AppBar's background Material is the outermost Material in the
         // AppBar subtree (found first in traversal order).
         Material appBarMaterial() => tester.widget<Material>(
-          find
-              .descendant(
-                of: find.byType(AppBar),
-                matching: find.byType(Material),
-              )
-              .first,
-        );
+              find
+                  .descendant(
+                    of: find.byType(AppBar),
+                    matching: find.byType(Material),
+                  )
+                  .first,
+            );
 
         final colorBeforeScroll = appBarMaterial().color;
         final elevationBeforeScroll = appBarMaterial().elevation;
@@ -607,15 +610,13 @@ void main() {
         expect(
           appBarMaterial().color,
           colorBeforeScroll,
-          reason:
-              'title bar must not change color when the list is '
+          reason: 'title bar must not change color when the list is '
               'scrolled under it',
         );
         expect(
           appBarMaterial().elevation,
           elevationBeforeScroll,
-          reason:
-              'title bar must not gain scrolled-under elevation when the '
+          reason: 'title bar must not gain scrolled-under elevation when the '
               'list is scrolled under it',
         );
       },
@@ -678,12 +679,10 @@ void main() {
         ),
       );
 
-      final dy9 = tester
-          .getTopLeft(find.byKey(const Key('fm_folder_25.3.9')))
-          .dy;
-      final dy30 = tester
-          .getTopLeft(find.byKey(const Key('fm_folder_25.3.30')))
-          .dy;
+      final dy9 =
+          tester.getTopLeft(find.byKey(const Key('fm_folder_25.3.9'))).dy;
+      final dy30 =
+          tester.getTopLeft(find.byKey(const Key('fm_folder_25.3.30'))).dy;
       expect(dy9, lessThan(dy30));
 
       // 降序：25.3.30 应排在 25.3.9 之前
@@ -699,12 +698,10 @@ void main() {
         ),
       );
 
-      final dy30d = tester
-          .getTopLeft(find.byKey(const Key('fm_folder_25.3.30')))
-          .dy;
-      final dy9d = tester
-          .getTopLeft(find.byKey(const Key('fm_folder_25.3.9')))
-          .dy;
+      final dy30d =
+          tester.getTopLeft(find.byKey(const Key('fm_folder_25.3.30'))).dy;
+      final dy9d =
+          tester.getTopLeft(find.byKey(const Key('fm_folder_25.3.9'))).dy;
       expect(dy30d, lessThan(dy9d));
     });
   });
@@ -987,7 +984,7 @@ void main() {
               const Icon(Icons.videocam, key: Key('fallback_icon')),
           fileThumbnailBuilder: grid
               ? (file) =>
-                    Container(key: Key('thumb_${file.id}'), color: Colors.black)
+                  Container(key: Key('thumb_${file.id}'), color: Colors.black)
               : null,
           onFileTap: (_) {},
         ),
@@ -1174,8 +1171,8 @@ void main() {
       );
       expect(constrainedLabels, findsNWidgets(2));
       final labels = constrainedLabels.evaluate().map(
-        (element) => element.widget as ConstrainedText,
-      );
+            (element) => element.widget as ConstrainedText,
+          );
       final pathLabel = labels.singleWhere((label) => label.data == longFolder);
       expect(pathLabel.textAlign, TextAlign.end);
       expect(pathLabel.maxLines, 1);
@@ -1699,21 +1696,21 @@ void main() {
   group('FileManagerView batch operations', () {
     /// Bridge whose getAllDescendantFolderPaths returns real descendants.
     ManifestBridge descendantsBridge() => ManifestBridge(
-      getFolderBaseName: (path) => path.split('/').last,
-      getParentFolderPath: (path) {
-        if (path.isEmpty) return '';
-        final parts = path.split('/');
-        return parts.length > 1
-            ? parts.sublist(0, parts.length - 1).join('/')
-            : '';
-      },
-      getChildFolderPaths: (parent, allPaths) => [],
-      validateFolderName: (_) => null,
-      getAllDescendantFolderPaths: (parentPath, allPaths) {
-        final prefix = parentPath.isEmpty ? '' : '$parentPath/';
-        return allPaths.where((f) => f.startsWith(prefix)).toList();
-      },
-    );
+          getFolderBaseName: (path) => path.split('/').last,
+          getParentFolderPath: (path) {
+            if (path.isEmpty) return '';
+            final parts = path.split('/');
+            return parts.length > 1
+                ? parts.sublist(0, parts.length - 1).join('/')
+                : '';
+          },
+          getChildFolderPaths: (parent, allPaths) => [],
+          validateFolderName: (_) => null,
+          getAllDescendantFolderPaths: (parentPath, allPaths) {
+            final prefix = parentPath.isEmpty ? '' : '$parentPath/';
+            return allPaths.where((f) => f.startsWith(prefix)).toList();
+          },
+        );
 
     FileManagerView<_TestFileRecord> buildBatchFM({
       required List<_TestFileRecord> records,
@@ -1729,7 +1726,7 @@ void main() {
       Future<void> Function(List<String>, String)? onMoveFolders,
       Future<String?> Function(List<String>, String)? onExportFiles,
       Future<String?> Function(List<String>, String, List<String>)?
-      onExportFilesWithFolders,
+          onExportFilesWithFolders,
       Future<String?> Function(List<String>, String)? onExportFolders,
       Future<String?> Function(String)? onExportFolder,
       Future<void> Function(String)? onDeleteFolder,
@@ -1786,9 +1783,9 @@ void main() {
     }
 
     Finder inPicker(Finder matching) => find.descendant(
-      of: find.byType(FolderPickerDialog),
-      matching: matching,
-    );
+          of: find.byType(FolderPickerDialog),
+          matching: matching,
+        );
 
     testWidgets(
       'empty folder deletion warns that nested folders will also be deleted',
@@ -1836,9 +1833,8 @@ void main() {
         final folders = <String>{};
         var folderPrefix = '';
         for (final segment in folderSegments) {
-          folderPrefix = folderPrefix.isEmpty
-              ? segment
-              : '$folderPrefix/$segment';
+          folderPrefix =
+              folderPrefix.isEmpty ? segment : '$folderPrefix/$segment';
           folders.add(folderPrefix);
         }
         final deletedFolders = <String>[];
@@ -2823,11 +2819,11 @@ void main() {
         final folderHistory = <String>[];
 
         FileManagerView<_TestFileRecord> build(bool active) => buildBatchFM(
-          records: [],
-          folders: {'sub'},
-          isActiveTab: active,
-          onCurrentFolderChanged: (f) => folderHistory.add(f),
-        );
+              records: [],
+              folders: {'sub'},
+              isActiveTab: active,
+              onCurrentFolderChanged: (f) => folderHistory.add(f),
+            );
 
         await tester.pumpWidget(_buildTestApp(build(true)));
         await tester.pumpAndSettle();
@@ -4448,7 +4444,8 @@ void main() {
       for (final theme in [ThemeData.light(), ThemeData.dark()]) {
         for (final grid in [false, true]) {
           for (final scale in [1.0, 1.6]) {
-            testWidgets('${locale.toLanguageTag()} ${theme.brightness.name} '
+            testWidgets(
+                '${locale.toLanguageTag()} ${theme.brightness.name} '
                 '${grid ? 'grid' : 'list'} at scale $scale', (tester) async {
               final narrow = scale > 1;
               await tester.binding.setSurfaceSize(

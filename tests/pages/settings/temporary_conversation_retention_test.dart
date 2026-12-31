@@ -97,9 +97,8 @@ void main() {
     final layoutException = tester.takeException();
     expect(layoutException, isNull, reason: '$layoutException');
 
-    final retentionRow = find
-        .ancestor(of: setting, matching: find.byType(InkWell))
-        .first;
+    final retentionRow =
+        find.ancestor(of: setting, matching: find.byType(InkWell)).first;
     await tester.ensureVisible(retentionRow);
     await tester.pump();
     await tester.tap(retentionRow);
