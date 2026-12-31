@@ -86,7 +86,13 @@ Future<void> _pumpHomeTransitions(WidgetTester tester) async {
 }
 
 void main() {
-  for (final panel in ['attachments', 'model', 'custom parameters']) {
+  for (final panel in [
+    'attachments',
+    'model',
+    'model order',
+    'reasoning',
+    'custom parameters',
+  ]) {
     testWidgets('composer $panel panel blocks Home navigation', (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
@@ -103,15 +109,23 @@ void main() {
       await tester.tap(input);
       await tester.pumpAndSettle();
 
-      if (panel == 'attachments' || panel == 'custom parameters') {
+      if (panel == 'reasoning') {
+        await tester.tap(find.byIcon(Icons.expand_more).last);
+      } else if (panel == 'attachments' || panel == 'custom parameters') {
         await tester.tap(find.byKey(const ValueKey('chat-add')));
         await tester.pumpAndSettle();
         if (panel == 'custom parameters') {
-          await tester.tap(find.textContaining('Custom param').first);
+          await tester.tap(
+            find.byKey(const ValueKey('chat-custom-parameters-open')),
+          );
         }
       } else {
         await tester.tap(find.byKey(const ValueKey('chat-model')));
         await tester.pumpAndSettle();
+        if (panel == 'model order' &&
+            find.byIcon(Icons.sort).hitTestable().evaluate().isNotEmpty) {
+          await tester.tap(find.byIcon(Icons.sort).hitTestable().first);
+        }
       }
       await tester.pumpAndSettle();
 
