@@ -82,7 +82,9 @@ final assistantInitialLoadProvider = FutureProvider<void>((ref) async {
 });
 
 class AssistantsNotifier extends StateNotifier<List<Assistant>> {
-  AssistantsNotifier() : super([]);
+  AssistantsNotifier({this.persistOverride}) : super([]);
+
+  final Future<bool> Function(String json)? persistOverride;
 
   Future<void> _editorSaveQueue = Future<void>.value();
   Future<void> _persistQueue = Future<void>.value();
@@ -282,7 +284,12 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
     _persistQueue = _persistQueue.then((_) async {
       try {
         final prefs = await SharedPreferences.getInstance();
-        result.complete(await prefs.setString('assistants', toJson()));
+        final persistOverride = this.persistOverride;
+        result.complete(
+          persistOverride == null
+              ? await prefs.setString('assistants', toJson())
+              : await persistOverride(toJson()),
+        );
       } catch (e) {
         debugPrint('Failed to persist assistants: $e');
         result.complete(false);
@@ -394,6 +401,8 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
     Map<String, dynamic>? remoteExtensions,
     bool official = false,
     String? officialCatalogId,
+    String? builtInPromptId,
+    bool persist = true,
   }) {
     final assistant = Assistant(
       name: name,
@@ -421,10 +430,34 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
       remoteExtensions: remoteExtensions,
       official: official,
       officialCatalogId: officialCatalogId,
+      builtInPromptId: builtInPromptId,
     );
     state = [...state, assistant];
-    _persist();
+    if (persist) _persist();
     return assistant;
+  }
+
+  /// Creates a built-in assistant and reports success only after preferences
+  /// confirm the new assistant was saved. A failed write removes the draft so
+  /// the caller can offer a genuine retry without leaving a ghost entry.
+  Future<Assistant?> createBuiltInAssistant({
+    required String name,
+    required String prompt,
+    required String emoji,
+    required String description,
+    String? builtInPromptId,
+  }) async {
+    final assistant = createAssistant(
+      name: name,
+      prompt: prompt,
+      emoji: emoji,
+      description: description,
+      builtInPromptId: builtInPromptId,
+      persist: false,
+    );
+    if (await _persist()) return assistant;
+    state = state.where((item) => item.id != assistant.id).toList();
+    return null;
   }
 
   /// Applies a validated remote definition while preserving the local UUID

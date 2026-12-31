@@ -244,6 +244,38 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get builtInPromptSearch => 'البحث عن المساعدين المضمنين';
+
+  @override
+  String get builtInPromptCategoryAll => 'الكل';
+
+  @override
+  String get builtInPromptCategoryProgramming => 'البرمجة';
+
+  @override
+  String get builtInPromptCategoryLanguages => 'اللغات';
+
+  @override
+  String get builtInPromptCategoryWriting => 'الكتابة';
+
+  @override
+  String get builtInPromptCategoryLearning => 'التعلم';
+
+  @override
+  String get builtInPromptAlreadyAdded => 'تمت الإضافة';
+
+  @override
+  String get builtInPromptCreateCopy => 'إنشاء نسخة';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return 'تمت إضافة $name';
+  }
+
+  @override
+  String get builtInPromptAddFailed => 'تعذرت إضافة المساعد. حاول مرة أخرى.';
+
+  @override
   String get systemAssistantSettingsIntro =>
       'افتراضيًا، يُستخدم نموذج المحادثة الحالي والمطالبات المدمجة.';
 
@@ -13372,6 +13404,53 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get cameraCaptureSaveFailed => 'تعذّر حفظ تفضيل الكاميرا.';
+
+  @override
+  String get assistantRemoteCatalogTitle => 'الاتصال بمساعدين عن بُعد';
+
+  @override
+  String get assistantImportDirectFileTitle => 'استيراد ملف مساعد';
+
+  @override
+  String get assistantImportDirectFileUrlLabel => 'عنوان URL لملف المساعد';
+
+  @override
+  String get assistantImportDirectFileAction => 'استيراد الملف';
+
+  @override
+  String get assistantRemoteCatalogUrlHint => 'https://…/catalog.json';
+
+  @override
+  String get assistantImportDirectFileUrlHint => 'https://…/assistant.json';
+
+  @override
+  String get assistantImportUrlLabel => 'عنوان الكتالوج أو ملف المساعد';
+
+  @override
+  String get assistantImportAutomaticUpdates => 'التحديثات التلقائية';
+
+  @override
+  String get assistantImportAutomaticUpdatesHint =>
+      'التحقق من تحديثات المساعدين المستوردين.';
+
+  @override
+  String get assistantImportSafetyReview => 'مراجعة السلامة';
+
+  @override
+  String get assistantImportSafetyReviewHint =>
+      'مراجعة المطالبات باستخدام النموذج المُعد؛ قد يؤدي ذلك إلى استخدام واجهة API.';
+
+  @override
+  String get assistantImportFileSection => 'عنوان مباشر لملف المساعد';
+
+  @override
+  String get assistantImportLoadCatalog => 'قراءة الكتالوج';
+
+  @override
+  String get assistantImportFileAction => 'استيراد ملف المساعد';
+
+  @override
+  String get assistantGoToChat => 'الانتقال إلى الدردشة';
 }
 
 /// The translations for Arabic, as used in Saudi Arabia (`ar_SA`).
@@ -13611,6 +13690,38 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String builtInPromptViewerTitle(Object name) {
     return 'المطالبة · $name';
   }
+
+  @override
+  String get builtInPromptSearch => 'البحث عن المساعدين المضمنين';
+
+  @override
+  String get builtInPromptCategoryAll => 'الكل';
+
+  @override
+  String get builtInPromptCategoryProgramming => 'البرمجة';
+
+  @override
+  String get builtInPromptCategoryLanguages => 'اللغات';
+
+  @override
+  String get builtInPromptCategoryWriting => 'الكتابة';
+
+  @override
+  String get builtInPromptCategoryLearning => 'التعلم';
+
+  @override
+  String get builtInPromptAlreadyAdded => 'تمت الإضافة';
+
+  @override
+  String get builtInPromptCreateCopy => 'إنشاء نسخة';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return 'تمت إضافة $name';
+  }
+
+  @override
+  String get builtInPromptAddFailed => 'تعذرت إضافة المساعد. حاول مرة أخرى.';
 
   @override
   String get systemAssistantSettingsIntro =>
@@ -26735,4 +26846,51 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get cameraCaptureSaveFailed => 'تعذّر حفظ تفضيل الكاميرا.';
+
+  @override
+  String get assistantRemoteCatalogTitle => 'الاتصال بمساعدين عن بُعد';
+
+  @override
+  String get assistantImportDirectFileTitle => 'استيراد ملف مساعد';
+
+  @override
+  String get assistantImportDirectFileUrlLabel => 'عنوان URL لملف المساعد';
+
+  @override
+  String get assistantImportDirectFileAction => 'استيراد الملف';
+
+  @override
+  String get assistantRemoteCatalogUrlHint => 'https://…/catalog.json';
+
+  @override
+  String get assistantImportDirectFileUrlHint => 'https://…/assistant.json';
+
+  @override
+  String get assistantImportUrlLabel => 'عنوان الكتالوج أو ملف المساعد';
+
+  @override
+  String get assistantImportAutomaticUpdates => 'التحديثات التلقائية';
+
+  @override
+  String get assistantImportAutomaticUpdatesHint =>
+      'التحقق من تحديثات المساعدين المستوردين.';
+
+  @override
+  String get assistantImportSafetyReview => 'مراجعة السلامة';
+
+  @override
+  String get assistantImportSafetyReviewHint =>
+      'مراجعة المطالبات باستخدام النموذج المُعد؛ قد يؤدي ذلك إلى استخدام واجهة API.';
+
+  @override
+  String get assistantImportFileSection => 'عنوان مباشر لملف المساعد';
+
+  @override
+  String get assistantImportLoadCatalog => 'قراءة الكتالوج';
+
+  @override
+  String get assistantImportFileAction => 'استيراد ملف المساعد';
+
+  @override
+  String get assistantGoToChat => 'الانتقال إلى الدردشة';
 }

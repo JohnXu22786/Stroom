@@ -529,6 +529,66 @@ abstract class AppLocalizations {
   /// **'Prompt · {name}'**
   String builtInPromptViewerTitle(Object name);
 
+  /// No description provided for @builtInPromptSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search built-in assistants'**
+  String get builtInPromptSearch;
+
+  /// No description provided for @builtInPromptCategoryAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get builtInPromptCategoryAll;
+
+  /// No description provided for @builtInPromptCategoryProgramming.
+  ///
+  /// In en, this message translates to:
+  /// **'Programming'**
+  String get builtInPromptCategoryProgramming;
+
+  /// No description provided for @builtInPromptCategoryLanguages.
+  ///
+  /// In en, this message translates to:
+  /// **'Languages'**
+  String get builtInPromptCategoryLanguages;
+
+  /// No description provided for @builtInPromptCategoryWriting.
+  ///
+  /// In en, this message translates to:
+  /// **'Writing'**
+  String get builtInPromptCategoryWriting;
+
+  /// No description provided for @builtInPromptCategoryLearning.
+  ///
+  /// In en, this message translates to:
+  /// **'Learning'**
+  String get builtInPromptCategoryLearning;
+
+  /// No description provided for @builtInPromptAlreadyAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added'**
+  String get builtInPromptAlreadyAdded;
+
+  /// No description provided for @builtInPromptCreateCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a copy'**
+  String get builtInPromptCreateCopy;
+
+  /// No description provided for @builtInPromptAddedSnackbar.
+  ///
+  /// In en, this message translates to:
+  /// **'Added {name}'**
+  String builtInPromptAddedSnackbar(Object name);
+
+  /// No description provided for @builtInPromptAddFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not add assistant. Try again.'**
+  String get builtInPromptAddFailed;
+
   /// No description provided for @systemAssistantSettingsIntro.
   ///
   /// In en, this message translates to:
@@ -22079,6 +22139,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not save camera preference.'**
   String get cameraCaptureSaveFailed;
+
+  /// No description provided for @assistantRemoteCatalogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect remote assistants'**
+  String get assistantRemoteCatalogTitle;
+
+  /// No description provided for @assistantImportDirectFileTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import assistant file'**
+  String get assistantImportDirectFileTitle;
+
+  /// No description provided for @assistantImportDirectFileUrlLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistant file URL'**
+  String get assistantImportDirectFileUrlLabel;
+
+  /// No description provided for @assistantImportDirectFileAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Import file'**
+  String get assistantImportDirectFileAction;
+
+  /// No description provided for @assistantRemoteCatalogUrlHint.
+  ///
+  /// In en, this message translates to:
+  /// **'https://…/catalog.json'**
+  String get assistantRemoteCatalogUrlHint;
+
+  /// No description provided for @assistantImportDirectFileUrlHint.
+  ///
+  /// In en, this message translates to:
+  /// **'https://…/assistant.json'**
+  String get assistantImportDirectFileUrlHint;
+
+  /// No description provided for @assistantImportUrlLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Catalog or assistant file URL'**
+  String get assistantImportUrlLabel;
+
+  /// No description provided for @assistantImportAutomaticUpdates.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic updates'**
+  String get assistantImportAutomaticUpdates;
+
+  /// No description provided for @assistantImportAutomaticUpdatesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for updates to imported assistants.'**
+  String get assistantImportAutomaticUpdatesHint;
+
+  /// No description provided for @assistantImportSafetyReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Safety review'**
+  String get assistantImportSafetyReview;
+
+  /// No description provided for @assistantImportSafetyReviewHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Review prompts with the configured model; API usage may apply.'**
+  String get assistantImportSafetyReviewHint;
+
+  /// No description provided for @assistantImportFileSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct assistant file URL'**
+  String get assistantImportFileSection;
+
+  /// No description provided for @assistantImportLoadCatalog.
+  ///
+  /// In en, this message translates to:
+  /// **'Read catalog'**
+  String get assistantImportLoadCatalog;
+
+  /// No description provided for @assistantImportFileAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Import assistant file'**
+  String get assistantImportFileAction;
+
+  /// No description provided for @assistantGoToChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to chat'**
+  String get assistantGoToChat;
 }
 
 class _AppLocalizationsDelegate

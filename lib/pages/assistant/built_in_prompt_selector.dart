@@ -5,7 +5,8 @@ import '../../l10n/app_localizations.dart';
 import '../../models/assistant.dart';
 import '../../models/built_in_prompts.dart';
 import '../../providers/assistant_provider.dart';
-import '../../services/assistant_catalog_service.dart';
+import '../../services/assistant_catalog_service.dart'
+    show kDefaultAssistantCatalogUrl;
 import 'assistant_remote_source_dialog.dart';
 
 import '../../widgets/constrained_text.dart';
@@ -13,15 +14,21 @@ import '../../widgets/constrained_text.dart';
 /// Shows a dialog listing all built-in assistant prompts (the assistant
 /// "market"). Tapping a card opens a detail panel where the user can review
 /// the prompt before importing it as a regular, editable [Assistant].
-void showBuiltInPromptSelector(BuildContext context, WidgetRef ref) {
+void showBuiltInPromptSelector(
+  BuildContext context,
+  WidgetRef ref, {
+  Future<void> Function(Assistant assistant)? onGoToChat,
+}) {
   showDialog(
     context: context,
-    builder: (ctx) => const _BuiltInPromptSelectorDialog(),
+    builder: (ctx) => _BuiltInPromptSelectorDialog(onGoToChat: onGoToChat),
   );
 }
 
 class _BuiltInPromptSelectorDialog extends ConsumerStatefulWidget {
-  const _BuiltInPromptSelectorDialog();
+  final Future<void> Function(Assistant assistant)? onGoToChat;
+
+  const _BuiltInPromptSelectorDialog({this.onGoToChat});
 
   @override
   ConsumerState<_BuiltInPromptSelectorDialog> createState() =>
@@ -30,52 +37,150 @@ class _BuiltInPromptSelectorDialog extends ConsumerStatefulWidget {
 
 class _BuiltInPromptSelectorDialogState
     extends ConsumerState<_BuiltInPromptSelectorDialog> {
-  /// Track which prompt indices are currently being added.
-  final Set<int> _addingIndices = {};
+  /// Synchronous creation is guarded by source identity to prevent duplicate
+  /// accessibility or keyboard activation during a route transition.
+  final Set<String> _creatingPromptIds = {};
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
+  final TextEditingController _searchController = TextEditingController();
+  String _query = '';
+  String _category = 'all';
 
-  void _importPrompt(int index, BuiltInPrompt prompt) {
-    // Re-entrancy guard. Pointer taps during the route exit animation are
-    // already blocked by the framework, but non-pointer activation (e.g.
-    // keyboard/accessibility) could re-invoke this and import twice.
-    if (_addingIndices.contains(index)) return;
-    // Mark as adding (shows a brief loading indicator)
-    setState(() => _addingIndices.add(index));
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
-    // Immediately create the assistant (synchronous operation)
-    ref.read(assistantProvider.notifier).createAssistant(
-          name: prompt.name,
-          prompt: prompt.prompt,
-          emoji: prompt.emoji,
-          description: prompt.description,
-        );
-
-    Navigator.of(context).pop();
+  Future<void> _importPrompt(BuiltInPrompt prompt) async {
+    if (_creatingPromptIds.contains(prompt.id)) return;
+    final existing = ref
+        .read(assistantProvider)
+        .where((assistant) => assistant.builtInPromptId == prompt.id)
+        .firstOrNull;
+    if (existing != null) return;
+    _creatingPromptIds.add(prompt.id);
+    try {
+      final assistant = await ref
+          .read(assistantProvider.notifier)
+          .createBuiltInAssistant(
+            name: prompt.name,
+            prompt: prompt.prompt,
+            emoji: prompt.emoji,
+            description: prompt.description,
+            builtInPromptId: prompt.id,
+          );
+      if (assistant == null) {
+        _showAddFailure();
+        return;
+      }
+      _showAddedFeedback(assistant);
+    } catch (_) {
+      _showAddFailure();
+    } finally {
+      if (mounted) {
+        setState(() => _creatingPromptIds.remove(prompt.id));
+      } else {
+        _creatingPromptIds.remove(prompt.id);
+      }
+    }
   }
 
   /// Opens the detail panel for a prompt. Tapping the small card no longer
   /// imports the prompt directly — the user reviews it here first.
-  void _showPromptDetail(int index, BuiltInPrompt prompt) {
+  void _showPromptDetail(BuiltInPrompt prompt, {Assistant? existing}) {
     showDialog(
       context: context,
       builder: (ctx) => _PromptDetailDialog(
         prompt: prompt,
-        onAdd: () {
-          // Guard BEFORE popping: a re-entrant invocation after the first
-          // pop would pop the route beneath the dialogs.
-          if (_addingIndices.contains(index)) return;
-          Navigator.of(ctx).pop();
-          _importPrompt(index, prompt);
+        existing: existing,
+        onAdd: (name) async {
+          if (_creatingPromptIds.contains(prompt.id)) return false;
+          final route = ModalRoute.of(ctx);
+          _creatingPromptIds.add(prompt.id);
+          try {
+            final assistant = await ref
+                .read(assistantProvider.notifier)
+                .createBuiltInAssistant(
+                  name: name,
+                  prompt: prompt.prompt,
+                  emoji: prompt.emoji,
+                  description: prompt.description,
+                  // A copy is an independently editable assistant. Keep the
+                  // source ID only on the original so the market's Added
+                  // action continues to locate that source unambiguously.
+                  builtInPromptId: existing == null ? prompt.id : null,
+                );
+            if (assistant == null) {
+              if (!ctx.mounted || route?.isCurrent != true) {
+                _showAddFailure();
+              }
+              return false;
+            }
+            // If the user dismissed the preview during the save, leave the
+            // route stack alone. A still-mounted outgoing route is not safe
+            // to pop because its market dialog may already be current. The
+            // market still owns the messenger and can provide confirmation.
+            if (!ctx.mounted || route?.isCurrent != true) {
+              _showAddedFeedback(assistant);
+              return true;
+            }
+            Navigator.of(ctx).pop();
+            _showAddedFeedback(assistant);
+            return true;
+          } catch (_) {
+            if (!ctx.mounted || route?.isCurrent != true) {
+              _showAddFailure();
+            }
+            return false;
+          } finally {
+            _creatingPromptIds.remove(prompt.id);
+          }
         },
       ),
     );
   }
 
-  /// Opens a read-only viewer with the full prompt text. The prompt is
-  /// deliberately hidden on the list cards; this is where it can be viewed.
-  void _showPromptViewer(BuiltInPrompt prompt) {
-    showDialog(
-      context: context,
-      builder: (ctx) => _PromptViewerDialog(prompt: prompt),
+  void _openExisting(BuiltInPrompt prompt) {
+    final existing = ref
+        .read(assistantProvider)
+        .where((assistant) => assistant.builtInPromptId == prompt.id)
+        .firstOrNull;
+    if (existing == null) return;
+    final onGoToChat = widget.onGoToChat;
+    if (onGoToChat == null) {
+      _showPromptDetail(prompt, existing: existing);
+      return;
+    }
+    Navigator.of(context).pop();
+    onGoToChat(existing);
+  }
+
+  void _showAddedFeedback(Assistant assistant) {
+    if (!mounted) return;
+    final messenger = _messengerKey.currentState;
+    messenger?.removeCurrentSnackBar();
+    messenger?.showSnackBar(
+      SnackBar(
+        content: Text(
+          stringsFor(context).builtInPromptAddedSnackbar(assistant.name),
+        ),
+        action: widget.onGoToChat == null
+            ? null
+            : SnackBarAction(
+                label: stringsFor(context).assistantGoToChat,
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  widget.onGoToChat!(assistant);
+                },
+              ),
+      ),
+    );
+  }
+
+  void _showAddFailure() {
+    if (!mounted) return;
+    _messengerKey.currentState?.showSnackBar(
+      SnackBar(content: Text(stringsFor(context).builtInPromptAddFailed)),
     );
   }
 
@@ -84,6 +189,12 @@ class _BuiltInPromptSelectorDialogState
     final cs = Theme.of(context).colorScheme;
     final strings = AppLocalizations.of(context)!;
     final prompts = localizedBuiltInPrompts(strings);
+    final assistants = ref.watch(assistantProvider);
+    final existingAssistants = <String, Assistant>{};
+    for (final assistant in assistants) {
+      final id = assistant.builtInPromptId;
+      if (id != null) existingAssistants.putIfAbsent(id, () => assistant);
+    }
     final size = MediaQuery.sizeOf(context);
     final panelHeight = (size.height - 48).clamp(0.0, 900.0).toDouble();
     final panelWidth = (size.width - 48).clamp(0.0, 720.0).toDouble();
@@ -100,8 +211,8 @@ class _BuiltInPromptSelectorDialogState
                   child: Row(
                     children: [
                       IconButton(
-                        tooltip:
-                            MaterialLocalizations.of(context).backButtonTooltip,
+                        tooltip: MaterialLocalizations.of(context)
+                            .backButtonTooltip,
                         onPressed: () {
                           final tabs = DefaultTabController.of(context);
                           if (tabs.index == 1) {
@@ -117,9 +228,7 @@ class _BuiltInPromptSelectorDialogState
                           strings.assistantAddTitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context)
-                              .textTheme
-                              .headlineSmall
+                          style: Theme.of(context).textTheme.headlineSmall
                               ?.copyWith(fontWeight: FontWeight.w600),
                         ),
                       ),
@@ -176,17 +285,32 @@ class _BuiltInPromptSelectorDialogState
                     children: [
                       _BuiltInPromptList(
                         prompts: prompts,
-                        addingIndices: _addingIndices,
+                        existingAssistants: existingAssistants,
+                        query: _query,
+                        category: _category,
+                        searchController: _searchController,
+                        onQueryChanged: (query) =>
+                            setState(() => _query = query),
+                        onCategoryChanged: (category) =>
+                            setState(() => _category = category),
+                        creatingPromptIds: _creatingPromptIds,
                         onPromptTap: _showPromptDetail,
-                        onPromptInfo: _showPromptViewer,
                         onPromptAdd: _importPrompt,
+                        onPromptOpenExisting: _openExisting,
                       ),
                       _AssistantImportTab(
-                        onImport: () => showAssistantRemoteSourceDialog(
-                          context,
-                          ref,
-                          initialUrl: kDefaultAssistantCatalogUrl,
-                        ),
+                        onImport: (url, autoUpdate, reviewSafety, directFile) =>
+                            showAssistantRemoteSourceDialog(
+                              context,
+                              ref,
+                              initialUrl: url,
+                              initialAutoUpdate: autoUpdate,
+                              initialReviewSafety: reviewSafety,
+                              autoLoadCatalog: false,
+                              mode: directFile
+                                  ? AssistantRemoteImportMode.directFile
+                                  : AssistantRemoteImportMode.catalog,
+                            ),
                       ),
                     ],
                   ),
@@ -195,8 +319,15 @@ class _BuiltInPromptSelectorDialogState
             ),
           );
 
+          final scaffold = ScaffoldMessenger(
+            key: _messengerKey,
+            child: Scaffold(backgroundColor: cs.surface, body: panel),
+          );
           if (size.width < 600) {
-            return Dialog.fullscreen(backgroundColor: cs.surface, child: panel);
+            return Dialog.fullscreen(
+              backgroundColor: cs.surface,
+              child: scaffold,
+            );
           }
 
           return Dialog(
@@ -205,7 +336,7 @@ class _BuiltInPromptSelectorDialogState
             child: SizedBox(
               width: panelWidth,
               height: panelHeight,
-              child: panel,
+              child: scaffold,
             ),
           );
         },
@@ -213,6 +344,9 @@ class _BuiltInPromptSelectorDialogState
     );
   }
 }
+
+AppLocalizations stringsFor(BuildContext context) =>
+    AppLocalizations.of(context)!;
 
 class _AssistantSourceTab extends StatelessWidget {
   final IconData icon;
@@ -222,71 +356,137 @@ class _AssistantSourceTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 20),
-          const SizedBox(width: 8),
-          Flexible(
-            child: ConstrainedText(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
-      );
+    mainAxisSize: MainAxisSize.min,
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      Icon(icon, size: 20),
+      const SizedBox(width: 8),
+      Flexible(
+        child: ConstrainedText(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    ],
+  );
 }
 
 class _BuiltInPromptList extends StatelessWidget {
   final List<BuiltInPrompt> prompts;
-  final Set<int> addingIndices;
-  final void Function(int index, BuiltInPrompt prompt) onPromptTap;
-  final void Function(BuiltInPrompt prompt) onPromptInfo;
-  final void Function(int index, BuiltInPrompt prompt) onPromptAdd;
+  final Map<String, Assistant> existingAssistants;
+  final String query;
+  final String category;
+  final TextEditingController searchController;
+  final ValueChanged<String> onQueryChanged;
+  final ValueChanged<String> onCategoryChanged;
+  final Set<String> creatingPromptIds;
+  final void Function(BuiltInPrompt prompt, {Assistant? existing}) onPromptTap;
+  final void Function(BuiltInPrompt prompt) onPromptAdd;
+  final void Function(BuiltInPrompt prompt) onPromptOpenExisting;
 
   const _BuiltInPromptList({
     required this.prompts,
-    required this.addingIndices,
+    required this.existingAssistants,
+    required this.query,
+    required this.category,
+    required this.searchController,
+    required this.onQueryChanged,
+    required this.onCategoryChanged,
+    required this.creatingPromptIds,
     required this.onPromptTap,
-    required this.onPromptInfo,
     required this.onPromptAdd,
+    required this.onPromptOpenExisting,
   });
 
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context)!;
     final colorScheme = Theme.of(context).colorScheme;
+    final normalizedQuery = query.trim().toLowerCase();
+    final filtered = prompts.where((prompt) {
+      if (normalizedQuery.isNotEmpty &&
+          !'${prompt.name} ${prompt.description}'.toLowerCase().contains(
+            normalizedQuery,
+          )) {
+        return false;
+      }
+      return category == 'all' || prompt.category == category;
+    }).toList();
 
     return Column(
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-          child: ConstrainedText(
-            strings.assistantBuiltInHint,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context)
-                .textTheme
-                .bodyMedium
-                ?.copyWith(color: colorScheme.onSurfaceVariant),
+          child: TextField(
+            controller: searchController,
+            onChanged: onQueryChanged,
+            decoration: InputDecoration(
+              hintText: strings.builtInPromptSearch,
+              prefixIcon: const Icon(Icons.search),
+              filled: true,
+              fillColor: colorScheme.surfaceContainerHighest.withValues(
+                alpha: .55,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(28),
+                borderSide: BorderSide.none,
+              ),
+              contentPadding: const EdgeInsets.symmetric(vertical: 12),
+            ),
+          ),
+        ),
+        SizedBox(
+          height: 42,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            children:
+                [
+                      ('all', strings.builtInPromptCategoryAll),
+                      ('programming', strings.builtInPromptCategoryProgramming),
+                      ('languages', strings.builtInPromptCategoryLanguages),
+                      ('writing', strings.builtInPromptCategoryWriting),
+                      ('learning', strings.builtInPromptCategoryLearning),
+                    ]
+                    .map(
+                      (entry) => Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 8),
+                        child: FilterChip(
+                          label: Text(entry.$2),
+                          selected: category == entry.$1,
+                          onSelected: (_) => onCategoryChanged(entry.$1),
+                          showCheckmark: true,
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ),
+                    )
+                    .toList(),
           ),
         ),
         Expanded(
           child: ListView.separated(
             padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-            itemCount: prompts.length,
+            itemCount: filtered.length,
             separatorBuilder: (context, index) =>
                 const Divider(height: 1, indent: 16, endIndent: 8),
             itemBuilder: (context, index) {
-              final prompt = prompts[index];
-              final isAdding = addingIndices.contains(index);
+              final prompt = filtered[index];
+              final isAdding = creatingPromptIds.contains(prompt.id);
+              final existingAssistant = existingAssistants[prompt.id];
               return _BuiltInPromptRow(
                 prompt: prompt,
+                alreadyAdded: existingAssistant != null,
                 isAdding: isAdding,
-                onTap: isAdding ? null : () => onPromptTap(index, prompt),
-                onInfo: isAdding ? null : () => onPromptInfo(prompt),
-                onAdd: isAdding ? null : () => onPromptAdd(index, prompt),
+                onTap: isAdding
+                    ? null
+                    : () => onPromptTap(prompt, existing: existingAssistant),
+                onAdd: isAdding || existingAssistant != null
+                    ? null
+                    : () => onPromptAdd(prompt),
+                onOpenExisting: existingAssistant == null
+                    ? null
+                    : () => onPromptOpenExisting(prompt),
               );
             },
           ),
@@ -298,17 +498,19 @@ class _BuiltInPromptList extends StatelessWidget {
 
 class _BuiltInPromptRow extends StatelessWidget {
   final BuiltInPrompt prompt;
+  final bool alreadyAdded;
   final bool isAdding;
   final VoidCallback? onTap;
-  final VoidCallback? onInfo;
   final VoidCallback? onAdd;
+  final VoidCallback? onOpenExisting;
 
   const _BuiltInPromptRow({
     required this.prompt,
+    required this.alreadyAdded,
     required this.isAdding,
     required this.onTap,
-    required this.onInfo,
     required this.onAdd,
+    required this.onOpenExisting,
   });
 
   @override
@@ -342,9 +544,9 @@ class _BuiltInPromptRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: colorScheme.onSurface,
-                        ),
+                      fontWeight: FontWeight.w600,
+                      color: colorScheme.onSurface,
+                    ),
                   ),
                   if (prompt.description.isNotEmpty) ...[
                     const SizedBox(height: 3),
@@ -352,20 +554,12 @@ class _BuiltInPromptRow extends StatelessWidget {
                       prompt.description,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodyMedium
+                      style: Theme.of(context).textTheme.bodyMedium
                           ?.copyWith(color: colorScheme.onSurfaceVariant),
                     ),
                   ],
                 ],
               ),
-            ),
-            IconButton(
-              tooltip: strings.builtInPromptView,
-              onPressed: onInfo,
-              icon: const Icon(Icons.info_outline),
-              visualDensity: VisualDensity.compact,
             ),
             if (isAdding)
               const Padding(
@@ -376,19 +570,33 @@ class _BuiltInPromptRow extends StatelessWidget {
                 ),
               )
             else
-              FilledButton.tonalIcon(
-                onPressed: onAdd,
-                icon: const Icon(Icons.add, size: 18),
-                label: ConstrainedText(
-                  strings.builtInPromptAdd,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  minimumSize: const Size(48, 36),
-                ),
-              ),
+              alreadyAdded
+                  ? TextButton.icon(
+                      onPressed: onOpenExisting,
+                      icon: const Icon(Icons.check_circle_outline, size: 18),
+                      label: ConstrainedText(
+                        strings.builtInPromptAlreadyAdded,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
+                    )
+                  : FilledButton.tonalIcon(
+                      onPressed: onAdd,
+                      icon: const Icon(Icons.add, size: 18),
+                      label: ConstrainedText(
+                        strings.builtInPromptAdd,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        minimumSize: const Size(48, 48),
+                      ),
+                    ),
           ],
         ),
       ),
@@ -396,10 +604,33 @@ class _BuiltInPromptRow extends StatelessWidget {
   }
 }
 
-class _AssistantImportTab extends StatelessWidget {
-  final VoidCallback onImport;
+class _AssistantImportTab extends StatefulWidget {
+  final void Function(
+    String url,
+    bool autoUpdate,
+    bool reviewSafety,
+    bool directFile,
+  )
+  onImport;
 
   const _AssistantImportTab({required this.onImport});
+
+  @override
+  State<_AssistantImportTab> createState() => _AssistantImportTabState();
+}
+
+class _AssistantImportTabState extends State<_AssistantImportTab> {
+  final _urlController = TextEditingController(
+    text: kDefaultAssistantCatalogUrl,
+  );
+  bool _autoUpdate = false;
+  bool _reviewSafety = false;
+
+  @override
+  void dispose() {
+    _urlController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -407,34 +638,94 @@ class _AssistantImportTab extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 36, 24, 24),
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(Icons.link, size: 48, color: colorScheme.primary),
-          const SizedBox(height: 20),
-          ConstrainedText(
+          Text(
             strings.assistantImportTab,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.headlineSmall,
+            style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 12),
           Text(
             strings.assistantImportHint,
-            textAlign: TextAlign.center,
-            style: Theme.of(context)
-                .textTheme
-                .bodyLarge
+            style: Theme.of(context).textTheme.bodyLarge
                 ?.copyWith(color: colorScheme.onSurfaceVariant),
           ),
-          const SizedBox(height: 28),
+          const SizedBox(height: 20),
+          TextField(
+            controller: _urlController,
+            keyboardType: TextInputType.url,
+            textInputAction: TextInputAction.done,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              label: ConstrainedText(
+                strings.assistantImportUrlLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              hintText: 'https://',
+              border: const OutlineInputBorder(),
+              suffixIcon: IconButton(
+                tooltip: strings.assistantImportUrlLabel,
+                onPressed: () {
+                  _urlController.clear();
+                  setState(() {});
+                },
+                icon: const Icon(Icons.close),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(strings.assistantImportAutomaticUpdates),
+            subtitle: Text(strings.assistantImportAutomaticUpdatesHint),
+            value: _autoUpdate,
+            onChanged: (value) => setState(() => _autoUpdate = value),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(strings.assistantImportSafetyReview),
+            subtitle: Text(strings.assistantImportSafetyReviewHint),
+            value: _reviewSafety,
+            onChanged: (value) => setState(() => _reviewSafety = value),
+          ),
           FilledButton.icon(
-            onPressed: onImport,
-            icon: const Icon(Icons.download),
+            onPressed: _urlController.text.trim().isEmpty
+                ? null
+                : () => widget.onImport(
+                    _urlController.text.trim(),
+                    _autoUpdate,
+                    _reviewSafety,
+                    false,
+                  ),
+            icon: const Icon(Icons.link),
             label: ConstrainedText(
-              strings.assistantImportAction,
+              strings.assistantImportLoadCatalog,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Divider(height: 24),
+          Text(
+            strings.assistantImportFileSection,
+            style: Theme.of(context).textTheme.labelLarge,
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _urlController.text.trim().isEmpty
+                ? null
+                : () => widget.onImport(
+                    _urlController.text.trim(),
+                    _autoUpdate,
+                    _reviewSafety,
+                    true,
+                  ),
+            icon: const Icon(Icons.upload_file),
+            label: ConstrainedText(
+              strings.assistantImportFileAction,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -448,111 +739,179 @@ class _AssistantImportTab extends StatelessWidget {
 /// Detail panel for a built-in prompt: name, full description, the prompt
 /// text and the import action. Opened by tapping a card — importing happens
 /// from here or from the card's 添加 button.
-class _PromptDetailDialog extends StatelessWidget {
+class _PromptDetailDialog extends StatefulWidget {
   final BuiltInPrompt prompt;
-  final VoidCallback onAdd;
+  final Assistant? existing;
+  final Future<bool> Function(String name) onAdd;
 
-  const _PromptDetailDialog({required this.prompt, required this.onAdd});
+  const _PromptDetailDialog({
+    required this.prompt,
+    required this.existing,
+    required this.onAdd,
+  });
+
+  @override
+  State<_PromptDetailDialog> createState() => _PromptDetailDialogState();
+}
+
+class _PromptDetailDialogState extends State<_PromptDetailDialog> {
+  late final TextEditingController _nameController = TextEditingController(
+    text: widget.existing?.name ?? widget.prompt.name,
+  );
+  final _formKey = GlobalKey<FormState>();
+  bool _submitted = false;
+  String? _submitError;
+
+  Future<void> _submit() async {
+    if (_submitted || !_formKey.currentState!.validate()) return;
+    setState(() {
+      _submitted = true;
+      _submitError = null;
+    });
+    try {
+      final added = await widget.onAdd(_nameController.text.trim());
+      if (!added && mounted) {
+        setState(() {
+          _submitted = false;
+          _submitError = AppLocalizations.of(context)!.builtInPromptAddFailed;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _submitted = false;
+          _submitError = AppLocalizations.of(context)!.builtInPromptAddFailed;
+        });
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final strings = AppLocalizations.of(context)!;
+    final prompt = widget.prompt;
 
     return Dialog(
-      // Match the market dialog's insets so the stacked dialogs line up.
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 400),
-        // Scroll as a whole on short screens; the prompt container inside
-        // has its own bounded height and scrolls independently.
+        constraints: const BoxConstraints(maxWidth: 440),
         child: SingleChildScrollView(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 12, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: cs.primaryContainer.withValues(alpha: 0.4),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Center(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: cs.primaryContainer,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        alignment: Alignment.center,
                         child: Text(
                           prompt.emoji,
                           style: const TextStyle(fontSize: 26),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        prompt.name,
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                          color: cs.onSurface,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          prompt.name,
+                          style: Theme.of(context).textTheme.titleLarge,
                         ),
                       ),
+                      IconButton(
+                        tooltip: strings.builtInPromptClose,
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: const Icon(Icons.close),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _nameController,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: InputDecoration(
+                      label: ConstrainedText(
+                        strings.assistantNameLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      border: const OutlineInputBorder(),
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.close),
-                      tooltip: strings.builtInPromptClose,
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                const Divider(height: 1),
-                if (prompt.description.isNotEmpty) ...[
-                  const SizedBox(height: 12),
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? strings.taskFlowUiNameRequired
+                        : null,
+                  ),
+                  const SizedBox(height: 14),
                   Text(
                     strings.builtInPromptDescriptionHeading,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: cs.onSurfaceVariant,
-                    ),
+                    style: Theme.of(context).textTheme.labelLarge,
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   Text(
                     prompt.description,
-                    style: TextStyle(
-                      fontSize: 13,
-                      height: 1.4,
-                      color: cs.onSurface,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          strings.builtInPromptSystemPromptHeading,
+                          style: Theme.of(context).textTheme.labelLarge,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: strings.builtInPromptView,
+                        onPressed: () => showDialog<void>(
+                          context: context,
+                          builder: (_) => _PromptViewerDialog(prompt: prompt),
+                        ),
+                        icon: const Icon(Icons.open_in_full),
+                      ),
+                    ],
+                  ),
+                  _PromptTextContainer(prompt: prompt, maxHeight: 240),
+                  const SizedBox(height: 16),
+                  if (_submitError != null) ...[
+                    Text(
+                      _submitError!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  FilledButton.icon(
+                    onPressed: _submitted ? null : _submit,
+                    icon: _submitted
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.add),
+                    label: Text(
+                      widget.existing == null
+                          ? strings.builtInPromptAddAssistant
+                          : strings.builtInPromptCreateCopy,
                     ),
                   ),
                 ],
-                const SizedBox(height: 12),
-                Text(
-                  strings.builtInPromptSystemPromptHeading,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: cs.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                _PromptTextContainer(prompt: prompt, maxHeight: 240),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 16, 8, 0),
-                  child: FilledButton.icon(
-                    onPressed: onAdd,
-                    icon: const Icon(Icons.add),
-                    label: ConstrainedText(
-                      strings.builtInPromptAddAssistant,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -592,7 +951,6 @@ class _PromptTextContainer extends StatelessWidget {
   }
 }
 
-/// Read-only viewer for a prompt's full system prompt text.
 class _PromptViewerDialog extends StatelessWidget {
   final BuiltInPrompt prompt;
 
@@ -610,7 +968,6 @@ class _PromptViewerDialog extends StatelessWidget {
             child: ConstrainedText(
               strings.builtInPromptViewerTitle(prompt.name),
               maxLines: 1,
-              style: const TextStyle(fontSize: 16),
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -623,13 +980,11 @@ class _PromptViewerDialog extends StatelessWidget {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: ConstrainedText(
-            strings.builtInPromptClose,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
+          child: Text(strings.builtInPromptClose),
         ),
       ],
     );
   }
 }
+
+/// Read-only viewer for a prompt's full system prompt text.

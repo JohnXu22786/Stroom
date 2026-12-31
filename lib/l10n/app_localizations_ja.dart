@@ -238,6 +238,38 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get builtInPromptSearch => '組み込みアシスタントを検索';
+
+  @override
+  String get builtInPromptCategoryAll => 'すべて';
+
+  @override
+  String get builtInPromptCategoryProgramming => 'プログラミング';
+
+  @override
+  String get builtInPromptCategoryLanguages => '言語';
+
+  @override
+  String get builtInPromptCategoryWriting => '文章作成';
+
+  @override
+  String get builtInPromptCategoryLearning => '学習';
+
+  @override
+  String get builtInPromptAlreadyAdded => '追加済み';
+
+  @override
+  String get builtInPromptCreateCopy => 'コピーを作成';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return '$nameを追加しました';
+  }
+
+  @override
+  String get builtInPromptAddFailed => 'アシスタントを追加できませんでした。もう一度お試しください。';
+
+  @override
   String get systemAssistantSettingsIntro =>
       'デフォルトでは、現在のチャット モデルと組み込みプロンプトが使用されます。';
 
@@ -12930,6 +12962,52 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get cameraCaptureSaveFailed => 'カメラ設定を保存できませんでした。';
+
+  @override
+  String get assistantRemoteCatalogTitle => 'リモートアシスタントに接続';
+
+  @override
+  String get assistantImportDirectFileTitle => 'アシスタントファイルをインポート';
+
+  @override
+  String get assistantImportDirectFileUrlLabel => 'アシスタントファイルの URL';
+
+  @override
+  String get assistantImportDirectFileAction => 'ファイルをインポート';
+
+  @override
+  String get assistantRemoteCatalogUrlHint => 'https://…/catalog.json';
+
+  @override
+  String get assistantImportDirectFileUrlHint => 'https://…/assistant.json';
+
+  @override
+  String get assistantImportUrlLabel => 'カタログまたはアシスタントファイルの URL';
+
+  @override
+  String get assistantImportAutomaticUpdates => '自動更新';
+
+  @override
+  String get assistantImportAutomaticUpdatesHint => 'インポートしたアシスタントの更新を確認します。';
+
+  @override
+  String get assistantImportSafetyReview => '安全性の確認';
+
+  @override
+  String get assistantImportSafetyReviewHint =>
+      '設定済みモデルでプロンプトを確認します。API 使用料が発生する場合があります。';
+
+  @override
+  String get assistantImportFileSection => 'アシスタントファイルの直接 URL';
+
+  @override
+  String get assistantImportLoadCatalog => 'カタログを読み込む';
+
+  @override
+  String get assistantImportFileAction => 'アシスタントファイルをインポート';
+
+  @override
+  String get assistantGoToChat => 'チャットへ移動';
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -13163,6 +13241,38 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String builtInPromptViewerTitle(Object name) {
     return 'プロンプト · $name';
   }
+
+  @override
+  String get builtInPromptSearch => '組み込みアシスタントを検索';
+
+  @override
+  String get builtInPromptCategoryAll => 'すべて';
+
+  @override
+  String get builtInPromptCategoryProgramming => 'プログラミング';
+
+  @override
+  String get builtInPromptCategoryLanguages => '言語';
+
+  @override
+  String get builtInPromptCategoryWriting => '文章作成';
+
+  @override
+  String get builtInPromptCategoryLearning => '学習';
+
+  @override
+  String get builtInPromptAlreadyAdded => '追加済み';
+
+  @override
+  String get builtInPromptCreateCopy => 'コピーを作成';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return '$nameを追加しました';
+  }
+
+  @override
+  String get builtInPromptAddFailed => 'アシスタントを追加できませんでした。もう一度お試しください。';
 
   @override
   String get systemAssistantSettingsIntro =>
@@ -25851,4 +25961,50 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get cameraCaptureSaveFailed => 'カメラ設定を保存できませんでした。';
+
+  @override
+  String get assistantRemoteCatalogTitle => 'リモートアシスタントに接続';
+
+  @override
+  String get assistantImportDirectFileTitle => 'アシスタントファイルをインポート';
+
+  @override
+  String get assistantImportDirectFileUrlLabel => 'アシスタントファイルの URL';
+
+  @override
+  String get assistantImportDirectFileAction => 'ファイルをインポート';
+
+  @override
+  String get assistantRemoteCatalogUrlHint => 'https://…/catalog.json';
+
+  @override
+  String get assistantImportDirectFileUrlHint => 'https://…/assistant.json';
+
+  @override
+  String get assistantImportUrlLabel => 'カタログまたはアシスタントファイルの URL';
+
+  @override
+  String get assistantImportAutomaticUpdates => '自動更新';
+
+  @override
+  String get assistantImportAutomaticUpdatesHint => 'インポートしたアシスタントの更新を確認します。';
+
+  @override
+  String get assistantImportSafetyReview => '安全性の確認';
+
+  @override
+  String get assistantImportSafetyReviewHint =>
+      '設定済みモデルでプロンプトを確認します。API 使用料が発生する場合があります。';
+
+  @override
+  String get assistantImportFileSection => 'アシスタントファイルの直接 URL';
+
+  @override
+  String get assistantImportLoadCatalog => 'カタログを読み込む';
+
+  @override
+  String get assistantImportFileAction => 'アシスタントファイルをインポート';
+
+  @override
+  String get assistantGoToChat => 'チャットへ移動';
 }

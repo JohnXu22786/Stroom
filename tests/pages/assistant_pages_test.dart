@@ -18,6 +18,8 @@ import 'package:stroom/pages/assistant_selection_page.dart'
         showCreateAssistantDialog,
         showDeleteAssistantConfirmation;
 import 'package:stroom/providers/assistant_provider.dart';
+import 'package:stroom/services/assistant_catalog_service.dart'
+    show kDefaultAssistantCatalogUrl;
 import 'package:stroom/services/skill_library.dart';
 import 'package:stroom/utils/emojis.dart'
     show EmojiCategories, EmojiCategoryType;
@@ -34,11 +36,15 @@ Widget createTestApp({
   double? textScaleFactor,
   bool darkMode = false,
   bool? disableAnimations,
+  Future<void> Function(Assistant assistant)? onGoToChat,
+  AssistantsNotifier? assistantNotifier,
 }) {
   // ignore: invalid_use_of_visible_for_testing_member
   SharedPreferences.setMockInitialValues({});
   return ProviderScope(
     overrides: [
+      if (assistantNotifier != null)
+        assistantProvider.overrideWith((ref) => assistantNotifier),
       if (assistants != null)
         assistantProvider.overrideWith((ref) {
           final notifier = AssistantsNotifier();
@@ -71,7 +77,7 @@ Widget createTestApp({
         ),
         child: child!,
       ),
-      home: const _AssistantDialogTestHarness(),
+      home: _AssistantDialogTestHarness(onGoToChat: onGoToChat),
     ),
   );
 }
@@ -1150,6 +1156,38 @@ void main() {
       expect(find.text(firstPrompt.name), findsOneWidget);
     });
 
+    testWidgets('market category chips filter by stable prompt group', (
+      tester,
+    ) async {
+      await tester.pumpWidget(createTestApp(assistants: []));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.storefront));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('编程'));
+      await tester.pumpAndSettle();
+      expect(find.text('代码专家'), findsOneWidget);
+      expect(find.text('翻译助手'), findsNothing);
+
+      await tester.tap(find.text('学习'));
+      await tester.pumpAndSettle();
+      expect(find.text('通用助手'), findsNothing);
+      expect(find.text('英语老师'), findsOneWidget);
+    });
+
+    testWidgets('search uses assistant market copy instead of skill picker copy', (
+      tester,
+    ) async {
+      await tester.pumpWidget(createTestApp(assistants: []));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.storefront));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(TextField), findsOneWidget);
+      expect(find.text('搜索内置助手'), findsOneWidget);
+      expect(find.text('技能搜索'), findsNothing);
+    });
+
     testWidgets('import tab opens the existing remote assistant flow', (
       tester,
     ) async {
@@ -1165,12 +1203,48 @@ void main() {
       await tester.tap(find.text('导入助手'));
       await tester.pumpAndSettle();
       expect(find.text('连接远程助手目录，或通过助手文件 URL 导入。'), findsOneWidget);
-      expect(find.text('连接目录或导入文件'), findsOneWidget);
-
-      await tester.tap(find.text('连接目录或导入文件'));
+      expect(
+        tester.widget<TextField>(find.byType(TextField).last).controller!.text,
+        kDefaultAssistantCatalogUrl,
+      );
+      await tester.enterText(find.byType(TextField).last, 'https://example.com/catalog.json');
       await tester.pumpAndSettle();
-      expect(find.text('接入远程助手'), findsOneWidget);
-      expect(find.text('目录清单或助手文件 URL'), findsOneWidget);
+      expect(find.text('读取目录'), findsOneWidget);
+      await tester.tap(find.widgetWithText(SwitchListTile, '自动更新'));
+      await tester.tap(find.widgetWithText(SwitchListTile, '安全审查'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('读取目录'));
+      await tester.pumpAndSettle();
+      expect(find.text('连接远程助手'), findsOneWidget);
+      expect(find.text('目录清单或助手文件 URL'), findsWidgets);
+      expect(
+        tester.widgetList<SwitchListTile>(find.byType(SwitchListTile)).map((tile) => tile.value),
+        everyElement(isTrue),
+      );
+      await tester.tap(find.widgetWithText(TextButton, '关闭'));
+      await tester.pumpAndSettle();
+      expect(find.text('连接远程助手'), findsNothing);
+      expect(
+        tester.getTopLeft(find.text('助手文件 URL')).dy,
+        greaterThan(tester.getTopLeft(find.text('读取目录')).dy),
+      );
+      final directImport = find.text('导入助手文件');
+      await tester.ensureVisible(directImport);
+      await tester.pumpAndSettle();
+      await tester.tap(directImport);
+      await tester.pumpAndSettle();
+      expect(find.text('导入助手文件'), findsWidgets);
+      expect(find.text('助手文件 URL'), findsWidgets);
+      final remoteDialog = find.byType(AlertDialog);
+      expect(
+        find.descendant(of: remoteDialog, matching: find.text('导入文件')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: remoteDialog, matching: find.text('读取目录')),
+        findsNothing,
+      );
     });
 
     testWidgets('source tabs fit a narrow mobile viewport', (tester) async {
@@ -1193,12 +1267,14 @@ void main() {
 
       await tester.tap(find.text('导入助手'));
       await tester.pumpAndSettle();
-      expect(find.text('连接目录或导入文件'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).last, 'https://example.com/catalog.json');
+      await tester.pumpAndSettle();
+      expect(find.text('读取目录'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       await tester.tap(find.byIcon(Icons.arrow_back));
       await tester.pumpAndSettle();
-      expect(find.text('浏览可直接使用的内置助手，点击条目可预览后再添加。'), findsOneWidget);
+      expect(find.byIcon(Icons.search), findsOneWidget);
     });
 
     testWidgets('import instructions wrap naturally instead of being clipped', (
@@ -1232,7 +1308,9 @@ void main() {
       expect(hintText.maxLines, isNull);
       expect(hintText.overflow, isNull);
       expect(find.byType(SingleChildScrollView), findsWidgets);
-      final importAction = find.text('连接目录或导入文件');
+      await tester.enterText(find.byType(TextField).last, 'https://example.com/catalog.json');
+      await tester.pumpAndSettle();
+      final importAction = find.text('读取目录');
       expect(importAction, findsOneWidget);
       await tester.ensureVisible(importAction);
       await tester.pumpAndSettle();
@@ -1240,7 +1318,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('market cards have no text editing fields', (tester) async {
+    testWidgets('market search appears before editable prompt preview', (tester) async {
       await tester.pumpWidget(
         createTestApp(
           assistants: [Assistant(name: '助手1', prompt: 'P1', emoji: '🤖')],
@@ -1252,8 +1330,10 @@ void main() {
       await tester.tap(find.byIcon(Icons.storefront));
       await tester.pumpAndSettle();
 
-      // No text editing fields should be present for the prompts
-      expect(find.byType(TextField), findsNothing);
+      expect(find.byType(TextField), findsOneWidget);
+      await tester.tap(find.text(_firstLocalizedPrompt(tester).name).first);
+      await tester.pumpAndSettle();
+      expect(find.byType(TextFormField), findsOneWidget);
     });
 
     testWidgets('prompt text is hidden on cards, shown only via info icon', (
@@ -1276,18 +1356,20 @@ void main() {
       expect(find.text(firstPrompt.prompt), findsNothing);
       expect(find.text(firstPrompt.description), findsOneWidget);
 
-      // Tap the info icon next to the add button
-      await tester.tap(find.byIcon(Icons.info_outline).first);
+      // Open the preview and then the full prompt viewer.
+      await tester.tap(find.text(firstPrompt.name).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.open_in_full));
       await tester.pumpAndSettle();
 
       // The full prompt is now visible in the viewer
-      expect(find.text(firstPrompt.prompt), findsOneWidget);
-      expect(find.textContaining('提示词'), findsOneWidget);
+      expect(find.text(firstPrompt.prompt), findsWidgets);
+      expect(find.textContaining('提示词 ·'), findsOneWidget);
 
       // Close the viewer again
       await tester.tap(find.text('关闭'));
       await tester.pumpAndSettle();
-      expect(find.text(firstPrompt.prompt), findsNothing);
+      expect(find.text(firstPrompt.prompt), findsOneWidget);
     });
 
     testWidgets('tapping a card opens detail panel instead of adding', (
@@ -1331,7 +1413,7 @@ void main() {
     });
 
     testWidgets(
-      'importing from the detail panel creates assistant and closes dialogs',
+      'importing from the detail panel creates assistant and returns to market',
       (tester) async {
         // ignore: invalid_use_of_visible_for_testing_member
         SharedPreferences.setMockInitialValues({});
@@ -1357,9 +1439,9 @@ void main() {
         await tester.tap(find.widgetWithText(FilledButton, '添加助手'));
         await tester.pumpAndSettle();
 
-        // Both dialogs should be closed and the new assistant appears
-        expect(find.text('添加助手'), findsNothing);
-        expect(find.text(firstPrompt.name), findsOneWidget);
+        // The preview closes while the store stays open.
+        expect(find.text(firstPrompt.name), findsWidgets);
+        expect(find.byIcon(Icons.check_circle_outline), findsWidgets);
       },
     );
 
@@ -1382,9 +1464,179 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, '添加').first);
       await tester.pumpAndSettle();
 
-      // Dialog should be closed and the new assistant should appear
+      // Keep browsing after adding and show its added state.
+      expect(find.text(firstPrompt.name), findsWidgets);
+      expect(find.byIcon(Icons.check_circle_outline), findsWidgets);
+      final strings = AppLocalizations.of(
+        tester.element(find.byType(_AssistantDialogTestHarness)),
+      )!;
+      expect(find.text(strings.builtInPromptAlreadyAdded), findsOneWidget);
+    });
+
+    testWidgets('one-tap add restores its row action after save failure', (
+      tester,
+    ) async {
+      var persistCount = 0;
+      final notifier = AssistantsNotifier(
+        persistOverride: (_) async => ++persistCount > 1,
+      );
+      await tester.pumpWidget(createTestApp(assistantNotifier: notifier));
+      await tester.pumpAndSettle();
+      final strings = AppLocalizations.of(
+        tester.element(find.byType(_AssistantDialogTestHarness)),
+      )!;
+      await tester.tap(find.byIcon(Icons.storefront));
+      await tester.pumpAndSettle();
+      final firstPrompt = _firstLocalizedPrompt(tester);
+
+      await tester.tap(
+        find.widgetWithText(FilledButton, strings.builtInPromptAdd).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(strings.builtInPromptAddFailed), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, strings.builtInPromptAdd), findsWidgets);
+
+      await tester.tap(
+        find.widgetWithText(FilledButton, strings.builtInPromptAdd).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(strings.builtInPromptAlreadyAdded), findsOneWidget);
+      expect(
+        ProviderScope.containerOf(
+          tester.element(find.byType(_AssistantDialogTestHarness)),
+        ).read(assistantProvider).single.name,
+        firstPrompt.name,
+      );
+    });
+
+    testWidgets('existing built-in assistant can be opened from the market', (
+      tester,
+    ) async {
+      await tester.pumpWidget(createTestApp(assistants: []));
+      await tester.pumpAndSettle();
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(_AssistantDialogTestHarness)),
+      );
+      container.read(assistantProvider.notifier).createAssistant(
+        name: '我的通用助手',
+        prompt: 'P1',
+        builtInPromptId: 'general',
+      );
+      await tester.tap(find.byIcon(Icons.storefront));
+      await tester.pumpAndSettle();
+
+      expect(find.text('已添加'), findsOneWidget);
+      await tester.tap(find.text('已添加'));
+      await tester.pumpAndSettle();
+      expect(find.text('创建副本'), findsOneWidget);
+      expect(find.text('我的通用助手'), findsWidgets);
+      await tester.tap(find.widgetWithText(FilledButton, '创建副本'));
+      await tester.pumpAndSettle();
+      final assistants = container.read(assistantProvider);
+      expect(assistants, hasLength(2));
+      expect(
+        assistants.where((a) => a.builtInPromptId == 'general'),
+        hasLength(1),
+      );
+      expect(assistants.where((a) => a.builtInPromptId == null), hasLength(1));
+    });
+
+    testWidgets('tapping an added row previews an explicit copy', (tester) async {
+      await tester.pumpWidget(createTestApp(assistants: []));
+      await tester.pumpAndSettle();
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(_AssistantDialogTestHarness)),
+      );
+      container.read(assistantProvider.notifier).createAssistant(
+        name: '我的通用助手',
+        prompt: 'P1',
+        builtInPromptId: 'general',
+      );
+      await tester.tap(find.byIcon(Icons.storefront));
+      await tester.pumpAndSettle();
+      final prompt = _firstLocalizedPrompt(tester);
+
+      await tester.tap(find.text(prompt.name).first);
+      await tester.pumpAndSettle();
+      expect(find.text('创建副本'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, '添加助手'), findsNothing);
+
+      await tester.tap(find.widgetWithText(FilledButton, '创建副本'));
+      await tester.pumpAndSettle();
+      final assistants = container.read(assistantProvider);
+      expect(assistants, hasLength(2));
+      expect(
+        assistants.where((assistant) => assistant.builtInPromptId == 'general'),
+        hasLength(1),
+      );
+      expect(
+        assistants.where((assistant) => assistant.builtInPromptId == null),
+        hasLength(1),
+      );
+    });
+
+    testWidgets('preview keeps retry visible after a failed save', (tester) async {
+      var persistCount = 0;
+      final notifier = AssistantsNotifier(
+        persistOverride: (_) async => ++persistCount > 1,
+      );
+      await tester.pumpWidget(createTestApp(assistantNotifier: notifier));
+      await tester.pumpAndSettle();
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(_AssistantDialogTestHarness)),
+      );
+      final strings = AppLocalizations.of(
+        tester.element(find.byType(_AssistantDialogTestHarness)),
+      )!;
+      await tester.tap(find.byIcon(Icons.storefront));
+      await tester.pumpAndSettle();
+      final prompt = _firstLocalizedPrompt(tester);
+      await tester.tap(find.text(prompt.name).first);
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.widgetWithText(FilledButton, strings.builtInPromptAddAssistant),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(strings.builtInPromptAddFailed), findsOneWidget);
+      expect(container.read(assistantProvider), isEmpty);
+
+      await tester.tap(
+        find.widgetWithText(FilledButton, strings.builtInPromptAddAssistant),
+      );
+      await tester.pumpAndSettle();
+      expect(container.read(assistantProvider), hasLength(1));
+      expect(find.text(strings.builtInPromptAddFailed), findsNothing);
+    });
+
+    testWidgets('added snackbar action switches to the new assistant', (
+      tester,
+    ) async {
+      Assistant? selectedAssistant;
+      await tester.pumpWidget(
+        createTestApp(
+          assistants: [],
+          onGoToChat: (assistant) async {
+            selectedAssistant = assistant;
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.storefront));
+      await tester.pumpAndSettle();
+      final prompt = _firstLocalizedPrompt(tester);
+      await tester.tap(find.widgetWithText(FilledButton, '添加').first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('已添加${prompt.name}'), findsOneWidget);
+      final strings = AppLocalizations.of(
+        tester.element(find.byType(_AssistantDialogTestHarness)),
+      )!;
+      await tester.tap(find.text(strings.assistantGoToChat));
+      await tester.pumpAndSettle();
+      expect(selectedAssistant?.builtInPromptId, prompt.id);
+      expect(find.text('助手列表'), findsOneWidget);
       expect(find.text('添加助手'), findsNothing);
-      expect(find.text(firstPrompt.name), findsOneWidget);
     });
 
     testWidgets('rapid double tap on 添加助手 does not import twice', (
@@ -1418,7 +1670,7 @@ void main() {
       importButton.onPressed!();
       await tester.pumpAndSettle();
 
-      // Exactly one assistant was created and both dialogs closed once
+      // Exactly one assistant was created and the market remains open
       final container = ProviderScope.containerOf(
         tester.element(find.byType(_AssistantDialogTestHarness)),
       );
@@ -1426,7 +1678,7 @@ void main() {
           .read(assistantProvider)
           .where((a) => a.name == firstPrompt.name);
       expect(imported.length, 1);
-      expect(find.text('添加助手'), findsNothing);
+      expect(find.text('添加助手'), findsOneWidget);
       // The assistant dialog host remains on screen
       expect(find.text('助手列表'), findsOneWidget);
     });
@@ -2792,7 +3044,9 @@ void main() {
 }
 
 class _AssistantDialogTestHarness extends ConsumerWidget {
-  const _AssistantDialogTestHarness();
+  final Future<void> Function(Assistant assistant)? onGoToChat;
+
+  const _AssistantDialogTestHarness({this.onGoToChat});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -2807,7 +3061,11 @@ class _AssistantDialogTestHarness extends ConsumerWidget {
           IconButton(
             tooltip: l.assistantMarketTooltip,
             icon: const Icon(Icons.storefront),
-            onPressed: () => showBuiltInPromptSelector(context, ref),
+            onPressed: () => showBuiltInPromptSelector(
+              context,
+              ref,
+              onGoToChat: onGoToChat,
+            ),
           ),
           IconButton(
             tooltip: l.assistantCreateNew,

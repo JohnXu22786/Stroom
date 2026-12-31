@@ -245,6 +245,39 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get builtInPromptSearch => 'Pesquisar assistentes integrados';
+
+  @override
+  String get builtInPromptCategoryAll => 'Todos';
+
+  @override
+  String get builtInPromptCategoryProgramming => 'Programação';
+
+  @override
+  String get builtInPromptCategoryLanguages => 'Idiomas';
+
+  @override
+  String get builtInPromptCategoryWriting => 'Escrita';
+
+  @override
+  String get builtInPromptCategoryLearning => 'Aprendizagem';
+
+  @override
+  String get builtInPromptAlreadyAdded => 'Adicionado';
+
+  @override
+  String get builtInPromptCreateCopy => 'Criar uma cópia';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return '$name adicionado';
+  }
+
+  @override
+  String get builtInPromptAddFailed =>
+      'Não foi possível adicionar o assistente. Tente novamente.';
+
+  @override
   String get systemAssistantSettingsIntro =>
       'Por padrão, são usados o modelo da conversa atual e os prompts integrados.';
 
@@ -13464,6 +13497,56 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get cameraCaptureSaveFailed =>
       'Não foi possível salvar a preferência da câmera.';
+
+  @override
+  String get assistantRemoteCatalogTitle => 'Conectar assistentes remotos';
+
+  @override
+  String get assistantImportDirectFileTitle => 'Importar arquivo do assistente';
+
+  @override
+  String get assistantImportDirectFileUrlLabel =>
+      'URL do arquivo do assistente';
+
+  @override
+  String get assistantImportDirectFileAction => 'Importar arquivo';
+
+  @override
+  String get assistantRemoteCatalogUrlHint => 'https://…/catalog.json';
+
+  @override
+  String get assistantImportDirectFileUrlHint => 'https://…/assistant.json';
+
+  @override
+  String get assistantImportUrlLabel =>
+      'URL do catálogo ou do arquivo do assistente';
+
+  @override
+  String get assistantImportAutomaticUpdates => 'Atualizações automáticas';
+
+  @override
+  String get assistantImportAutomaticUpdatesHint =>
+      'Verificar atualizações dos assistentes importados.';
+
+  @override
+  String get assistantImportSafetyReview => 'Revisão de segurança';
+
+  @override
+  String get assistantImportSafetyReviewHint =>
+      'Revisar prompts com o modelo configurado; pode haver uso de API.';
+
+  @override
+  String get assistantImportFileSection =>
+      'URL direto do arquivo do assistente';
+
+  @override
+  String get assistantImportLoadCatalog => 'Ler catálogo';
+
+  @override
+  String get assistantImportFileAction => 'Importar arquivo do assistente';
+
+  @override
+  String get assistantGoToChat => 'Ir para o chat';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -13704,6 +13787,39 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String builtInPromptViewerTitle(Object name) {
     return 'Prompt · $name';
   }
+
+  @override
+  String get builtInPromptSearch => 'Pesquisar assistentes integrados';
+
+  @override
+  String get builtInPromptCategoryAll => 'Todos';
+
+  @override
+  String get builtInPromptCategoryProgramming => 'Programação';
+
+  @override
+  String get builtInPromptCategoryLanguages => 'Idiomas';
+
+  @override
+  String get builtInPromptCategoryWriting => 'Escrita';
+
+  @override
+  String get builtInPromptCategoryLearning => 'Aprendizagem';
+
+  @override
+  String get builtInPromptAlreadyAdded => 'Adicionado';
+
+  @override
+  String get builtInPromptCreateCopy => 'Criar uma cópia';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return '$name adicionado';
+  }
+
+  @override
+  String get builtInPromptAddFailed =>
+      'Não foi possível adicionar o assistente. Tente novamente.';
 
   @override
   String get systemAssistantSettingsIntro =>
@@ -26920,4 +27036,54 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get cameraCaptureSaveFailed =>
       'Não foi possível salvar a preferência da câmera.';
+
+  @override
+  String get assistantRemoteCatalogTitle => 'Conectar assistentes remotos';
+
+  @override
+  String get assistantImportDirectFileTitle => 'Importar arquivo do assistente';
+
+  @override
+  String get assistantImportDirectFileUrlLabel =>
+      'URL do arquivo do assistente';
+
+  @override
+  String get assistantImportDirectFileAction => 'Importar arquivo';
+
+  @override
+  String get assistantRemoteCatalogUrlHint => 'https://…/catalog.json';
+
+  @override
+  String get assistantImportDirectFileUrlHint => 'https://…/assistant.json';
+
+  @override
+  String get assistantImportUrlLabel =>
+      'URL do catálogo ou do arquivo do assistente';
+
+  @override
+  String get assistantImportAutomaticUpdates => 'Atualizações automáticas';
+
+  @override
+  String get assistantImportAutomaticUpdatesHint =>
+      'Verificar atualizações dos assistentes importados.';
+
+  @override
+  String get assistantImportSafetyReview => 'Revisão de segurança';
+
+  @override
+  String get assistantImportSafetyReviewHint =>
+      'Revisar prompts com o modelo configurado; pode haver uso de API.';
+
+  @override
+  String get assistantImportFileSection =>
+      'URL direto do arquivo do assistente';
+
+  @override
+  String get assistantImportLoadCatalog => 'Ler catálogo';
+
+  @override
+  String get assistantImportFileAction => 'Importar arquivo do assistente';
+
+  @override
+  String get assistantGoToChat => 'Ir para o chat';
 }

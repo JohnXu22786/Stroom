@@ -228,6 +228,38 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get builtInPromptSearch => '搜索内置助手';
+
+  @override
+  String get builtInPromptCategoryAll => '全部';
+
+  @override
+  String get builtInPromptCategoryProgramming => '编程';
+
+  @override
+  String get builtInPromptCategoryLanguages => '语言';
+
+  @override
+  String get builtInPromptCategoryWriting => '写作';
+
+  @override
+  String get builtInPromptCategoryLearning => '学习';
+
+  @override
+  String get builtInPromptAlreadyAdded => '已添加';
+
+  @override
+  String get builtInPromptCreateCopy => '创建副本';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return '已添加$name';
+  }
+
+  @override
+  String get builtInPromptAddFailed => '添加助手失败，请重试。';
+
+  @override
   String get systemAssistantSettingsIntro => '默认使用对话页当前模型和内置提示词。';
 
   @override
@@ -12602,6 +12634,51 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get cameraCaptureSaveFailed => '无法保存相机偏好设置。';
+
+  @override
+  String get assistantRemoteCatalogTitle => '连接远程助手';
+
+  @override
+  String get assistantImportDirectFileTitle => '导入助手文件';
+
+  @override
+  String get assistantImportDirectFileUrlLabel => '助手文件 URL';
+
+  @override
+  String get assistantImportDirectFileAction => '导入文件';
+
+  @override
+  String get assistantRemoteCatalogUrlHint => 'https://…/catalog.json';
+
+  @override
+  String get assistantImportDirectFileUrlHint => 'https://…/assistant.json';
+
+  @override
+  String get assistantImportUrlLabel => '目录清单或助手文件 URL';
+
+  @override
+  String get assistantImportAutomaticUpdates => '自动更新';
+
+  @override
+  String get assistantImportAutomaticUpdatesHint => '检查已导入助手的更新。';
+
+  @override
+  String get assistantImportSafetyReview => '安全审查';
+
+  @override
+  String get assistantImportSafetyReviewHint => '使用当前配置的模型审查提示词，可能产生 API 用量。';
+
+  @override
+  String get assistantImportFileSection => '助手文件 URL';
+
+  @override
+  String get assistantImportLoadCatalog => '读取目录';
+
+  @override
+  String get assistantImportFileAction => '导入助手文件';
+
+  @override
+  String get assistantGoToChat => '去聊天';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -12825,6 +12902,38 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String builtInPromptViewerTitle(Object name) {
     return '提示词 · $name';
   }
+
+  @override
+  String get builtInPromptSearch => '搜索内置助手';
+
+  @override
+  String get builtInPromptCategoryAll => '全部';
+
+  @override
+  String get builtInPromptCategoryProgramming => '编程';
+
+  @override
+  String get builtInPromptCategoryLanguages => '语言';
+
+  @override
+  String get builtInPromptCategoryWriting => '写作';
+
+  @override
+  String get builtInPromptCategoryLearning => '学习';
+
+  @override
+  String get builtInPromptAlreadyAdded => '已添加';
+
+  @override
+  String get builtInPromptCreateCopy => '创建副本';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return '已添加$name';
+  }
+
+  @override
+  String get builtInPromptAddFailed => '添加助手失败，请重试。';
 
   @override
   String get systemAssistantSettingsIntro => '默认使用对话页当前模型和内置提示词。';
@@ -25158,4 +25267,49 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get cameraCaptureSaveFailed => '无法保存相机偏好设置。';
+
+  @override
+  String get assistantRemoteCatalogTitle => '连接远程助手';
+
+  @override
+  String get assistantImportDirectFileTitle => '导入助手文件';
+
+  @override
+  String get assistantImportDirectFileUrlLabel => '助手文件 URL';
+
+  @override
+  String get assistantImportDirectFileAction => '导入文件';
+
+  @override
+  String get assistantRemoteCatalogUrlHint => 'https://…/catalog.json';
+
+  @override
+  String get assistantImportDirectFileUrlHint => 'https://…/assistant.json';
+
+  @override
+  String get assistantImportUrlLabel => '目录清单或助手文件 URL';
+
+  @override
+  String get assistantImportAutomaticUpdates => '自动更新';
+
+  @override
+  String get assistantImportAutomaticUpdatesHint => '检查已导入助手的更新。';
+
+  @override
+  String get assistantImportSafetyReview => '安全审查';
+
+  @override
+  String get assistantImportSafetyReviewHint => '使用当前配置的模型审查提示词，可能产生 API 用量。';
+
+  @override
+  String get assistantImportFileSection => '助手文件 URL';
+
+  @override
+  String get assistantImportLoadCatalog => '读取目录';
+
+  @override
+  String get assistantImportFileAction => '导入助手文件';
+
+  @override
+  String get assistantGoToChat => '去聊天';
 }
