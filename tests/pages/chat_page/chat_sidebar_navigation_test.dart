@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -47,6 +48,174 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Writing'), findsOneWidget);
+  });
+
+  testWidgets('assistant rail hold pins animated label until next tap', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(chat_shell.shell());
+    await tester.pumpAndSettle();
+    final scope = ProviderScope.containerOf(
+      tester.element(find.byType(ChatPage)),
+    );
+    final rail = find.byKey(const ValueKey('rail-b'));
+    final gesture = await tester.startGesture(tester.getCenter(rail));
+    await tester.pump(const Duration(milliseconds: 449));
+    expect(
+      tester
+          .widget<Opacity>(
+            find.byKey(const ValueKey('assistant-hold-label-opacity')),
+          )
+          .opacity,
+      0,
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(
+      tester
+          .widget<Opacity>(
+            find.byKey(const ValueKey('assistant-hold-label-opacity')),
+          )
+          .opacity,
+      greaterThan(0),
+    );
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey('assistant-hold-label-opacity')),
+      findsOneWidget,
+    );
+    final previewAvatar = find.byKey(
+      const ValueKey('assistant-hold-preview-avatar'),
+    );
+    expect(
+      (tester.getCenter(previewAvatar) - tester.getCenter(rail)).distance,
+      lessThan(1),
+    );
+    expect(scope.read(activeConversationIdProvider), 'current');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('assistant-hold-label-opacity')),
+      findsNothing,
+    );
+    expect(scope.read(activeConversationIdProvider), 'current');
+
+    final pinnedGesture = await tester.startGesture(tester.getCenter(rail));
+    await tester.pump(const Duration(milliseconds: 450));
+    await tester.pump(const Duration(milliseconds: 360));
+    await pinnedGesture.up();
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('assistant-hold-label-opacity')),
+      findsOneWidget,
+    );
+    await tester.tapAt(const Offset(900, 600));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('assistant-hold-label-opacity')),
+      findsNothing,
+    );
+    expect(scope.read(activeConversationIdProvider), 'current');
+
+    final earlyHold = await tester.startGesture(tester.getCenter(rail));
+    await tester.pump(const Duration(milliseconds: 100));
+    await earlyHold.moveBy(const Offset(28, 0));
+    await tester.pumpAndSettle();
+    await earlyHold.up();
+    expect(
+      find.byKey(const ValueKey('assistant-hold-label-opacity')),
+      findsNothing,
+    );
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(900, 500));
+    await mouse.moveTo(tester.getCenter(rail));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 400));
+    await mouse.down(tester.getCenter(rail));
+    await tester.pump(const Duration(milliseconds: 500));
+    await mouse.up();
+    await mouse.moveTo(const Offset(900, 500));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('assistant-hold-label-opacity')),
+      findsOneWidget,
+    );
+    await tester.tapAt(const Offset(900, 600));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('assistant-hold-label-opacity')),
+      findsNothing,
+    );
+    await mouse.moveTo(tester.getCenter(rail));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(
+      find.byKey(const ValueKey('assistant-hold-label-opacity')),
+      findsOneWidget,
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('assistant-hold-label-opacity')),
+      findsNothing,
+    );
+    await mouse.moveTo(const Offset(900, 500));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('assistant-hold-label-opacity')),
+      findsNothing,
+    );
+    await mouse.removePointer();
+
+    final departingMouse = await tester.createGesture(
+      kind: PointerDeviceKind.mouse,
+    );
+    await departingMouse.addPointer(location: const Offset(900, 500));
+    await departingMouse.moveTo(tester.getCenter(rail));
+    await tester.pump(const Duration(milliseconds: 200));
+    await departingMouse.moveTo(const Offset(900, 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(
+      find.byKey(const ValueKey('assistant-hold-label-opacity')),
+      findsNothing,
+    );
+    await departingMouse.removePointer();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('closing compact drawer removes pinned assistant preview', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(400, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(chat_shell.shell());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.menu).first);
+    await tester.pumpAndSettle();
+
+    final rail = find.byKey(const ValueKey('rail-b'));
+    final gesture = await tester.startGesture(tester.getCenter(rail));
+    await tester.pump(const Duration(milliseconds: 450));
+    await tester.pump(const Duration(milliseconds: 360));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('assistant-hold-label-opacity')),
+      findsOneWidget,
+    );
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('assistant-hold-label-opacity')),
+      findsNothing,
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('wide sidebar width transition reverses at 768 and 1280 dp', (
@@ -164,10 +333,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 83));
     final middle = tester.getTopLeft(list).dx;
     expect(middle, inExclusiveRange(start, 0));
-    final closeNames = find.ancestor(
-      of: find.byIcon(Icons.arrow_back_rounded),
-      matching: find.byType(IconButton),
-    ).first;
+    final closeNames = find
+        .ancestor(
+          of: find.byIcon(Icons.arrow_back_rounded),
+          matching: find.byType(IconButton),
+        )
+        .first;
     tester.widget<IconButton>(closeNames).onPressed!();
     await tester.pump();
     expect(tester.getTopLeft(list).dx, closeTo(middle, 0.1));

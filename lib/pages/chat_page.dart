@@ -5,8 +5,11 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kIsWeb, listEquals, visibleForTesting;
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
+
 import 'home_navigation_modal_scope.dart';
+
 import 'package:gpt_markdown/gpt_markdown.dart'
     show
         HtmlTagSyntax,
@@ -556,6 +559,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
   String? _jumpPanelSelectedHeadingKey;
   Rect? _jumpTargetBlockRect;
   final GlobalKey _chatContentStackKey = GlobalKey();
+  final GlobalKey<_ChatSidebarState> _compactSidebarKey = GlobalKey();
   Timer? _jumpBlockClearTimer;
   final ValueNotifier<int> _streamingBubbleRevision = ValueNotifier(0);
 

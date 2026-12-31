@@ -139,6 +139,7 @@ extension _ChatNavigation on _ChatPageState {
             64.0 + (constraints.maxWidth * .28).clamp(220.0, 280.0);
         Widget sidebar({bool expanded = false}) {
           final child = _ChatSidebar(
+            key: compact ? _compactSidebarKey : null,
             compact: compact,
             topicWidth: (constraints.maxWidth * .28).clamp(220.0, 280.0),
             compactShowNames: expanded,
@@ -223,7 +224,10 @@ extension _ChatNavigation on _ChatPageState {
           onDrawerChanged: (open) {
             if (!mounted) return;
             _setDrawerBottomNavigationBarrier(open);
-            if (!open) _compactSidebarShowsNames.value = false;
+            if (!open) {
+              _compactSidebarKey.currentState?._hidePreview();
+              _compactSidebarShowsNames.value = false;
+            }
             if (!open && _pendingReplyRead != null) setState(() {});
           },
           resizeToAvoidBottomInset: false,
@@ -343,6 +347,7 @@ class _WideSidebarMotionState extends State<_WideSidebarMotion>
 
 class _ChatSidebar extends ConsumerStatefulWidget {
   const _ChatSidebar({
+    super.key,
     required this.compact,
     required this.topicWidth,
     required this.assistant,
@@ -562,7 +567,17 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
   bool _topicSearching = false;
   bool _assistantSearching = false;
   OverlayEntry? preview;
+  GlobalKey<_SidebarAssistantHoldOverlayState> _previewKey =
+      GlobalKey<_SidebarAssistantHoldOverlayState>();
   Timer? hover;
+  Timer? holdTimer;
+  int? holdPointer;
+  PointerDeviceKind? holdKind;
+  Offset? holdOrigin;
+  bool holdOpened = false;
+  bool previewPinned = false;
+  bool hoverPreview = false;
+  bool consumeHoldReleaseTap = false;
   @override
   void didUpdateWidget(_ChatSidebar oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -650,11 +665,28 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
     _removeNamesDismissLayer();
   }
 
-  void _hidePreview() {
+  void _hidePreview({bool animate = true}) {
     hover?.cancel();
+    holdTimer?.cancel();
+    holdTimer = null;
+    holdPointer = null;
+    holdKind = null;
+    holdOrigin = null;
+    holdOpened = false;
+    previewPinned = false;
+    hoverPreview = false;
+    consumeHoldReleaseTap = false;
     if (preview != null) widget.onPreview(false);
-    preview?.remove();
-    preview?.dispose();
+    final oldPreview = preview;
+    if (animate && oldPreview != null && _previewKey.currentState != null) {
+      _previewKey.currentState!.dismiss(() {
+        oldPreview.remove();
+        oldPreview.dispose();
+      });
+    } else {
+      oldPreview?.remove();
+      oldPreview?.dispose();
+    }
     preview = null;
   }
 
@@ -662,7 +694,7 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
   void dispose() {
     _disposing = true;
     _removeNamesHistory();
-    _hidePreview();
+    _hidePreview(animate: false);
     _topicSearch.dispose();
     _assistantSearch.dispose();
     _topicSearchFocus.dispose();
@@ -672,7 +704,13 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
     super.dispose();
   }
 
-  void _preview(BuildContext origin, Assistant assistant) {
+  void _preview(
+    BuildContext origin,
+    Assistant assistant, {
+    bool pinned = false,
+    bool animateHold = false,
+    Offset? anchor,
+  }) {
     _hidePreview();
     final box = origin.findRenderObject() as RenderBox;
     final overlay = Overlay.of(context);
@@ -680,62 +718,89 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
       Offset.zero,
       ancestor: overlay.context.findRenderObject(),
     );
-    final cs = Theme.of(context).colorScheme;
-
+    final avatarCenter = anchor ?? position + const Offset(24, 24);
+    _previewKey = GlobalKey<_SidebarAssistantHoldOverlayState>();
+    previewPinned = pinned;
+    hoverPreview = !pinned && !animateHold;
     preview = OverlayEntry(
-      builder: (ctx) => IgnorePointer(
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
-                child: ColoredBox(color: cs.surface.withValues(alpha: .36)),
-              ),
-            ),
-            Positioned.fill(
-              child: SafeArea(
-                minimum: const EdgeInsets.all(8),
-                child: CustomSingleChildLayout(
-                  delegate: _PreviewLayout(
-                    position.dy -
-                        MediaQuery.paddingOf(ctx).top
-                            .clamp(8.0, double.infinity),
-                  ),
-                  child: Row(
-                    children: [
-                      Material(
-                        color: cs.surface,
-                        elevation: 3,
-                        borderRadius: BorderRadius.circular(14),
-                        child: _emoji(assistant),
-                      ),
-                      const SizedBox(width: 12),
-                      Flexible(
-                        child: Material(
-                          color: cs.surface,
-                          elevation: 3,
-                          borderRadius: BorderRadius.circular(16),
-                          child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: ConstrainedText(
-                              assistant.name,
-                              maxLines: 2,
-                              style: Theme.of(ctx).textTheme.titleMedium,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
+      builder: (ctx) => _SidebarAssistantHoldOverlay(
+        key: _previewKey,
+        assistant: assistant,
+        top:
+            avatarCenter.dy -
+            24 -
+            MediaQuery.paddingOf(ctx).top.clamp(8.0, double.infinity),
+        left:
+            avatarCenter.dx -
+            24 -
+            MediaQuery.paddingOf(ctx).left.clamp(8.0, double.infinity),
+        direction: Directionality.of(ctx),
+        opening: animateHold,
+        dismissOnTap: pinned || (animateHold && previewPinned),
+        onDismiss: () {
+          consumeHoldReleaseTap = false;
+          _hidePreview();
+        },
+        emojiBuilder: _emoji,
       ),
     );
     overlay.insert(preview!);
     widget.onPreview(true);
+  }
+
+  void _startHold(
+    BuildContext origin,
+    Assistant assistant,
+    PointerDownEvent event,
+  ) {
+    final supportsHold =
+        event.kind == PointerDeviceKind.touch ||
+        event.kind == PointerDeviceKind.stylus ||
+        (event.kind == PointerDeviceKind.mouse && event.buttons == 1);
+    if (!supportsHold) {
+      if (previewPinned) _hidePreview();
+      return;
+    }
+    if (previewPinned) {
+      _hidePreview();
+      return;
+    }
+    _preview(origin, assistant, animateHold: true, anchor: event.position);
+    holdPointer = event.pointer;
+    holdKind = event.kind;
+    holdOrigin = event.position;
+    holdOpened = false;
+    holdTimer = Timer(const Duration(milliseconds: 450), () {
+      if (!mounted || holdPointer != event.pointer) return;
+      holdOpened = true;
+      previewPinned = true;
+      _previewKey.currentState?.open();
+      preview?.markNeedsBuild();
+    });
+  }
+
+  void _moveHold(PointerMoveEvent event) {
+    if (holdPointer != event.pointer || holdOrigin == null) return;
+    if ((event.position - holdOrigin!).distance > 18) {
+      _hidePreview();
+    }
+  }
+
+  void _endHold(PointerEvent event) {
+    if (holdPointer != event.pointer) return;
+    holdTimer?.cancel();
+    holdTimer = null;
+    holdPointer = null;
+    holdKind = null;
+    holdOrigin = null;
+    if (holdOpened) {
+      // A completed touch hold stays visible after release. The next tap is
+      // consumed by the overlay and dismisses the tag.
+      consumeHoldReleaseTap = true;
+      holdOpened = false;
+    } else {
+      _hidePreview();
+    }
   }
 
   Widget _emoji(Assistant a, {double size = 48, double fontSize = 24}) =>
@@ -950,17 +1015,32 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
             selected: selected,
             button: true,
             child: MouseRegion(
-              onEnter: (_) {
-                _hidePreview();
+              onEnter: (event) {
+                if (event.kind != PointerDeviceKind.mouse) return;
+                final anchor = event.position;
+                if (!previewPinned) _hidePreview();
                 hover = Timer(const Duration(milliseconds: 450), () {
-                  if (ctx.mounted) _preview(ctx, a);
+                  if (ctx.mounted && !previewPinned) {
+                    _preview(ctx, a, anchor: anchor);
+                  }
                 });
               },
-              onExit: (_) => _hidePreview(),
-              child: GestureDetector(
-                onLongPressStart: (_) => _preview(ctx, a),
-                onLongPressEnd: (_) => _hidePreview(),
-                onLongPressCancel: _hidePreview,
+              onExit: (_) {
+                hover?.cancel();
+                hover = null;
+                if (holdKind == PointerDeviceKind.mouse && !holdOpened) {
+                  _hidePreview();
+                } else if (hoverPreview) {
+                  _hidePreview();
+                }
+              },
+              child: Listener(
+                onPointerDown: (event) => _startHold(ctx, a, event),
+                onPointerMove: _moveHold,
+                onPointerUp: _endHold,
+                onPointerCancel: (event) {
+                  if (holdPointer == event.pointer) _hidePreview();
+                },
                 child: Material(
                   color: selected ? cs.surface : Colors.transparent,
                   borderRadius: BorderRadius.circular(14),
@@ -968,6 +1048,14 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                     key: ValueKey('rail-${a.id}'),
                     borderRadius: BorderRadius.circular(14),
                     onTap: () {
+                      if (consumeHoldReleaseTap) {
+                        consumeHoldReleaseTap = false;
+                        return;
+                      }
+                      if (previewPinned) {
+                        _hidePreview();
+                        return;
+                      }
                       _hidePreview();
                       widget.onAssistant(a);
                     },
@@ -1570,18 +1658,282 @@ class _SidebarPanelMotionState extends State<_SidebarPanelMotion>
 
 // The name can occupy several times its nominal height at large text scales.
 // Position after layout so even the bottom rail item has room for both lines.
-class _PreviewLayout extends SingleChildLayoutDelegate {
-  const _PreviewLayout(this.top);
+class _SidebarAssistantHoldOverlay extends StatefulWidget {
+  const _SidebarAssistantHoldOverlay({
+    super.key,
+    required this.assistant,
+    required this.top,
+    required this.left,
+    required this.direction,
+    required this.opening,
+    required this.dismissOnTap,
+    required this.onDismiss,
+    required this.emojiBuilder,
+  });
+
+  final Assistant assistant;
   final double top;
+  final double left;
+  final TextDirection direction;
+  final bool opening;
+  final bool dismissOnTap;
+  final VoidCallback onDismiss;
+  final Widget Function(Assistant, {double size, double fontSize}) emojiBuilder;
+
+  @override
+  State<_SidebarAssistantHoldOverlay> createState() =>
+      _SidebarAssistantHoldOverlayState();
+}
+
+class _SidebarAssistantHoldOverlayState
+    extends State<_SidebarAssistantHoldOverlay>
+    with TickerProviderStateMixin {
+  late final AnimationController _hold = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 450),
+  )..forward();
+  late final AnimationController _reveal = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 360),
+  );
+  bool _closing = false;
+  bool _reducedMotion = false;
+  bool _opened = false;
+
+  bool _handleKeyEvent(KeyEvent event) {
+    if (event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.escape) {
+      widget.onDismiss();
+      return true;
+    }
+    return false;
+  }
+
+  void open() {
+    _opened = true;
+    if (_reducedMotion) {
+      _reveal.value = 1;
+    } else {
+      _reveal.forward();
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_handleKeyEvent);
+    if (!widget.opening) _reveal.value = 1;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reducedMotion = MediaQuery.disableAnimationsOf(context);
+    if (_reducedMotion) {
+      _hold.value = 0;
+      if (widget.dismissOnTap) _reveal.value = 1;
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _SidebarAssistantHoldOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.dismissOnTap && widget.dismissOnTap) {
+      open();
+    }
+  }
+
+  void dismiss(VoidCallback after) {
+    if (_closing) return;
+    _closing = true;
+    if (_reducedMotion || !_opened) {
+      after();
+    } else {
+      _reveal.duration = const Duration(milliseconds: 240);
+      _reveal.reverse(from: _reveal.value);
+      Future<void>.delayed(const Duration(milliseconds: 240), after);
+    }
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
+    _hold.dispose();
+    _reveal.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final dismissOnTap = widget.dismissOnTap || _opened;
+    final maxLabelWidth = (MediaQuery.sizeOf(context).width - 104).clamp(
+      96.0,
+      360.0,
+    );
+    return IgnorePointer(
+      ignoring: !dismissOnTap,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onDismiss,
+        child: AnimatedBuilder(
+          animation: Listenable.merge([_hold, _reveal]),
+          builder: (context, _) {
+            final h = widget.opening && !_reducedMotion ? _hold.value : 0.0;
+            final r = Curves.easeInOutCubic.transform(_reveal.value);
+            final scale = _reducedMotion
+                ? 1.0
+                : _closing
+                ? 1 + .045 * r
+                : !widget.opening
+                ? 1.0
+                : !dismissOnTap
+                ? 1 - .13 * h
+                : r < .4
+                ? .87 + .27 * Curves.easeOut.transform(r / .4)
+                : 1.14 - .095 * Curves.easeOut.transform((r - .4) / .6);
+            return Stack(
+              children: [
+                Positioned.fill(
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 6 * r, sigmaY: 6 * r),
+                    child: ColoredBox(
+                      color: cs.surface.withValues(alpha: .36 * r),
+                    ),
+                  ),
+                ),
+                Positioned.fill(
+                  child: SafeArea(
+                    minimum: const EdgeInsets.all(8),
+                    child: CustomSingleChildLayout(
+                      delegate: _PreviewLayout(
+                        widget.top,
+                        widget.left,
+                        widget.direction,
+                      ),
+                      child: UnconstrainedBox(
+                        alignment: AlignmentDirectional.topStart,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Transform.scale(
+                              key: const ValueKey(
+                                'assistant-hold-preview-avatar',
+                              ),
+                              scale: scale,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(14),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: cs.primary.withValues(
+                                        alpha:
+                                            .22 *
+                                            h *
+                                            (1 - r) *
+                                            (_closing ? r : 1),
+                                      ),
+                                      spreadRadius: 4 * h * (1 - r),
+                                    ),
+                                    BoxShadow(
+                                      color: Colors.black.withValues(
+                                        alpha: .20 * r,
+                                      ),
+                                      blurRadius: 9 * r,
+                                      offset: Offset(0, 3 * r),
+                                    ),
+                                  ],
+                                ),
+                                child: Material(
+                                  color: cs.surface,
+                                  borderRadius: BorderRadius.circular(14),
+                                  child: widget.emojiBuilder(widget.assistant),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            ClipRect(
+                              child: Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                widthFactor: r,
+                                child: Opacity(
+                                  key: const ValueKey(
+                                    'assistant-hold-label-opacity',
+                                  ),
+                                  opacity: r,
+                                  child: Transform.translate(
+                                    offset: Offset(
+                                      (Directionality.of(context) ==
+                                                  TextDirection.ltr
+                                              ? -18
+                                              : 18) *
+                                          (1 - r),
+                                      0,
+                                    ),
+                                    child: Material(
+                                      color: cs.surface,
+                                      elevation: 3 * r,
+                                      borderRadius: BorderRadius.circular(16),
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(12),
+                                        child: ConstrainedBox(
+                                          constraints: BoxConstraints(
+                                            maxWidth: maxLabelWidth,
+                                          ),
+                                          child: ConstrainedText(
+                                            widget.assistant.name,
+                                            maxLines: 2,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .titleMedium,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _PreviewLayout extends SingleChildLayoutDelegate {
+  const _PreviewLayout(this.top, this.avatarLeft, this.direction);
+
+  final double top;
+  final double avatarLeft;
+  final TextDirection direction;
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
-      constraints.copyWith(minHeight: 0);
+      constraints.copyWith(minWidth: 0, minHeight: 0);
 
   @override
-  Offset getPositionForChild(Size size, Size childSize) =>
-      Offset(0, top.clamp(0.0, size.height - childSize.height));
+  Offset getPositionForChild(Size size, Size childSize) {
+    final left = direction == TextDirection.ltr
+        ? avatarLeft
+        : avatarLeft + 48 - childSize.width;
+    return Offset(
+      left.clamp(0.0, (size.width - childSize.width).clamp(0.0, size.width)),
+      top.clamp(0.0, size.height - childSize.height),
+    );
+  }
 
   @override
-  bool shouldRelayout(_PreviewLayout oldDelegate) => top != oldDelegate.top;
+  bool shouldRelayout(_PreviewLayout oldDelegate) =>
+      top != oldDelegate.top ||
+      avatarLeft != oldDelegate.avatarLeft ||
+      direction != oldDelegate.direction;
 }
